@@ -335,18 +335,15 @@ export async function classifyRecipientEntriesAsync(entries, chain, options = {}
  *
  * Stored items arrive either as bare strings or as `{ address }` /
  * `{ item }` rows depending on the read; both are accepted. Matching is
- * exact first. Folded comparisons use the indexer's case-and-accent-insensitive
- * row identity because it keeps the first spelling it saw, which can be an
- * invalid spelling from an earlier rejected list item. A membership read then
- * returns that spelling for every later valid member of the same row.
+ * exact first. A valid submitted address also matches an invalid stored
+ * spelling with the same indexer identity. A different valid stored address
+ * never folds onto it because base58 case variants can name different keys.
  *
  * The check runs both ways. A LIST item can travel as a `^id` reference the
  * indexer resolves at index time, so the stored list can also hold an address
  * nobody submitted; `unexpected` names those, in stored order, because the
  * airdrop would pay them. A stored spelling that equals a valid submitted
- * address under the indexer identity is never unexpected, base58 included: the
- * indexer resolves both spellings to the same row, so it is the submitted
- * member read back in another spelling, not a foreign one.
+ * address under that guarded rule is never unexpected.
  *
  * @param {string[]} expected  addresses the wallet submitted
  * @param {Array<string|{address?: string, item?: string}>} stored  list read back from the chain
@@ -356,26 +353,17 @@ export function reconcileStoredList(expected, stored) {
     const want = Array.isArray(expected) ? expected.map((a) => String(a ?? '').trim()) : [];
     const got = Array.isArray(stored) ? stored : [];
     const gotExact = new Set();
-    const gotAccented = new Set();
     for (const row of got) {
         const s = String(
             (row && typeof row === 'object' ? (row.address ?? row.item ?? '') : row) ?? '',
         ).trim();
         if (!s) continue;
         gotExact.add(s);
-        if (/\p{M}/u.test(s.normalize('NFD'))) gotAccented.add(indexAddressIdentity(s));
     }
-    const gotFolded = new Set([...gotExact].map(indexAddressIdentity));
-    const wantFolded = validFolds(want);
-    const missing = want.filter((a) => {
-        if (!a || gotExact.has(a)) return false;
-        const identity = indexAddressIdentity(a);
-        return !(isValidBech32Address(a) && gotFolded.has(identity))
-            && !(isValidAddressAnyNetwork(a) && gotAccented.has(identity));
-    });
-    const wantExact = new Set(want);
-    const unexpected = [...gotExact].filter((s) => !wantExact.has(s)
-        && !wantFolded.has(indexAddressIdentity(s)));
+    const gotByIdentity = valuesByIdentity(gotExact);
+    const wantByIdentity = valuesByIdentity(want);
+    const missing = want.filter((a) => a && !storedMemberMatches(a, gotByIdentity));
+    const unexpected = [...gotExact].filter((s) => !storedSpellingMatches(s, wantByIdentity));
     return {
         expectedCount: want.length,
         storedCount: gotExact.size,
@@ -385,20 +373,37 @@ export function reconcileStoredList(expected, stored) {
     };
 }
 
-function validFolds(addresses) {
-    const folds = new Set();
-    for (const a of addresses) {
-        if (a && isValidAddressAnyNetwork(a)) folds.add(indexAddressIdentity(a));
+function valuesByIdentity(values) {
+    const byIdentity = new Map();
+    for (const value of values) {
+        const identity = indexAddressIdentity(value);
+        const atIdentity = byIdentity.get(identity) || [];
+        atIdentity.push(value);
+        byIdentity.set(identity, atIdentity);
     }
-    return folds;
+    return byIdentity;
+}
+
+function sameStoredMember(submitted, stored) {
+    if (submitted === stored) return true;
+    if (!isValidAddressAnyNetwork(submitted)) return false;
+    if (indexAddressIdentity(submitted) !== indexAddressIdentity(stored)) return false;
+    return !isValidAddressAnyNetwork(stored)
+        || bech32IdentityKey(stored) === bech32IdentityKey(submitted);
+}
+
+function storedMemberMatches(submitted, gotByIdentity) {
+    const candidates = gotByIdentity.get(indexAddressIdentity(submitted)) || [];
+    return candidates.some((stored) => sameStoredMember(submitted, stored));
+}
+
+function storedSpellingMatches(stored, wantByIdentity) {
+    const candidates = wantByIdentity.get(indexAddressIdentity(stored)) || [];
+    return candidates.some((submitted) => sameStoredMember(submitted, stored));
 }
 
 function indexAddressIdentity(address) {
     return address.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-}
-
-function isValidBech32Address(address) {
-    return BECH32_PREFIX.test(address) && isValidAddressAnyNetwork(address);
 }
 
 /**

@@ -41,13 +41,13 @@ const chainRegistry = {
     supportedChains: () => [descriptor],
 };
 
-function fakeVault(settings) {
+function fakeVault(settings, accounts = []) {
     const site = {
         id: 'site-1',
         origin: ORIGIN,
         permissions: {
             chains: [CHAIN_ID],
-            accounts: [],
+            accounts,
             canSignAction: {},
             canSignMessage: false,
         },
@@ -74,7 +74,7 @@ function fakeVault(settings) {
     };
 }
 
-function harness({ validation = { valid: true, errors: [] } } = {}) {
+function harness({ validation = { valid: true, errors: [] }, accounts = [] } = {}) {
     const settings = { activeNetwork: 'regtest', blockedOrigins: [] };
     const sdk = {
         validateAction: vi.fn(async () => validation),
@@ -96,7 +96,7 @@ function harness({ validation = { valid: true, errors: [] } } = {}) {
         signPsbt: vi.fn(async () => ({ approved: true, password: 'pw', walletId: 'wallet-1' })),
     };
     const host = new MessageHost({
-        vault: fakeVault(settings),
+        vault: fakeVault(settings, accounts),
         chainRegistry,
         sdkRegistry,
     });
@@ -104,14 +104,14 @@ function harness({ validation = { valid: true, errors: [] } } = {}) {
     return { approvals, calls, host, sdk, settings };
 }
 
-function signAction(host, params, from = FROM) {
+function signAction(host, params, from = FROM, action = 'SEND') {
     return host.handle({
         type: 'bridge.signAction',
         request: {
             origin: ORIGIN,
             chainId: CHAIN_ID,
             ...(from === null ? {} : { from }),
-            action: 'SEND',
+            action,
             params,
         },
     });
@@ -202,6 +202,32 @@ describe('bridge.signAction generic action path', () => {
 
         expect(response.result).toEqual({ ok: true, txid: 'send-tx', chainId: CHAIN_ID });
         expect(flowMocks.sendToken).toHaveBeenCalledTimes(1);
+        expect(flowMocks.advancedAction).not.toHaveBeenCalled();
+    });
+
+    it('allows ISSUE with top-level from under a concrete grant', async () => {
+        const h = harness({ accounts: ['account-1'] });
+
+        const response = await signAction(h.host, { TICK: 'NEW' }, FROM, 'ISSUE');
+
+        expect(response.result).toEqual({ ok: true, txid: 'generic-tx', chainId: CHAIN_ID });
+        expect(h.approvals.signAction).toHaveBeenCalledTimes(1);
+        expect(h.sdk.validateAction).toHaveBeenCalledWith('ISSUE', { TICK: 'NEW' });
+        expect(flowMocks.advancedAction).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['wildcard', []],
+        ['concrete', ['account-1']],
+    ])('refuses ISSUE without top-level from under a %s grant before approval', async (_kind, accounts) => {
+        const h = harness({ accounts });
+
+        const response = await signAction(h.host, { TICK: 'NEW' }, null, 'ISSUE');
+
+        expect(response.error.code).toBe('INVALID_PARAMS');
+        expect(response.error.message).toContain('top-level "from"');
+        expect(h.approvals.signAction).not.toHaveBeenCalled();
+        expect(h.sdk.validateAction).not.toHaveBeenCalled();
         expect(flowMocks.advancedAction).not.toHaveBeenCalled();
     });
 

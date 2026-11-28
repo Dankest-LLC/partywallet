@@ -371,6 +371,7 @@ const {
     createChainRegistryStatus,
     listCustomChains,
     addCustomChain,
+    replaceCustomChain,
     removeCustomChain,
     getDividendRecipients,
     getAirdropRecipients,
@@ -1661,8 +1662,8 @@ export function createBackgroundHost(deps) {
         }
     }
 
-    // LIST and AIRDROP can stay open while their network state changes, so
-    // they take the same network check before signing.
+    // SWEEP, LIST and AIRDROP can stay open while their network state changes,
+    // so they take the same network check before signing.
     const REVIEW_ACTION_AGAIN = 'Go back and review the action again.';
 
     async function sendWithHold(req, flowDeps) {
@@ -3442,6 +3443,16 @@ export function createBackgroundHost(deps) {
         await publishSurfaceState('custom-chains', {});
         return added;
     });
+    host.register('chainRegistry.replaceCustomChain', async (req, { vault, chainRegistry, sdkRegistry }) => {
+        if (!req || typeof req !== 'object' || typeof req.chainId !== 'string' || !req.descriptor) {
+            throw new Error('A network id and description are required.');
+        }
+        const replaced = await replaceCustomChain({
+            vault, chainRegistry, sdkRegistry, chainId: req.chainId, descriptor: req.descriptor,
+        });
+        await publishSurfaceState('custom-chains', {});
+        return replaced;
+    });
     host.register('chainRegistry.removeCustomChain', async (req, { vault, chainRegistry, sdkRegistry }) => {
         if (!req || typeof req !== 'object' || typeof req.chainId !== 'string') {
             throw new Error('chainRegistry.removeCustomChain: chainId required');
@@ -3616,11 +3627,9 @@ export function createBackgroundHost(deps) {
     //   - a second press (or a record that came back some other way)
     //     must not re-put over whatever is on disk now, so an existing
     //     id short-circuits as a no-op success;
-    //   - the user can re-import the same WIF while the toast is up.
-    //     That mints a NEW record for the SAME address string, and
-    //     writing the snapshot back on top would list one address twice
-    //     with two ids: a duplicate that outlives the toast and that
-    //     `assertNotAlreadyImported` would never have allowed;
+    //   - the user can re-import the same WIF while the toast is up. The
+    //     duplicate check follows importWif's owner scope, so another wallet
+    //     or an HD address with the same spelling does not block Undo;
     //   - the owning account or imported-key wallet can be deleted while the toast is up
     //     (removeWallet takes its addresses with it). Restoring into a
     //     gone account resurrects a row whose key no longer exists, so
@@ -3644,23 +3653,35 @@ export function createBackgroundHost(deps) {
         if (existing) return { ok: true, restored: false, reason: 'already-restored' };
 
         const all = await vault.addresses.list();
-        const duplicate = (Array.isArray(all) ? all : []).some((r) => r
+        const sameAddress = (r) => r
             && r.address === address.address
             && r.chain === address.chain
-            && r.network === address.network);
-        if (duplicate) return { ok: false, restored: false, reason: 'address-already-present' };
-
+            && r.network === address.network;
         if (address.accountId) {
             const account = await vault.accounts?.get?.(address.accountId);
             if (!account) return { ok: false, restored: false, reason: 'account-missing' };
+            const duplicate = (Array.isArray(all) ? all : []).some((r) => sameAddress(r)
+                && r.accountId === address.accountId
+                && r.source === address.source);
+            if (duplicate) {
+                return { ok: false, restored: false, reason: 'address-already-present' };
+            }
         } else {
             if (typeof vault.wallets?.list !== 'function') {
                 return { ok: false, restored: false, reason: 'owner-missing' };
             }
             const wallets = await vault.wallets.list();
-            const owned = Array.isArray(wallets)
-                && wallets.some((wallet) => importedAddressIdsOfWallet(wallet).has(address.id));
-            if (!owned) return { ok: false, restored: false, reason: 'owner-missing' };
+            const records = Array.isArray(wallets) ? wallets : [];
+            const owner = records.find((wallet) => importedAddressIdsOfWallet(wallet).has(address.id));
+            const fallbackOwner = owner || records.find((wallet) => wallet?.id === address.signerId);
+            if (!fallbackOwner) return { ok: false, restored: false, reason: 'owner-missing' };
+            const ownerIds = importedAddressIdsOfWallet(fallbackOwner);
+            const duplicate = (Array.isArray(all) ? all : []).some((r) => sameAddress(r)
+                && ownerIds.has(r.id));
+            if (duplicate) {
+                return { ok: false, restored: false, reason: 'address-already-present' };
+            }
+            if (!owner) return { ok: false, restored: false, reason: 'owner-missing' };
         }
 
         await vault.addresses.put(address);
@@ -5813,7 +5834,13 @@ export function createBackgroundHost(deps) {
     }
 
     registerHwHandler('action.send.hw', sendWithHold);
-    registerHwHandler('action.sweep.hw', sweepToken);
+    registerHwHandler('action.sweep.hw', async (opts) => {
+        await assertActiveSendNetwork(opts, REVIEW_ACTION_AGAIN);
+        return sweepToken({
+            ...opts,
+            beforeBroadcast: () => assertActiveSendNetwork(opts, REVIEW_ACTION_AGAIN),
+        });
+    });
     registerHwHandler('action.issue.hw', issueToken);
     registerHwHandler('action.mint.hw', mintToken);
     registerHwHandler('action.destroy.hw', destroyToken);
@@ -5893,9 +5920,20 @@ export function createBackgroundHost(deps) {
     });
 
     host.register('action.sweep', async (req, { vault, chainRegistry, sdkRegistry, signerPool }) => {
+        const networkOpts = { ...req, vault, chainRegistry };
+        await assertActiveSendNetwork(networkOpts, REVIEW_ACTION_AGAIN);
         // reservationLedger: PC-34 force-close interplay (ORDERS=1 releases
         // the swept address's auto-pay holds alongside its consents).
-        const result = await sweepToken({ ...req, signer: await sessionSigner(req, vault, signerPool), vault, chainRegistry, sdkRegistry, reservationLedger, onBroadcastFailure: enqueueOnBroadcastFailure(req?.walletId) });
+        const result = await sweepToken({
+            ...req,
+            signer: await sessionSigner(req, vault, signerPool),
+            vault,
+            chainRegistry,
+            sdkRegistry,
+            reservationLedger,
+            beforeBroadcast: () => assertActiveSendNetwork(networkOpts, REVIEW_ACTION_AGAIN),
+            onBroadcastFailure: enqueueOnBroadcastFailure(req?.walletId),
+        });
         return retainReplacementPlan(vault, result, req?.prebuiltPsbt?.psbtHex, req?.rbf, chainRegistry?.get?.(req?.chainId));
     });
 

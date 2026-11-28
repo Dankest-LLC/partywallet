@@ -17,6 +17,7 @@ import {
     SIGN_ACTION_ENABLED,
     SIGN_ACTION_REFUSED,
     isSignActionEnabled,
+    refusedBatchLeg,
 } from '../../../packages/extension/src/bridge/signActionEnabled.js';
 
 describe('bridge.signAction enabled action coverage', () => {
@@ -59,5 +60,14 @@ describe('bridge.signAction enabled action coverage', () => {
 
         expect(isSignActionEnabled('send')).toBe(false);
         expect(isSignActionEnabled('UNKNOWN')).toBe(false);
+    });
+
+    it('finds refused actions in every BATCH leg spelling', () => {
+        expect(refusedBatchLeg('BATCH', { COMMAND: 'SEND|0|x;stake|1|x' })).toBe('STAKE');
+        expect(refusedBatchLeg(' batch ', { command: 'BATCH|0|"DELEGATE" | 1 |x' })).toBe('DELEGATE');
+        expect(refusedBatchLeg('BATCH', { COMMAND: [['STAKE|1|x']] })).toBe('STAKE');
+        expect(refusedBatchLeg('BATCH', { VERSION: '0', COMMAND: 'SEND|0|x' })).toBeNull();
+        expect(refusedBatchLeg('BATCH', null)).toBeNull();
+        expect(refusedBatchLeg('SEND', { COMMAND: 'STAKE|1|x' })).toBeNull();
     });
 });

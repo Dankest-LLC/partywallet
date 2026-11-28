@@ -261,6 +261,7 @@ export function assertFullInputCoverage(signerId, inputCount, signingPaths) {
 /**
  * @typedef {Object} SignMessageReturn
  * @property {string} signature
+ * @property {'legacy'|'bip322-simple'} [signatureFormat]
  */
 
 /**

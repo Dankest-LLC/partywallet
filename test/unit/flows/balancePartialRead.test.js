@@ -170,8 +170,21 @@ describe('D-152: a half-failed balance read must not read as an empty wallet', (
         }));
 
         expect(shape.tokens.map((row) => row.tick)).toEqual(['GOOD', 'ALSO']);
-        expect(shape.unavailable).toBeUndefined();
-        expect(shape.unavailableReason).toBeUndefined();
+        expect(shape.native).toBeTruthy();
+    });
+
+    it('keeps readable token rows and marks a scale-less row partial', async () => {
+        const shape = await read(sdkWith({
+            tokenRows: [
+                { tick: 'GOOD', amount: '2', decimals: 0 },
+                { tick: 'NOSCALE', amount: '5' },
+                { tick: 'ALSO', amount: '3', decimals: 2 },
+            ],
+        }));
+
+        expect(shape.tokens.map((row) => row.tick)).toEqual(['GOOD', 'ALSO']);
+        expect(shape.unavailable).toContain('tokens');
+        expect(shape.unavailableReason).toBe('balance service returned a token without a scale');
     });
 
     it('lists no tokens and does not crash when every token row names no scale', async () => {
@@ -183,7 +196,8 @@ describe('D-152: a half-failed balance read must not read as an empty wallet', (
         }));
 
         expect(shape.tokens).toEqual([]);
-        expect(shape.unavailable).toBeUndefined();
+        expect(shape.unavailable).toContain('tokens');
+        expect(shape.unavailableReason).toBe('balance service returned a token without a scale');
     });
 
     it('keeps valid token rows but marks the token result unavailable when any row is malformed', async () => {
@@ -195,6 +209,18 @@ describe('D-152: a half-failed balance read must not read as an empty wallet', (
         }));
 
         expect(shape.tokens.map((row) => row.tick)).toEqual(['GOOD']);
+        expect(shape.unavailable).toContain('tokens');
+        expect(shape.unavailableReason).toBe('balance service returned invalid token data');
+    });
+
+    it('prefers the invalid-data reason when invalid and scale-less rows coexist', async () => {
+        const shape = await read(sdkWith({
+            tokenRows: [
+                { tick: 'BAD', amount: 'NaN', decimals: 0 },
+                { tick: 'NOSCALE', amount: '5' },
+            ],
+        }));
+
         expect(shape.unavailable).toContain('tokens');
         expect(shape.unavailableReason).toBe('balance service returned invalid token data');
     });

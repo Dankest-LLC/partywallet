@@ -27,6 +27,7 @@
 //       Throws on validation failure / duplicate id. A persisted but
 //       unregistered id restores its stored row, or replaces it when no
 //       stored row would be installed at boot (invalid, or reserved id).
+//   - replaceCustomChain validates and replaces one descriptor in one queued write.
 //   - removeCustomChain({ vault, chainRegistry, chainId, sdkRegistry })
 //       Removes from settings + ChainRegistry. Bundled chains can't be
 //       removed (the registry's removeCustom enforces this). Returns
@@ -85,6 +86,16 @@ export async function listCustomChains({ vault }) {
     const settings = await readSettings(vault);
     return asList(settings);
 }
+function assertCustomDescriptor(descriptor) {
+    if (!descriptor || typeof descriptor !== 'object')
+        throw new Error('The network description must be a JSON object.');
+    if (JSON.stringify(descriptor).length > MAX_CUSTOM_DESCRIPTOR_CHARS)
+        throw new Error('The network description is too large.');
+    const res = validateChainDescriptor(descriptor);
+    if (!res.ok) throw new Error(`This network can't be added. ${res.errors.join('; ')}`);
+    const reserved = customChainReservedIdError(descriptor);
+    if (reserved) throw new Error(`This network can't be added. ${reserved}`);
+}
 
 /**
  * Result of addCustomChain and of the chainRegistry.addCustomChain route.
@@ -93,7 +104,7 @@ export async function listCustomChains({ vault }) {
  * @property {true} [restored]    An installable stored same-id row was registered instead; nothing written.
  * @property {true} [replaced]    Stored same-id rows that boot would skip were replaced by the pasted descriptor.
  */
-
+/** @typedef {{ descriptor: object }} ReplaceCustomChainResult */
 /**
  * Validate, persist, and register a user-supplied ChainDescriptor.
  *
@@ -107,20 +118,7 @@ export async function listCustomChains({ vault }) {
  * @returns {Promise<AddCustomChainResult>}
  */
 export async function addCustomChain({ vault, chainRegistry, descriptor, sdkRegistry }) {
-    if (!descriptor || typeof descriptor !== 'object') {
-        throw new Error('The network description must be a JSON object.');
-    }
-    if (JSON.stringify(descriptor).length > MAX_CUSTOM_DESCRIPTOR_CHARS) {
-        throw new Error('The network description is too large.');
-    }
-    const res = validateChainDescriptor(descriptor);
-    if (!res.ok) {
-        throw new Error(`This network can't be added. ${res.errors.join('; ')}`);
-    }
-    const reserved = customChainReservedIdError(descriptor);
-    if (reserved) {
-        throw new Error(`This network can't be added. ${reserved}`);
-    }
+    assertCustomDescriptor(descriptor);
     if (chainRegistry?.has?.(descriptor.id)) {
         throw new Error(`The network "${descriptor.id}" is already registered.`);
     }
@@ -185,6 +183,74 @@ async function addCustomChainNow({ vault, chainRegistry, descriptor, sdkRegistry
     dropCachedSdk(sdkRegistry, descriptor.id);
     refreshEndpointOverrides(sdkRegistry, next);
     return firstSameId === -1 ? { descriptor } : { descriptor, replaced: true };
+}
+function replacementSettings(settings, list, chainId, descriptor) {
+    const oldIndex = list.findIndex((row) => row?.id === chainId);
+    const keep = (row) => row?.id !== chainId && row?.id !== descriptor.id;
+    const keptBefore = list.slice(0, oldIndex).filter(keep).length;
+    const nextList = list.filter(keep);
+    nextList.splice(keptBefore, 0, descriptor);
+    let next = withoutEndpointOverride({ ...settings, customChains: nextList }, chainId);
+    next = withoutFeeEntry(next, chainId);
+    next = withoutEndpointOverride(next, descriptor.id);
+    return withoutFeeEntry(next, descriptor.id);
+}
+function persistedInstallable(list, chainId) {
+    return list.some((row) => row?.id === chainId
+        && validateChainDescriptor(row).ok
+        && !customChainReservedIdError(row));
+}
+async function restoreReplacement({ vault, chainRegistry, settings, chainId, previous }) {
+    try {
+        if (!chainRegistry?.has?.(chainId)) chainRegistry.addCustom(previous);
+    } finally {
+        await writeSettings(vault, settings);
+    }
+}
+/** @returns {Promise<ReplaceCustomChainResult>} */
+export async function replaceCustomChain({ vault, chainRegistry, chainId, descriptor, sdkRegistry }) {
+    if (typeof chainId !== 'string' || !chainId) {
+        throw new Error('replaceCustomChain: chainId is required');
+    }
+    assertCustomDescriptor(descriptor);
+    return serializeSettingsWrites(vault, () => replaceCustomChainNow({
+        vault, chainRegistry, chainId, descriptor, sdkRegistry,
+    }));
+}
+
+async function replaceCustomChainNow({ vault, chainRegistry, chainId, descriptor, sdkRegistry }) {
+    const settings = await readSettings(vault);
+    if (!settings) throw new Error('replaceCustomChain: settings store unavailable');
+    const list = asList(settings);
+    const previous = list.find((row) => row?.id === chainId);
+    const live = chainRegistry?.get?.(chainId);
+    if (!live?.isUserAdded) {
+        if (live) throw new Error(`removeCustomChain: "${chainId}" is a bundled chain and cannot be removed`);
+        throw new Error(`replaceCustomChain: "${chainId}" is not a registered custom network`);
+    }
+    if (!previous) throw new Error(`replaceCustomChain: "${chainId}" is not stored in settings`);
+    if (descriptor.id !== chainId
+        && (chainRegistry?.has?.(descriptor.id) || persistedInstallable(list, descriptor.id))) {
+        throw new Error(`The network "${descriptor.id}" is already registered.`);
+    }
+    if (await networkHoldsAddresses(vault, previous)) {
+        throw new Error(
+            `removeCustomChain: "${chainId}" still holds addresses in a wallet account, so it can't be removed. Its funds stay reachable while the network is installed.`,
+        );
+    }
+    const next = replacementSettings(settings, list, chainId, descriptor);
+    await writeSettings(vault, next);
+    try {
+        chainRegistry.removeCustom(chainId);
+        chainRegistry.addCustom(descriptor);
+    } catch (err) {
+        await restoreReplacement({ vault, chainRegistry, settings, chainId, previous });
+        throw err;
+    }
+    dropCachedSdk(sdkRegistry, chainId);
+    if (descriptor.id !== chainId) dropCachedSdk(sdkRegistry, descriptor.id);
+    refreshEndpointOverrides(sdkRegistry, next);
+    return { descriptor };
 }
 
 /**

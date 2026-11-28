@@ -18,6 +18,7 @@ import {
     formatSignInChallenge,
     SIGN_IN_CHALLENGE_VERSION,
     SIGN_IN_DEFAULT_EXPIRY_MS,
+    PROTOCOL_VERSION,
     BRIDGE_SPEC_VERSION,
     BRIDGE_SUPPORTED_VERSIONS,
     isBridgeVersionSupported,
@@ -91,6 +92,28 @@ const hexEncode = (s: string): string =>
         '',
     );
 
+function mockSignatureFormat(addressType: string): 'legacy' | 'bip322-simple' {
+    return addressType === 'p2tr' ? 'bip322-simple' : 'legacy';
+}
+
+function mockLoginChallenge(
+    params: SignInParams,
+    address: Address,
+    now: number,
+    expiresAt: number,
+) {
+    const parts = {
+        version: SIGN_IN_CHALLENGE_VERSION as 2,
+        appId: params.appId,
+        origin: globalThis.location?.origin ?? 'https://mock-dapp.example',
+        address: address.address,
+        nonce: params.nonce ?? `mock-nonce-${now.toString(16)}`,
+        timestamp: now,
+        expiresAt,
+    };
+    return { parts, challenge: formatSignInChallenge(parts) };
+}
+
 // Builds the error the production bridge throws: a BridgeError whose `code`
 // names the failure and whose extra hints (retryAfterMs and the like) ride along.
 function codedError(code: string, message: string, hints: object = {}): Error & { code: string } {
@@ -126,7 +149,7 @@ const DEFAULT_ADDRESS: Address = {
 };
 
 export class MockXChainProvider implements XChainProvider {
-    readonly version: string = BRIDGE_SPEC_VERSION;
+    readonly version: string = PROTOCOL_VERSION;
     readonly isXChainWallet = true as const;
 
     private readonly opts: Required<Omit<MockProviderOptions, 'throttle'>> & {
@@ -238,7 +261,7 @@ export class MockXChainProvider implements XChainProvider {
         };
         return {
             ok: true,
-            version: this.version,
+            version: BRIDGE_SPEC_VERSION,
             supportedVersions: [...BRIDGE_SUPPORTED_VERSIONS],
             accounts: this.opts.accounts,
             chains,
@@ -288,6 +311,7 @@ export class MockXChainProvider implements XChainProvider {
             address: params.address,
             signedMessage: params.message,
             signature: `mock-sig:${hexEncode(params.message).slice(0, 32)}`,
+            signatureFormat: 'legacy',
         };
     }
 
@@ -303,6 +327,20 @@ export class MockXChainProvider implements XChainProvider {
                 error: 'UNSUPPORTED_ACTION',
                 supportedActions: this.opts.supportedActions,
                 message: `Action ${params.action} not yet surfaced`,
+            };
+        }
+        const actionParams = params.params as Record<string, unknown>;
+        const usesTransferSource = (params.action === 'SEND' || params.action === 'SWEEP')
+            && Object.prototype.hasOwnProperty.call(actionParams, 'fromAddress');
+        const source = usesTransferSource ? actionParams.fromAddress : params.from;
+        if (typeof source !== 'string' || source.length === 0) {
+            const field = usesTransferSource
+                ? 'params.fromAddress or a top-level "from" address'
+                : 'a top-level "from" address';
+            return {
+                ok: false,
+                error: 'INVALID_PARAMS',
+                message: `signAction ${params.action} requires ${field}`,
             };
         }
         // No actionIndex: a real wallet resolves signAction at BROADCAST and
@@ -352,15 +390,18 @@ export class MockXChainProvider implements XChainProvider {
         if (typeof params.appId !== 'string' || params.appId.length === 0) {
             return { ok: false, error: 'INVALID_PARAMS' };
         }
-        const chainId = this.opts.activeChains.find((id) => (
-            this.isChainGranted(id)
-            && (!params.chainId || params.chainId === id)
-            && this.opts.addresses[id]?.some((a) => !params.chains?.length || params.chains.includes(a.chain))
-        ));
-        const firstAddress = chainId
-            ? this.opts.addresses[chainId]?.find((a) => !params.chains?.length || params.chains.includes(a.chain))
-            : undefined;
-        if (!chainId || !firstAddress) {
+        const maxAddresses = params.maxAddresses ?? 1;
+        if (!Number.isInteger(maxAddresses) || maxAddresses < 1 || maxAddresses > 5) {
+            return { ok: false, error: 'INVALID_PARAMS' };
+        }
+        const candidates = this.opts.activeChains.flatMap((chainId) => (
+            this.isChainGranted(chainId) && (!params.chainId || params.chainId === chainId)
+                ? (this.opts.addresses[chainId] ?? [])
+                    .filter((address) => !params.chains?.length || params.chains.includes(address.chain))
+                    .map((address) => ({ chainId, address }))
+                : []
+        )).slice(0, maxAddresses);
+        if (candidates.length === 0) {
             return { ok: false, error: 'ADDRESS_NOT_AUTHORIZED' };
         }
         const expiresInMs = params.expiresInMs ?? SIGN_IN_DEFAULT_EXPIRY_MS;
@@ -369,25 +410,28 @@ export class MockXChainProvider implements XChainProvider {
         }
         const now = Date.now();
         const expiresAt = now + expiresInMs;
-        const parts = {
-            version: SIGN_IN_CHALLENGE_VERSION as 2,
-            appId: params.appId,
-            // A real wallet stamps the requesting page's origin at the
-            // content-script boundary; the mock uses the page it runs in.
-            origin: globalThis.location?.origin ?? 'https://mock-dapp.example',
-            address: firstAddress.address,
-            nonce: params.nonce ?? `mock-nonce-${now.toString(16)}`,
-            timestamp: now,
-            expiresAt,
-        };
-        const challenge = formatSignInChallenge(parts);
+        const proofs = candidates.map(({ chainId, address }) => {
+            const { challenge } = mockLoginChallenge(params, address, now, expiresAt);
+            return {
+                address: address.address,
+                chainId,
+                addressType: address.addressType,
+                challenge,
+                signature: `mock-sig:${challenge.length.toString(16)}`,
+                signatureFormat: mockSignatureFormat(address.addressType),
+            };
+        });
+        const first = proofs[0];
+        const { parts } = mockLoginChallenge(params, candidates[0].address, now, expiresAt);
         return {
             ok: true,
-            address: firstAddress.address,
-            chainId,
-            challenge,
+            address: first.address,
+            chainId: first.chainId,
+            challenge: first.challenge,
             challengeParts: parts,
-            signature: `mock-sig:${challenge.length.toString(16)}`,
+            signature: first.signature,
+            signatureFormat: first.signatureFormat,
+            addresses: proofs,
         };
     }
 

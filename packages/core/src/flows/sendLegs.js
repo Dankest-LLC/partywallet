@@ -41,7 +41,11 @@
 
 import { tickerForCoin } from '../registry/coinTicker.js';
 import { formatWithThousands } from '../shared/utils/amountFormat.js';
-import { getGatedGroupsForSend } from './gatedSendGuard.js';
+import {
+    GatedSendTickUnresolvedError,
+    getGatedGroupsForSend,
+    resolveGateTicker,
+} from './gatedSendGuard.js';
 
 /*
  * Recipient cap. Not a protocol limit (the indexer parses any leg count) and
@@ -258,12 +262,11 @@ export function assertMultiSendSupported({ legs, descriptor }) {
 /**
  * Refuse a multi-recipient send of a token that has active gated content.
  *
- * Detection mirrors prepareGatedSend (same TTL-memoized group lookup, same
- * native / `^id` skips), so a tick that would compose as BATCH(SEND, MESSAGE)
- * on the single path is exactly the tick refused here. A detection failure
- * degrades to allowing the send, matching the guard's own policy: the indexer
- * rejects an unpaired gated send, so the failure mode is a rejected action
- * rather than stranded funds.
+ * Detection mirrors prepareGatedSend (same ticker resolution and TTL-memoized
+ * group lookup), so a tick that would compose as BATCH(SEND, MESSAGE)
+ * on the single path is exactly the tick refused here. A group-detection
+ * failure after ticker resolution degrades to allowing the send, matching the
+ * guard's own policy for named pack rows.
  *
  * @param {{
  *   sdkRegistry: object,
@@ -279,9 +282,15 @@ export async function assertNoGatedLegs({ sdkRegistry, chainRegistry, chainId, l
     const descriptor = chainRegistry?.get?.(chainId);
     const nativeTicker = descriptor?.coin ? tickerForCoin(descriptor.coin) : null;
 
-    const ticks = [...new Set(legs.map((leg) => String(leg.tick).trim().toUpperCase()))]
-        .filter((t) => t && t !== nativeTicker && !t.startsWith('^'));
-    for (const tick of ticks) {
+    const requestedTicks = [...new Set(legs.map((leg) => String(leg.tick).trim().toUpperCase()))]
+        .filter((tick) => tick && tick !== nativeTicker);
+    const resolvedTicks = [];
+    for (const requestedTick of requestedTicks) {
+        const tick = await resolveGateTicker({ sdk, chainId, tick: requestedTick });
+        if (!tick) throw new GatedSendTickUnresolvedError(requestedTick);
+        if (!resolvedTicks.includes(tick)) resolvedTicks.push(tick);
+    }
+    for (const tick of resolvedTicks) {
         let groups = [];
         try {
             groups = await getGatedGroupsForSend({ sdk, chainId, tick });

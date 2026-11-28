@@ -49,7 +49,7 @@ export { SIGN_IN_CHALLENGE_PREFIX };
 
 /**
  * @param {SignMessageFlowOpts} opts
- * @returns {Promise<{ signature: string }>}
+ * @returns {Promise<import('../signers/Signer.js').SignMessageReturn>}
  */
 export async function signMessageFlow(opts) {
     if (typeof opts?.message === 'string' && opts.message.startsWith(SIGN_IN_CHALLENGE_PREFIX)) {
@@ -64,7 +64,7 @@ export async function signMessageFlow(opts) {
  * only bytes the shared bridge-spec parser recognizes as a v2 challenge.
  *
  * @param {SignMessageFlowOpts} opts
- * @returns {Promise<{ signature: string }>}
+ * @returns {Promise<import('../signers/Signer.js').SignMessageReturn>}
  */
 export async function signSignInChallengeFlow(opts) {
     if (typeof opts?.message !== 'string' || parseSignInChallenge(opts.message) === null) {
@@ -76,7 +76,7 @@ export async function signSignInChallengeFlow(opts) {
 /**
  * @param {SignMessageFlowOpts} opts
  * @param {string} flowName
- * @returns {Promise<{ signature: string }>}
+ * @returns {Promise<import('../signers/Signer.js').SignMessageReturn>}
  */
 async function signMessageInternal({
     vault,

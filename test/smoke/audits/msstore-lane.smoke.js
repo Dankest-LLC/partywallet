@@ -252,6 +252,19 @@ function globPattern(pattern) {
         + 'AppxTarget accepts a missing publisher and builds a package that is '
         + 'rejected at ingestion, which is worse than not building one');
 
+    const steps = wf.split(/^ {6}- /m).slice(1);
+    const storeBuilds = steps.filter((step) => /dist --win appx(?:\s|$)/.test(step));
+    assert.equal(storeBuilds.length, 1, 'release.yml has one appx-only Store build');
+    assert.ok(!/WIN_CSC_SUBJECT_NAME:|XCHAIN_REQUIRE_WIN_SIGNING:|CSC_LINK:|WIN_CSC_LINK:/.test(storeBuilds[0]),
+        'the appx-only Store build carries no Authenticode signing environment');
+
+    const signedConfig = loadConfig({
+        XCHAIN_BUILD_APPX: '1',
+        WIN_CSC_SUBJECT_NAME: 'CN=Test',
+    });
+    assert.ok(signedConfig.win.signExts.includes('!.appx'),
+        'the Windows config excludes appx packages from Authenticode signing');
+
     const start = wf.indexOf('\n  desktop-windows:');
     const end = wf.indexOf('\n  desktop-windows-rehearsal:', start);
     const job = wf.slice(start, end);

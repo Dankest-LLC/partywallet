@@ -24,9 +24,8 @@
 //     BridgeErrorCode union.
 //   - bridge/handlers.js calls isBridgeVersionSupported in bridge.connect
 //     and rejects with BRIDGE_VERSION_MISMATCH on mismatch.
-//   - connect's return shape now carries `supportedVersions` so a dApp
-//     can pre-detect via provider.version + supportedVersions before
-//     attempting any version-specific method.
+//   - connect's return shape carries `supportedVersions` for bridge-spec
+//     negotiation. provider.version is the separate request protocol version.
 
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';

@@ -224,6 +224,28 @@ export function assertNestedActionsAllowedOnChain(chainRegistry, chainId, legs, 
 }
 
 /**
+ * Read the action name from every string-valued BATCH leg, including values
+ * nested in arrays accepted by the SDK composer.
+ *
+ * @param {Record<string, unknown>} [params]
+ * @returns {string[]}
+ */
+export function batchLegActionNames(params = {}) {
+    const names = [];
+    const texts = Object.values(params ?? {}).flat(Infinity)
+        .filter((value) => typeof value === 'string');
+    for (const text of texts) {
+        for (const leg of text.split(';')) {
+            const fields = leg.split('|').map((field) => field.replace(/["'\s]/g, ''));
+            while (String(fields[0] ?? '').toUpperCase() === 'BATCH') fields.splice(0, 2);
+            const name = String(fields[0] ?? '').toUpperCase();
+            if (name) names.push(name);
+        }
+    }
+    return names;
+}
+
+/**
  * The per-chain gate for one composed action as a signing or unsigned-PSBT lane
  * is about to encode it: a chain-gated action is checked at the version the SDK
  * resolves for its params, and a raw BATCH has every string param read as a

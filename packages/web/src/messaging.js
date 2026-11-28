@@ -2243,6 +2243,9 @@ export function listCustomChains() {
 export function addCustomChain(req) {
     return /** @type {Promise<import('@xchain-wallet/core/flows/customChains.js').AddCustomChainResult>} */ (sendMessage('chainRegistry.addCustomChain', req));
 }
+export function replaceCustomChain(req) {
+    return /** @type {Promise<import('@xchain-wallet/core/flows/customChains.js').ReplaceCustomChainResult>} */ (sendMessage('chainRegistry.replaceCustomChain', req));
+}
 export function removeCustomChain(req) {
     return /** @type {Promise<{ removed: boolean }>} */ (sendMessage('chainRegistry.removeCustomChain', req));
 }

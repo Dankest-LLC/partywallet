@@ -956,20 +956,18 @@ jobs:
       # rejected at ingestion for an identity mismatch, so a lane that ran
       # without these would produce exactly the artifact §15 warns about.
       #
-      # IT CARRIES THE SIGNING ENVIRONMENT TOO, and that is not belt-and-
-      # braces. `XCHAIN_BUILD_APPX=1` does not narrow the target list to the
-      # store package: the config emits nsis + zip + appx, so this step
-      # REBUILDS the two installers the step above just signed, into the same
-      # `dist/`, overwriting them. Without these values that rebuild is
-      # unsigned, and the release would upload unsigned twins of correctly
-      # signed files with nothing in the log to say so.
+      # Narrow this step to appx, as the store-only macOS and Linux steps are
+      # narrowed to their own targets, so it cannot rebuild the signed direct
+      # download installers. It intentionally carries no signing environment.
+      # With no certificate configured, app-builder-lib preserves the Partner
+      # Center publisher and leaves the package unsigned for Store ingestion.
+      # Keep signing subjects and certificate links scoped to the signed build
+      # steps so this package continues to match its store artifact class.
       - name: Build the Microsoft Store package (opt-in, §15)
         if: env.APPX_IDENTITY_NAME != '' && env.APPX_PUBLISHER != ''
         env:
           XCHAIN_BUILD_APPX: '1'
-          WIN_CSC_SUBJECT_NAME: ${{ secrets.WIN_CSC_SUBJECT_NAME }}
-          XCHAIN_REQUIRE_WIN_SIGNING: '1'
-        run: pnpm -C packages/desktop dist --win --x64 --arm64
+        run: pnpm -C packages/desktop dist --win appx --x64 --arm64
       - name: Drop delta metadata and build byproducts
         shell: bash
         run: rm -f packages/desktop/dist/*.blockmap packages/desktop/dist/builder-debug.yml

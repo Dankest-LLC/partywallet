@@ -156,7 +156,7 @@ function buildHost(vault, { signThrottle = okThrottle, sdkRegistry = {} } = {}) 
 beforeEach(() => {
     for (const mock of Object.values(flowMocks)) mock.mockReset();
     flowMocks.sendToken.mockResolvedValue({ txid: 'tx-1', actionString: 'SEND|…', encoding: 'opreturn' });
-    flowMocks.signMessageFlow.mockResolvedValue({ signature: 'sig-1' });
+    flowMocks.signMessageFlow.mockResolvedValue({ signature: 'sig-1', signatureFormat: 'legacy' });
     flowMocks.signSignInChallengeFlow.mockResolvedValue({ signature: 'sig-1' });
     flowMocks.signPsbtFlow.mockResolvedValue({ signedPsbtHex: 'ab', txHex: 'cd', txid: 'tx-2' });
 });
@@ -452,7 +452,7 @@ describe('the signing methods answer their published success shapes', () => {
             request: { origin: ORIGIN, chainId: CHAIN, address: FROM, message: 'hello' },
         });
         expect(result).toEqual({
-            ok: true, address: FROM, signature: 'sig-1', signedMessage: 'hello',
+            ok: true, address: FROM, signature: 'sig-1', signatureFormat: 'legacy', signedMessage: 'hello',
         });
     });
 
@@ -486,6 +486,55 @@ describe('the signing methods answer their published success shapes', () => {
         expect(result.supportedActions).toEqual(SIGN_ACTION_ENABLED.slice());
     });
 
+    it.each(['COLLECT', 'DELEGATE', 'STAKE', 'UNSTAKE', 'XBRIDGE'])(
+        'signAction refuses a BATCH containing %s before generic preparation',
+        async (action) => {
+            const host = buildHost(makeVault({ site: connectedSite() }));
+            const { result } = await host.handle({
+                type: 'bridge.signAction',
+                request: {
+                    origin: ORIGIN,
+                    chainId: CHAIN,
+                    action: 'BATCH',
+                    params: { COMMAND: `SEND|0|x;${action}|1|x` },
+                },
+            });
+            expect(result).toMatchObject({ ok: false, error: 'UNSUPPORTED_ACTION' });
+            expect(result.message).toContain(`${action} inside BATCH`);
+            expect(result.supportedActions).toEqual(SIGN_ACTION_ENABLED.slice());
+        },
+    );
+
+    it('signAction refuses a BATCH action nested in SDK-compatible arrays', async () => {
+        const host = buildHost(makeVault({ site: connectedSite() }));
+        const { result } = await host.handle({
+            type: 'bridge.signAction',
+            request: {
+                origin: ORIGIN,
+                chainId: CHAIN,
+                action: 'BATCH',
+                params: { COMMAND: [['STAKE|1|x']] },
+            },
+        });
+        expect(result).toMatchObject({
+            ok: false,
+            error: 'UNSUPPORTED_ACTION',
+            message: 'this wallet does not sign STAKE inside BATCH',
+        });
+    });
+
+    it('keeps null BATCH params on the structured invalid-params path', async () => {
+        const host = buildHost(makeVault({ site: connectedSite() }));
+        const response = await host.handle({
+            type: 'bridge.signAction',
+            request: { origin: ORIGIN, chainId: CHAIN, action: 'BATCH', params: null },
+        });
+        expect(response).toMatchObject({
+            ok: false,
+            error: { code: 'INVALID_PARAMS' },
+        });
+    });
+
     it('signPsbt returns SignPsbtSuccess', async () => {
         const host = buildHost(makeVault({ site: connectedSite() }));
         const { result } = await host.handle({
@@ -498,7 +547,7 @@ describe('the signing methods answer their published success shapes', () => {
     it('rejects malformed signing results instead of reporting incomplete successes', async () => {
         const vault = makeVault({ site: connectedSite() });
 
-        flowMocks.signMessageFlow.mockResolvedValueOnce({});
+        flowMocks.signMessageFlow.mockResolvedValueOnce({ signature: 'sig-without-format' });
         const message = await buildHost(vault).handle({
             type: 'bridge.signMessage',
             request: { origin: ORIGIN, chainId: CHAIN, address: FROM, message: 'hello' },

@@ -212,6 +212,20 @@ describe('walletBalances reads a chain in batches when the SDK and explorer allo
         expect(entry.error).toBeNull();
     });
 
+    it('marks a batch token row without a scale as a partial read', async () => {
+        const fixture = {
+            A1: {
+                balances: { total: 1, data: [{ tick: 'XCHAIN', amount: '2', decimals: null }] },
+                address: addressBody('1.50000000'),
+            },
+        };
+        const entry = (await run(['A1'], batchSdk(fixture)))[CHAIN_ID][0];
+        expect(entry.balances.tokens).toEqual([]);
+        expect(entry.balances.unavailable).toContain('tokens');
+        expect(entry.balances.unavailableReason)
+            .toBe('balance service returned a token without a scale');
+    });
+
     it('surfaces error and errorCode when BOTH halves are null', async () => {
         const entry = (await run(['A4'], batchSdk(FIXTURE)))[CHAIN_ID][0];
         expect(entry.balances).toBeNull();

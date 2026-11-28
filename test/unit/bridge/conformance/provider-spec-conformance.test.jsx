@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import * as spec from '../../../../packages/connect/src/index.ts';
 import * as runtime from '../../../../packages/connect/src/runtime.js';
+import { providerReady } from '../../../../packages/connect/src/transportPick.js';
 import { BUNDLED_DESCRIPTORS } from '../../../../packages/core/src/registry/index.js';
 import { resolveAutoApproveScope } from '../../../../packages/core/src/shared/utils/originAutoApprove.js';
 import { EXAMPLE_CONNECT_OPTS } from '../../../../packages/test-dapp/src/example.ts';
@@ -167,6 +168,7 @@ describe('provider interface conformance', () => {
         const result = await new MockXChainProvider().connect();
         expect(result.ok).toBe(true);
         expect(Object.keys(result).sort()).toEqual(interfaceFieldNames('ConnectSuccess'));
+        expect(result.version).toBe(runtime.BRIDGE_SPEC_VERSION);
         expect(result.supportedVersions).toEqual(runtime.BRIDGE_SUPPORTED_VERSIONS);
         expect(result.supportedVersions).toContain(result.version);
     });
@@ -230,15 +232,18 @@ describe('provider interface conformance', () => {
         });
         await provider.connect({ requestedChains: chains });
 
-        expect(interfaceFieldNames('SignInParams')).toEqual(['appId', 'chainId', 'chains', 'expiresInMs', 'nonce']);
+        expect(interfaceFieldNames('SignInParams')).toEqual(['appId', 'chainId', 'chains', 'expiresInMs', 'maxAddresses', 'nonce']);
         await expect(provider.signIn({ appId: 'example', chainId: 'litecoin-regtest' }))
             .resolves.toMatchObject({ ok: true, address: 'ltc-address', chainId: 'litecoin-regtest' });
         await expect(provider.signIn({ appId: 'example', chains: ['litecoin'] }))
             .resolves.toMatchObject({ ok: true, address: 'ltc-address', chainId: 'litecoin-regtest' });
         await expect(provider.signIn({ appId: 'example', chainId: 'dogecoin-regtest' }))
             .resolves.toEqual({ ok: false, error: 'ADDRESS_NOT_AUTHORIZED' });
-        await expect(provider.signIn({ appId: 'example' }))
-            .resolves.toMatchObject({ ok: true, address: 'btc-address', chainId: 'bitcoin-regtest' });
+        const multi = await provider.signIn({ appId: 'example', maxAddresses: 2 });
+        expect(multi).toMatchObject({ ok: true, address: 'btc-address', chainId: 'bitcoin-regtest' });
+        expect(multi.addresses).toHaveLength(2);
+        await expect(provider.signIn({ appId: 'example', maxAddresses: 6 }))
+            .resolves.toEqual({ ok: false, error: 'INVALID_PARAMS' });
     });
 
     it('pins the mock sign-in default expiry to the spec and refuses an invalid window', async () => {
@@ -369,7 +374,12 @@ describe('single-source bridge runtime', () => {
     });
 
     it('pins inject literals to the published bridge constants', () => {
-        expect(literal('VERSION')).toBe(runtime.BRIDGE_SPEC_VERSION);
+        expect(literal('PROVIDER_VERSION')).toBe(runtime.PROTOCOL_VERSION);
+        expect(providerReady({ version: literal('PROVIDER_VERSION') })).toBe(true);
+        expect(injectSource).not.toMatch(/const VERSION = /);
+        const mock = new MockXChainProvider();
+        expect(mock.version).toBe(literal('PROVIDER_VERSION'));
+        expect(providerReady(mock)).toBe(true);
         expect(literal('READY_EVENT')).toBe(runtime.PROVIDER_READY_EVENT);
         expect(runtime.BRIDGE_SUPPORTED_VERSIONS).toContain(runtime.BRIDGE_SPEC_VERSION);
     });

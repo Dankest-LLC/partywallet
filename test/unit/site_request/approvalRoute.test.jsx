@@ -193,11 +193,9 @@ afterEach(() => {
 
 describe.each([
     ['web', renderWeb],
-    ['desktop', renderDesktop],
 ])('%s app site request route', (_shell, renderShell) => {
     it('passes the routed request fields to SiteRequestApproval', async () => {
         await renderShell(requestLink());
-
         const approval = await screen.findByTestId('site-request-approval');
         expect(approval).toHaveAttribute('data-id', 'AAAAAAAAAAAAAAAAAAAAAA');
         expect(approval).toHaveAttribute('data-kind', 'signMessage');
@@ -211,6 +209,25 @@ describe.each([
         expect(await screen.findByRole('heading', { name: 'This request needs a newer wallet' }))
             .toBeInTheDocument();
         await expectNoSeriousAxeViolations(container);
+    });
+});
+
+describe('desktop app site request route', () => {
+    it('renders NewerWalletNeeded for an unsupported request version', async () => {
+        const { container } = await renderDesktop(requestLink({}, 2));
+
+        expect(await screen.findByRole('heading', { name: 'This request needs a newer wallet' }))
+            .toBeInTheDocument();
+        await expectNoSeriousAxeViolations(container);
+    });
+
+    it('fails closed on desktop before mounting SiteRequestApproval', async () => {
+        await renderDesktop(requestLink());
+        expect(await screen.findByText('This link is invalid or unsupported.')).toBeInTheDocument();
+        expect(screen.queryByTestId('site-request-approval')).not.toBeInTheDocument();
+        expect(window.xchainWalletBridge.sendMessage.mock.calls.some(
+            ([type]) => String(type).startsWith('approval.') || String(type).startsWith('bridge.'),
+        )).toBe(false);
     });
 });
 

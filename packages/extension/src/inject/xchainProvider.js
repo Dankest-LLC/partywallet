@@ -71,7 +71,6 @@
     }
     if (window.xchain && window.xchain.isXChainWallet) return;
 
-    const VERSION = '0.1.0';
     const PROVIDER_VERSION = '0.2.0';
     const SOURCE = 'xchain-inject';
     const RESPONSE_SOURCE = 'xchain-inject-response';

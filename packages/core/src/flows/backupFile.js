@@ -88,6 +88,7 @@ import { parseBackupPointer } from '../uri/backupPointer.js';
 import { defaultRegistry } from '../registry/index.js';
 import { WalletNotFoundError } from './unlockWallet.js';
 import { refuseHardwareWallet } from './hardwareWallet.js';
+import { serializeSettingsWrites } from './settings.js';
 import {
     RESTORE_PASSWORD_LABELS,
     restorePasswordRequiredMessage,
@@ -464,20 +465,21 @@ export async function importBackupFile({
     // collisions for the wallet being restored, not to hand a joining
     // wallet the vault-wide network / fee / privacy configuration the
     // user is currently running under.
-    if (decoded.settings) {
-        const existing = await vault.settings.get();
-        if (!existing || (onConflict === 'overwrite' && mode !== 'add')) {
-            // A backup can carry an older schema (e.g. a v2 record whose
-            // per-chain values are frozen copies of that release's
-            // defaults); migrate before put or validation rejects it.
-            staged.push({ store: vault.settings, record: migrateSettings(decoded.settings, legacySettingsMigrationCtx()), previous: existing });
-            writes.settings = true;
-        } else {
-            skipped.settings = true;
+    await serializeSettingsWrites(vault, async () => {
+        if (decoded.settings) {
+            const existing = await vault.settings.get();
+            if (!existing || (onConflict === 'overwrite' && mode !== 'add')) {
+                // A backup can carry an older schema (e.g. a v2 record whose
+                // per-chain values are frozen copies of that release's
+                // defaults); migrate before put or validation rejects it.
+                staged.push({ store: vault.settings, record: migrateSettings(decoded.settings, legacySettingsMigrationCtx()), previous: existing });
+                writes.settings = true;
+            } else {
+                skipped.settings = true;
+            }
         }
-    }
-
-    await writeStaged(vault, staged);
+        await writeStaged(vault, staged);
+    });
 
     return {
         payload: decoded,

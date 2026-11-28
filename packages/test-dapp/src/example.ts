@@ -129,6 +129,7 @@ export async function runExample(): Promise<ExampleReport> {
         // Phase 2+ action - expected to be rejected by a Phase 1 wallet.
         const issueResult = await provider.signAction({
             chainId,
+            from: fromAddress,
             action: 'ISSUE',
             params: { asset: 'NEWCOIN', quantity: '1000000', divisibility: 0 },
         });

@@ -1844,6 +1844,9 @@ function restoreLabelsMessage(result) {
     if (result.skipped === 'wif-only') {
         return 'This wallet was imported from a private key only. There is no seed to check on-chain backups with.';
     }
+    if (result.skipped === 'passphrase-required') {
+        return t('settings.backup.restorePassphraseRequired');
+    }
     const chainLabel = chainDisplayName(result.chainId || result.requestedChainId) || 'this network';
     if (result.restored === true) {
         const contacts = Number(result.contactsAdded || 0) + Number(result.contactsUpdated || 0);

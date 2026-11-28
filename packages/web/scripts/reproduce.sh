@@ -26,8 +26,8 @@
 #   2. Derives SOURCE_DATE_EPOCH from that ref's commit date
 #   3. Builds the reproducible-build Docker image
 #   4. Runs the in-container build (see scripts/build.sh)
-#   5. Prints the resulting SHA256 manifest for diffing against the
-#      published RELEASE_HASHES.txt
+#   5. Prints a per-file SHA256 manifest for a content comparison with
+#      the packaged web tarball
 #
 # See the web section of
 # https://docs.xchain.io/components/wallet/reproducible-builds
@@ -141,6 +141,9 @@ docker run --rm \
 echo "[reproduce] done. Manifest:"
 cat "${OUT_DIR_ABS}/RELEASE_HASHES.txt"
 echo
-echo "Compare the above against the official RELEASE_HASHES.txt in the"
-echo "release tag's attachments. Mismatches indicate either a build"
-echo "environment drift (toolchain pinning bug) or supply-chain tampering."
+cat <<'GUIDANCE'
+The signed release manifest covers the packaged web tarball, not these
+per-file paths. Verify the tarball against that manifest, unpack it, hash its
+files, and diff that content manifest with this output. See the Web
+verification protocol in the reproducible-builds documentation for commands.
+GUIDANCE

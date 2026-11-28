@@ -214,6 +214,7 @@ export {
     splitGroupsByThreshold,
     GatedSendKeysMissingError,
     GatedRecipientPubkeyMissingError,
+    GatedSendTickUnresolvedError,
 } from './gatedSendGuard.js';
 export {
     GATE_MIN_AMOUNT_ACTIVATION_HEIGHTS,
@@ -903,6 +904,7 @@ export {
 export {
     listCustomChains,
     addCustomChain,
+    replaceCustomChain,
     removeCustomChain,
 } from './customChains.js';
 export {

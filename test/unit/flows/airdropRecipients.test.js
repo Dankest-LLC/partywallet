@@ -24,7 +24,22 @@
 // can still be wrong (older build, a chain rule the wallet does not model), so
 // the flow reads the published list back and compares before pricing step 2.
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+const values = vi.hoisted(() => ({
+    collision: '1FWDOnkMbC6hL64JiysuggHnUAw2CKWszs',
+}));
+
+vi.mock('../../../packages/core/src/shared/utils/addressValidation.js', async (importOriginal) => {
+    const real = await importOriginal();
+    return {
+        ...real,
+        isValidAddressAnyNetwork: (address) => (
+            address === values.collision || real.isValidAddressAnyNetwork(address)
+        ),
+    };
+});
+
 import {
     applyTokenAccessLists,
     bech32IdentityKey,
@@ -297,13 +312,22 @@ describe('reconcileStoredList - post-index count check', () => {
     });
 
     it('does not case-fold base58 addresses', () => {
+        const out = reconcileStoredList([MAINNET_LEGACY], [values.collision]);
+
+        expect(values.collision.toLowerCase()).toBe(MAINNET_LEGACY.toLowerCase());
+        expect(out.ok).toBe(false);
+        expect(out.missing).toEqual([MAINNET_LEGACY]);
+        expect(out.unexpected).toEqual([values.collision]);
+    });
+
+    it('matches an invalid case-variant stored spelling of base58', () => {
         const changedCase = `${MAINNET_LEGACY.slice(0, 2)}w${MAINNET_LEGACY.slice(3)}`;
         expect(changedCase.toLowerCase()).toBe(MAINNET_LEGACY.toLowerCase());
 
         const out = reconcileStoredList([MAINNET_LEGACY], [changedCase]);
 
-        expect(out.ok).toBe(false);
-        expect(out.missing).toEqual([MAINNET_LEGACY]);
+        expect(out.ok).toBe(true);
+        expect(out.missing).toEqual([]);
     });
 
     it('treats a missing or unreadable stored list as everything dropped', () => {

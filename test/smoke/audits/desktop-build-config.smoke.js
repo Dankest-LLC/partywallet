@@ -182,9 +182,15 @@ function loadConfig(env = {}) {
     assert.ok(!/^\s+CSC_LINK:.*WIN/m.test(wf), 'no Windows CSC_LINK path remains in release.yml');
     const builds = winJob.split('- name:').filter((b) => b.includes('dist --win'));
     assert.ok(builds.length >= 3, 'every Windows build step is present');
-    for (const b of builds) {
+    const storeBuilds = builds.filter((b) => /dist --win appx(?:\s|$)/.test(b));
+    const signedBuilds = builds.filter((b) => !storeBuilds.includes(b));
+    assert.equal(storeBuilds.length, 1, 'there is exactly one appx-only Store build');
+    assert.ok(!storeBuilds[0].includes('WIN_CSC_SUBJECT_NAME:'),
+        'the appx-only Store build carries no Authenticode subject');
+    assert.ok(signedBuilds.length >= 2, 'the direct-download Windows builds remain present');
+    for (const b of signedBuilds) {
         assert.ok(b.includes('WIN_CSC_SUBJECT_NAME: ${{ secrets.WIN_CSC_SUBJECT_NAME }}'),
-            'every Windows build step selects the eSigner certificate by subject');
+            'every signed Windows build step selects the eSigner certificate by subject');
     }
 }
 
