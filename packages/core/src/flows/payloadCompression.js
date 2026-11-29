@@ -116,9 +116,17 @@ export function declaresDeflateRaw(declared) {
     return typeof declared === 'string' && declared === COMPRESSION_CODE_DEFLATE_RAW;
 }
 
+function resolveMaxRatio(value) {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string' && value.trim() !== '') {
+        const parsed = Number(value);
+        if (Number.isFinite(parsed)) return parsed;
+    }
+    return COMPRESSION_MAX_RATIO;
+}
+
 function inflationCeiling(storedLength, options) {
-    const maxRatio = options?.maxRatio === undefined
-        ? COMPRESSION_MAX_RATIO : options.maxRatio;
+    const maxRatio = resolveMaxRatio(options?.maxRatio);
     const maxOutputBytes = options?.maxOutputBytes;
     if (maxOutputBytes !== undefined
         && (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes <= 0)) {
