@@ -481,7 +481,8 @@ if [[ -z "$TAG_VERSION" ]]; then
 fi
 
 derive_extension_version() {
-    local release="$1" major minor patch lane_number value segment
+    local release major minor patch lane_number value segment
+    release="$(printf '%s\n' "$1" | sed -E 's/-resign[0-9]+$//')"
     if [[ "$release" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
         major="${BASH_REMATCH[1]}" minor="${BASH_REMATCH[2]}" patch="${BASH_REMATCH[3]}"
         lane_number=""

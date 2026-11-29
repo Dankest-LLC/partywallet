@@ -50,6 +50,13 @@ test('the six-digit zero-padded spelling is refused by both implementations', ()
     assert.throws(() => deriveExtensionVersion('1.2.000003'));
 });
 
+test('the signing gate derives the base extension version from a re-sign tag', () => {
+    const shell = spawnSync('bash', ['-c', `${bashDeriver()}\nderive_extension_version "$1"`, '_', '0.341.4-resign1'],
+        { encoding: 'utf8' });
+    assert.equal(shell.status, 0);
+    assert.equal(shell.stdout, '0.341.4');
+});
+
 test('the signing gate and the shared JS rule agree over one table', () => {
     const shellFunction = bashDeriver();
     for (const input of CASES) {
