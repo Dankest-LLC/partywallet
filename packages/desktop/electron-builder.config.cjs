@@ -934,6 +934,10 @@ const config = {
             ...(buildAppx ? [{ target: 'appx', arch: ARCHES }] : []),
         ],
 
+        // AppxTarget inherits the win signing options after packaging. Store
+        // packages must remain unsigned here so the Store can sign them.
+        signExts: ['!.appx'],
+
         // electron-builder v26 moved every signtool setting off `win` and
         // into `win.signtoolOptions`. Verified against 26.15.7: the v26
         // schema sets `additionalProperties: false` on `win`, so the old

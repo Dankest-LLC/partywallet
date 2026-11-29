@@ -17,6 +17,14 @@ import { isChunkEncoding } from './nativeFeeLane.js';
 // then resumes are never counted twice.
 export const ADS_DELIVERY_BOOKING_SCOPE = 'queuedDelivery';
 
+/** Whether delivery booking can safely precede the terminal record write. */
+export function canBookQueuedDeliveryBeforeTerminal({ chainRegistry, adsCommit }) {
+    if (!adsCommit) return true;
+    const descriptor = chainRegistry?.get?.(adsCommit.chainId) ?? null;
+    const counted = adsCommit.mainnet !== false && descriptor?.networkKind === 'mainnet';
+    return !counted || (typeof adsCommit.bookingKey === 'string' && adsCommit.bookingKey.length > 0);
+}
+
 /** A verdict for a leg that carried no payout: it only accrues. */
 export function accrueOnlyVerdict(verdict) {
     return { ...verdict, donationIncluded: false, donatedFiat: null, currency: null, reservationId: null };

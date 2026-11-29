@@ -55,6 +55,8 @@ export class FileBroadcastQueueStorage {
 
     saveSettlements(owed) { return this._adapter.saveSettlements(owed); }
 
+    savePair(snapshot, owed) { return this._adapter.savePair(snapshot, owed); }
+
     clear() { return this._adapter.clear(); }
 
     async _read() {

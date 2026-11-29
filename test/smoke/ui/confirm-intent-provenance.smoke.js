@@ -122,6 +122,34 @@ assert.match(sendConfirmBlock, /recipients: snapshotLegs\.map/,
 assert.ok(!/recipients: sendLegs\.map/.test(sendConfirmBlock),
     'Send confirmation does not rebuild recipient rows from the live draft');
 
+const sweepSrc = read('packages', 'core', 'src', 'shared', 'routes', 'SweepForm.jsx');
+const sweepSnapshotIdx = sweepSrc.indexOf('sweepConfirmSnapshotRef.current = { destination: actionParams.DESTINATION };');
+const sweepComposeIdx = sweepSrc.indexOf('compose: () => messaging.composeForConfirm');
+assert.ok(sweepSnapshotIdx > -1 && sweepComposeIdx > sweepSnapshotIdx,
+    'Sweep freezes its destination before composing the request');
+const sweepConfirmBlock = sweepSrc.slice(
+    sweepSrc.indexOf('if (confirmModalOpen) {'),
+    sweepSrc.indexOf('// Why the review', sweepSrc.indexOf('if (confirmModalOpen) {')),
+);
+assert.match(sweepConfirmBlock, /const snapshot = sweepConfirmSnapshotRef\.current;/,
+    'Sweep confirmation reads the frozen compose snapshot');
+assert.ok(!/recipient: actionParams\.DESTINATION/.test(sweepConfirmBlock),
+    'Sweep confirmation does not read the live destination');
+
+const messageSrc = read('packages', 'core', 'src', 'shared', 'routes', 'ComposeMessage.jsx');
+assert.match(messageSrc, /messageConfirmSnapshotRef\.current = \{ destination: base\.destination \};[\s\S]*?actionConfirm\.run/,
+    'Message freezes the composed destination before opening confirmation');
+assert.match(messageSrc, /handshakeConfirmSnapshotRef\.current = \{ destination \};[\s\S]*?handshakeLane\.run/,
+    'The handshake lane freezes the destination it composes');
+for (const [start, end, snapshot] of [
+    ['if (handshakeLane.open) {', '// confirm page, rendered', 'handshakeConfirmSnapshotRef'],
+    ['if (actionConfirm.open) {', '// Address-book picker', 'messageConfirmSnapshotRef'],
+]) {
+    const block = messageSrc.slice(messageSrc.indexOf(start), messageSrc.indexOf(end, messageSrc.indexOf(start)));
+    assert.ok(block.includes(`const snapshot = ${snapshot}.current;`), `${snapshot} is read by its confirm block`);
+    assert.ok(!block.includes('toAddress.trim()'), `${snapshot} confirm block does not read the live destination`);
+}
+
 const betSrc = read('packages', 'core', 'src', 'shared', 'routes', 'BetFeedDetail.jsx');
 const betConfirmBlock = betSrc.slice(
     betSrc.indexOf('if (actionConfirm.open) {'),

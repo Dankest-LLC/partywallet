@@ -14,11 +14,14 @@ import { StatusMessage } from '../../ui/index.js';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
 import { multipartFailureMessage } from '../utils/multipartFailureMessage.js';
+import { multipartUploadErrorMessage } from '../utils/multipartUploadErrorMessage.js';
 import { resumePickMessage } from '../utils/resumePickMessage.js';
 
 function statusText({ resumeReason, error, listError, fallbackMessage }) {
     const resumeMessage = resumePickMessage(resumeReason);
     if (resumeMessage) return resumeMessage.message;
+    const uploadErrorMessage = multipartUploadErrorMessage(error);
+    if (uploadErrorMessage) return uploadErrorMessage;
     const failureMessage = multipartFailureMessage(error);
     if (failureMessage) return failureMessage.message;
     if ((error || listError) && fallbackMessage) return fallbackMessage;

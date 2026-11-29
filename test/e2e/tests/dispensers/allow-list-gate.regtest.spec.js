@@ -67,7 +67,8 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 2;
+const BUYER_FUNDING = REGTEST_COIN === 'RBTC' ? 0.16 : 2;
+const SELLER_FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
 const TICK = 'XCHAIN';
 const MINT = 1000;
 const GIVE_PER_FILL = 25;
@@ -273,13 +274,13 @@ test.describe(`dispenser allow lists on ${REGTEST_CHAIN_LABEL}`, () => {
             expect(new Set([seller, allowed, refused]).size,
                 'two of the three parties derived the same address').toBe(3);
 
-            await fundAddress(allowed, FUNDING);
-            await fundAddress(refused, FUNDING);
+            await fundAddress(allowed, BUYER_FUNDING);
+            await fundAddress(refused, BUYER_FUNDING);
         });
 
         await test.step('the seller publishes a list naming itself and one buyer', async () => {
             await switchToWallet(page, 'List Seller');
-            await fundAddress(seller, FUNDING);
+            await fundAddress(seller, SELLER_FUNDING);
             await page.reload();
             await unlockAfterReload(page, PASSWORD);
             await mintXchain(page, MINT);

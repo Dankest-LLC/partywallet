@@ -14,7 +14,7 @@
 // answers per vendor, and every seed reader either refuses the wallet with
 // HardwareWalletHasNoSeedError or skips it.
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemoryBackend, Vault } from '../../../packages/core/src/storage/index.js';
 import { ChainRegistry } from '../../../packages/core/src/registry/index.js';
 import {
@@ -30,6 +30,7 @@ import { LEDGER_NETWORK_SUPPORT } from '../../../packages/signers-ledger/src/led
 import { unlockWallet, unlockWalletRecord, withUnlocked } from '../../../packages/core/src/flows/unlockWallet.js';
 import { createAccount } from '../../../packages/core/src/flows/createAccount.js';
 import { activateChain } from '../../../packages/core/src/flows/activateChain.js';
+import { serializeSettingsWrites } from '../../../packages/core/src/flows/settings.js';
 import { discoverWalletAddresses } from '../../../packages/core/src/flows/walletAddressDiscovery.js';
 import {
     prepareLabelsPublication,
@@ -218,6 +219,48 @@ describe('addHardwareWallet', () => {
     it('stores a null firmware version when none is reported', async () => {
         const out = await addTrezorWallet(vault, { device: { ...TREZOR, firmwareVersion: '' } });
         expect(out.signer.firmwareVersion).toBeNull();
+    });
+
+    it('waits for settings writes already queued before persisting the wallet graph', async () => {
+        const guardedPut = vi.spyOn(vault, 'putManyGuarded');
+        const listSigners = vault.signers.list.bind(vault.signers);
+        let reachedResolve;
+        const reachedWritePath = new Promise((resolve) => { reachedResolve = resolve; });
+        vi.spyOn(vault.signers, 'list').mockImplementation(async () => {
+            const records = await listSigners();
+            reachedResolve();
+            return records;
+        });
+        let release;
+        const held = serializeSettingsWrites(vault, () => new Promise((resolve) => { release = resolve; }));
+        const adding = addTrezorWallet(vault);
+
+        await reachedWritePath;
+        await Promise.resolve();
+        expect(guardedPut).not.toHaveBeenCalled();
+
+        release();
+        await Promise.all([held, adding]);
+        expect(guardedPut).toHaveBeenCalledOnce();
+    });
+
+    it('does not rewrite settings when all hardware-wallet chain fees are already seeded', async () => {
+        await addTrezorWallet(vault);
+        const guardedPut = vault.putManyGuarded.bind(vault);
+        let stores = [];
+        vi.spyOn(vault, 'putManyGuarded').mockImplementation((buildEntries) => guardedPut((document) => {
+            const built = buildEntries(document);
+            stores = built.map((entry) => entry.store);
+            return built;
+        }));
+
+        await addTrezorWallet(vault, {
+            name: 'Another Trezor',
+            device: { ...TREZOR, deviceIdentifier: 'trezor-device-2' },
+        });
+
+        expect(stores).not.toContain(vault.settings);
+        expect(stores).toContain(vault.wallets);
     });
 
     it('accepts testnet accounts and lands a fresh vault on testnet', async () => {

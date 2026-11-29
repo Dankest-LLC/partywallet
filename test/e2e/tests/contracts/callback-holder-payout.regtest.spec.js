@@ -46,7 +46,7 @@ import { kdfStepTimeout } from '../../timeout-budget.js';
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const UNLOCK_VALUE = 'regtestpassword123';
-const FUNDING = 3;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 3;
 const SUPPLY = 10;
 const HOLDER_UNITS = 4;
 const PAYOUT_AMOUNT = 2;
@@ -300,7 +300,7 @@ test.describe(`holder-payout callback on ${REGTEST_CHAIN_LABEL}`, () => {
                 .toBeVisible({ timeout: 30_000 });
             await fieldByLabel(main, 'Payout per unit').fill(String(PAYOUT_AMOUNT));
             await fieldByLabel(main, 'Callback allowed from block').fill(String(callbackBlock));
-            await main.getByRole('button', { name: 'Update callback settings', exact: true }).click();
+            await main.getByRole('button', { name: 'Update Callback Settings', exact: true }).click();
 
             const update = await waitForValidAction(
                 await approveAndReadTxid(ownerPage, 'the callback settings update'),

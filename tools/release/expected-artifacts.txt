@@ -322,7 +322,9 @@ optional  xchain-wallet-v*[0-9].apk         store    -         deferred-android
 # XCHAIN_BUILD_ANDROID_FULL=1.
 optional  xchain-wallet-v*-full.apk         default  -         deferred-android
 optional  xchain-wallet-ios-v*.ipa          store    -         store
-optional  *-mas.pkg                         store    universal store
+# Keep the MAS lane on `default` because it packages the same desktop build
+# as the dmg and zip. Change it only with a distinct desktop profile.
+optional  *-mas.pkg                         default  universal store
 #
 # The Microsoft Store package (§15). Optional for the same reason
 # as `-mas.pkg`: the channel is a goal, the Partner Center identity does

@@ -845,6 +845,13 @@ export function sweep(root, options = {}) {
             } else if (!own && !union.has(covered)) {
                 add('POINTER-UNCOVERED', rel,
                     `names ${dir}/${entry.url}, which no signed manifest covers`);
+            } else if (own) {
+                const expected = hashesByManifestFile.get(`v${info.version}.txt`).get(covered);
+                const actual = sha256File(target);
+                if (actual !== expected) {
+                    add('POINTER-HASH', rel,
+                        `names ${dir}/${entry.url} with sha256 ${actual}, which the v${info.version} manifest does not record for it`);
+                }
             }
         }
     }

@@ -106,7 +106,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** ISSUE, DEPLOY and the two ISSUE v6 binds each pay a real coin fee here. */
-const FUNDING = 2;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
 const STAMP = Date.now().toString().slice(-6);
 const TICK = `CTL${STAMP}`;
 /**

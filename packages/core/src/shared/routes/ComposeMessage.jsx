@@ -563,6 +563,8 @@ function ComposeMessageForm({
     const singleEncode = !isDemo
         && (!needsKeyToCompose || signerReady);
     const passwordValueRef = useRef('');
+    const messageConfirmSnapshotRef = useRef(/** @type {{ destination: string } | null} */ (null));
+    const handshakeConfirmSnapshotRef = useRef(/** @type {{ destination: string } | null} */ (null));
     passwordValueRef.current = password;
     const submitConfirmed = useConfirmSubmit({
         messaging,
@@ -633,6 +635,7 @@ function ComposeMessageForm({
     // back as `prebuiltParams`, since re-encrypting would change the bytes).
     async function openConfirmScreen() {
         const { from, base } = buildMessageRequest();
+        messageConfirmSnapshotRef.current = { destination: base.destination };
         setSubmitError(null);
         try {
             const res = await actionConfirm.run({
@@ -777,7 +780,8 @@ function ComposeMessageForm({
     // has spent. Used when the recipient's key is unknown: it requests a session
     // rather than sending an (impossible to encrypt) message.
     async function handleRequestSession() {
-        if (handshakeBusy || !fromAddress || !chainId || !toAddress.trim()) return;
+        const destination = toAddress.trim();
+        if (handshakeBusy || !fromAddress || !chainId || !destination) return;
         if (feeStop) {
             setHandshakeError(feeStop.formError);
             return;
@@ -796,13 +800,14 @@ function ComposeMessageForm({
                 chainRegistry,
                 chainId,
                 from: fromAddress,
-                destination: toAddress.trim(),
+                destination,
                 version: 0,
             });
+            handshakeConfirmSnapshotRef.current = { destination };
             const requestResult = await handshakeLane.run({
                 actionData,
                 encoderOpts: feePerKb != null ? { feePerKb } : {},
-                submitExtra: { destination: toAddress.trim(), version: 0 },
+                submitExtra: { destination, version: 0 },
             });
             if (handshakeLane.isWatcherMode) {
                 setHandshakeResult(requestResult);
@@ -946,6 +951,7 @@ function ComposeMessageForm({
     }
 
     if (handshakeLane.open) {
+        const snapshot = handshakeConfirmSnapshotRef.current;
         return (
             <ActionConfirmScreen
                 {...handshakeLane.confirmProps}
@@ -954,7 +960,7 @@ function ComposeMessageForm({
                     direction: 'none',
                     chainId,
                     address: fromAddress?.address,
-                    ...(toAddress.trim() ? { recipient: toAddress.trim() } : {}),
+                    ...(snapshot?.destination ? { recipient: snapshot.destination } : {}),
                 }}
                 screenVariant={variant}
                 chainLabel={descriptor?.displayName || chainId}
@@ -972,6 +978,7 @@ function ComposeMessageForm({
     // body), never from form state - §1: confirm what will broadcast.
     if (actionConfirm.open) {
         const fee = selectedFeeEstimate;
+        const snapshot = messageConfirmSnapshotRef.current;
         const ticker = descriptor?.coin
             ? (NATIVE_TICKER_BY_CHAIN[descriptor.coin] || descriptor.coin.toUpperCase())
             : '';
@@ -983,7 +990,7 @@ function ComposeMessageForm({
                     direction: 'none',
                     chainId,
                     address: fromAddress?.address,
-                    ...(toAddress.trim() ? { recipient: toAddress.trim() } : {}),
+                    ...(snapshot?.destination ? { recipient: snapshot.destination } : {}),
                 }}
                 screenVariant={variant}
                 chainLabel={descriptor?.displayName || chainId}

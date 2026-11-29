@@ -36,6 +36,10 @@ const queuedBroadcastSrc = readFileSync(
     join(wsRoot, 'packages', 'core', 'src', 'flows', 'queuedBroadcast.js'),
     'utf8',
 );
+const multipartSrc = readFileSync(
+    join(wsRoot, 'packages', 'core', 'src', 'flows', 'publishMultipartFile.js'),
+    'utf8',
+);
 const flowsIndex = readFileSync(
     join(wsRoot, 'packages', 'core', 'src', 'flows', 'index.js'),
     'utf8',
@@ -110,6 +114,17 @@ const queuedBroadcastChecks = queuedBroadcastSrc.match(/assertSigningAllowed\(\)
 assert.ok(
     queuedBroadcastChecks.length >= 3,
     'drainQueuedBroadcast checks the freeze before the claim, after the claim, and before a reveal',
+);
+
+assert.match(
+    multipartSrc,
+    /import \{ assertSigningAllowed \} from '\.\/panicMode\.js'/,
+    'publishMultipartFile imports assertSigningAllowed',
+);
+const multipartChecks = multipartSrc.match(/assertSigningAllowed\(\)/g) ?? [];
+assert.ok(
+    multipartChecks.length >= 5,
+    'multipart publishing checks entry, funding sign and broadcast, and piece sign and commit broadcast',
 );
 
 // --- host broadcast routes: both gated (item a6f2ffd5 / 303056b9) -----

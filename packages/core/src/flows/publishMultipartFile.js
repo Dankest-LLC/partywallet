@@ -45,6 +45,7 @@ import {
     releaseAdsBookingScopes,
 } from './ads.js';
 import { assertSignerCanRevealLane } from './signerCapability.js';
+import { assertSigningAllowed } from './panicMode.js';
 
 const TXID = /^[0-9a-f]{64}$/i;
 const PROTOCOL_COIN_TICKER = { bitcoin: 'BTC', litecoin: 'LTC', dogecoin: 'DOGE' };
@@ -238,6 +239,8 @@ function replacePiece(record, index, fields) {
 }
 
 async function signAndBroadcastPiece(ctx, index) {
+    assertSigningAllowed();
+    const before = replacePiece(ctx.record, index, { signedTxids: [], txid: null });
     const input = pieceInput(ctx.plan, index, ctx);
     const pair = ctx.lane === 'envelope'
         ? await envelopeSignedPair(ctx, input)
@@ -254,6 +257,14 @@ async function signAndBroadcastPiece(ctx, index) {
     });
     ctx.record = replacePiece(ctx.record, index, { txid: pair.reveal.txid });
     await ctx.save(ctx.record);
+    try {
+        assertSigningAllowed();
+    } catch (error) {
+        ctx.record = before;
+        await ctx.save(before);
+        throw error;
+    }
+    // Send both halves once the pair starts so a committed funding output is never stranded.
     await broadcast(ctx.sdk.encoder, pair.commit);
     await bookUploadTx(ctx, pair.commit.txid);
     await broadcast(ctx.sdk.encoder, pair.reveal);
@@ -365,11 +376,20 @@ async function fundUpload(ctx, pieceValues) {
         source: ctx.source, pieceValues, rate: ctx.rate,
     });
     const encoded = await ctx.sdk.encoder.createTx(opts);
+    assertSigningAllowed();
     const signed = await signPsbt({ ...ctx, psbt: encoded.psbt });
     const expected = opts.customOutputs;
     const outputs = matchFundingOutputs(expected, fundingOutputs(ctx.sdk, encoded, signed), signed.txid);
+    const before = ctx.record;
     ctx.record = withFunding(ctx.record, { fundingTxid: signed.txid, fundingOutputs: outputs });
     await ctx.save(ctx.record);
+    try {
+        assertSigningAllowed();
+    } catch (error) {
+        ctx.record = before;
+        await ctx.save(before);
+        throw error;
+    }
     await broadcast(ctx.sdk.encoder, signed);
     await bookUploadTx(ctx, signed.txid);
     progress(ctx.opts, 'funding-broadcast', {
@@ -729,6 +749,7 @@ function withManifestActionData(opts, sdk, source) {
 
 export async function publishMultipartFile(opts) {
     assertInputs(opts);
+    assertSigningAllowed();
     const sourceInput = opts.from || opts.source || {
         address: opts.sourceAddress,
         publicKey: opts.publicKey,

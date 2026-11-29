@@ -104,9 +104,10 @@ export const LIB_SH_DEPENDENCIES = [
 
 // Read a pin with no pinFormat with the fixed legacy split, which is what recorded it.
 // Format 3 adds the executable gates, format 4 lib.sh's own-directory files,
-// and format 5 the gates' own-directory imports. Older formats keep the lists
-// they were recorded with.
-export const PIN_FORMAT = 5;
+// format 5 the gates' own-directory imports, and format 6 the launch outcome.
+// Format 6 keeps format 5's file lists. Older formats keep the lists they were
+// recorded with.
+export const PIN_FORMAT = 6;
 
 /**
  * The script-side and repo-side files for a release set, mirroring lib.sh's
@@ -191,7 +192,9 @@ export function gateFallbackMismatch({ computed, output, reached }) {
 
 // The steps a signing run passes through, deepest last. `reached` is the last
 // one that succeeded, so it orders and a check can ask "did it get at least
-// this far" rather than string-matching a message.
+// this far" rather than string-matching a message. Reaching launch-probe or a
+// later step means the gate exited 0, not that it launched an app; pins record
+// that separately in `launch`.
 export const STEPS = [
     'invoked',
     'gpg-key-named',
@@ -302,13 +305,26 @@ export function classify(output, { lane = null } = {}) {
     // Match the signature gate and launch probe on their own line-anchored words, deepest first,
     // above the generic match whose vocabulary (UNSIGNED, missing) both gates' refusals carry.
     // The spaced `launch probe:` progress line and the `predates` notice prove nothing, so neither matches.
-    // Only the ok line proves a launch; a run that launched nothing stays at the signature gate.
+    // With no later evidence, only the ok line reaches the launch-probe step.
+    // A ran-nothing probe can continue to the manifest; launchOutcome records
+    // whether anything actually launched independently of this depth.
     if (/^launch probe ok \(/m.test(output)) return 'launch-probe';
     if (/^launch-probe: |launch-probe\.mjs is in neither tree/m.test(output)) return 'signature-gate';
     if (/^signature gate ok \(/m.test(output)) return 'signature-gate';
     if (/^verify-signatures: |verify-signatures\.mjs is in neither tree/m.test(output)) return 'artifact-set';
     if (/UNSIGNED|UNDECLARED|missing/i.test(output)) return 'lane-scope';
     return 'invoked';
+}
+
+/** The launch probe's own verdict, independent of how far sign.sh continued. */
+export function launchOutcome(output) {
+    const launched = /^launch probe ok \((\d+) launched/m.exec(String(output));
+    if (launched) return { outcome: 'launched', launched: Number(launched[1]) };
+    if (/LAUNCH PROBE RAN NOTHING/.test(String(output))) {
+        return { outcome: 'ran-nothing', launched: 0 };
+    }
+    if (/^launch-probe: /m.test(String(output))) return { outcome: 'refused', launched: null };
+    return { outcome: 'not-seen', launched: null };
 }
 
 // The variables sign.sh reads in place of an absent flag. A rehearsal's scope
@@ -433,6 +449,7 @@ function driveSign({
     if (timedOut || r.signal) {
         return {
             reached: null,
+            launch: null,
             exitCode: r.status,
             killed: timedOut ? `timed out after ${timeoutMs / 1000}s` : `killed by ${r.signal}`,
             blocker: null,
@@ -442,6 +459,7 @@ function driveSign({
     const reached = r.status === 0 ? 'signature' : classify(output, { lane });
     return {
         reached,
+        launch: launchOutcome(output),
         exitCode: r.status,
         killed: null,
         blocker: r.status === 0 ? null : firstRefusal(output),
@@ -599,6 +617,7 @@ function cmdPin(argv) {
         // Gates the tag predated, which sign.sh ran from this checkout and this pin hashes on the script side.
         gateFallback,
         reached: result.reached,
+        launch: result.launch,
         reachedSignature: result.reached === 'signature',
         blocker: portable(result.blocker),
         scriptRef,
@@ -608,7 +627,7 @@ function cmdPin(argv) {
         observedAt: new Date().toISOString(),
     };
     writeFileSync(PIN_PATH, `${JSON.stringify(pin, null, 4)}\n`);
-    console.log(`[phase4-rehearsal] pinned: reached '${result.reached}' at script ${String(scriptRef).slice(0, 8)} / repo ${String(repoRef).slice(0, 8)}`);
+    console.log(`[phase4-rehearsal] pinned: reached '${result.reached}', launch '${result.launch.outcome}' at script ${String(scriptRef).slice(0, 8)} / repo ${String(repoRef).slice(0, 8)}`);
     if (result.blocker) console.log(`[phase4-rehearsal] blocker: ${result.blocker}`);
     return 0;
 }
@@ -783,6 +802,8 @@ function main() {
             return 1;
         }
         console.log(`[phase4-rehearsal] reached: ${r.reached} (exit ${r.exitCode})`);
+        console.log(`[phase4-rehearsal] launch: ${r.launch.outcome}`
+            + (r.launch.launched === null ? '' : ` (${r.launch.launched})`));
         if (r.blocker) console.log(`[phase4-rehearsal] blocker: ${r.blocker}`);
         return r.reached === 'signature' ? 0 : 1;
     }

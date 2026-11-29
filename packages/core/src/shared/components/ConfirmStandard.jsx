@@ -261,21 +261,20 @@ export function ConfirmWarningSlot({ warning }) {
 
 /**
  * Reject (red, thumbs down) and Approve (green, thumbs up), each half the
- * width and 8px apart, at every width. A blocking pre-flight finding disables
- * Approve; other incomplete steps continue to answer a tap with their reason.
+ * width and 8px apart, at every width. Approve stays enabled (G130): a tap
+ * that cannot proceed is answered by the caller with its reason (G129).
  *
  * @param {{
  *   onReject: (e?: any) => void,
  *   onApprove: (e?: any) => void,
  *   rejectDisabled?: boolean,     both exits lock while a signature is in flight
- *   approveDisabled?: boolean,    a blocking pre-flight finding holds approval
  *   approveLoading?: boolean,
  *   approveLabel?: string,
  *   approveSettled?: boolean,
  * }} props
  */
 export function ConfirmButtons({
-    onReject, onApprove, rejectDisabled = false, approveDisabled = false, approveLoading = false, approveLabel, approveSettled,
+    onReject, onApprove, rejectDisabled = false, approveLoading = false, approveLabel, approveSettled,
 }) {
     const approve = approveLabel || t('extension.connect.approve');
     return (
@@ -292,11 +291,9 @@ export function ConfirmButtons({
             </Button>
             <Button
                 variant="success"
-                className={[styles.button, approveDisabled ? styles.disabled : null].filter(Boolean).join(' ')}
+                className={styles.button}
                 icon={<Icon.ThumbsUpIcon />}
                 onClick={onApprove}
-                disabled={approveDisabled}
-                disabledAppearance={approveDisabled}
                 loading={approveLoading}
                 data-testid="confirm-approve"
                 data-settled={approveSettled}
@@ -316,7 +313,7 @@ export function ConfirmButtons({
  * window's footer included, since that one holds ConfirmButtons too.
  */
 export function ConfirmDecisionFooter({
-    onReject, onApprove, rejectDisabled = false, approveDisabled = false, approveLoading = false, approveLabel, approveSettled,
+    onReject, onApprove, rejectDisabled = false, approveLoading = false, approveLabel, approveSettled,
 }) {
     return (
         <div className={styles.decision} data-testid="confirm-decision">
@@ -324,7 +321,6 @@ export function ConfirmDecisionFooter({
                 onReject={onReject}
                 onApprove={onApprove}
                 rejectDisabled={rejectDisabled}
-                approveDisabled={approveDisabled}
                 approveLoading={approveLoading}
                 approveLabel={approveLabel}
                 approveSettled={approveSettled}

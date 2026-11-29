@@ -119,6 +119,24 @@ describe('BackupSection: check chain for backed-up contacts', () => {
         expect(await screen.findByText('No backed-up labels found on Dogecoin.')).toBeTruthy();
     });
 
+    it('explains how to capture a required extra passphrase before retrying', async () => {
+        const restoreLabelsRequest = vi.fn(async () => ({
+            restored: false,
+            skipped: 'passphrase-required',
+            chainId: null,
+            searchedChainIds: [],
+            errors: [],
+        }));
+        mount(restoreLabelsRequest);
+
+        await openRestoreForm();
+        fireEvent.click(screen.getByRole('button', { name: 'Check for Contacts' }));
+
+        expect(await screen.findByText(
+            'Lock and unlock this wallet, enter its extra passphrase, then check again.',
+        )).toBeTruthy();
+    });
+
     it('surfaces a thrown error (e.g. a wrong password) without losing the typed password field', async () => {
         const restoreLabelsRequest = vi.fn(async () => { throw new Error('Invalid password'); });
         mount(restoreLabelsRequest);

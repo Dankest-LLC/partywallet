@@ -42,6 +42,7 @@ import {
     isTestSendFiat,
 } from '../../../schemas/settings.js';
 import { formatFiatAmount } from '../../utils/fiatAmountFormat.js';
+import { userFacingMessage } from '../../utils/userFacingMessage.js';
 import {
     dropFieldGrouping,
     formatWithThousands,
@@ -118,7 +119,7 @@ export function BiometricEnablePage({ onDone }) {
             setBusy(false);
             setError(err?.name === 'InvalidPasswordError'
                 ? t('settings.security.biometricWrongPassword')
-                : (err?.message || t('settings.security.biometricWrongPassword')));
+                : userFacingMessage(err, t('settings.security.biometricWrongPassword')));
             return;
         }
         try {

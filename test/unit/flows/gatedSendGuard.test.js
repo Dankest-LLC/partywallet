@@ -30,6 +30,7 @@ import {
     gatedGroupThreshold,
     GatedSendKeysMissingError,
     GatedRecipientPubkeyMissingError,
+    GatedSendTickUnresolvedError,
 } from '../../../packages/core/src/flows/gatedSendGuard.js';
 import { PubkeyMismatchError } from '../../../packages/core/src/flows/messageAction.js';
 import {
@@ -59,6 +60,7 @@ function gatedRow(keyHash, actionIndex) {
 function makeSdk(overrides = {}) {
     const keyByBuf = (k) => (k.equals(KEY_A) ? HASH_A : (k.equals(KEY_B) ? HASH_B : null));
     return {
+        getToken: vi.fn(async (tick) => [{ info: { tick } }]),
         getFiles: vi.fn(async () => [gatedRow(HASH_A, '100')]),
         getPublicKey: vi.fn(async () => RECIPIENT_PUBKEY),
         gatedFile: {
@@ -231,9 +233,31 @@ describe('prepareGatedSend detection', () => {
         expect(sdk.getFiles).not.toHaveBeenCalled();
     });
 
+    it('resolves a ^id tick for gating while preserving it in the SEND command', async () => {
+        const sdk = makeSdk({ getToken: vi.fn(async () => [{ info: { tick: 'GATED' } }]) });
+        const vault = makeVault();
+        seedVaultKey(vault, HASH_A, KEY_A.toString('hex'));
+
+        const plan = await prepareGatedSend(makeArgs({ sdk, vault, tick: '^123' }));
+
+        expect(sdk.getToken).toHaveBeenCalledWith('^123');
+        expect(sdk.getFiles).toHaveBeenCalledWith('GATED', 'gate');
+        expect(plan.actionData.params.COMMAND).toMatch(/^SEND\|0\|\^123\|/);
+    });
+
     it('returns null for a ^id tick (indexer backstop documented)', async () => {
-        const sdk = makeSdk();
-        expect(await prepareGatedSend(makeArgs({ sdk, tick: '^123' }))).toBeNull();
+        const sdk = makeSdk({
+            getToken: vi.fn(async () => [{ info: { tick: 'PLAIN' } }]),
+            getFiles: vi.fn(async () => []),
+        });
+        expect(await prepareGatedSend(makeArgs({ sdk, tick: '^124' }))).toBeNull();
+        expect(sdk.getFiles).toHaveBeenCalledWith('PLAIN', 'gate');
+    });
+
+    it('refuses a ^id tick that cannot be resolved', async () => {
+        const sdk = makeSdk({ getToken: vi.fn(async () => []) });
+        await expect(prepareGatedSend(makeArgs({ sdk, tick: '^125' })))
+            .rejects.toBeInstanceOf(GatedSendTickUnresolvedError);
         expect(sdk.getFiles).not.toHaveBeenCalled();
     });
 
@@ -392,8 +416,16 @@ describe('gatedSendReadiness', () => {
         const sdk = makeSdk({ getFiles: vi.fn(async () => []) });
         const base = makeArgs({ sdk });
         expect((await gatedSendReadiness({ ...base, tick: 'BTC' })).state).toBe('ungated');
+        sdk.getToken.mockResolvedValueOnce([]);
         expect((await gatedSendReadiness({ ...base, tick: '^9' })).state).toBe('ungated');
         expect((await gatedSendReadiness({ ...base, tick: 'GATED' })).state).toBe('ungated');
+    });
+
+    it('reports caret ticks using their resolved gated ticker', async () => {
+        const sdk = makeSdk({ getToken: vi.fn(async () => [{ info: { tick: 'GATED' } }]) });
+        const report = await gatedSendReadiness(makeArgs({ sdk, tick: '^9' }));
+        expect(report.state).toBe('blocked');
+        expect(sdk.getFiles).toHaveBeenCalledWith('GATED', 'gate');
     });
 
     it('reports ready / partial / blocked from vault key coverage', async () => {

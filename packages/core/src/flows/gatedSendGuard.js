@@ -9,12 +9,13 @@
 // contact legal@dankest.llc.
 
 // gatedSendGuard (PC-26): once a token has an active gated FILE, the
-// indexer rejects any SEND of it that is not paired IN THE SAME
+// indexer rejects any matching SEND of it that is not paired IN THE SAME
 // TRANSACTION with a MESSAGE v2 to the destination carrying the pack
 // key(s). The pairing is structural: sibling actions only exist inside
 // a BATCH (the indexer's SIBLING_ACTIONS is populated by the BATCH
-// handler alone), so a bare gated SEND is ALWAYS rejected, even for a
-// single recipient. See Token_Gated_Content.md and the §12 B1-a
+// handler alone). Resolve caret ids here because, before the caret pack-key
+// gate, a caret-form TICK does not match a named pack and can settle without
+// its key. See Token_Gated_Content.md and the §12 B1-a
 // verification notes in the wallet coverage spec.
 //
 // This module is the one compose-time chokepoint every SEND-building
@@ -102,15 +103,49 @@ export class GatedRecipientPubkeyMissingError extends Error {
     }
 }
 
+export class GatedSendTickUnresolvedError extends Error {
+    /** @param {string} tick */
+    constructor(tick) {
+        super(`${tick} could not be resolved to a token name, so the wallet cannot verify its gated-content handoff.`);
+        this.name = 'GatedSendTickUnresolvedError';
+        this.code = 'GATED_SEND_TICK_UNRESOLVED';
+        this.userFacing = true;
+        this.tick = tick;
+    }
+}
+
 // Cache positive groups per (chainId, tick) to spare repeat explorer calls.
 // Skip empty results so a newly published gated FILE guards the next send.
 // Expire positives after one minute to bound stale explorer answers.
 const GROUPS_TTL_MS = 60_000;
 /** @type {Map<string, { at: number, groups: any[] }>} */
 const GROUPS_CACHE = new Map();
+/** @type {Map<string, string>} */
+const CARET_TICK_CACHE = new Map();
 
 export function clearGatedGroupsCache() {
     GROUPS_CACHE.clear();
+    CARET_TICK_CACHE.clear();
+}
+
+/** Resolve a numeric token reference to the ticker used by gated pack rows. */
+export async function resolveGateTicker({ sdk, chainId, tick }) {
+    const normalized = String(tick ?? '').trim().toUpperCase();
+    if (!/^\^\d+$/.test(normalized)) return normalized;
+    const cacheKey = `${chainId}|${normalized}`;
+    const cached = CARET_TICK_CACHE.get(cacheKey);
+    if (cached) return cached;
+    if (typeof sdk?.getToken !== 'function') return null;
+    try {
+        const raw = await sdk.getToken(normalized);
+        const row = Array.isArray(raw) ? raw[0] : raw;
+        const named = String(row?.info?.tick ?? row?.tick ?? '').trim().toUpperCase();
+        if (!named || named.startsWith('^')) return null;
+        CARET_TICK_CACHE.set(cacheKey, named);
+        return named;
+    } catch {
+        return null;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -369,17 +404,17 @@ export async function prepareGatedSend({
 }) {
     const descriptor = chainRegistry?.get?.(chainId);
     const coin = descriptor ? PROTOCOL_COIN_TICKER[descriptor.coin] : null;
-    const tickUpper = String(tick).trim().toUpperCase();
+    const requestedTick = String(tick).trim().toUpperCase();
     // Native-coin sends move coin, not a tick; nothing can gate them.
-    if (coin && tickUpper === coin) return null;
-    // TICK_ID (^id) sends bypass detection by design: gate_ticker rows
-    // carry the ticker name, so a ^id alias cannot match. The indexer
-    // still rejects an unpaired gated send, so the failure mode is a
-    // rejected action, never stranded funds. Send.jsx composes by name.
-    if (tickUpper.startsWith('^')) return null;
+    if (coin && requestedTick === coin) return null;
 
     const sdk = sdkRegistry.get(chainId);
     if (!sdk?.gatedFile || !sdk?.messaging) return null;
+    // Resolve caret ids here and fail closed when their pack rows cannot be
+    // checked because the unarmed mainnet gate does not reject an unpaired
+    // caret-form SEND.
+    const tickUpper = await resolveGateTicker({ sdk, chainId, tick: requestedTick });
+    if (!tickUpper) throw new GatedSendTickUnresolvedError(requestedTick);
 
     const allGroups = await getGatedGroupsForSend({ sdk, chainId, tick: tickUpper });
     if (allGroups.length === 0) return null;
@@ -474,7 +509,7 @@ export async function prepareGatedSend({
  * Pre-submit readiness report for the Send UI: is the tick gated, and
  * which pack keys does the wallet hold? Secret-free (key hashes and
  * booleans only) so it can cross the messaging boundary. `state`:
- *   'ungated'  no active gated groups (or native/^id tick)
+ *   'ungated'  no active gated groups, a native tick, or an unresolved caret tick
  *   'ready'    every pack key held
  *   'partial'  some keys held; send composes but the caller must warn
  *   'blocked'  no keys held; the flow guard would hard-block
@@ -504,10 +539,12 @@ export async function gatedSendReadiness({
     const ungated = { state: /** @type {const} */ ('ungated'), groups: [] };
     const descriptor = chainRegistry?.get?.(chainId);
     const coin = descriptor ? PROTOCOL_COIN_TICKER[descriptor.coin] : null;
-    const tickUpper = String(tick || '').trim().toUpperCase();
-    if (!tickUpper || tickUpper.startsWith('^') || (coin && tickUpper === coin)) return ungated;
+    const requestedTick = String(tick || '').trim().toUpperCase();
+    if (!requestedTick || (coin && requestedTick === coin)) return ungated;
     const sdk = sdkRegistry.get(chainId);
     if (!sdk?.gatedFile) return ungated;
+    const tickUpper = await resolveGateTicker({ sdk, chainId, tick: requestedTick });
+    if (!tickUpper) return ungated;
 
     const allGroups = await getGatedGroupsForSend({ sdk, chainId, tick: tickUpper });
     if (allGroups.length === 0) return ungated;

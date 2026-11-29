@@ -186,6 +186,13 @@ describe('validatePendingTx', () => {
         }
     });
 
+    it('accepts a boolean reveal-retired marker and rejects other types', () => {
+        const tx = createPendingTx(BASE_INPUT);
+        expect(validatePendingTx({ ...tx, revealRetired: true }).ok).toBe(true);
+        expect(validatePendingTx({ ...tx, revealRetired: false }).ok).toBe(true);
+        expect(validatePendingTx({ ...tx, revealRetired: 'yes' }).ok).toBe(false);
+    });
+
     it('rejects invalid broadcastAt', () => {
         const tx = createPendingTx(BASE_INPUT);
         expect(validatePendingTx({ ...tx, broadcastAt: 'bad' }).ok).toBe(false);

@@ -477,6 +477,7 @@ export function SweepForm({
     const CONFIRM_MODAL_PHASES = ['preflighting', 'ready', 'signing', 'rechecking'];
     const confirmModalOpen = CONFIRM_MODAL_PHASES.includes(confirmAction.phase);
     const passwordValueRef = useRef('');
+    const sweepConfirmSnapshotRef = useRef(/** @type {{ destination: string } | null} */ (null));
     passwordValueRef.current = password;
 
     const decoded = useMemo(() => {
@@ -532,6 +533,7 @@ export function SweepForm({
         if (!chainId || !from) return;
         setSubmitError(null);
         setTypedConfirm('');
+        sweepConfirmSnapshotRef.current = { destination: actionParams.DESTINATION };
         try {
             const res = await confirmAction.confirm({
                 chainId,
@@ -857,6 +859,7 @@ export function SweepForm({
     }
 
     if (confirmModalOpen) {
+        const snapshot = sweepConfirmSnapshotRef.current;
         return (
             <ActionConfirmScreen
                 confirmAction={confirmAction}
@@ -867,7 +870,7 @@ export function SweepForm({
                     direction: 'none',
                     chainId,
                     address: fromAddress?.address,
-                    ...(actionParams.DESTINATION ? { recipient: actionParams.DESTINATION } : {}),
+                    ...(snapshot?.destination ? { recipient: snapshot.destination } : {}),
                     ...(missingKeysNotice ? { notice: missingKeysNotice } : {}),
                 }}
                 screenVariant={variant}

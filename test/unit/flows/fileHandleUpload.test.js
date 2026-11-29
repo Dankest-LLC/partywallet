@@ -175,6 +175,28 @@ describe('file reference route', () => {
         expect(publishMultipartFile).not.toHaveBeenCalled();
     });
 
+    it('lets a gated upload carry raw data larger than one transaction', async () => {
+        const publishMultipartFile = vi.fn(async () => ({ ok: true }));
+        const key = new Uint8Array(32).fill(7);
+        const sdk = {
+            gatedFile: { generateKey: () => ({ key, keyHash: 'ab'.repeat(32) }) },
+        };
+        const gatedKeys = { put: vi.fn(async () => {}) };
+        await expect(handleFileMultipart({
+            walletId: 'wallet-1', chainId: 'btc:regtest', sourceAddress: FROM.address,
+            rawData: 'x'.repeat(400_000), lane: 'envelope', meta: { name: 'gated.bin' },
+            gate: { ticker: 'GATE', minAmount: '' },
+        }, {
+            publishMultipartFile,
+            sdkRegistry: { get: () => sdk },
+            vault: { gatedKeys },
+        })).resolves.toEqual({ ok: true });
+        expect(publishMultipartFile).toHaveBeenCalledTimes(1);
+        const opts = publishMultipartFile.mock.calls[0][0];
+        expect(opts.bytes.length).toBe(400_000);
+        expect([...opts.gate.key]).toEqual([...key]);
+    });
+
     it('removes a stored blob after an assembly mismatch', async () => {
         const mismatch = Object.assign(new Error('mismatch'), {
             code: 'FILE_MULTIPART_MISMATCH',

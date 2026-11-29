@@ -181,7 +181,13 @@ describe('chaos/background/restart-mid-flow', () => {
             settings: { get: async () => ({ ads: { enabled: false, perChain: {} } }) },
             pendingTxs,
             accounts: collection([{ id: 'account-1', walletId: WALLET }]),
-            addresses: collection([{ id: 'address-1', accountId: 'account-1', address: SOURCE }]),
+            addresses: collection([{
+                id: 'address-1',
+                accountId: 'account-1',
+                chain: 'bitcoin',
+                network: 'regtest',
+                address: SOURCE,
+            }]),
         };
         const broadcastTx = vi.fn(() => new Promise(() => {}));
         const signer = {

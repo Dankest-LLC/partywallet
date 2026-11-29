@@ -219,6 +219,24 @@ describe('a send that settles after another surface locks the wallet', () => {
         expect(rows.get(RECORD.id).commitLanded).toBeUndefined();
     });
 
+    it('finishes a late policy refusal as failed after unlock', async () => {
+        const failure = Object.assign(new Error('network changed'), {
+            name: 'ActiveNetworkChangedError',
+            pendingTxId: RECORD.id,
+            pendingTxWriteError: 'Vault is closed (masterKey cleared)',
+        });
+        const { rows, area, outcome } = await sendAcrossLock({ settle: () => { throw failure; } });
+
+        expect(outcome.ok).toBe(false);
+        expect(outcome.error.name).toBe('ActiveNetworkChangedError');
+        expect((await createLockedSendOutcomeStore({ area }).list())[0])
+            .toMatchObject({ kind: 'failed', pendingTxId: RECORD.id });
+
+        await makeHost(vaultOver(rows), area)('send.lockedOutcomes.list', { walletId: W });
+
+        expect(rows.get(RECORD.id)).toMatchObject({ status: 'failed' });
+    });
+
     it('keeps a commit-landed permanent failure broadcast after unlock', async () => {
         const failure = Object.assign(new Error('reveal refused'), {
             name: flows.BROADCAST_FAILED_PERMANENT_NAME,

@@ -203,6 +203,15 @@ for (const row of rows) {
         (t) => ['x64', 'arm64', 'armv7l', 'universal', 'multi'].includes(t),
     ), `unknown arch token in: ${row.join(' ')}`);
 }
+const desktopPattern = /(?:\.dmg|mac.*\.zip|\.exe|win.*\.zip|AppImage|\.deb|mas\.pkg|appx|\.snap)/;
+const desktopRows = rows.filter((row) => desktopPattern.test(row[1]));
+assert.ok(desktopRows.some((row) => row[1] === '*-mas.pkg'), 'the desktop profile guard covers the MAS package');
+assert.ok(desktopRows.some((row) => row[1] === '*-appx.appx'), 'the desktop profile guard covers the appx package');
+assert.ok(desktopRows.some((row) => row[1] === '*.snap'), 'the desktop profile guard covers the snap package');
+assert.ok(
+    desktopRows.every((row) => row[2] === 'default'),
+    'desktop artifacts stay on the default profile until packages/desktop implements profile selection',
+);
 
 // A stale list is caught where it is written, not where it is used: the
 // release that discovers a missing profile should be the one being declared,

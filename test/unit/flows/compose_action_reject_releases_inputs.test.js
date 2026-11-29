@@ -30,7 +30,10 @@ function makeHarness() {
         actions: { createAction: () => ({ actionString: 'SEND|0|JDOG|1|addr', action: 'SEND', version: 0 }) },
         wallet: { decomposePsbt: () => ({ outputs: [{ address: 'source', value: 100 }] }) },
         decoder: {
-            decodeActionStringFromPsbt: () => ({ ok: true, actionString: 'SEND|0|JDOG|1|addr' }),
+            decodeActionStringFromPsbt: () => ({
+                ok: true, actionString: 'SEND|0|JDOG|1|addr', pushes: ['action'],
+            }),
+            rawDataMatches: () => true,
             parse: () => ({ ok: false }),
         },
     };

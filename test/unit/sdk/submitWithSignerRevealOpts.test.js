@@ -129,3 +129,44 @@ describe('the prebuilt reveal is built with the commit compose-side opts', () =>
         expect(h.spendP2sh.mock.calls[0][0].change).toBe(SPENDER);
     });
 });
+
+describe('the reveal preserves the commit compression choice', () => {
+    it('does not compress carried stored bytes again', async () => {
+        const h = makeHarness({
+            encoderOpts: { pubkey: 'pub' },
+            prebuiltPsbt: envelope({ revealOpts: { change: ROTATED, rawData: 'STORED' } }),
+        });
+        await submitWithSigner(h.args);
+        expect(h.spendP2sh.mock.calls[0][0]).toMatchObject({ compress: false, rawData: 'STORED' });
+    });
+
+    it('keeps a carried commit opt-out explicit', async () => {
+        const h = makeHarness({
+            encoderOpts: { pubkey: 'pub', compress: false },
+            prebuiltPsbt: envelope({ revealOpts: { change: ROTATED, rawData: 'RAW' } }),
+        });
+        await submitWithSigner(h.args);
+        expect(h.spendP2sh.mock.calls[0][0].compress).toBe(false);
+    });
+
+    it('forwards an atomic commit opt-out', async () => {
+        const h = makeHarness({
+            encoderOpts: { pubkey: 'pub', compress: false },
+            prebuiltPsbt: undefined,
+        });
+        await submitWithSigner(h.args);
+        expect(h.spendP2sh.mock.calls[0][0].compress).toBe(false);
+    });
+
+    it('leaves the atomic default policy unset', async () => {
+        const h = makeHarness({ encoderOpts: { pubkey: 'pub' }, prebuiltPsbt: undefined });
+        await submitWithSigner(h.args);
+        expect(h.spendP2sh.mock.calls[0][0].compress).toBeUndefined();
+    });
+
+    it('leaves an older prebuilt envelope on the default policy', async () => {
+        const h = makeHarness({ encoderOpts: { pubkey: 'pub' }, prebuiltPsbt: envelope() });
+        await submitWithSigner(h.args);
+        expect(h.spendP2sh.mock.calls[0][0].compress).toBeUndefined();
+    });
+});

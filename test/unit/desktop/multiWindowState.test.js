@@ -266,6 +266,8 @@ describe('desktop custom-network notifications', () => {
     it('announces an add and a removal that took effect, with no settings record', () => {
         expect(stateChangeForMessage({ type: 'chainRegistry.addCustomChain' }, { ok: true, result: { descriptor: {} } }))
             .toEqual({ kind: 'custom-chains' });
+        expect(stateChangeForMessage({ type: 'chainRegistry.replaceCustomChain' }, { ok: true, result: { descriptor: {} } }))
+            .toEqual({ kind: 'custom-chains' });
         expect(stateChangeForMessage({ type: 'chainRegistry.removeCustomChain' }, { ok: true, result: { removed: true } }))
             .toEqual({ kind: 'custom-chains' });
     });

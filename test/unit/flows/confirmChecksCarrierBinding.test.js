@@ -6,9 +6,55 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { composeActionForConfirm } from '../../../packages/core/src/flows/composeActionForConfirm.js';
-import { checkCarrierScripts, assertNoTamper, TamperDetectedError } from '../../../packages/core/src/flows/confirmChecks.js';
+import {
+    checkActionByteMatch,
+    checkCarrierScripts,
+    assertNoTamper,
+    TamperDetectedError,
+} from '../../../packages/core/src/flows/confirmChecks.js';
 
 const OK = { ok: true, reason: null, checked: 1 };
+
+describe('inline payload binding', () => {
+    const decode = (pushes) => () => ({ ok: true, actionString: 'FILE|0|a.txt|text/plain', pushes });
+
+    it('passes decoded pushes and compression state to the SDK matcher', () => {
+        const rawDataMatches = vi.fn(() => true);
+        const result = checkActionByteMatch({
+            psbtHex: 'p', actionString: 'FILE|0|a.txt|text/plain', encoding: 'OP_RETURN',
+            decodeActionFromPsbt: decode(['action', 'payload']), rawData: 'approved',
+            rawDataCompressed: true, rawDataMatches,
+        });
+        expect(result.ok).toBe(true);
+        expect(rawDataMatches).toHaveBeenCalledWith(['action', 'payload'], 'approved', true);
+    });
+
+    it('refuses a substituted payload even when the action string matches', () => {
+        const result = checkActionByteMatch({
+            psbtHex: 'p', actionString: 'FILE|0|a.txt|text/plain', encoding: 'OP_RETURN',
+            decodeActionFromPsbt: decode(['action', 'substituted']), rawData: 'approved',
+            rawDataMatches: () => false,
+        });
+        expect(result).toMatchObject({ ok: false, reason: 'raw-data-mismatch' });
+    });
+
+    it('fails closed when payload verification is required but unavailable', () => {
+        const result = checkActionByteMatch({
+            psbtHex: 'p', actionString: 'FILE|0|a.txt|text/plain', encoding: 'OP_RETURN',
+            decodeActionFromPsbt: decode(['action', 'payload']), rawData: 'approved',
+        });
+        expect(result).toMatchObject({ ok: false, reason: 'no-raw-data-verifier' });
+    });
+
+    it('fails closed when the decoder omits inline pushes', () => {
+        const result = checkActionByteMatch({
+            psbtHex: 'p', actionString: 'FILE|0|a.txt|text/plain', encoding: 'OP_RETURN',
+            decodeActionFromPsbt: decode(undefined), rawData: 'approved',
+            rawDataMatches: () => true,
+        });
+        expect(result).toMatchObject({ ok: false, reason: 'raw-data-pushes-missing' });
+    });
+});
 
 describe('checkCarrierScripts payload binding', () => {
     it('forwards rawData and the compressed flag to the verifier', () => {

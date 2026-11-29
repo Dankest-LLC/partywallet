@@ -839,6 +839,8 @@ const messages = {
         "{count, plural, one {# label change hasn't been saved to the blockchain yet. Publishing needs your wallet password, so the wallet asks once instead of after every rename.} other {# label changes have not been saved to the blockchain yet. Publishing needs your wallet password, so the wallet asks once instead of after every rename.}}",
     'settings.backup.restoredSummary':
         '{contacts, plural, one {Restored # contact} other {Restored # contacts}} and {labels, plural, one {# label} other {# labels}}.',
+    'settings.backup.restorePassphraseRequired':
+        'Lock and unlock this wallet, enter its extra passphrase, then check again.',
     'settings.endpoints.refreshComplete':
         '{count, plural, one {Refresh complete: # network available from the registry.} other {Refresh complete: # networks available from the registry.}}',
     'settings.endpoints.lastRefreshed':

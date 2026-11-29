@@ -155,6 +155,7 @@ function queuedSoldNames(actionData) {
  * @property {object} [waitOpts]
  * @property {(phase: string, data: object) => void} [onProgress]
  * @property {(transactions: { signed: object, revealSigned: object | null, psbtHex?: string, finalPsbtHex?: string }) => void | Promise<void>} [beforeBroadcast] awaited after signing and before any broadcast
+ * @property {() => void | Promise<void>} [assertBroadcastAllowed] side-effect-free final check after the durable broadcast checkpoint
  * @property {boolean} [verifyBuiltTx]   hold the encoder's PSBT to the confirm pipeline's tamper checks before signing (submitWithSigner)
  * @property {boolean} [scopedPayment]   locked auto pay: build with no rotated change address; it follows the automatic donation rule like every other send
  * @property {boolean} [adsPayout]       default true. False when the screen that approved this send cannot name a donation (the dApp approval window): the send still accrues, but never carries the queued donation
@@ -195,6 +196,7 @@ export async function submitAction({
     waitOpts,
     onProgress,
     beforeBroadcast,
+    assertBroadcastAllowed,
     onBroadcastFailure,
     verifyBuiltTx = false,
     scopedPayment = false,
@@ -675,6 +677,7 @@ export async function submitAction({
                 waitOpts,
                 onProgress: composedOnProgress,
                 beforeBroadcast: composedBeforeBroadcast,
+                assertBroadcastAllowed,
                 verifyBuiltTx,
             });
         } catch (err) {

@@ -285,10 +285,26 @@ function loadError(env) {
     // rather than parsing YAML, the same way release-ci.smoke.js does.
     const steps = wf.split(/^ {6}- /m).slice(1);
     const winBuilds = steps.filter((s) => /dist --win/.test(s));
+    const storeBuilds = winBuilds.filter((s) => /dist --win appx(?:\s|$)/.test(s));
+    const signedWinBuilds = winBuilds.filter((s) => !storeBuilds.includes(s));
     assert.ok(winBuilds.length >= 2,
         `release.yml builds Windows artifacts in more than one step (found ${winBuilds.length})`);
+    assert.equal(storeBuilds.length, 1,
+        'release.yml has exactly one appx-only Store build step');
 
-    for (const step of winBuilds) {
+    const storeBuild = storeBuilds[0];
+    assert.match(storeBuild, /XCHAIN_BUILD_APPX:\s*'1'/,
+        'the appx-only step explicitly enables the Store target');
+    assert.ok(!new RegExp(`${REQUIRE_VAR}:`).test(storeBuild),
+        'the appx-only Store step does not require Authenticode signing');
+    assert.ok(!new RegExp(`${SUBJECT_VAR}:`).test(storeBuild),
+        'the appx-only Store step does not select the Authenticode certificate');
+    for (const secret of [...AZURE_CONFIG_VARS, ...AZURE_CREDENTIAL_VARS]) {
+        assert.ok(!new RegExp(`${secret}:`).test(storeBuild),
+            `the appx-only Store step must not pass ${secret}`);
+    }
+
+    for (const step of signedWinBuilds) {
         const name = (/name:\s*(.+)/.exec(step) || [, '(unnamed)'])[1].trim();
         assert.ok(new RegExp(`${REQUIRE_VAR}:\\s*'1'`).test(step),
             `the Windows build step '${name}' must set ${REQUIRE_VAR}: '1', or a missing`
@@ -313,7 +329,7 @@ function loadError(env) {
     const cka = steps.find((s) => /name:\s*Install and register the eSigner CKA/.test(s));
     assert.ok(cka, 'release.yml registers the eSigner CKA in the Windows job');
     const ckaAt = wf.indexOf('Install and register the eSigner CKA');
-    const firstWinBuild = wf.indexOf(winBuilds[0]);
+    const firstWinBuild = wf.indexOf(signedWinBuilds[0]);
     assert.ok(ckaAt >= 0 && ckaAt < firstWinBuild,
         'the eSigner CKA is registered before the first Windows build step');
     for (const secret of ['ES_USERNAME', 'ES_PASSWORD', 'CREDENTIAL_ID', 'ES_TOTP_SECRET', SUBJECT_VAR]) {

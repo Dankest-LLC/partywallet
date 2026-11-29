@@ -444,9 +444,13 @@ export function confirmHeadline({ variant = 'action', actionName = '', decoded =
     const decodedRecipient = bareValue((Array.isArray(decoded?.details) ? decoded.details : [])
         .find((detail) => ADDRESS_LABEL.test(String(detail?.label || '')))?.value);
     const source = form.address || sourceAddress || null;
+    const preferDecodedRecipient = kind === 'sweep' || kind === 'message';
+    const recipient = preferDecodedRecipient
+        ? (decodedRecipient || form.recipient)
+        : (form.recipient || decodedRecipient);
     let address = null;
-    if (spec.address === 'recipient') address = form.recipient || decodedRecipient || source;
-    else if (spec.address === 'recipientOnly') address = form.recipient || decodedRecipient || null;
+    if (spec.address === 'recipient') address = recipient || source;
+    else if (spec.address === 'recipientOnly') address = recipient || null;
     else if (spec.address === 'source') address = source;
     const ctx = { decoded, summary: composed ? { ...form, totals: [] } : form, recipients };
     const fromKind = spec.sentence ? spec.sentence(ctx) : null;

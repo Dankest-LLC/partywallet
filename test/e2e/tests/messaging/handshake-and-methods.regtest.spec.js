@@ -115,7 +115,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 4;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 4;
 /** XCHAIN minted, then partly sent, so this wallet's address spends in single-transaction actions. */
 const KEY_MINT = 10;
 const KEY_SEND = '1';
