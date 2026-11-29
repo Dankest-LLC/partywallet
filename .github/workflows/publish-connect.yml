@@ -35,15 +35,22 @@ jobs:
       - name: Install an OIDC-capable npm CLI
         run: npm install --global "npm@^11.5.1"
 
+      # npm rejects a provenance publish (E422) unless repository.url names the
+      # repository that built it, so check that here before anything is sent.
       - name: Check the tag matches the package version
         env:
           RELEASE_TAG: ${{ github.ref_name }}
+          BUILD_REPO: ${{ github.repository }}
         run: |
           node <<'NODE'
           const pkg = require('./packages/connect/package.json');
           const expected = process.env.RELEASE_TAG.replace(/^connect-v/, '');
           if (pkg.version !== expected) {
             throw new Error(`${pkg.name} is ${pkg.version}, but the tag asks for ${expected}`);
+          }
+          const repoUrl = (pkg.repository?.url || '').replace(/^git\+/, '').replace(/\.git$/, '');
+          if (repoUrl.toLowerCase() !== `https://github.com/${process.env.BUILD_REPO}`.toLowerCase()) {
+            throw new Error(`${pkg.name} repository.url is "${pkg.repository?.url || ''}", but this build runs in ${process.env.BUILD_REPO}`);
           }
           NODE
 

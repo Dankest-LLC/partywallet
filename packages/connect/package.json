@@ -3,6 +3,11 @@
     "version": "1.0.1",
     "license": "MIT",
     "description": "TypeScript type definitions and reference client for the window.xchain dApp bridge",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/XChain-Platform/xchain-wallet.git",
+        "directory": "packages/connect"
+    },
     "main": "./src/runtime.js",
     "types": "./src/index.ts",
     "type": "module",
