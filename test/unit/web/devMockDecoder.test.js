@@ -10,16 +10,31 @@
 import { describe, it, expect } from 'vitest';
 import { createDevMockDecoder } from '../../../packages/web/src/devMockDecoder.js';
 
-const stub = (hex) => (hex === 'good' ? { actionString: 'SEND|0|XCP|1|addr' } : { inputs: [], outputs: [] });
+const ACTION = 'SEND|0|XCP|1|addr';
+const stub = (hex) => (hex === 'good'
+    ? { actionString: ACTION, rawData: [97, 98] }
+    : { inputs: [], outputs: [] });
 
 describe('createDevMockDecoder', () => {
     const decoder = createDevMockDecoder(stub);
 
     it.each(['decodeActionFromPsbt', 'decodeActionStringFromPsbt'])('%s returns ok with the action string', (method) => {
-        expect(decoder[method]('good')).toEqual({ ok: true, actionString: 'SEND|0|XCP|1|addr' });
+        expect(decoder[method]('good')).toEqual({
+            ok: true,
+            actionString: ACTION,
+            pushes: [ACTION, [97, 98]],
+        });
     });
 
     it.each(['decodeActionFromPsbt', 'decodeActionStringFromPsbt'])('%s reports decode-failed without an action string', (method) => {
         expect(decoder[method]('bad')).toEqual({ ok: false, reason: 'decode-failed' });
+    });
+
+    it('matches only the exact approved raw data', () => {
+        const pushes = decoder.decodeActionStringFromPsbt('good').pushes;
+
+        expect(decoder.rawDataMatches(pushes, 'ab', false)).toBe(true);
+        expect(decoder.rawDataMatches(pushes, 'ac', false)).toBe(false);
+        expect(decoder.rawDataMatches(pushes, null, false)).toBe(false);
     });
 });

@@ -106,7 +106,9 @@ function deferred() {
 function ownedWalletTables() {
     return {
         accounts: { findBy: async () => [{ id: 'acct-w1', walletId: W }] },
-        addresses: { list: async () => [{ id: 'addr-w1', accountId: 'acct-w1', address: OWNED_ADDR }] },
+        addresses: { list: async () => [{
+            id: 'addr-w1', accountId: 'acct-w1', chain: 'bitcoin', network: 'regtest', address: OWNED_ADDR,
+        }] },
     };
 }
 
@@ -360,6 +362,36 @@ describe('broadcast.queue.broadcast removes by identity after the network await'
 
 describe('broadcast.queue.broadcast books the ADS verdict the entry carries', () => {
     const mainEntry = (id, extra = {}) => entry(id, { chainId: MAIN, ...extra });
+
+    it.each([
+        ['lands', vi.fn(async () => ({ txid: 'tx-A' }))],
+        ['is already known', vi.fn(async () => { throw new Error('txn-already-known'); })],
+    ])('books a keyed verdict before terminal settlement when the retry %s', async (_label, broadcastTx) => {
+        const terminal = deferred();
+        const pendingTxs = memCollection();
+        const update = pendingTxs.update;
+        pendingTxs.update = async (id, decide) => {
+            const next = decide(await pendingTxs.get(id));
+            if (next?.status === 'broadcast') await terminal.promise;
+            return update(id, () => next);
+        };
+        await pendingTxs.put({
+            id: 'p1', chain: 'bitcoin', network: 'mainnet', fromAddress: OWNED_ADDR,
+            status: 'queued', txHex: TX_HEX,
+        });
+        const adsCommit = {
+            chainId: MAIN, donationIncluded: false, mainnet: true, bookingKey: 'p1',
+        };
+        const h = makeHost({
+            entries: [mainEntry('A', { pendingTxId: 'p1', adsCommit })], pendingTxs, broadcastTx,
+        });
+
+        const inFlight = h.call('broadcast.queue.broadcast', { walletId: W, id: 'A' });
+        await vi.waitFor(() => expect(h.ads().queued).toBe('30.05'));
+        expect(await pendingTxs.get('p1')).toMatchObject({ status: 'broadcasting' });
+        terminal.resolve();
+        expect((await inFlight).ok).toBe(true);
+    });
 
     it('donationIncluded=true takes the donated amount off the queue once the bytes land', async () => {
         const h = makeHost({
@@ -1224,8 +1256,14 @@ describe('a reload rebuilds the queue from the durable PendingTx half', () => {
         },
         addresses: {
             list: async () => ([
-                { id: 'addr-a', accountId: `acct-${W}`, address: A_ADDR },
-                { id: 'addr-b', accountId: `acct-${W2}`, address: B_ADDR },
+                {
+                    id: 'addr-a', accountId: `acct-${W}`,
+                    chain: 'bitcoin', network: 'regtest', address: A_ADDR,
+                },
+                {
+                    id: 'addr-b', accountId: `acct-${W2}`,
+                    chain: 'bitcoin', network: 'regtest', address: B_ADDR,
+                },
             ]),
         },
     });
@@ -1610,7 +1648,10 @@ describe('the host queue keeps a reveal whose commit landed out of failed', () =
             broadcastTx: vi.fn(),
             wallets: { list: async () => [{ id: W }], get: async (id) => ({ id, importedKeys: [] }) },
             accounts: { findBy: async (key, value) => (key === 'walletId' ? [{ id: `acct-${value}`, walletId: value }] : []) },
-            addresses: { list: async () => [{ id: 'addr-a', accountId: `acct-${W}`, address: A_ADDR }] },
+            addresses: { list: async () => [{
+                id: 'addr-a', accountId: `acct-${W}`,
+                chain: 'bitcoin', network: 'regtest', address: A_ADDR,
+            }] },
         });
         const listed = await h.list();
         expect(listed).toHaveLength(1);

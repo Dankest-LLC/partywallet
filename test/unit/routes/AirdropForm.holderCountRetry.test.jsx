@@ -308,6 +308,44 @@ describe('the Airdrop holder-count preview survives one refusal and names any it
         expect(holders).toHaveBeenCalledTimes(1);
     });
 
+    it('counts overlapping holders once across several listed tokens', async () => {
+        const holders = mountAirdrop(async ({ tick }) => ({
+            tick,
+            total: 2,
+            data: tick === LISTED
+                ? [{ address: 'a' }, { address: 'shared' }]
+                : [{ address: 'shared' }, { address: 'c' }],
+        }));
+        await flushTimers();
+        selectOption(screen.getByRole('combobox', { name: /^Airdrop to/ }), 'holders');
+        fireEvent.change(screen.getByLabelText('Tokens (one per line)'), {
+            target: { value: `${LISTED}\n${OTHER}` },
+        });
+        await flushTimers();
+
+        expect(screen.getByText(/2 tokens ·/).textContent).toMatch(/~3 holders right now/);
+        expect(holders).toHaveBeenCalledWith({ chainId: CHAIN, tick: LISTED, all: true });
+        expect(holders).toHaveBeenCalledWith({ chainId: CHAIN, tick: OTHER, all: true });
+    });
+
+    it('keeps the summed upper bound when a full holder set is unavailable', async () => {
+        mountAirdrop(async ({ tick }) => ({
+            tick,
+            total: 3,
+            data: tick === LISTED
+                ? [{ address: 'a' }, { address: 'b' }, { address: 'c' }]
+                : [{ address: 'only-one-of-three' }],
+        }));
+        await flushTimers();
+        selectOption(screen.getByRole('combobox', { name: /^Airdrop to/ }), 'holders');
+        fireEvent.change(screen.getByLabelText('Tokens (one per line)'), {
+            target: { value: `${LISTED}\n${OTHER}` },
+        });
+        await flushTimers();
+
+        expect(screen.getByText(/2 tokens ·/).textContent).toMatch(/~6 holders right now/);
+    });
+
     it('uses shared grammar for symbol tickers and malformed dotted names', async () => {
         const holders = mountAirdrop(async ({ tick }) => (
             { tick, total: 1, data: [{ address: 'a' }] }

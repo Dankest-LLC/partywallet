@@ -77,6 +77,7 @@ import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useSignerReady } from '../hooks/useSignerReady.js';
 import { useSettings } from '../hooks/useSettings.js';
 import { useWalletMode } from '../hooks/useWalletMode.js';
+import { useRegistryVersion } from '../hooks/useSupportedChains.js';
 import { getActiveNetwork } from '../../flows/effectiveNetwork.js';
 import { activeNetworkLabel } from '../utils/activeNetworkSwitch.js';
 import { useConfirmAction } from '../hooks/useConfirmAction.js';
@@ -2304,6 +2305,11 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         }
         return /** @type {{ mode: 'low' | 'normal' | 'fast' | 'custom', customRate?: number }} */ ({ mode: 'normal' });
     });
+    const registryVersion = useRegistryVersion(chainRegistry);
+    const feeUnitRef = useRef({
+        chainId,
+        unit: chainId ? resolveFeeUnit(chainRegistry.get(chainId)) : null,
+    });
     const prefillFeeConsumedRef = useRef(Boolean(
         (prefill?.feePriority && ['low', 'normal', 'fast'].includes(prefill.feePriority))
         || (prefill?.feeSelection && ['low', 'normal', 'fast', 'custom'].includes(prefill.feeSelection.mode)),
@@ -2345,6 +2351,25 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         }
     }, [chainId, chainFeeSettings]);
 
+    // Keep a custom choice stable in smallest units per kB when a live
+    // descriptor changes only how that rate is displayed.
+    useEffect(() => {
+        const unit = chainId ? resolveFeeUnit(chainRegistry.get(chainId)) : null;
+        const previous = feeUnitRef.current;
+        feeUnitRef.current = { chainId, unit };
+        if (!chainId || previous.chainId !== chainId || previous.unit === unit
+            || feePick.mode !== 'custom') return;
+        const customRate = Number(feePick.customRate);
+        if (!Number.isFinite(customRate)) return;
+        const perKb = displayRateToSettingsCustom(previous.unit, customRate);
+        setFeePick((current) => current.mode === 'custom'
+            ? { ...current, customRate: settingsCustomToDisplayRate(unit, perKb) }
+            : current);
+        // registryVersion is the registry mutation signal; feePick is read from
+        // the render caused by that signal and must not retrigger conversion.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [chainId, registryVersion]);
+
     // §44.3 RBF toggle, in the shared Advanced section. The per-send
     // preference seeds from the chain's resolved fee config (§35.10: resolved
     // even with no stored entry, so a chain switch always reseeds) until the
@@ -2376,7 +2401,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             .then((tiers) => { if (!cancelled && tiers) setFeeTiers(tiers); })
             .catch(() => { /* keep the placeholder seed */ });
         return () => { cancelled = true; };
-    }, [chainId, messaging, isDemo]);
+    }, [chainId, messaging, isDemo, registryVersion]);
 
     const feeEstimate = useMemo(() => {
         if (!chainId) return null;
@@ -2393,7 +2418,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         const liveTier = feeTiers ? feeTiers[feePick.mode] : null;
         if (liveTier) return liveTier;
         return estimateNativeSendFee({ chainId, chainRegistry, speed: feePick.mode });
-    }, [chainId, feePick, feeTiers]);
+    }, [chainId, feePick, feeTiers, registryVersion]);
 
     const coinControlChange = useMemo(() => {
         const ticker = nativeTickerFor(descriptor) || '';

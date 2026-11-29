@@ -44,13 +44,15 @@ describe('advancedAction submit options', () => {
 
     it('forwards an explicit ads payout choice and a before-broadcast hook', async () => {
         const beforeBroadcast = vi.fn();
+        const assertBroadcastAllowed = vi.fn();
 
-        await advancedAction(actionOpts({ adsPayout: false, beforeBroadcast }));
+        await advancedAction(actionOpts({ adsPayout: false, beforeBroadcast, assertBroadcastAllowed }));
 
         expect(submitAction).toHaveBeenCalledOnce();
         expect(vi.mocked(submitAction).mock.calls[0][0]).toMatchObject({
             adsPayout: false,
             beforeBroadcast,
+            assertBroadcastAllowed,
             verifyBuiltTx: true,
         });
     });
@@ -61,6 +63,7 @@ describe('advancedAction submit options', () => {
         const submitted = vi.mocked(submitAction).mock.calls[0][0];
         expect(submitted).not.toHaveProperty('adsPayout');
         expect(submitted).not.toHaveProperty('beforeBroadcast');
+        expect(submitted).not.toHaveProperty('assertBroadcastAllowed');
         expect(submitted.verifyBuiltTx).toBe(true);
     });
 });

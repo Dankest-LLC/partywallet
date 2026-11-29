@@ -451,8 +451,8 @@ describe('Edit Network', () => {
     it('replaces the network with the edited descriptor and returns to the list', async () => {
         settings = { ...settings, fees: {} };
         addCustom();
-        messaging.removeCustomChain = vi.fn(async () => ({ removed: true }));
-        messaging.addCustomChain = vi.fn(async ({ descriptor }) => ({ descriptor }));
+        messaging.addCustomChain = vi.fn();
+        messaging.replaceCustomChain = vi.fn(async ({ descriptor }) => ({ descriptor }));
         const onReturnTo = vi.fn();
         render(<CustomNetworkFormPage editChainId={CUSTOM_ID} onReturnTo={onReturnTo} />);
         const name = screen.getByRole('textbox', { name: 'Network name' });
@@ -461,28 +461,29 @@ describe('Edit Network', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Save Network' }));
 
         await waitFor(() => expect(onReturnTo).toHaveBeenCalledWith('developer-test-networks'));
-        expect(messaging.removeCustomChain).toHaveBeenCalledWith({ chainId: CUSTOM_ID });
-        expect(messaging.addCustomChain).toHaveBeenCalledOnce();
-        expect(messaging.addCustomChain.mock.calls[0][0].descriptor).toMatchObject({ id: CUSTOM_ID, displayName: 'Pages Fork Two' });
+        expect(messaging.replaceCustomChain).toHaveBeenCalledOnce();
+        expect(messaging.replaceCustomChain.mock.calls[0][0]).toMatchObject({
+            chainId: CUSTOM_ID,
+            descriptor: { id: CUSTOM_ID, displayName: 'Pages Fork Two' },
+        });
+        expect(messaging.addCustomChain).not.toHaveBeenCalled();
         expect(defaultRegistry().get(CUSTOM_ID)?.displayName).toBe('Pages Fork Two');
     });
 
     it('puts the old descriptor back when the edited one is refused', async () => {
         settings = { ...settings, fees: {} };
         addCustom();
-        messaging.removeCustomChain = vi.fn(async () => ({ removed: true }));
-        messaging.addCustomChain = vi.fn()
-            .mockRejectedValueOnce(new Error('addCustomChain: hub: must be a well-formed https/wss endpoint'))
-            .mockImplementation(async ({ descriptor }) => ({ descriptor }));
+        messaging.addCustomChain = vi.fn();
+        messaging.replaceCustomChain = vi.fn()
+            .mockRejectedValue(new Error('addCustomChain: hub: must be a well-formed https/wss endpoint'));
         const onReturnTo = vi.fn();
         render(<CustomNetworkFormPage editChainId={CUSTOM_ID} onReturnTo={onReturnTo} />);
         fireEvent.change(screen.getByRole('textbox', { name: 'Network name' }), { target: { value: 'Broken Fork' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save Network' }));
 
         expect(await screen.findByText('Hub: must be a well-formed https/wss endpoint.')).toBeTruthy();
-        expect(messaging.addCustomChain).toHaveBeenCalledTimes(2);
-        expect(messaging.addCustomChain.mock.calls[1][0].descriptor).toMatchObject({ id: CUSTOM_ID, displayName: 'Pages Fork' });
-        expect(messaging.addCustomChain.mock.calls[1][0].descriptor.isUserAdded).toBeUndefined();
+        expect(messaging.replaceCustomChain).toHaveBeenCalledOnce();
+        expect(messaging.addCustomChain).not.toHaveBeenCalled();
         expect(defaultRegistry().get(CUSTOM_ID)?.displayName).toBe('Pages Fork');
         expect(onReturnTo).not.toHaveBeenCalled();
     });

@@ -52,18 +52,34 @@ function wallet(ads) {
     let settings = { ...base, fiatCurrency: 'EUR', ads: { ...base.ads, currency: 'EUR', ...ads } };
     const rows = new Map();
     const writes = [];
+    let refuseTerminalWrite = false;
     const copy = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
     const vault = {
         settings: { get: async () => copy(settings), put: async (r) => { settings = copy(r); } },
         pendingTxs: {
-            put: async (r) => { rows.set(r.id, copy(r)); writes.push(copy(r)); },
+            put: async (r) => {
+                if (refuseTerminalWrite && r.status === 'broadcast') {
+                    refuseTerminalWrite = false;
+                    throw new Error('terminal write refused');
+                }
+                rows.set(r.id, copy(r));
+                writes.push(copy(r));
+            },
             get: async (id) => copy(rows.get(id) ?? null),
             findBy: async (k, v) => [...rows.values()].filter((r) => r[k] === v).map(copy),
         },
         accounts: { findBy: async () => [{ id: 'acct-1', walletId: 'w1' }] },
-        addresses: { list: async () => [{ id: 'addr-1', accountId: 'acct-1', address: SOURCE }] },
+        addresses: { list: async () => [{
+            id: 'addr-1', accountId: 'acct-1', chain: 'bitcoin', network: 'mainnet', address: SOURCE,
+        }] },
     };
-    return { vault, ads: () => settings.ads, writes, restore: (r) => rows.set(r.id, copy(r)) };
+    return {
+        vault,
+        ads: () => settings.ads,
+        writes,
+        restore: (r) => rows.set(r.id, copy(r)),
+        refuseNextTerminalWrite: () => { refuseTerminalWrite = true; },
+    };
 }
 
 function chainSdk(broadcastTx) {
@@ -193,6 +209,23 @@ describe('the normal booking and the recovered booking share one key', () => {
         w.restore(checkpoint);
         await drain(w, checkpoint, alreadyKnown());
         expect(w.ads().queued).toBe('0.05');
+    });
+
+    it.each([
+        ['landed', landed],
+        ['already known', alreadyKnown],
+    ])('books before a refused terminal write when resumed bytes are %s', async (_label, firstAnswer) => {
+        const w = wallet({ perTransaction: '0.05', sendAt: '20' });
+        const checkpoint = await interruptedAtCheckpoint(w, 'bitcoin-mainnet');
+        w.refuseNextTerminalWrite();
+
+        await expect(drain(w, checkpoint, firstAnswer())).rejects.toThrow('terminal write refused');
+        expect(w.ads().queued).toBe('0.05');
+        expect((await w.vault.pendingTxs.get(checkpoint.id)).status).toBe('broadcasting');
+
+        await drain(w, checkpoint, alreadyKnown());
+        expect(w.ads().queued).toBe('0.05');
+        expect((await w.vault.pendingTxs.get(checkpoint.id)).status).toBe('broadcast');
     });
 
     it('accrues nothing for a regtest send on either path', async () => {

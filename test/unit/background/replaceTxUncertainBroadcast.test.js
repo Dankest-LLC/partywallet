@@ -82,6 +82,8 @@ function makeVault(rows, put) {
         addresses: { list: vi.fn(async () => [{
             id: 'address-1',
             accountId: 'account-1',
+            chain: 'bitcoin',
+            network: 'regtest',
             address: SOURCE,
             publicKey: '02'.padEnd(66, '1'),
             derivationPath: "m/84'/1'/0'/0/0",

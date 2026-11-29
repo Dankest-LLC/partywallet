@@ -10,6 +10,7 @@
 
 import { createWallet, expect, gotoSection, openPaletteCommand, test } from '../../fixtures/wallet.js';
 import { fieldByLabel, searchTokenPicker } from '../../fixtures/fields.js';
+import { startAfterMainnetLaunch } from '../../fixtures/clock/afterMainnetLaunch.js';
 
 const PASSWORD = 'confirm-top-password';
 const VALID_BTC = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
@@ -113,6 +114,7 @@ for (const viewport of VIEWPORTS) {
 
         for (const flow of FLOWS) {
             test(`${flow.name} resets scroll and focuses the heading`, async ({ page }) => {
+                await startAfterMainnetLaunch(page);
                 await createWallet(page, { password: PASSWORD });
                 await flow.open(page);
                 await expectConfirmAtTop(page);

@@ -57,6 +57,29 @@ export function usesBip39Passphrase(wallet) {
     return (wallet?.format ?? 'bip39') === 'bip39' && wallet?.passphraseEnabled === true;
 }
 
+/**
+ * Explain why a caller-supplied BIP39 passphrase cannot be used for this
+ * wallet's seed derivation, or return null when the inputs are compatible.
+ */
+export function bip39PassphraseRefusal({
+    format = 'bip39',
+    passphraseEnabled = false,
+    hasStoredPassphrase = false,
+    bip39Passphrase = '',
+} = {}) {
+    if (format === 'bip39' && passphraseEnabled
+        && !hasStoredPassphrase && bip39Passphrase.length === 0) {
+        return 'passphrase-required';
+    }
+    if (format === 'counterwallet-legacy' && bip39Passphrase.length > 0) {
+        return 'legacy-passphrase';
+    }
+    if (format === 'wif-only' && bip39Passphrase.length > 0) {
+        return 'wif-only-passphrase';
+    }
+    return null;
+}
+
 export const WALLET_ORIGINS = /** @type {const} */ ([
     'created',
     'demo',

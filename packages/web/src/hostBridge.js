@@ -131,6 +131,7 @@ import {
     installDevMockConsole,
 } from './devMockEvents.js';
 import { buildDevMockActionString } from './devMockActionString.js';
+import { createDevMockDecoder, encodeDevMockRawData } from './devMockDecoder.js';
 
 // The page holds the open vault itself and caches no session key or signing
 // password, so a password change only needs the meta slot kdfParams the vault
@@ -386,12 +387,7 @@ const createDevMockSdk = import.meta.env?.PROD ? null : (constructorOpts) => {
         }
         return { inputs: [], outputs: [] };
     };
-    const decodeMockAction = (psbtHex) => {
-        const decoded = decodeMockPsbt(psbtHex);
-        return decoded?.actionString
-            ? { ok: true, actionString: decoded.actionString }
-            : { ok: false, reason: 'decode-failed' };
-    };
+    const devMockDecoder = createDevMockDecoder(decodeMockPsbt);
 
     // Read-side stub. Any `get*` method the wallet calls before the
     // real SDK has finished loading (or when the real SDK isn't
@@ -584,7 +580,7 @@ const createDevMockSdk = import.meta.env?.PROD ? null : (constructorOpts) => {
             },
         },
         encoder: {
-            async createTx({ data, pubkey, customOutputs, change }) {
+            async createTx({ data, rawData, pubkey, customOutputs, change }) {
                 const changeAddr = change
                     || mockDeriveAddress(chainId, undefined, pubkey);
                 const outputs = [
@@ -606,18 +602,19 @@ const createDevMockSdk = import.meta.env?.PROD ? null : (constructorOpts) => {
                     // Change back to the wallet's own (source) address.
                     { address: changeAddr, scriptPubKeyHex: '0014', scriptType: 'p2wpkh', value: 1000 },
                 ];
-                return { psbt: encodeMockPsbt({ actionString: data, outputs, inputs: [{ index: 0 }] }), encoding: 'OP_RETURN' };
+                return {
+                    psbt: encodeMockPsbt({
+                        actionString: data,
+                        rawData: encodeDevMockRawData(rawData),
+                        outputs,
+                        inputs: [{ index: 0 }],
+                    }),
+                    encoding: 'OP_RETURN',
+                };
             },
             broadcastTx() { return Promise.reject(new Error('Dev SDK stub: broadcast requires the real xchain-sdk')); },
         },
-        decoder: {
-            decodeActionFromPsbt(psbtHex) {
-                return decodeMockAction(psbtHex);
-            },
-            decodeActionStringFromPsbt(psbtHex) {
-                return decodeMockAction(psbtHex);
-            },
-        },
+        decoder: devMockDecoder,
         // Best-effort dev pre-flight: parses a SEND string and flags an
         // insufficient balance against the dev balance dataset so the
         // excess-amount fail->fix flow is exercisable; otherwise passes.

@@ -168,12 +168,19 @@ async function mount(h) {
     return utils;
 }
 
-async function pickFile(utils, size = FILE_BYTES) {
+async function pickFile(utils, size = FILE_BYTES, { waitUntilLoaded = true } = {}) {
     const bytes = new Uint8Array(size);
     for (let i = 0; i < size; i += 1) bytes[i] = (i * 31 + 7) & 0xff;
     const file = new File([bytes], 'big.bin', { type: 'application/octet-stream' });
     const input = utils.container.querySelector('input[type="file"]');
     await domAct(async () => { fireEvent.change(input, { target: { files: [file] } }); await drain(); });
+    // jsdom reads this File through FileReader, whose load event is a later
+    // task. Microtask draining is not a completion signal and can race the
+    // Publish click on a loaded runner. The visible field is populated only
+    // after PublishFileForm has received all bytes.
+    if (waitUntilLoaded) {
+        await waitFor(() => expect(utils.getByDisplayValue(file.name)).toBeTruthy(), WAIT);
+    }
     return file;
 }
 
@@ -304,7 +311,7 @@ describe('a public file above the legacy cap publishes as a Taproot envelope thr
     it('keeps a hardware source on the legacy ceiling and never asks for AUTO', async () => {
         const h = harness({ byChain: { [CHAIN]: [TREZOR] } });
         const utils = await mount(h);
-        await pickFile(utils);
+        await pickFile(utils, FILE_BYTES, { waitUntilLoaded: false });
         await waitFor(() => expect(utils.container.textContent).toMatch(/on-chain ceiling is/), WAIT);
         expect(h.calls.some((c) => c.method === 'composeForConfirm')).toBe(false);
     }, TEST_TIMEOUT);

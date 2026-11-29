@@ -21,6 +21,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('../../../packages/core/src/flows/gatedSendGuard.js', () => ({
     prepareGatedSend: vi.fn(async () => null),
     getGatedGroupsForSend: vi.fn(async () => []),
+    resolveGateTicker: vi.fn(async ({ tick }) => String(tick).trim().toUpperCase()),
+    GatedSendTickUnresolvedError: class GatedSendTickUnresolvedError extends Error {},
 }));
 vi.mock('../../../packages/core/src/flows/submitAction.js', () => ({
     submitAction: vi.fn(async () => ({ txid: 'send-tx-1' })),

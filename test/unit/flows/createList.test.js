@@ -115,4 +115,13 @@ describe('createList names the funding address for UTXO selection', () => {
         expect(encoderOpts.payFeeInNativeCoin).toBe(true);
         expect(encoderOpts).not.toHaveProperty('fee');
     });
+
+    it('forwards the final broadcast guard', async () => {
+        const assertBroadcastAllowed = vi.fn();
+
+        await createList(opts(ROSTER, { assertBroadcastAllowed }));
+
+        expect(vi.mocked(submitAction).mock.calls.at(-1)[0].assertBroadcastAllowed)
+            .toBe(assertBroadcastAllowed);
+    });
 });

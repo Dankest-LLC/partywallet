@@ -144,6 +144,15 @@ describe('protocol token action input edges', () => {
         expect(submission().actionData).toEqual({ action: 'AIRDROP', params: airdropParams });
         expect(submission().pendingTxMeta.actionSummary).toBe('Airdrop 4 UNIT to list #27');
     });
+
+    it('forwards the AIRDROP final broadcast guard', async () => {
+        const assertBroadcastAllowed = vi.fn();
+        const params = { TICK: 'UNIT', AMOUNT: '4', LIST_ACTION_INDEX: '27' };
+
+        await airdropAction(opts(params, { assertBroadcastAllowed }));
+
+        expect(submission().assertBroadcastAllowed).toBe(assertBroadcastAllowed);
+    });
 });
 
 describe('holdersFor explorer response edges', () => {

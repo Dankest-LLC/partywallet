@@ -114,6 +114,7 @@ export function assertBuiltActionMatchesIntent({
         rawDataCompressed: false,
         network: sdk.config && sdk.config.network,
         verifyCarrierScripts: sdk.decoder?.verifyCarrierScripts,
+        rawDataMatches: sdk.decoder?.rawDataMatches,
     });
 
     if (envelope) {

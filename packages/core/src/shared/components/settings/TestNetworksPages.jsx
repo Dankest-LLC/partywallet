@@ -1026,7 +1026,8 @@ function CustomNetworkForm({ editChainId, onReturnTo, settings }) {
         if (busy) return;
         const fieldErrors = validate();
         if (!formErrors.validate(fieldErrors)) return;
-        if (typeof messaging?.addCustomChain !== 'function' || (editing && typeof messaging?.removeCustomChain !== 'function')) {
+        if (typeof messaging?.addCustomChain !== 'function'
+            || (editing && typeof messaging?.replaceCustomChain !== 'function')) {
             formErrors.fail(t('settings.testNetworks.form.addUnwired'));
             return;
         }
@@ -1040,22 +1041,9 @@ function CustomNetworkForm({ editChainId, onReturnTo, settings }) {
         setBusy(true);
         try {
             if (editing) {
-                // No host call replaces a network in one step: remove the old
-                // descriptor, add the new one, and put the old one back if
-                // the new one is refused.
-                const { isUserAdded: _flag, ...previous } = original;
-                await messaging.removeCustomChain({ chainId: original.id });
+                const r = await messaging.replaceCustomChain({ chainId: original.id, descriptor });
                 mirrorRemove(original.id);
-                try {
-                    const r = await messaging.addCustomChain({ descriptor });
-                    mirrorAdd(r?.descriptor ?? descriptor);
-                } catch (err) {
-                    try {
-                        const back = await messaging.addCustomChain({ descriptor: previous });
-                        mirrorAdd(back?.descriptor ?? previous);
-                    } catch { /* the error below still names the refusal */ }
-                    throw err;
-                }
+                mirrorAdd(r?.descriptor ?? descriptor);
                 showToast({ message: t('settings.testNetworks.form.saved', { name: descriptor.displayName || descriptor.id }), variant: 'success' });
             } else {
                 const r = await messaging.addCustomChain({ descriptor });

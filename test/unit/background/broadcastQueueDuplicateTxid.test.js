@@ -95,7 +95,9 @@ describe('broadcast queue rows are unique by txid', () => {
         const second = await boot(storage, async () => new Set(['addr-1']));
         const vault = {
             accounts: { findBy: async () => [] },
-            addresses: { list: async () => [{ id: 'addr-1', address: 'addr-1' }] },
+            addresses: { list: async () => [{
+                id: 'addr-1', chain: 'bitcoin', network: 'regtest', address: 'addr-1',
+            }] },
             pendingTxs: {
                 findBy: async (field, value) => (field === 'status' && value === 'queued' ? [{
                     id: 'p2', status: 'queued', chain: 'bitcoin', network: 'regtest',

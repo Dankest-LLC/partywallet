@@ -42,8 +42,9 @@ function memCollection() {
     };
 }
 
-function makeHost(broadcastTx, { networkKind = 'regtest', activeNetwork = 'regtest' } = {}) {
-    const pendingTxs = memCollection();
+function makeHost(broadcastTx, {
+    networkKind = 'regtest', activeNetwork = 'regtest', pendingTxs = memCollection(),
+} = {}) {
     const snapshots = [];
     const storage = {
         load: async () => ({}),
@@ -99,6 +100,30 @@ function makeHost(broadcastTx, { networkKind = 'regtest', activeNetwork = 'regte
 }
 
 describe('broadcast.signedTx transient handoff', () => {
+    it.each([
+        ['lands', vi.fn(async () => ({ txid: TXID }))],
+        ['is already known', vi.fn(async () => { throw new Error('txn-already-known'); })],
+    ])('books before terminal settlement when a direct broadcast %s', async (_label, broadcastTx) => {
+        let releaseTerminal;
+        const terminal = new Promise((resolve) => { releaseTerminal = resolve; });
+        const pendingTxs = memCollection();
+        const update = pendingTxs.update;
+        pendingTxs.update = async (id, decide) => {
+            const next = decide(await pendingTxs.get(id));
+            if (next?.status === 'broadcast') await terminal;
+            return update(id, () => next);
+        };
+        const h = makeHost(broadcastTx, {
+            networkKind: 'mainnet', activeNetwork: 'mainnet', pendingTxs,
+        });
+
+        const inFlight = h.broadcast();
+        await vi.waitFor(() => expect(h.ads().queued).toBe('0.05'));
+        expect((await pendingTxs.list())[0]).toMatchObject({ status: 'broadcasting' });
+        releaseTerminal();
+        expect((await inFlight).ok).toBe(true);
+    });
+
     it('accrues a mainnet txid once across repeated direct broadcasts', async () => {
         const h = makeHost(vi.fn(async () => ({ txid: TXID })), {
             networkKind: 'mainnet', activeNetwork: 'mainnet',

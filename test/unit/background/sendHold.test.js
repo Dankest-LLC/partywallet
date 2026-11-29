@@ -21,6 +21,9 @@ vi.mock('@xchain-wallet/core', async (importOriginal) => {
 });
 
 import { createBackgroundHost } from '../../../packages/extension/src/background/createBackgroundHost.js';
+import { createDefaultSettings } from '../../../packages/core/src/schemas/settings.js';
+import { Vault } from '../../../packages/core/src/storage/Vault.js';
+import { InMemoryBackend } from '../../../packages/core/src/storage/backend.js';
 import {
     createHoldBeforeBroadcast,
     createSendHoldRegistry,
@@ -55,7 +58,7 @@ function deferred() {
     return { promise, resolve };
 }
 
-function makeHost(sendHold, activeNetworkRef = { current: 'mainnet' }) {
+function makeHost(sendHold, activeNetworkRef = { current: 'mainnet' }, vaultOverride) {
     return createBackgroundHost({
         broadcastQueueStorage: null,
         signThrottleStorage: null,
@@ -63,7 +66,7 @@ function makeHost(sendHold, activeNetworkRef = { current: 'mainnet' }) {
         approvals: { request: async () => ({ approved: true }) },
         bridgeEvents: { emit() {} },
         getDiagnosticContext: () => ({}),
-        vault: {
+        vault: vaultOverride ?? {
             settings: { get: async () => ({ activeNetwork: activeNetworkRef.current }) },
             wallets: { list: async () => [] },
             addresses: { list: async () => [] },
@@ -246,6 +249,54 @@ describe('background send hold wiring', () => {
         expect(response.error.message).toContain('review the payment again');
         expect(response.error.name).toBe('ActiveNetworkChangedError');
         expect(broadcast).not.toHaveBeenCalled();
+    });
+
+    it('rechecks after the durable checkpoint and refuses a later network switch', async () => {
+        const activeNetwork = { current: 'mainnet' };
+        const broadcast = vi.fn();
+        sendTokenMock.mockImplementation(async (opts) => {
+            await opts.beforeBroadcast({ signed: { txHex: '00' }, revealSigned: null });
+            activeNetwork.current = 'testnet';
+            await opts.assertBroadcastAllowed();
+            broadcast();
+            return { txid: 'must-not-broadcast' };
+        });
+
+        const response = await makeHost(undefined, activeNetwork).handle({
+            type: 'action.send',
+            request: { chainId: 'bitcoin-mainnet' },
+        });
+
+        expect(response.ok).toBe(false);
+        expect(response.error.name).toBe('ActiveNetworkChangedError');
+        expect(response.error.message).toContain('review the payment again');
+        expect(broadcast).not.toHaveBeenCalled();
+    });
+
+    it('continues an approved broadcast when a real vault locks at the checkpoint', async () => {
+        const vault = new Vault({
+            backend: new InMemoryBackend(),
+            masterKey: new Uint8Array(32).fill(29),
+        });
+        await vault.open();
+        await vault.settings.put({ ...createDefaultSettings(), activeNetwork: 'mainnet' });
+        const broadcast = vi.fn();
+        sendTokenMock.mockImplementation(async (opts) => {
+            await opts.beforeBroadcast({ signed: { txHex: '00' }, revealSigned: null });
+            vault.close();
+            await opts.assertBroadcastAllowed();
+            broadcast();
+            return { txid: 'tx-after-lock' };
+        });
+
+        const response = await makeHost(undefined, undefined, vault).handle({
+            type: 'action.send',
+            request: { chainId: 'bitcoin-mainnet' },
+        });
+
+        expect(response).toEqual({ ok: true, result: { txid: 'tx-after-lock' } });
+        expect(vault.isOpen).toBe(false);
+        expect(broadcast).toHaveBeenCalledOnce();
     });
 
     it('refuses an unsigned watch-only send for a network that is no longer active', async () => {

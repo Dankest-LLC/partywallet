@@ -107,6 +107,8 @@ function harness(initial = [pending(ORIGINAL, 'original-psbt')], addressOverride
         addresses: { list: vi.fn(async () => [{
             id: 'address-1',
             accountId: 'account-1',
+            chain: 'bitcoin',
+            network: 'regtest',
             address: SOURCE,
             publicKey: '02'.padEnd(66, '1'),
             derivationPath: "m/84'/1'/0'/0/0",
@@ -246,6 +248,17 @@ describe('tx.replace background route', () => {
 
         expect(response.ok).toBe(false);
         expect(response.error.message).toMatch(/did not signal/);
+        expect(h.signPsbt).not.toHaveBeenCalled();
+        expect(h.broadcastTx).not.toHaveBeenCalled();
+    });
+
+    it('rejects matching address text owned only on another network', async () => {
+        const h = harness(undefined, { network: 'testnet' });
+
+        const response = await call(h.host, {});
+
+        expect(response.ok).toBe(false);
+        expect(response.error.message).toBe('tx.replace: transaction is not a pending transaction in this wallet');
         expect(h.signPsbt).not.toHaveBeenCalled();
         expect(h.broadcastTx).not.toHaveBeenCalled();
     });
@@ -493,6 +506,26 @@ describe('tx.replace under a freeze armed while the signer waits', () => {
         expect(response).toMatchObject({ ok: false, error: { name: 'ActiveNetworkChangedError' } });
         expect(h.broadcastTx).not.toHaveBeenCalled();
         expect([...h.rows.values()].some((row) => row.txid === REPLACEMENT)).toBe(false);
+        expect(h.rows.get('pending-aaaa')).toMatchObject({ status: 'broadcast', rbfReplacement: null });
+    });
+
+    it('retires the replacement when the network changes during its checkpoint', async () => {
+        const h = harness();
+        const write = h.put.getMockImplementation();
+        h.put.mockImplementation(async (row) => {
+            const result = await write(row);
+            if (row.txid === REPLACEMENT && row.status === 'broadcasting') {
+                h.setActiveNetwork('mainnet');
+            }
+            return result;
+        });
+
+        const response = await call(h.host, {});
+
+        expect(response).toMatchObject({ ok: false, error: { name: 'ActiveNetworkChangedError' } });
+        expect(h.broadcastTx).not.toHaveBeenCalled();
+        expect([...h.rows.values()].find((row) => row.txid === REPLACEMENT))
+            .toMatchObject({ status: 'failed' });
         expect(h.rows.get('pending-aaaa')).toMatchObject({ status: 'broadcast', rbfReplacement: null });
     });
 });

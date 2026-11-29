@@ -38,9 +38,12 @@ import https from 'node:https';
 import {
     measureColdOpen, coldOpenProfile, coldOpenBurstSize, busiestHost, driveRefocus, routeFamily,
     ZONE_RULES, RATE_LIMIT_SKIP_HOSTS, SBFM_ONLY_SKIP_HOSTS, ATTEMPTS_PER_CALL, COUNTING_PERIOD_SEC,
+    PROFILE_BALANCE_PAGE_ROWS, PROFILE_OBLIGATION_PAGE_ROWS,
 } from '../../../tools/release/cold-open-profile.mjs';
 import { DEFAULT_SDK_NETWORK_OPTIONS } from '../../../packages/core/src/sdk/SDKRegistry.js';
 import { BALANCE_MAX_AGE_MS, BALANCES_BATCH_MAX_ADDRESSES } from '../../../packages/core/src/flows/balances.js';
+import { BALANCES_MAX_PAGES } from '../../../packages/core/src/flows/balancePages.js';
+import { OBLIGATION_PAGE_CAP } from '../../../packages/core/src/market/obligationPaging.js';
 import { COINPAY_BADGE_POLL_MS } from '../../../packages/core/src/shared/hooks/useCoinpayObligations.js';
 import { BUNDLED_DESCRIPTORS } from '../../../packages/core/src/registry/descriptors/index.js';
 
@@ -49,10 +52,9 @@ import { BUNDLED_DESCRIPTORS } from '../../../packages/core/src/registry/descrip
 // Asserted at the socket layer AND at fetch rather than by reading the code,
 // because a refactor can quietly stop suppressing and nothing else would
 // notice until the smoke suite was quietly DDoSing production. The tool
-// suppresses socket requests by re-pointing them at a refused port on
-// loopback, so that property is "no socket was opened to anything but
-// loopback"; it suppresses fetch by replacing it, so that property is "the
-// real fetch was never called".
+// re-points socket requests to a refused port or bounded fixture on loopback,
+// so that property is "no socket was opened to anything but loopback"; it
+// suppresses fetch by replacing it, so the real fetch must never be called.
 const destinations = [];
 const realHttp = http.request;
 const realHttps = https.request;
@@ -70,6 +72,11 @@ let realFetchCalls = 0;
 globalThis.fetch = (...args) => { realFetchCalls += 1; return realFetch(...args); };
 
 const oneAddress = await measureColdOpen({ networkKind: 'testnet', addressesPerChain: 1 });
+const watchedPagination = await measureColdOpen({
+    networkKind: 'testnet', addressesPerChain: 1,
+    tokenRowsPerAddress: PROFILE_BALANCE_PAGE_ROWS + 1,
+    obligationsPerAddress: PROFILE_OBLIGATION_PAGE_ROWS + 1,
+});
 
 http.request = realHttp;
 https.request = realHttps;
@@ -88,6 +95,8 @@ assert.equal(realFetchCalls, 0, 'the light client\'s fetch must be replaced for 
 
 assert.ok(oneAddress.total > 0, 'a cold-open must measure as some requests');
 assert.ok(oneAddress.chains.length >= 3, 'the testnet profile covers every bundled testnet chain');
+assert.equal(PROFILE_BALANCE_PAGE_ROWS, 500, 'balance fixtures match the explorer getBalances default');
+assert.equal(PROFILE_OBLIGATION_PAGE_ROWS, 100, 'obligation fixtures match the explorer list default');
 
 const fiveAddresses = await measureColdOpen({ networkKind: 'testnet', addressesPerChain: 5 });
 assert.ok(
@@ -117,6 +126,34 @@ assert.equal(
     balancesPerChain(pastOneBatch), expectedPerChain(BALANCES_BATCH_MAX_ADDRESSES + 1),
     'one address past the batch size buys a SECOND read per chain, so none is dropped',
 );
+
+const routeCount = (m, key, family) => m[key].filter((r) => routeFamily(r) === family).length;
+const chainCount = oneAddress.chains.length;
+assert.equal(routeCount(watchedPagination, 'requests', 'balances'), chainCount);
+assert.equal(routeCount(watchedPagination, 'recurringRequests', 'balances'), chainCount);
+assert.equal(routeCount(watchedPagination, 'requests', 'coinpay'), chainCount);
+assert.equal(routeCount(watchedPagination, 'badgeRequests', 'coinpay'), chainCount);
+
+const pagedFive = await measureColdOpen({
+    networkKind: 'testnet', addressesPerChain: 5,
+    tokenRowsPerAddress: PROFILE_BALANCE_PAGE_ROWS + 1,
+    obligationsPerAddress: PROFILE_OBLIGATION_PAGE_ROWS + 1,
+});
+assert.equal(routeCount(pagedFive, 'requests', 'balances'), chainCount * 5);
+assert.equal(routeCount(pagedFive, 'requests', 'coinpay'), chainCount * 5);
+const cappedPages = await measureColdOpen({
+    networkKind: 'testnet', addressesPerChain: 1,
+    tokenRowsPerAddress: BALANCES_MAX_PAGES * PROFILE_BALANCE_PAGE_ROWS,
+    obligationsPerAddress: (OBLIGATION_PAGE_CAP + 2) * PROFILE_OBLIGATION_PAGE_ROWS,
+});
+assert.equal(routeCount(cappedPages, 'requests', 'balances'), chainCount * (BALANCES_MAX_PAGES - 1));
+assert.equal(routeCount(cappedPages, 'requests', 'coinpay'), chainCount * OBLIGATION_PAGE_CAP);
+const overBalanceCap = await measureColdOpen({
+    networkKind: 'testnet', addressesPerChain: 1,
+    tokenRowsPerAddress: BALANCES_MAX_PAGES * PROFILE_BALANCE_PAGE_ROWS + 1,
+});
+assert.equal(routeCount(overBalanceCap, 'requests', 'balances'), 0,
+    'a ledger beyond the completeness ceiling makes no continuation reads');
 
 // Every measured request must land on a host a SHIPPED descriptor names. Same
 // property the demo gate pins: a profile of hosts the build stopped using
@@ -338,8 +375,8 @@ assert.equal(balancesRoute.required, balancesRoute.worstMinute * ATTEMPTS_PER_CA
 console.log(
     'OK: cold-open profile smoke (the fan-out is driven out of the real balance, coinpay, proof and'
     + ' chain-registry flows and scales with addresses and tokens rather than being restated; every'
-    + ' socket request is re-pointed at a refused loopback port and the light client\'s fetch is'
-    + ' replaced, so profiling the load never adds it; the proof fan-out is measured and does not'
+    + ' socket request stays on loopback, including successful pagination fixtures, and the light'
+    + ' client\'s fetch is replaced, so profiling the load never adds it; the proof fan-out is measured and does not'
     + ' re-fire on a poll whose token set is unchanged; an alt-tab costs one poll after the data has'
     + ' aged and none before, driven through the shipped throttle; both zone rules are transcribed as'
     + ' read off the rule editors, the General one at 90 per minute excluding the three API hosts and the'

@@ -220,7 +220,7 @@ describe('AirdropForm reconcile with a row that has no member array', () => {
         const messaging = mountReview({ read: () => Promise.resolve({ type: '2', list: [KEPT, respelled] }) });
         await flush();
 
-        expect(document.body.textContent).not.toMatch(/you did not submit/);
+        expect(document.body.textContent).not.toMatch(/you did not submit|network rejected/);
         await submitReview();
         expect(messaging.composeForConfirm).toHaveBeenCalledTimes(1);
     });

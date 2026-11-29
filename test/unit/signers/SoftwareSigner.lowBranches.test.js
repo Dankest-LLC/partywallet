@@ -105,7 +105,7 @@ describe('SoftwareSigner low-coverage branches', () => {
 
         await expect(signer.signMessage({
             message: 'hello', chainId: 'bitcoin', path: "m/49'/0'/0'/0/0",
-        })).resolves.toEqual({ signature: 'signature' });
+        })).resolves.toEqual({ signature: 'signature', signatureFormat: 'legacy' });
         expect(signMessage).toHaveBeenCalledWith(
             'hello', 'wif', { segwitRedeemScript: true },
         );

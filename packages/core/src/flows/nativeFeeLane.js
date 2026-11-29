@@ -85,6 +85,13 @@ export function isChunkEncoding(encoding) {
     return CHUNK_LANE.includes(String(encoding || '').toUpperCase());
 }
 
+/** Whether a retired reveal still owed the donation its commit did not carry. */
+export function retiredRevealReleasesDonation(adsCommit) {
+    return typeof adsCommit?.encoding === 'string'
+        && adsCommit.encoding.length > 0
+        && isChunkEncoding(adsCommit.encoding);
+}
+
 /**
  * A copy of `encoderOpts` with one custom output removed. Matches on address
  * AND value so an unrelated output to the same address is left alone.

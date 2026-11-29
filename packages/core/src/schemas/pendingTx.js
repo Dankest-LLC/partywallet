@@ -95,6 +95,8 @@ export const CONFIRMED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
  * @property {boolean} [commitLanded]  a queued reveal or phase-2 spend whose
  *          commit is already on the network, so no retry or discard may retire
  *          it as 'failed' or delete it. Additive and undefined-tolerant
+ * @property {boolean} [revealRetired]  a commit-landed reveal that will not be
+ *          retried, so reconciliation can end its donation claim by encoding
  * @property {string | null} [commitTxid]  that landed commit's txid, which
  *          the queued record's own txid (the reveal's) no longer names
  * @property {string | null} [revealTxHex]  the signed reveal or phase-2 spend of a
@@ -265,6 +267,12 @@ export function validatePendingTx(record) {
         errors,
         'commitLanded',
         r.commitLanded === undefined || typeof r.commitLanded === 'boolean',
+        'must be a boolean',
+    );
+    check(
+        errors,
+        'revealRetired',
+        r.revealRetired === undefined || typeof r.revealRetired === 'boolean',
         'must be a boolean',
     );
     check(

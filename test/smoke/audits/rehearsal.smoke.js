@@ -941,7 +941,8 @@ const check = (over) => assertRecord({
         const t = /^\/RELEASE_HASHES\/(v[^/]+)\.txt$/.exec(req.url)?.[1];
         const status = publishedTags.get(t) ?? 404;
         res.writeHead(status);
-        res.end(status === 200 ? `# tag: ${t}\n${'0'.repeat(64)}  ./xchain-wallet-${t}-mac-arm64.zip\n` : '');
+        res.end(status === 200 ? `# manifest-version: 2\n# tag: ${t}\n# artifacts: 1\n`
+            + `${'0'.repeat(64)}  ./xchain-wallet-${t}-mac-arm64.zip\n` : '');
     });
     await new Promise((ok) => feed.listen(0, '127.0.0.1', ok));
     const feedBase = `http://127.0.0.1:${feed.address().port}`;
@@ -1118,9 +1119,11 @@ const check = (over) => assertRecord({
 // the publish. These cases pin the whole decision surface, including the one
 // that matters most: what happens when the feed cannot be read.
 {
-    const manifest = (names) => [
+    const manifest = (tag, names) => [
         '# XChain Wallet release manifest',
-        '# tag: v0.338.0',
+        '# manifest-version: 2',
+        `# tag: ${tag}`,
+        `# artifacts: ${names.length}`,
         ...names.map((n) => `${'0'.repeat(64)}  ./${n}`),
     ].join('\n');
 
@@ -1138,7 +1141,7 @@ const check = (over) => assertRecord({
     const shipped = await bootstrapOsesAt({
         previousTag: 'v0.338.0',
         prodFeedBase: base,
-        fetchImpl: stub(200, manifest([
+        fetchImpl: stub(200, manifest('v0.338.0', [
             'xchain-wallet-0.338.0-x64-mac.zip',
             'xchain-wallet-0.338.0-x64.dmg',
             'xchain-wallet-0.338.0-x86_64.AppImage',
@@ -1175,6 +1178,22 @@ const check = (over) => assertRecord({
             + 'the swap requirement');
     }
 
+    const oneArtifact = `${'0'.repeat(64)}  ./xchain-wallet-0.338.0-x64-mac.zip`;
+    for (const [label, body] of [
+        ['an HTML success body', '<html>Temporarily unavailable</html>'],
+        ['a manifest with no tag', `# XChain Wallet release manifest\n${oneArtifact}`],
+        ['a manifest for another tag', `# XChain Wallet release manifest\n# tag: v0.337.0\n${oneArtifact}`],
+        ['a malformed hash row', '# XChain Wallet release manifest\n# tag: v0.338.0\nnot-a-hash  ./wallet.dmg'],
+        ['a truncated artifact roster', `# XChain Wallet release manifest\n# tag: v0.338.0\n# artifacts: 2\n${oneArtifact}`],
+        ['a manifest with no artifacts', '# XChain Wallet release manifest\n# tag: v0.338.0\n# artifacts: 0'],
+    ]) {
+        const shut = await bootstrapOsesAt({
+            previousTag: 'v0.338.0', prodFeedBase: base, fetchImpl: stub(200, body),
+        });
+        assert.deepEqual(shut.oses, [],
+            `${label} must waive no OS: HTTP 200 is not evidence of a complete release manifest`);
+    }
+
     // No feed base resolved at all is the same posture reached by a different
     // road (an unreadable builder config).
     const noBase = await bootstrapOsesAt({ previousTag: 'v0.338.0', prodFeedBase: null });
@@ -1199,19 +1218,19 @@ const check = (over) => assertRecord({
         if (!a) throw new Error(`unexpected fetch for ${url}`);
         return stub(a[0], a[1] ?? '')();
     };
-    const macLinux = manifest(['xchain-wallet-0.2.0-x64-mac.zip', 'xchain-wallet-0.2.0-x86_64.AppImage']);
+    const macLinuxNames = ['xchain-wallet-0.2.0-x64-mac.zip', 'xchain-wallet-0.2.0-x86_64.AppImage'];
     const threeTags = tagsRun(['v0.3.0', 'v0.2.1', 'v0.2.0']);
 
     const walked = await previousPublishedTag({
         repo: '.', tag: 'v0.3.0', prodFeedBase: base, run: threeTags,
-        fetchImpl: byTag({ 'v0.2.1': [404], 'v0.2.0': [200, macLinux] }),
+        fetchImpl: byTag({ 'v0.2.1': [404], 'v0.2.0': [200, manifest('v0.2.0', macLinuxNames)] }),
     });
     assert.equal(walked.previousTag, 'v0.2.0', 'a 404 tag is skipped, never read as the previous release');
     assert.deepEqual(walked.skipped, ['v0.2.1'], 'and the skipped tag is named');
 
     const direct = await previousPublishedTag({
         repo: '.', tag: 'v0.3.0', prodFeedBase: base, run: threeTags,
-        fetchImpl: byTag({ 'v0.2.1': [200, macLinux] }),
+        fetchImpl: byTag({ 'v0.2.1': [200, manifest('v0.2.1', macLinuxNames)] }),
     });
     assert.equal(direct.previousTag, 'v0.2.1', 'a published previous tag is used as it is');
     assert.deepEqual(direct.skipped, []);
@@ -1225,6 +1244,10 @@ const check = (over) => assertRecord({
     for (const [label, args] of [
         ['a 500 on a walked tag', { fetchImpl: byTag({ 'v0.2.1': [404], 'v0.2.0': [500, 'upstream'] }) }],
         ['a network failure on a walked tag', { fetchImpl: byTag({ 'v0.2.1': new Error('fetch failed') }) }],
+        ['an HTML body on a walked tag', { fetchImpl: byTag({ 'v0.2.1': [200, '<html>unavailable</html>'] }) }],
+        ['a wrong-tag manifest', { fetchImpl: byTag({
+            'v0.2.1': [200, manifest('v0.2.0', macLinuxNames)],
+        }) }],
         ['no production feed base', { prodFeedBase: null, fetchImpl: byTag({}) }],
         ['every earlier tag unpublished', { fetchImpl: byTag({ 'v0.2.1': [404], 'v0.2.0': [404] }) }],
     ]) {
@@ -1246,7 +1269,8 @@ const check = (over) => assertRecord({
     const gitOrder = await bootstrapOsesAt({ previousTag: 'v0.2.1', prodFeedBase: base, fetchImpl: stub(404, '') });
     assert.ok(oneOs(gitOrder).ok, 'control: the unpublished git-order base waives every swap');
     const published = await bootstrapOsesAt({
-        previousTag: walked.previousTag, prodFeedBase: base, fetchImpl: stub(200, macLinux),
+        previousTag: walked.previousTag, prodFeedBase: base,
+        fetchImpl: stub(200, manifest('v0.2.0', macLinuxNames)),
     });
     assert.match(oneOs(published).problems.join(' '), /no observed swap on any OS/,
         'with the published predecessor the release still owes an observed swap');
@@ -1254,19 +1278,24 @@ const check = (over) => assertRecord({
     // A publication is not necessarily a DESKTOP publication. An Android-only
     // partial is a published predecessor whose manifest carries no desktop
     // artifact, while desktop users still update from the release before it.
-    const androidOnly = manifest(['xchain-wallet-v0.3.0.apk', 'xchain-wallet-v0.3.0-full.apk']);
+    const androidNames = ['xchain-wallet-v0.3.0.apk', 'xchain-wallet-v0.3.0-full.apk'];
     const walkTags = tagsRun(['v0.4.0', 'v0.3.0', 'v0.2.0']);
     const afterAndroid = { previousTag: 'v0.3.0', prodFeedBase: base, repo: '.', run: walkTags };
 
     // Control: read as a single tag, the Android-only manifest waives every desktop OS.
     const singleTag = await bootstrapOsesAt({
-        ...afterAndroid, repo: null, fetchImpl: byTag({ 'v0.3.0': [200, androidOnly] }),
+        ...afterAndroid, repo: null, fetchImpl: byTag({
+            'v0.3.0': [200, manifest('v0.3.0', androidNames)],
+        }),
     });
     assert.deepEqual(singleTag.oses, desktop, 'control: one Android-only manifest reads as no desktop predecessor');
     assert.ok(oneOs(singleTag).ok, 'control: and that waiver passes a one-os record with no swap at all');
 
     const perOs = await bootstrapOsesAt({
-        ...afterAndroid, fetchImpl: byTag({ 'v0.3.0': [200, androidOnly], 'v0.2.0': [200, macLinux] }),
+        ...afterAndroid, fetchImpl: byTag({
+            'v0.3.0': [200, manifest('v0.3.0', androidNames)],
+            'v0.2.0': [200, manifest('v0.2.0', macLinuxNames)],
+        }),
     });
     assert.deepEqual(perOs.oses, ['win32'],
         'darwin and linux resolve to the mac+Linux release behind the Android-only one and stay DEMANDED');
@@ -1276,18 +1305,26 @@ const check = (over) => assertRecord({
 
     // Every earlier manifest is Android-only: the real first-desktop-release case, still waived.
     const neverDesktop = await bootstrapOsesAt({
-        ...afterAndroid, fetchImpl: byTag({ 'v0.3.0': [200, androidOnly], 'v0.2.0': [200, androidOnly] }),
+        ...afterAndroid, fetchImpl: byTag({
+            'v0.3.0': [200, manifest('v0.3.0', androidNames)],
+            'v0.2.0': [200, manifest('v0.2.0', androidNames)],
+        }),
     });
     assert.deepEqual(neverDesktop.oses, desktop, 'no desktop manifest anywhere behind it waives every desktop OS');
 
     // FAIL SHUT along the walk: any refusal behind the Android-only tag waives NOTHING.
     for (const [label, args] of [
-        ['a 500 on a walked tag', { fetchImpl: byTag({ 'v0.3.0': [200, androidOnly], 'v0.2.0': [500, 'upstream'] }) }],
+        ['a 500 on a walked tag', { fetchImpl: byTag({
+            'v0.3.0': [200, manifest('v0.3.0', androidNames)], 'v0.2.0': [500, 'upstream'],
+        }) }],
         ['a network failure on a walked tag', {
-            fetchImpl: byTag({ 'v0.3.0': [200, androidOnly], 'v0.2.0': new Error('fetch failed') }),
+            fetchImpl: byTag({
+                'v0.3.0': [200, manifest('v0.3.0', androidNames)],
+                'v0.2.0': new Error('fetch failed'),
+            }),
         }],
         ['a tag listing that fails', {
-            fetchImpl: byTag({ 'v0.3.0': [200, androidOnly] }),
+            fetchImpl: byTag({ 'v0.3.0': [200, manifest('v0.3.0', androidNames)] }),
             run: () => { throw new Error('git exploded'); },
         }],
     ]) {

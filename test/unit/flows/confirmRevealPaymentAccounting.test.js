@@ -43,7 +43,10 @@ function makeHarness() {
             })),
         },
         decoder: {
-            decodeActionStringFromPsbt: vi.fn(() => ({ ok: true, actionString: ACTION })),
+            decodeActionStringFromPsbt: vi.fn(() => ({
+                ok: true, actionString: ACTION, pushes: ['action'],
+            })),
+            rawDataMatches: vi.fn(() => true),
             describe: vi.fn(() => ({ summary: 'described', details: [], warnings: [] })),
             verifyCarrierScripts: vi.fn(() => ({ ok: true, reason: null, checked: 1 })),
         },

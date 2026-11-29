@@ -125,7 +125,9 @@ function buildHost(vault, approvals, { signPasswordCache } = {}) {
 }
 
 beforeEach(() => {
-    signMessageFlow.mockReset().mockImplementation(async (args) => ({ signature: 'sig', usedPassword: args.password }));
+    signMessageFlow.mockReset().mockImplementation(async (args) => ({
+        signature: 'sig', signatureFormat: 'legacy', usedPassword: args.password,
+    }));
     sendToken.mockReset().mockImplementation(async (args) => ({ txid: 'tx', usedPassword: args.password }));
 });
 

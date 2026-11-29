@@ -236,6 +236,7 @@ describe('assertNoGatedLegs', () => {
         const sdk = {
             gatedFile: {},
             messaging: {},
+            getToken: vi.fn(async (tick) => [{ info: { tick } }]),
             getFiles: vi.fn(async (tick) => rowsByTick[String(tick).toUpperCase()] || []),
         };
         return {
@@ -274,10 +275,31 @@ describe('assertNoGatedLegs', () => {
 
     it('skips the native coin and ^id ticks, exactly like prepareGatedSend', async () => {
         const { sdk, args } = ctx({});
+        sdk.getToken.mockResolvedValueOnce([{ info: { tick: 'PLAIN' } }]);
         await assertNoGatedLegs({
             ...args,
             legs: [{ to: A, tick: 'BTC', amount: '1' }, { to: B, tick: '^42', amount: '2' }],
         });
+        expect(sdk.getToken).toHaveBeenCalledWith('^42');
+        expect(sdk.getFiles).toHaveBeenCalledWith('PLAIN', 'gate');
+    });
+
+    it('refuses a caret-form gated tick in a multi-recipient send', async () => {
+        const { sdk, args } = ctx({ GATEDC: [gatedRow('GATEDC')] });
+        sdk.getToken.mockResolvedValueOnce([{ info: { tick: 'GATEDC' } }]);
+        await expect(assertNoGatedLegs({
+            ...args,
+            legs: [{ to: A, tick: '^42', amount: '1' }, { to: B, tick: '^42', amount: '2' }],
+        })).rejects.toThrow(/GATEDC has token-gated content/);
+    });
+
+    it('refuses a caret tick whose token name cannot be resolved', async () => {
+        const { sdk, args } = ctx({});
+        sdk.getToken.mockResolvedValueOnce([]);
+        await expect(assertNoGatedLegs({
+            ...args,
+            legs: [{ to: A, tick: '^42', amount: '1' }, { to: B, tick: '^42', amount: '2' }],
+        })).rejects.toThrow(/could not be resolved/);
         expect(sdk.getFiles).not.toHaveBeenCalled();
     });
 

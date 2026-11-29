@@ -429,6 +429,8 @@ describe('recent background host routes across extension, web, and desktop shell
             addresses: collection([{
                 id: 'address-1',
                 accountId: 'account-1',
+                chain: 'bitcoin',
+                network: 'regtest',
                 address: SOURCE,
                 publicKey: '02'.padEnd(66, '1'),
             }]),

@@ -76,7 +76,7 @@ import {
     displayRateToSettingsCustom,
 } from '../../flows/feeEstimate.js';
 import { customFeeReviewStop } from '../../flows/feeEstimate.js';
-import { extractHolderCount } from '../utils/holderRows.js';
+import { completeHolderAddresses, extractHolderCount } from '../utils/holderRows.js';
 import { extractActionIndex } from '../utils/actionIndexFromTx.js';
 import styles from './IssueTokenForm.module.css';
 import { preferredSourceId } from '../addressSelection.js';
@@ -563,11 +563,9 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
     // play right now: typed directly in 'holders' mode, or read off an
     // 'existing' TYPE=1 list's current members. Debounced like
     // DividendForm's holder fetch so fast typing doesn't hammer the
-    // explorer. AIRDROP pays every holder of EACH listed tick
-    // separately (AIRDROP.md: "sends AMOUNT of TICK to holders of each
-    // TICK on the list"), so a wallet holding more than one listed
-    // token can be paid more than once; the total below sums per-tick
-    // holder counts rather than de-duping across tokens.
+    // explorer. AIRDROP collects every listed tick's holders into one set,
+    // so each distinct address is paid once. Multi-token previews therefore
+    // read complete holder lists and count their union.
     const previewTicks = sourceMode === 'holders'
         ? memberTicks
         : (sourceMode === 'existing' && existingListDetail?.kind === 'tick')
@@ -593,11 +591,18 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                         if (cancelled) return { tick: t, count: null, error: null };
                     }
                     try {
-                        const resp = await messaging.getHoldersForToken({ chainId, tick: t });
+                        const resp = await messaging.getHoldersForToken({
+                            chainId,
+                            tick: t,
+                            ...(previewTicks.length > 1 ? { all: true } : {}),
+                        });
                         const count = extractHolderCount(resp);
                         // An unreadable reply is a failed read, so it retries and is named.
                         if (count === null) throw new Error('The explorer reply carries no holder count.');
-                        return { tick: t, count, error: null };
+                        const addresses = previewTicks.length > 1
+                            ? completeHolderAddresses(resp)
+                            : null;
+                        return { tick: t, count, addresses, error: null };
                     } catch (err) {
                         lastErr = err;
                     }
@@ -608,7 +613,12 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                     error: readFailureMessage(lastErr, `count holders of ${t}`),
                 };
             };
-            Promise.all(previewTicks.map(countHolders))
+            const readCounts = async () => {
+                const results = [];
+                for (const tick of previewTicks) results.push(await countHolders(tick));
+                return results;
+            };
+            readCounts()
                 .then((results) => {
                     if (cancelled) return;
                     const valid = results.filter((r) => r.count !== null);
@@ -624,7 +634,12 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                         });
                         return;
                     }
-                    const total = valid.reduce((sum, r) => sum + BigInt(r.count), 0n).toString();
+                    let total = valid.reduce((sum, r) => sum + BigInt(r.count), 0n).toString();
+                    if (previewTicks.length > 1 && valid.every((r) => r.addresses !== null)) {
+                        const addresses = new Set();
+                        valid.forEach((result) => result.addresses.forEach((address) => addresses.add(address)));
+                        total = String(addresses.size);
+                    }
                     setHolderPreview({
                         loading: false,
                         // Any missing token makes the overall payout unknown.
@@ -2320,7 +2335,7 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                     <Textarea
                         id="airdrop-holder-ticks"
                         label="Tokens (one per line)"
-                        help="Enter one token ticker per line. A new token list is published first, then the airdrop is sent to every current holder of those tokens. A wallet holding more than one listed token can receive more than one payout. The holder set is fixed only when the airdrop confirms, so the count is a preview."
+                        help="Enter one token ticker per line. A new token list is published first, then the airdrop is sent to every current holder of those tokens. A wallet holding several listed tokens is paid once. The holder set is fixed only when the airdrop confirms, so the count is a preview."
                         value={ticksText}
                         onChange={(e) => {
                             setTicksText(e.target.value);

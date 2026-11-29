@@ -53,6 +53,7 @@ import { compiledPayloadByteLen, envelopeEncoderOpts, rawDataByteLen } from './e
 import { capRbfToDescriptor } from './rbfCap.js';
 import { assertSafeActionText } from '../shared/utils/actionTextSafety.js';
 import { withDefaultFeePerKb } from './feeEstimate.js';
+import { assertMainnetActionAllowed } from './mainnetPrelaunch.js';
 
 // FILE v0's COMPRESSION field index in the full action string, and the encoder's
 // own field-setting rule mirrored byte for byte (pad the optional fields up to
@@ -166,6 +167,7 @@ export async function composeForConfirm({
     assertSafeActionText(actionData);
     const descriptor = chainRegistry.get(chainId);
     if (!descriptor) throw new Error(`composeForConfirm: unknown chain "${chainId}"`);
+    assertMainnetActionAllowed({ chainId, actionData, descriptor });
     // Cap RBF before anything reads the options, so the preview and the signed bytes agree.
     const requestedEncoderOpts = capRbfToDescriptor(descriptor, withDefaultFeePerKb({
         chainId,

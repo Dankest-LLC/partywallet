@@ -60,7 +60,10 @@ import {
 import { rejectAllApprovals, UserRejectedError } from './Approvals.js';
 import { emitPermissionDiff, noopBridgeEvents } from './bridgeEvents.js';
 import { bridgeErrorCodeFor, bridgeErrorResult } from './errorCodes.js';
-import { SIGN_ACTION_ENABLED as SUPPORTED_BRIDGE_ACTIONS } from './signActionEnabled.js';
+import {
+    SIGN_ACTION_ENABLED as SUPPORTED_BRIDGE_ACTIONS,
+    refusedBatchLeg,
+} from './signActionEnabled.js';
 import { screenSiteActionParams } from './siteActionParams.js';
 import { psbtToSignVerdict } from './psbtToSignGuard.js';
 
@@ -1112,14 +1115,17 @@ async function executeSignAction(req, deps, ctx) {
     } = ctx;
     assertChainPermitted(site, req.chainId);
     const actionName = req.action;
-    if (!SUPPORTED_BRIDGE_ACTIONS.includes(actionName)) {
+    const refusedLeg = refusedBatchLeg(actionName, req.params);
+    if (!SUPPORTED_BRIDGE_ACTIONS.includes(actionName) || refusedLeg) {
         // §43.2 / UnsupportedActionResult: unsupported actions resolve with a
         // structured refusal rather than throwing, so the dApp can read the
         // wallet's current action list and say something useful.
         return {
             ok: false,
             error: 'UNSUPPORTED_ACTION',
-            message: `this wallet does not sign ${String(actionName)}`,
+            message: refusedLeg
+                ? `this wallet does not sign ${refusedLeg} inside BATCH`
+                : `this wallet does not sign ${String(actionName)}`,
             supportedActions: SUPPORTED_BRIDGE_ACTIONS.slice(),
         };
     }
@@ -1136,6 +1142,7 @@ async function executeSignAction(req, deps, ctx) {
     const spendFromAddress = legacyTransfer
         ? spendFromOf(params)
         : addressStringOf(req.from);
+    assertSignActionSource(actionName, legacyTransfer, spendFromAddress);
 
     // §43.3: enforce the per-account scope granted at connect. SEND/SWEEP
     // both spend from the source address; a site scoped to a subset of accounts
@@ -1299,6 +1306,7 @@ async function executeSignAction(req, deps, ctx) {
             trackPendingTx: true,
             verifyBuiltTx: true,
             beforeBroadcast: () => assertChainOnActiveNetwork(deps, req.chainId),
+            assertBroadcastAllowed: () => assertChainOnActiveNetwork(deps, req.chainId, true),
             adsPayout: false,
             onBroadcastFailure,
         });
@@ -1321,6 +1329,7 @@ async function executeSignAction(req, deps, ctx) {
             adsPayout: false,
             chainId: req.chainId,
             beforeBroadcast: () => assertChainOnActiveNetwork(deps, req.chainId),
+            assertBroadcastAllowed: () => assertChainOnActiveNetwork(deps, req.chainId, true),
             onBroadcastFailure,
         });
         return finish(submitted);
@@ -1337,6 +1346,7 @@ async function executeSignAction(req, deps, ctx) {
         trackPendingTx: true,
         adsPayout: false,
         beforeBroadcast: () => assertChainOnActiveNetwork(deps, req.chainId),
+        assertBroadcastAllowed: () => assertChainOnActiveNetwork(deps, req.chainId, true),
         onBroadcastFailure,
     };
     const credentialKey = ['pass', 'word'].join('');
@@ -1512,6 +1522,14 @@ function addressStringOf(value) {
     return typeof value === 'string' ? value : value?.address;
 }
 
+function assertSignActionSource(actionName, legacyTransfer, address) {
+    if (typeof address === 'string' && address.length > 0) return;
+    const source = legacyTransfer
+        ? 'params.fromAddress or a top-level "from" address'
+        : 'a top-level "from" address';
+    throw bridgeError('INVALID_PARAMS', `signAction ${String(actionName)} requires ${source}`);
+}
+
 function usesLegacyTransferFlow(req, actionName, params) {
     if (actionName !== 'SEND' && actionName !== 'SWEEP') return false;
     if (Object.prototype.hasOwnProperty.call(params, 'fromAddress')) return true;
@@ -1602,7 +1620,7 @@ async function resolveSendValues(req, deps, params, spendFromAddress) {
 async function groupedSlot(slotReq, deps, site) {
     const { action: actionName, chainId } = slotReq;
     assertChainPermitted(site, chainId);
-    if (!SUPPORTED_BRIDGE_ACTIONS.includes(actionName)) {
+    if (!SUPPORTED_BRIDGE_ACTIONS.includes(actionName) || refusedBatchLeg(actionName, slotReq.params)) {
         return { row: { chainId, action: actionName, payload: {} }, resolved: null };
     }
     if (site.permissions.canSignAction?.[actionName] === 'never') {
@@ -1614,6 +1632,7 @@ async function groupedSlot(slotReq, deps, site) {
     const spendFromAddress = legacyTransfer
         ? spendFromOf(params)
         : addressStringOf(slotReq.from);
+    assertSignActionSource(actionName, legacyTransfer, spendFromAddress);
     await assertAddressPermitted(deps, site, chainId, spendFromAddress);
     assertNoSigningDivergenceParams(params);
     const resolved = legacyTransfer
@@ -1792,10 +1811,14 @@ function signMessageSuccess(req, result) {
     if (typeof result?.signature !== 'string' || result.signature.length === 0) {
         throw bridgeError('UNREACHABLE', 'signMessage returned no signature');
     }
+    if (result.signatureFormat !== 'legacy' && result.signatureFormat !== 'bip322-simple') {
+        throw bridgeError('UNREACHABLE', 'signMessage returned no signature format');
+    }
     return {
         ok: true,
         address: req.address,
         signature: result?.signature,
+        signatureFormat: result.signatureFormat,
         // No canonicalization happens between the request and the signer, so
         // the signed bytes are the requested message. Stated explicitly rather
         // than left for the dApp to assume.
@@ -1991,8 +2014,16 @@ function assertChainPermitted(site, chainId) {
     }
 }
 
-async function assertChainOnActiveNetwork(deps, chainId) {
-    const settings = await deps.vault.settings.get().catch(() => null);
+async function assertChainOnActiveNetwork(deps, chainId, allowClosedVault = false) {
+    let settings;
+    try {
+        settings = await deps.vault.settings.get();
+    } catch (err) {
+        // Preserve an approved broadcast when locking clears the vault after
+        // its durable checkpoint. Earlier checks already established policy.
+        if (allowClosedVault && deps.vault?.isOpen === false && err?.name === 'VaultStateError') return;
+        settings = null;
+    }
     if (!settings) throw bridgeError('CHAIN_NOT_PERMITTED', chainId);
     const active = filterChainIdsByActiveNetwork([chainId], settings, deps.chainRegistry);
     if (!active.includes(chainId)) {

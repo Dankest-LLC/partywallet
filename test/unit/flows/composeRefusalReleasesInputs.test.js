@@ -34,7 +34,8 @@ function harness({ carried = ACTION, compression } = {}) {
         actions: { createAction: () => ({ actionString: ACTION, action: 'SEND', version: 0 }) },
         wallet: { decomposePsbt: () => ({ outputs: [{ address: 'source', value: 100 }] }) },
         decoder: {
-            decodeActionStringFromPsbt: () => ({ ok: true, actionString: carried }),
+            decodeActionStringFromPsbt: () => ({ ok: true, actionString: carried, pushes: ['action'] }),
+            rawDataMatches: () => true,
             parse: () => ({ ok: false }),
         },
     };

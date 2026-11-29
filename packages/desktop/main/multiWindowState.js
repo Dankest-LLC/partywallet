@@ -63,6 +63,7 @@ export function stateChangeForMessage(message, response) {
         return isPlainObject(settings) ? { kind: 'network', settings } : null;
     }
     if (message.type === 'chainRegistry.addCustomChain') return { kind: 'custom-chains' };
+    if (message.type === 'chainRegistry.replaceCustomChain') return { kind: 'custom-chains' };
     if (message.type === 'chainRegistry.removeCustomChain') {
         return /** @type {any} */ (response.result)?.removed === true ? { kind: 'custom-chains' } : null;
     }

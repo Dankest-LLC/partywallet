@@ -469,6 +469,22 @@ describe('Confirm Standard, every mapped kind', () => {
         expect(getByTestId('confirm-icon').textContent).not.toContain('XYZ');
     });
 
+    it('prefers the composed destination over a caller summary and falls back when absent', () => {
+        const summary = { recipient: 'bc1qformdestination' };
+        expect(confirmHeadline({
+            actionName: 'SWEEP',
+            decoded: { details: [{ label: 'Destination', value: 'bc1qcomposeddestination' }] },
+            summary,
+        }).address).toBe('bc1qcomposeddestination');
+        expect(confirmHeadline({
+            actionName: 'MESSAGE',
+            decoded: { details: [{ label: 'To', value: 'bc1qcomposedmessage' }] },
+            summary,
+        }).address).toBe('bc1qcomposedmessage');
+        expect(confirmHeadline({ actionName: 'SWEEP', decoded: null, summary }).address)
+            .toBe('bc1qformdestination');
+    });
+
     it('shows a token\'s locks as chips inside the facts card', () => {
         expect(lockChips('max supply, description')).toEqual(['Max supply locked', 'Description locked']);
         const { getByTestId, getAllByTestId } = render(<ConfirmActionModal {...props('issue')} />);

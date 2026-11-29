@@ -46,7 +46,9 @@ function vaultWithQueuedRecord(over = {}) {
     return {
         pendingTxs: { findBy: async (k, v) => (record[k] === v ? [{ ...record }] : []) },
         accounts: { findBy: async () => [{ id: 'acct-1', walletId: W }] },
-        addresses: { list: async () => [{ id: 'addr-1', accountId: 'acct-1', address: ADDR }] },
+        addresses: { list: async () => [{
+            id: 'addr-1', accountId: 'acct-1', chain: 'bitcoin', network: 'regtest', address: ADDR,
+        }] },
     };
 }
 

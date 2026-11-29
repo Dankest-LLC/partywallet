@@ -162,6 +162,15 @@ export function ConnectedSitesSection({
     const loadSequence = useRef(0);
     const loadedFrom = useRef(null);
 
+    const navigateToPage = useCallback((nextPage) => {
+        setActionError(null);
+        setPage(nextPage);
+    }, []);
+    const navigateToView = useCallback((nextView) => {
+        setActionError(null);
+        setView(nextView);
+    }, []);
+
     const blocklistWired = typeof messaging?.listBlockedOrigins === 'function'
         && typeof messaging?.blockOrigin === 'function'
         && typeof messaging?.unblockOrigin === 'function';
@@ -302,8 +311,8 @@ export function ConnectedSitesSection({
         if (blockedOrigin) {
             setManualBlock('');
             blockFormErrors.reset();
-            setPage(null);
-            setView('blocked');
+            navigateToPage(null);
+            navigateToView('blocked');
         }
     };
 
@@ -320,7 +329,7 @@ export function ConnectedSitesSection({
     }, [ready, page, openSite, openEntry]);
 
     // System Back and Escape close a drill-in before they leave the page.
-    useBackHandler(page ? () => setPage(null) : undefined, pendingAction !== null, 'screen');
+    useBackHandler(page ? () => navigateToPage(null) : undefined, pendingAction !== null, 'screen');
 
     const filterText = query.trim().toLowerCase();
     const shownSites = useMemo(() => (sites || []).filter((site) => !filterText
@@ -340,7 +349,7 @@ export function ConnectedSitesSection({
     const header = (
         <PageHeader
             nested={page ? true : nested}
-            onBack={page ? () => setPage(null) : onBack}
+            onBack={page ? () => navigateToPage(null) : onBack}
             backLabel={page ? undefined : backLabel}
             backDisabled={Boolean(page) && pendingAction !== null}
             title={title}
@@ -363,7 +372,7 @@ export function ConnectedSitesSection({
                             onClick={() => {
                                 setManualBlock('');
                                 blockFormErrors.reset();
-                                setPage({ kind: 'block' });
+                                navigateToPage({ kind: 'block' });
                             }}
                         >
                             {null}
@@ -373,8 +382,6 @@ export function ConnectedSitesSection({
             ) : null}
         />
     );
-
-    useEffect(() => { setActionError(null); }, [page, view]);
 
     let body;
     if (loading || loadedFrom.current !== messaging) {
@@ -417,7 +424,7 @@ export function ConnectedSitesSection({
                 <SegmentedControl
                     aria-label={t('settings.connectedSites.viewToggle')}
                     value={shownView}
-                    onChange={setView}
+                    onChange={navigateToView}
                     items={[
                         { id: 'allowed', label: <><Icon.LinkIcon aria-hidden="true" /><span>{t('send.advanced.allowed')}</span></> },
                         ...(blocklistWired
@@ -430,14 +437,14 @@ export function ConnectedSitesSection({
                     <AllowedList
                         sites={sites || []}
                         shown={shownSites}
-                        onOpen={(id) => setPage({ kind: 'site', id })}
+                        onOpen={(id) => navigateToPage({ kind: 'site', id })}
                     />
                 ) : null}
                 {shownView === 'blocked' ? (
                     <BlockedList
                         blocked={blocked}
                         shown={shownBlocked}
-                        onOpen={(entry) => setPage({ kind: 'blocked', entry })}
+                        onOpen={(entry) => navigateToPage({ kind: 'blocked', entry })}
                     />
                 ) : null}
                 {shownView === 'options' ? <SignThrottlePanel /> : null}

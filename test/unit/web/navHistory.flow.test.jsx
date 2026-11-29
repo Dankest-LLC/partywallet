@@ -97,7 +97,7 @@ async function openSettingsWallets() {
 async function openWalletDetails() {
     fireEvent.click(await openSettingsWallets());
     await heading('My Wallets');
-    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: /^First Wallet/ }));
+    fireEvent.click(await within(screen.getByRole('main')).findByRole('button', { name: /^First Wallet/ }, LAZY));
     await heading('Wallet Details');
 }
 

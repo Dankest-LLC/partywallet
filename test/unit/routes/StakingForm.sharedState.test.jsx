@@ -149,6 +149,18 @@ describe('the Staking form keeps its values across a switch of action', () => {
         expect(screen.getByRole('slider', { name: 'Network fee' }).getAttribute('aria-valuetext')).toMatch(/^Fast/);
     });
 
+    it('hides developer text when contract addresses fail to load', async () => {
+        const raw = 'addresses.byChain: account "a1" does not belong to wallet "w"';
+        const messaging = methods({
+            getAddressesByChain: vi.fn().mockRejectedValue(new Error(raw)),
+        });
+
+        mount({ target: { kind: 'contract', chainId: CHAIN, contractActionIndex: '2048' }, action: 'stake' }, messaging);
+
+        expect(await screen.findByText('Failed to load addresses.')).toBeInTheDocument();
+        expect(screen.queryByText(raw)).toBeNull();
+    });
+
     it('drops a key it filled in itself when the action changes', async () => {
         const messaging = methods({
             getDelegationsForAddress: vi.fn().mockResolvedValue([{ action_index: 1, signing_pubkey: OTHER_KEY, status: 'valid' }]),

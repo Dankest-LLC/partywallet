@@ -54,6 +54,7 @@ function makeHarness({ encoding = 'P2SH', rawData = 'x'.repeat(2048), compressio
         },
         decoder: {
             decodeActionStringFromPsbt: vi.fn(() => ({ ok: true, actionString: 'ignored' })),
+            rawDataMatches: vi.fn(() => true),
             describe: vi.fn(() => ({ summary: 'file', details: [], warnings: [] })),
             verifyCarrierScripts: vi.fn(() => ({ ok: true })),
         },
@@ -240,7 +241,7 @@ describe('the composed action string is the one the PSBT carries', () => {
         const sdk = h.args.sdkRegistry.get();
         // What decoding the built PSBT really yields on the inline lane.
         sdk.decoder.decodeActionStringFromPsbt = vi.fn(() => ({
-            ok: true, actionString: FILE_ACTION_COMPRESSED,
+            ok: true, actionString: FILE_ACTION_COMPRESSED, pushes: ['action', 'payload'],
         }));
         const envelope = await composeActionForConfirm({
             vault: h.args.vault,
