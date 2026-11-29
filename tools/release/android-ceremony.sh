@@ -477,7 +477,19 @@ sign_with_k9() {
             -keystore "$XCHAIN_K9_KEYSTORE" \
             "$artifact" "$XCHAIN_K9_ALIAS"
     fi
-    jarsigner -verify "$artifact" >/dev/null || die "K9 signature did not verify for $artifact"
+    local verification
+    if ! verification="$(jarsigner -verify "$artifact" 2>&1)"; then
+        printf '%s\n' "$verification" >&2
+        die "K9 signature did not verify for $artifact"
+    fi
+    if printf '%s\n' "$verification" | grep -Fq 'jar is unsigned'; then
+        printf '%s\n' "$verification" >&2
+        die "K9 signature did not verify for $artifact"
+    fi
+    if ! printf '%s\n' "$verification" | grep -Fxq 'jar verified.'; then
+        printf '%s\n' "$verification" >&2
+        die "K9 signature did not verify for $artifact"
+    fi
 }
 sign_with_k9 "$WORK_DIR/$AAB_NAME"
 sign_with_k9 "$WORK_DIR/$WEAR_AAB_NAME"

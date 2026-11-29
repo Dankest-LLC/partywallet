@@ -57,6 +57,7 @@ import {
     readReceiveAddress,
     REGTEST_ADDRESS_RE,
     REGTEST_CHAIN_LABEL,
+    REGTEST_COIN,
     REGTEST_DESTINATION,
     selectVenueChain,
     selectVenueSendAsset,

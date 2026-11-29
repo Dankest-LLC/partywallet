@@ -1005,6 +1005,7 @@ export function AttachContentForm({ walletId, chainId, tick, issuerAddress = nul
                 if (!txid) throw new Error('Link broadcast did not return a transaction ID.');
                 setLinkTxid(txid);
                 setPassword('');
+                invalidateTokenInfo(chainId, tick);
 
                 setStage('done');
             },
@@ -1117,7 +1118,16 @@ export function AttachContentForm({ walletId, chainId, tick, issuerAddress = nul
                     {`Once the link confirms, the artwork shows up wherever ${tick} is displayed. The explorer and wallets read it straight from the network.`}
                 </p>
                 <div className={styles.actions}>
-                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button>
+                    <Button
+                        variant="success"
+                        icon={<Icon.CheckIcon />}
+                        onClick={() => {
+                            invalidateTokenInfo(chainId, tick);
+                            onBack();
+                        }}
+                    >
+                        Done
+                    </Button>
                 </div>
             </>,
         );

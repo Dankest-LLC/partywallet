@@ -396,6 +396,11 @@ if xr_has_header "$SNAP_MANIFEST"; then
         echo "  and native addons were not inspected." >&2
     fi
 
+    if [[ "$(xr_header_field "$SNAP_MANIFEST" 'signing')" == "unattended" ]]; then
+        echo "verify.sh: WARNING - this release was signed UNATTENDED." >&2
+        echo "  No human was at the signing-key pinentry for the key that attests these artifacts." >&2
+    fi
+
     if [[ "$M_GATE" != "enforced" ]]; then
         echo "verify.sh: WARNING - dev-mock gate state is '$M_GATE', not 'enforced'." >&2
         echo "  This release was signed without the gate that keeps the" >&2

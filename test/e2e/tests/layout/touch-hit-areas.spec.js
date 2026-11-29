@@ -130,9 +130,13 @@ test('fee selector stops and edit buttons give a 44px tap area on touch', async 
     await page.getByRole('button', { name: 'New message', exact: true }).click();
     const header = page.getByRole('main').getByRole('button', { name: /^Speed and Fees\b/ });
     if (await header.getAttribute('aria-expanded') !== 'true') await header.click();
-    await expect(page.locator('button[class*="sliderTick"]').first()).toBeVisible({ timeout: 60_000 });
-    const targets = [0, 1, 2, 3].map((i) => ({ name: `fee tier stop ${i + 1}`, selector: 'button[class*="sliderTick"]', index: i }));
+    const feeStops = page.locator('main button[class*="sliderTick"]');
+    await expect(feeStops).toHaveCount(4, { timeout: 60_000 });
+    await expect(feeStops.first()).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: 'Edit exact fee amount' }))
+        .toBeVisible({ timeout: 60_000 });
+    const targets = [0, 1, 2, 3].map((i) => ({ name: `fee tier stop ${i + 1}`, selector: 'main button[class*="sliderTick"]', index: i }));
     // One custom fee editor, the fee amount (G113), so there is no separate rate edit button.
-    targets.push({ name: 'fee amount edit', selector: 'button[class*="readoutEdit"]', index: 0 });
+    targets.push({ name: 'fee amount edit', selector: 'main button[class*="readoutEdit"]', index: 0 });
     expectTapAreas(await page.evaluate(measureHitAreas, targets));
 });
