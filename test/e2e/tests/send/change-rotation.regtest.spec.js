@@ -57,7 +57,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING_BTC = 1;
+const FUNDING_BTC = 0.04;
 const SEND_BTC = '0.01';
 
 function toField(page) {

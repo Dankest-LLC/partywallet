@@ -46,7 +46,7 @@ import { MULTIPART_MANIFEST_ALLOWANCE_BYTES } from '../../../../packages/core/sr
 const UNLOCK_VALUE = ['regtest', 'pass', 'word123'].join('');
 const MAX_MINED_BLOCKS = 12;
 const STAMP = Date.now().toString().slice(-6);
-const FUNDING = 5;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.6 : 5;
 const MINT_XCHAIN = 100;
 const TAPROOT_ARTWORK = Object.freeze({
     ticker: `MPT${STAMP}`,

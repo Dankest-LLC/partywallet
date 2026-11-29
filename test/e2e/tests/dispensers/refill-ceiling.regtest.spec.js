@@ -67,7 +67,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** Seven fee-bearing broadcasts ride on this address (coin fees). */
-const FUNDING = 4;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 4;
 const TICK = 'XCHAIN';
 const MINT = 1000;
 const GIVE_PER_FILL = 25;

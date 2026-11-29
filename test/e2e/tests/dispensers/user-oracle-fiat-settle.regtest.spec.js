@@ -105,7 +105,8 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** The create pays a coin protocol fee AND the oracle's usage fee. */
-const FUNDING = 2;
+const SELLER_FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
+const BUYER_FUNDING = REGTEST_COIN === 'RBTC' ? 1.12 : 2;
 
 /**
  * The oracle Session 33 published from the wallet, and everything the chain
@@ -355,7 +356,7 @@ test.describe(`user-oracle (Mode B) fiat dispensers on ${REGTEST_CHAIN_LABEL}`, 
             expect(seller, `the form has no ${REGTEST_CHAIN_LABEL} address to sign with`)
                 .toMatch(REGTEST_ADDRESS_RE);
 
-            await fundAddress(seller, FUNDING);
+            await fundAddress(seller, SELLER_FUNDING);
             await page.reload();
             await unlockAfterReload(page, PASSWORD);
             await mintXchain(page, MINT);
@@ -447,7 +448,7 @@ test.describe(`user-oracle (Mode B) fiat dispensers on ${REGTEST_CHAIN_LABEL}`, 
                 .toMatch(REGTEST_ADDRESS_RE);
             expect(buyer, 'the buyer wallet derived the seller\'s address').not.toBe(seller);
 
-            await fundAddress(buyer, FUNDING);
+            await fundAddress(buyer, BUYER_FUNDING);
             await page.reload();
             await unlockAfterReload(page, PASSWORD);
             sellerCoinBefore = await coinBalanceSats(seller);

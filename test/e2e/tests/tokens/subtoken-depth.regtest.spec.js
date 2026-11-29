@@ -82,7 +82,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** Three ISSUEs plus a refused one, each paying a real coin fee. */
-const FUNDING = 4;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 4;
 const STAMP = Date.now().toString().slice(-6);
 
 /** Level 1, issued through the DIRECT form - the wizard is the surface under test. */

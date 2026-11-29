@@ -46,7 +46,7 @@ import { kdfStepTimeout } from '../../timeout-budget.js';
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const UNLOCK_VALUE = 'regtestpassword123';
-const FUNDING = 3;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 3;
 const SUPPLY = 10;
 const HOLDER_UNITS = 4;
 const PAYOUT_AMOUNT = 2;

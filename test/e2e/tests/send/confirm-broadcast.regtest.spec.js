@@ -49,7 +49,7 @@ import {
 import { amountAsShown, fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING_BTC = 1;
+const FUNDING_BTC = 0.04;
 const SEND_BTC = '0.01';
 /** The intent sentence up to its recipient, which it draws truncated. */
 const INTENT_WORDS = `Send ${SEND_BTC} ${REGTEST_TICKER} on ${REGTEST_CHAIN_LABEL} to `;

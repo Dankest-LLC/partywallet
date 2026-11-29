@@ -77,7 +77,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** The dispenser create pays a real coin protocol fee on this chain. */
-const FUNDING = 2;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
 const STAMP = Date.now().toString().slice(-6);
 /** What the dispenser sells: XCHAIN, free-mintable on regtest. */
 const MINT = 1000;

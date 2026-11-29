@@ -43,6 +43,7 @@ import {
     ENCODER_URL,
     REGTEST_ADDRESS_RE,
     REGTEST_CHAIN_LABEL,
+    REGTEST_COIN,
     expectConfirmModal,
     explorerJson,
     fundAddress,
@@ -57,7 +58,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 1;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 1;
 const STAMP = Date.now().toString().slice(-6);
 
 /**

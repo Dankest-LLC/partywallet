@@ -54,7 +54,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 2;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
 const SUPPLY = '1000';
 /** XCHAIN minted for the ISSUE protocol fee. */
 const GAS_XCHAIN = 10;

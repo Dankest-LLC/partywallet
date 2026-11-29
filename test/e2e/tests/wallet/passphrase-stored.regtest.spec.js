@@ -135,21 +135,11 @@ const BACKUP_PASSWORD = 'export-envelope-password-5520';
 const BASE_URL = `http://localhost:${Number(process.env.XC_PREVIEW_PORT) || 4183}`;
 
 const STAMP = Date.now().toString().slice(-6);
-/**
- * Enough for an ISSUE's protocol fee plus its miner fee, and it is the protocol
- * fee that sets the number.
- *
- * An ISSUE costs 1.00 XCHAIN, and the venue converts that to COIN through the
- * price the global setup seeds: XCHAIN at $2.00, coin at $0.10, so twenty coin
- * per issuance. A 3-coin funding (which is what the older token specs use, on
- * chains whose coin the seed prices far higher) is refused on this venue by the
- * compose itself with "insufficient funds", never reaching the confirm screen -
- * a venue economics failure that reads exactly like a signing failure.
- */
-const ISSUE_FUNDING = 30;
+/** The ISSUE pays its protocol fee from the XCHAIN minted below. */
+const ISSUE_FUNDING = 0.01;
 /** XCHAIN minted ahead of the ISSUE, to cover its protocol fee with room to spare. */
 const ISSUE_FEE_XCHAIN = 10;
-const SEND_FUNDING = 1;
+const SEND_FUNDING = 0.04;
 const SEND_AMOUNT = '0.01';
 
 /**

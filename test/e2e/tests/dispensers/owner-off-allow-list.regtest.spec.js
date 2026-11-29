@@ -74,7 +74,8 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 2;
+const BUYER_FUNDING = REGTEST_COIN === 'RBTC' ? 0.31 : 2;
+const SELLER_FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
 const TICK = 'XCHAIN';
 const MINT = 1000;
 const GIVE_PER_FILL = 25;
@@ -411,13 +412,13 @@ test.describe(`a dispenser owner off its own allow list, on ${REGTEST_CHAIN_LABE
                 expect(new Set([trapSeller, controlSeller, buyer]).size,
                     'two of the three parties derived the same address').toBe(3);
 
-                await fundAddress(buyer, FUNDING);
+                await fundAddress(buyer, BUYER_FUNDING);
                 await seedPrices();
             });
 
             await test.step('seller A lists the buyer and NOT itself, then opens a dispenser', async () => {
                 await switchToWallet(page, 'Trap Seller');
-                await fundAddress(trapSeller, FUNDING);
+                await fundAddress(trapSeller, SELLER_FUNDING);
                 await page.reload();
                 await unlockAfterReload(page, PASSWORD);
                 await mintXchain(page, MINT);
@@ -432,7 +433,7 @@ test.describe(`a dispenser owner off its own allow list, on ${REGTEST_CHAIN_LABE
 
             await test.step('seller B lists the buyer AND itself, then opens the same dispenser', async () => {
                 await switchToWallet(page, 'Control Seller');
-                await fundAddress(controlSeller, FUNDING);
+                await fundAddress(controlSeller, SELLER_FUNDING);
                 await page.reload();
                 await unlockAfterReload(page, PASSWORD);
                 await mintXchain(page, MINT);
