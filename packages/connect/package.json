@@ -1,6 +1,6 @@
 {
     "name": "@dankest-llc/xchain-connect",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "license": "MIT",
     "description": "TypeScript type definitions and reference client for the window.xchain dApp bridge",
     "main": "./src/runtime.js",
