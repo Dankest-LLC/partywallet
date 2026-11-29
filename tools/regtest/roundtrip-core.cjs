@@ -1,0 +1,303 @@
+// Copyright © 2025–2026 Dankest, LLC
+// Based on XChain Platform by Dankest, LLC – https://dankest.llc
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// This file is part of XChain Platform. Licensed under the GNU Affero
+// General Public License v3.0 or later; see LICENSE.md. A commercial
+// license (without AGPL source-disclosure terms) is available -
+// contact legal@dankest.llc.
+'use strict';
+
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const SDK_PATH = process.env.XCHAIN_SDK_PATH
+    || path.resolve(__dirname, '../../../xchain-sdk');
+const SSH = process.env.XCHAIN_REGTEST_SSH || 'localhost';
+const NODE = process.env.XCHAIN_REGTEST_NODE || 'xchain-node-bitcoin-regtest-node';
+const SDK_OPTS = {
+    network: 'bitcoin-regtest',
+    explorerUrl: 'localhost', explorerPort: Number(process.env.XCHAIN_REGTEST_EXPLORER_PORT || 18080),
+    encoderUrl: 'localhost', encoderPort: Number(process.env.XCHAIN_REGTEST_ENCODER_PORT || 3023),
+    hubUrl: 'localhost', hubPort: Number(process.env.XCHAIN_REGTEST_HUB_PORT || 10000),
+};
+const CLI = ['docker', 'exec', NODE, 'bitcoin-cli', '-conf=/etc/bitcoin/bitcoin.conf', '-rpcport=18444'];
+
+// bitcoin-cli reads rpc credentials from -conf server-side; nothing sensitive crosses the wire here.
+function nodeRpc(args) {
+    return execFileSync('ssh', [SSH, [...CLI, ...args].join(' ')], { encoding: 'utf8' }).trim();
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function randTick(prefix) {
+    const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    let s = prefix;
+    for (let i = 0; i < 6; i++) s += L[Math.floor(Math.random() * L.length)];
+    return s;
+}
+
+async function submit(sdk, label, action, params, signer) {
+    // Explicit funding set: the tracker cannot resolve a raw pubkey to a
+    // script, and since xchain-sdk 5b57555 the SDK no longer falls back
+    // to `change` for address-based selection. sdk.submitAction forwards
+    // `utxos` (but not `sourceAddress`) to create_tx, so fetch the
+    // spender's set by address here, per leg (each prior leg's change is
+    // confirmed by its waitForIndexer before the next fetch).
+    const utxos = await sdk.getUTXOs(signer.address);
+    const res = await sdk.submitAction(
+        { action, params },
+        { pubkey: signer.pubkeyHex, change: signer.address, utxos },
+        { wif: signer.wif, waitForIndexer: true, requireValid: false, timeout: 120000, pollInterval: 2000 },
+    );
+    console.log(`  [${label}] txid=${res.txid} broadcast+confirmed`);
+    return res;
+}
+
+function createRoundtripContext() {
+    const { XChainSDK } = require(SDK_PATH);
+    const sdk = new XChainSDK(SDK_OPTS);
+    return { sdk, nodeRpc, sleep, randTick, submit, path };
+}
+
+async function runCoreRoundtrips({ sdk, nodeRpc, sleep, randTick, submit, path }) {
+    const A = sdk.wallet.generateKeyPair();
+    const addrA = sdk.wallet.deriveAddress(A.publicKeyHex, { type: 'p2wpkh' });
+    const B = sdk.wallet.generateKeyPair();
+    const addrB = sdk.wallet.deriveAddress(B.publicKeyHex, { type: 'p2wpkh' });
+    const signerA = { wif: A.wif, pubkeyHex: A.publicKeyHex, address: addrA };
+    console.log('signer A:', addrA);
+    console.log('target B:', addrB);
+
+    const fundTx = nodeRpc(['sendtoaddress', addrA, '10']);
+    console.log('funded A:', fundTx);
+    nodeRpc(['-generate', '3']);
+    await sleep(6000);
+
+    // 1) LIST v0 create - a complete round-trip proving the compose/fund path.
+    console.log('\n=== LIST v0 create ===');
+    await submit(sdk, 'LIST', 'LIST', { VERSION: '0', TYPE: '2', ITEM: [addrB] }, signerA);
+    await sleep(3000);
+    const lists = await sdk.getLists(addrA, 'address').catch((e) => ({ error: e.message }));
+    const listOk = lists && lists.data && lists.data.some((r) => r.status === 'valid');
+    console.log('  read-back getLists(A) valid row:', listOk ? 'YES' : JSON.stringify(lists).slice(0, 200));
+
+    // 2) FILE at the PC-28 computed ceiling - proves the encoding-aware
+    // size math end-to-end: the encoder must ACCEPT a payload at exactly
+    // maxPublicFileBytes (old flat cap was 7000), the decoder must not
+    // drop the near-8192 compiled push, and the indexer must record the
+    // action. The +1 control must be rejected AT ENCODE TIME (RangeError,
+    // no funds spent) - that encode-side refusal is the failure mode the
+    // wallet's picker/review checks exist to pre-empt.
+    //
+    // ENCODER IDENTITY (FIXED 2026-07-25): the P2SH/P2WSH chunk
+    // lane used to resolve the caller with bitcoin.address.fromBase58Check(
+    // pubKey), so any payload past the OP_RETURN lane composed ONLY from a
+    // base58 LEGACY address; the raw compressed pubkey the SDK/wallet flows
+    // pass (and any bech32 source) crashed create_tx with "Non-base58
+    // character". The encoder now resolves the gate HASH160 from a base58
+    // address, a raw pubkey hex, OR a v0 bech32 P2WPKH address, so this leg
+    // runs from a BECH32 signer with the RAW PUBKEY as identity - byte-for-byte
+    // the wallet's own path, and the direct regression guard.
+    console.log('\n=== FILE at computed max (PC-28, bech32 signer) ===');
+    const { maxPublicFileBytes } = await import(
+        path.resolve(__dirname, '../../packages/core/src/flows/fileSizeLimits.js')
+    );
+    const F = sdk.wallet.generateKeyPair();
+    const addrF = sdk.wallet.deriveAddress(F.publicKeyHex, { type: 'p2wpkh' });
+    console.log('  bech32 FILE signer:', addrF, '(identity = raw pubkey hex)');
+    nodeRpc(['sendtoaddress', addrF, '10']);
+    nodeRpc(['-generate', '3']);
+    await sleep(6000);
+    const fileMeta = { name: 'pc28.bin', type: 'application/octet-stream' };
+    const fileCap = maxPublicFileBytes(fileMeta);
+    console.log(`  computed max for ${fileMeta.name}: ${fileCap} bytes`);
+    const fileParams = { VERSION: '0', NAME: fileMeta.name, TYPE: fileMeta.type };
+    const fileRes = await sdk.submitAction(
+        { action: 'FILE', params: fileParams },
+        { pubkey: F.publicKeyHex, change: addrF, utxos: await sdk.getUTXOs(addrF), rawData: 'A'.repeat(fileCap) },
+        { wif: F.wif, waitForIndexer: true, requireValid: false, timeout: 120000, pollInterval: 2000 },
+    );
+    const fileStatus = fileRes.indexed && (fileRes.indexed.status || fileRes.indexed.state);
+    console.log(`  [FILE] txid=${fileRes.txid} encoding=${fileRes.encoding} indexed status=${fileStatus}`);
+    let fileRejectOk = false;
+    try {
+        await sdk.submitAction(
+            { action: 'FILE', params: fileParams },
+            { pubkey: F.publicKeyHex, change: addrF, utxos: await sdk.getUTXOs(addrF), rawData: 'A'.repeat(fileCap + 1) },
+            { wif: F.wif, waitForIndexer: false },
+        );
+        console.log('  [FILE+1] UNEXPECTED: encoder accepted an over-ceiling payload');
+    } catch (e) {
+        fileRejectOk = /too large|exceeds maximum/i.test(e && e.message || '');
+        console.log(`  [FILE+1] rejected at encode time: ${fileRejectOk ? 'YES' : `UNEXPECTED (${e.message})`}`);
+    }
+
+    // 3) ISSUE - composes/broadcasts; indexes invalid without the XCHAIN fee (see LIMITATION).
+    console.log('\n=== ISSUE (compose/broadcast path) ===');
+    const tick = randTick('RT');
+    await submit(sdk, 'ISSUE', 'ISSUE',
+        { VERSION: '0', TICK: tick, MAX_SUPPLY: '1000000', MINT_SUPPLY: '1000000', DECIMALS: '0', DESCRIPTION: 'roundtrip token' },
+        signerA);
+    // TODO(native-fee): premine to A via nativeFeePreflight to make this valid and enable a real token SEND.
+
+    // 4) SEND - composes/broadcasts through the shared buildSendPsbt/encoder path.
+    console.log('\n=== SEND (compose/broadcast path) ===');
+    await submit(sdk, 'SEND', 'SEND', { VERSION: '0', TICK: tick, AMOUNT: '100', DESTINATION: addrB }, signerA);
+
+    // 5) SWEEP with a REAL moving balance (PC-34): XCHAIN is freely
+    // MINTable on regtest by any address (no ISSUE fee), so a MINT gives
+    // the sweeper an actual token balance AND the XCHAIN to pay the
+    // SWEEP's own fee. The sweep must index VALID, and the read-back
+    // must show the residual XCHAIN (mint minus the sweep fee) credited
+    // to the destination with the source emptied - the first leg in
+    // this driver where a token balance verifiably MOVES.
+    console.log('\n=== MINT XCHAIN + SWEEP (PC-34) ===');
+    const S = sdk.wallet.generateKeyPair();
+    const addrS = sdk.wallet.deriveAddress(S.publicKeyHex, { type: 'p2wpkh' });
+    const signerS = { wif: S.wif, pubkeyHex: S.publicKeyHex, address: addrS };
+    console.log('  sweep signer S:', addrS);
+    nodeRpc(['sendtoaddress', addrS, '5']);
+    nodeRpc(['-generate', '3']);
+    await sleep(6000);
+    await submit(sdk, 'MINT', 'MINT', { VERSION: '0', TICK: 'XCHAIN', AMOUNT: '100' }, signerS);
+    await sleep(3000);
+    const sweepRes = await submit(sdk, 'SWEEP', 'SWEEP', {
+        VERSION: '0', DESTINATION: addrB, BALANCES: '1', OWNERSHIPS: '1',
+        ORDERS: '0', SWAPS: '0', DISPENSERS: '0', MEMO: 'pc34 roundtrip',
+    }, signerS);
+    const sweepStatus = sweepRes.indexed && (sweepRes.indexed.status || sweepRes.indexed.state);
+    console.log(`  [SWEEP] indexed status=${sweepStatus}`);
+    await sleep(3000);
+    const balOf = async (addr) => {
+        const resp = await sdk.getBalances(addr).catch(() => null);
+        const rows = resp && Array.isArray(resp.data) ? resp.data : [];
+        const row = rows.find((r) => r.tick === 'XCHAIN');
+        return row ? String(row.quantity ?? row.amount ?? '0') : '0';
+    };
+    const balS = await balOf(addrS);
+    const balB = await balOf(addrB);
+    console.log(`  read-back: S XCHAIN=${balS} (want 0), B XCHAIN=${balB} (want >0 = mint minus sweep fee)`);
+    const sweepOk = sweepStatus === 'valid' && Number(balS) === 0 && Number(balB) > 0;
+
+    // 6) CALLBACK config (ISSUE v4) + execution (PC-03). Full chain, all
+    // funded by a free regtest XCHAIN MINT:
+    //   MINT XCHAIN -> ISSUE a token -> ISSUE v4 sets the callback config
+    //   while undistributed -> SEND distributes to a holder -> mine past
+    //   CALLBACK_BLOCK -> CALLBACK force-recalls all supply and pays the
+    //   holder CALLBACK_AMOUNT XCHAIN per unit.
+    // Proves BOTH new flows: the v4 config edit (read back via getToken)
+    // and the CALLBACK execution (holder loses the token, gains XCHAIN;
+    // owner's supply is restored).
+    console.log('\n=== CALLBACK config (ISSUE v4) + execution (PC-03) ===');
+    const C = sdk.wallet.generateKeyPair();
+    const addrC = sdk.wallet.deriveAddress(C.publicKeyHex, { type: 'p2wpkh' });
+    const signerC = { wif: C.wif, pubkeyHex: C.publicKeyHex, address: addrC };
+    const H = sdk.wallet.generateKeyPair();
+    const addrH = sdk.wallet.deriveAddress(H.publicKeyHex, { type: 'p2wpkh' });
+    console.log('  callback owner C:', addrC, '\n  holder H:', addrH);
+    nodeRpc(['sendtoaddress', addrC, '5']);
+    nodeRpc(['sendtoaddress', addrH, '2']);
+    nodeRpc(['-generate', '3']);
+    await sleep(6000);
+    // XCHAIN funds the ISSUE fee AND is the CALLBACK_TICK payout token.
+    await submit(sdk, 'MINT', 'MINT', { VERSION: '0', TICK: 'XCHAIN', AMOUNT: '1000' }, signerC);
+    await sleep(3000);
+    const cbTick = randTick('CB');
+    await submit(sdk, 'ISSUE', 'ISSUE',
+        { VERSION: '0', TICK: cbTick, MAX_SUPPLY: '1000', MINT_SUPPLY: '1000', DECIMALS: '0', DESCRIPTION: 'callback token' },
+        signerC);
+    await sleep(3000);
+    // Configure the callback while C is the sole holder (undistributed).
+    const tipInfo = JSON.parse(nodeRpc(['getblockchaininfo']));
+    const cbBlock = Number(tipInfo.blocks) + 2;
+    await submit(sdk, 'ISSUE v4', 'ISSUE',
+        { VERSION: '4', TICK: cbTick, CALLBACK_BLOCK: String(cbBlock), CALLBACK_TICK: 'XCHAIN', CALLBACK_AMOUNT: '1' },
+        signerC);
+    await sleep(3000);
+    const cbTokenInfo = await sdk.getToken(cbTick).catch(() => null);
+    const cbRow = Array.isArray(cbTokenInfo) ? cbTokenInfo[0] : cbTokenInfo;
+    const cbConfigOk = cbRow && cbRow.callback
+        && String(cbRow.callback.tick) === 'XCHAIN'
+        && String(cbRow.callback.amount) === '1'
+        && Number(cbRow.callback.block) === cbBlock;
+    console.log(`  v4 config read-back: tick=${cbRow?.callback?.tick} amount=${cbRow?.callback?.amount} block=${cbRow?.callback?.block} -> ${cbConfigOk ? 'OK' : 'MISMATCH'}`);
+    // Distribute: send 10 of the token to the holder.
+    await submit(sdk, 'SEND', 'SEND', { VERSION: '0', TICK: cbTick, AMOUNT: '10', DESTINATION: addrH }, signerC);
+    await sleep(3000);
+    // Mine past CALLBACK_BLOCK, then execute.
+    nodeRpc(['-generate', '3']);
+    await sleep(6000);
+    const cbRes = await submit(sdk, 'CALLBACK', 'CALLBACK', { VERSION: '0', TICK: cbTick, MEMO: 'pc03 roundtrip' }, signerC);
+    const cbStatus = cbRes.indexed && (cbRes.indexed.status || cbRes.indexed.state);
+    console.log(`  [CALLBACK] indexed status=${cbStatus}`);
+    await sleep(3000);
+    const tickBalOf = async (addr, tk) => {
+        const resp = await sdk.getBalances(addr).catch(() => null);
+        const rows = resp && Array.isArray(resp.data) ? resp.data : [];
+        const row = rows.find((r) => r.tick === tk);
+        return row ? String(row.quantity ?? row.amount ?? '0') : '0';
+    };
+    const hTokenAfter = await tickBalOf(addrH, cbTick);   // holder's token recalled -> 0
+    const hXchainAfter = await tickBalOf(addrH, 'XCHAIN'); // holder paid 10 XCHAIN
+    const cTokenAfter = await tickBalOf(addrC, cbTick);   // owner supply restored -> 1000
+    console.log(`  read-back: H ${cbTick}=${hTokenAfter} (want 0), H XCHAIN=${hXchainAfter} (want >=10), C ${cbTick}=${cTokenAfter} (want 1000)`);
+    const callbackOk = cbStatus === 'valid' && cbConfigOk
+        && Number(hTokenAfter) === 0 && Number(hXchainAfter) >= 10 && Number(cTokenAfter) === 1000;
+
+    // 7) Access lists (ISSUE v5, PC-04): publish a TYPE=2 address LIST, then
+    // bind it as the token's ALLOW_LIST via ISSUE v5, and read the binding
+    // back off getToken. Reuses owner C (still holds the token + XCHAIN for
+    // the fee after the callback).
+    console.log('\n=== Access lists (ISSUE v5, PC-04) ===');
+    await submit(sdk, 'LIST', 'LIST', { VERSION: '0', TYPE: '2', ITEM: [addrH] }, signerC);
+    await sleep(3000);
+    const cLists = await sdk.getLists(addrC, 'address').catch(() => null);
+    const cListRows = cLists && Array.isArray(cLists.data) ? cLists.data : (Array.isArray(cLists) ? cLists : []);
+    const addrListRow = cListRows
+        .filter((r) => String(r.type) === '2' && String(r.status || 'valid') === 'valid')
+        .sort((a, b) => Number(b.block_index || 0) - Number(a.block_index || 0))[0];
+    const allowListIdx = addrListRow ? String(addrListRow.action_index) : null;
+    console.log(`  published TYPE=2 address list #${allowListIdx}`);
+    let accessListOk = false;
+    if (allowListIdx) {
+        await submit(sdk, 'ISSUE v5', 'ISSUE', { VERSION: '5', TICK: cbTick, ALLOW_LIST: allowListIdx }, signerC);
+        await sleep(3000);
+        const alTokenInfo = await sdk.getToken(cbTick).catch(() => null);
+        const alRow = Array.isArray(alTokenInfo) ? alTokenInfo[0] : alTokenInfo;
+        accessListOk = alRow && alRow.lists && String(alRow.lists.allow) === allowListIdx;
+        console.log(`  ISSUE v5 read-back: lists.allow=${alRow?.lists?.allow} (want ${allowListIdx}) -> ${accessListOk ? 'OK' : 'MISMATCH'}`);
+    } else {
+        console.log('  could not resolve the published list action_index; skipping v5 bind');
+    }
+
+    // 8) Pause / SLEEP (v1 tick, PC-05): owner C pauses cbTick indefinitely,
+    // then resumes it. SLEEP is owner-gated (not allow-list-gated), and a
+    // tick owner may always SLEEP again to resume. Reads the state back off
+    // getSleeps between each step.
+    console.log('\n=== Pause / SLEEP (v1 tick, PC-05) ===');
+    const sleepStateOf = async () => {
+        const resp = await sdk.getSleeps(cbTick, 'token').catch(() => null);
+        const rows = (resp && Array.isArray(resp.data) ? resp.data : [])
+            .filter((r) => String(r.status || 'valid') === 'valid')
+            .sort((a, b) => Number(b.action_index || 0) - Number(a.action_index || 0));
+        return rows.length ? Number(rows[0].resume_block) : null;
+    };
+    const pauseRes = await submit(sdk, 'SLEEP pause', 'SLEEP', { VERSION: '1', RESUME_BLOCK: '-1', TICK: cbTick, MEMO: 'pause pc05' }, signerC);
+    const pauseStatus = pauseRes.indexed && (pauseRes.indexed.status || pauseRes.indexed.state);
+    await sleep(3000);
+    const pausedRb = await sleepStateOf();
+    console.log(`  [SLEEP pause] status=${pauseStatus}; state resume_block=${pausedRb} (want -1)`);
+    await submit(sdk, 'SLEEP resume', 'SLEEP', { VERSION: '1', RESUME_BLOCK: '0', TICK: cbTick, MEMO: 'resume pc05' }, signerC);
+    await sleep(3000);
+    const resumedRb = await sleepStateOf();
+    console.log(`  [SLEEP resume] state resume_block=${resumedRb} (want 0)`);
+    const sleepOk = pauseStatus === 'valid' && pausedRb === -1 && resumedRb === 0;
+
+
+    return {
+        addrA, addrB, listOk, fileStatus, fileRejectOk, sweepOk,
+        callbackOk, accessListOk, sleepOk,
+    };
+}
+
+module.exports = { createRoundtripContext, runCoreRoundtrips };
