@@ -157,6 +157,7 @@ export class MockXChainProvider implements XChainProvider {
     };
     private connected = false;
     private grantedPermissions: SitePermissions | null = null;
+    private signInGrant = false;
     private readonly listeners = new Map<
         BridgeEvent,
         Set<BridgeEventMap[BridgeEvent]>
@@ -191,16 +192,14 @@ export class MockXChainProvider implements XChainProvider {
         };
     }
 
-    // Priority: blockedSite > not connected > chain grant > throttle > rejectAll. Returning
-    // the matching error result lets sign* methods short-circuit before doing
-    // any work, which mirrors how the production wallet checks site status
-    // and the connection before it opens an approval window. connect() passes
-    // forConnect so only the blocked-site check applies to it.
-    private maybeBlockedOrThrottled(forConnect = false, chainId?: ChainId): { ok: false; error: 'BLOCKED_BY_USER' | 'NOT_CONNECTED' | 'CHAIN_NOT_SUPPORTED'; message?: string } | { ok: false; error: 'THROTTLED'; retryAfterMs: number; burst?: number; windowMs?: number } | null {
+    // Priority: blockedSite > connection > chain grant > throttle > rejectAll.
+    // signIn bypasses only the connection check because production creates a
+    // narrow site grant after approving a sign-in-first request.
+    private maybeBlockedOrThrottled(forConnect = false, chainId?: ChainId, requireConnection = true): { ok: false; error: 'BLOCKED_BY_USER' | 'NOT_CONNECTED' | 'CHAIN_NOT_SUPPORTED'; message?: string } | { ok: false; error: 'THROTTLED'; retryAfterMs: number; burst?: number; windowMs?: number } | null {
         if (this.opts.blockedSite) {
             return { ok: false, error: 'BLOCKED_BY_USER' };
         }
-        if (!forConnect && !this.connected) {
+        if (!forConnect && requireConnection && !this.connected) {
             return { ok: false, error: 'NOT_CONNECTED' };
         }
         if (!forConnect && chainId && !this.isChainGranted(chainId)) {
@@ -253,6 +252,7 @@ export class MockXChainProvider implements XChainProvider {
             : supportedIds.filter((id) => opts.requestedChains?.includes(id));
         if (chains.length === 0) return { ok: false, error: 'USER_REJECTED' };
         this.connected = true;
+        this.signInGrant = false;
         this.grantedPermissions = {
             chains,
             accounts: this.opts.accounts.map((a) => a.id),
@@ -273,23 +273,34 @@ export class MockXChainProvider implements XChainProvider {
         const wasConnected = this.connected;
         this.connected = false;
         this.grantedPermissions = null;
+        this.signInGrant = false;
         if (wasConnected) this.emit('disconnect', 'user-requested');
     }
 
     async getAccounts(): Promise<Account[]> {
         this.assertConnected();
-        return this.opts.accounts;
+        const accounts = new Set(this.grantedPermissions?.accounts ?? []);
+        return accounts.size === 0
+            ? this.opts.accounts
+            : this.opts.accounts.filter((account) => accounts.has(account.id));
     }
 
     async getAddresses(chainId: ChainId): Promise<Address[]> {
         this.assertConnected();
         this.assertChainGranted(chainId);
-        return this.opts.addresses[chainId] ?? [];
+        return (this.opts.addresses[chainId] ?? [])
+            .filter((address) => this.isAccountGranted(address.accountId));
     }
 
     async getBalances(chainId: ChainId, address: string): Promise<Balance[]> {
         this.assertConnected();
         this.assertChainGranted(chainId);
+        if (!this.isAddressGranted(chainId, address)) {
+            throw codedError(
+                'ADDRESS_NOT_AUTHORIZED',
+                `ADDRESS_NOT_AUTHORIZED: ${address} is outside the account grant`,
+            );
+        }
         return this.opts.balances[`${chainId}|${address}`] ?? [];
     }
 
@@ -384,7 +395,7 @@ export class MockXChainProvider implements XChainProvider {
     }
 
     async signIn(params: SignInParams): Promise<SignInResult> {
-        const blockedOrThrottled = this.maybeBlockedOrThrottled();
+        const blockedOrThrottled = this.maybeBlockedOrThrottled(false, undefined, false);
         if (blockedOrThrottled) return blockedOrThrottled;
         if (this.opts.rejectAll) return { ok: false, error: 'USER_REJECTED' };
         if (typeof params.appId !== 'string' || params.appId.length === 0) {
@@ -423,6 +434,7 @@ export class MockXChainProvider implements XChainProvider {
         });
         const first = proofs[0];
         const { parts } = mockLoginChallenge(params, candidates[0].address, now, expiresAt);
+        this.storeSignInGrant(proofs, candidates);
         return {
             ok: true,
             address: first.address,
@@ -485,6 +497,37 @@ export class MockXChainProvider implements XChainProvider {
     private isChainGranted(chainId: ChainId): boolean {
         const chains = this.grantedPermissions?.chains ?? [];
         return chains.length === 0 || chains.includes(chainId);
+    }
+
+    private isAccountGranted(accountId: string | null | undefined): boolean {
+        if (!this.signInGrant) return true;
+        const accounts = this.grantedPermissions?.accounts ?? [];
+        return accounts.length === 0
+            || (typeof accountId === 'string' && accounts.includes(accountId));
+    }
+
+    private isAddressGranted(chainId: ChainId, address: string): boolean {
+        if (!this.signInGrant) return true;
+        const record = (this.opts.addresses[chainId] ?? [])
+            .find((candidate) => candidate.address === address);
+        return Boolean(record && this.isAccountGranted(record.accountId));
+    }
+
+    private storeSignInGrant(
+        proofs: Array<{ chainId: ChainId }>,
+        candidates: Array<{ address: Address }>,
+    ): void {
+        if (this.connected) return;
+        this.connected = true;
+        this.signInGrant = true;
+        this.grantedPermissions = {
+            chains: [...new Set(proofs.map((proof) => proof.chainId))],
+            accounts: [...new Set(candidates
+                .map(({ address }) => address.accountId)
+                .filter((id): id is string => typeof id === 'string' && id.length > 0))],
+            canSignMessage: false,
+            canSignAction: {},
+        };
     }
 
     private assertChainGranted(chainId: ChainId): void {

@@ -88,7 +88,9 @@ function walletVault() {
             list: async () => [{ id: W, name: 'Main', importedAddressIds: [] }],
         },
         accounts: { findBy: async () => [{ id: 'account-1', walletId: W }] },
-        addresses: { list: async () => [{ id: 'address-1', accountId: 'account-1', address: SOURCE }] },
+        addresses: { list: async () => [{
+            id: 'address-1', accountId: 'account-1', chain: 'bitcoin', network: 'mainnet', address: SOURCE,
+        }] },
         settings: {
             get: vi.fn(async () => JSON.parse(JSON.stringify(settings))),
             put: vi.fn(async (r) => { settings = JSON.parse(JSON.stringify(r)); }),
@@ -220,7 +222,7 @@ describe('broadcast.queue books the commit of a queued two-phase pair', () => {
         const host = makeHost(w.vault, q.storage, revealAnswer(() => { throw new Error(PERMANENT); }));
         const res = await host.call('broadcast.queue.broadcast', { walletId: W, id: q.blob[W][0].id });
         expect(res.ok).toBe(false);
-        expect(w.ads()).toMatchObject({ queued: '0.05', donated: '30', donationCount: 1 });
+        expect(w.ads()).toMatchObject({ queued: '30.05', donated: '0', donationCount: 0 });
         expect(w.ads().reserved).toBeUndefined();
     });
 

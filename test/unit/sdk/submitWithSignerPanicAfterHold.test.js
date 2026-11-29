@@ -130,6 +130,22 @@ describe.each(['OP_RETURN', 'P2SH', 'TAPROOT'])('panic armed during the hold on 
     });
 });
 
+describe('panic armed during the durable broadcast checkpoint', () => {
+    it('refuses phase one before the relay sees it', async () => {
+        const h = harness('OP_RETURN');
+
+        await expect(submitWithSigner({
+            ...h.args,
+            onProgress: async (phase) => {
+                if (phase === 'broadcasting') activatePanicMode();
+            },
+        })).rejects.toMatchObject({ name: 'PanicModeActiveError' });
+
+        expect(h.signPsbt).toHaveBeenCalled();
+        expect(h.encoder.broadcastTx).not.toHaveBeenCalled();
+    });
+});
+
 describe('submitAction after a late freeze', () => {
     it('records the pending send as failed, never queued for a later broadcast', async () => {
         const h = harness('OP_RETURN');

@@ -26,8 +26,12 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { defaultRegistry } from '../../registry/index.js';
 
-/** @param {import('../../registry/index.js').ChainRegistry} [registry] */
-function useRegistryVersion(registry) {
+/**
+ * Return the change signal for surfaces that cache descriptor-derived values.
+ *
+ * @param {import('../../registry/index.js').ChainRegistry} [registry]
+ */
+export function useRegistryVersion(registry) {
     const reg = registry ?? defaultRegistry();
     return useSyncExternalStore(
         (fn) => reg.subscribe(fn),

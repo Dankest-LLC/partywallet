@@ -1200,6 +1200,7 @@ function permanentReleasePatch(entry, failure) {
         status: 'broadcast',
         broadcastAt: new Date().toISOString(),
         txid: entry.commitTxid ?? entry.txid ?? null,
+        revealRetired: true,
         error: failure,
     };
 }
@@ -1568,6 +1569,8 @@ export function createBackgroundHost(deps) {
             if (err) {
                 if (err.name === flows.BROADCAST_FAILED_TRANSIENT_NAME) kind = 'queued';
                 else if (err.name === flows.BROADCAST_FAILED_PERMANENT_NAME) kind = 'failed';
+                else if (err.name === 'ActiveNetworkChangedError'
+                    || err.name === 'PanicModeActiveError') kind = 'failed';
                 else kind = 'unsent';
             } else if (result.queued) {
                 kind = 'queued';
@@ -1650,10 +1653,20 @@ export function createBackgroundHost(deps) {
     async function assertActiveSendNetwork(
         { chainId, vault, chainRegistry },
         reviewAgain = 'Return to Send and review the payment again.',
+        allowClosedVault = false,
     ) {
         const descriptor = chainRegistry?.get?.(chainId);
         if (!descriptor) return;
-        const activeNetwork = getActiveNetwork(await vault.settings.get());
+        let settings;
+        try {
+            settings = await vault.settings.get();
+        } catch (err) {
+            // Preserve an approved broadcast when locking clears the vault after
+            // its durable checkpoint. No policy change can be read in that state.
+            if (allowClosedVault && vault?.isOpen === false && err?.name === 'VaultStateError') return;
+            throw err;
+        }
+        const activeNetwork = getActiveNetwork(settings);
         if (descriptor.networkKind !== activeNetwork) {
             // Named so the form shows this sentence instead of its generic failure line.
             throw Object.assign(new Error(`The active network changed to ${activeNetwork}. ${reviewAgain}`), {
@@ -1714,7 +1727,11 @@ export function createBackgroundHost(deps) {
             if (holdBeforeBroadcast) await holdBeforeBroadcast(...args);
             await assertActiveSendNetwork(opts);
         };
-        return sendToken({ ...opts, beforeBroadcast });
+        return sendToken({
+            ...opts,
+            beforeBroadcast,
+            assertBroadcastAllowed: () => assertActiveSendNetwork(opts, undefined, true),
+        });
     }
 
     // Every action the background signs claims the coins its reviewed PSBT
@@ -4536,7 +4553,11 @@ export function createBackgroundHost(deps) {
             lowerHash(record?.txid) === lowerHash(txid)
             && record.chain === descriptor.coin
             && record.network === descriptor.networkKind
-            && walletAddresses.some((address) => address.address === record.fromAddress)
+            && walletAddresses.some((address) => (
+                address.address === record.fromAddress
+                && address.chain === record.chain
+                && address.network === record.network
+            ))
         ));
         const conflictRecord = recordFor(originalTxHash);
         if (!conflictRecord) throw new Error('tx.replace: transaction is not a pending transaction in this wallet');
@@ -4558,7 +4579,11 @@ export function createBackgroundHost(deps) {
             throw new Error('tx.replace: restore signing plan is unavailable');
         }
 
-        const source = walletAddresses.find((address) => address.address === conflictRecord.fromAddress);
+        const source = walletAddresses.find((address) => (
+            address.address === conflictRecord.fromAddress
+            && address.chain === conflictRecord.chain
+            && address.network === conflictRecord.network
+        ));
         if (!source || typeof source.publicKey !== 'string' || !source.publicKey) {
             throw new Error('tx.replace: source address is not signable by this wallet');
         }
@@ -4699,6 +4724,25 @@ export function createBackgroundHost(deps) {
             } : {}),
         };
         await vault.pendingTxs.put(pending);
+
+        try {
+            flows.assertSigningAllowed();
+            await assertActiveSendNetwork(
+                { chainId, vault, chainRegistry }, REVIEW_ACTION_AGAIN, true,
+            );
+        } catch (err) {
+            try {
+                await vault.pendingTxs.put({
+                    ...pending,
+                    status: 'failed',
+                    error: err?.message ? String(err.message) : String(err),
+                });
+            } catch (writeErr) {
+                err.pendingTxId = pending.id;
+                err.pendingTxWriteError = writeErr?.message ? String(writeErr.message) : String(writeErr);
+            }
+            throw err;
+        }
 
         let broadcast;
         try {
@@ -5184,6 +5228,10 @@ export function createBackgroundHost(deps) {
                         txid: deliveredTxid,
                         error: null,
                     };
+                    const bookFirst = flows.canBookQueuedDeliveryBeforeTerminal({
+                        chainRegistry, adsCommit: entry.adsCommit ?? null,
+                    });
+                    if (bookFirst) await bookLandedAds(vault, chainRegistry, entry, { accrue: true });
                     if (await settleQueuedPendingTx(vault, entry, deliveredPatch) === 'unreachable') {
                         recordOwedSettlement(walletId, entry, 'patch', deliveredPatch);
                     }
@@ -5195,11 +5243,9 @@ export function createBackgroundHost(deps) {
                     if (landed >= 0) q.splice(landed, 1);
                     await persistQueue();
                     await flushOwedSettlements(vault);
-                    // Book the carried verdict exactly as the landed exit does. The booking
-                    // runs only after the entry has left the persisted queue, so an entry
-                    // that is still queued, an interrupted claim included, never booked.
-                    // A claim still held is settled with it: it names one payout, once.
-                    await bookLandedAds(vault, chainRegistry, entry, { accrue: true });
+                    // A durable key makes a resumed booking idempotent. Legacy counted
+                    // entries without one retain the terminal-write-first order.
+                    if (!bookFirst) await bookLandedAds(vault, chainRegistry, entry, { accrue: true });
                     return { txid: deliveredTxid, alreadyOnNetwork: true };
                 }
                 // Apply the two transitions core's drain records: a permanent
@@ -5216,8 +5262,11 @@ export function createBackgroundHost(deps) {
                     const cur = q.findIndex((e) => e.id === id);
                     if (cur >= 0) q.splice(cur, 1);
                     await persistQueue();
-                    // A landed commit settles the pair's claim; a refused first leg releases it.
-                    if (entry.commitLanded === true) await settleQueuedAds(vault, entry);
+                    // A chunk reveal carries the donation its landed commit did not.
+                    if (entry.commitLanded === true
+                        && flows.retiredRevealReleasesDonation(entry.adsCommit)) {
+                        await releaseQueuedAds(vault, entry);
+                    } else if (entry.commitLanded === true) await settleQueuedAds(vault, entry);
                     else await releaseQueuedAds(vault, entry);
                 } else {
                     const retryAttempt = Number.isSafeInteger(entry.retryAttempt) && entry.retryAttempt > 0
@@ -5272,6 +5321,10 @@ export function createBackgroundHost(deps) {
                 txid: txid ?? entry.txid ?? null,
                 error: null,
             };
+            const bookFirst = flows.canBookQueuedDeliveryBeforeTerminal({
+                chainRegistry, adsCommit: entry.adsCommit ?? null,
+            });
+            if (bookFirst) await bookLandedAds(vault, chainRegistry, entry, { accrue: true });
             // Every exit settles or journals the record BEFORE the entry leaves
             // the queue: a vault rebuild on another host treats a 'broadcasting'
             // record that neither the queue nor the journal names as orphaned.
@@ -5287,13 +5340,12 @@ export function createBackgroundHost(deps) {
             await persistQueue();
             await flushOwedSettlements(vault);
             // §36.3 / §5.3.4: the queued tx is what donates, so its ADS verdict is
-            // booked here, after the bytes landed and after the entry left the
-            // queue (a retry cannot reach it, so nothing books twice).
+            // booked under the durable key shared with restart recovery.
             // `donationIncluded` is the verdict submitAction resolved for these
             // exact bytes; it is carried, never re-derived from today's settings,
             // and the claim it names on the queue is settled with it. An entry
             // rebuilt from its PendingTx alone settles the claim that record holds.
-            await bookLandedAds(vault, chainRegistry, entry, { accrue: true });
+            if (!bookFirst) await bookLandedAds(vault, chainRegistry, entry, { accrue: true });
             return { ...(result && typeof result === 'object' ? result : {}), txid };
         } finally {
             inFlightQueueBroadcasts.delete(claim);
@@ -5479,13 +5531,18 @@ export function createBackgroundHost(deps) {
                     txid: pending.txid,
                     error: null,
                 };
+                const deliveryEntry = { chainId, pendingTxId: pending.id, adsCommit };
+                const bookFirst = flows.canBookQueuedDeliveryBeforeTerminal({ chainRegistry, adsCommit });
+                if (bookFirst) {
+                    await bookLandedAds(vault, chainRegistry, deliveryEntry, { accrue: true });
+                }
                 if (await settleQueuedPendingTx(vault, { pendingTxId: pending.id }, deliveredPatch) === 'unreachable') {
                     recordOwedSettlement(walletId, pending.id, 'patch', deliveredPatch);
                 }
                 await flushOwedSettlements(vault);
-                await bookLandedAds(vault, chainRegistry, {
-                    chainId, pendingTxId: pending.id, adsCommit,
-                }, { accrue: true });
+                if (!bookFirst) {
+                    await bookLandedAds(vault, chainRegistry, deliveryEntry, { accrue: true });
+                }
                 return { txid: pending.txid, alreadyOnNetwork: true };
             }
             if (flows.classifyBroadcastFailure(err) === 'permanent') {
@@ -5555,15 +5612,14 @@ export function createBackgroundHost(deps) {
             txid,
             error: null,
         };
+        const deliveryEntry = { chainId, pendingTxId: pending.id, adsCommit };
+        const bookFirst = flows.canBookQueuedDeliveryBeforeTerminal({ chainRegistry, adsCommit });
+        if (bookFirst) await bookLandedAds(vault, chainRegistry, deliveryEntry, { accrue: true });
         if (await settleQueuedPendingTx(vault, { pendingTxId: pending.id }, landedPatch) === 'unreachable') {
             recordOwedSettlement(walletId, pending.id, 'patch', landedPatch);
         }
         await flushOwedSettlements(vault);
-        await bookLandedAds(vault, chainRegistry, {
-            chainId,
-            pendingTxId: pending.id,
-            adsCommit: adsCommit ? { ...adsCommit, bookingKey: txid } : null,
-        }, { accrue: true });
+        if (!bookFirst) await bookLandedAds(vault, chainRegistry, deliveryEntry, { accrue: true });
         return { txid };
     });
 
@@ -5839,6 +5895,7 @@ export function createBackgroundHost(deps) {
         return sweepToken({
             ...opts,
             beforeBroadcast: () => assertActiveSendNetwork(opts, REVIEW_ACTION_AGAIN),
+            assertBroadcastAllowed: () => assertActiveSendNetwork(opts, REVIEW_ACTION_AGAIN, true),
         });
     });
     registerHwHandler('action.issue.hw', issueToken);
@@ -5855,11 +5912,17 @@ export function createBackgroundHost(deps) {
     registerHwHandler('action.dividend.hw', dividendAction);
     registerHwHandler('action.createList.hw', async (opts) => {
         await assertActiveSendNetwork(opts, REVIEW_ACTION_AGAIN);
-        return createList(opts);
+        return createList({
+            ...opts,
+            assertBroadcastAllowed: () => assertActiveSendNetwork(opts, REVIEW_ACTION_AGAIN, true),
+        });
     });
     registerHwHandler('action.airdrop.hw', async (opts) => {
         await assertActiveSendNetwork(opts, REVIEW_ACTION_AGAIN);
-        return airdropAction(opts);
+        return airdropAction({
+            ...opts,
+            assertBroadcastAllowed: () => assertActiveSendNetwork(opts, REVIEW_ACTION_AGAIN, true),
+        });
     });
     registerHwHandler('action.advanced.hw', advancedAction);
     registerHwHandler('action.order.hw', orderAction);
@@ -5932,6 +5995,7 @@ export function createBackgroundHost(deps) {
             sdkRegistry,
             reservationLedger,
             beforeBroadcast: () => assertActiveSendNetwork(networkOpts, REVIEW_ACTION_AGAIN),
+            assertBroadcastAllowed: () => assertActiveSendNetwork(networkOpts, REVIEW_ACTION_AGAIN, true),
             onBroadcastFailure: enqueueOnBroadcastFailure(req?.walletId),
         });
         return retainReplacementPlan(vault, result, req?.prebuiltPsbt?.psbtHex, req?.rbf, chainRegistry?.get?.(req?.chainId));
@@ -6926,13 +6990,15 @@ export function createBackgroundHost(deps) {
     // (b) confirm the LIST on the AIRDROP review screen.
 
     host.register('action.createList', async (req, { vault, chainRegistry, sdkRegistry, signerPool }) => {
-        await assertActiveSendNetwork({ ...req, vault, chainRegistry }, REVIEW_ACTION_AGAIN);
-        return createList({ ...req, signer: await sessionSigner(req, vault, signerPool), vault, chainRegistry, sdkRegistry, onBroadcastFailure: enqueueOnBroadcastFailure(req?.walletId) });
+        const networkOpts = { ...req, vault, chainRegistry };
+        await assertActiveSendNetwork(networkOpts, REVIEW_ACTION_AGAIN);
+        return createList({ ...req, signer: await sessionSigner(req, vault, signerPool), vault, chainRegistry, sdkRegistry, assertBroadcastAllowed: () => assertActiveSendNetwork(networkOpts, REVIEW_ACTION_AGAIN, true), onBroadcastFailure: enqueueOnBroadcastFailure(req?.walletId) });
     });
 
     host.register('action.airdrop', async (req, { vault, chainRegistry, sdkRegistry, signerPool }) => {
-        await assertActiveSendNetwork({ ...req, vault, chainRegistry }, REVIEW_ACTION_AGAIN);
-        const result = await airdropAction({ ...req, signer: await sessionSigner(req, vault, signerPool), vault, chainRegistry, sdkRegistry, onBroadcastFailure: enqueueOnBroadcastFailure(req?.walletId) });
+        const networkOpts = { ...req, vault, chainRegistry };
+        await assertActiveSendNetwork(networkOpts, REVIEW_ACTION_AGAIN);
+        const result = await airdropAction({ ...req, signer: await sessionSigner(req, vault, signerPool), vault, chainRegistry, sdkRegistry, assertBroadcastAllowed: () => assertActiveSendNetwork(networkOpts, REVIEW_ACTION_AGAIN, true), onBroadcastFailure: enqueueOnBroadcastFailure(req?.walletId) });
         return retainReplacementPlan(vault, result, req?.prebuiltPsbt?.psbtHex, req?.rbf, chainRegistry?.get?.(req?.chainId));
     });
 

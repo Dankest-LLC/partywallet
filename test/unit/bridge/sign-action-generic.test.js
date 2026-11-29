@@ -95,13 +95,14 @@ function harness({ validation = { valid: true, errors: [] }, accounts = [] } = {
         }),
         signPsbt: vi.fn(async () => ({ approved: true, password: 'pw', walletId: 'wallet-1' })),
     };
+    const vault = fakeVault(settings, accounts);
     const host = new MessageHost({
-        vault: fakeVault(settings, accounts),
+        vault,
         chainRegistry,
         sdkRegistry,
     });
     registerBridgeHandlers(host, { approvals });
-    return { approvals, calls, host, sdk, settings };
+    return { approvals, calls, host, sdk, settings, vault };
 }
 
 function signAction(host, params, from = FROM, action = 'SEND') {
@@ -167,6 +168,7 @@ describe('bridge.signAction generic action path', () => {
         expect(options.params).not.toHaveProperty('rbf');
         expect(options).toMatchObject({ adsPayout: false, trackPendingTx: true });
         expect(options.beforeBroadcast).toEqual(expect.any(Function));
+        expect(options.assertBroadcastAllowed).toEqual(expect.any(Function));
         expect(h.sdk.validateAction).toHaveBeenCalledWith('SEND', options.params);
         expect(h.calls[0].payload).toMatchObject({
             TICK: 'BTC', AMOUNT: '1', DESTINATION: TO, from: { address: FROM },
@@ -269,11 +271,26 @@ describe('bridge.signAction generic action path', () => {
         await signAction(h.host, {
             TICK: 'BTC', AMOUNT: '1', DESTINATION: TO,
         });
-        const { beforeBroadcast } = flowMocks.advancedAction.mock.calls[0][0];
+        const { beforeBroadcast, assertBroadcastAllowed } = flowMocks.advancedAction.mock.calls[0][0];
 
         h.settings.activeNetwork = 'mainnet';
 
         await expect(beforeBroadcast()).rejects.toMatchObject({ internalCode: 'CHAIN_NOT_PERMITTED' });
+        await expect(assertBroadcastAllowed()).rejects.toMatchObject({ internalCode: 'CHAIN_NOT_PERMITTED' });
+    });
+
+    it('does not turn a checkpoint-time vault lock into a bridge refusal', async () => {
+        const h = harness();
+        await signAction(h.host, {
+            TICK: 'BTC', AMOUNT: '1', DESTINATION: TO,
+        });
+        const options = flowMocks.advancedAction.mock.calls[0][0];
+        h.vault.isOpen = false;
+        h.vault.settings.get = async () => {
+            throw Object.assign(new Error('Vault is closed'), { name: 'VaultStateError' });
+        };
+
+        await expect(options.assertBroadcastAllowed()).resolves.toBeUndefined();
     });
 });
 

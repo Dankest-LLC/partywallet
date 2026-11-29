@@ -198,6 +198,18 @@ describe('a queued pair whose reveal is refused after the drain lands its commit
         const w = wallet();
         await queuePair(w, CHUNK);
         await drain(w, revealRefused(PERMANENT));
+        expect(w.ads()).toMatchObject({ queued: '30.05', donated: '0', donationCount: 0 });
+        expect(w.ads().reserved).toBeUndefined();
+        expect(w.row()).toMatchObject({ revealRetired: true });
+        expect(validatePendingTx(w.row())).toMatchObject({ ok: true });
+    });
+
+    it('settles an ambiguous legacy claim when a chunk reveal is refused', async () => {
+        const w = wallet();
+        const row = await queuePair(w, CHUNK);
+        const { encoding: _dropped, ...legacyCommit } = row.adsCommit;
+        await w.vault.pendingTxs.put({ ...row, adsCommit: legacyCommit });
+        await drain(w, revealRefused(PERMANENT));
         expect(w.ads()).toMatchObject({ queued: '0.05', donated: '30', donationCount: 1 });
         expect(w.ads().reserved).toBeUndefined();
     });

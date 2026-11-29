@@ -33,7 +33,13 @@ import { assertSigningAllowed } from './panicMode.js';
 import { assertMainnetActionAllowed } from './mainnetPrelaunch.js';
 import { classifyBroadcastFailure, isAlreadyOnNetworkRejection } from './broadcastPermanence.js';
 import { releaseAdsReservation, settleAdsReservation } from './ads.js';
-import { bookQueuedCommitLeg, bookQueuedDelivery } from './adsDelivery.js';
+import {
+    bookQueuedCommitLeg,
+    bookQueuedDelivery,
+    canBookQueuedDeliveryBeforeTerminal,
+} from './adsDelivery.js';
+import { retiredRevealReleasesDonation } from './nativeFeeLane.js';
+import { stampPendingTxAdsBooking } from '../notifications/pendingTxBridge.js';
 
 // §36: a queued send that carries the automatic donation holds the claim on
 // the queue under its PendingTx id (submitAction). Delivery or a landed commit
@@ -57,6 +63,21 @@ async function settleAdsClaim(vault, pendingTxId, record) {
     } catch {
         // A refused settings write leaves the claim for reconcileAdsReservation.
     }
+}
+
+async function bookDeliveryBeforeTerminal(vault, chainRegistry, pendingTxId, record) {
+    let adsBooking = record.adsBooking;
+    await bookQueuedDelivery({
+        vault,
+        chainRegistry,
+        pendingTxId,
+        adsCommit: record.adsCommit ?? null,
+        stampBooking: async (bookingVault, id, booking) => {
+            adsBooking = { id, ...booking, paid: true, booked: true };
+            await stampPendingTxAdsBooking(bookingVault, id, booking);
+        },
+    });
+    return adsBooking;
 }
 
 // In-flight send guard. `broadcastTx` is an irreversible effector, so drains
@@ -329,17 +350,26 @@ export async function drainQueuedBroadcast({
             // Settle "already known" as delivery: the node holds this txid, so
             // retiring it as 'failed' would invite a re-compose that pays twice.
             if (isAlreadyOnNetworkRejection(err)) {
+                const bookFirst = canBookQueuedDeliveryBeforeTerminal({
+                    chainRegistry, adsCommit: current.adsCommit ?? null,
+                });
+                const adsBooking = bookFirst
+                    ? await bookDeliveryBeforeTerminal(vault, chainRegistry, pendingTxId, current)
+                    : current.adsBooking;
                 const delivered = {
                     ...current,
+                    ...(adsBooking ? { adsBooking } : {}),
                     txid: deliveredTxid(current.txHex, null, current.txid),
                     status: 'broadcast',
                     broadcastAt: new Date().toISOString(),
                     error: null,
                 };
                 await vault.pendingTxs.put(delivered);
-                await bookQueuedDelivery({
-                    vault, chainRegistry, pendingTxId, adsCommit: delivered.adsCommit ?? null,
-                });
+                if (!bookFirst) {
+                    await bookQueuedDelivery({
+                        vault, chainRegistry, pendingTxId, adsCommit: delivered.adsCommit ?? null,
+                    });
+                }
                 if (onProgress) {
                     try { onProgress('broadcast', { pendingTxId }); } catch { /* swallow */ }
                 }
@@ -348,17 +378,26 @@ export async function drainQueuedBroadcast({
             return await settleDrainFailure(vault, pendingTxId, current, err);
         }
 
+        const bookFirst = canBookQueuedDeliveryBeforeTerminal({
+            chainRegistry, adsCommit: current.adsCommit ?? null,
+        });
+        const adsBooking = bookFirst
+            ? await bookDeliveryBeforeTerminal(vault, chainRegistry, pendingTxId, current)
+            : current.adsBooking;
         const broadcast = {
             ...current,
+            ...(adsBooking ? { adsBooking } : {}),
             txid: deliveredTxid(current.txHex, broadcastResult, current.txid),
             status: 'broadcast',
             broadcastAt: new Date().toISOString(),
             error: null,
         };
         await vault.pendingTxs.put(broadcast);
-        await bookQueuedDelivery({
-            vault, chainRegistry, pendingTxId, adsCommit: broadcast.adsCommit ?? null,
-        });
+        if (!bookFirst) {
+            await bookQueuedDelivery({
+                vault, chainRegistry, pendingTxId, adsCommit: broadcast.adsCommit ?? null,
+            });
+        }
         if (onProgress) {
             try { onProgress('broadcast', { pendingTxId }); } catch { /* swallow */ }
         }
@@ -394,9 +433,11 @@ async function settleDrainFailure(vault, pendingTxId, record, err) {
     await vault.pendingTxs.put(status === 'failed' && record.commitLanded === true
         ? commitLandedRecord(record, msg)
         : { ...record, status, error: msg });
-    // Settle once the commit landed; only a pair refused before either leg landed releases.
+    // End the claim according to the leg that carried the donation.
     if (status === 'failed') {
-        if (record.commitLanded === true) await settleAdsClaim(vault, pendingTxId, record);
+        if (record.commitLanded === true && retiredRevealReleasesDonation(record.adsCommit)) {
+            await releaseAdsClaim(vault, pendingTxId);
+        } else if (record.commitLanded === true) await settleAdsClaim(vault, pendingTxId, record);
         else await releaseAdsClaim(vault, pendingTxId);
     }
     const refreshed = await vault.pendingTxs.get(pendingTxId);
@@ -463,6 +504,7 @@ function commitLandedRecord(existing, error) {
         status: 'broadcast',
         broadcastAt: existing.broadcastAt ?? new Date().toISOString(),
         txid: existing.commitTxid ?? existing.txid,
+        revealRetired: true,
         error,
     };
 }

@@ -127,7 +127,10 @@ function makeSdk(createTx) {
             })),
         },
         decoder: {
-            decodeActionStringFromPsbt: vi.fn(() => ({ ok: true, actionString: 'ACT|0|x' })),
+            decodeActionStringFromPsbt: vi.fn(() => ({
+                ok: true, actionString: 'ACT|0|x', pushes: ['action'],
+            })),
+            rawDataMatches: vi.fn(() => true),
             describe: vi.fn(() => ({ summary: 'act', details: [], warnings: [] })),
         },
     };

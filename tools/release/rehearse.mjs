@@ -1231,24 +1231,29 @@ export function resolveProdFeed(repo) {
  * release ships" are answered by one rule rather than two.
  *
  * A 404 means the tag published no manifest at all. Every other non-OK
- * status throws, so the caller can fail shut rather than read an error
- * page as an empty release.
+ * status, or a 200 that is not a complete manifest for this tag, throws so
+ * the caller fails shut rather than reading an error page as an empty release.
  *
  * @returns {Promise<{oses: Set<string>, source: string}>}
  */
 export async function publishedOsesAt({ previousTag, prodFeedBase, fetchImpl = fetch }) {
     const url = `${String(prodFeedBase).replace(/\/+$/, '')}/RELEASE_HASHES/${previousTag}.txt`;
+    const parsed = await readPublishedManifest({ url, tag: previousTag, fetchImpl });
+    if (!parsed) return { oses: new Set(), source: `${url} (404, nothing published)` };
+    return { oses: osesInRelease([...parsed.entries.keys()]) || new Set(), source: url };
+}
+
+async function readPublishedManifest({ url, tag, fetchImpl }) {
     const res = await fetchImpl(url);
-    if (res.status === 404) return { oses: new Set(), source: `${url} (404, nothing published)` };
+    if (res.status === 404) return null;
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-    const text = await res.text();
-    // sha256sum format: `<hash>  ./<name>`. `#` lines are the header.
-    const names = text.split('\n')
-        .map((l) => l.trim())
-        .filter((l) => l && !l.startsWith('#'))
-        .map((l) => l.split(/\s+/).slice(1).join(' '))
-        .filter(Boolean);
-    return { oses: osesInRelease(names) || new Set(), source: url };
+    const { parseManifest } = await import(pathToFileURL(UPDATE_VERIFY).href);
+    const parsed = parseManifest(await res.text());
+    if (!parsed.ok) throw new Error(`${url} is not a release manifest (${parsed.reason})`);
+    if (parsed.header.tag?.replace(/-resign\d+$/, '') !== tag) {
+        throw new Error(`${url} describes ${parsed.header.tag || 'no tag'}, not ${tag}`);
+    }
+    return parsed;
 }
 
 /**
@@ -2230,7 +2235,8 @@ function earlierTagsOf(repo, tag, run = gitRun) {
  * The previous PUBLISHED release: the newest earlier tag whose manifest the production feed serves.
  *
  * An unpublished tag's 404 must never read as "nothing to update from", so a 404 is skipped and
- * named, and any other answer that cannot name a published tag THROWS rather than waive the swap.
+ * named. Every other answer must be a complete manifest for that tag or this THROWS rather than
+ * waive the swap.
  *
  * @returns {Promise<{previousTag: string|null, skipped: string[]}>}
  */
@@ -2245,17 +2251,16 @@ export async function previousPublishedTag({ repo, tag, prodFeedBase, fetchImpl 
     const skipped = [];
     for (const candidate of earlier) {
         const url = `${String(prodFeedBase).replace(/\/+$/, '')}/RELEASE_HASHES/${candidate}.txt`;
-        let res;
+        let parsed;
         try {
-            res = await fetchImpl(url);
+            parsed = await readPublishedManifest({ url, tag: candidate, fetchImpl });
         } catch (err) {
             throw new Error(`could not read ${url} (${String(err?.message || err)}).\n  ${override}`);
         }
-        if (res.status === 404) {
+        if (!parsed) {
             skipped.push(candidate);
             continue;
         }
-        if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}.\n  ${override}`);
         return { previousTag: candidate, skipped };
     }
     throw new Error(`none of the ${earlier.length} earlier tag(s) has a manifest on ${prodFeedBase}. `

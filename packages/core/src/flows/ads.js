@@ -63,6 +63,7 @@ import { getActiveNetwork } from './effectiveNetwork.js';
 import { fiatToCoin, getFiatRate, refreshFiatRates } from './priceLookup.js';
 import { serializeSettingsWrites } from './settings.js';
 import { RESERVATION_TTL_MS } from './reservationLedger.js';
+import { retiredRevealReleasesDonation } from './nativeFeeLane.js';
 
 /** Which registry address (descriptor.adsDonationAddresses) each recipient is paid at. */
 export const ADS_RECIPIENT_ROLE = Object.freeze({
@@ -821,7 +822,13 @@ export async function reconcileAdsReservation({ vault, now = Date.now() }) {
                 return settings;
             }
             if (!record || record.status === 'failed') verdict = 'release';
-            else if (SETTLED_STATUSES.has(record.status)) verdict = 'settle';
+            else if (SETTLED_STATUSES.has(record.status)) {
+                verdict = record.commitLanded === true
+                    && record.revealRetired === true
+                    && retiredRevealReleasesDonation(record.adsCommit)
+                    ? 'release'
+                    : 'settle';
+            }
             else if (PRE_SIGN_STATUSES.has(record.status) && now - held.at > ADS_RESERVATION_SIGNING_GRACE_MS) verdict = 'release';
         } else if (now - held.at > ADS_RESERVATION_TTL_MS) {
             verdict = 'release';

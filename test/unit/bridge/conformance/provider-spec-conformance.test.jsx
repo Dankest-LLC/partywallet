@@ -195,7 +195,6 @@ describe('provider interface conformance', () => {
             () => provider.signAction({ chainId: 'bitcoin-regtest', action: 'SEND', params: {} }),
             () => provider.signPsbt({ chainId: 'bitcoin-regtest', psbtHex: '00', signingPaths: [] }),
             () => provider.coSign({ chainId: 'bitcoin-regtest', aggregateAddress: 'a', psbtHex: '00' }),
-            () => provider.signIn({ appId: 'app' }),
         ];
         for (const call of calls) {
             await expect(call()).resolves.toEqual({ ok: false, error: 'NOT_CONNECTED' });

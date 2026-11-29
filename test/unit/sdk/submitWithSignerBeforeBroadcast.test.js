@@ -147,16 +147,125 @@ describe.each(['OP_RETURN', 'P2SH', 'TAPROOT'])('beforeBroadcast hold on the %s 
     });
 });
 
-describe('beforeBroadcast flow pass-through', () => {
-    const cancel = () => Object.assign(new Error('cancelled'), { name: 'SendHoldCancelledError' });
-    const vault = { settings: { get: vi.fn(async () => ({})) } };
-    const chainRegistry = { get: () => ({}) };
-    const prebuiltPsbt = {
-        psbtHex: 'PHASE1',
-        encoding: 'OP_RETURN',
-        actionString: 'SEND|0|DEST|TICK|1',
-    };
+describe('final broadcast guard', () => {
+    it('runs after the durable checkpoint and refuses without broadcasting', async () => {
+        const h = harness('OP_RETURN');
+        const trace = [];
+        const refusal = Object.assign(new Error('network changed'), { name: 'ActiveNetworkChangedError' });
+        const assertBroadcastAllowed = vi.fn(async () => {
+            trace.push('guard');
+            throw refusal;
+        });
 
+        await expect(submitWithSigner({
+            ...h.args,
+            onProgress: async (phase) => { trace.push(phase); },
+            assertBroadcastAllowed,
+        })).rejects.toBe(refusal);
+
+        expect(trace.indexOf('broadcasting')).toBeGreaterThanOrEqual(0);
+        expect(trace.indexOf('guard')).toBeGreaterThan(trace.indexOf('broadcasting'));
+        expect(assertBroadcastAllowed).toHaveBeenCalledOnce();
+        expect(h.encoder.broadcastTx).not.toHaveBeenCalled();
+    });
+});
+
+describe('final broadcast guard (part 2)', () => {
+    it('marks a checkpointed refusal failed and never offers it for retry', async () => {
+        const h = harness('OP_RETURN');
+        const puts = [];
+        let stored = null;
+        const vault = {
+            settings: { get: vi.fn(async () => ({})) },
+            pendingTxs: {
+                put: vi.fn(async (record) => { stored = { ...record }; puts.push(stored); }),
+                get: vi.fn(async () => stored),
+                list: vi.fn(async () => []),
+            },
+        };
+        const onBroadcastFailure = vi.fn();
+        const refusal = Object.assign(new Error('network changed'), { name: 'ActiveNetworkChangedError' });
+
+        await expect(submitAction({
+            vault,
+            walletId: 'wallet-1',
+            chainRegistry: { get: () => ({}) },
+            sdkRegistry: h.args.sdkRegistry,
+            chainId: 'BTC',
+            actionData: h.args.actionData,
+            encoderOpts: h.args.encoderOpts,
+            prebuiltPsbt: { psbtHex: 'PHASE1', encoding: 'OP_RETURN', actionString: 'SEND|0|DEST|TICK|1' },
+            signingPaths: h.args.signingPaths,
+            signer: h.args.signer,
+            pendingTxMeta: {
+                fromAddress: 'SOURCE',
+                toAddress: 'DEST',
+                actionSummary: 'Send one token',
+            },
+            assertBroadcastAllowed: async () => { throw refusal; },
+            onBroadcastFailure,
+        })).rejects.toBe(refusal);
+
+        expect(puts.at(-1)).toMatchObject({ status: 'failed', error: 'network changed' });
+        expect(puts.at(-1).txHex).toEqual(expect.any(String));
+        expect(puts.some((record) => record.status === 'queued')).toBe(false);
+        expect(onBroadcastFailure).not.toHaveBeenCalled();
+        expect(h.encoder.broadcastTx).not.toHaveBeenCalled();
+    });
+});
+
+describe('final broadcast guard (part 3)', () => {
+    it('carries a failed settlement to the host without queuing the bytes', async () => {
+        const h = harness('OP_RETURN');
+        let stored = null;
+        const vault = {
+            settings: { get: vi.fn(async () => ({})) },
+            pendingTxs: {
+                put: vi.fn(async (record) => {
+                    if (record.status === 'failed') throw new Error('Vault is closed');
+                    stored = { ...record };
+                }),
+                get: vi.fn(async () => stored),
+                list: vi.fn(async () => []),
+            },
+        };
+        const onBroadcastFailure = vi.fn();
+        const refusal = Object.assign(new Error('network changed'), { name: 'ActiveNetworkChangedError' });
+        let thrown;
+        try {
+            await submitAction({
+                vault, walletId: 'wallet-1', chainRegistry: { get: () => ({}) },
+                sdkRegistry: h.args.sdkRegistry, chainId: 'BTC', actionData: h.args.actionData,
+                encoderOpts: h.args.encoderOpts,
+                prebuiltPsbt: { psbtHex: 'PHASE1', encoding: 'OP_RETURN', actionString: 'SEND|0|DEST|TICK|1' },
+                signingPaths: h.args.signingPaths, signer: h.args.signer,
+                pendingTxMeta: { fromAddress: 'SOURCE', toAddress: 'DEST', actionSummary: 'Send one token' },
+                assertBroadcastAllowed: async () => { throw refusal; },
+                onBroadcastFailure,
+            });
+        } catch (err) {
+            thrown = err;
+        }
+
+        expect(thrown).toBe(refusal);
+        expect(thrown.pendingTxId).toEqual(expect.any(String));
+        expect(thrown.pendingTxWriteError).toBe('Vault is closed');
+        expect(stored).toMatchObject({ status: 'broadcasting', txHex: expect.any(String) });
+        expect(onBroadcastFailure).not.toHaveBeenCalled();
+        expect(h.encoder.broadcastTx).not.toHaveBeenCalled();
+    });
+});
+
+const cancel = () => Object.assign(new Error('cancelled'), { name: 'SendHoldCancelledError' });
+const vault = { settings: { get: vi.fn(async () => ({})) } };
+const chainRegistry = { get: () => ({}) };
+const prebuiltPsbt = {
+    psbtHex: 'PHASE1',
+    encoding: 'OP_RETURN',
+    actionString: 'SEND|0|DEST|TICK|1',
+};
+
+describe('beforeBroadcast flow pass-through', () => {
     it('submitAction forwards the hook to the SDK boundary', async () => {
         const h = harness('OP_RETURN');
         const beforeBroadcast = vi.fn(async () => { throw cancel(); });
@@ -204,6 +313,36 @@ describe('beforeBroadcast flow pass-through', () => {
         })).rejects.toMatchObject({ name: 'SendHoldCancelledError' });
 
         expect(beforeBroadcast).toHaveBeenCalledOnce();
+        expect(h.encoder.broadcastTx).not.toHaveBeenCalled();
+    });
+});
+
+describe('beforeBroadcast flow pass-through (part 2)', () => {
+    it('sendToken forwards the final guard through submitAction', async () => {
+        const h = harness('OP_RETURN');
+        const assertBroadcastAllowed = vi.fn(async () => { throw cancel(); });
+
+        await expect(sendToken({
+            vault,
+            walletId: 'wallet-1',
+            chainRegistry,
+            sdkRegistry: h.args.sdkRegistry,
+            chainId: 'BTC',
+            from: {
+                address: 'SOURCE',
+                publicKey: '03abc',
+                derivationPath: "m/86'/0'/0'/0/3",
+            },
+            to: 'DEST',
+            tick: 'TICK',
+            amount: '1',
+            prebuiltPsbt,
+            signer: h.args.signer,
+            trackPendingTx: false,
+            assertBroadcastAllowed,
+        })).rejects.toMatchObject({ name: 'SendHoldCancelledError' });
+
+        expect(assertBroadcastAllowed).toHaveBeenCalledOnce();
         expect(h.encoder.broadcastTx).not.toHaveBeenCalled();
     });
 });

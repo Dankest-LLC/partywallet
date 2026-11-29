@@ -658,8 +658,14 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
     // scan reads four collections, and one pass per wallet per process covers
     // it: every later enqueue goes through `pushQueueEntry`.
     const recoveredWallets = new Set();
+    function addressScopeKey(chain, network, address) {
+        if (typeof chain !== 'string' || !chain
+            || typeof network !== 'string' || !network
+            || typeof address !== 'string' || !address) return null;
+        return JSON.stringify([chain, network, address]);
+    }
     /**
-     * Address strings this wallet spends from: its accounts' addresses plus the
+     * Scoped addresses this wallet spends from: its accounts' addresses plus the
      * imported keys the wallet record links, which carry `accountId: null` and
      * are therefore missed by the account walk alone (§11.3.3). Same join
      * `removeWallet` applies when it decides which PendingTx rows die with the
@@ -682,9 +688,10 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
         /** @type {Set<string>} */
         const owned = new Set();
         for (const addr of Array.isArray(all) ? all : []) {
-            if (!addr || typeof addr.address !== 'string' || !addr.address) continue;
+            const scope = addressScopeKey(addr?.chain, addr?.network, addr?.address);
+            if (!scope) continue;
             if ((addr.accountId && accountIds.has(addr.accountId)) || importedIds.has(addr.id)) {
-                owned.add(addr.address);
+                owned.add(scope);
             }
         }
         return owned;
@@ -729,7 +736,7 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
      * snapshot does, so it is gone in exactly the failure this read serves.
      *
      * Four conditions bound what comes back, and each is a refusal:
-     *   - the record's `fromAddress` belongs to THIS wallet. An unreadable
+     *   - the record's chain, network and `fromAddress` belong to THIS wallet. An unreadable
      *     table or an empty address set restores nothing rather than guessing,
      *     because a wrong join would list one wallet's signed bytes under
      *     another.
@@ -800,7 +807,7 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
             .filter(({ record: r, resumedClaim }) => r
                 && typeof r.txHex === 'string' && r.txHex
                 && typeof r.id === 'string' && !held.has(r.id)
-                && owned.has(r.fromAddress)
+                && owned.has(addressScopeKey(r.chain, r.network, r.fromAddress))
                 && !(resumedClaim && createdInThisProcess(r)))
             .sort((a, b) => String(a.record.createdAt || '').localeCompare(String(b.record.createdAt || '')));
         for (const { record, resumedClaim } of restorable) {

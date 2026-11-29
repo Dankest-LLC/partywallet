@@ -641,7 +641,12 @@ export {
     ADS_RECIPIENT_ROLE,
 } from './ads.js';
 export { checkReachability } from './reachability.js';
-export { bookQueuedCommitLeg, bookQueuedDelivery } from './adsDelivery.js';
+export {
+    bookQueuedCommitLeg,
+    bookQueuedDelivery,
+    canBookQueuedDeliveryBeforeTerminal,
+} from './adsDelivery.js';
+export { retiredRevealReleasesDonation } from './nativeFeeLane.js';
 export {
     emptyLockoutState,
     delayForAttempts,

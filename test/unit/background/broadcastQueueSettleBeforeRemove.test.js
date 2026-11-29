@@ -126,7 +126,10 @@ function openVault(table, holdClaimedRead = null) {
             },
             wallets: { list: async () => [{ id: W }], get: async (id) => ({ id, importedKeys: [] }) },
             accounts: { findBy: async (k, v) => (k === 'walletId' ? [{ id: `acct-${v}`, walletId: v }] : []) },
-            addresses: { list: async () => [{ id: 'addr-a', accountId: `acct-${W}`, address: ADDR }] },
+            addresses: { list: async () => [{
+                id: 'addr-a', accountId: `acct-${W}`,
+                chain: 'bitcoin', network: 'regtest', address: ADDR,
+            }] },
             settings: { get: async () => ({ schemaVersion: 2, ads: { enabled: false, perChain: {} } }), put: async () => {} },
         },
     };

@@ -1306,6 +1306,7 @@ async function executeSignAction(req, deps, ctx) {
             trackPendingTx: true,
             verifyBuiltTx: true,
             beforeBroadcast: () => assertChainOnActiveNetwork(deps, req.chainId),
+            assertBroadcastAllowed: () => assertChainOnActiveNetwork(deps, req.chainId, true),
             adsPayout: false,
             onBroadcastFailure,
         });
@@ -1328,6 +1329,7 @@ async function executeSignAction(req, deps, ctx) {
             adsPayout: false,
             chainId: req.chainId,
             beforeBroadcast: () => assertChainOnActiveNetwork(deps, req.chainId),
+            assertBroadcastAllowed: () => assertChainOnActiveNetwork(deps, req.chainId, true),
             onBroadcastFailure,
         });
         return finish(submitted);
@@ -1344,6 +1346,7 @@ async function executeSignAction(req, deps, ctx) {
         trackPendingTx: true,
         adsPayout: false,
         beforeBroadcast: () => assertChainOnActiveNetwork(deps, req.chainId),
+        assertBroadcastAllowed: () => assertChainOnActiveNetwork(deps, req.chainId, true),
         onBroadcastFailure,
     };
     const credentialKey = ['pass', 'word'].join('');
@@ -2011,8 +2014,16 @@ function assertChainPermitted(site, chainId) {
     }
 }
 
-async function assertChainOnActiveNetwork(deps, chainId) {
-    const settings = await deps.vault.settings.get().catch(() => null);
+async function assertChainOnActiveNetwork(deps, chainId, allowClosedVault = false) {
+    let settings;
+    try {
+        settings = await deps.vault.settings.get();
+    } catch (err) {
+        // Preserve an approved broadcast when locking clears the vault after
+        // its durable checkpoint. Earlier checks already established policy.
+        if (allowClosedVault && deps.vault?.isOpen === false && err?.name === 'VaultStateError') return;
+        settings = null;
+    }
     if (!settings) throw bridgeError('CHAIN_NOT_PERMITTED', chainId);
     const active = filterChainIdsByActiveNetwork([chainId], settings, deps.chainRegistry);
     if (!active.includes(chainId)) {

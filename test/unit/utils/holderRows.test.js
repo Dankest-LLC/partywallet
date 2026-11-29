@@ -9,6 +9,7 @@
 
 import { describe, it, expect } from 'vitest';
 import {
+    completeHolderAddresses,
     extractHolderCount,
     extractHolderRows,
 } from '../../../packages/core/src/shared/utils/holderRows.js';
@@ -64,5 +65,22 @@ describe('extractHolderCount', () => {
         expect(extractHolderCount({})).toBeNull();
         expect(extractHolderCount({ error: 'upstream' })).toBeNull();
         expect(extractHolderCount(null)).toBeNull();
+    });
+});
+
+describe('completeHolderAddresses', () => {
+    it('returns the complete unique address set', () => {
+        expect([...completeHolderAddresses({
+            total: 2,
+            data: [{ address: 'a' }, { address: 'b' }],
+        })]).toEqual(['a', 'b']);
+        expect(completeHolderAddresses([])).toEqual(new Set());
+    });
+
+    it('rejects partial, duplicate and malformed row sets', () => {
+        expect(completeHolderAddresses({ total: 2, data: [{ address: 'a' }] })).toBeNull();
+        expect(completeHolderAddresses({ data: [{ address: 'a' }, { address: 'a' }] })).toBeNull();
+        expect(completeHolderAddresses({ data: [{ amount: '1' }] })).toBeNull();
+        expect(completeHolderAddresses({ total: 0 })).toBeNull();
     });
 });
