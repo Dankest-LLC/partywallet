@@ -706,6 +706,10 @@ export function AddressList({
     }, [addressesByChain, network, query, sourceFilter, multisigs, bitcoinChainId]);
 
     const hiddenRows = rows.filter((row) => row.record?.hidden === true);
+    const accountAddressSource = Object.values(addressesByChain || {}).flat().find((address) => (
+        isDeviceAddressSource(address?.source)
+        && (!walletScope || address.accountId === accountId)
+    ))?.source;
     // Wallet scope: one group per account, the active account first, then
     // the wallet's other accounts in their list order; keys the wallet owns
     // without an account (imported keys, multisig) close the list. Headings
@@ -766,6 +770,7 @@ export function AddressList({
                 walletId={walletId}
                 accountId={accountId}
                 chainIds={Object.keys(addressesByChain || {})}
+                addressSource={accountAddressSource}
                 onClose={() => setShowAddModal(false)}
                 onGenerated={() => setReloadKey((k) => k + 1)}
             />
