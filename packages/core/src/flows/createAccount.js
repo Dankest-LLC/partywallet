@@ -22,7 +22,7 @@ import { addressSourceForSignerKind } from '../schemas/constants.js';
 import { tickerForCoin } from '../registry/coinTicker.js';
 import { unlockWalletRecord } from './unlockWallet.js';
 import { WalletNotFoundError } from './unlockWallet.js';
-import { defaultAddressTypeForFormat } from './_defaultAddressType.js';
+import { defaultAddressTypeForAccount } from './_addressIndexSpace.js';
 import {
     hardwareNetworkSupport,
     hardwareWalletRecord,
@@ -210,7 +210,9 @@ export async function createAccount({
             const addresses = [];
             for (const chainId of chainIds) {
                 const descriptor = chainRegistry.get(chainId);
-                const addressType = defaultAddressTypeForFormat(descriptor, wallet?.format);
+                const addressType = defaultAddressTypeForAccount(descriptor, wallet?.format, {
+                    account, signerKind,
+                });
                 let derived;
                 try {
                     [derived] = await signer.getAddresses({

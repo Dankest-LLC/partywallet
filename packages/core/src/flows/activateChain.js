@@ -46,7 +46,7 @@ import { tickerForCoin } from '../registry/coinTicker.js';
 import { unlockWalletRecord, WalletNotFoundError } from './unlockWallet.js';
 import { seedSettingsForChains } from './seedSettings.js';
 import { serializeSettingsWrites } from './settings.js';
-import { defaultAddressTypeForFormat } from './_defaultAddressType.js';
+import { defaultAddressTypeForAccount } from './_addressIndexSpace.js';
 import { hardwareNetworkSupport, hardwareWalletRecord, isHardwareWallet } from './hardwareWallet.js';
 import { recordLedgerIdentities } from './registerSigner.js';
 import { isWrongAppError } from '../signers/hardwareSession.js';
@@ -170,7 +170,6 @@ export async function activateChain({
     // to their SignerRecord by signerId. For hardware the device must be
     // connected so signer.getAddresses can derive the new chain's address.
     const descriptor = chainRegistry.get(chainId);
-    const addressType = defaultAddressTypeForFormat(descriptor, wallet?.format);
     const allAddresses = await vault.addresses.list();
     // A Ledger answers only the coin of the app that is open. Another app is
     // a wait for that app (the connect step's line and Try again), never a
@@ -200,6 +199,9 @@ export async function activateChain({
                 custodySkippedAccountDetails.push({ accountId: account.id, name: account.name || '' });
                 continue;
             }
+            const addressType = defaultAddressTypeForAccount(descriptor, wallet?.format, {
+                account, addresses: allAddresses, signerKind: signer.kind,
+            });
             let derived;
             try {
                 [derived] = await signer.getAddresses({

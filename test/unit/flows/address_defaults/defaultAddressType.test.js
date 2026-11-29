@@ -12,6 +12,7 @@ import {
     defaultAddressTypeForFormat,
     defaultAddressTypeForWallet,
 } from '../../../../packages/core/src/flows/_defaultAddressType.js';
+import { defaultAddressTypeForAccount } from '../../../../packages/core/src/flows/_addressIndexSpace.js';
 
 const descriptor = { defaultAddressType: 'p2wpkh' };
 
@@ -76,5 +77,28 @@ describe('defaultAddressTypeForWallet', () => {
 
         await expect(defaultAddressTypeForWallet(vault, 'missing', descriptor))
             .resolves.toBe('p2wpkh');
+    });
+});
+
+describe('defaultAddressTypeForAccount', () => {
+    const legacyAccount = { id: 'account-1', index: 0 };
+
+    it.each(['trezor', 'ledger'])(
+        'uses the chain default for a %s account in a legacy wallet',
+        (signerKind) => {
+            expect(defaultAddressTypeForAccount(
+                descriptor,
+                'counterwallet-legacy',
+                { account: legacyAccount, signerKind },
+            )).toBe('p2wpkh');
+        },
+    );
+
+    it('uses p2pkh for the legacy seed account', () => {
+        expect(defaultAddressTypeForAccount(
+            descriptor,
+            'counterwallet-legacy',
+            { account: legacyAccount, signerKind: 'software' },
+        )).toBe(COUNTERWALLET_DEFAULT_ADDRESS_TYPE);
     });
 });
