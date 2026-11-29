@@ -160,7 +160,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** Native coin, to pay miner fees for both broadcasts. */
-const FUNDING = 1;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 1;
 /** XCHAIN minted, then the slice of it the SEND actually moves. */
 const MINT_AMOUNT = 500;
 const SEND_AMOUNT = '25';
@@ -658,7 +658,7 @@ test.describe(`History on ${REGTEST_CHAIN_LABEL} regtest`, () => {
             // Three coins, not one: an ISSUE carries a protocol fee the two
             // later MINTs do not, and a funding that only covers the mints
             // fails as an opaque compose error on the first screen.
-            await fundAddress(own, 3);
+            await fundAddress(own, REGTEST_COIN === 'RBTC' ? 0.002 : 3);
             await reloadToHome(page);
         });
 

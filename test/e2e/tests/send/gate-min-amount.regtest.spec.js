@@ -51,6 +51,7 @@ import {
     readIssueSource,
     mintXchain,
     readReceiveAddress,
+    REGTEST_COIN,
     selectPickerAsset,
     selectVenueSendAsset,
     switchToRegtest,
@@ -64,7 +65,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING_BTC = 1;
+const FUNDING_BTC = REGTEST_COIN === 'RBTC' ? 0.01 : 1;
 const STAMP = Date.now().toString().slice(-6);
 const TICK = `GMA${STAMP}`;
 const SUPPLY = '1000';

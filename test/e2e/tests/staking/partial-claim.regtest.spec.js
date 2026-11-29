@@ -56,7 +56,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING_BTC = 1;
+const FUNDING_BTC = 0.01;
 const MINT_XCHAIN = 200;
 
 const STAKE_AMOUNT = '100';

@@ -71,7 +71,7 @@ const PASSWORD = 'regtestpassword123';
 /** The wallet menu row that opens the oracle price form (the grouped menu's title). */
 const ORACLE_COMMAND = 'My oracle';
 /** Three publishes, each paying a real coin protocol fee here. */
-const FUNDING = 3;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 3;
 const TICK = 'XCHAIN';
 const FIAT = 'USD';
 /**

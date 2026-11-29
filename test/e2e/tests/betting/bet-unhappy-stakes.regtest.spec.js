@@ -57,7 +57,7 @@ import { rateLimitDelayMs } from '../../fixtures/venueHealth.js';
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 1;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 1;
 const MINT_XCHAIN = 100;
 /** Ten times what the wallet holds: unmistakably unaffordable, not a rounding case. */
 const OVER_STAKE = '1000';

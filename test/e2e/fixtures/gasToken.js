@@ -36,6 +36,7 @@ import {
     expectConfirmModal, approveConfirm, mintXchain, openFromAddress,
 } from './regtest.js';
 import { selectNamedChain } from './crossChain.js';
+import { fundingAmountForCoin } from './fundingAmount.js';
 import { pickOption } from './pickOption.js';
 import {
     createWallet, openPaletteCommand, LICENSE_ACCEPTED_AT_KEY, LICENSE_ACCEPTED_VERSION_KEY,
@@ -114,8 +115,9 @@ async function countRailUtxos(coin, address) {
 
 async function fundRailAddress(coin, address, amount = 1) {
     const venue = rail(coin);
+    const fundingAmount = fundingAmountForCoin(amount, coin);
     const before = await countRailUtxos(coin, address);
-    await railRpc(venue.minerPort, 'send_funds', { address, amount });
+    await railRpc(venue.minerPort, 'send_funds', { address, amount: fundingAmount });
     await railRpc(venue.minerPort, 'generate_blocks', { count: 1 });
 
     const deadline = Date.now() + 60_000;
