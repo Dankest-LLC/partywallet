@@ -100,7 +100,7 @@ const createAccountFlow = readFileSync(
     join(core, 'src', 'flows', 'createAccount.js'), 'utf8',
 );
 assert.ok(
-    /addressSourceForSignerKind\(signerKind\)/.test(createAccountFlow),
+    /const\s+addressSource\s*=\s*addressSourceForSignerKind\(signerKind\)/.test(createAccountFlow),
     'createAccount picks Address.source from the signer kind (software → hd, HW → trezor/ledger)',
 );
 assert.equal(addressSourceForSignerKind('software'), 'hd', 'software signers derive hd addresses');
@@ -123,7 +123,7 @@ assert.ok(
     'receiveAddress validates that password is only required when signer is absent',
 );
 assert.ok(
-    /addressSourceForSignerKind\(signerKind\)/.test(receiveFlow),
+    /const\s+addressSource\s*=\s*addressSourceForSignerKind\(signerKind\)/.test(receiveFlow),
     'receiveAddress picks Address.source from the signer kind',
 );
 
