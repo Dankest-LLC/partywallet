@@ -204,8 +204,9 @@ describe('OracleForm publishes through the confirm lane', () => {
         await publishAndApprove(utils);
 
         expect(calls.some((c) => c.method === 'preflight')).toBe(true);
-        expect(approveButton(utils)?.disabled, 'a blocking finding disables Approve').toBe(true);
-        expect(utils.queryByTestId('confirm-blocked')).toBeNull();
+        // G130: Approve stays enabled; the tap is answered with the failing check.
+        expect(approveButton(utils)?.disabled, 'a blocking finding keeps Approve enabled').toBe(false);
+        expect(utils.getByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'fails');
         expect(calls.some((c) => c.method === 'oraclePriceAction' || c.method === 'oraclePriceActionHw')).toBe(false);
     });
 

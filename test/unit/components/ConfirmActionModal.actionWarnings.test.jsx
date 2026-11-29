@@ -154,9 +154,9 @@ describe('confirm screen pre-flight invalid notice', () => {
         expect(status.textContent).not.toContain("Approve won't send this while it fails.");
         expect(screen.getByTestId('confirm-warning').textContent).toContain('The new owner controls this list from this block on.');
         const approve = screen.getByTestId('confirm-approve');
-        expect(approve).toBeDisabled();
+        expect(approve).toBeEnabled();
         fireEvent.click(approve);
-        expect(screen.queryByTestId('confirm-blocked')).toBeNull();
+        expect(screen.getByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'fails');
         expect(screen.getAllByText('The checks found a problem with this action.')).toHaveLength(1);
     });
 
@@ -167,7 +167,9 @@ describe('confirm screen pre-flight invalid notice', () => {
         }));
         expect(screen.getByTestId('confirm-status').textContent)
             .toContain('Tick Sign anyway to approve it.');
-        expect(screen.getByTestId('confirm-approve')).toBeDisabled();
+        expect(screen.getByTestId('confirm-approve')).toBeEnabled();
+        fireEvent.click(screen.getByTestId('confirm-approve'));
+        expect(screen.getByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'signAnyway');
         expect(screen.getByTestId('ack-DRYRUN_INVALID')).toBeTruthy();
         expect(screen.getAllByText('The checks found a problem with this action.')).toHaveLength(1);
         expect(screen.queryByText('The network expects this to fail.')).toBeNull();

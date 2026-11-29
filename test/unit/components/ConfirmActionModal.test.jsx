@@ -753,13 +753,13 @@ describe('ConfirmActionModal', () => {
         expect(screen.getByTestId('confirm-reject')).toBeDisabled();
     });
 
-    it('a non-overridable error disables Approve and offers no ack checkbox', () => {
+    it('a non-overridable error answers an enabled Approve tap and offers no ack checkbox', () => {
         const onApprove = vi.fn();
         render(<ConfirmActionModal {...base({ report: REPORT_HARD_FAIL, canApprove: false, onApprove })} />);
-        expect(screen.getByTestId('confirm-approve').disabled).toBe(true);
+        expect(screen.getByTestId('confirm-approve')).toBeEnabled();
         fireEvent.click(screen.getByTestId('confirm-approve'));
         expect(onApprove).not.toHaveBeenCalled();
-        expect(screen.queryByTestId('confirm-blocked')).toBeNull();
+        expect(screen.getByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'fails');
         expect(screen.queryByTestId('ack-DEST_ADDRESS_INVALID')).toBeNull();
     });
 

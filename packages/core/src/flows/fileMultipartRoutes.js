@@ -90,7 +90,9 @@ function requestBytes(req) {
             'handleFileMultipart: provide bytes or rawData, not both',
         );
     }
-    if (hasRawData) {
+    // A gated upload is encrypted whole in memory, so it always travels as
+    // bytes and is bounded by GATED_MULTIPART_MAX_BYTES at planning instead.
+    if (hasRawData && req?.gate == null) {
         const cap = req?.lane === 'envelope'
             ? maxPublicFileBytes(req.meta ?? {}, { encoding: 'TAPROOT' })
             : (req?.lane === 'standard' ? maxPublicFileBytes(req.meta ?? {}) : null);
