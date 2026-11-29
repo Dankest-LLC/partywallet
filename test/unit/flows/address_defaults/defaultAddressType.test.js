@@ -12,9 +12,76 @@ import {
     defaultAddressTypeForFormat,
     defaultAddressTypeForWallet,
 } from '../../../../packages/core/src/flows/_defaultAddressType.js';
-import { defaultAddressTypeForAccount } from '../../../../packages/core/src/flows/_addressIndexSpace.js';
+import { createAccount } from '../../../../packages/core/src/flows/createAccount.js';
+import { activateChain } from '../../../../packages/core/src/flows/activateChain.js';
+import { receiveAddress } from '../../../../packages/core/src/flows/receiveAddress.js';
+import { dispenserAddress } from '../../../../packages/core/src/flows/dispenserAddress.js';
 
-const descriptor = { defaultAddressType: 'p2wpkh' };
+const CHAIN_ID = 'bitcoin-regtest';
+const descriptor = {
+    coin: 'bitcoin',
+    networkKind: 'regtest',
+    defaultAddressType: 'p2wpkh',
+    addressTypes: ['p2pkh', 'p2wpkh'],
+};
+const chainRegistry = {
+    has: (chainId) => chainId === CHAIN_ID,
+    get: (chainId) => (chainId === CHAIN_ID ? descriptor : null),
+};
+const sdkRegistry = {
+    get: () => ({ explorer: { getHistory: async () => [] } }),
+};
+
+function collection(initial = []) {
+    const records = new Map(initial.map((record) => [record.id, record]));
+    return {
+        get: vi.fn(async (id) => records.get(id) ?? null),
+        put: vi.fn(async (record) => { records.set(record.id, record); }),
+        delete: vi.fn(async (id) => { records.delete(id); }),
+        list: vi.fn(async () => [...records.values()]),
+        findBy: vi.fn(async (field, value) => (
+            [...records.values()].filter((record) => record[field] === value)
+        )),
+    };
+}
+
+function flowVault({ accounts = [] } = {}) {
+    return {
+        wallets: collection([{ id: 'wallet-1', format: 'counterwallet-legacy' }]),
+        accounts: collection(accounts),
+        addresses: collection(),
+        settings: {
+            get: vi.fn(async () => ({ fees: {}, ads: { perChain: {} } })),
+            put: vi.fn(),
+        },
+    };
+}
+
+function signer(kind) {
+    return {
+        id: `signer-${kind}`,
+        kind,
+        getAddresses: vi.fn(async ({ startIndex, addressType }) => [{
+            index: startIndex,
+            path: `m/0'/0/${startIndex}`,
+            address: `${kind}-${addressType}-${startIndex}`,
+            publicKey: `${kind}-public-key-${startIndex}`,
+        }]),
+        lock: vi.fn(),
+    };
+}
+
+const ACCOUNT = {
+    id: 'account-1',
+    walletId: 'wallet-1',
+    name: 'Account 1',
+    index: 0,
+};
+const SOURCE_DEFAULTS = [
+    ['trezor', 'p2wpkh'],
+    ['ledger', 'p2wpkh'],
+    ['software', COUNTERWALLET_DEFAULT_ADDRESS_TYPE],
+];
 
 describe('defaultAddressTypeForFormat', () => {
     it('uses the Counterwallet default for a legacy wallet', () => {
@@ -80,25 +147,94 @@ describe('defaultAddressTypeForWallet', () => {
     });
 });
 
-describe('defaultAddressTypeForAccount', () => {
-    const legacyAccount = { id: 'account-1', index: 0 };
+describe('flow defaults by derivation source', () => {
+    it.each(SOURCE_DEFAULTS)(
+        'createAccount uses %s source default %s',
+        async (signerKind, expectedType) => {
+            const vault = flowVault();
+            const flowSigner = signer(signerKind);
 
-    it.each(['trezor', 'ledger'])(
-        'uses the chain default for a %s account in a legacy wallet',
-        (signerKind) => {
-            expect(defaultAddressTypeForAccount(
-                descriptor,
-                'counterwallet-legacy',
-                { account: legacyAccount, signerKind },
-            )).toBe('p2wpkh');
+            const result = await createAccount({
+                walletId: 'wallet-1',
+                signer: flowSigner,
+                vault,
+                chainRegistry,
+                sdkRegistry,
+                activeChainIds: [CHAIN_ID],
+            });
+
+            expect(flowSigner.getAddresses).toHaveBeenCalledWith(expect.objectContaining({
+                addressType: expectedType,
+            }));
+            expect(result.addresses[0].address.addressType).toBe(expectedType);
         },
     );
 
-    it('uses p2pkh for the legacy seed account', () => {
-        expect(defaultAddressTypeForAccount(
-            descriptor,
-            'counterwallet-legacy',
-            { account: legacyAccount, signerKind: 'software' },
-        )).toBe(COUNTERWALLET_DEFAULT_ADDRESS_TYPE);
-    });
+    it.each(SOURCE_DEFAULTS)(
+        'activateChain uses %s source default %s',
+        async (signerKind, expectedType) => {
+            const vault = flowVault({ accounts: [ACCOUNT] });
+            const flowSigner = signer(signerKind);
+
+            const result = await activateChain({
+                walletId: 'wallet-1',
+                chainId: CHAIN_ID,
+                signer: flowSigner,
+                vault,
+                chainRegistry,
+                sdkRegistry,
+            });
+
+            expect(flowSigner.getAddresses).toHaveBeenCalledWith(expect.objectContaining({
+                addressType: expectedType,
+            }));
+            expect(result.addresses[0].address.addressType).toBe(expectedType);
+        },
+    );
+
+    it.each(SOURCE_DEFAULTS)(
+        'receiveAddress uses %s source default %s',
+        async (signerKind, expectedType) => {
+            const vault = flowVault({ accounts: [ACCOUNT] });
+            const flowSigner = signer(signerKind);
+
+            const result = await receiveAddress({
+                walletId: 'wallet-1',
+                accountId: ACCOUNT.id,
+                chainId: CHAIN_ID,
+                signer: flowSigner,
+                vault,
+                chainRegistry,
+                sdkRegistry,
+            });
+
+            expect(flowSigner.getAddresses).toHaveBeenCalledWith(expect.objectContaining({
+                addressType: expectedType,
+            }));
+            expect(result.addressType).toBe(expectedType);
+        },
+    );
+
+    it.each(SOURCE_DEFAULTS)(
+        'dispenserAddress uses %s source default %s',
+        async (signerKind, expectedType) => {
+            const vault = flowVault({ accounts: [ACCOUNT] });
+            const flowSigner = signer(signerKind);
+
+            const result = await dispenserAddress({
+                walletId: 'wallet-1',
+                accountId: ACCOUNT.id,
+                chainId: CHAIN_ID,
+                signer: flowSigner,
+                vault,
+                chainRegistry,
+                sdkRegistry,
+            });
+
+            expect(flowSigner.getAddresses).toHaveBeenCalledWith(expect.objectContaining({
+                addressType: expectedType,
+            }));
+            expect(result.addressType).toBe(expectedType);
+        },
+    );
 });
