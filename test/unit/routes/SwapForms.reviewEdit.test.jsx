@@ -83,10 +83,9 @@ function messaging({
                 address: entry.address,
                 balances: {
                     tokens: ['ALPHA', 'BETA'].map((tick) => {
-                        const balance = String(balances[`${chainId}:${tick}`] ?? '100');
                         return {
                             tick,
-                            quantity: balance.includes('.') ? balance : `${balance}.0`,
+                            quantity: String(balances[`${chainId}:${tick}`] ?? '10000000000'),
                             divisibility: divisibility[`${chainId}:${tick}`] ?? 8,
                         };
                     }),
@@ -194,7 +193,8 @@ describe('swap review editing', () => {
     it('blocks a same-chain give amount above the exact available balance', async () => {
         render(
             <MessagingProvider shell="desktop" messaging={messaging({
-                balances: { [`${BTC}:ALPHA`]: '1.000000000000000001' },
+                balances: { [`${BTC}:ALPHA`]: '1000000000000000001' },
+                divisibility: { [`${BTC}:ALPHA`]: 18 },
             })}>
                 <SwapForm walletId="w" onBack={() => {}} initialChainId={BTC} initialGiveTick="ALPHA" />
             </MessagingProvider>,
@@ -752,7 +752,7 @@ describe('swap review editing', () => {
     it('blocks cross-chain balance, recipient, and empty-expiry gaps before review', async () => {
         render(
             <MessagingProvider shell="desktop" messaging={messaging({
-                balances: { [`${DOGE}:ALPHA`]: '1' },
+                balances: { [`${DOGE}:ALPHA`]: '100000000' },
             })}>
                 <CrossChainSwapForm walletId="w" onBack={() => {}} />
             </MessagingProvider>,
