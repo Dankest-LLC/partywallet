@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -48,6 +50,35 @@ assert.match(ceremony, /sign all three artifacts/);
 assert.match(ceremony, /sign all four artifacts/);
 assert.doesNotMatch(ceremony, /both artifacts/);
 
+const signWithK9 = ceremony.match(/(sign_with_k9\(\) \{[\s\S]*?\n\})\nsign_with_k9/)?.[1];
+assert.ok(signWithK9);
+const scratchRoot = join(root, 'tmp');
+mkdirSync(scratchRoot, { recursive: true });
+const unsignedFixture = mkdtempSync(join(scratchRoot, 'android-ceremony-unsigned-'));
+try {
+    const artifact = join(unsignedFixture, 'unsigned.aab');
+    const jarsigner = join(unsignedFixture, 'jarsigner');
+    writeFileSync(artifact, 'unsigned');
+    writeFileSync(
+        jarsigner,
+        '#!/usr/bin/env bash\nif [ "${1:-}" = "-verify" ]; then\n    echo "jar is unsigned."\nfi\nexit 0\n',
+    );
+    chmodSync(jarsigner, 0o755);
+    const unsignedResult = spawnSync('bash', ['-c', `${signWithK9}\ndie() { echo "$*" >&2; exit 1; }\nsign_with_k9 "$1"`, 'bash', artifact], {
+        encoding: 'utf8',
+        env: {
+            ...process.env,
+            PATH: `${unsignedFixture}:${process.env.PATH ?? ''}`,
+            XCHAIN_K9_ALIAS: 'upload',
+            XCHAIN_K9_KEYSTORE: join(unsignedFixture, 'upload.p12'),
+        },
+    });
+    assert.notEqual(unsignedResult.status, 0);
+    assert.match(unsignedResult.stderr, /K9 signature did not verify/);
+} finally {
+    rmSync(unsignedFixture, { recursive: true, force: true });
+}
+
 const directApkLeg = ceremony.slice(
     ceremony.indexOf('# 3. Derive the universal APK'),
     ceremony.indexOf('# 3a. Record'),
@@ -67,4 +98,4 @@ assert.match(
     /^android-full\s+SHIPPED\s+store-only\s+xchain-wallet-v\*-full\.apk$/m,
 );
 
-console.log(`android-ceremony-wear: 18 checks passed (${root})`);
+console.log(`android-ceremony-wear: 21 checks passed (${root})`);
