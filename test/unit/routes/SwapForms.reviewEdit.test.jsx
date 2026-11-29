@@ -553,7 +553,8 @@ describe('swap review editing', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Choose Select Get Token' }));
         setAmount('Give amount (ALPHA)', '1');
         setAmount('Get amount (BETA)', '2');
-        const start = Date.now();
+        const start = Date.parse('2099-01-02T03:04:00Z');
+        const now = vi.spyOn(Date, 'now').mockReturnValue(start);
         const expiration = new Date(start + 60_000);
         const localExpiration = new Date(expiration.getTime() - expiration.getTimezoneOffset() * 60_000)
             .toISOString().slice(0, 16);
@@ -563,7 +564,7 @@ describe('swap review editing', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Create Cross-Chain Swap' }));
         await screen.findByRole('button', { name: 'Approve' });
 
-        vi.spyOn(Date, 'now').mockReturnValue(start + 120_000);
+        now.mockReturnValue(start + 120_000);
         fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
         expect(await screen.findByText('Expiration must be a future date and time.')).toBeInTheDocument();
@@ -585,7 +586,8 @@ describe('swap review editing', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Choose Select Get Token' }));
         setAmount('Give amount (ALPHA)', '1');
         setAmount('Get amount (BETA)', '2');
-        const start = Date.now();
+        const start = Date.parse('2099-01-02T03:04:00Z');
+        const now = vi.spyOn(Date, 'now').mockReturnValue(start);
         const expiration = new Date(start + 60_000);
         const localExpiration = new Date(expiration.getTime() - expiration.getTimezoneOffset() * 60_000)
             .toISOString().slice(0, 16);
@@ -596,7 +598,7 @@ describe('swap review editing', () => {
         const approve = await screen.findByTestId('confirm-approve');
         await waitFor(() => expect(approve).toBeEnabled());
 
-        vi.spyOn(Date, 'now').mockReturnValue(start + 120_000);
+        now.mockReturnValue(start + 120_000);
         fireEvent.click(approve);
 
         expect(await screen.findByText('Expiration must be a future date and time.')).toBeInTheDocument();
