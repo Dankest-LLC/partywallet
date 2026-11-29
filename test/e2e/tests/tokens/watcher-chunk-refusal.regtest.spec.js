@@ -62,6 +62,7 @@
 import { createWallet, expect, openPaletteCommand, test } from '../../fixtures/wallet.js';
 import {
     REGTEST_ADDRESS_RE,
+    REGTEST_COIN,
     approveConfirm,
     fundAddress,
     issuePlainToken,
