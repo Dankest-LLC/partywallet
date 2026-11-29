@@ -444,7 +444,9 @@ jobs:
       - name: Install snapcraft (Snap Store lane, §16)
         if: env.SNAP_CSC_LINK != ''
         run: |
-          sudo snap install snapcraft --classic
+          sudo apt-get update
+          sudo apt-get install --yes squashfs-tools
+          sudo snap install snapcraft --channel=latest/stable --classic
           sudo lxd init --auto
           if sudo iptables -S DOCKER-USER >/dev/null 2>&1; then
             sudo iptables -I DOCKER-USER -i lxdbr0 -j ACCEPT
@@ -466,6 +468,24 @@ jobs:
         env:
           XCHAIN_BUILD_SNAP: '1'
         run: pnpm -C packages/desktop dist --linux snap --x64 --arm64
+      - name: Assert both snaps carry the desktop entry
+        if: env.SNAP_CSC_LINK != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for arch in amd64 arm64; do
+            snaps=(packages/desktop/dist/*_"${arch}".snap)
+            if [ "${#snaps[@]}" -ne 1 ]; then
+              echo "::error::expected one ${arch} snap, found ${#snaps[@]}"
+              exit 1
+            fi
+            listing="$(unsquashfs -l "${snaps[0]}")"
+            if ! grep -qE '(^|/)meta/gui/xchain-wallet\.desktop$' <<<"${listing}"; then
+              echo "::error::${snaps[0]} has no meta/gui/xchain-wallet.desktop"
+              exit 1
+            fi
+          done
       - name: Dev-mock gate
         run: bash tools/build-reproduce/check-no-dev-mock.sh
       # Blockmaps are delta-update metadata and differential updates are a
