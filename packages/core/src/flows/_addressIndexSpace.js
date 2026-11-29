@@ -29,6 +29,28 @@
 // derivation differs from a BIP39 one's.
 
 import { isDeviceAddressSource, isDeviceSignerKind } from '../schemas/constants.js';
+import { defaultAddressTypeForFormat } from './_defaultAddressType.js';
+
+function usesLegacySeedDerivation(format, { account, addresses = [], signerKind } = {}) {
+    if (format !== 'counterwallet-legacy') return false;
+    if (isDeviceSignerKind(signerKind)) return false;
+    if (Number.isInteger(account?.index) && account.index !== 0) return false;
+    if (account?.id && addresses.some((address) => address.accountId === account.id
+        && isDeviceAddressSource(address.source))) return false;
+    return true;
+}
+
+/**
+ * @param {import('../registry/validate.js').ChainDescriptor} descriptor
+ * @param {'bip39' | 'counterwallet-legacy' | 'wif-only' | undefined} format
+ * @param {{ account?: { id?: string, index?: number }, addresses?: any[], signerKind?: string }} context
+ * @returns {string}
+ */
+export function defaultAddressTypeForAccount(descriptor, format, context = {}) {
+    return usesLegacySeedDerivation(format, context)
+        ? defaultAddressTypeForFormat(descriptor, format)
+        : descriptor.defaultAddressType;
+}
 
 /**
  * @param {'bip39' | 'counterwallet-legacy' | 'wif-only' | undefined} format
@@ -65,10 +87,7 @@ export async function indexSpaceSharedForWallet(vault, walletId) {
 export async function indexSpaceSharedForAccount(
     vault, walletId, { account, addresses = [], signerKind } = {},
 ) {
-    if (!(await indexSpaceSharedForWallet(vault, walletId))) return false;
-    if (isDeviceSignerKind(signerKind)) return false;
-    if (Number.isInteger(account?.index) && account.index !== 0) return false;
-    if (account?.id && addresses.some((address) => address.accountId === account.id
-        && isDeviceAddressSource(address.source))) return false;
-    return true;
+    if (!walletId || typeof vault?.wallets?.get !== 'function') return false;
+    const wallet = await vault.wallets.get(walletId);
+    return usesLegacySeedDerivation(wallet?.format, { account, addresses, signerKind });
 }
