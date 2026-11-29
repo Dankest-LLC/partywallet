@@ -331,6 +331,8 @@ async function assertGatedManifest(manifest, scenario) {
     expect(legs.map((leg) => leg.action)).toEqual(['BATCH', 'FILE', 'MESSAGE']);
     const file = legs.find((leg) => leg.action === 'FILE');
     expect(file.gate_ticker).toBe(scenario.ticker);
+    expect(Number(file.encryption_method)).toBe(1);
+    expect(file.key_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(file.tx_data).toMatch(/^BATCH\|0\|FILE\|1\|/);
     expect(Buffer.byteLength(file.tx_data, 'utf8')).toBeLessThanOrEqual(
         MULTIPART_MANIFEST_ALLOWANCE_BYTES,
