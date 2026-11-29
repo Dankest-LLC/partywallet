@@ -21,6 +21,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { networks } from 'bitcoinjs-lib';
 import { createBackgroundHost } from '../../../packages/extension/src/background/createBackgroundHost.js';
+import { createBroadcastQueueStorageAdapter } from '../../../packages/extension/src/background/broadcastQueueStorage.js';
 import { createBroadcastQueueStore } from '../../../packages/extension/src/background/broadcastQueueStore.js';
 import { signedTxFor, trackerFor } from '../../helpers/signedTx.js';
 
@@ -75,7 +76,7 @@ const record = (id, extra = {}) => ({
 });
 
 /** A host whose vault can attribute A_ADDR to wallet W. */
-function makeHost({ storage, pendingTxs = memCollection(), broadcastTx = vi.fn(), vault, queueStore } = {}) {
+function makeHost({ storage, pendingTxs = memCollection(), broadcastTx = vi.fn(), vault, queueStore, networkKind = 'regtest' } = {}) {
     const tracker = trackerFor(SIGNED.prevouts, networks.regtest);
     const sdk = {
         encoder: { broadcastTx, getUTXOs: tracker.getUTXOs },
@@ -93,7 +94,7 @@ function makeHost({ storage, pendingTxs = memCollection(), broadcastTx = vi.fn()
             settings: { get: async () => ({ schemaVersion: 2, ads: { enabled: false, perChain: {} } }), put: async () => {} },
         },
         chainRegistry: {
-            get: () => ({ id: CHAIN, coin: 'bitcoin', networkKind: 'regtest' }),
+            get: () => ({ id: CHAIN, coin: 'bitcoin', networkKind }),
             list: () => [],
             chainIdFor: (coin, network) => (coin === 'bitcoin' && network === 'regtest' ? CHAIN : null),
         },
@@ -432,6 +433,63 @@ describe('a readable blob entry whose record reads broadcasting reloads as a res
 
         gate.resolve('tx-p1');
         expect((await inFlight).ok).toBe(true);
+    });
+});
+
+describe('a resumed claim books its carried ADS verdict before retiring', () => {
+    it.each([
+        ['a successful retry', vi.fn(async () => ({ txid: 'tx-p1' }))],
+        ['an already-on-network reply', vi.fn(async () => { throw new Error('txn-already-known'); })],
+    ])('%s', async (_label, broadcastTx) => {
+        const writes = [];
+        let blob;
+        const storage = createBroadcastQueueStorageAdapter({
+            read: async () => ({ ok: true, blob: JSON.parse(JSON.stringify(blob)) }),
+            write: async (next) => { blob = JSON.parse(JSON.stringify(next)); writes.push(blob); },
+            remove: async () => { blob = undefined; },
+        });
+        const queued = {
+            id: 'blob-1', chainId: CHAIN, signedTxHex: SIGNED.txHex, summary: 'Send p1', signedAt: 1,
+            pendingTxId: 'p1', resumedClaim: true,
+            adsCommit: { chainId: CHAIN, donationIncluded: true, donatedFiat: '25', currency: 'USD' },
+        };
+        await storage.save({ [W]: [queued] });
+        await storage.saveSettlements([]);
+        expect(writes.at(-1).queues[W]).toEqual([queued]);
+
+        const terminal = deferred();
+        const records = memCollection();
+        await records.put(record('p1', { status: 'broadcasting' }));
+        const update = records.update;
+        records.update = async (id, decide) => {
+            const next = decide(await records.get(id));
+            if (next?.status === 'broadcast') await terminal.promise;
+            return update(id, () => next);
+        };
+        let settings = {
+            schemaVersion: 2,
+            ads: { perTransaction: '0.05', sendAt: '25', queued: '30', donated: '0', donationCount: 0, currency: 'USD' },
+        };
+        const put = vi.fn(async (next) => { settings = JSON.parse(JSON.stringify(next)); });
+        const vault = {
+            pendingTxs: records,
+            wallets: { list: async () => [{ id: W }], get: async (id) => ({ id, importedKeys: [] }) },
+            accounts: { findBy: async (k, v) => (k === 'walletId' ? [{ id: `acct-${v}`, walletId: v }] : []) },
+            addresses: { list: async () => [{
+                id: 'addr-a', accountId: `acct-${W}`,
+                chain: 'bitcoin', network: 'regtest', address: A_ADDR,
+            }] },
+            settings: { get: async () => JSON.parse(JSON.stringify(settings)), put },
+        };
+        const h = makeHost({ storage, vault, broadcastTx, networkKind: 'mainnet' });
+        const inFlight = h.call('broadcast.queue.broadcast', { walletId: W, id: 'blob-1' });
+
+        await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+        expect((await records.get('p1')).status).toBe('broadcasting');
+        terminal.resolve();
+        expect((await inFlight).ok).toBe(true);
+        expect(put).toHaveBeenCalledTimes(1);
+        expect(settings.ads).toMatchObject({ queued: '5.05', donated: '25', donationCount: 1 });
     });
 });
 
