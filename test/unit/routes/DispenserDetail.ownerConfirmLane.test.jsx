@@ -237,8 +237,10 @@ describe('dispenser owner actions sign through the confirm page', () => {
         await approve(utils);
 
         expect(calls.some((c) => c.method === 'preflight')).toBe(true);
-        expect(approveButton(utils), 'a hard refusal disables Approve').toBeDisabled();
+        // G130: Approve stays enabled; the tap is answered with the failing check.
+        expect(approveButton(utils), 'a hard refusal keeps Approve enabled').toBeEnabled();
         await step(() => fireEvent.click(approveButton(utils)));
+        expect(utils.getByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'fails');
         expect(signCalls(calls)).toHaveLength(0);
     });
 

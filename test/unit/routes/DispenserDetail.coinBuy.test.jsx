@@ -411,10 +411,11 @@ describe('Buy through the shared Confirm screen: failure paths', () => {
         ]);
         expect(status).not.toHaveTextContent('The network would refuse this action.');
         expect(status).not.toHaveTextContent("Approve won't send this while it fails.");
+        // G130: Approve stays enabled; the tap is answered with the failing check.
         const approve = screen.getByTestId('confirm-approve');
-        expect(approve).toBeDisabled();
+        expect(approve).toBeEnabled();
         fireEvent.click(approve);
-        expect(screen.queryByTestId('confirm-blocked')).toBeNull();
+        expect(await screen.findByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'fails');
         expect(messaging.sendToken).not.toHaveBeenCalled();
         expect(messaging.sendAssetHw).not.toHaveBeenCalled();
         expect(screen.queryByText(/Buy submitted/)).toBeNull();

@@ -160,9 +160,9 @@ describe('SignApproval Confirm Standard', () => {
         expect(password.compareDocumentPosition(buttons) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(screen.getByTestId('confirm-reject')).toHaveTextContent('Reject');
         expect(screen.getByTestId('confirm-approve')).toHaveTextContent('Approve');
-        // A blocking finding disables Approve before password validation can run.
-        expect(screen.getByTestId('confirm-approve')).toBeDisabled();
+        // G130: the failing check is answered after a tap, never by disabling Approve.
+        expect(screen.getByTestId('confirm-approve')).toBeEnabled();
         fireEvent.click(screen.getByTestId('confirm-approve'));
-        expect(screen.queryByTestId('confirm-blocked')).toBeNull();
+        expect(screen.getByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'fails');
     });
 });
