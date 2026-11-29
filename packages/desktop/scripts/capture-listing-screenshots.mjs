@@ -159,13 +159,15 @@ function pngSize(file) {
 async function switchToMainnet(win) {
     await openSettings(win);
     await win.getByRole('button', { name: /^Network and Fees\b/ }).click();
+    const network = win.getByRole('button', { name: /^Network\s*(?:Mainnet|Testnet|Regtest|-)$/ });
+    await network.waitFor({ state: 'visible', timeout: 30_000 });
     const already = win.getByRole('button', { name: /^Network\s*Mainnet$/ });
     if (await already.isVisible().catch(() => false)) {
         // Demo lands on Mainnet; the picker now lives on a sub-page, so leave it.
         await win.getByRole('button', { name: 'Home', exact: true }).first().click();
         return;
     }
-    await win.getByRole('button', { name: /^Network\s*(?:Mainnet|Testnet|Regtest|-)$/ }).click();
+    await network.click();
     const select = win.getByLabel('Active network');
     await select.waitFor({ state: 'visible', timeout: 30_000 });
     await select.selectOption('mainnet');
