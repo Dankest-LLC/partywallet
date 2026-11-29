@@ -186,7 +186,7 @@ test.describe(`content and registry flows on ${REGTEST_CHAIN_LABEL}`, () => {
             await page.reload();
             await unlockAfterReload(page, PASSWORD);
             // Every action below charges an XCHAIN protocol fee, and the preflight
-            // disables Approve on a wallet that holds none.
+            // refuses Approve on a wallet that holds none.
             await mintXchain(page, MINT_XCHAIN);
             await waitForTokenBalance(source, 'XCHAIN', MINT_XCHAIN);
             await page.reload();

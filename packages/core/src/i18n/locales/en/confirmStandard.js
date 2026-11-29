@@ -85,8 +85,9 @@ const messages = {
     'confirmStandard.warning.unreached': 'A network verdict was not reached, so only local checks ran.',
     'confirmStandard.warning.oracleFeesOwed': "This batch owes oracle usage fees the check can't confirm are covered. Check each amount owed before you approve.",
 
-    // A blocking pre-flight finding disables Approve. Other incomplete steps
-    // say why at the top of the page (G129) after a tap and send nothing.
+    // Approve is never disabled (G130): a blocking pre-flight finding and every
+    // other incomplete step say why at the top of the page (G129) after a tap
+    // and send nothing.
     'confirmStandard.blocked.password': 'Enter your password to approve.',
     'confirmStandard.blocked.passwordField': 'Enter your password.',
     'confirmStandard.blocked.device': 'Connect and unlock your device to approve.',
