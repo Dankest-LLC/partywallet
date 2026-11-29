@@ -90,7 +90,7 @@ export function refusedBeforeSigning(err) {
 
 /** @typedef {'idle'|'composing'|'preflighting'|'ready'|'signing'|'rechecking'|'done'|'error'|'signed-not-broadcast'} ConfirmPhase */
 
-const STALENESS_MS = 30000;
+export const STALENESS_MS = 30000;
 
 // Phases during which the confirm PAGE is on screen in place of the form.
 // `composing` runs PRE-OPEN (the form's own button spins) and the terminal
@@ -812,7 +812,7 @@ function gatherLocalDeltas(args) {
     return Array.isArray(args.preflightOpts?.localDeltas) ? args.preflightOpts.localDeltas.slice() : [];
 }
 
-function verdictRank(v) { return v === 'fail' ? 2 : v === 'warn' ? 1 : 0; }
+export function verdictRank(v) { return v === 'fail' ? 2 : v === 'warn' ? 1 : 0; }
 
 /**
  * A signing-phase software credential failure (§5.3.4), as opposed to a
