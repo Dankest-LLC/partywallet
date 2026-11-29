@@ -57,6 +57,7 @@ import {
     readReceiveAddress,
     REGTEST_ADDRESS_RE,
     REGTEST_CHAIN_LABEL,
+    REGTEST_COIN,
     REGTEST_DESTINATION,
     selectVenueChain,
     selectVenueSendAsset,
@@ -70,7 +71,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** One FILE publish (miner fees only) plus one native send that never broadcasts. */
-const FUNDING = 2;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
 const SEND_AMOUNT = '0.01';
 const BASE_URL = `http://localhost:${Number(process.env.XC_PREVIEW_PORT) || 4183}`;
 

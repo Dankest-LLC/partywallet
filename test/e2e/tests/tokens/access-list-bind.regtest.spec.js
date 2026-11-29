@@ -100,7 +100,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** ISSUE, LIST and the ISSUE v5 edit each pay a real coin fee on this chain. */
-const FUNDING = 2;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
 const STAMP = Date.now().toString().slice(-6);
 const TICK_ALLOW = `ALW${STAMP}`;
 const TICK_BLOCK = `BLK${STAMP}`;
@@ -449,7 +449,7 @@ async function bindAccessList(page, tick, kind, listIndex, memberCount) {
     await expect(form).toContainText(`List #${listIndex}`);
     await expect(form).toContainText(`${memberCount} member${memberCount === 1 ? '' : 's'}`);
 
-    await form.getByRole('button', { name: 'Update access lists', exact: true }).click();
+    await form.getByRole('button', { name: 'Update Access Lists', exact: true }).click();
     await expectConfirmModal(page);
     const bound = await waitForIndexedAction(await approveAndGetTxid(page));
     expect(String(bound.action)).toBe('ISSUE');

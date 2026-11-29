@@ -63,7 +63,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 1;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 1;
 /** Minted before the order, so the escrow debit has room to be visible. */
 const MINT = 1000;
 /** The escrowed side. A round number: an off-by-a-fee debit must not hide in it. */

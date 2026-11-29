@@ -109,6 +109,26 @@ describe('TokenAdminForm review interaction safety', () => {
         expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
     });
 
+    it('keeps the exact callback action name unavailable when callback settings are permanently locked', async () => {
+        mountAdmin('callback-settings', {
+            getTokenInfo: vi.fn().mockResolvedValue({
+                tick: 'TOKEN',
+                creator: SOURCE.address,
+                locks: { callback: true },
+            }),
+        });
+
+        const action = await screen.findByRole('button', {
+            name: 'Update Callback Settings',
+            exact: true,
+        });
+        await waitFor(() => expect(action).toHaveAttribute('aria-disabled', 'true'));
+        expect(screen.queryByRole('button', {
+            name: 'Update callback settings',
+            exact: true,
+        })).toBeNull();
+    });
+
     it('keeps a lowercase managed ticker exact in the composed admin action', async () => {
         const buildActionPsbtRequest = vi.fn().mockResolvedValue({
             psbtHex: '70736274ff00',

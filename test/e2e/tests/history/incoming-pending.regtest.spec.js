@@ -105,7 +105,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** Native coin for the payer, to pay miner fees for its mint and its send. */
-const FUNDING = 1;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 1;
 /** XCHAIN the payer mints, then the slice of it that it actually pays over. */
 const MINT_AMOUNT = 500;
 const PAY_AMOUNT = '25';

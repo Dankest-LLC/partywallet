@@ -90,7 +90,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** The ISSUE pays a real coin fee; the sends are free. */
-const FUNDING = 3;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 3;
 /**
  * XCHAIN held for protocol fees on Bitcoin, where ISSUE and the other paid
  * actions here charge theirs in XCHAIN rather than in the coin, and the review

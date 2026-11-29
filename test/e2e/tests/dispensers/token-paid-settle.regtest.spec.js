@@ -56,7 +56,7 @@ import { fieldByLabel, searchTokenPicker } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** ISSUE pays a real coin fee on this chain. */
-const FUNDING = 2;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
 const STAMP = Date.now().toString().slice(-6);
 /** What the buyer pays WITH: their own token, issued in this run. */
 const PAY_TICK = `PAY${STAMP}`;

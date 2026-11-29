@@ -97,7 +97,7 @@ import {
 import { fieldByLabel, searchTokenPicker } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING_BTC = 1;
+const FUNDING_BTC = 0.01;
 
 /** Seller's XCHAIN float: covers the ISSUE and DISPENSER protocol fees. */
 const SELLER_XCHAIN = 5000;

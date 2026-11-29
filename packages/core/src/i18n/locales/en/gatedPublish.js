@@ -83,6 +83,42 @@ const messages = {
         'This file is {bytes}; an encrypted file can be at most {max} with this title and memo. Pick a smaller file or publish it as Public.',
     'gatedPublish.networkHelp': 'The network the file is published on; a token-gated file goes on the gate token\'s network.',
     'gatedPublish.multipartFallback': "Couldn't continue the multipart upload.",
+    'gatedPublish.multipartFailure.fileBytesAmbiguous':
+        'The upload received the file in two formats. Choose the file again.',
+    'gatedPublish.multipartFailure.fileRawDataTooLarge':
+        'This file is too large to send in one transaction.',
+    'gatedPublish.multipartFailure.fileSourceAmbiguous':
+        'The upload received two file sources. Choose the file again.',
+    'gatedPublish.multipartFailure.fileRefResolverMissing':
+        "This wallet can't open the selected file for a multi-part upload.",
+    'gatedPublish.multipartFailure.fileRefMissing':
+        'The selected file is no longer available. Choose it again.',
+    'gatedPublish.multipartFailure.fileMultipartSizesInvalid':
+        "This network can't estimate the multi-part upload.",
+    'gatedPublish.multipartFailure.fileUploadNotFound':
+        'This upload is no longer saved.',
+    'gatedPublish.multipartFailure.fileUploadWalletMismatch':
+        'Switch to the wallet that started this upload.',
+    'gatedPublish.multipartFailure.gateIvInvalid':
+        "The encrypted file couldn't be prepared. Choose the file again.",
+    'gatedPublish.multipartFailure.gatedBytesTooLarge':
+        'This encrypted file is too large for a multi-part upload.',
+    'gatedPublish.multipartFailure.originalBytesTooLarge':
+        'This file is too large for a multi-part upload.',
+    'gatedPublish.multipartFailure.tooManyParts':
+        'This file would need too many upload parts.',
+    'gatedPublish.multipartFailure.emptyFile':
+        "Choose a file that isn't empty.",
+    'gatedPublish.multipartFailure.storedBytesTooLarge':
+        'The prepared file is too large for a multi-part upload.',
+    'gatedPublish.multipartFailure.partSourceReadInvalid':
+        "The selected file couldn't be read. Choose it again.",
+    'gatedPublish.multipartFailure.streamGatedUnsupported':
+        "This encrypted file can't use the selected upload method.",
+    'gatedPublish.multipartFailure.deflateFailed':
+        "The file couldn't be compressed for upload.",
+    'gatedPublish.multipartFailure.partDigestChanged':
+        'The selected file changed during the upload. Choose it again.',
 };
 
 addEnglish(messages);

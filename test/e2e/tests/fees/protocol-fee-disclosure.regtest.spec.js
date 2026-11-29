@@ -74,7 +74,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 1;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.04 : 1;
 const SUPPLY = '1000';
 const STAMP = Date.now().toString().slice(-6);
 const TICK_XCHAIN_LANE = `PFX${STAMP}`;

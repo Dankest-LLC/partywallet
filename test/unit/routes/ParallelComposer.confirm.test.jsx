@@ -363,9 +363,9 @@ describe('ParallelComposer confirmation', () => {
         ]);
         expect(status).not.toHaveTextContent('Balance of TOKEN (1) does not cover the send total (2).');
         expect(status).not.toHaveTextContent("Approve won't send this while it fails.");
-        expect(screen.getByTestId('confirm-approve')).toBeDisabled();
+        expect(screen.getByTestId('confirm-approve')).toBeEnabled();
         fireEvent.click(screen.getByTestId('confirm-approve'));
-        expect(screen.queryByTestId('confirm-blocked')).toBeNull();
+        expect(screen.getByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'fails');
         expect(messaging.advancedAction).not.toHaveBeenCalled();
     });
 

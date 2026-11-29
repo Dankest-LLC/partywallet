@@ -794,14 +794,13 @@ export function ConfirmActionModal({
         ],
         testId: warningTestId,
     });
-    // Reject and Approve, docked. A failed gated pre-flight holds Approve
-    // until every permitted override is acknowledged.
+    // Reject and Approve, docked. Approve stays enabled (G130); handleApprove
+    // answers a blocked tap at the top of the page (G129).
     const footer = (
         <ConfirmDecisionFooter
             onReject={handleReject}
             onApprove={handleApprove}
             rejectDisabled={exitsLocked}
-            approveDisabled={variant === 'action' && status?.state === 'fail' && !canApprove}
             approveLoading={approveInFlight || signaturePhase}
             approveSettled={approveSettled}
         />

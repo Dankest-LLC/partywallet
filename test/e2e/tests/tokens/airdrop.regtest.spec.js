@@ -106,7 +106,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** ISSUE, LIST, SEND and AIRDROP each pay a real coin fee on this chain. */
-const FUNDING = 100;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 100;
 const STAMP = Date.now().toString().slice(-6);
 const TICK = `DRP${STAMP}`;
 /** Test 2 drops this token to the holders of MEMB_TICK, which is a different token. */

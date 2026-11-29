@@ -90,7 +90,7 @@ const PASSWORD = 'regtestpassword123';
 /** The wallet menu row that opens the oracle price form (the grouped menu's title). */
 const ORACLE_COMMAND = 'My oracle';
 /** The publish and the mint both pay a real coin protocol fee here. */
-const FUNDING = 2;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
 /** The token the quote prices. Free-mintable on regtest, which is the point. */
 const TICK = 'XCHAIN';
 const FIAT = 'USD';

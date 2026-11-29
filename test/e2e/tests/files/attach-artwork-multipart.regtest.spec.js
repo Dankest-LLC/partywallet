@@ -46,8 +46,12 @@ import { MULTIPART_MANIFEST_ALLOWANCE_BYTES } from '../../../../packages/core/sr
 const UNLOCK_VALUE = ['regtest', 'pass', 'word123'].join('');
 const MAX_MINED_BLOCKS = 12;
 const STAMP = Date.now().toString().slice(-6);
-const FUNDING = 5;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.6 : 5;
 const MINT_XCHAIN = 100;
+const TINY_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    'base64',
+);
 const TAPROOT_ARTWORK = Object.freeze({
     ticker: `MPT${STAMP}`,
     fileName: `artwork-taproot-${STAMP}.png`,
@@ -75,6 +79,11 @@ const GATED_FILE = Object.freeze({
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+function artworkBytes(size) {
+    expect(size).toBeGreaterThanOrEqual(TINY_PNG.length);
+    return Buffer.concat([TINY_PNG, randomBytes(size - TINY_PNG.length)]);
+}
 
 function rowsOf(body) {
     if (Array.isArray(body?.data)) return body.data;
@@ -268,9 +277,6 @@ async function approveLink(page, source, issueIndex, manifestIndex, ticker) {
     expect(String(linked.coin2_action_index)).toBe(issueIndex);
 }
 
-// The token page shows artwork only through Set as token info (a TIS document
-// and a description update), which a random-byte PNG cannot take because it has
-// no preview, so the LINKed manifest's assembled body is read from the explorer.
 async function assertLinkedRaw(manifestIndex, sourceHash) {
     const url = `${EXPLORER_URL}/${REGTEST_COIN}/api/file/${manifestIndex}/raw`;
     const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
@@ -279,8 +285,23 @@ async function assertLinkedRaw(manifestIndex, sourceHash) {
     expect(sha256(Buffer.from(await response.arrayBuffer()))).toBe(sourceHash);
 }
 
-async function attachMultipartArtwork(page, scenario) {
-    const bytes = randomBytes(scenario.fileBytes);
+async function assertTokenPageArtwork(page, sourceHash) {
+    const main = page.getByRole('main');
+    await main.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(main.getByRole('tab', { name: 'Actions' })).toBeVisible({ timeout: 120_000 });
+    const artwork = main.locator('img[src^="data:image/png;base64,"]').first();
+    await expect(artwork).toBeAttached({ timeout: 120_000 });
+    await expect.poll(
+        () => artwork.evaluate((image) => image.complete && image.naturalWidth > 0),
+        { timeout: 120_000 },
+    ).toBe(true);
+    const source = await artwork.getAttribute('src');
+    expect(source).toMatch(/^data:image\/png;base64,/);
+    expect(sha256(Buffer.from(source.split(',', 2)[1], 'base64'))).toBe(sourceHash);
+}
+
+async function attachMultipartArtwork(page, scenario, { expectArtwork = false } = {}) {
+    const bytes = artworkBytes(scenario.fileBytes);
     const sourceHash = sha256(bytes);
     const { source, issueIndex } = await prepareWallet(page, {
         ticker: scenario.ticker,
@@ -293,6 +314,7 @@ async function attachMultipartArtwork(page, scenario) {
     const manifestIndex = String(manifest.action_index);
     await approveLink(page, source, issueIndex, manifestIndex, scenario.ticker);
     await assertLinkedRaw(manifestIndex, sourceHash);
+    if (expectArtwork) await assertTokenPageArtwork(page, sourceHash);
 }
 
 async function reviewGatedFile(page, bytes, scenario) {
@@ -369,8 +391,8 @@ test.describe(`multipart artwork attachment on ${REGTEST_CHAIN_LABEL}`, () => {
     test.describe('Bitcoin-only lane variants', () => {
         test.skip(REGTEST_COIN !== 'RBTC', 'the Standard and gated variants are driven on Bitcoin regtest');
 
-        test('links byte-identical artwork through a Standard multipart manifest', async ({ page }) => {
-            await attachMultipartArtwork(page, STANDARD_ARTWORK);
+        test('shows byte-identical artwork linked through a Standard multipart manifest', async ({ page }) => {
+            await attachMultipartArtwork(page, STANDARD_ARTWORK, { expectArtwork: true });
         });
 
         test('publishes a gated multipart manifest within its funding allowance', async ({ page }) => {

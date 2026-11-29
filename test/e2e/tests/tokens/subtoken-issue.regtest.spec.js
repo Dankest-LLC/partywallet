@@ -77,7 +77,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** Every leg here (two ISSUEs, plus a refused one) pays a real coin fee. */
-const FUNDING = 3;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 3;
 const STAMP = Date.now().toString().slice(-6);
 /** The parent, issued through the DIRECT form, which is the only one with a source picker. */
 const PARENT = `PAR${STAMP}`;
