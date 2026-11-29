@@ -12,7 +12,6 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { ActionWarningsCard, ConfirmActionModal } from '../../../packages/core/src/shared/components/ConfirmActionModal.jsx';
 import confirmStyles from '../../../packages/core/src/shared/components/ConfirmStandard.module.css';
-import buttonStyles from '../../../packages/core/src/ui/Button.module.css';
 import {
     CONFIRM_KINDS,
     confirmHeadline,
@@ -631,7 +630,7 @@ describe('Confirm Standard, list transfer', () => {
 });
 
 describe('Confirm Standard status notice and short warning', () => {
-    it('renders two blocking findings as two bullets and disables Approve without the removed sentence', () => {
+    it('renders two blocking findings as two bullets and answers an enabled Approve tap', () => {
         const report = {
             verdict: 'fail',
             findings: [
@@ -640,7 +639,8 @@ describe('Confirm Standard status notice and short warning', () => {
             ],
             unverified: [],
         };
-        const { container, getByTestId } = render(<ConfirmActionModal {...props('order', { report, canApprove: false })} />);
+        const onApprove = vi.fn();
+        const { container, getByTestId } = render(<ConfirmActionModal {...props('order', { report, canApprove: false, onApprove })} />);
         const notice = getByTestId('confirm-status');
         expect(notice.getAttribute('role')).toBe('alert');
         expect(notice.textContent).toContain('This will fail');
@@ -657,11 +657,13 @@ describe('Confirm Standard status notice and short warning', () => {
         expect(notice.textContent).not.toContain("Approve won't send this while it fails.");
         expect(container.querySelector('[data-testid="confirm-modal"]').firstElementChild)
             .toBe(getByTestId('confirm-status-slot'));
-        expect(getByTestId('confirm-approve')).toBeDisabled();
-        expect(getByTestId('confirm-approve')).toHaveClass(buttonStyles.btn, confirmStyles.disabled);
+        expect(getByTestId('confirm-approve')).toBeEnabled();
+        fireEvent.click(getByTestId('confirm-approve'));
+        expect(onApprove).not.toHaveBeenCalled();
+        expect(getByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'fails');
     });
 
-    it('all-overridable findings keep Sign anyway and release Approve only after every acknowledgement', () => {
+    it('all-overridable findings keep Sign anyway and answer Approve until every acknowledgement', () => {
         const report = {
             verdict: 'fail',
             findings: [
@@ -674,7 +676,9 @@ describe('Confirm Standard status notice and short warning', () => {
         const base = props('order', { report, canApprove: false, onAcknowledge: (k) => toggled.push(k) });
         const { getAllByRole, getByTestId, rerender } = render(<ConfirmActionModal {...base} />);
         expect(getAllByRole('checkbox', { name: 'Sign anyway' })).toHaveLength(2);
-        expect(getByTestId('confirm-approve').disabled).toBe(true);
+        expect(getByTestId('confirm-approve')).toBeEnabled();
+        fireEvent.click(getByTestId('confirm-approve'));
+        expect(getByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'signAnyway');
         const box = getByTestId('confirm-status').querySelector('[data-testid="ack-DRYRUN_INVALID"] input, input[data-testid="ack-DRYRUN_INVALID"]')
             || getByTestId('ack-DRYRUN_INVALID');
         fireEvent.click(box);
@@ -684,7 +688,7 @@ describe('Confirm Standard status notice and short warning', () => {
             acknowledged={new Set(['DRYRUN_INVALID', 'DRYRUN_SECOND'])}
             canApprove
         />);
-        expect(getByTestId('confirm-approve').disabled).toBe(false);
+        expect(getByTestId('confirm-approve')).toBeEnabled();
     });
 
     it('hides Sign anyway when any error finding is not overridable', () => {
@@ -698,7 +702,9 @@ describe('Confirm Standard status notice and short warning', () => {
         };
         const { queryByRole, getByTestId } = render(<ConfirmActionModal {...props('order', { report, canApprove: false })} />);
         expect(queryByRole('checkbox', { name: 'Sign anyway' })).toBeNull();
-        expect(getByTestId('confirm-approve').disabled).toBe(true);
+        expect(getByTestId('confirm-approve')).toBeEnabled();
+        fireEvent.click(getByTestId('confirm-approve'));
+        expect(getByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'fails');
     });
 
     it('leaves Approve enabled when the report has no findings', () => {

@@ -135,7 +135,7 @@ assert.doesNotMatch(
 assert.match(
     signSrc,
     /preflightBlocked[\s\S]{0,200}!canApproveWithReport\(preflightState\.report, acknowledged\)/,
-    'a blocking pre-flight finding disables Approve',
+    'a blocking pre-flight finding refuses an Approve tap',
 );
 assert.match(
     signSrc,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     useFormMultipartUpload,
 } from '../../../packages/core/src/shared/hooks/useFormMultipartUpload.js';
@@ -121,6 +121,7 @@ describe('fresh multipart file start', () => {
 
 describe('multipart file failure', () => {
     it('rejects unchanged and exposes the panel error', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
         const hook = mount();
         await listed(hook);
         const failure = Object.assign(new Error('upload failed'), { code: 'SEND_FAILED' });

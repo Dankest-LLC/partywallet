@@ -119,6 +119,31 @@ describe('MultipartUploadSection failure message', () => {
 
         expect(screen.getByRole('alert')).toHaveTextContent('This upload is no longer saved.');
     });
+
+    it.each([
+        ['FILE_BYTES_AMBIGUOUS', 'The upload received the file in two formats. Choose the file again.'],
+        ['FILE_RAW_DATA_TOO_LARGE', 'This file is too large to send in one transaction.'],
+        ['FILE_SOURCE_AMBIGUOUS', 'The upload received two file sources. Choose the file again.'],
+        ['FILE_REF_RESOLVER_MISSING', 'This wallet cannot open the selected file for a multi-part upload.'],
+        ['FILE_REF_MISSING', 'The selected file is no longer available. Choose it again.'],
+        ['FILE_MULTIPART_SIZES_INVALID', 'This network cannot estimate the multi-part upload.'],
+        ['FILE_UPLOAD_WALLET_MISMATCH', 'Switch to the wallet that started this upload.'],
+        ['GATE_IV_INVALID', 'The encrypted file could not be prepared. Choose the file again.'],
+        ['GATED_BYTES_TOO_LARGE', 'This encrypted file is too large for a multi-part upload.'],
+        ['ORIGINAL_BYTES_TOO_LARGE', 'This file is too large for a multi-part upload.'],
+        ['TOO_MANY_PARTS', 'This file would need too many upload parts.'],
+        ['EMPTY_FILE', 'Choose a file that is not empty.'],
+        ['STORED_BYTES_TOO_LARGE', 'The prepared file is too large for a multi-part upload.'],
+        ['PART_SOURCE_READ_INVALID', 'The selected file could not be read. Choose it again.'],
+        ['STREAM_GATED_UNSUPPORTED', 'This encrypted file cannot use the selected upload method.'],
+        ['DEFLATE_FAILED', 'The file could not be compressed for upload.'],
+        ['PART_DIGEST_CHANGED', 'The selected file changed during the upload. Choose it again.'],
+    ])('maps %s without exposing the code', (code, message) => {
+        renderSection({ error: { code }, fallbackMessage: 'Generic upload failure.' });
+
+        expect(screen.getByRole('alert')).toHaveTextContent(message);
+        expect(screen.getByRole('alert')).not.toHaveTextContent('Generic upload failure.');
+    });
 });
 
 describe('MultipartUploadSection message precedence', () => {

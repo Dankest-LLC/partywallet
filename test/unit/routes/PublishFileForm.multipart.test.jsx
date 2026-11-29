@@ -46,9 +46,34 @@ function mount(shell) {
     );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+});
 
 describe('PublishFileForm multipart publish', () => {
+    it.each([
+        ['FILE_RAW_DATA_TOO_LARGE', 'This file is too large to send in one transaction.'],
+        ['UNKNOWN_MULTIPART_FAILURE', "The multi-part upload couldn't continue. Try again or use Unfinished uploads."],
+    ])('shows safe upload copy when the route catches %s', async (code, message) => {
+        const failure = Object.assign(new Error('private route detail'), { code });
+        const shell = messaging({ fileMultipart: vi.fn().mockRejectedValue(failure) });
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        mount(shell);
+        const input = await screen.findByLabelText('File to publish');
+        fireEvent.click(screen.getByRole('button', { name: 'Upload method: Taproot upload' }));
+        fireEvent.click(screen.getAllByRole('option')[1]);
+        fireEvent.change(input, {
+            target: { files: [new File([new Uint8Array(20_000)], 'large.bin', { type: 'application/octet-stream' })] },
+        });
+        await waitFor(() => expect(screen.getByLabelText(/^File \(up to/)).toHaveValue('large.bin'));
+        fireEvent.click(screen.getByRole('button', { name: 'Publish File' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Sign and Publish' }));
+
+        expect(await screen.findByText(message)).toBeInTheDocument();
+        expect(screen.queryByText('private route detail')).toBeNull();
+    });
+
     it('shows and clears each reserved-character field error before blocking review', async () => {
         const shell = messaging();
         mount(shell);
