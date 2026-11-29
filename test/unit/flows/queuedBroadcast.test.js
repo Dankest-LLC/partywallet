@@ -357,7 +357,7 @@ describe('drainQueuedBroadcast: in-flight / idempotency guard', () => {
 });
 
 describe('drainQueuedBroadcast: landed commit settlement', () => {
-    it('settles the claim after commit-leg accounting is refused and the reveal fails permanently', async () => {
+    it('settles the claim after commit-time accounting is refused and the reveal fails permanently', async () => {
         const record = queuedPendingTx({
             chain: 'bitcoin',
             network: 'mainnet',
@@ -396,7 +396,7 @@ describe('drainQueuedBroadcast: landed commit settlement', () => {
                 get: async () => structuredClone(settings),
                 put: async (next) => {
                     settingsWrites += 1;
-                    if (settingsWrites === 1) throw new Error('refused commit booking');
+                    if (settingsWrites <= 2) throw new Error('refused commit settlement');
                     settings = structuredClone(next);
                 },
             },
@@ -426,7 +426,7 @@ describe('drainQueuedBroadcast: landed commit settlement', () => {
         expect(result.pendingTx).toMatchObject({
             status: 'broadcast', txid: 'commit-id', commitLanded: true, revealRetired: true,
         });
-        expect(settingsWrites).toBe(2);
+        expect(settingsWrites).toBe(3);
         expect(settings.ads).toMatchObject({ queued: '0', donated: '30', donationCount: 1 });
         expect(settings.ads.reserved).toBeUndefined();
     });

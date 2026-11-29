@@ -65,6 +65,15 @@ async function settleAdsClaim(vault, pendingTxId, record) {
     }
 }
 
+async function finishPermanentAdsClaim(vault, pendingTxId, record) {
+    if (record.commitLanded !== true
+        || retiredRevealReleasesDonation(record.adsCommit)) {
+        await releaseAdsClaim(vault, pendingTxId);
+        return;
+    }
+    await settleAdsClaim(vault, pendingTxId, record);
+}
+
 async function bookDeliveryBeforeTerminal(vault, chainRegistry, pendingTxId, record) {
     let adsBooking = record.adsBooking;
     await bookQueuedDelivery({
@@ -316,9 +325,12 @@ export async function drainQueuedBroadcast({
             // alone, and a refused reveal keeps the record 'broadcast' on the
             // commit's txid instead of retiring the commit's spend as 'failed'.
             // The landed commit is booked as its own transaction first, as the live send books it.
+            const commitAdsBooking = await bookQueuedCommitLeg({
+                vault, chainRegistry, pendingTxId, adsCommit: existing.adsCommit ?? null,
+            });
             current = {
                 ...existing,
-                ...(await bookQueuedCommitLeg({ vault, chainRegistry, pendingTxId, adsCommit: existing.adsCommit ?? null })),
+                ...commitAdsBooking,
                 status: 'broadcasting',
                 error: null,
                 txid: reveal.txid ?? existing.txid,
@@ -332,6 +344,9 @@ export async function drainQueuedBroadcast({
                 // The commit is already out, so the reveal goes out regardless:
                 // a refused write leaves the pair on disk, and a resume re-sends
                 // the commit, which the node answers as already known.
+            }
+            if (!retiredRevealReleasesDonation(current.adsCommit)) {
+                await settleAdsClaim(vault, pendingTxId, current);
             }
             // The commit request is a window in which another context can arm
             // the freeze. Keep its landed reveal queued until the freeze lifts.
@@ -433,13 +448,7 @@ async function settleDrainFailure(vault, pendingTxId, record, err) {
     await vault.pendingTxs.put(status === 'failed' && record.commitLanded === true
         ? commitLandedRecord(record, msg)
         : { ...record, status, error: msg });
-    // End the claim according to the leg that carried the donation.
-    if (status === 'failed') {
-        if (record.commitLanded === true && retiredRevealReleasesDonation(record.adsCommit)) {
-            await releaseAdsClaim(vault, pendingTxId);
-        } else if (record.commitLanded === true) await settleAdsClaim(vault, pendingTxId, record);
-        else await releaseAdsClaim(vault, pendingTxId);
-    }
+    if (status === 'failed') await finishPermanentAdsClaim(vault, pendingTxId, record);
     const refreshed = await vault.pendingTxs.get(pendingTxId);
     return { pendingTx: refreshed, broadcast: false, error: msg, permanence };
 }

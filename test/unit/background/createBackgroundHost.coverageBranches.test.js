@@ -141,7 +141,7 @@ describe('action.describe contract call details', () => {
 });
 
 describe('broadcast queue landed commit settlement', () => {
-    it('settles the claim after commit-leg accounting is refused and the reveal fails permanently', async () => {
+    it('settles the claim after commit-time accounting is refused and the reveal fails permanently', async () => {
         const commit = signedTxFor({ inputs: [{ type: 'p2wpkh' }] });
         const reveal = signedTxFor({
             inputs: [{ type: 'p2wpkh', txid: '0002'.repeat(16), vout: 1 }],
@@ -211,7 +211,7 @@ describe('broadcast queue landed commit settlement', () => {
                 get: async () => structuredClone(settings),
                 put: async (next) => {
                     settingsWrites += 1;
-                    if (settingsWrites === 1) throw new Error('refused commit booking');
+                    if (settingsWrites <= 2) throw new Error('refused commit settlement');
                     settings = structuredClone(next);
                 },
             },
@@ -261,7 +261,7 @@ describe('broadcast queue landed commit settlement', () => {
         expect(await pendingTxs.get('pending-1')).toMatchObject({
             status: 'broadcast', txid: 'commit-id', commitLanded: true, revealRetired: true,
         });
-        expect(settingsWrites).toBe(2);
+        expect(settingsWrites).toBe(3);
         expect(settings.ads).toMatchObject({ queued: '0', donated: '30', donationCount: 1 });
         expect(settings.ads.reserved).toBeUndefined();
     });
