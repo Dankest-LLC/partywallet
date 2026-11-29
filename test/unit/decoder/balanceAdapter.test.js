@@ -118,9 +118,9 @@ describe('balancesFromSdk', () => {
             expect(out[0].amount).toBe('1');
         });
 
-        it('already-decimal quantity passes through verbatim', () => {
+        it('marks an already-decimal quantity unknown', () => {
             const out = balancesFromSdk({ tokens: [{ tick: 'T', divisibility: 8, quantity: '1.5' }] });
-            expect(out[0].amount).toBe('1.5');
+            expect(out[0]).toMatchObject({ tick: 'T', amount: '', isCoin: false, unknown: true });
         });
 
         it('null quantity becomes 0', () => {

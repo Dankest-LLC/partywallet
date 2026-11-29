@@ -46,7 +46,7 @@ export function useTickBalance({ messaging, walletId, accountId, chainId, addres
                     const entry = entries.find((e) => e && e.address === address);
                     const rows = entry ? decoderLib.balancesFromSdk(entry.balances) || [] : [];
                     const match = rows.find((b) => String(b.tick).toUpperCase() === tickUpper);
-                    setBalance(tickAmountOf(entry, match));
+                    setBalance(match?.unknown ? null : tickAmountOf(entry, match));
                 })
                 .catch(() => { /* footer stays empty on failure */ });
         }, 400);

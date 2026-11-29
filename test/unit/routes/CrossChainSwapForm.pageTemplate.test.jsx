@@ -61,7 +61,7 @@ function messaging({ byChain = TWO_NETWORKS, buildActionPsbtRequest = vi.fn().mo
             Object.entries(byChain).map(([chainId, addrs]) => [chainId, addrs.map((entry) => ({
                 address: entry.address,
                 balances: {
-                    tokens: ['ALPHA', 'BETA'].map((tick) => ({ tick, quantity: '100.0', divisibility: 8 })),
+                    tokens: ['ALPHA', 'BETA'].map((tick) => ({ tick, quantity: '10000000000', divisibility: 8 })),
                 },
             }))]),
         )),
