@@ -603,6 +603,14 @@ assert.strictEqual(v.length, 0, 'an element notice stays silent');
 // shipped file passes them as an attribute; this walk keeps that true.
 const STYLE_GUIDE_DIR = join('packages', 'web', 'src', 'style-guide');
 const NOTE_OR_KICKER_ATTR = /(^|\s)(note|kicker)=["'{]/m;
+// 19j. A copy prop the set does not name ships its English unseen, one hop
+// before the attribute that renders it. Any JSX attribute named *Label,
+// *Help, *Hint, *Reason, *Placeholder, *Message, *Aria, *Notice, *Text or
+// *Title that holds a string literal
+// must therefore be in the set, unless it is a DOM attribute for a keyboard
+// or a technical id.
+const COPY_SUFFIX_LITERAL_ATTR = /(?:^|\s)([A-Za-z]+(?:Label|Help|Hint|Reason|Placeholder|Message|Aria|Notice|Text|Title))=(?:"[^"]*[A-Za-z]{2}[^"]*"|'[^']*[A-Za-z]{2}[^']*')/gm;
+const NON_COPY_SUFFIX_ATTRS = new Set(['enterKeyHint']);
 function sourceFiles(dir) {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
         const full = join(dir, entry.name);
@@ -613,28 +621,23 @@ function sourceFiles(dir) {
 const packageSrcDirs = readdirSync(join(root, 'packages'))
     .map((pkg) => join(root, 'packages', pkg, 'src'))
     .filter((dir) => existsSync(dir));
-const stray = packageSrcDirs.flatMap(sourceFiles)
-    .filter((file) => NOTE_OR_KICKER_ATTR.test(readRaw(file)));
-assert.ok(packageSrcDirs.length > 0, 'the note/kicker walk reaches package sources');
-assert.deepStrictEqual(stray, [], 'no note= or kicker= attribute outside the style guide');
-assert.ok(sourceFiles(join(root, 'packages', 'web', 'src')).length > 0, 'the walk still reads the web package');
-assert.ok(NOTE_OR_KICKER_ATTR.test('<Row value={x} note={y} />'), 'the note/kicker pattern matches an attribute');
-assert.ok(!NOTE_OR_KICKER_ATTR.test('<div role="note" />'), 'the note/kicker pattern ignores role="note"');
-
-// 19j. A copy prop the set does not name ships its English unseen, one hop
-// before the attribute that renders it. Any JSX attribute named *Label,
-// *Help, *Hint, *Reason, *Placeholder, *Message, *Aria, *Notice, *Text or
-// *Title that holds a string literal
-// must therefore be in the set, unless it is a DOM attribute for a keyboard
-// or a technical id.
-const COPY_SUFFIX_LITERAL_ATTR = /(?:^|\s)([A-Za-z]+(?:Label|Help|Hint|Reason|Placeholder|Message|Aria|Notice|Text|Title))=(?:"[^"]*[A-Za-z]{2}[^"]*"|'[^']*[A-Za-z]{2}[^']*')/gm;
-const NON_COPY_SUFFIX_ATTRS = new Set(['enterKeyHint']);
+const packageSourceFiles = packageSrcDirs.flatMap(sourceFiles);
+const stray = [];
 const unenrolled = new Set();
-for (const file of packageSrcDirs.flatMap(sourceFiles)) {
-    for (const match of readRaw(file).matchAll(COPY_SUFFIX_LITERAL_ATTR)) {
+for (const file of packageSourceFiles) {
+    const source = readRaw(file);
+    if (NOTE_OR_KICKER_ATTR.test(source)) stray.push(file);
+    for (const match of source.matchAll(COPY_SUFFIX_LITERAL_ATTR)) {
         if (!USER_FACING_ATTRS.has(match[1]) && !NON_COPY_SUFFIX_ATTRS.has(match[1])) unenrolled.add(match[1]);
     }
 }
+assert.ok(packageSrcDirs.length > 0, 'the note/kicker walk reaches package sources');
+assert.deepStrictEqual(stray, [], 'no note= or kicker= attribute outside the style guide');
+assert.ok(packageSourceFiles.some((file) => file.startsWith(join(root, 'packages', 'web', 'src'))),
+    'the walk still reads the web package');
+assert.ok(NOTE_OR_KICKER_ATTR.test('<Row value={x} note={y} />'), 'the note/kicker pattern matches an attribute');
+assert.ok(!NOTE_OR_KICKER_ATTR.test('<div role="note" />'), 'the note/kicker pattern ignores role="note"');
+
 assert.deepStrictEqual([...unenrolled].sort(), [],
     'every *Label / *Help / *Hint / *Reason / *Placeholder / *Message attribute with a literal is in USER_FACING_ATTRS');
 const probeAttr = (source) => [...source.matchAll(COPY_SUFFIX_LITERAL_ATTR)].map((m) => m[1]);

@@ -5043,6 +5043,11 @@ export function createBackgroundHost(deps) {
             // Reassigned once a two-phase entry's commit lands: from then on the
             // entry is its reveal, and every settlement below describes that.
             let entry = q[idx];
+            if (entry.resumedClaim === true && entry.adsCommit
+                && !(typeof entry.adsCommit.bookingKey === 'string' && entry.adsCommit.bookingKey)
+                && typeof entry.pendingTxId === 'string' && entry.pendingTxId) {
+                entry = { ...entry, adsCommit: { ...entry.adsCommit, bookingKey: entry.pendingTxId } };
+            }
             await flushOwedSettlements(vault);
             // A queue save a refused write left behind the vault must not resend the commit.
             if (await syncEntryToDurableRecord(vault, entry)) await persistQueue();
