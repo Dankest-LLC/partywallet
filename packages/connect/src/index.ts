@@ -26,6 +26,7 @@
 // no bundler, and Node refuses to strip types from anything under
 // node_modules. See the header of runtime.js.
 export {
+    PROTOCOL_VERSION,
     BRIDGE_SPEC_VERSION,
     BRIDGE_SUPPORTED_VERSIONS,
     isBridgeVersionSupported,
@@ -197,6 +198,7 @@ export interface ConnectOpts {
 
 export interface ConnectSuccess {
     ok: true;
+    // Bridge-spec version negotiated by connect().
     version: string;
     // Lists every bridge-spec version the wallet can speak.
     supportedVersions: string[];
@@ -226,6 +228,8 @@ export interface SignMessageSuccess {
     ok: true;
     address: string;
     signature: string;
+    // Selects legacy message verification or BIP-322 simple verification.
+    signatureFormat: 'legacy' | 'bip322-simple';
     // The exact bytes the wallet signed, after any canonicalization.
     signedMessage: string;
 }
@@ -260,6 +264,9 @@ export interface SweepActionParams {
 // `SignActionParams<SendActionParams>`.
 export interface SignActionParams<TParams = Record<string, unknown>> {
     chainId: ChainId;
+    // Generic actions require this top-level source. SEND and SWEEP may use
+    // params.fromAddress instead for compatibility with their typed params.
+    from?: string;
     action: string;
     params: TParams;
 }
@@ -389,6 +396,19 @@ export interface SignInParams {
     chains?: CoinId[];
     // Restricts the address picker to one full chain id when set.
     chainId?: ChainId;
+    // Integer from 1 through 5. The wallet may return fewer proofs.
+    maxAddresses?: number;
+}
+
+export type SignInSignatureFormat = 'legacy' | 'bip322-simple';
+
+export interface SignInAddressProof {
+    address: string;
+    chainId: ChainId;
+    addressType: AddressType;
+    challenge: string;
+    signature: string;
+    signatureFormat: SignInSignatureFormat;
 }
 
 // Structured form of the v2 challenge. The signed bytes are the string
@@ -415,6 +435,9 @@ export interface SignInSuccess {
     challenge: string;
     challengeParts: SignInChallengeV2;
     signature: string;
+    // Selects legacy message verification or BIP-322 simple verification.
+    signatureFormat: SignInSignatureFormat;
+    addresses: SignInAddressProof[];
 }
 
 export type SignInResult = SignInSuccess | BridgeErrorResult;
@@ -454,6 +477,8 @@ export type BridgeEvent = keyof BridgeEventMap;
 // ---------------------------------------------------------------------------
 
 export interface XChainProvider {
+    // Request-protocol version used by providerReady(). This is not the
+    // bridge-spec version accepted by ConnectOpts.requiredBridgeVersion.
     readonly version: string;
     readonly isXChainWallet: true;
 

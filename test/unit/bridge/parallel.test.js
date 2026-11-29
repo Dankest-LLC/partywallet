@@ -176,6 +176,43 @@ describe('bridge.parallel: per-action results carry their own ok flag', () => {
         expect(calls.signAction).toHaveLength(0);
     });
 
+    it('refuses a grouped BATCH slot containing a nested refused action', async () => {
+        const { approvals, calls } = fakeApprovals({
+            parallel: { approved: true, password: 'pw' },
+        });
+        const resp = await runParallel(vault, approvals, [
+            {
+                chainId: 'bitcoin-regtest',
+                action: 'BATCH',
+                params: { COMMAND: [['STAKE|1|x']] },
+            },
+        ]);
+
+        expect(resp.ok).toBe(true);
+        expect(resp.result[0]).toMatchObject({
+            ok: false,
+            error: 'UNSUPPORTED_ACTION',
+            message: 'this wallet does not sign STAKE inside BATCH',
+        });
+        expect(calls.parallel).toHaveLength(1);
+        expect(calls.signAction).toHaveLength(0);
+    });
+
+    it('refuses a generic slot without top-level from before the grouped prompt', async () => {
+        const { approvals, calls } = fakeApprovals({
+            parallel: { approved: true, password: 'pw' },
+        });
+        const resp = await runParallel(vault, approvals, [
+            { chainId: 'bitcoin-regtest', action: 'ISSUE', params: { TICK: 'NEW' } },
+        ]);
+
+        expect(resp.ok).toBe(true);
+        expect(resp.result[0]).toMatchObject({ ok: false, error: 'INVALID_PARAMS' });
+        expect(resp.result[0].message).toContain('top-level "from"');
+        expect(calls.parallel).toHaveLength(0);
+        expect(calls.signAction).toHaveLength(0);
+    });
+
     it('an action never override the approved chainId is enforced in one shared code path', () => {
         // executeSignAction is the single place that builds the flow call; the
         // sign-action-chain-scope regression already guards its key ordering.

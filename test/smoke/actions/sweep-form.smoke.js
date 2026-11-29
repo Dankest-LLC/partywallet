@@ -97,10 +97,18 @@ assert.match(watcher, /address: consent.sourceAddress/, 'auto-pay holds carry th
 // ---- Host + messaging ---------------------------------------------------
 const host = read('packages', 'extension', 'src', 'background', 'createBackgroundHost.js');
 assert.match(host, /host.register\('sweep.preview'/, 'preview host route registered');
-assert.match(host, /registerHwHandler\('action.sweep.hw', sweepToken\)/, 'HW sweep route registered');
+assert.match(host, /registerHwHandler\('action.sweep.hw', async \(opts\) => \{[\s\S]*?await assertActiveSendNetwork\(opts, REVIEW_ACTION_AGAIN\);[\s\S]*?beforeBroadcast: \(\) => assertActiveSendNetwork\(opts, REVIEW_ACTION_AGAIN\)/,
+    'HW sweep checks the active network before signing and again before broadcast');
 assert.match(host, /host.register\('gatedKeys.copyToWallet'/, 'key re-scope route registered');
-assert.match(host, /sweepToken\(\{ \.\.\.req, signer: await sessionSigner\(req, vault, signerPool\), vault, chainRegistry, sdkRegistry, reservationLedger, onBroadcastFailure: enqueueOnBroadcastFailure\(req\?\.walletId\) \}\)/,
+const softwareSweep = host.slice(host.indexOf("host.register('action.sweep'"), host.indexOf("host.register('sweep.preview'"));
+assert.match(softwareSweep, /await assertActiveSendNetwork\(networkOpts, REVIEW_ACTION_AGAIN\)/,
+    'software sweep checks the active network before signing');
+assert.match(softwareSweep, /beforeBroadcast: \(\) => assertActiveSendNetwork\(networkOpts, REVIEW_ACTION_AGAIN\)/,
+    'software sweep checks the active network again before broadcast');
+assert.match(softwareSweep, /reservationLedger/,
     'software sweep route passes the shared reservation ledger');
+assert.match(softwareSweep, /onBroadcastFailure: enqueueOnBroadcastFailure\(req\?\.walletId\)/,
+    'software sweep keeps automatic broadcast-failure enqueue');
 
 for (const shell of [
     ['packages', 'web', 'src', 'messaging.js'],

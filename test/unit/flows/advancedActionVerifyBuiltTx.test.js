@@ -39,7 +39,10 @@ function harness(outputs) {
             decomposePsbt: vi.fn(() => ({ inputs: [{}], outputs })),
         },
         decoder: {
-            decodeActionStringFromPsbt: vi.fn(() => ({ ok: true, actionString: ACTION_STRING })),
+            decodeActionStringFromPsbt: vi.fn(() => ({
+                ok: true, actionString: ACTION_STRING, pushes: ['action'],
+            })),
+            rawDataMatches: vi.fn(() => true),
         },
     };
     const chainRegistry = {

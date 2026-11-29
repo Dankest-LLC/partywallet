@@ -71,7 +71,11 @@ describe('host bridge dev mock branches', () => {
         });
         const decoded = sdk.wallet.decomposePsbt(withAction.psbt);
         expect(decoded.outputs).toHaveLength(3);
-        expect(sdk.decoder.decodeActionFromPsbt(withAction.psbt)).toEqual({ ok: true, actionString: action.actionString });
+        expect(sdk.decoder.decodeActionFromPsbt(withAction.psbt)).toEqual({
+            ok: true,
+            actionString: action.actionString,
+            pushes: [action.actionString],
+        });
 
         const withoutAction = await sdk.encoder.createTx({ data: '', pubkey: '02'.padEnd(66, '4'), customOutputs: null });
         expect(sdk.wallet.decomposePsbt(withoutAction.psbt).outputs).toHaveLength(1);

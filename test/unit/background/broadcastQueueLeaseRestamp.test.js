@@ -34,7 +34,9 @@ function vaultWith(record) {
     return {
         pendingTxs: { findBy: async (k, v) => (full[k] === v ? [{ ...full }] : []) },
         accounts: { findBy: async () => [{ id: 'acct-1', walletId: W }] },
-        addresses: { list: async () => [{ id: 'addr-1', accountId: 'acct-1', address: ADDR }] },
+        addresses: { list: async () => [{
+            id: 'addr-1', accountId: 'acct-1', chain: 'bitcoin', network: 'regtest', address: ADDR,
+        }] },
     };
 }
 

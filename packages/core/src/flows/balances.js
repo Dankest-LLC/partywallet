@@ -217,8 +217,8 @@ function tokenRowsFromBalances(balResp, scope) {
     let unscaled = 0;
     for (const row of balResp.data) {
         // A row that names no scale cannot be read safely, so it alone is left
-        // out. It says nothing about the other rows, so it does not mark the
-        // read invalid; `unscaled` counts them for a caller that wants a note.
+        // out. `unscaled` makes the caller report the token read as partial
+        // while preserving every readable row.
         if (rowNamesNoScale(row, scope)) {
             unscaled += 1;
             continue;
@@ -578,7 +578,9 @@ export function shapeFromReads({ balResp, addrResp, nativeTicker, descriptor, ad
     const tokenResult = balOk
         ? tokenRowsFromBalances(balResp, tokenScope)
         : { rows: [], invalid: false, truncated: false };
-    const balUnreadable = balOk && (tokenResult.invalid || tokenResult.truncated);
+    const balUnreadable = balOk && (
+        tokenResult.invalid || tokenResult.truncated || (tokenResult.unscaled ?? 0) > 0
+    );
     const addrUnreadable = addrOk && nativeAnswerUnreadable(addrResp, address);
     const unavailable = [
         ...(balOk && !balUnreadable ? [] : ['tokens']),
@@ -589,7 +591,9 @@ export function shapeFromReads({ balResp, addrResp, nativeTicker, descriptor, ad
         : (balUnreadable
             ? (tokenResult.invalid
                 ? 'balance service returned invalid token data'
-                : 'balance service returned only part of the token list')
+                : ((tokenResult.unscaled ?? 0) > 0
+                    ? 'balance service returned a token without a scale'
+                    : 'balance service returned only part of the token list'))
             : (addrUnreadable ? NATIVE_BALANCE_UNREADABLE_REASON : addrResp?.message));
     return {
         native: addrOk && !addrUnreadable ? nativeFromAddress(addrResp, nativeTicker) : null,

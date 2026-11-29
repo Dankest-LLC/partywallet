@@ -8,6 +8,8 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
+import { batchLegActionNames } from '../../../core/src/registry/actions.js';
+
 export const SIGN_ACTION_ENABLED = Object.freeze([
     'ADDRESS',
     'AIRDROP',
@@ -38,6 +40,7 @@ export const SIGN_ACTION_ENABLED = Object.freeze([
     'WITHDRAW',
 ]);
 
+// Apply each refusal to top-level actions and BATCH legs at the bridge boundary.
 export const SIGN_ACTION_REFUSED = Object.freeze({
     COLLECT: 'chain-gated',
     DELEGATE: 'chain-gated',
@@ -45,6 +48,11 @@ export const SIGN_ACTION_REFUSED = Object.freeze({
     UNSTAKE: 'chain-gated',
     XBRIDGE: 'chain-gated',
 });
+
+export function refusedBatchLeg(action, params) {
+    if (String(action || '').trim().toUpperCase() !== 'BATCH') return null;
+    return batchLegActionNames(params).find((name) => Object.hasOwn(SIGN_ACTION_REFUSED, name)) ?? null;
+}
 
 export function isSignActionEnabled(action) {
     return SIGN_ACTION_ENABLED.includes(action);

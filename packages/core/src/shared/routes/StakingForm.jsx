@@ -80,6 +80,7 @@ import {
 } from '../utils/amountFormat.js';
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
 import { readFailureMessage } from '../utils/readFailureMessage.js';
+import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { titleCase } from '../utils/titleCase.js';
 import { isValidAddressForChain } from '../utils/addressValidation.js';
 import { bpsToPercent, permissionsToVerbs } from '../utils/contractConsentLabels.js';
@@ -678,7 +679,7 @@ export function StakingForm({
             .catch((err) => {
                 if (cancelled) return;
                 setLoadError(kindRef.current === 'contract'
-                    ? (err?.message || 'Failed to load addresses.')
+                    ? userFacingMessage(err, 'Failed to load addresses.')
                     : readFailureMessage(err, 'load your staking addresses'));
             });
         return () => { cancelled = true; };

@@ -158,7 +158,7 @@ describe('the reference mock enforces the chain grant', () => {
             .resolves.toMatchObject({ ok: false, error: 'ADDRESS_NOT_AUTHORIZED' });
         const results = await batchProvider.parallel([
             { chainId: FIRST, action: 'SEND', params: {} },
-            { chainId: GRANTED, action: 'SEND', params: {} },
+            { chainId: GRANTED, from: 'bcrt1qexample', action: 'SEND', params: {} },
         ]);
         expect(results[0]).toMatchObject(unsupported);
         expect(results[1]).toMatchObject({ ok: true, chainId: GRANTED });

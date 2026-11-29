@@ -49,7 +49,7 @@ import { MessagingProvider } from '@xchain-wallet/core/shared/MessagingProvider.
 import { Loading } from '@xchain-wallet/core/shared/routes/Loading.jsx';
 import { VaultUnavailable } from '@xchain-wallet/core/shared/routes/VaultUnavailable.jsx';
 import { RouteNotFound } from '@xchain-wallet/core/shared/routes/RouteNotFound.jsx';
-import { NewerWalletNeeded, SiteRequestApproval } from '@xchain-wallet/core/shared/routes/NewerWalletNeeded.jsx';
+import { NewerWalletNeeded } from '@xchain-wallet/core/shared/routes/NewerWalletNeeded.jsx';
 import { storage as coreStorageLib } from '@xchain-wallet/core';
 import { t } from '../../core/src/i18n/index.js';
 import { Onboarding } from '@xchain-wallet/core/shared/routes/Onboarding.jsx';
@@ -176,7 +176,7 @@ import { openHardwareSigner } from '@xchain-wallet/core/signers/hardwareReconnec
 import { userFacingMessage } from '@xchain-wallet/core/shared/utils/userFacingMessage.js';
 import { registry as registryLib } from '@xchain-wallet/core';
 import { isDemoWallet } from '@xchain-wallet/core/flows';
-import { useDeepLinks } from './deepLinkRoute.js';
+import { INVALID_DEEP_LINK_MESSAGE, useDeepLinks } from './deepLinkRoute.js';
 import { withResolvedIssuer } from '@xchain-wallet/core/shared/utils/tokenDetailIssuer.js';
 
 const lazyRoute = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })));
@@ -1225,6 +1225,10 @@ function AppInner() {
         walletId: activeWalletId,
         held: sendLinksHeld,
         apply: (route) => {
+            if (route.view === 'site-request-approval') {
+                setDeepLinkNotice(INVALID_DEEP_LINK_MESSAGE);
+                return;
+            }
             if (route.view === 'deep-link-error') {
                 setDeepLinkNotice(route.message);
                 return;
@@ -1235,7 +1239,7 @@ function AppInner() {
             }
             if (route.contractRef) setContractRef(route.contractRef);
             if (route.executePrefill) setExecutePrefill(route.executePrefill);
-            if (route.view === 'site-request-approval' || route.view === 'newer-wallet-needed') {
+            if (route.view === 'newer-wallet-needed') {
                 setSiteRequestRoute(route);
             }
             if (route.view === 'multisig-sign') setMultisigInitialLink(route.initialLink || null);
@@ -1336,14 +1340,6 @@ function AppInner() {
                 onMigrateToBip39: () => setUnlockedView('migrate-bip39'),
             });
             const routeNode = (() => {
-            if (siteRequestRoute?.view === 'site-request-approval' && siteRequestRoute.request) {
-                return (
-                    <SiteRequestApproval
-                        request={siteRequestRoute.request}
-                        onReject={() => { setSiteRequestRoute(null); goBack(); }}
-                    />
-                );
-            }
             if (siteRequestRoute?.view === 'newer-wallet-needed') {
                 return (
                     <NewerWalletNeeded

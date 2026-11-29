@@ -46,10 +46,14 @@ const PREV_TXID = '1f'.repeat(16) + '2e'.repeat(16);
 
 // The encoder's carrier: AES-128-CTR keyed off the first input's txid over
 // MAGIC_WORD || compiled push of the action string (the SDK extractor's inverse).
-function opReturnFor(actionString) {
+function opReturnFor(actionString, rawData) {
+    const pushes = [Buffer.from(actionString, 'utf8')];
+    if (rawData !== undefined && rawData !== null) {
+        pushes.push(Buffer.from(String(rawData), 'binary'));
+    }
     const body = Buffer.concat([
         Buffer.from('XCHN'),
-        bitcoin.script.compile([Buffer.from(actionString, 'utf8')]),
+        bitcoin.script.compile(pushes),
     ]);
     const cipher = crypto.createCipheriv('aes-128-ctr', PREV_TXID.slice(0, 16), PREV_TXID.slice(16, 32));
     const data = Buffer.concat([cipher.update(body), cipher.final()]);
@@ -65,7 +69,7 @@ function buildPsbt(outputs) {
         witnessUtxo: { script: p2wpkh(PUB_SOURCE).output, value: 100_000_000 },
     });
     for (const o of outputs) {
-        if (o.actionString) psbt.addOutput({ script: opReturnFor(o.actionString), value: 0 });
+        if (o.actionString) psbt.addOutput({ script: opReturnFor(o.actionString, o.rawData), value: 0 });
         else psbt.addOutput({ address: o.address, value: o.value });
     }
     return psbt.toHex();
@@ -83,7 +87,7 @@ function realSdk() {
  * Submit `actionData` with the encoder answering `outputsFor(actionString)`.
  * Returns what reached the encoder, the signer and the broadcast.
  */
-async function submit({ actionData, outputsFor, verifyBuiltTx, customOutputs }) {
+async function submit({ actionData, outputsFor, verifyBuiltTx, customOutputs, rawData }) {
     const { registry, sdk } = realSdk();
     const actionString = sdk.actions.createAction(actionData).actionString;
     const psbtHex = buildPsbt(outputsFor(actionString));
@@ -104,6 +108,7 @@ async function submit({ actionData, outputsFor, verifyBuiltTx, customOutputs }) 
                 pubkey: PUB_SOURCE,
                 sourceAddress: SOURCE,
                 change: SOURCE,
+                ...(rawData !== undefined ? { rawData } : {}),
                 ...(customOutputs ? { customOutputs: customOutputs.map((o) => ({ ...o })) } : {}),
             },
             signer,
@@ -159,6 +164,17 @@ describe('verifyBuiltTx on real PSBT bytes: an honest build signs the same bytes
         });
     });
 
+    it('token SEND with an inline payload', async () => {
+        await expectSameBytesBothWays({
+            actionData: TOKEN_SEND,
+            rawData: 'approved payload',
+            outputsFor: (s) => [
+                { actionString: s, rawData: 'approved payload' },
+                { address: SOURCE, value: 99_990_000 },
+            ],
+        });
+    });
+
     it('bare native SEND (payment output plus change)', async () => {
         await expectSameBytesBothWays({
             actionData: NATIVE_SEND,
@@ -187,6 +203,21 @@ describe('verifyBuiltTx on real PSBT bytes: an honest build signs the same bytes
 });
 
 describe('verifyBuiltTx on real PSBT bytes: a tampered build is refused unsigned', () => {
+    it('token SEND whose inline payload was substituted', async () => {
+        const res = await submit({
+            actionData: TOKEN_SEND,
+            rawData: 'approved payload',
+            verifyBuiltTx: true,
+            outputsFor: (s) => [
+                { actionString: s, rawData: 'substituted payload' },
+                { address: SOURCE, value: 99_990_000 },
+            ],
+        });
+        expect(res.error?.name).toBe('TamperDetectedError');
+        expect(res.signCalls).toHaveLength(0);
+        expect(res.broadcasts).toHaveLength(0);
+    });
+
     it('token SEND whose real OP_RETURN names another destination', async () => {
         const res = await submit({
             actionData: TOKEN_SEND,

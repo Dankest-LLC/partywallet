@@ -79,7 +79,10 @@ function bootHost({ pendingTxs, broadcastTx, entries = [], queueStorage = null }
         pendingTxs,
         wallets: { list: async () => [{ id: W }], get: async (id) => ({ id, importedKeys: [] }) },
         accounts: { findBy: async (key, value) => (key === 'walletId' ? [{ id: `acct-${value}`, walletId: value }] : []) },
-        addresses: { list: async () => [{ id: 'addr-a', accountId: `acct-${W}`, address: ADDR }] },
+        addresses: { list: async () => [{
+            id: 'addr-a', accountId: `acct-${W}`,
+            chain: 'litecoin', network: 'regtest', address: ADDR,
+        }] },
         settings: { get: vi.fn(async () => ({})), put: vi.fn(async () => {}) },
     };
     const tracker = trackerFor([...COMMIT.prevouts, ...REVEAL.prevouts], networks.regtest);

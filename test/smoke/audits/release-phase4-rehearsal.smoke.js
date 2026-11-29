@@ -44,7 +44,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
     ancestry, announcedGateFallback, argConflicts, classify, drift, EXECUTABLE_GATES, firstRefusal, gateFallbackFor,
-    gateFallbackMismatch, GATE_LOCAL_IMPORTS, LIB_SH_DEPENDENCIES, PIN_FORMAT, PIN_PATH, pinPathFiles, probe,
+    gateFallbackMismatch, GATE_LOCAL_IMPORTS, launchOutcome, LIB_SH_DEPENDENCIES, PIN_FORMAT, PIN_PATH, pinPathFiles, probe,
     probeEnv, scopeMismatch, signingPathFiles, STEPS, timeoutFromArgs, uncoveredByPin,
 } from '../../../tools/release/phase4-rehearsal.mjs';
 import { mirrorInput, SIGNING_OUTPUTS } from '../../../tools/release/probe-mirror.mjs';
@@ -91,6 +91,10 @@ assert.ok(pin.scriptRef && pin.repoRef,
 assert.ok(typeof pin.reached === 'string' && pin.reached.length > 0,
     'the rehearsal pin does not say how deep the rehearsal got. "Rehearsed" has meant four different '
     + 'depths across this spec\'s stages, which is exactly why the depth is recorded rather than implied.');
+if (pin.pinFormat >= 6) {
+    assert.ok(['launched', 'ran-nothing', 'refused', 'not-seen'].includes(pin.launch?.outcome),
+        'a format-6 rehearsal pin must record the launch probe outcome separately from reached depth');
+}
 
 assert.ok(Object.keys(pin.scriptPath || {}).length === SCRIPT_PATH_FILES.length,
     `the rehearsal pin records ${Object.keys(pin.scriptPath || {}).length} signing-path files, not the `
@@ -279,6 +283,7 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
         + 'launch probe ok (1 launched and still alive, 2 not probed on this host, 0 non-app file(s) ignored)\n'
         + 'gpg: signing failed: Inappropriate ioctl for device\n';
     assert.equal(classify(gpgAfterGates), 'manifest-written', 'gpg evidence still outranks both gates');
+    assert.deepEqual(launchOutcome(gpgAfterGates), { outcome: 'launched', launched: 1 });
     assert.equal(firstRefusal(gpgAfterGates), 'gpg: signing failed: Inappropriate ioctl for device',
         'the blocker of a gpg stop is gpg\'s own refusal line');
 
@@ -289,6 +294,7 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
         + 'gpg: skipped "ABCDEF0123456789": Inappropriate ioctl for device\n'
         + 'gpg: signing failed: Inappropriate ioctl for device\n';
     assert.equal(classify(gpgStop), 'manifest-written', 'a gpg stop after the manifest reached manifest-written');
+    assert.deepEqual(launchOutcome(gpgStop), { outcome: 'not-seen', launched: null });
     assert.equal(firstRefusal(gpgStop), 'gpg: signing failed: Inappropriate ioctl for device',
         'the blocker of a gpg stop is gpg\'s last line, never sign.sh\'s "signing manifest" progress line');
     assert.doesNotMatch(firstRefusal(gpgStop), /signing manifest with key/,
@@ -304,6 +310,19 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
     assert.equal(classify('signature gate ok (1 verified, 0 recorded-not-verified)\n'
         + '  ****  LAUNCH PROBE RAN NOTHING  ****\n'), 'signature-gate',
     'a launch probe that launched nothing proves no launch, so it claims no launch-probe depth');
+    const ranNothingThenGpg = 'signature gate ok (1 verified, 0 recorded-not-verified)\n'
+        + '  ****  LAUNCH PROBE RAN NOTHING  ****\n'
+        + 'sign.sh: hashing artifacts in /tmp/stage ...\n'
+        + 'sign.sh: signing manifest with key ABCDEF0123456789 ...\n'
+        + 'gpg: signing failed: No secret key\n';
+    assert.equal(classify(ranNothingThenGpg), 'manifest-written',
+        'later manifest evidence remains the reached depth after a ran-nothing probe');
+    assert.deepEqual(launchOutcome(ranNothingThenGpg), { outcome: 'ran-nothing', launched: 0 },
+        'the pin separately records that no app launched');
+    assert.deepEqual(launchOutcome('launch-probe: host cannot run this artifact\n'),
+        { outcome: 'refused', launched: null });
+    assert.deepEqual(launchOutcome('launch probe: 3 file(s) in the release set\n'),
+        { outcome: 'not-seen', launched: null });
     assert.equal(classify('sign.sh: tools/release/verify-signatures.mjs is in neither tree. Refusing to sign.\n'),
         'artifact-set');
     assert.equal(classify('sign.sh: tools/release/launch-probe.mjs is in neither tree. Refusing to sign.\n'),
@@ -411,6 +430,7 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
         ].join('\n'));
         const r = probe({ repo: parent, tag: 'v0.0.0', input, signSh: stub, env: { XCHAIN_RELEASE_GPG_KEY: 'K' } });
         assert.equal(r.reached, 'manifest-written', 'the stand-in must reach its write for this check to mean anything');
+        assert.deepEqual(r.launch, { outcome: 'not-seen', launched: null });
         assert.equal(r.blocker, `gpg: signing failed: No secret key in ${resolve(input)}`,
             'the blocker names the operator\'s input, not the copy');
         assert.deepEqual(snapshot(input), before, 'a probe changed the operator\'s input directory');
@@ -427,6 +447,8 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
     assert.ok(PIN_FORMAT >= 3, 'the gates entered the tracked set at pin format 3');
     for (const set of ['release', 'staging']) {
         const now = signingPathFiles(set);
+        assert.deepEqual(signingPathFiles(set, 6), signingPathFiles(set, 5),
+            `format 6 must retain format 5's ${set} file list`);
         assert.ok(EXECUTABLE_GATES.every((g) => now.repo.includes(g) && !now.script.includes(g)),
             `a ${set} run executes the tag's copy of each gate, so both belong on the repo side`);
         for (const fmt of [1, 2]) {

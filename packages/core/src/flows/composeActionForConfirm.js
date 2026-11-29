@@ -282,6 +282,7 @@ export async function composeActionForConfirm({
         rawDataCompressed: composed.compression?.compressed === true,
         network: sdk.config && sdk.config.network,
         verifyCarrierScripts: sdk.decoder.verifyCarrierScripts,
+        rawDataMatches: sdk.decoder.rawDataMatches,
     }));
 
     // A Taproot envelope is two transactions signed on one Approve, so the

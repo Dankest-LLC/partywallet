@@ -112,7 +112,10 @@ function fakeSdkRegistry({ outputs, decoded }) {
         },
         wallet: { decomposePsbt: () => ({ inputs: [{}], outputs }) },
         decoder: {
-            decodeActionStringFromPsbt: () => ({ ok: true, actionString: decoded ?? built?.data }),
+            decodeActionStringFromPsbt: () => ({
+                ok: true, actionString: decoded ?? built?.data, pushes: ['action'],
+            }),
+            rawDataMatches: () => true,
         },
         getAddress: async () => ({ balances: { confirmed: '1.5' } }),
         getBalances: async () => ({ data: [{ tick: 'JDOG', quantity: '900000', decimals: 0 }] }),

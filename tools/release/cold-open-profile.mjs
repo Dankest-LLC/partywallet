@@ -40,10 +40,11 @@
 // the http/https socket layer (or, for the flows that go out over `fetch`, a
 // recording stand-in) records the URL each call would have issued. A comment
 // claiming "three requests per address" rots the day a flow adds a fourth; a
-// driven count moves on its own. Nothing leaves the process: every request is
-// recorded and then refused, so the measurement cannot become the load it is
-// measuring. The alt-tab cost is driven the same way, through the shipped poll
-// throttle, and the proof fan-out's per-poll behaviour through the shipped
+// driven count moves on its own. Nothing leaves the machine: every request is
+// recorded, then refused or answered by a bounded loopback pagination fixture,
+// so the measurement cannot become the load it is measuring. The alt-tab cost
+// is driven the same way, through the shipped poll throttle, and the proof
+// fan-out's per-poll behaviour through the shipped
 // hook's own re-fire signature.
 //
 // WHAT THE NUMBERS MEAN. Cloudflare rate-limiting rules count requests matching
@@ -63,7 +64,7 @@
 //
 // Usage:
 //   node tools/release/cold-open-profile.mjs
-//   node tools/release/cold-open-profile.mjs --addresses 5 --headroom 3
+//   node tools/release/cold-open-profile.mjs --addresses 5 --token-rows 1000 --obligations 1100
 //   node tools/release/cold-open-profile.mjs --network mainnet --json
 
 import { createRequire } from 'node:module';
@@ -227,19 +228,100 @@ const BADGE_STEP = 'coinpay-badge';
 export const ATTEMPTS_PER_CALL = 1 + (DEFAULT_SDK_NETWORK_OPTIONS.retry?.maxRetries ?? 0);
 
 /**
- * Where a measured request is sent instead of its real destination: a port
- * nothing can be listening on (binding below 1024 needs root), on loopback, so
- * the connection is refused in microseconds and no packet leaves the machine.
- *
- * The alternative is to let the tool issue a cold-open's worth of traffic at
- * production on every run, which would make measuring the load
- * indistinguishable from adding it.
+ * Where refused requests are sent instead of their real destinations. A
+ * pagination profile routes only its balance and obligation reads to a bounded
+ * loopback fixture and refuses every other request here.
  */
-const DEAD_END = Object.freeze({ hostname: '127.0.0.1', port: 1 });
+const PROFILE_ORIGIN_HOST = '127.0.0.1';
+// Match the explorer's getBalances default in xchain-explorer/src/db/method_tables.js.
+export const PROFILE_BALANCE_PAGE_ROWS = 500;
+export const PROFILE_OBLIGATION_PAGE_ROWS = 100;
+const DEAD_END = Object.freeze({ hostname: PROFILE_ORIGIN_HOST, port: 1 });
+
+function profileRows(kind, start, count) {
+    return Array.from({ length: count }, (_row, offset) => {
+        const index = start + offset;
+        return kind === 'balances'
+            ? { tick: `PROFILE${index}`, quantity: '1' }
+            : { action_index: String(index), coinpay_status: 'fulfilled' };
+    });
+}
+
+function sendProfileJson(res, status, body) {
+    const bytes = JSON.stringify(body);
+    res.writeHead(status, {
+        'cache-control': 'no-store',
+        'content-type': 'application/json',
+        'content-length': Buffer.byteLength(bytes),
+    });
+    res.end(bytes);
+}
+
+async function requestJson(req) {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+function fixturePage(kind, total, start) {
+    const pageRows = kind === 'balances' ? PROFILE_BALANCE_PAGE_ROWS : PROFILE_OBLIGATION_PAGE_ROWS;
+    const count = Math.max(0, Math.min(pageRows, total - start));
+    const body = { total, data: profileRows(kind, start, count) };
+    if (kind === 'coinpay' && start + count < total) body.next_before = String(start + count);
+    return body;
+}
+
+async function serveProfileFixture(req, res, config) {
+    const url = new URL(req.url ?? '/', `http://${PROFILE_ORIGIN_HOST}`);
+    if (req.method === 'POST' && /\/api\/(balances|coinpay_obligations)$/.test(url.pathname)) {
+        const kind = url.pathname.endsWith('/balances') ? 'balances' : 'coinpay';
+        const total = kind === 'balances' ? config.tokenRowsPerAddress : config.obligationsPerAddress;
+        if (total === 0) return sendProfileJson(res, 503, {});
+        const { addresses = [] } = await requestJson(req);
+        const body = Object.fromEntries(addresses.map((address) => [address, kind === 'balances'
+            ? {
+                balances: fixturePage(kind, total, 0),
+                address: { balances: { confirmed: '0', pending: '0' } }, error: null,
+            }
+            : {
+                coinpay_obligations: fixturePage(kind, total, 0),
+                error: null,
+            }]));
+        sendProfileJson(res, 200, body);
+        return;
+    }
+    if (req.method === 'GET' && config.tokenRowsPerAddress > 0 && /\/api\/balances\//.test(url.pathname)) {
+        const page = Number(url.searchParams.get('page'));
+        const start = (page - 1) * PROFILE_BALANCE_PAGE_ROWS;
+        sendProfileJson(res, 200, fixturePage('balances', config.tokenRowsPerAddress, start));
+        return;
+    }
+    if (req.method === 'GET' && config.obligationsPerAddress > 0 && /\/api\/coinpay_obligations\//.test(url.pathname)
+        && url.searchParams.has('before')) {
+        const start = Number(url.searchParams.get('before'));
+        sendProfileJson(res, 200, fixturePage('coinpay', config.obligationsPerAddress, start));
+        return;
+    }
+    sendProfileJson(res, 503, {});
+}
+
+async function startProfileOrigin(config) {
+    const server = http.createServer((req, res) => {
+        serveProfileFixture(req, res, config).catch(() => sendProfileJson(res, 500, {}));
+    });
+    await new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(0, PROFILE_ORIGIN_HOST, resolve);
+    });
+    return {
+        port: server.address().port,
+        close: () => new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve()))),
+    };
+}
 
 /**
- * Record every outbound HTTP request the measured code makes, and send none of
- * them.
+ * Record every outbound HTTP request the measured code makes. Send it only to
+ * the bounded loopback fixture or a refused loopback port.
  *
  * Intercepting at http/https.request rather than at the SDK's own `onRequest`
  * hook is the whole difference between a profile and a guess, and it was not
@@ -254,21 +336,19 @@ const DEAD_END = Object.freeze({ hostname: '127.0.0.1', port: 1 });
  * @param {(req: { host: string, path: string, method: string }) => void} record
  * @returns {() => void} restore
  */
-function interceptRequests(record) {
+function interceptRequests(record, profilePort) {
     const originals = [[http, http.request], [https, https.request]];
     for (const [mod] of originals) {
         mod.request = (...args) => {
             const { host, path, method, options, callback } = normalizeRequestArgs(args);
             record({ host, path, method });
-            // Always re-issue over plain http: the destination refuses the
-            // connection either way, and a TLS handshake we do not need is
-            // just latency inside a measurement.
+            // Always re-issue over plain HTTP to loopback.
             return originals[0][1].call(http, {
                 ...options,
                 protocol: 'http:',
-                host: DEAD_END.hostname,
-                hostname: DEAD_END.hostname,
-                port: DEAD_END.port,
+                host: PROFILE_ORIGIN_HOST,
+                hostname: PROFILE_ORIGIN_HOST,
+                port: profilePort ?? DEAD_END.port,
                 path,
                 // The caller's keep-alive agent is pinned to the real host.
                 agent: false,
@@ -468,6 +548,8 @@ export function installedSdkVersion() {
  * @param {string} [opts.networkKind]        default 'testnet'
  * @param {number} [opts.addressesPerChain]  default 1 (what wallet creation persists)
  * @param {number} [opts.tokensPerAddress]   default 1 (one provable token per address)
+ * @param {number} [opts.tokenRowsPerAddress] default 0 (balance ledger fixture rows)
+ * @param {number} [opts.obligationsPerAddress] default 0 (obligation fixture rows)
  * @param {Function} [opts.sdkClass]         default the installed xchain-sdk
  * @returns {Promise<{ networkKind: string, addressesPerChain: number, tokensPerAddress: number,
  *                     chains: string[], sdkVersion: string,
@@ -482,6 +564,8 @@ export async function measureColdOpen({
     networkKind = 'testnet',
     addressesPerChain = 1,
     tokensPerAddress = 1,
+    tokenRowsPerAddress = 0,
+    obligationsPerAddress = 0,
     sdkClass = null,
 } = {}) {
     if (!Number.isInteger(addressesPerChain) || addressesPerChain < 1) {
@@ -489,6 +573,12 @@ export async function measureColdOpen({
     }
     if (!Number.isInteger(tokensPerAddress) || tokensPerAddress < 0) {
         throw new Error('measureColdOpen: tokensPerAddress must be a non-negative integer');
+    }
+    if (!Number.isInteger(tokenRowsPerAddress) || tokenRowsPerAddress < 0) {
+        throw new Error('measureColdOpen: tokenRowsPerAddress must be a non-negative integer');
+    }
+    if (!Number.isInteger(obligationsPerAddress) || obligationsPerAddress < 0) {
+        throw new Error('measureColdOpen: obligationsPerAddress must be a non-negative integer');
     }
     const XChainSDK = sdkClass ?? loadSdkClass();
     // Every measurement starts cold, whatever ran before it in this process.
@@ -503,7 +593,12 @@ export async function measureColdOpen({
     const requests = [];
     let step = 'boot';
     const record = ({ host, path, method }) => { requests.push({ step, host, path, method }); };
-    const restoreSockets = interceptRequests(record);
+    const fixtureConfig = { tokenRowsPerAddress, obligationsPerAddress };
+    const profileOrigin = tokenRowsPerAddress > 0 || obligationsPerAddress > 0
+        ? await startProfileOrigin(fixtureConfig) : null;
+    // Bypass the 2 s reuse window because shipped repeats run on 5 min cadences.
+    const fixtureFresh = Boolean(profileOrigin);
+    const restoreSockets = interceptRequests(record, profileOrigin?.port);
     const restoreFetch = interceptFetch(record);
     // A refused connection is a transient failure to the shared gate, which
     // pauses the host for a real-time backoff. The measurement refuses every
@@ -512,10 +607,11 @@ export async function measureColdOpen({
     const savedBackoffMs = sharedExplorerLimiter.opts.baseBackoffMs;
     sharedExplorerLimiter.opts.baseBackoffMs = 0;
 
-    const coinpayScan = () => Promise.all(addresses.map((a) => getCoinpayObligationsForAddress({
+    const coinpayScan = (fresh = false) => Promise.all(addresses.map((a) => getCoinpayObligationsForAddress({
         sdkRegistry,
         chainId: chainRegistry.chainIdFor(a.chain, a.network),
         address: a.address,
+        fresh,
     }).catch(() => null)));
 
     // One SDK per chain, built by the real SDKRegistry from the real
@@ -559,6 +655,7 @@ export async function measureColdOpen({
             chainRegistry,
             sdkRegistry,
             activeNetwork: networkKind,
+            opts: fixtureFresh ? { fresh: true } : undefined,
         });
 
         // 3. The tree's first coinpay scan, one read per address. ONE scan,
@@ -566,7 +663,7 @@ export async function measureColdOpen({
         //    provider's badge instance is the whole coinpay cost and its
         //    resume cards come out of the same rows.
         step = BADGE_STEP;
-        await coinpayScan();
+        await coinpayScan(fixtureFresh);
 
         // 4. Proof verification: one job per (chain, address, token), each
         //    through the real `verifyAddressBalance` flow and the installed
@@ -605,6 +702,7 @@ export async function measureColdOpen({
             chainRegistry,
             sdkRegistry,
             activeNetwork: networkKind,
+            opts: fixtureFresh ? { fresh: true } : undefined,
         });
 
         //    Whether the proof fan-out re-fires on this poll is decided by the
@@ -628,12 +726,13 @@ export async function measureColdOpen({
         // 6. The badge's repeat, on its own interval.
         step = BADGE_STEP;
         const badgeStart = requests.length;
-        await coinpayScan();
+        await coinpayScan(fixtureFresh);
         var badgeRequests = requests.splice(badgeStart);
     } finally {
         sharedExplorerLimiter.opts.baseBackoffMs = savedBackoffMs;
         restoreFetch();
         restoreSockets();
+        if (profileOrigin) await profileOrigin.close();
     }
 
     // 7. What an alt-tab costs, driven through the shipped throttle: `focus`
@@ -657,6 +756,8 @@ export async function measureColdOpen({
         networkKind,
         addressesPerChain,
         tokensPerAddress,
+        tokenRowsPerAddress,
+        obligationsPerAddress,
         chains: chains.map((d) => d.id),
         sdkVersion: sdkClass ? 'injected' : installedSdkVersion(),
         // Whether the SDK under measurement carries the batch reads at all: the
@@ -879,7 +980,7 @@ for, and what must every rate limit on its path be set above?
 
 Usage:
   node tools/release/cold-open-profile.mjs [--network <kind>] [--addresses N]
-                                          [--tokens N] [--headroom N] [--json]
+      [--tokens N] [--token-rows N] [--obligations N] [--headroom N] [--json]
 
 Options:
   --network <kind>  network kind to profile, default testnet
@@ -888,13 +989,18 @@ Options:
                     out linearly wider; pass 3 or 5 to see the slope.
   --tokens N        provable tokens per address, default 1; each is one proof
                     job per session
+  --token-rows N    balance-ledger rows per address, default 0; drives real
+                    pagination through bounded loopback replies
+  --obligations N   obligation rows per address, default 0; drives real cursor
+                    pagination through bounded loopback replies
   --headroom N      multiplier over the measured worst case, default 2 (the
                     rate-limits spec fixes it at 3)
   --json            machine-readable result instead of the table
   -h, --help        print this and exit 0
 
-SENDS NO TRAFFIC. Every request is recorded and refused at the socket (or at
-fetch, for the light client), so running this does not add the load it measures.
+SENDS NO TRAFFIC OFF MACHINE. Requests are recorded and either refused on
+loopback or answered by bounded loopback pagination fixtures. Light-client
+fetches are answered in process, so running this does not add the load measured.
 
 Exit codes:
   0  the profile was measured, and every edge rule counting this traffic clears it
@@ -905,12 +1011,15 @@ Exit codes:
 
 function parseArgs(argv) {
     const args = {
-        networkKind: 'testnet', addressesPerChain: 1, tokensPerAddress: 1, headroom: 2, json: false, help: false,
+        networkKind: 'testnet', addressesPerChain: 1, tokensPerAddress: 1,
+        tokenRowsPerAddress: 0, obligationsPerAddress: 0, headroom: 2, json: false, help: false,
     };
     for (let i = 0; i < argv.length; i += 1) {
         if (argv[i] === '--network') args.networkKind = argv[i + 1];
         else if (argv[i] === '--addresses') args.addressesPerChain = Number(argv[i + 1]) || 1;
         else if (argv[i] === '--tokens') args.tokensPerAddress = Number(argv[i + 1]) ?? 1;
+        else if (argv[i] === '--token-rows') args.tokenRowsPerAddress = Number(argv[i + 1]);
+        else if (argv[i] === '--obligations') args.obligationsPerAddress = Number(argv[i + 1]);
         else if (argv[i] === '--headroom') args.headroom = Number(argv[i + 1]) || 2;
         else if (argv[i] === '--json') args.json = true;
         else if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
@@ -933,6 +1042,8 @@ async function main() {
             networkKind: args.networkKind,
             addressesPerChain: args.addressesPerChain,
             tokensPerAddress: args.tokensPerAddress,
+            tokenRowsPerAddress: args.tokenRowsPerAddress,
+            obligationsPerAddress: args.obligationsPerAddress,
         });
     } catch (e) {
         console.log(`Configuration problem: ${e?.message ?? e}`);
@@ -950,7 +1061,8 @@ async function main() {
     }
 
     console.log(`Wallet session, ${m.networkKind}, ${m.addressesPerChain} address(es) x ${m.tokensPerAddress}`
-        + ` token(s) per chain on ${m.chains.length} chains, xchain-sdk ${m.sdkVersion}\n`);
+        + ` provable token(s), ${m.tokenRowsPerAddress} balance row(s), and ${m.obligationsPerAddress}`
+        + ` obligation row(s) per chain on ${m.chains.length} chains, xchain-sdk ${m.sdkVersion}\n`);
     console.log(`${m.total} requests on a cold open, all concurrent, by step:`);
     for (const [step, n] of Object.entries(m.byStep)) console.log(`  ${pad(n)}  ${step}`);
     console.log('\nby host:');

@@ -71,7 +71,13 @@ function makeHost(pendingTxs) {
         pendingTxs,
         wallets: { list: async () => [{ id: W }], get: async (id) => ({ id, importedKeys: [] }) },
         accounts: { findBy: async (k, v) => (k === 'walletId' ? [{ id: `acct-${v}`, walletId: v }] : []) },
-        addresses: { list: async () => [{ id: 'addr-a', accountId: `acct-${W}`, address: A_ADDR }] },
+        addresses: { list: async () => [{
+            id: 'addr-a',
+            accountId: `acct-${W}`,
+            chain: 'bitcoin',
+            network: 'regtest',
+            address: A_ADDR,
+        }] },
         settings: { get: async () => ({ schemaVersion: 2, ads: { enabled: false, perChain: {} } }), put: async () => {} },
     };
     const host = createBackgroundHost({

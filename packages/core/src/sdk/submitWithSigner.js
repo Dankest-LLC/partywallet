@@ -289,6 +289,7 @@ export function assertCompleteEnvelope(built, action) {
  * @property {{ timeout?: number, pollInterval?: number, requireValid?: boolean }} [waitOpts]
  * @property {(phase: SubmitPhase, data: object) => void} [onProgress]
  * @property {(transactions: { signed: { signedPsbtHex: string, txHex: string, txid: string }, revealSigned: { signedPsbtHex: string, txHex: string, txid: string } | null, psbtHex: string, finalPsbtHex: string }) => void | Promise<void>} [beforeBroadcast] called after the commit and any reveal (the TAPROOT envelope reveal or the P2SH/P2WSH phase-2 spend) are signed and before anything is broadcast
+ * @property {() => void | Promise<void>} [assertBroadcastAllowed] side-effect-free final check after the durable broadcast checkpoint and before phase 1 reaches the network
  * @property {boolean} [verifyBuiltTx]   atomic path only: run the confirm pipeline's tamper checks on the
  *                                       PSBT the encoder returns before the signer sees it (flows/verifyBuiltAction.js).
  *                                       Set by callers whose approval came before the build, such as a dApp signAction.
@@ -327,6 +328,7 @@ export async function submitWithSigner({
     waitOpts,
     onProgress = () => {},
     beforeBroadcast,
+    assertBroadcastAllowed,
     verifyBuiltTx = false,
 }) {
     if (!sdkRegistry) throw new Error('submitWithSigner: sdkRegistry is required');
@@ -702,6 +704,8 @@ export async function submitWithSigner({
             // Prefer what the COMMIT was built with; an absent carry (older
             // composer, or the atomic path) falls back to today's behaviour.
             rawData: revealOpts?.rawData ?? effectiveEncoderOpts.rawData,
+            // Carried bytes already have the commit's stored representation.
+            compress: revealOpts ? false : effectiveEncoderOpts.compress,
             // The reveal's surplus sweep / floor pad lands here. Taking it from
             // the submit-side opts sent it to the spending address while the
             // commit's change went to the rotated one. Renderer-supplied, like
@@ -800,6 +804,12 @@ export async function submitWithSigner({
         txHex: signed.txHex,
         ...(revealSigned ? { revealTxid: revealSigned.txid, revealTxHex: revealSigned.txHex } : {}),
     });
+    // The durable checkpoint above yields to storage. Re-check mutable policy
+    // after it completes so a network switch or panic freeze cannot race the
+    // final pre-broadcast checks. Keep this outside the broadcast error wrapper:
+    // a refusal must retire the pending record, never enter the retry queue.
+    assertSigningAllowed();
+    if (typeof assertBroadcastAllowed === 'function') await assertBroadcastAllowed();
     try {
         await broadcastSigned(encoder, signed.txHex);
     } catch (err) {

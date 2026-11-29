@@ -39,6 +39,7 @@ import {
     signMessageOptsFromAddressType,
     signMessageOptsFromPath,
 } from './messageSignOptions.js';
+import { bip39PassphraseRefusal } from '../schemas/wallet.js';
 
 /**
  * @typedef {Object} WalletEncryptionInputs
@@ -133,16 +134,21 @@ export class SoftwareSigner extends Signer {
             && enc.encryptedPassphrase.length > 0
             ? enc.encryptedPassphrase
             : null;
-        if (format === 'bip39' && enc.passphraseEnabled
-            && storedPassphrase === null && bip39Passphrase.length === 0) {
+        const passphraseRefusal = bip39PassphraseRefusal({
+            format,
+            passphraseEnabled: enc.passphraseEnabled,
+            hasStoredPassphrase: storedPassphrase !== null,
+            bip39Passphrase,
+        });
+        if (passphraseRefusal === 'passphrase-required') {
             throw new Error('SoftwareSigner.unlock: bip39Passphrase is required');
         }
-        if (format === 'counterwallet-legacy' && bip39Passphrase.length > 0) {
+        if (passphraseRefusal === 'legacy-passphrase') {
             throw new Error(
                 'SoftwareSigner.unlock: counterwallet-legacy wallets do not support a BIP39 passphrase',
             );
         }
-        if (format === 'wif-only' && bip39Passphrase.length > 0) {
+        if (passphraseRefusal === 'wif-only-passphrase') {
             throw new Error(
                 'SoftwareSigner.unlock: wif-only wallets have no mnemonic and do not accept a BIP39 passphrase',
             );
@@ -472,7 +478,12 @@ export class SoftwareSigner extends Signer {
             level: 'info',
             message: `signMessage chain=${chainId}`,
         });
-        return { signature };
+        return {
+            signature,
+            signatureFormat: sigOpts.format === 'bip322-simple'
+                ? 'bip322-simple'
+                : 'legacy',
+        };
     }
 
     _assertSdkRegistry(method) {

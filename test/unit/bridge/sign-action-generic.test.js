@@ -41,13 +41,13 @@ const chainRegistry = {
     supportedChains: () => [descriptor],
 };
 
-function fakeVault(settings) {
+function fakeVault(settings, accounts = []) {
     const site = {
         id: 'site-1',
         origin: ORIGIN,
         permissions: {
             chains: [CHAIN_ID],
-            accounts: [],
+            accounts,
             canSignAction: {},
             canSignMessage: false,
         },
@@ -74,7 +74,7 @@ function fakeVault(settings) {
     };
 }
 
-function harness({ validation = { valid: true, errors: [] } } = {}) {
+function harness({ validation = { valid: true, errors: [] }, accounts = [] } = {}) {
     const settings = { activeNetwork: 'regtest', blockedOrigins: [] };
     const sdk = {
         validateAction: vi.fn(async () => validation),
@@ -95,23 +95,24 @@ function harness({ validation = { valid: true, errors: [] } } = {}) {
         }),
         signPsbt: vi.fn(async () => ({ approved: true, password: 'pw', walletId: 'wallet-1' })),
     };
+    const vault = fakeVault(settings, accounts);
     const host = new MessageHost({
-        vault: fakeVault(settings),
+        vault,
         chainRegistry,
         sdkRegistry,
     });
     registerBridgeHandlers(host, { approvals });
-    return { approvals, calls, host, sdk, settings };
+    return { approvals, calls, host, sdk, settings, vault };
 }
 
-function signAction(host, params, from = FROM) {
+function signAction(host, params, from = FROM, action = 'SEND') {
     return host.handle({
         type: 'bridge.signAction',
         request: {
             origin: ORIGIN,
             chainId: CHAIN_ID,
             ...(from === null ? {} : { from }),
-            action: 'SEND',
+            action,
             params,
         },
     });
@@ -167,6 +168,7 @@ describe('bridge.signAction generic action path', () => {
         expect(options.params).not.toHaveProperty('rbf');
         expect(options).toMatchObject({ adsPayout: false, trackPendingTx: true });
         expect(options.beforeBroadcast).toEqual(expect.any(Function));
+        expect(options.assertBroadcastAllowed).toEqual(expect.any(Function));
         expect(h.sdk.validateAction).toHaveBeenCalledWith('SEND', options.params);
         expect(h.calls[0].payload).toMatchObject({
             TICK: 'BTC', AMOUNT: '1', DESTINATION: TO, from: { address: FROM },
@@ -202,6 +204,32 @@ describe('bridge.signAction generic action path', () => {
 
         expect(response.result).toEqual({ ok: true, txid: 'send-tx', chainId: CHAIN_ID });
         expect(flowMocks.sendToken).toHaveBeenCalledTimes(1);
+        expect(flowMocks.advancedAction).not.toHaveBeenCalled();
+    });
+
+    it('allows ISSUE with top-level from under a concrete grant', async () => {
+        const h = harness({ accounts: ['account-1'] });
+
+        const response = await signAction(h.host, { TICK: 'NEW' }, FROM, 'ISSUE');
+
+        expect(response.result).toEqual({ ok: true, txid: 'generic-tx', chainId: CHAIN_ID });
+        expect(h.approvals.signAction).toHaveBeenCalledTimes(1);
+        expect(h.sdk.validateAction).toHaveBeenCalledWith('ISSUE', { TICK: 'NEW' });
+        expect(flowMocks.advancedAction).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['wildcard', []],
+        ['concrete', ['account-1']],
+    ])('refuses ISSUE without top-level from under a %s grant before approval', async (_kind, accounts) => {
+        const h = harness({ accounts });
+
+        const response = await signAction(h.host, { TICK: 'NEW' }, null, 'ISSUE');
+
+        expect(response.error.code).toBe('INVALID_PARAMS');
+        expect(response.error.message).toContain('top-level "from"');
+        expect(h.approvals.signAction).not.toHaveBeenCalled();
+        expect(h.sdk.validateAction).not.toHaveBeenCalled();
         expect(flowMocks.advancedAction).not.toHaveBeenCalled();
     });
 
@@ -243,11 +271,26 @@ describe('bridge.signAction generic action path', () => {
         await signAction(h.host, {
             TICK: 'BTC', AMOUNT: '1', DESTINATION: TO,
         });
-        const { beforeBroadcast } = flowMocks.advancedAction.mock.calls[0][0];
+        const { beforeBroadcast, assertBroadcastAllowed } = flowMocks.advancedAction.mock.calls[0][0];
 
         h.settings.activeNetwork = 'mainnet';
 
         await expect(beforeBroadcast()).rejects.toMatchObject({ internalCode: 'CHAIN_NOT_PERMITTED' });
+        await expect(assertBroadcastAllowed()).rejects.toMatchObject({ internalCode: 'CHAIN_NOT_PERMITTED' });
+    });
+
+    it('does not turn a checkpoint-time vault lock into a bridge refusal', async () => {
+        const h = harness();
+        await signAction(h.host, {
+            TICK: 'BTC', AMOUNT: '1', DESTINATION: TO,
+        });
+        const options = flowMocks.advancedAction.mock.calls[0][0];
+        h.vault.isOpen = false;
+        h.vault.settings.get = async () => {
+            throw Object.assign(new Error('Vault is closed'), { name: 'VaultStateError' });
+        };
+
+        await expect(options.assertBroadcastAllowed()).resolves.toBeUndefined();
     });
 });
 

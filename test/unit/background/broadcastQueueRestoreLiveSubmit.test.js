@@ -33,7 +33,9 @@ function vaultWith(fields) {
     return {
         pendingTxs: { findBy: async (k, v) => (record[k] === v ? [{ ...record }] : []) },
         accounts: { findBy: async () => [{ id: 'acct-1', walletId: W }] },
-        addresses: { list: async () => [{ id: 'addr-1', accountId: 'acct-1', address: ADDR }] },
+        addresses: { list: async () => [{
+            id: 'addr-1', accountId: 'acct-1', chain: 'bitcoin', network: 'regtest', address: ADDR,
+        }] },
     };
 }
 
@@ -128,7 +130,9 @@ describe('the vault restore of records a live submit cannot own', () => {
                 },
             },
             accounts: { findBy: async () => [{ id: 'acct-1', walletId: W }] },
-            addresses: { list: async () => [{ id: 'addr-1', accountId: 'acct-1', address: ADDR }] },
+            addresses: { list: async () => [{
+                id: 'addr-1', accountId: 'acct-1', chain: 'bitcoin', network: 'regtest', address: ADDR,
+            }] },
         };
 
         await engine.restoreQueueFromVault(vault, chainRegistry, W);

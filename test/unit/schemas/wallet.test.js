@@ -20,6 +20,7 @@ import {
     CURRENT_VERSION,
     walletModeOf,
     usesBip39Passphrase,
+    bip39PassphraseRefusal,
 } from '../../../packages/core/src/schemas/wallet.js';
 
 const BASE_KDF = {
@@ -133,6 +134,28 @@ describe('usesBip39Passphrase', () => {
         expect(usesBip39Passphrase({ format: 'counterwallet-legacy', passphraseEnabled: true })).toBe(false);
         expect(usesBip39Passphrase({ format: 'wif-only', passphraseEnabled: true })).toBe(false);
         expect(usesBip39Passphrase({ passphraseEnabled: true })).toBe(true);
+    });
+});
+
+describe('bip39PassphraseRefusal', () => {
+    it('pins the seed-derivation preconditions shared by flows and signers', () => {
+        expect(bip39PassphraseRefusal({
+            format: 'bip39', passphraseEnabled: true, hasStoredPassphrase: false,
+        })).toBe('passphrase-required');
+        expect(bip39PassphraseRefusal({
+            format: 'bip39', passphraseEnabled: true, hasStoredPassphrase: false,
+            bip39Passphrase: 'typed',
+        })).toBeNull();
+        expect(bip39PassphraseRefusal({
+            format: 'bip39', passphraseEnabled: true, hasStoredPassphrase: true,
+        })).toBeNull();
+        expect(bip39PassphraseRefusal({
+            format: 'counterwallet-legacy', bip39Passphrase: 'typed',
+        })).toBe('legacy-passphrase');
+        expect(bip39PassphraseRefusal({
+            format: 'wif-only', bip39Passphrase: 'typed',
+        })).toBe('wif-only-passphrase');
+        expect(bip39PassphraseRefusal({ format: 'counterwallet-legacy' })).toBeNull();
     });
 });
 

@@ -32,6 +32,30 @@ export function extractHolderRows(resp) {
 }
 
 /**
+ * Return the addresses only when the response contains the complete holder set.
+ *
+ * @param {any} resp  the response from `messaging.getHoldersForToken`
+ * @returns {Set<string> | null}  unique addresses, or null for a partial reply
+ */
+export function completeHolderAddresses(resp) {
+    const hasRows = Array.isArray(resp)
+        || Array.isArray(resp?.data)
+        || Array.isArray(resp?.rows)
+        || Array.isArray(resp?.holders);
+    if (!hasRows) return null;
+    const rows = extractHolderRows(resp);
+    const addresses = rows.map((row) => String(row?.address ?? ''));
+    if (addresses.some((address) => address === '')) return null;
+    const unique = new Set(addresses);
+    if (unique.size !== rows.length) return null;
+    if (!Array.isArray(resp) && resp.total !== undefined) {
+        const total = String(resp.total).trim();
+        if (!/^\d+$/.test(total) || BigInt(total) !== BigInt(rows.length)) return null;
+    }
+    return unique;
+}
+
+/**
  * Return the complete holder count without mistaking one response page for
  * the full set. Counts stay as decimal strings so totals larger than
  * Number.MAX_SAFE_INTEGER remain exact.

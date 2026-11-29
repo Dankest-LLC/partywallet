@@ -137,6 +137,28 @@ function registryOf(sdks) {
 }
 
 describe('restoreLabelSyncAfterImport', () => {
+    it('skips an awaiting-capture wallet without reading an explorer', async () => {
+        const vault = await openVault();
+        const { wallet } = await makeWallet(vault, { bip39Passphrase: 'twenty-fifth-word' });
+        await vault.wallets.put({ ...wallet, encryptedPassphrase: null });
+        const sdkRegistry = registryOf({ 'bitcoin-mainnet': fakeSdk({ rows: [] }) });
+
+        const result = await restoreLabelSyncAfterImport({
+            vault,
+            walletId: wallet.id,
+            password: PASSWORD,
+            chainIds: ['bitcoin-mainnet'],
+            sdkRegistry,
+        });
+
+        expect(result).toMatchObject({
+            restored: false,
+            skipped: 'passphrase-required',
+            searchedChainIds: [],
+        });
+        expect(sdkRegistry.get).not.toHaveBeenCalled();
+    });
+
     it('finds the payload published under this seed and writes its contacts into the fresh vault', async () => {
         const vault = await openVault();
         const { wallet, mnemonic } = await makeWallet(vault);
