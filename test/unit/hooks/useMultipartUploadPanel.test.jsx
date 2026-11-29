@@ -127,6 +127,7 @@ describe('start settlement refresh', () => {
 
     it('refreshes once and restores the hidden entry after rejection', async () => {
         const failure = new Error('send failed');
+        vi.spyOn(console, 'error').mockImplementation(() => {});
         const { messaging, upload } = messagingWith();
         const { result } = mount(messaging);
         await loaded(result, messaging.listPendingFileUploads);

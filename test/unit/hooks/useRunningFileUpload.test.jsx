@@ -198,10 +198,12 @@ describe('upload settlement', () => {
         const { result, upload } = setup();
         const promise = begin(result);
         const failure = Object.assign(new Error('pending'), { code: 'FILE_MULTIPART_PENDING_TIMEOUT' });
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
         const rejected = expect(promise).rejects.toBe(failure);
         await act(async () => { upload.reject(failure); await rejected; });
         expect(result.current).toMatchObject({ running: false, panel: null, result: null, error: failure });
         expect(result.current.error.code).toBe('FILE_MULTIPART_PENDING_TIMEOUT');
+        expect(consoleError).toHaveBeenCalledWith('Multipart file upload failed:', failure);
     });
 });
 
