@@ -353,6 +353,8 @@ async function assertGatedManifest(manifest, scenario) {
     expect(legs.map((leg) => leg.action)).toEqual(['BATCH', 'FILE', 'MESSAGE']);
     const file = legs.find((leg) => leg.action === 'FILE');
     expect(file.gate_ticker).toBe(scenario.ticker);
+    expect(Number(file.encryption_method)).toBe(1);
+    expect(file.key_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(file.tx_data).toMatch(/^BATCH\|0\|FILE\|1\|/);
     expect(Buffer.byteLength(file.tx_data, 'utf8')).toBeLessThanOrEqual(
         MULTIPART_MANIFEST_ALLOWANCE_BYTES,
@@ -377,25 +379,30 @@ test.describe(`multipart artwork attachment on ${REGTEST_CHAIN_LABEL}`, () => {
     test.use({ actionTimeout: 30_000 });
     test.setTimeout(3_600_000);
 
-    test.describe('Taproot upload', () => {
-        test.skip(
-            !['RBTC', 'RLTC'].includes(REGTEST_COIN),
-            'this regtest coin has no Taproot script type for the multipart envelope',
-        );
+    test.describe('Litecoin regtest Taproot lane', () => {
+        test.skip(REGTEST_COIN !== 'RLTC', 'this lane is driven with XC_REGTEST_COIN=RLTC');
 
-        test('waits for all 26 parts before linking the byte-identical artwork', async ({ page }) => {
+        test('links byte-identical artwork after all 26 Taproot parts complete', async ({ page }) => {
+            expect(REGTEST_COIN).toBe('RLTC');
             await attachMultipartArtwork(page, TAPROOT_ARTWORK);
         });
     });
 
-    test.describe('Bitcoin-only lane variants', () => {
-        test.skip(REGTEST_COIN !== 'RBTC', 'the Standard and gated variants are driven on Bitcoin regtest');
+    test.describe('Bitcoin regtest lanes', () => {
+        test.skip(REGTEST_COIN !== 'RBTC', 'these lanes are driven with XC_REGTEST_COIN=RBTC');
 
-        test('shows byte-identical artwork linked through a Standard multipart manifest', async ({ page }) => {
+        test('keeps the Taproot artwork baseline end to end', async ({ page }) => {
+            expect(REGTEST_COIN).toBe('RBTC');
+            await attachMultipartArtwork(page, TAPROOT_ARTWORK);
+        });
+
+        test('drives Standard artwork through assembly, link, raw bytes, and token display', async ({ page }) => {
+            expect(REGTEST_COIN).toBe('RBTC');
             await attachMultipartArtwork(page, STANDARD_ARTWORK, { expectArtwork: true });
         });
 
-        test('publishes a gated multipart manifest within its funding allowance', async ({ page }) => {
+        test('drives a gated upload through encrypted multipart completion', async ({ page }) => {
+            expect(REGTEST_COIN).toBe('RBTC');
             await publishGatedMultipart(page, GATED_FILE);
         });
     });

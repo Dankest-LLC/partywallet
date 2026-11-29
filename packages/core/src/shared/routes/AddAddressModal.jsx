@@ -35,6 +35,7 @@ import {
     Button, EmptyState, FormPage, Icon, Input, NetworkField, PageHeader, Screen, Select, StatusMessage,
 } from '@xchain-wallet/core/ui';
 import { registry as registryLib, flows as flowsLib } from '@xchain-wallet/core';
+import { isDeviceAddressSource } from '../../schemas/constants.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useSettings } from '../hooks/useSettings.js';
 import { blurNumberInputOnWheel } from '../utils/formInput.js';
@@ -52,6 +53,7 @@ const MAX_DERIVATION_INDEX = 0x7fffffff;
  * @param {string} props.walletId
  * @param {string} [props.accountId]              active account; new addresses are scoped to it
  * @param {string[]} props.chainIds the chains the account is already on; the coin options are these UNION the chains active on the current network
+ * @param {string} [props.addressSource]           persisted derivation source when the caller already loaded it
  * @param {string} [props.initialChainId]         chain to pre-select (Receive passes its active chain)
  * @param {() => void} props.onClose
  * @param {(count: number) => void} [props.onGenerated]   called with the number persisted, including a partial batch
@@ -83,7 +85,7 @@ export function addressTypeHint(descriptor, type) {
     return ADDRESS_TYPE_HINT[descriptor?.coin]?.[descriptor?.networkKind]?.[type] || null;
 }
 
-export function AddAddressModal({ walletId, accountId, chainIds, initialChainId, onClose, onGenerated }) {
+export function AddAddressModal({ walletId, accountId, chainIds, addressSource, initialChainId, onClose, onGenerated }) {
     const { messaging, shell } = useMessaging();
     const variant = screenVariantFor(shell);
     const { settings } = useSettings();
@@ -99,10 +101,9 @@ export function AddAddressModal({ walletId, accountId, chainIds, initialChainId,
         [chainIds, settings],
     );
 
-    // Which type to pre-select depends on the WALLET, not just the chain:
-    // a counterwallet-legacy wallet holds its balances on p2pkh, so
-    // offering the chain's modern default would default a migrating user
-    // into an address format their old wallet never showed them.
+    // Which type to pre-select depends on the wallet's derivation source:
+    // a counterwallet-legacy seed account holds its balances on p2pkh,
+    // while a hardware account in that wallet uses the chain default.
     const [walletFormat, setWalletFormat] = useState(undefined);
     useEffect(() => {
         let live = true;
@@ -116,16 +117,38 @@ export function AddAddressModal({ walletId, accountId, chainIds, initialChainId,
         return () => { live = false; };
     }, [messaging, walletId]);
 
+    const [newestAddressSource, setNewestAddressSource] = useState(undefined);
+    const occupiedChainKey = chainIds.join('\u0000');
+    useEffect(() => {
+        if (isDeviceAddressSource(addressSource)
+            || typeof messaging.getNewestAddress !== 'function'
+            || occupiedChainKey.length === 0) return undefined;
+        let live = true;
+        Promise.all(occupiedChainKey.split('\u0000').map((cid) => (
+            messaging.getNewestAddress(walletId, cid, accountId).catch(() => null)
+        ))).then((records) => {
+            if (!live) return;
+            setNewestAddressSource(records.find((record) => (
+                isDeviceAddressSource(record?.source)
+            ))?.source);
+        });
+        return () => { live = false; };
+    }, [accountId, addressSource, messaging, occupiedChainKey, walletId]);
+    const accountAddressSource = addressSource || newestAddressSource;
+
     const coinOptions = useMemo(() => offeredChainIds
         .map((cid) => chainRegistry.get(cid))
         .filter(Boolean)
         .map((d) => ({
             chainId: d.id,
             addressTypes: d.addressTypes,
-            defaultAddressType: flowsLib.defaultAddressTypeForFormat(d, walletFormat),
+            defaultAddressType: flowsLib.defaultAddressTypeForFormat(
+                d,
+                isDeviceAddressSource(accountAddressSource) ? undefined : walletFormat,
+            ),
             coin: d.coin,
             networkKind: d.networkKind,
-        })), [offeredChainIds, walletFormat]);
+        })), [accountAddressSource, offeredChainIds, walletFormat]);
 
     // A caller that already has a chain (Receive) seeds it; an unknown one
     // falls back to the first option through `selected` below.

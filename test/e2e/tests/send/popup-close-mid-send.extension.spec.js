@@ -105,7 +105,8 @@ async function pressApprove(page) {
 async function reopen(context, extensionId) {
     const page = await context.newPage();
     await page.goto(`chrome-extension://${extensionId}/popup.html`);
-    await unlockAfterReload(page, PASSWORD).catch(() => {});
+    await unlockAfterReload(page, PASSWORD);
+    await expect(page.getByLabel('To', { exact: true })).toBeVisible();
     return page;
 }
 

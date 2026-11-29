@@ -4914,12 +4914,12 @@ export function createBackgroundHost(deps) {
     // as the live send books it, and return the entry carrying the verdict its
     // reveal books: accrue-only once the commit settled the payout.
     async function bookCommitLegAds(vault, chainRegistry, entry) {
-        const { adsCommit } = await flows.bookQueuedCommitLeg({
+        const booking = await flows.bookQueuedCommitLeg({
             vault, chainRegistry, pendingTxId: entry.pendingTxId ?? null, adsCommit: entry.adsCommit ?? null,
             stampBooking: notifications.stampPendingTxAdsBooking,
             onError: (e) => console.warn('broadcast.queue: ADS commit leg failed', e && e.message ? String(e.message) : String(e)),
         });
-        return adsCommit ? { ...entry, adsCommit } : entry;
+        return { ...entry, ...booking };
     }
     // Let a queued entry's claim go when no leg landed or it was discarded.
     async function releaseQueuedAds(vault, entry) {
@@ -4942,6 +4942,14 @@ export function createBackgroundHost(deps) {
         } catch (e) {
             console.warn('broadcast.queue: ADS settlement failed', e && e.message ? String(e.message) : String(e));
         }
+    }
+    async function finishPermanentQueuedAds(vault, entry) {
+        if (entry.commitLanded !== true
+            || flows.retiredRevealReleasesDonation(entry.adsCommit)) {
+            await releaseQueuedAds(vault, entry);
+            return;
+        }
+        await settleQueuedAds(vault, entry);
     }
     async function replacedOriginalPendingTxId(vault, entry) {
         let originalId = entry?.rbfReplacesPendingTxId;
@@ -5196,6 +5204,9 @@ export function createBackgroundHost(deps) {
                         names: entry.soldNames,
                     });
                     entry = await advanceToReveal(vault, walletId, q, await bookCommitLegAds(vault, chainRegistry, entry), reveal);
+                    if (!flows.retiredRevealReleasesDonation(entry.adsCommit)) {
+                        await settleQueuedAds(vault, entry);
+                    }
                     try {
                         flows.assertSigningAllowed();
                     } catch (freezeErr) {
@@ -5267,12 +5278,7 @@ export function createBackgroundHost(deps) {
                     const cur = q.findIndex((e) => e.id === id);
                     if (cur >= 0) q.splice(cur, 1);
                     await persistQueue();
-                    // A chunk reveal carries the donation its landed commit did not.
-                    if (entry.commitLanded === true
-                        && flows.retiredRevealReleasesDonation(entry.adsCommit)) {
-                        await releaseQueuedAds(vault, entry);
-                    } else if (entry.commitLanded === true) await settleQueuedAds(vault, entry);
-                    else await releaseQueuedAds(vault, entry);
+                    await finishPermanentQueuedAds(vault, entry);
                 } else {
                     const retryAttempt = Number.isSafeInteger(entry.retryAttempt) && entry.retryAttempt > 0
                         ? entry.retryAttempt + 1

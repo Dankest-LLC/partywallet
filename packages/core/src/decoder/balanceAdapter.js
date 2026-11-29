@@ -94,7 +94,7 @@ function scaleDown(qty, divisibility) {
     const div = Number(divisibility ?? 0);
     const raw = qty === null || qty === undefined ? '0' : String(qty).trim();
     if (!Number.isInteger(div) || div < 0 || div > 18) return null;
-    if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)) return null;
+    if (!/^-?\d+$/.test(raw)) return null;
     if (raw === '' || raw === '0') return '0';
     if (div <= 0) return raw;
 

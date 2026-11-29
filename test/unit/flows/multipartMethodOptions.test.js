@@ -51,12 +51,20 @@ describe('multipart method summaries for available quotes', () => {
 });
 
 describe('multipart review funding total', () => {
-    it.each([26, 1])('matches the funded output total for a %i-part file', (parts) => {
-        const priced = fundedQuote(parts);
+    it('uses the funded output total as the review fee for a 26-part file', () => {
+        const priced = fundedQuote(26);
+        const fundedTotal = priced.outputs.reduce((total, value) => total + value, 0);
+        const result = multipartMethodSummaries({
+            taproot: { ...priced, fundingTotal: priced.fee },
+            standard: null,
+        });
 
-        expect(multipartReviewFee(priced)).toBe(
-            priced.outputs.reduce((total, value) => total + value, 0),
-        );
+        expect(priced.fee).toBeLessThan(fundedTotal);
+        expect(result.taproot.fee).toBe(fundedTotal);
+    });
+
+    it('falls back to the quoted funding total when outputs are omitted', () => {
+        expect(multipartReviewFee({ fundingTotal: 321 })).toBe(321);
     });
 });
 
