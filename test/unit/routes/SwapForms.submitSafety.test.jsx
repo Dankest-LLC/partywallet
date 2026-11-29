@@ -64,8 +64,8 @@ function messaging(composeForConfirm, { walletMode = 'full', buildActionPsbtRequ
                 address: ADDRESS.address,
                 balances: {
                     tokens: [
-                        { tick: 'ALPHA', quantity: '100.0', divisibility: 8 },
-                        { tick: 'BETA', quantity: '100.0', divisibility: 8 },
+                        { tick: 'ALPHA', quantity: '10000000000', divisibility: 8 },
+                        { tick: 'BETA', quantity: '10000000000', divisibility: 8 },
                     ],
                 },
             }],
