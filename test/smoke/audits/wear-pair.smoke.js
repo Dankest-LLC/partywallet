@@ -36,5 +36,24 @@ assert.match(
 assert.match(script, /content-desc=\/ text=\/.*ui-dump\.js tap --text/s);
 assert.match(script, /if \[ "\$\{1:-\}" = --stop ]; then stop_started; exit 0; fi/);
 assert.match(script, /if \[ "\$\{1:-\}" = --device ]; then/);
+assert.doesNotMatch(script, /\|\s*grep\s+-[A-Za-z]*q[A-Za-z]*/);
 
-console.log('wear-pair: 15 checks passed');
+assert.match(
+    script,
+    /install_apk\(\).*INSTALL_FAILED_UPDATE_INCOMPATIBLE.*uninstall "\$package".*install -r "\$apk".*failed to install \$package after uninstall retry/s,
+);
+assert.match(
+    script,
+    /install_apk "\$phone_serial" io\.xchain\.wallet\.android\.debug \\\n\s+packages\/mobile\/android\/app\/build\/outputs\/apk\/debug\/app-debug\.apk/,
+);
+assert.match(
+    script,
+    /install_apk "\$phone_serial" io\.xchain\.wallet\.android\.debug\.test \\\n\s+packages\/mobile\/android\/app\/build\/outputs\/apk\/androidTest\/debug\/app-debug-androidTest\.apk/,
+);
+assert.match(
+    script,
+    /install_apk "\$watch_serial" io\.xchain\.wallet\.android\.debug \\\n\s+packages\/mobile\/android\/wear\/build\/outputs\/apk\/debug\/wear-debug\.apk/,
+);
+assert.equal(script.match(/^install_apk "\$(?:phone|watch)_serial"/gm)?.length, 3);
+
+console.log('wear-pair: 21 checks passed');

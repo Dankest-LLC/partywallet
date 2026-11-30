@@ -147,9 +147,13 @@ const approvals = {
 
 const okThrottle = { check: () => ({ allowed: true }) };
 
-function buildHost(vault, { signThrottle = okThrottle, sdkRegistry = {} } = {}) {
+function buildHost(vault, {
+    signThrottle = okThrottle,
+    sdkRegistry = {},
+    approvalHandlers = approvals,
+} = {}) {
     const host = new MessageHost({ vault, chainRegistry, sdkRegistry });
-    registerBridgeHandlers(host, { approvals, signThrottle });
+    registerBridgeHandlers(host, { approvals: approvalHandlers, signThrottle });
     return host;
 }
 
@@ -789,7 +793,8 @@ describe('the signing methods answer their published success shapes', () => {
         // request before this test's envelope-shape assertion ever runs.
         flowMocks.findCoSignerAccountByAddress.mockResolvedValue({
             id: 'cosigner-1', aggregateAddress: 'bcrt1pagg', name: 'Policy signer',
-            chainId: CHAIN, daemonDerivationPath: "m/84'/1'/0'/0/0",
+            walletId: 'wallet-1', chainId: CHAIN,
+            daemonDerivationPath: "m/84'/1'/0'/0/0", daemonPubkey: '02aa',
         });
         flowMocks.passiveCoSignForAccount.mockResolvedValue({
             approved: false, reason: 'ACCOUNT_DISABLED', detail: { accountId: 'cosigner-1' },
@@ -810,7 +815,8 @@ describe('the signing methods answer their published success shapes', () => {
     it('coSign accepts a complete approved signature outcome', async () => {
         flowMocks.findCoSignerAccountByAddress.mockResolvedValue({
             id: 'cosigner-1', aggregateAddress: 'bcrt1pagg', name: 'Policy signer',
-            chainId: CHAIN, daemonDerivationPath: "m/84'/1'/0'/0/0",
+            walletId: 'wallet-1', chainId: CHAIN,
+            daemonDerivationPath: "m/84'/1'/0'/0/0", daemonPubkey: '02aa',
         });
         flowMocks.passiveCoSignForAccount.mockResolvedValue({
             approved: true,
@@ -835,7 +841,8 @@ describe('the signing methods answer their published success shapes', () => {
     it('coSign rejects a malformed core outcome instead of inventing a policy refusal', async () => {
         flowMocks.findCoSignerAccountByAddress.mockResolvedValue({
             id: 'cosigner-1', aggregateAddress: 'bcrt1pagg', name: 'Policy signer',
-            chainId: CHAIN, daemonDerivationPath: "m/84'/1'/0'/0/0",
+            walletId: 'wallet-1', chainId: CHAIN,
+            daemonDerivationPath: "m/84'/1'/0'/0/0", daemonPubkey: '02aa',
         });
         flowMocks.passiveCoSignForAccount.mockResolvedValue(undefined);
         const host = buildHost(makeVault({ site: connectedSite() }));
@@ -1047,5 +1054,128 @@ describe('bridge.signIn offers and enforces the site grant', () => {
         const unmatched = await call(host, { chainId: 'dogecoin-regtest' });
         expect(unmatched).toMatchObject({ ok: false, error: { code: 'ADDRESS_NOT_AUTHORIZED' } });
         expect(signIn).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('sign-in-created grants never widen an empty account scope', () => {
+    const IMPORTED = 'bcrt1qimported';
+    const importedRecord = {
+        id: 'imported-1', address: IMPORTED, addressType: 'p2wpkh',
+        chain: 'bitcoin', network: 'regtest', accountId: null,
+        derivationPath: null, source: 'imported-wif',
+    };
+    const importedVault = ({ site = null, accounts = ACCOUNTS, includeAccount = false } = {}) => {
+        const vault = makeVault({ site });
+        vault.addresses.list = async () => [
+            ...(includeAccount ? [{
+                id: 'addr-1', address: FROM, addressType: 'p2wpkh',
+                chain: 'bitcoin', network: 'regtest', accountId: 'acct-primary',
+                derivationPath: "m/84'/1'/0'/0/0", source: 'hd',
+            }] : []),
+            importedRecord,
+        ];
+        vault.accounts.list = async () => accounts.slice();
+        vault.wallets.list = async () => [{
+            id: 'wallet-1', importedKeys: [{ addressId: importedRecord.id }],
+        }];
+        return vault;
+    };
+    const pickImported = vi.fn(async () => ({
+        approved: true, password: 'pw', walletId: 'wallet-1', address: IMPORTED,
+    }));
+
+    it('does not offer an imported address before connect in a mixed vault', async () => {
+        const vault = importedVault();
+        const host = buildHost(vault, { approvalHandlers: { ...approvals, signIn: pickImported } });
+        const response = await host.handle({
+            type: 'bridge.signIn', request: { origin: ORIGIN, appId: 'example.com' },
+        });
+
+        expect(response.ok).toBe(false);
+        expect(response.error.code).toBe('ADDRESS_NOT_AUTHORIZED');
+        expect(pickImported).not.toHaveBeenCalled();
+        expect(await vault.connectedSites.list()).toEqual([]);
+    });
+
+    it('denies account reads and signing through a legacy poisoned grant', async () => {
+        const site = connectedSite({ accounts: [], addresses: [IMPORTED] });
+        const vault = importedVault({ site, includeAccount: true });
+        const host = buildHost(vault);
+
+        const accounts = await host.handle({ type: 'bridge.getAccounts', request: { origin: ORIGIN } });
+        const addresses = await host.handle({
+            type: 'bridge.getAddresses', request: { origin: ORIGIN, chainId: CHAIN },
+        });
+        const signing = await host.handle({
+            type: 'bridge.signMessage',
+            request: { origin: ORIGIN, chainId: CHAIN, address: FROM, message: 'no' },
+        });
+
+        expect(accounts.result).toEqual([]);
+        expect(addresses.result).toEqual([]);
+        expect(signing.ok).toBe(false);
+        expect(signing.error.code).toBe('ADDRESS_NOT_AUTHORIZED');
+        expect(flowMocks.signMessageFlow).not.toHaveBeenCalled();
+    });
+
+    it('refuses reconnecting a legacy poisoned grant', async () => {
+        const site = connectedSite({ accounts: [], addresses: [IMPORTED] });
+        const vault = importedVault({ site, includeAccount: true });
+        const host = buildHost(vault);
+
+        const response = await host.handle({
+            type: 'bridge.connect',
+            request: { origin: ORIGIN, appName: 'Example' },
+        });
+
+        expect(response.ok).toBe(false);
+        expect(response.error.code).toBe('ADDRESS_NOT_AUTHORIZED');
+    });
+
+    it('refuses PSBT signing through a legacy poisoned grant', async () => {
+        const site = connectedSite({ accounts: [], addresses: [IMPORTED] });
+        const vault = importedVault({ site, includeAccount: true });
+        const host = buildHost(vault);
+
+        const response = await host.handle({
+            type: 'bridge.signPsbt',
+            request: {
+                origin: ORIGIN,
+                chainId: CHAIN,
+                psbtHex: '70736274',
+                signingPaths: [{ inputIndex: 0, address: FROM }],
+            },
+        });
+
+        expect(response.ok).toBe(false);
+        expect(response.error.code).toBe('ADDRESS_NOT_AUTHORIZED');
+        expect(flowMocks.signPsbtFlow).not.toHaveBeenCalled();
+    });
+
+    it('keeps sign-in-first available to imported-only vaults', async () => {
+        const vault = importedVault({ accounts: [] });
+        const host = buildHost(vault, { approvalHandlers: { ...approvals, signIn: pickImported } });
+        const response = await host.handle({
+            type: 'bridge.signIn', request: { origin: ORIGIN, appId: 'example.com' },
+        });
+
+        expect(response.result.ok).toBe(true);
+        const [site] = await vault.connectedSites.list();
+        expect(site.permissions.accounts).toEqual([]);
+        expect(site.permissions.addresses).toEqual([IMPORTED]);
+    });
+
+    it('refuses the write when an account appears while approval is open', async () => {
+        const vault = importedVault({ accounts: [] });
+        let reads = 0;
+        vault.accounts.list = async () => (++reads < 3 ? [] : ACCOUNTS.slice());
+        const host = buildHost(vault, { approvalHandlers: { ...approvals, signIn: pickImported } });
+        const response = await host.handle({
+            type: 'bridge.signIn', request: { origin: ORIGIN, appId: 'example.com' },
+        });
+
+        expect(response.ok).toBe(false);
+        expect(response.error.code).toBe('ADDRESS_NOT_AUTHORIZED');
+        expect(await vault.connectedSites.list()).toEqual([]);
     });
 });

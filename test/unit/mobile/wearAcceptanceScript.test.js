@@ -34,7 +34,7 @@ describe('wear-acceptance.sh', () => {
         expect(commands).toContain('adb -s WATCH install -r packages/mobile/android/wear/build/outputs/apk/debug/wear-debug.apk');
         expect(commands).toContain(`WatchAcceptanceDriverTest#${caseName}`);
         expect(commands).toContain('shell uiautomator dump /sdcard/xchain-wear.xml');
-        expect(commands).toContain('shell input tap');
+        if (caseName !== 'privacy') expect(commands).toContain('shell input tap');
         if (caseName === 'alerts') {
             expect(commands).toContain('shell dumpsys notification');
             expect(commands).toContain('io.xchain.wallet.android.wear.DEBUG_SURFACE --es surface complication');

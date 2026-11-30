@@ -4951,6 +4951,20 @@ export function createBackgroundHost(deps) {
         }
         await settleQueuedAds(vault, entry);
     }
+    // Read the landed verdict before core discard can retire or delete its record.
+    async function durableDiscardAdsEntry(vault, entry) {
+        let durable = entry;
+        for (const pendingTxId of pendingTxIdsOf(entry)) {
+            try {
+                const record = await vault?.pendingTxs?.get(pendingTxId);
+                if (record?.commitLanded !== true) continue;
+                const candidate = { ...entry, commitLanded: true, adsCommit: record.adsCommit ?? entry?.adsCommit };
+                if (!flows.retiredRevealReleasesDonation(candidate.adsCommit)) return candidate;
+                durable = candidate;
+            } catch { /* Keep the queue entry authoritative when its record is unreadable. */ }
+        }
+        return durable;
+    }
     async function replacedOriginalPendingTxId(vault, entry) {
         let originalId = entry?.rbfReplacesPendingTxId;
         if ((typeof originalId !== 'string' || !originalId)
@@ -5378,6 +5392,7 @@ export function createBackgroundHost(deps) {
             const q = getQueue(req?.walletId);
             const idx = q.findIndex((entry) => entry.id === req?.id);
             const entry = idx >= 0 ? q[idx] : null;
+            let discardAdsEntry = entry;
             // Retire the PendingTx half first, through the same idempotent helper the
             // core lane's Discard uses (it deletes a record still 'queued', or one
             // an interrupted claim left at 'broadcasting'), so the record is gone or
@@ -5386,6 +5401,7 @@ export function createBackgroundHost(deps) {
                 // Replay owed writes first, so the delete reads the commit-landed
                 // state an owed advance patch carries rather than the stale record.
                 await flushOwedSettlements(vault);
+                discardAdsEntry = await durableDiscardAdsEntry(vault, entry);
                 for (const pendingTxId of pendingTxIdsOf(entry)) {
                     try {
                         await flows.discardQueuedBroadcast({ vault, pendingTxId });
@@ -5401,8 +5417,8 @@ export function createBackgroundHost(deps) {
             if (cur >= 0) q.splice(cur, 1);
             await persistQueue();
             await flushOwedSettlements(vault);
-            // Discarded bytes never pay the donation, so the next send may carry it.
-            if (entry) await releaseQueuedAds(vault, entry);
+            // Settle when a landed commit carried the donation; otherwise release it.
+            if (discardAdsEntry) await finishPermanentQueuedAds(vault, discardAdsEntry);
             return { discarded: idx >= 0 };
         } finally {
             inFlightQueueBroadcasts.delete(claim);

@@ -58,7 +58,11 @@ import {
     isBridgeVersionSupported,
 } from '@dankest-llc/xchain-connect';
 import { rejectAllApprovals, UserRejectedError } from './Approvals.js';
-import { emitPermissionDiff, noopBridgeEvents } from './bridgeEvents.js';
+import {
+    accountGrantCoversAllAccounts,
+    emitPermissionDiff,
+    noopBridgeEvents,
+} from './bridgeEvents.js';
 import { bridgeErrorCodeFor, bridgeErrorResult } from './errorCodes.js';
 import {
     SIGN_ACTION_ENABLED as SUPPORTED_BRIDGE_ACTIONS,
@@ -266,10 +270,7 @@ export function registerBridgeHandlers(host, opts = {}) {
             if (existing.autoApproved === true && !autoConnect) {
                 await deps.vault.connectedSites.delete(existing.id);
             } else if (await touchLastUsed(deps.vault, existing)) {
-                return connectSuccess(
-                    await accountRecordsFor(deps.vault, existing.permissions.accounts),
-                    existing.permissions,
-                );
+                return connectSuccessForSite(deps.vault, existing);
             }
             // A grant revoked before its stamp landed is no grant: this
             // connect earns a prompt like any other.
@@ -388,10 +389,7 @@ export function registerBridgeHandlers(host, opts = {}) {
             // One revoked before its stamp landed leaves this approval to store.
             const stored = await findConnectedSite(deps.vault, origin);
             if (stored && await touchLastUsed(deps.vault, stored)) {
-                return connectSuccess(
-                    await accountRecordsFor(deps.vault, stored.permissions.accounts),
-                    stored.permissions,
-                );
+                return connectSuccessForSite(deps.vault, stored);
             }
             // A fresh approval stores the icon captured with this connect, so
             // a disconnect and reconnect refreshes it.
@@ -442,7 +440,8 @@ export function registerBridgeHandlers(host, opts = {}) {
         const site = await requireReadSite(deps, req);
         const accounts = await deps.vault.accounts.list();
         const current = await requireCurrentReadSite(deps, req, site.id);
-        return accountRecordsFrom(accounts, current.permissions.accounts);
+        const coversAll = await grantCoversAllAccounts(deps.vault, current);
+        return accountRecordsFrom(accounts, current.permissions.accounts, coversAll);
     });
 
     register('bridge.getAddresses', async (req, deps) => {
@@ -456,12 +455,13 @@ export function registerBridgeHandlers(host, opts = {}) {
         const current = await requireCurrentReadSite(deps, req, site.id);
         assertChainPermitted(current, req.chainId);
         await assertChainOnActiveNetwork(deps, req.chainId);
-        const accountIds = new Set(current.permissions.accounts);
+        const accountIds = new Set(current.permissions.accounts ?? []);
+        const coversAll = await grantCoversAllAccounts(deps.vault, current);
         const filtered = all.filter(
             (a) =>
                 a.chain === descriptor.coin &&
                 a.network === descriptor.networkKind &&
-                (accountIds.size === 0 || (a.accountId && accountIds.has(a.accountId))),
+                (coversAll || (a.accountId && accountIds.has(a.accountId))),
         );
         return filtered.map((a) => ({
             id: a.id,
@@ -587,9 +587,11 @@ export function registerBridgeHandlers(host, opts = {}) {
 
         const settings = await deps.vault.settings.get().catch(() => null);
         const autoSign = shouldAutoApproveSign({ origin: req.origin, settings });
-        // Resolve the signing wallet from the request address up front: it is
-        // the cache key for recall AND the value we pass to the sign flow.
-        const walletId = await walletIdForAddress(deps.vault, req.address);
+        // A unique permitted owner can use the password cache. When the same
+        // address belongs to several granted wallets, wait for the approval's
+        // wallet choice instead of turning vault order into a signer choice.
+        const owners = await messageSigningOwners(deps, req, site);
+        const walletId = owners.length === 1 ? owners[0].walletId : undefined;
 
         // Cluster Q FOLLOWUP 3: reuse a session-cached password (no prompt)
         // when Developer-Mode localhost auto-sign is on and we have a live
@@ -599,9 +601,11 @@ export function registerBridgeHandlers(host, opts = {}) {
         if (autoSign && walletId) {
             const cached = signPasswordCache.recall(walletId);
             if (cached) {
+                const signingAddress = chooseSigningAddress(owners, walletId, req.address);
                 return signMessageSuccess(req, await invokeSignMessage(deps, {
                     ...req,
-                    walletId,
+                    walletId: signingAddress.walletId,
+                    addressRecord: signingAddress.address,
                     password: cached.password,
                 }));
             }
@@ -622,20 +626,21 @@ export function registerBridgeHandlers(host, opts = {}) {
         });
         if (!decision?.approved) throw new UserRejectedError('signMessage');
         if (!decision.password) throw bridgeError('NO_PASSWORD', 'approvals must return password');
-        await assertGrantStillHeld(req, deps, site);
+        const currentSite = await assertGrantStillHeld(req, deps, site);
+        const currentOwners = await messageSigningOwners(deps, req, currentSite);
+        const signingAddress = chooseSigningAddress(currentOwners, decision.walletId, req.address);
+        if (!signingAddress) throw bridgeError('ADDRESS_NOT_FOUND', req.address);
         const result = await invokeSignMessage(deps, {
             ...req,
-            // The vault record owns the signing key. The approval window's
-            // wallet picker is presentation state and cannot redirect a
-            // request for one address to another wallet.
-            walletId,
+            walletId: signingAddress.walletId,
+            addressRecord: signingAddress.address,
             password: decision.password,
         });
         const success = signMessageSuccess(req, result);
         // Cache credentials and widen permissions only after signing produced
         // a valid result. A bad password or signer failure must leave no state
         // that changes how the next request is authorized.
-        rememberSignPassword(req.origin, settings, walletId, decision);
+        rememberSignPassword(req.origin, settings, signingAddress.walletId, decision);
         if (!site.permissions.canSignMessage && decision.savePermanent) {
             await updateSitePermissions(deps.vault, site, { canSignMessage: true }, { events });
         }
@@ -704,7 +709,13 @@ export function registerBridgeHandlers(host, opts = {}) {
         if (!decision.password) throw bridgeError('NO_PASSWORD', 'approvals must return password');
         await assertGrantStillHeld(req, deps, site);
         await assertChainOnActiveNetwork(deps, req.chainId);
-        const resolved = await resolveBridgeSigningPaths(deps, site, req.chainId, req.signingPaths);
+        const resolved = await resolveBridgeSigningPaths(
+            deps,
+            site,
+            req.chainId,
+            req.signingPaths,
+            { approvedWalletId: decision.walletId },
+        );
         const signed = await signPsbtFlow({
             vault: deps.vault,
             walletId: resolved.walletId,
@@ -921,7 +932,8 @@ export function registerBridgeHandlers(host, opts = {}) {
         // challenge after the user typed a password, so refuse it up front.
         const expiresInMs = signInExpiryMs(req.expiresInMs);
         const maxAddresses = loginMaxAddresses(req.maxAddresses);
-        const candidates = await signInCandidates(deps, site, req);
+        const requireAccount = !grantFreeSiteContext && !site && await vaultHasAccount(deps.vault);
+        const candidates = await signInCandidates(deps, site, req, requireAccount);
         if (candidates.length === 0) {
             throw bridgeError('ADDRESS_NOT_PERMITTED', 'no address this site may sign in with');
         }
@@ -949,7 +961,14 @@ export function registerBridgeHandlers(host, opts = {}) {
             : null;
         if (!site) await assertNotBlocked(req, deps);
 
-        const currentCandidates = await signInCandidates(deps, currentSite, req);
+        const requireCurrentAccount = !grantFreeSiteContext
+            && !currentSite && await vaultHasAccount(deps.vault);
+        const currentCandidates = await signInCandidates(
+            deps,
+            currentSite,
+            req,
+            requireCurrentAccount,
+        );
         const requested = requestedAddresses.slice(0, maxAddresses);
         const currentAddressGrant = currentSite
             && (hadAddressGrant || Array.isArray(currentSite.permissions?.addresses))
@@ -1022,16 +1041,19 @@ export function registerBridgeHandlers(host, opts = {}) {
                 throw bridgeError('INVALID_PARAMS', err?.message ?? 'malformed sign-in challenge');
             }
 
-            const addr = await findAddressByString(
+            const signingAddress = await resolveAddressByString(
                 deps.vault,
                 selectedAddress,
                 chainId,
                 deps.chainRegistry,
+                {
+                    accountIds: currentSite?.permissions?.accounts ?? [],
+                    approvedWalletId: approvalDecision.walletId,
+                },
             );
-            if (!addr) throw bridgeError('ADDRESS_NOT_FOUND', selectedAddress);
-            assertSoftwareSignable(addr);
+            if (!signingAddress) throw bridgeError('ADDRESS_NOT_FOUND', selectedAddress);
+            const { address: addr, walletId } = signingAddress;
             const addressType = addr.addressType ?? 'p2wpkh';
-            const walletId = await walletIdForAddress(deps.vault, selectedAddress);
             const { signature } = await signSignInChallengeFlow({
                 vault: deps.vault,
                 walletId,
@@ -1928,9 +1950,19 @@ async function accountRecordsFor(vault, accountIds) {
     return accountRecordsFrom(all, accountIds);
 }
 
-function accountRecordsFrom(all, accountIds) {
+async function connectSuccessForSite(vault, site) {
+    const all = await vault.accounts.list();
+    const coversAll = accountGrantCoversAllAccounts(site, all.length > 0);
+    const accountIds = site.permissions?.accounts ?? [];
+    if (accountIds.length === 0 && !coversAll) {
+        throw bridgeError('ADDRESS_NOT_PERMITTED', site.origin);
+    }
+    return connectSuccess(accountRecordsFrom(all, accountIds, coversAll), site.permissions);
+}
+
+function accountRecordsFrom(all, accountIds, allowWildcard = true) {
     const ids = new Set(Array.isArray(accountIds) ? accountIds : []);
-    return (ids.size > 0 ? all.filter((a) => ids.has(a.id)) : all)
+    return (ids.size > 0 || !allowWildcard ? all.filter((a) => ids.has(a.id)) : all)
         .map((a) => ({ id: a.id, name: a.name }));
 }
 
@@ -1954,6 +1986,20 @@ async function vaultHoldsImportedKey(vault) {
     } catch {
         return false;
     }
+}
+
+async function vaultHasAccount(vault) {
+    try {
+        return (await vault.accounts.list()).length > 0;
+    } catch {
+        return true;
+    }
+}
+
+// Treat an empty account scope with sign-in addresses as deny-only after the
+// vault has accounts. Keep the published wildcard for imported-only vaults.
+async function grantCoversAllAccounts(vault, site) {
+    return accountGrantCoversAllAccounts(site, await vaultHasAccount(vault));
 }
 
 async function requireSite(vault, req) {
@@ -2072,7 +2118,7 @@ function assertNotThrottled(throttle, req) {
 // approval prompt is a second gate, not the only one.
 async function assertAddressPermitted(deps, site, chainId, address) {
     const accountIds = site.permissions?.accounts ?? [];
-    if (accountIds.length === 0) return;  // empty = all permitted
+    if (accountIds.length === 0 && await grantCoversAllAccounts(deps.vault, site)) return;
     if (typeof address !== 'string' || !address) {
         throw bridgeError('MISSING_ADDRESS', '');
     }
@@ -2082,24 +2128,30 @@ async function assertAddressPermitted(deps, site, chainId, address) {
 
 // Enforce the connect-time per-account scope for a co-signer account, the
 // same gate assertAddressPermitted enforces for signMessage. A CoSignerAccount
-// has no accountId of its own (its `walletId` names the whole seed, not one
-// vault Account), so ownership is resolved the same way resolveBridgeSigningPaths
-// resolves a derivationPath: through the vault Address record the daemon key
-// was provisioned from, which does carry an accountId. Throws
-// ADDRESS_NOT_PERMITTED, matching every sibling signing route, when that
-// address is out of scope, unknown, or was deleted after provisioning.
+// has no accountId of its own, so ownership is resolved through the Address
+// record used during provisioning. Paths repeat across wallets, so the owner
+// must match the recorded wallet and daemon public key too. Throws
+// ADDRESS_NOT_PERMITTED when that unique owner is out of scope or unavailable.
 async function assertCoSignerAccountPermitted(deps, site, account) {
     const accountIds = site.permissions?.accounts ?? [];
-    if (accountIds.length === 0) return;  // empty = all permitted
+    if (accountIds.length === 0 && await grantCoversAllAccounts(deps.vault, site)) return;
     const descriptor = deps.chainRegistry.get(account.chainId);
-    const owner = descriptor
-        ? (await deps.vault.addresses.list()).find(
-            (a) =>
-                a.chain === descriptor.coin &&
-                a.network === descriptor.networkKind &&
-                a.derivationPath === account.daemonDerivationPath,
-        )
-        : null;
+    const daemonPubkey = typeof account.daemonPubkey === 'string'
+        ? account.daemonPubkey.toLowerCase()
+        : '';
+    const candidates = descriptor && daemonPubkey
+        ? (await deps.vault.addresses.list()).filter((a) =>
+            a.chain === descriptor.coin &&
+            a.network === descriptor.networkKind &&
+            a.derivationPath === account.daemonDerivationPath &&
+            typeof a.publicKey === 'string' &&
+            a.publicKey.toLowerCase() === daemonPubkey)
+        : [];
+    const owners = (await Promise.all(candidates.map(async (address) => ({
+        address,
+        walletId: await walletIdForAddress(deps.vault, address.id),
+    })))).filter(({ walletId }) => walletId === account.walletId);
+    const owner = owners.length === 1 ? owners[0].address : null;
     if (!owner || !owner.accountId || !accountIds.includes(owner.accountId)) {
         throw bridgeError('ADDRESS_NOT_PERMITTED', account.aggregateAddress);
     }
@@ -2109,13 +2161,14 @@ async function siteHasAddress(vault, site, chainId, address, chainRegistry) {
     const descriptor = chainRegistry.get(chainId);
     if (!descriptor) return false;
     const all = await vault.addresses.list();
-    const accountIds = new Set(site.permissions.accounts);
+    const accountIds = new Set(site.permissions.accounts ?? []);
+    const coversAll = await grantCoversAllAccounts(vault, site);
     return all.some(
         (a) =>
             a.address === address &&
             a.chain === descriptor.coin &&
             a.network === descriptor.networkKind &&
-            (accountIds.size === 0 || (a.accountId && accountIds.has(a.accountId))),
+            (coversAll || (a.accountId && accountIds.has(a.accountId))),
     );
 }
 
@@ -2144,11 +2197,12 @@ async function updateSitePermissions(vault, site, patch, eventCtx) {
             && sortedKey(prev.accounts) !== sortedKey(next.permissions.accounts);
         if (accountsChanged) {
             const allAccounts = await vault.accounts.list();
-            const ids = new Set(next.permissions.accounts ?? []);
-            payload = (ids.size > 0
-                ? allAccounts.filter((a) => ids.has(a.id))
-                : allAccounts
-            ).map((a) => ({ id: a.id, name: a.name }));
+            const coversAll = accountGrantCoversAllAccounts(next, allAccounts.length > 0);
+            payload = accountRecordsFrom(
+                allAccounts,
+                next.permissions.accounts,
+                coversAll,
+            );
         }
         await emitPermissionDiff({
             events: eventCtx.events,
@@ -2216,6 +2270,59 @@ export async function walletIdForAddress(vault, addressOrId) {
     return account?.walletId;
 }
 
+async function signingOwnersByAddress(vault, address, chainId, chainRegistry, accountIds = []) {
+    const all = await vault.addresses.list();
+    const descriptor = chainId ? chainRegistry.get(chainId) : null;
+    if (chainId && !descriptor) return [];
+    const ids = new Set(accountIds ?? []);
+    const matches = all.filter((candidate) =>
+        candidate.address === address
+        && (!descriptor || (candidate.chain === descriptor.coin
+            && candidate.network === descriptor.networkKind))
+        && (ids.size === 0 || (candidate.accountId && ids.has(candidate.accountId))));
+    return signingAddressOwners(vault, matches);
+}
+
+function messageSigningOwners(deps, req, site) {
+    return signingOwnersByAddress(
+        deps.vault,
+        req.address,
+        req.chainId,
+        deps.chainRegistry,
+        site.permissions?.accounts ?? [],
+    );
+}
+
+function chooseSigningAddress(owners, approvedWalletId, needle) {
+    if (owners.length === 0) return null;
+    const candidates = approvedWalletId && owners.length > 1
+        ? owners.filter(({ walletId }) => walletId === approvedWalletId)
+        : owners;
+    if (candidates.length === 0) throw bridgeError('ADDRESS_NOT_PERMITTED', needle);
+    if (candidates.length !== 1) {
+        throw bridgeError('INVALID_PARAMS', `${needle} matches more than one signing wallet`);
+    }
+    const owner = candidates[0];
+    owner.addresses.forEach(assertSoftwareSignable);
+    return {
+        walletId: owner.walletId,
+        address: owner.addresses.find((candidate) => candidate.derivationPath)
+            ?? owner.addresses[0],
+    };
+}
+
+async function resolveAddressByString(vault, address, chainId, chainRegistry, options = {}) {
+    const owners = await signingOwnersByAddress(
+        vault,
+        address,
+        chainId,
+        chainRegistry,
+        options.accountIds,
+    );
+    return chooseSigningAddress(owners, options.approvedWalletId, address);
+}
+
+// Return the first stored record for a signAction spending address.
 async function findAddressByString(vault, address, chainId, chainRegistry) {
     const all = await vault.addresses.list();
     if (!chainId) return all.find((a) => a.address === address) ?? null;
@@ -2232,7 +2339,7 @@ async function findAddressByString(vault, address, chainId, chainRegistry) {
 // List the addresses a site may sign in with, each with the chain it resolves
 // to: inside the site's account and chain grants (an empty list is "all", per
 // §43.3), narrowed by the request's optional `chains` coin list and `chainId`.
-async function signInCandidates(deps, site, req) {
+async function signInCandidates(deps, site, req, requireAccount = false) {
     const accountIds = new Set(site?.permissions?.accounts ?? []);
     const grantedChains = site?.permissions?.chains ?? [];
     const grantedAddresses = Array.isArray(site?.permissions?.addresses)
@@ -2243,6 +2350,7 @@ async function signInCandidates(deps, site, req) {
     const out = [];
     for (const a of await deps.vault.addresses.list()) {
         if (typeof a?.address !== 'string' || !a.address) continue;
+        if (requireAccount && !a.accountId) continue;
         const chainId = deps.chainRegistry.chainIdFor(a.chain, a.network);
         if (!chainId) continue;
         // Skip an address outside the site's account grant
@@ -2320,6 +2428,10 @@ async function storeLoginGrant(req, deps, site, proofs, events) {
     const accounts = [...new Set(records
         .filter((record) => selected.has(record.address) && record.accountId)
         .map((record) => record.accountId))];
+    // Keep sign-in-created grants from becoming the published account wildcard.
+    if (accounts.length === 0 && await vaultHasAccount(deps.vault)) {
+        throw bridgeError('ADDRESS_NOT_PERMITTED', req.origin);
+    }
     const grant = schemas.createConnectedSite({
         origin: req.origin,
         appName: typeof req.appName === 'string' && req.appName ? req.appName : req.origin,
@@ -2374,36 +2486,46 @@ function assertBridgeSigningPathsShape(entries) {
 // arbitrary BIP32 path behind the approval modal. Unowned -> ADDRESS_NOT_FOUND,
 // the same verdict signMessage gives an unknown address.
 //
-// Wallet ownership is the WEAKER of the two invariants: it lets a site sign for
-// an account its connect grant never named. So the resolved record is judged
-// against `site.permissions.accounts` with the same predicate getAddresses,
-// getBalances and assertAddressPermitted use, an empty list still meaning
-// "all permitted" (§43.3). Both entry shapes are judged here rather than at the
-// handler because only the resolved record carries an accountId, so a
-// page-supplied `derivationPath` is scoped too.
-async function resolveBridgeSigningPaths(deps, site, chainId, entries) {
+// Resolve every matching record before applying the grant and approval wallet.
+// Paths and address strings can repeat across wallets, and one wallet can hold
+// the same key as both an HD and imported record. Collapse software records by
+// owner, then use the approval only when multiple permitted wallets remain.
+async function resolveBridgeSigningPaths(deps, site, chainId, entries, options = {}) {
     const descriptor = deps.chainRegistry.get(chainId);
     const all = await deps.vault.addresses.list();
     const onChain = descriptor
         ? all.filter((a) => a.chain === descriptor.coin && a.network === descriptor.networkKind)
         : [];
     const accountIds = new Set(site?.permissions?.accounts ?? []);
-    const resolved = entries.map((entry) => {
-        const addr = typeof entry.address === 'string' && entry.address.length > 0
-            ? onChain.find((a) => a.address === entry.address) ?? null
-            : onChain.find((a) => a.derivationPath === entry.derivationPath) ?? null;
-        if (!addr) {
-            throw bridgeError('ADDRESS_NOT_FOUND', entry.address ?? entry.derivationPath ?? '');
+    const coversAll = await grantCoversAllAccounts(deps.vault, site);
+    const approvedWalletId = typeof options.approvedWalletId === 'string'
+        && options.approvedWalletId.length > 0 ? options.approvedWalletId : null;
+    const resolved = [];
+    for (const entry of entries) {
+        const needle = entry.address ?? entry.derivationPath ?? '';
+        const rawMatches = typeof entry.address === 'string' && entry.address.length > 0
+            ? onChain.filter((a) => a.address === entry.address)
+            : onChain.filter((a) => a.derivationPath === entry.derivationPath);
+        if (rawMatches.length === 0) throw bridgeError('ADDRESS_NOT_FOUND', needle);
+        const permitted = coversAll
+            ? rawMatches
+            : rawMatches.filter((a) => a.accountId && accountIds.has(a.accountId));
+        if (permitted.length === 0) throw bridgeError('ADDRESS_NOT_PERMITTED', needle);
+        const owners = await signingAddressOwners(deps.vault, permitted);
+        const candidates = approvedWalletId && owners.length > 1
+            ? owners.filter(({ walletId }) => walletId === approvedWalletId)
+            : owners;
+        if (candidates.length === 0) throw bridgeError('ADDRESS_NOT_PERMITTED', needle);
+        if (candidates.length !== 1) {
+            throw bridgeError('INVALID_PARAMS', `${needle} matches more than one signing wallet`);
         }
-        if (accountIds.size > 0 && !(addr.accountId && accountIds.has(addr.accountId))) {
-            throw bridgeError('ADDRESS_NOT_PERMITTED', entry.address ?? entry.derivationPath ?? '');
-        }
-        assertSoftwareSignable(addr);
-        return { entry, addr };
-    });
-    const walletIds = new Set((await Promise.all(
-        resolved.map(({ addr }) => walletIdForAddress(deps.vault, addr.id)),
-    )).filter(Boolean));
+        const owner = candidates[0];
+        owner.addresses.forEach(assertSoftwareSignable);
+        const addr = owner.addresses.find((candidate) => candidate.derivationPath)
+            ?? owner.addresses[0];
+        resolved.push({ entry, addr, walletId: owner.walletId });
+    }
+    const walletIds = new Set(resolved.map(({ walletId }) => walletId).filter(Boolean));
     if (walletIds.size !== 1) {
         throw bridgeError('INVALID_PARAMS', 'signingPaths must resolve to exactly one wallet');
     }
@@ -2417,6 +2539,24 @@ async function resolveBridgeSigningPaths(deps, site, chainId, entries) {
             ...(entry.sighashType !== undefined ? { sighashType: entry.sighashType } : {}),
         })),
     };
+}
+
+// Group matching records by owning wallet. Device and watch-only owners cannot
+// sign here, so they never make a software owner ambiguous; they are returned
+// only when no software owner exists, which reports ADDRESS_NOT_SIGNABLE.
+async function signingAddressOwners(vault, addresses) {
+    const groups = new Map();
+    for (const address of addresses) {
+        const walletId = await walletIdForAddress(vault, address.id);
+        const key = walletId ?? `unowned:${address.id}`;
+        const group = groups.get(key) ?? { walletId, addresses: [] };
+        group.addresses.push(address);
+        groups.set(key, group);
+    }
+    const owners = [...groups.values()];
+    const signable = owners.filter((owner) =>
+        owner.addresses.every((address) => isSoftwareAddressSource(address.source)));
+    return signable.length > 0 ? signable : owners;
 }
 
 function validCoSignOutcome(outcome) {
@@ -2434,7 +2574,12 @@ function validCoSignOutcome(outcome) {
 }
 
 async function invokeSignMessage(deps, req) {
-    const addr = await findAddressByString(deps.vault, req.address, req.chainId, deps.chainRegistry);
+    const addr = req.addressRecord ?? await findAddressByString(
+        deps.vault,
+        req.address,
+        req.chainId,
+        deps.chainRegistry,
+    );
     if (!addr) throw bridgeError('ADDRESS_NOT_FOUND', req.address);
     assertSoftwareSignable(addr);
     return signMessageFlow({
