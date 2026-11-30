@@ -34,6 +34,10 @@ dump_ui() {
     adb_for "$watch" shell uiautomator dump /sdcard/xchain-wear.xml >/dev/null
     adb_for "$watch" shell cat /sdcard/xchain-wear.xml
 }
+launch_watch_app() {
+    adb_for "$watch" shell am force-stop io.xchain.wallet.android.debug
+    adb_for "$watch" shell am start -W -n io.xchain.wallet.android.debug/io.xchain.wallet.android.wear.MainActivity >/dev/null
+}
 require_dump() {
     local label="$1" pattern="$2" dump
     dump="$(dump_ui)"
@@ -49,6 +53,7 @@ adb_for "$watch" install -r packages/mobile/android/wear/build/outputs/apk/debug
 adb_for "$phone" shell am instrument -w -e class \
     "io.xchain.wallet.android.watch.WatchAcceptanceDriverTest#$case_name" \
     io.xchain.wallet.android.debug.test/androidx.test.runner.AndroidJUnitRunner
+launch_watch_app
 
 if [ "$case_name" = balances ]; then
     expected="tmp/wear-acceptance-expected.$$"
