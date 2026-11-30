@@ -63,14 +63,15 @@ if [ "$case_name" = balances ]; then
 import { readFileSync } from 'node:fs';
 const model = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const entry = model['snapshot-rows50'] ?? model.rows50;
-if (!entry) process.exit(1);
-const lines = [];
-const visit = (value) => {
-    if (typeof value === 'string' && value) lines.push(value);
-    else if (Array.isArray(value)) value.forEach(visit);
-    else if (value && typeof value === 'object') Object.values(value).forEach(visit);
-};
-visit(entry);
+if (!entry?.fiat) process.exit(1);
+const lines = [
+    entry.fiat.header?.text,
+    ...entry.fiat.lines.flatMap(({ name, primary, secondary }) => [
+        name,
+        primary?.text,
+        secondary?.text,
+    ]),
+].filter(Boolean);
 process.stdout.write(`${[...new Set(lines)].join('\n')}\n`);
 NODE
     : > "$seen"
@@ -82,11 +83,40 @@ NODE
         [ "$SECONDS" -ge "$deadline" ] && die "$missing"
         adb_for "$watch" shell input swipe 225 360 225 100 100
     done
-    adb_for "$watch" shell input tap 225 225
+    deadline=$((SECONDS + ${WEAR_ACCEPTANCE_TIMEOUT_SECONDS:-60}))
+    while :; do
+        dump="$(dump_ui)"
+        if point="$(printf '%s' "$dump" | node packages/mobile/scripts/ui-dump.js tap --text 'Token 01')"; then
+            read -r tap_x tap_y <<< "$point"
+            adb_for "$watch" shell input tap "$tap_x" "$tap_y"
+            break
+        fi
+        [ "$SECONDS" -ge "$deadline" ] && die "Token 01"
+        adb_for "$watch" shell input swipe 225 100 225 360 100
+    done
     require_dump "detail-native W2 price line node" '<node[^>]+(text|content-desc)="7-day price line"'
     adb_for "$watch" shell input keyevent KEYCODE_BACK
-    adb_for "$watch" shell input tap 330 80
-    require_dump "W6 address" '(xch|txch|bc1|0x)[[:alnum:]]{12,}'
+    deadline=$((SECONDS + ${WEAR_ACCEPTANCE_TIMEOUT_SECONDS:-60}))
+    while :; do
+        dump="$(dump_ui)"
+        if point="$(printf '%s' "$dump" | node packages/mobile/scripts/ui-dump.js tap --text 'Receive')"; then
+            read -r tap_x tap_y <<< "$point"
+            adb_for "$watch" shell input tap "$tap_x" "$tap_y"
+            break
+        fi
+        [ "$SECONDS" -ge "$deadline" ] && die "Receive"
+        adb_for "$watch" shell input swipe 225 100 225 360 100
+    done
+    address="$(node --input-type=module - test/fixtures/watch/receive-chains.json <<'NODE'
+import { readFileSync } from 'node:fs';
+const chains = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+if (typeof chains[0]?.address !== 'string') process.exit(1);
+process.stdout.write(chains[0].address);
+NODE
+)"
+    dump="$(dump_ui)"
+    printf '%s' "$dump" | node packages/mobile/scripts/ui-dump.js tap --text "$address" >/dev/null \
+        || die "$address"
 elif [ "$case_name" = alerts ]; then
     notifications="$(adb_for "$watch" shell dumpsys notification)"
     printf '%s' "$notifications" | node packages/mobile/scripts/dumpsys-notify.js find \
