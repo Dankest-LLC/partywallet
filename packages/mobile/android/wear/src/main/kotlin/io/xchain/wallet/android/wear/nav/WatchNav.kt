@@ -115,7 +115,8 @@ internal fun WatchNav(
     onOpenOnPhone: (String) -> Unit = {},
     now: Long = System.currentTimeMillis(),
 ) {
-    val start = WatchScreenGraph.root(snapshot != null, snapshot?.settings?.enabled ?: true)
+    val enabled = prefs.watchEnabled
+    val start = WatchScreenGraph.root(snapshot != null, enabled)
     val unitDefault = snapshot?.unitDefault
     val isTest = snapshot?.network?.isTest ?: false
     var mode by remember(unitDefault, isTest) { mutableStateOf(prefs.unitsMode(unitDefault, isTest)) }
@@ -191,7 +192,7 @@ internal fun WatchNav(
             )
         },
         notSetUp = {
-            NotSetUpScreen(enabled = snapshot?.settings?.enabled ?: true)
+            NotSetUpScreen(enabled = enabled)
         },
     )
 }
