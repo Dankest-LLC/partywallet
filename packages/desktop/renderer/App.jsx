@@ -3683,8 +3683,9 @@ function AppInner() {
             // pending-COINPAY scan.
             const unlockedTree = (
                 <FullLayoutWithNav
+                    chromeHidden={hideChromeForLicense}
                     routeKey={`${unlockedView}:${palette.navigationKey}`}
-                    nav={hideChromeForLicense ? null : (
+                    nav={(
                         <LeftNav
                             currentView={unlockedView}
                             onSelect={handleShellSelect}
@@ -3699,7 +3700,7 @@ function AppInner() {
                             isSignerMode={isSignerMode}
                         />
                     )}
-                    bottomBar={hideChromeForLicense ? null : (
+                    bottomBar={(
                         <BottomTabBar
                             currentView={unlockedView}
                             onSelect={handleShellSelect}
@@ -3707,7 +3708,7 @@ function AppInner() {
                             isSignerMode={isSignerMode}
                         />
                     )}
-                    header={hideChromeForLicense ? null : (
+                    header={(
                         <ShellAppHeader
                             walletId={activeWalletId}
                             accountId={activeAccountId}
@@ -3722,7 +3723,7 @@ function AppInner() {
                             activeWallet={activeWalletId ? { id: activeWalletId, name: activeWalletName } : null}
                         />
                     )}
-                    notices={hideChromeForLicense ? null : (
+                    notices={(
                         activeWalletId ? (
                             <>
                                 {/* An erase scheduled from a lock screen (another window) shows first. */}

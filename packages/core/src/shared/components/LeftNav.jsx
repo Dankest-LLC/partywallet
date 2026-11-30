@@ -484,10 +484,18 @@ function SideMenuEdge({
  * @param {import('react').ReactNode} [props.header]
  * @param {import('react').ReactNode} [props.notices]
  * @param {string} [props.routeKey]
+ * @param {boolean} [props.chromeHidden] U106: while the licence agreement
+ *   shows, the app bar, menu, notices and tab bar are all withheld.
  * @param {import('react').ReactNode} props.children
  */
-export function FullLayoutWithNav({ nav, bottomBar, header, notices, children }) {
+export function FullLayoutWithNav({
+    nav: navSlot, bottomBar: bottomBarSlot, header: headerSlot, notices: noticesSlot, chromeHidden = false, children,
+}) {
     const { routeKey } = arguments[0];
+    const nav = chromeHidden ? null : navSlot;
+    const bottomBar = chromeHidden ? null : bottomBarSlot;
+    const header = chromeHidden ? null : headerSlot;
+    const notices = chromeHidden ? null : noticesSlot;
     const [layoutRef, tier] = useLayoutTier();
     const previousRouteKeyRef = useRef(routeKey);
     const sidebar = showsSidebar(tier) ? nav : null;

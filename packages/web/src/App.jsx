@@ -3636,8 +3636,9 @@ function AppInner({ pwaInstall }) {
                 // that used to disagree with the CSS and leave 640-899px with
                 // no navigation at all.
                 <FullLayoutWithNav
+                    chromeHidden={hideChromeForLicense}
                     routeKey={`${unlockedView}:${palette.navigationKey}`}
-                    nav={hideChromeForLicense ? null : (
+                    nav={(
                         <LeftNav
                             currentView={unlockedView}
                             onSelect={handleMenuSelect}
@@ -3650,7 +3651,7 @@ function AppInner({ pwaInstall }) {
                             isSignerMode={isSignerMode}
                         />
                     )}
-                    bottomBar={hideChromeForLicense ? null : (
+                    bottomBar={(
                         <BottomTabBar
                             currentView={unlockedView}
                             onSelect={handleMenuSelect}
@@ -3658,7 +3659,7 @@ function AppInner({ pwaInstall }) {
                             isSignerMode={isSignerMode}
                         />
                     )}
-                    header={hideChromeForLicense ? null : (
+                    header={(
                         activeWalletId ? (
                             <>
                                 {/* Persistent global header: brand + menu /
@@ -3683,7 +3684,7 @@ function AppInner({ pwaInstall }) {
                             </>
                         ) : null
                     )}
-                    notices={hideChromeForLicense ? null : (
+                    notices={(
                         activeWalletId ? (
                             <>
                                 {/* A second tab's lock screen can schedule the erase; it shows first. */}
