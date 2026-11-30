@@ -17,8 +17,8 @@ function vault() {
         accounts: { findBy: async () => [{ id: 'acct-1', walletId }] },
         addresses: {
             list: async () => [
-                { id: 'a-hd', accountId: 'acct-1', address: 'hd' },
-                { id: 'a-wif', accountId: null, address: 'wif' },
+                { id: 'a-hd', accountId: 'acct-1', chain: 'bitcoin', network: 'regtest', address: 'hd' },
+                { id: 'a-wif', accountId: null, chain: 'bitcoin', network: 'regtest', address: 'wif' },
             ],
         },
         pendingTxs: { findBy: async (field, value) => records.filter((r) => r[field] === value) },
@@ -42,5 +42,37 @@ describe('broadcast queue imported-address inventory', () => {
         await engine.restoreQueueFromVault(vault(), chainRegistry, walletId);
         expect(engine.getQueue(walletId).map((entry) => entry.pendingTxId)).toEqual(['p-hd', 'p-wif']);
         expect(importedAddressIdsFor).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not restore matching address text from another network', async () => {
+        const otherNetworkVault = vault();
+        otherNetworkVault.addresses.list = async () => [{
+            id: 'a-hd', accountId: 'acct-1', chain: 'bitcoin', network: 'testnet', address: 'hd',
+        }];
+        const engine = createBroadcastQueueEngine({
+            store: createBroadcastQueueStore({ storage: null, prunedLedger: null }),
+            importedAddressIdsFor: async () => new Set(),
+            discardQueuedBroadcast: async () => {},
+        });
+
+        await engine.restoreQueueFromVault(otherNetworkVault, chainRegistry, walletId);
+
+        expect(engine.getQueue(walletId)).toEqual([]);
+    });
+
+    it('does not restore matching address text from another chain', async () => {
+        const otherChainVault = vault();
+        otherChainVault.addresses.list = async () => [{
+            id: 'a-hd', accountId: 'acct-1', chain: 'litecoin', network: 'regtest', address: 'hd',
+        }];
+        const engine = createBroadcastQueueEngine({
+            store: createBroadcastQueueStore({ storage: null, prunedLedger: null }),
+            importedAddressIdsFor: async () => new Set(),
+            discardQueuedBroadcast: async () => {},
+        });
+
+        await engine.restoreQueueFromVault(otherChainVault, chainRegistry, walletId);
+
+        expect(engine.getQueue(walletId)).toEqual([]);
     });
 });

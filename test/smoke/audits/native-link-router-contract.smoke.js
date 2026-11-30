@@ -19,6 +19,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (...parts) => readFileSync(join(root, ...parts), 'utf8');
 
 const parser = read('packages/core/src/uri/xchainUri.js');
+const bip21 = read('packages/core/src/uri/bip21.js');
 const intake = read('packages/web/src/deeplinks/nativeDeepLinks.js');
 const manifest = read('packages/mobile/android/app/src/main/AndroidManifest.xml');
 const androidInbox = read(
@@ -30,23 +31,53 @@ const iosInbox = read('packages/mobile/ios/App/App/links/XChainLinksPlugin.swift
 const webApp = read('packages/web/src/App.jsx');
 
 const origin = /WEB_LINK_ORIGIN\s*=\s*'([^']+)'/.exec(parser)?.[1];
+const walletOrigin = /WALLET_LINK_ORIGIN\s*=\s*'([^']+)'/.exec(parser)?.[1];
 const prefix = /WEB_LINK_PREFIX\s*=\s*'([^']+)'/.exec(parser)?.[1];
-assert.ok(origin && prefix, 'the URI router must state its web origin and path prefix');
+const walletPrefix = /WALLET_LINK_PREFIX\s*=\s*'([^']+)'/.exec(parser)?.[1];
+assert.ok(
+    origin && walletOrigin && prefix && walletPrefix,
+    'the URI router must state both web origins and their path prefixes',
+);
 const webHost = new URL(origin).host;
+const walletHost = new URL(walletOrigin).host;
 
 const verifiedFilters = [...manifest.matchAll(/<intent-filter android:autoVerify="true">([\s\S]*?)<\/intent-filter>/g)];
-assert.equal(verifiedFilters.length, 1, 'Android must have one auto-verified App Link filter');
-const appLink = /<data android:scheme="https" android:host="([^"]+)" android:pathPrefix="([^"]+)" \/>/
-    .exec(verifiedFilters[0][1]);
-assert.ok(appLink, 'the verified Android filter must constrain scheme, host, and path');
+assert.equal(verifiedFilters.length, 2, 'Android must have two auto-verified App Link filters');
+const appLinks = verifiedFilters.map((filter) => {
+    const match = /<data android:scheme="https" android:host="([^"]+)" android:pathPrefix="([^"]+)" \/>/
+        .exec(filter[1]);
+    assert.ok(match, 'each verified Android filter must constrain scheme, host, and path');
+    return { host: match[1], prefix: match[2] };
+});
 assert.deepEqual(
-    { host: appLink[1], prefix: appLink[2] },
-    { host: webHost, prefix },
-    'the verified Android claim must equal the web-link pattern accepted by the router',
+    appLinks,
+    [
+        { host: webHost, prefix },
+        { host: walletHost, prefix: walletPrefix },
+    ],
+    'the verified Android claims must equal the web-link patterns accepted by the router',
+);
+
+const uriMaxLength = /URI_MAX_LENGTH\s*=\s*([\d_]+)/.exec(bip21)?.[1];
+const androidMaxLength = /private static final int MAX_LINK_LENGTH\s*=\s*([\d_]+);/
+    .exec(androidInbox)?.[1];
+assert.ok(uriMaxLength && androidMaxLength, 'the core and Android intake must declare link-length caps');
+assert.equal(
+    Number(androidMaxLength.replaceAll('_', '')),
+    Number(uriMaxLength.replaceAll('_', '')),
+    'the Android link-length cap must equal the core URI cap',
+);
+assert.ok(
+    androidInbox.includes('LinkIntakeRule.HOST_WALLET'),
+    'the Android intake must name the shared wallet host rule',
 );
 
 const entitlementHosts = [...entitlements.matchAll(/<string>applinks:([^<]+)<\/string>/g)].map((m) => m[1]);
-assert.deepEqual(entitlementHosts, [webHost], 'iOS must associate only the router-owned web host');
+assert.deepEqual(
+    entitlementHosts,
+    [webHost, walletHost],
+    'iOS must associate both router-owned web hosts in router order',
+);
 
 const schemeArray = /<key>CFBundleURLSchemes<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(infoPlist)?.[1];
 assert.ok(schemeArray, 'iOS must declare its inbound custom schemes');
@@ -56,9 +87,18 @@ const jsSchemes = /APP_SCHEMES\s*=\s*\[([^\]]+)\]/.exec(intake)?.[1]
 assert.ok(jsSchemes, 'the native JavaScript intake must state its accepted schemes');
 assert.deepEqual(iosSchemes, jsSchemes, 'iOS URL schemes must equal the mobile router intake schemes');
 
-const androidSchemes = [...manifest.matchAll(/<data android:scheme="([^"]+)" \/>/g)]
+const intentFilterBodies = [...manifest.matchAll(/<intent-filter(?:\s[^>]*)?>([\s\S]*?)<\/intent-filter>/g)]
+    .map((match) => match[1]);
+const androidSchemes = intentFilterBodies.flatMap((body) => [...body.matchAll(/<data android:scheme="([^"]+)" \/>/g)])
     .map((m) => `${m[1]}:`).sort();
 assert.deepEqual(androidSchemes, jsSchemes, 'Android custom schemes must equal the mobile router intake schemes');
+const androidQueries = /<queries>([\s\S]*?)<\/queries>/.exec(manifest)?.[1];
+assert.match(
+    androidQueries ?? '',
+    /<intent>\s*<action android:name="android\.intent\.action\.VIEW" \/>\s*<category android:name="android\.intent\.category\.BROWSABLE" \/>\s*<data android:scheme="https" \/>\s*<\/intent>/,
+    'Android must query the https VIEW BROWSABLE handler outside every intent filter',
+);
+assert.ok(intentFilterBodies.every((body) => !body.includes('<queries>')), 'Android queries must be outside every intent filter');
 
 for (const [source, pathConstant, pathCheck, label] of [
     [androidInbox, /PATH_PREFIX_WEB\s*=\s*"([^"]+)"/, 'encodedPath.startsWith(PATH_PREFIX_WEB)', 'Android'],

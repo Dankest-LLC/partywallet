@@ -18,7 +18,11 @@ export {
 // the query AddressList actually reads, so it needs the imported-WIF rule
 // as much as any flow does. Exporting it here is what keeps that host from
 // growing a sixth private copy of the rule.
-export { importedAddressIdsFor, importedAddressIdsForStrict } from './_importedAddressIds.js';
+export {
+    importedAddressIdsFor,
+    importedAddressIdsForStrict,
+    importedAddressIdsOfWallet,
+} from './_importedAddressIds.js';
 export { createWallet } from './createWallet.js';
 export { createAccount, LegacySingleAccountError } from './createAccount.js';
 export { activateChain } from './activateChain.js';
@@ -61,9 +65,18 @@ export {
     buildSendParams,
     assertMultiSendSupported,
     assertNoGatedLegs,
+    unsafeNumericAmount,
     summarizeSendLegs,
     totalsByTick,
 } from './sendLegs.js';
+export {
+    NativeAmountPrecisionError,
+    assertNativeAmountPrecision,
+    nativePaymentOutput,
+    isBareNativePayment,
+    withNativePaymentOutput,
+    hasNativePaymentOutput,
+} from './nativePayment.js';
 export { composeActionForConfirm } from './composeActionForConfirm.js';
 export { createReservationLedger } from './reservationLedger.js';
 export { buildActionPsbt } from './buildActionPsbt.js';
@@ -172,12 +185,15 @@ export {
     TAPSCRIPT_CAPABLE_SOURCES,
     signerSupportsChunkReveal,
     CHUNK_REVEAL_CAPABLE_SIGNER_KINDS,
+    signerSupportsEnvelopeReveal,
+    ENVELOPE_REVEAL_CAPABLE_SIGNER_KINDS,
 } from './signerCapability.js';
 export { storedSizeSummary, storedSizeLine } from './storedSizeSummary.js';
 export { getProjectForTick } from './projectQueries.js';
 export { getMessagingInbox, getMessagingInboxSweep } from './messagingInbox.js';
 export {
     unlockGatedFile,
+    unlockGatedFileWithStatus,
     unlockGatedPack,
     unlockGatedFileForAddress,
     listGatedFiles,
@@ -198,6 +214,7 @@ export {
     splitGroupsByThreshold,
     GatedSendKeysMissingError,
     GatedRecipientPubkeyMissingError,
+    GatedSendTickUnresolvedError,
 } from './gatedSendGuard.js';
 export {
     GATE_MIN_AMOUNT_ACTIVATION_HEIGHTS,
@@ -255,6 +272,7 @@ export {
     RbfInvalidEntryError,
 } from './rbfReplace.js';
 export { planRbfReplacement, RbfPlanError } from './rbfPlan.js';
+export { configureReleaseFeedSource } from './releaseFeedSource.js';
 export {
     getFiatRate,
     refreshFiatRates,
@@ -471,6 +489,7 @@ export {
     registerSigner,
     listSignersForWallet,
     unregisterSigner,
+    SignerInUseError,
     findSigner,
 } from './registerSigner.js';
 export {
@@ -598,7 +617,7 @@ export {
     LABEL_SYNC_AUTO_DEBOUNCE_MS,
     LABEL_SYNC_AUTO_MAX_WAIT_MS,
 } from './labelSync.js';
-export { signMessageFlow, signPsbtFlow } from './signFlows.js';
+export { signMessageFlow, signSignInChallengeFlow, signPsbtFlow } from './signFlows.js';
 export { createDemoWallet } from './createDemoWallet.js';
 export {
     adsSettingsOf,
@@ -607,16 +626,27 @@ export {
     resolveAdsPayout,
     stepAdsQueue,
     commitAdsStep,
+    commitAdsStepWithBooking,
+    releaseAdsBookingScopes,
+    reverseAdsBooking,
+    reverseAdsBookingInVault,
     isAdsCountedSend,
     adsReservationOf,
     reserveAdsPayout,
     releaseAdsReservation,
     settleAdsReservation,
+    settleAdsReservationWithBooking,
     reconcileAdsReservation,
     returnAdsReservationToReview,
     ADS_RECIPIENT_ROLE,
 } from './ads.js';
 export { checkReachability } from './reachability.js';
+export {
+    bookQueuedCommitLeg,
+    bookQueuedDelivery,
+    canBookQueuedDeliveryBeforeTerminal,
+} from './adsDelivery.js';
+export { retiredRevealReleasesDonation } from './nativeFeeLane.js';
 export {
     emptyLockoutState,
     delayForAttempts,
@@ -754,7 +784,8 @@ export {
 // the "which addresses do I have to ask" question are pure, so both live here
 // and are unit-testable without a chain.
 export {
-    INPUTS_ALREADY_SPENT_NAME, NAME_SALE_IN_FLIGHT_NAME, checkInputLiveness, inputAddresses, livenessMessage, nameSaleInFlightMessage,
+    BROADCAST_QUEUE_UNAVAILABLE_NAME, INPUTS_ALREADY_SPENT_NAME, NAME_SALE_IN_FLIGHT_NAME,
+    broadcastQueueUnavailableMessage, checkInputLiveness, inputAddresses, livenessMessage, nameSaleInFlightMessage,
 } from './inputLiveness.js';
 // Which transaction carries the native-coin protocol fee.
 export {
@@ -806,6 +837,7 @@ export {
     markDemoWallet,
     getDemoWalletId,
     getDemoWalletPassword,
+    DEMO_WALLET_PASSWORD,
     getDemoWalletExpiry,
     clearDemoWalletId,
     holdDemoLock,
@@ -877,6 +909,7 @@ export {
 export {
     listCustomChains,
     addCustomChain,
+    replaceCustomChain,
     removeCustomChain,
 } from './customChains.js';
 export {

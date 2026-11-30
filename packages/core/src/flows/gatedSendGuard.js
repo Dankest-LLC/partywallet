@@ -9,12 +9,13 @@
 // contact legal@dankest.llc.
 
 // gatedSendGuard (PC-26): once a token has an active gated FILE, the
-// indexer rejects any SEND of it that is not paired IN THE SAME
+// indexer rejects any matching SEND of it that is not paired IN THE SAME
 // TRANSACTION with a MESSAGE v2 to the destination carrying the pack
 // key(s). The pairing is structural: sibling actions only exist inside
 // a BATCH (the indexer's SIBLING_ACTIONS is populated by the BATCH
-// handler alone), so a bare gated SEND is ALWAYS rejected, even for a
-// single recipient. See Token_Gated_Content.md and the §12 B1-a
+// handler alone). Resolve caret ids here because, before the caret pack-key
+// gate, a caret-form TICK does not match a named pack and can settle without
+// its key. See Token_Gated_Content.md and the §12 B1-a
 // verification notes in the wallet coverage spec.
 //
 // This module is the one compose-time chokepoint every SEND-building
@@ -48,8 +49,6 @@ import {
 } from './messageAction.js';
 import { gatedKeyId } from '../schemas/gatedKey.js';
 import { isDemoGatedActionIndex } from './demoGatedContent.js';
-import { indexerWatermark } from './balances.js';
-import { resolveGateMinAmountActive } from './protocolActivations.js';
 
 const PROTOCOL_COIN_TICKER = {
     bitcoin: 'BTC',
@@ -104,20 +103,54 @@ export class GatedRecipientPubkeyMissingError extends Error {
     }
 }
 
+export class GatedSendTickUnresolvedError extends Error {
+    /** @param {string} tick */
+    constructor(tick) {
+        super(`${tick} could not be resolved to a token name, so the wallet cannot verify its gated-content handoff.`);
+        this.name = 'GatedSendTickUnresolvedError';
+        this.code = 'GATED_SEND_TICK_UNRESOLVED';
+        this.userFacing = true;
+        this.tick = tick;
+    }
+}
+
 // Cache positive groups per (chainId, tick) to spare repeat explorer calls.
 // Skip empty results so a newly published gated FILE guards the next send.
 // Expire positives after one minute to bound stale explorer answers.
 const GROUPS_TTL_MS = 60_000;
 /** @type {Map<string, { at: number, groups: any[] }>} */
 const GROUPS_CACHE = new Map();
+/** @type {Map<string, string>} */
+const CARET_TICK_CACHE = new Map();
 
 export function clearGatedGroupsCache() {
     GROUPS_CACHE.clear();
+    CARET_TICK_CACHE.clear();
+}
+
+/** Resolve a numeric token reference to the ticker used by gated pack rows. */
+export async function resolveGateTicker({ sdk, chainId, tick }) {
+    const normalized = String(tick ?? '').trim().toUpperCase();
+    if (!/^\^\d+$/.test(normalized)) return normalized;
+    const cacheKey = `${chainId}|${normalized}`;
+    const cached = CARET_TICK_CACHE.get(cacheKey);
+    if (cached) return cached;
+    if (typeof sdk?.getToken !== 'function') return null;
+    try {
+        const raw = await sdk.getToken(normalized);
+        const row = Array.isArray(raw) ? raw[0] : raw;
+        const named = String(row?.info?.tick ?? row?.tick ?? '').trim().toUpperCase();
+        if (!named || named.startsWith('^')) return null;
+        CARET_TICK_CACHE.set(cacheKey, named);
+        return named;
+    } catch {
+        return null;
+    }
 }
 
 // ---------------------------------------------------------------------------
-// PC-29 unlock-threshold lane (GATE_MIN_AMOUNT; inert until the
-// flag day pins activation heights). Post-activation SEND rule: a pack's
+// PC-29 unlock-threshold lane (GATE_MIN_AMOUNT). The send side follows
+// thresholds returned by the indexer. A pack's
 // key-handoff MESSAGE is required only when the destination's POST-SEND
 // balance of the gate tick meets the pack's threshold; below it, a plain
 // SEND is valid and deliberately carries no key (the publisher chose the
@@ -154,6 +187,28 @@ function decimalToScaled(s) {
 }
 
 /**
+ * A `/balances/` row's held amount at THRESHOLD_SCALE. The explorer serves
+ * `amount` at human scale (3000 means 3000 whole tokens whatever the decimals);
+ * only a row that carries `quantity` holds raw atomic units at its `divisibility`.
+ * An absent row is a zero balance; a row that cannot be read throws, so the caller
+ * refuses the send instead of guessing the recipient's balance.
+ *
+ * @param {any} row
+ * @returns {bigint}
+ */
+function heldScaled(row) {
+    if (!row) return 0n;
+    if (row.quantity != null) {
+        const div = Number(row.divisibility ?? row.decimals ?? 0);
+        if (!Number.isInteger(div) || div < 0 || div > THRESHOLD_SCALE) throw new Error('bad divisibility');
+        return BigInt(String(row.quantity)) * 10n ** BigInt(THRESHOLD_SCALE - div);
+    }
+    const held = decimalToScaled(String(row.amount ?? '0'));
+    if (held === null) throw new Error('bad amount');
+    return held;
+}
+
+/**
  * Effective unlock threshold for a gated group: the minimum across its
  * files, where a file WITHOUT a threshold makes the whole pack
  * unconditional (that file's handoff rule always applies, and the pack
@@ -180,66 +235,62 @@ export function gatedGroupThreshold(group) {
 /**
  * Split a tick's gated groups into the packs whose key handoff the send
  * MUST carry and the packs the destination's post-send balance does not
- * qualify for. Pre-activation (every chain until the train pins
- * heights) this returns all groups as required with zero network calls.
- * Failure policy while active: an unreadable destination balance treats
- * every pack as required - that direction always composes a VALID send
- * (an extra handoff never invalidates one), whereas guessing "below
- * threshold" could compose a plain SEND the indexer rejects.
+ * qualify for. Groups without a recorded threshold return as required
+ * with zero network calls. If the send amount or the destination balance
+ * cannot be read exactly, this throws (the explorer's own error for a failed
+ * read) rather than guess: "all required" would hand every key to a recipient
+ * who may sit below the threshold, and "below" could compose a plain SEND the
+ * indexer rejects.
  *
  * @param {{
- *   sdkRegistry: import('../sdk/SDKRegistry.js').SDKRegistry,
- *   chainId: string,
  *   sdk: object,
  *   to: string,
  *   tick: string,
  *   amount: string | number,
  *   groups: any[],
- *   heights?: Record<string, number | null>,   test-only activation override
  * }} params
  * @returns {Promise<{ requiredGroups: any[], belowThresholdKeyHashes: string[] }>}
  */
-export async function splitGroupsByThreshold({ sdkRegistry, chainId, sdk, to, tick, amount, groups, heights }) {
+export async function splitGroupsByThreshold({ sdk, to, tick, amount, groups }) {
     const allRequired = { requiredGroups: groups, belowThresholdKeyHashes: [] };
     const thresholds = groups.map((g) => gatedGroupThreshold(g));
     if (!thresholds.some((t) => t !== null)) return allRequired;
 
-    const active = await resolveGateMinAmountActive({
-        chainId,
-        heights,
-        getBlockHeight: async () => {
-            const { watermark } = await indexerWatermark({ sdkRegistry, chainId });
-            return watermark;
-        },
-    });
-    if (!active) return allRequired;
-
     const amountScaled = decimalToScaled(String(amount));
-    if (amountScaled === null) return allRequired;
+    if (amountScaled === null) throw new Error('splitGroupsByThreshold: send amount is not a plain decimal');
 
-    let postSendScaled = null;
+    // A failed read propagates as the explorer's own error, so the submit
+    // path shows the existing "nothing was signed or sent" explorer copy.
+    const resp = await sdk.getBalances(to);
+    const rows = Array.isArray(resp) ? resp : (resp && Array.isArray(resp.data) ? resp.data : []);
+    const tickUpper = String(tick).toUpperCase();
+    const row = rows.find((r) => String(r?.tick || '').toUpperCase() === tickUpper);
+    // No row = zero balance (a first-time recipient), which is a real
+    // answer, not a failure.
+    let postSendScaled;
     try {
-        const resp = await sdk.getBalances(to);
-        const rows = Array.isArray(resp) ? resp : (resp && Array.isArray(resp.data) ? resp.data : []);
-        const tickUpper = String(tick).toUpperCase();
-        const row = rows.find((r) => String(r?.tick || '').toUpperCase() === tickUpper);
-        // No row = zero balance (a first-time recipient), which is a real
-        // answer, not a failure.
-        const div = Number(row?.divisibility ?? row?.decimals ?? 0);
-        const qty = BigInt(String(row?.quantity ?? row?.amount ?? '0'));
-        if (!Number.isInteger(div) || div < 0 || div > THRESHOLD_SCALE) throw new Error('bad divisibility');
-        postSendScaled = qty * 10n ** BigInt(THRESHOLD_SCALE - div) + amountScaled;
+        postSendScaled = heldScaled(row) + amountScaled;
     } catch (_e) {
-        return allRequired;
+        // BigInt's SyntaxError included: one plain Error, which the submit
+        // path maps to its generic line.
+        throw new Error('splitGroupsByThreshold: recipient balance row is unreadable');
     }
 
     const requiredGroups = [];
-    const belowThresholdKeyHashes = [];
+    const requiredKeyHashes = new Set();
+    const belowThresholdCandidates = new Set();
     groups.forEach((g, i) => {
+        const keyHash = String(g.keyHash).toLowerCase();
         const t = thresholds[i] === null ? null : decimalToScaled(thresholds[i]);
-        if (t === null || postSendScaled >= t) requiredGroups.push(g);
-        else belowThresholdKeyHashes.push(String(g.keyHash).toLowerCase());
+        if (t === null || postSendScaled >= t) {
+            requiredGroups.push(g);
+            requiredKeyHashes.add(keyHash);
+        } else {
+            belowThresholdCandidates.add(keyHash);
+        }
     });
+    const belowThresholdKeyHashes = [...belowThresholdCandidates]
+        .filter((keyHash) => !requiredKeyHashes.has(keyHash));
     return { requiredGroups, belowThresholdKeyHashes };
 }
 
@@ -290,6 +341,8 @@ export async function resolveGatedSendKeys({ sdk, vault, walletId, chainId, tick
     const missingKeyHashes = [];
     for (const group of groups) {
         const keyHash = String(group.keyHash).toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(keysByHash, keyHash)
+            || missingKeyHashes.includes(keyHash)) continue;
         let key = null;
         if (vault?.gatedKeys && walletId) {
             const row = await vault.gatedKeys.get(gatedKeyId({
@@ -351,17 +404,17 @@ export async function prepareGatedSend({
 }) {
     const descriptor = chainRegistry?.get?.(chainId);
     const coin = descriptor ? PROTOCOL_COIN_TICKER[descriptor.coin] : null;
-    const tickUpper = String(tick).trim().toUpperCase();
+    const requestedTick = String(tick).trim().toUpperCase();
     // Native-coin sends move coin, not a tick; nothing can gate them.
-    if (coin && tickUpper === coin) return null;
-    // TICK_ID (^id) sends bypass detection by design: gate_ticker rows
-    // carry the ticker name, so a ^id alias cannot match. The indexer
-    // still rejects an unpaired gated send, so the failure mode is a
-    // rejected action, never stranded funds. Send.jsx composes by name.
-    if (tickUpper.startsWith('^')) return null;
+    if (coin && requestedTick === coin) return null;
 
     const sdk = sdkRegistry.get(chainId);
     if (!sdk?.gatedFile || !sdk?.messaging) return null;
+    // Resolve caret ids here and fail closed when their pack rows cannot be
+    // checked because the unarmed mainnet gate does not reject an unpaired
+    // caret-form SEND.
+    const tickUpper = await resolveGateTicker({ sdk, chainId, tick: requestedTick });
+    if (!tickUpper) throw new GatedSendTickUnresolvedError(requestedTick);
 
     const allGroups = await getGatedGroupsForSend({ sdk, chainId, tick: tickUpper });
     if (allGroups.length === 0) return null;
@@ -369,8 +422,9 @@ export async function prepareGatedSend({
     // PC-29 threshold lane: packs the destination's post-send balance
     // does not qualify for are dropped from the handoff set (their key
     // deliberately stays with the sender). If NO pack qualifies, the
-    // whole send goes out as a plain SEND - post-activation that is the
-    // protocol's below-threshold lane. Inert until the flag day.
+    // whole send goes out as a plain SEND through the protocol's
+    // below-threshold lane. A balance or amount it cannot read refuses
+    // the send here, before any key is resolved.
     const { requiredGroups: groups, belowThresholdKeyHashes } = await splitGroupsByThreshold({
         sdkRegistry, chainId, sdk, to, tick: tickUpper, amount, groups: allGroups,
         heights: _activationHeights,
@@ -426,10 +480,11 @@ export async function prepareGatedSend({
         },
     }).actionString;
 
+    const requiredKeyCount = new Set(groups.map((g) => String(g.keyHash).toLowerCase())).size;
     const warnings = missingKeyHashes.length > 0
         ? [{
             code: 'GATED_SEND_PARTIAL_KEYS',
-            message: `Attaching ${attachedKeyHashes.length} of ${groups.length} unlock keys for ${tickUpper}; `
+            message: `Attaching ${attachedKeyHashes.length} of ${requiredKeyCount} unlock keys for ${tickUpper}; `
                 + `the recipient will not be able to open the pack(s) ${missingKeyHashes.join(', ')}.`,
         }]
         : [];
@@ -454,7 +509,7 @@ export async function prepareGatedSend({
  * Pre-submit readiness report for the Send UI: is the tick gated, and
  * which pack keys does the wallet hold? Secret-free (key hashes and
  * booleans only) so it can cross the messaging boundary. `state`:
- *   'ungated'  no active gated groups (or native/^id tick)
+ *   'ungated'  no active gated groups, a native tick, or an unresolved caret tick
  *   'ready'    every pack key held
  *   'partial'  some keys held; send composes but the caller must warn
  *   'blocked'  no keys held; the flow guard would hard-block
@@ -484,10 +539,12 @@ export async function gatedSendReadiness({
     const ungated = { state: /** @type {const} */ ('ungated'), groups: [] };
     const descriptor = chainRegistry?.get?.(chainId);
     const coin = descriptor ? PROTOCOL_COIN_TICKER[descriptor.coin] : null;
-    const tickUpper = String(tick || '').trim().toUpperCase();
-    if (!tickUpper || tickUpper.startsWith('^') || (coin && tickUpper === coin)) return ungated;
+    const requestedTick = String(tick || '').trim().toUpperCase();
+    if (!requestedTick || (coin && requestedTick === coin)) return ungated;
     const sdk = sdkRegistry.get(chainId);
     if (!sdk?.gatedFile) return ungated;
+    const tickUpper = await resolveGateTicker({ sdk, chainId, tick: requestedTick });
+    if (!tickUpper) return ungated;
 
     const allGroups = await getGatedGroupsForSend({ sdk, chainId, tick: tickUpper });
     if (allGroups.length === 0) return ungated;
@@ -498,23 +555,35 @@ export async function gatedSendReadiness({
     let groups = allGroups;
     let belowThresholdCount = 0;
     if (to && amount != null && String(amount).trim() !== '') {
-        const split = await splitGroupsByThreshold({
-            sdkRegistry, chainId, sdk, to, tick: tickUpper, amount, groups: allGroups,
-            heights: _activationHeights,
-        });
-        groups = split.requiredGroups;
-        belowThresholdCount = split.belowThresholdKeyHashes.length;
+        // A split that cannot read the balance or a half-typed amount keeps
+        // every pack for display only; compose refuses that send on its own.
+        // Throwing here would surface the Send form's key-recovery failure line.
+        try {
+            const split = await splitGroupsByThreshold({
+                sdkRegistry, chainId, sdk, to, tick: tickUpper, amount, groups: allGroups,
+                heights: _activationHeights,
+            });
+            groups = split.requiredGroups;
+            belowThresholdCount = split.belowThresholdKeyHashes.length;
+        } catch (_e) {
+            groups = allGroups;
+            belowThresholdCount = 0;
+        }
         if (groups.length === 0) return { ...ungated, belowThresholdCount };
     }
 
     const { keysByHash } = await resolveGatedSendKeys({
         sdk, vault, walletId, chainId, tick: tickUpper, sourceAddress, groups,
     });
-    const rows = groups.map((g) => ({
-        keyHash: String(g.keyHash).toLowerCase(),
-        fileCount: Array.isArray(g.files) ? g.files.length : 0,
-        haveKey: Boolean(keysByHash[String(g.keyHash).toLowerCase()]),
-    }));
+    const rowsByKeyHash = new Map();
+    for (const group of groups) {
+        const keyHash = String(group.keyHash).toLowerCase();
+        const row = rowsByKeyHash.get(keyHash) || { keyHash, fileCount: 0, haveKey: false };
+        row.fileCount += Array.isArray(group.files) ? group.files.length : 0;
+        row.haveKey = Boolean(keysByHash[keyHash]);
+        rowsByKeyHash.set(keyHash, row);
+    }
+    const rows = [...rowsByKeyHash.values()];
     const held = rows.filter((r) => r.haveKey).length;
     const state = held === rows.length ? 'ready' : (held === 0 ? 'blocked' : 'partial');
     return { state, groups: rows, ...(belowThresholdCount > 0 ? { belowThresholdCount } : {}) };

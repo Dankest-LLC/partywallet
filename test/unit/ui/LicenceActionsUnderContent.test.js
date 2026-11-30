@@ -57,18 +57,16 @@ afterEach(() => {
 });
 
 describe('Licence gate actions sit under the terms', () => {
-    it('lets the terms box and its gate fill the spare height on phone and popup widths, and stop at content height from 834px', () => {
+    it('keeps the terms box, gate, and form stack at content height at every width', () => {
         for (const selector of ['.licenseScroll', '.licenseGate']) {
-            // Only the rules that set flex: the short-landscape rule after the
-            // 834px block sets just a min-height and leaves the growth alone.
             const bodies = ruleBodies(onboardingCss, selector).filter((body) => flexGrow(body) !== null);
-            expect(flexGrow(bodies[0]), `${selector} base flex-grow`).toBe(1);
+            expect(flexGrow(bodies[0]), `${selector} base flex-grow`).toBe(0);
             expect(flexGrow(bodies[bodies.length - 1]), `${selector} 834px flex-grow`).toBe(0);
         }
         const stack = ruleBodies(onboardingCss, 'form.licenseForm > [data-form-stack]');
-        expect(flexGrow(stack[0])).toBe(1);
+        expect(flexGrow(stack[0])).toBe(0);
         expect(stack[0]).toMatch(/min-height\s*:\s*0\s*;/);
-        expect(flexGrow(stack[stack.length - 1])).toBe(0);
+        expect(stack[0]).toMatch(/overflow\s*:\s*hidden\s*;/);
     });
 
     it('keeps every gap between the header, terms, acknowledgement row and button at 8px', () => {
@@ -81,8 +79,10 @@ describe('Licence gate actions sit under the terms', () => {
         expect(body).toMatch(/gap\s*:\s*var\(--xc-form-gap\)\s*;/);
         const [controls] = ruleBodies(onboardingCss, '.licenseControls');
         expect(controls).toMatch(/gap\s*:\s*var\(--xc-space-2\)\s*;/);
+        const [acknowledgement] = ruleBodies(onboardingCss, 'label.licenseAck');
+        expect(acknowledgement).toMatch(/margin\s*:\s*0\s*;/);
         // No margin or padding on the licence parts may exceed the 8px token.
-        for (const selector of ['.licenseGate', '.licenseControls', '.licenseAck', '.licenseActions']) {
+        for (const selector of ['.licenseGate', '.licenseControls', 'label.licenseAck', '.licenseActions']) {
             for (const body of ruleBodies(onboardingCss, selector)) {
                 expect(body, selector).not.toMatch(/(?:margin|padding)(?:-[a-z]+)?\s*:[^;]*(?:space-[3-9]|form-gap|page-top)/);
             }
@@ -106,7 +106,7 @@ describe('Licence gate actions sit under the terms', () => {
 
     it('lets the terms box shrink with its own scroll and keep a readable floor on a short screen', () => {
         const [base] = ruleBodies(onboardingCss, '.licenseScroll');
-        expect(base).toMatch(/(?:^|[;\s])flex\s*:\s*1 1 auto\s*;/);
+        expect(base).toMatch(/(?:^|[;\s])flex\s*:\s*0 1 auto\s*;/);
         expect(base).toMatch(/min-height\s*:\s*160px\s*;/);
         expect(base).toMatch(/overflow-y\s*:\s*auto\s*;/);
         const [gate] = ruleBodies(onboardingCss, '.licenseGate');
@@ -133,7 +133,7 @@ describe('Licence gate actions sit under the terms', () => {
         expect(checkbox.compareDocumentPosition(accept) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('keeps the checkbox and button on one row at every width, including the 834px tablet window', () => {
+    it('wraps Accept to a full-width line below 834px and shares one row from 834px', () => {
         const bodies = ruleBodies(onboardingCss, '.licenseControls');
         expect(bodies.length).toBeGreaterThan(0);
         // No rule at any breakpoint may stack the row.
@@ -146,12 +146,13 @@ describe('Licence gate actions sit under the terms', () => {
         expect(base).toMatch(/align-items\s*:\s*center\s*;/);
         expect(base).toMatch(/justify-content\s*:\s*space-between\s*;/);
         expect(base).toMatch(/gap\s*:\s*var\(--xc-space-2\)\s*;/);
-        // The button keeps its natural width at the tablet breakpoint.
-        for (const body of ruleBodies(onboardingCss, '.licenseActions > button')) {
-            expect(body).not.toMatch(/width\s*:\s*100%/);
-        }
-        for (const body of ruleBodies(onboardingCss, '.licenseActions')) {
-            expect(body).not.toMatch(/width\s*:\s*100%/);
-        }
+        // Below 834px Accept takes its own line at full width, the page's main
+        // action (G50); from 834px it keeps its natural width at the row end (U68).
+        const [baseButton, wideButton] = ruleBodies(onboardingCss, '.licenseActions > button');
+        expect(baseButton).toMatch(/width\s*:\s*100%\s*;/);
+        expect(wideButton).toMatch(/width\s*:\s*auto\s*;/);
+        const [baseActions, wideActions] = ruleBodies(onboardingCss, '.licenseActions');
+        expect(baseActions).toMatch(/flex\s*:\s*1 1 100%\s*;/);
+        expect(wideActions).toMatch(/flex\s*:\s*0 0 auto\s*;/);
     });
 });

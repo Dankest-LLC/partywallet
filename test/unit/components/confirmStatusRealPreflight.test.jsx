@@ -68,7 +68,7 @@ const notFound = () => Object.assign(new Error('Request failed with status code 
 const refused = (what) => async () => { throw new Error(`network read refused in test: ${what}`); };
 
 // The real SDK the wallet builds for this chain, its explorer approving and answering every read.
-function realSdkFor(chainId, { failTokenRead = false } = {}) {
+function realSdkFor(chainId, { failTokenRead = false, dryRunDown = false } = {}) {
     const XChainSDK = requireSdkDeep('xchainSdkIndex').XChainSDK;
     const registry = new SDKRegistry({ chainRegistry: defaultRegistry(), sdkFactory: adaptXChainSDK(XChainSDK) });
     const sdk = registry.get(chainId);
@@ -78,14 +78,25 @@ function realSdkFor(chainId, { failTokenRead = false } = {}) {
             if (key !== 'constructor' && typeof sdk.hub[key] === 'function') sdk.hub[key] = refused(`hub.${key}`);
         }
     }
-    sdk.explorer.getPreflight = async () => ({ supported: true, valid: true, status: 'valid' });
-    sdk.explorer.getStatus = async () => ({ last_block: { [sdk.explorer.coin]: 300000 } });
+    sdk.explorer.getPreflight = dryRunDown
+        // What the wallet sees when the request never answers: an aborted fetch or a timeout.
+        ? async () => { throw new Error('Explorer request failed: Network Error'); }
+        : async () => ({ supported: true, valid: true, status: 'valid' });
+    // The explorer layer backs the whole host off after that transport failure
+    // (explorerRateLimit.js, 1.5 to 2.5 s), so a read the pre-flight makes beside
+    // the dry run can miss its own budget too: an ISSUE's activation read does.
+    sdk.explorer.getStatus = dryRunDown
+        ? async () => { throw Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }); }
+        : async () => ({ last_block: { [sdk.explorer.coin]: 300000 } });
     sdk.explorer.getToken = async (tick) => {
         if (failTokenRead) throw new Error('timeout of 8000ms exceeded');
         if (TOKENS[tick]) return TOKENS[tick];
         throw notFound();
     };
-    sdk.explorer.getBalances = async () => ({ data: [{ tick: 'XCP', quantity: '1000' }, { tick: 'EDITION', quantity: '1' }] });
+    sdk.explorer.getBalances = async () => ({ data: [
+        { tick: 'XCP', quantity: '1000', divisibility: 0 },
+        { tick: 'EDITION', quantity: '1', divisibility: 0 },
+    ] });
     sdk.getAddress = async () => ({ balances: { confirmed: '5' } });
     return sdk;
 }
@@ -213,6 +224,46 @@ describe.skipIf(!installed)('Confirm status on the real pre-flight path', () => 
         expect(out.unverified).toContain('SUPPLY_EXCEEDED');
         expect(out.state).toBe('partial');
     }, 30_000);
+
+    // PRICE v1 is the oracle publish the wallet composes (flows/oraclePriceAction.js).
+    // The SDK declares PRICE_STATE on every PRICE whatever the address; v1 itself
+    // needs no stake (xchain-indexer src/actions/price/index.js), so no state the
+    // wallet could read would refuse it, and the review is the blue settle note.
+    it.each(CHAINS)('a first oracle price publish on %s is checked when it settles, with no SDK text', async (chainId) => {
+        const out = await confirmNotice(chainId, action('PRICE|1|BTC|XCHAIN|USD|1.50|0.01|'));
+        expect(out.unverified).toEqual(['PRICE_STATE']);
+        expect(out.state).toBe('settleChecks');
+        expect(out.text).toContain('Checked When It Settles');
+        expect(out.text).toContain('Whether this address may publish prices');
+        expect(out.text).not.toContain('Only partly checked');
+        for (const reason of out.reasons) expect(out.text).not.toContain(reason);
+        expect(out.text).not.toMatch(/server-side|capability|_[A-Z]{3,}/);
+    }, 30_000);
+
+    it.each(CHAINS)('an oracle price republish at double the last price on %s is checked when it settles', async (chainId) => {
+        const out = await confirmNotice(chainId, action('PRICE|1|BTC|XCHAIN|USD|3.00|0.01|'));
+        expect(out.unverified).toEqual(['PRICE_STATE']);
+        expect(out.state).toBe('settleChecks');
+        expect(out.text).not.toMatch(/server-side|capability|_[A-Z]{3,}/);
+    }, 30_000);
+
+    // A dry run that never answered (an aborted request, a timeout) is not a
+    // reason to doubt the action: the notice says it was not checked with the
+    // network, never the "check this" warning a real concern raises. A
+    // fee-bearing action carries the forfeit warning the modal strips, and the
+    // activation read that missed beside the dry run must not hold it at warn.
+    it.each(CHAINS)('a new-token ISSUE on %s whose dry run never answers is not checked, not a warning', async (chainId) => {
+        const out = await confirmNotice(chainId, action('ISSUE|0|NEWTOK|1000||8||1000'), { dryRunDown: true });
+        if (chainId === 'bitcoin-testnet') {
+            expect(out.unverified).toContain('ISSUE_TICK_COIN_PREFIX');
+        } else {
+            expect(out.unverified).not.toContain('ISSUE_TICK_COIN_PREFIX');
+        }
+        expect(out.state).toBe('notChecked');
+        expect(out.text).toContain('Not checked with the network');
+        expect(out.text).not.toContain('Check this before you approve');
+    }, 30_000);
+
 
     it('a mainnet send in exponent form keeps the amount rule red', async () => {
         const out = await confirmNotice('bitcoin-mainnet', action('SEND|0|XCP|1e2|own-dest'));

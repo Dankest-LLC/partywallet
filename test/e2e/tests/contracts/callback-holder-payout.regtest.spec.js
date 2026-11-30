@@ -46,7 +46,7 @@ import { kdfStepTimeout } from '../../timeout-budget.js';
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const UNLOCK_VALUE = 'regtestpassword123';
-const FUNDING = 3;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 3;
 const SUPPLY = 10;
 const HOLDER_UNITS = 4;
 const PAYOUT_AMOUNT = 2;
@@ -217,6 +217,14 @@ async function displayedBalance(page, tick) {
 
 async function expectHomeBalance(page, tick, expected) {
     await gotoSection(page, 'Home');
+    await expect(unlockedShell(page)).toBeVisible({ timeout: kdfStepTimeout() });
+    // Home reuses a saved balance read for five minutes, across a reload
+    // (BALANCE_MAX_AGE_MS), and only this device's own broadcasts mark it
+    // stale. The holder's payout comes from the owner's CALLBACK, so without
+    // the menu's Refresh the holder's Home keeps showing the empty read it
+    // took before the callback (run 44500883200: no balance request at all
+    // after the reload, "No tokens yet" for 90 s).
+    await openPaletteCommand(page, 'Refresh');
     await expect(unlockedShell(page)).toBeVisible({ timeout: kdfStepTimeout() });
     await showHomeBalances(page, 'tokens');
     await expect.poll(() => displayedBalance(page, tick), {

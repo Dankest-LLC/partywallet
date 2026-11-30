@@ -121,7 +121,7 @@ import { imagePreviewDataUrl } from '../shared/utils/publishingFile.js';
  * @property {string | null} callbackBlock                ISSUE v4 `CALLBACK_BLOCK`: earliest block CALLBACK may fire, null when unset (PC-03)
  * @property {string | null} allowList                    ISSUE v5 `ALLOW_LIST`: LIST action index of the address allow-list gating this tick, null when unset (PC-04)
  * @property {string | null} blockList                    ISSUE v5 `BLOCK_LIST`: LIST action index of the address block-list gating this tick, null when unset (PC-04)
- * @property {string | null} bridgeChains                 ISSUE v7 `BRIDGE_CHAINS`: the issuer's opt-in destination list, still in its wire form (a comma list, or the '-' sentinel for "opted out"); null when the field is absent, which means UNKNOWN and not "none"
+ * @property {string | null} bridgeChains                 ISSUE v7 `BRIDGE_CHAINS`: the issuer's opt-in destination list, still in its wire form (a comma list, or the '-' sentinel for "no destinations", which a reported null also becomes); null when the field is absent, which means UNKNOWN and not "none"
  * @property {string | null} minDepth                     ISSUE v7 `MIN_DEPTH`: issuer-raised confirmation depth before a lock is bridged, null when unset (the coin's own resolveConfirmations then stands alone)
  * @property {boolean | null} lockBridge                  ISSUE v7 `LOCK_BRIDGE`: BRIDGE_CHAINS and MIN_DEPTH frozen forever; null when the field is absent (unknown), never guessed false
  * @property {boolean | null} bridged                     set by the first applied XBRIDGE lock and never cleared: a copy of this token exists on another chain; null when the field is absent (unknown)
@@ -670,6 +670,18 @@ function classifyByExtension(url) {
     return null;
 }
 
+// Same grammar as an on-chain TIS document pointer. File entries tolerate
+// surrounding whitespace, but only a conforming reference can override data.
+export const TIS_ACTION_REF_RE = /^action:(?:(BTC|LTC|DOGE):)?([0-9]+)$/i;
+
+export function parseTisActionRef(value) {
+    if (typeof value !== 'string') return null;
+    const ref = value.trim();
+    const match = ref.match(TIS_ACTION_REF_RE);
+    if (!match) return null;
+    return { ref, coin: match[1] || null, index: match[2] };
+}
+
 function tisEntryToMedia(entry) {
     if (!entry) return null;
     const objectEntry = entry && typeof entry === 'object' ? entry : null;
@@ -678,9 +690,7 @@ function tisEntryToMedia(entry) {
     // preferred over `data` when both are present (TIS File Entry
     // Fields). Carried as `dataRef`; tokenInfoFor resolves unlocked entries
     // to the configured explorer's raw FILE URL.
-    const dataRef = (objectEntry
-        && typeof objectEntry.data_ref === 'string' && objectEntry.data_ref)
-        ? objectEntry.data_ref : null;
+    const dataRef = parseTisActionRef(objectEntry?.data_ref)?.ref ?? null;
     const normalizedUrl = dataRef ? null : normalizeMediaUrl(data);
     const source = typeof data === 'string' ? data : null;
     if (!normalizedUrl && !dataRef && !source) return null;
@@ -772,9 +782,9 @@ export function tisToMediaBundle(doc) {
                 return { url, source: f, name: null, title: null, type: null, dataRef: null, hash: null, size: null, locked: false, packId: null };
             }
             // Object form supports: { data: <url>, data_ref: 'action:<index>',
-            // name, type, locked, pack_id }. data_ref takes precedence over data
-            // when both are present (on-chain reference wins over off-chain URL).
-            const dataRef = typeof f.data_ref === 'string' && f.data_ref ? f.data_ref : null;
+            // name, type, locked, pack_id }. A valid data_ref takes precedence
+            // over data (on-chain reference wins over off-chain URL).
+            const dataRef = parseTisActionRef(f.data_ref)?.ref ?? null;
             const normalizedUrl = dataRef ? null : normalizeMediaUrl(f.data);
             const source = typeof f.data === 'string' ? f.data : null;
             if (!dataRef && !normalizedUrl && !source) return null;
@@ -915,6 +925,29 @@ function extractMediaUrlsFromText(text) {
 }
 
 /**
+ * A token row's BRIDGE_CHAINS in its wire form, not pre-split: '-' means "no
+ * destinations" and '' means "unchanged" on the wire, a distinction
+ * bridgeChainsList() owns and an array would erase (String([]) === '' reads
+ * as unknown).
+ *
+ * A key that is PRESENT with a null value is not absence: the indexer stores
+ * NULL both for a token that never opted in and for the '-' opt-out, and
+ * refuses a v3 lock on either, so that reported "no destinations" becomes
+ * '-'. Only a source that omits the key (an explorer without the bridge
+ * columns) leaves the field unknown, which is null.
+ *
+ * @param {any} row explorer row, grouped or flat
+ * @returns {string | null}
+ */
+function readBridgeChains(row) {
+    const raw = row?.info?.bridge_chains ?? row?.bridge_chains ?? null;
+    if (raw != null && String(raw).trim() !== '') return String(raw).trim();
+    const reportedNone = raw === null
+        && (row?.info?.bridge_chains === null || row?.bridge_chains === null);
+    return reportedNone ? '-' : null;
+}
+
+/**
  * Normalize the explorer's `getToken` response into the stable
  * `TokenInfo` shape the wallet renderer consumes. Optionally merges a
  * fetched TIS document onto the result via `tisBundle`.
@@ -923,11 +956,11 @@ function extractMediaUrlsFromText(text) {
  * @param {string} tick
  * @param {any} raw                                     explorer row
  * @param {ReturnType<typeof tisToMediaBundle> | null} [tisBundle]
- * @param {{ allowRemoteMedia?: boolean, tisReadError?: boolean }} [options]
+ * @param {{ allowRemoteMedia?: boolean, tisReadError?: boolean, fallbackImages?: Array<Object> }} [options]
  * @returns {TokenInfo}
  */
 export function normalizeTokenInfo(chainId, tick, raw, tisBundle = null, options = {}) {
-    const { allowRemoteMedia = true, tisReadError = false } = options;
+    const { allowRemoteMedia = true, tisReadError = false, fallbackImages = [] } = options;
     const row = Array.isArray(raw) ? raw[0] : raw;
     const onChainDescription = row?.info?.description ?? null;
     const creator = row?.info?.owner ?? null;
@@ -991,12 +1024,7 @@ export function normalizeTokenInfo(chainId, tick, raw, tisBundle = null, options
     // default: bridgeDestinationError makes no claim on a null bridgeChains but
     // refuses the move on an empty one, and a lockBridge guessed false would
     // offer an edit consensus has already frozen. Nothing here is defaulted.
-    const bridgeChainsRaw = row?.info?.bridge_chains ?? row?.bridge_chains ?? null;
-    // Kept in its wire form, not pre-split: '-' means "opted out" and '' means
-    // "never set", a distinction bridgeChainsList() owns and an array would
-    // erase (String([]) === '' reads as unknown).
-    const bridgeChains = (bridgeChainsRaw != null && String(bridgeChainsRaw).trim() !== '')
-        ? String(bridgeChainsRaw).trim() : null;
+    const bridgeChains = readBridgeChains(row);
     const minDepthRaw = row?.info?.min_depth ?? row?.min_depth ?? null;
     const minDepth = (minDepthRaw != null && String(minDepthRaw).trim() !== '')
         ? String(minDepthRaw).trim() : null;
@@ -1060,11 +1088,11 @@ export function normalizeTokenInfo(chainId, tick, raw, tisBundle = null, options
     // media arrays. We keep the on-chain description string as a fallback
     // for the description text, but prefer the TIS body when available
     // since it's usually the human-readable version. The hero `imageUrl`
-    // falls back to the regex extractor for tokens that didn't bother
-    // with a TIS document.
+    // takes TIS images first, then vetted LINKed artwork, then the regex
+    // extractor for tokens that did not publish either kind of picture.
     const description = tisBundle?.description || (tisReadError ? null : onChainDescription);
     const name = tisBundle?.name || null;
-    const images = allowRemoteMedia ? (tisBundle?.images || []) : [];
+    const images = allowRemoteMedia ? [...(tisBundle?.images || []), ...fallbackImages] : [];
     const audio = allowRemoteMedia ? (tisBundle?.audio || []) : [];
     const video = allowRemoteMedia ? (tisBundle?.video || []) : [];
     const website = tisBundle?.website || null;
@@ -1334,15 +1362,6 @@ export async function fetchTisBundle({ description, fetch: fetchImpl, signal, sd
     }
 }
 
-// On-chain TIS document pointer: DESCRIPTION = "action:<index>" (same
-// chain) or "action:<COIN>:<index>" (sibling chain, base ticker, network
-// tier implied by the token's network) naming a FILE action whose raw
-// bytes are the TIS JSON
-// (xchain-documentation/protocol/token-information-standard.md#on-chain-format-action-index).
-// Same syntax as a file entry's `data_ref`, one level up.
-// Match groups: [1] = optional base coin, [2] = action index.
-export const TIS_ACTION_REF_RE = /^action:(?:(BTC|LTC|DOGE):)?([0-9]+)$/i;
-
 /**
  * Fetch + parse an on-chain TIS document via the explorer's raw FILE
  * endpoint. A FILE holding a bare image instead of JSON yields a bundle
@@ -1399,6 +1418,30 @@ function rawImageBundle(bytes, actionIndex, coin) {
         name: null,
     });
     return bundle;
+}
+
+// LINKed file metadata narrows the raw reads to declared pictures, while the
+// bytes still decide whether a candidate is safe to render as artwork.
+async function fetchLinkedArtworkBundle(sdk, raw) {
+    if (typeof sdk?.getGatedFileRaw !== 'function') return null;
+    const row = Array.isArray(raw) ? raw[0] : raw;
+    const files = Array.isArray(row?.linked_files) ? row.linked_files : [];
+    for (const file of files) {
+        const declaredType = String(file?.type || '').toLowerCase();
+        if (file?.gated || file?.action_index == null || !declaredType.startsWith('image/')) continue;
+        try {
+            const result = await readRawFile(sdk, String(file.action_index));
+            if (result.state !== 'ready') continue;
+            const bytes = result.bytes instanceof Uint8Array
+                ? result.bytes
+                : new Uint8Array(/** @type {any} */ (result.bytes));
+            const bundle = rawImageBundle(bytes, file.action_index, null);
+            if (bundle) return bundle;
+        } catch {
+            // Try the next LINKed picture when one raw endpoint cannot answer.
+        }
+    }
+    return null;
 }
 
 // Shared TIS text → media-bundle path for the off-chain (URL fetch) and
@@ -1512,10 +1555,16 @@ export async function tokenInfoFor({
         const fixture = DEMO_TIS_BY_TICK[String(tick || '').toUpperCase()];
         if (fixture?.tis) tisBundle = tisToMediaBundle(fixture.tis);
     }
+    // A TIS picture remains authoritative. Only when it has no artwork do
+    // owner-approved FILE+LINK bytes supply the token image.
+    const linkedArtworkBundle = metadataFetchEnabled && !demo && !tisBundle?.images?.length
+        ? await fetchLinkedArtworkBundle(sdk, raw)
+        : null;
     if (!demo) resolveMediaDataRefs(tisBundle, sdk);
     const info = normalizeTokenInfo(chainId, tick, raw, tisBundle, {
         allowRemoteMedia: metadataFetchEnabled && !demo,
         tisReadError: tisAttempted && !tisBundle,
+        fallbackImages: linkedArtworkBundle?.images || [],
     });
     // Marks a record built without the explorer's answer, so callers neither
     // cache it nor present its empty fields as the token's real state.
@@ -1534,9 +1583,9 @@ export function resolveMediaDataRefs(bundle, sdk) {
         if (!Array.isArray(arr)) continue;
         for (const entry of arr) {
             if (!entry || entry.locked || entry.url || !(entry.dataRef)) continue;
-            const m = String(entry.dataRef).match(TIS_ACTION_REF_RE);
-            if (!m) continue;
-            try { entry.url = sdk.fileRawUrl(m[2], m[1] || null); } catch { /* leave unresolved */ }
+            const parsed = parseTisActionRef(entry.dataRef);
+            if (!parsed) continue;
+            try { entry.url = sdk.fileRawUrl(parsed.index, parsed.coin); } catch { /* leave unresolved */ }
         }
     }
     return bundle;

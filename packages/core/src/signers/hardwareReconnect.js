@@ -21,12 +21,12 @@
 // rejects it with HW_SIGN_BACK, and Try again (a click, which WebHID and the
 // Trezor Connect popup need) runs ensureLive and the op again.
 
+import { isDeviceSignerKind } from '../schemas/constants.js';
 import * as hardwareSession from './hardwareSession.js';
 import { isLedgerIdentity, ledgerIdentityFingerprint } from './ledgerIdentity.js';
 import { isWebHidSupported } from '../shared/utils/webhidSupport.js';
 import { isNativeShell } from '../shared/nativeShell.js';
 
-const HARDWARE_VENDORS = new Set(['trezor', 'ledger']);
 
 /** @type {Record<string, Function | null | undefined>} vendor -> shell pair factory */
 let shellFactories = {};
@@ -317,11 +317,15 @@ export function makeHardwareSessionSigner(record, opts = {}) {
         isLive() {
             return Boolean(peek());
         },
-        // A status poll never opens the device (that could prompt); until the
-        // first sign opens it, the sign page owns the connection state.
+        // A status poll never opens the device (that could prompt). A sign
+        // page's poll gets 'available' for an unopened device, since the sign
+        // opens it and the sign page owns the connection state. requireOpen
+        // asks whether the device is currently open (the device card's
+        // badge): an unopened device is 'disconnected', and an open one is
+        // asked through its own transport.
         async getStatus(params) {
             const signer = peek();
-            if (!signer) return 'available';
+            if (!signer) return params?.requireOpen === true ? 'disconnected' : 'available';
             return signer.getStatus(params);
         },
         // Reads may take a network the record has no identity for yet (the
@@ -356,8 +360,8 @@ export function makeHardwareSessionSigner(record, opts = {}) {
  * @param {any} signer
  */
 export function recordFromLiveSigner(signerId, signer) {
-    const vendor = HARDWARE_VENDORS.has(signer?.vendor) ? signer.vendor
-        : HARDWARE_VENDORS.has(signer?.kind) ? signer.kind : null;
+    const vendor = isDeviceSignerKind(signer?.vendor) ? signer.vendor
+        : isDeviceSignerKind(signer?.kind) ? signer.kind : null;
     return {
         id: signerId,
         vendor,
@@ -372,7 +376,7 @@ export function recordFromLiveSigner(signerId, signer) {
  * @param {{ vendor?: string, kind?: string } | null | undefined} recordOrSigner
  */
 export function isHardwareVendorRecord(recordOrSigner) {
-    return HARDWARE_VENDORS.has(recordOrSigner?.vendor) || HARDWARE_VENDORS.has(recordOrSigner?.kind);
+    return isDeviceSignerKind(recordOrSigner?.vendor) || isDeviceSignerKind(recordOrSigner?.kind);
 }
 
 /**

@@ -13,13 +13,25 @@
 // eslint dependency, just static analysis of the rule's own logic.
 
 import { strict as assert } from 'node:assert';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import {
+    closeSync, existsSync, openSync, readFileSync, readdirSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
-const read = (p) => readFileSync(join(root, p), 'utf8');
+// Read through a descriptor so the English-copy preload cannot rewrite source.
+// This smoke audits literals as written and must not depend on its launcher.
+function readRaw(file) {
+    const descriptor = openSync(file, 'r');
+    try {
+        return readFileSync(descriptor, 'utf8');
+    } finally {
+        closeSync(descriptor);
+    }
+}
+const read = (p) => readRaw(join(root, p));
 
 // ─── Files exist ───────────────────────────────────────────────────
 
@@ -35,7 +47,7 @@ const rule = await import(
 );
 const plugin = (await import(join(root, 'tools/eslint/plugin.js'))).default;
 
-const { isTrivialString, findViolations, USER_FACING_ATTRS } = rule;
+const { isTrivialString, findViolations, USER_FACING_ATTRS, OBJECT_COPY_ATTRS } = rule;
 
 // Trivial-string heuristic.
 assert.ok(isTrivialString(''),       'empty is trivial');
@@ -65,7 +77,7 @@ const DOCUMENTED_USER_FACING_ATTRS = [
     'aria-label', 'aria-description', 'aria-roledescription', 'aria-valuetext',
     'alt', 'title', 'placeholder', 'label', 'hint', 'help', 'caption', 'tooltip', 'data-label',
     'heading', 'emptyText', 'actionLabel', 'backLabel',
-    'text', 'body', 'ariaLabel', 'iconLabel', 'aria',
+    'text', 'body', 'ariaLabel', 'iconLabel', 'aria', 'dismissLabel',
     'headline', 'statusLabel', 'allLabel', 'summaryNoun',
     'menuHeader', 'emptyTitle', 'emptyBody', 'confirmLabel', 'cancelLabel',
     'copyLabel', 'balanceText', 'submitLabel',
@@ -74,6 +86,16 @@ const DOCUMENTED_USER_FACING_ATTRS = [
     'lead', 'legend', 'closeLabel', 'searchLabel', 'subtitle', 'chainLabel',
     'accessibleLabel', 'visibleLabel', 'labelPrefix', 'unavailableMessage', 'intro',
     'secondaryActionLabel', 'secondaryLabel', 'doneLabel',
+    'addressLabel', 'pickerLabel', 'pickerLockedReason', 'iconLockedReason',
+    'addressHelp', 'networkHelp', 'expiresHelp', 'flipLabel',
+    'resizeLabel', 'resizeHint', 'listLabel', 'detailLabel',
+    'searchPlaceholder', 'disabledReason', 'fallbackMessage',
+    'payBalance', 'amountLabel', 'give', 'get',
+    'clearLabel', 'inputLabel', 'chooseLabel', 'pickLabel', 'viewLabel',
+    'winnerLabel', 'chartRegionLabel', 'tabsLabel', 'infoLabel',
+    'infoAria', 'pill', 'tag', 'notice', 'noneOption', 'walletName', 'targetName', 'fileLabel',
+    'getNote', 'valueText', 'statusText', 'subLeft', 'subRight', 'badgeTitle',
+    'signed', 'aside', 'counter',
 ];
 for (const attr of DOCUMENTED_USER_FACING_ATTRS) {
     assert.ok(USER_FACING_ATTRS.has(attr), `${attr} is in USER_FACING_ATTRS`);
@@ -275,6 +297,22 @@ assert.match(v[0].message, /copyLabel/);
 v = findViolations(jsxAttr('balanceText', jsxExpr(template('', ' BTC available'))));
 assert.strictEqual(v.length, 1, 'flags template copy in a balanceText prop');
 assert.match(v[0].message, /balanceText/);
+v = findViolations(jsxAttr('getNote', jsxExpr(template('at ', ' each'))));
+assert.strictEqual(v.length, 1, 'flags template copy in a getNote prop');
+v = findViolations(jsxAttr('valueText', literal('Free, 0 percent')));
+assert.strictEqual(v.length, 1, 'flags literal copy in a valueText prop');
+// 18e. Three props a component renders verbatim: ChangeLine's `signed`,
+// OutcomeDetailLayout's `aside` and the field counter. A counter whose only
+// static text is a separator stays silent.
+v = findViolations(jsxAttr('signed', literal('− unknown')));
+assert.strictEqual(v.length, 1, 'flags a signed literal');
+assert.match(v[0].message, /signed/);
+v = findViolations(jsxAttr('aside', jsxExpr(template('', ' positions'))));
+assert.strictEqual(v.length, 1, 'flags template copy in an aside prop');
+v = findViolations(jsxAttr('counter', jsxExpr(template('', ' / ', ' bytes'))));
+assert.strictEqual(v.length, 1, 'flags a counter template ending in bytes');
+v = findViolations(jsxAttr('counter', jsxExpr(template('', ' / ', ''))));
+assert.strictEqual(v.length, 0, 'leaves a pure-interpolation counter silent');
 
 // 18c. Toggle copy in a ternary attribute value. Both attribute paths
 // enumerated three value shapes (Literal, container Literal, container
@@ -550,10 +588,29 @@ assert.strictEqual(v.length, 1, 'flags a labelPrefix = "Status" prop default');
 v = findViolations(jsxAttr('accessibleLabel', jsxExpr({ type: 'CallExpression', callee: identifier('t'), arguments: [literal('k')] })));
 assert.strictEqual(v.length, 0, 'a translated accessibleLabel stays silent');
 
+v = findViolations(jsxAttr('infoAria', literal('How the usage fee works')));
+assert.strictEqual(v.length, 1, 'flags an infoAria literal');
+v = findViolations(jsxAttr('walletName', jsxExpr(logical(identifier('walletName'), literal('Wallet')))));
+assert.strictEqual(v.length, 1, 'flags a walletName literal fallback');
+v = findViolations(jsxAttr('tag', jsxExpr(conditional(literal('Detected'), identifier('undefined')))));
+assert.strictEqual(v.length, 1, 'flags copy in a tag ternary');
+v = findViolations(jsxAttr('walletName', jsxExpr(identifier('walletName'))));
+assert.strictEqual(v.length, 0, 'a runtime walletName stays silent');
+v = findViolations(jsxAttr('notice', jsxExpr(jsxElement())));
+assert.strictEqual(v.length, 0, 'an element notice stays silent');
+
 // 19e. The style guide's note and kicker stay out of the set only while no
 // shipped file passes them as an attribute; this walk keeps that true.
 const STYLE_GUIDE_DIR = join('packages', 'web', 'src', 'style-guide');
 const NOTE_OR_KICKER_ATTR = /(^|\s)(note|kicker)=["'{]/m;
+// 19j. A copy prop the set does not name ships its English unseen, one hop
+// before the attribute that renders it. Any JSX attribute named *Label,
+// *Help, *Hint, *Reason, *Placeholder, *Message, *Aria, *Notice, *Text or
+// *Title that holds a string literal
+// must therefore be in the set, unless it is a DOM attribute for a keyboard
+// or a technical id.
+const COPY_SUFFIX_LITERAL_ATTR = /(?:^|\s)([A-Za-z]+(?:Label|Help|Hint|Reason|Placeholder|Message|Aria|Notice|Text|Title))=(?:"[^"]*[A-Za-z]{2}[^"]*"|'[^']*[A-Za-z]{2}[^']*')/gm;
+const NON_COPY_SUFFIX_ATTRS = new Set(['enterKeyHint']);
 function sourceFiles(dir) {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
         const full = join(dir, entry.name);
@@ -564,13 +621,29 @@ function sourceFiles(dir) {
 const packageSrcDirs = readdirSync(join(root, 'packages'))
     .map((pkg) => join(root, 'packages', pkg, 'src'))
     .filter((dir) => existsSync(dir));
-const stray = packageSrcDirs.flatMap(sourceFiles)
-    .filter((file) => NOTE_OR_KICKER_ATTR.test(readFileSync(file, 'utf8')));
+const packageSourceFiles = packageSrcDirs.flatMap(sourceFiles);
+const stray = [];
+const unenrolled = new Set();
+for (const file of packageSourceFiles) {
+    const source = readRaw(file);
+    if (NOTE_OR_KICKER_ATTR.test(source)) stray.push(file);
+    for (const match of source.matchAll(COPY_SUFFIX_LITERAL_ATTR)) {
+        if (!USER_FACING_ATTRS.has(match[1]) && !NON_COPY_SUFFIX_ATTRS.has(match[1])) unenrolled.add(match[1]);
+    }
+}
 assert.ok(packageSrcDirs.length > 0, 'the note/kicker walk reaches package sources');
 assert.deepStrictEqual(stray, [], 'no note= or kicker= attribute outside the style guide');
-assert.ok(sourceFiles(join(root, 'packages', 'web', 'src')).length > 0, 'the walk still reads the web package');
+assert.ok(packageSourceFiles.some((file) => file.startsWith(join(root, 'packages', 'web', 'src'))),
+    'the walk still reads the web package');
 assert.ok(NOTE_OR_KICKER_ATTR.test('<Row value={x} note={y} />'), 'the note/kicker pattern matches an attribute');
 assert.ok(!NOTE_OR_KICKER_ATTR.test('<div role="note" />'), 'the note/kicker pattern ignores role="note"');
+
+assert.deepStrictEqual([...unenrolled].sort(), [],
+    'every *Label / *Help / *Hint / *Reason / *Placeholder / *Message attribute with a literal is in USER_FACING_ATTRS');
+const probeAttr = (source) => [...source.matchAll(COPY_SUFFIX_LITERAL_ATTR)].map((m) => m[1]);
+assert.deepStrictEqual(probeAttr('<Row fooHelp="Some help text" />'), ['fooHelp'], 'the sweep pattern matches a copy-suffixed literal attribute');
+assert.deepStrictEqual(probeAttr('<Row fooAria="Some words" />'), ['fooAria'], 'the sweep pattern matches an Aria-suffixed literal attribute');
+assert.deepStrictEqual(probeAttr('<Row fooHelp={t("k")} inputMode="numeric" />'), [], 'the sweep pattern ignores a translated value and other attributes');
 
 // 22. Copy hoisted into a module-scope constant table reaches a sink
 // through an identifier, which the four inline gates read as invisible.
@@ -582,6 +655,11 @@ const tCall = (value) => ({
     type: 'CallExpression',
     callee: identifier('t'),
     arguments: [literal('test.key'), objectExpr(prop('value', value))],
+});
+const tCallKey = (key, value) => ({
+    type: 'CallExpression',
+    callee: identifier('t'),
+    arguments: [literal('test.key'), objectExpr(prop(key, value))],
 });
 // `computed` models HINTS[mode]: the property is a runtime value, not a key.
 const member = (object, name, computed = false) => ({
@@ -632,6 +710,8 @@ assert.strictEqual(v.length, 1, 'flags a literal label in an inline recovery obj
 assert.match(v[0].message, /recovery/);
 assert.match(v[0].message, /Restore/);
 assert.strictEqual(v[0].node.type, 'ObjectExpression', 'reports the object node itself');
+v = findViolations(jsxAttr('noneOption', jsxExpr(objectExpr(prop('label', literal('None, coin-paid'))))));
+assert.strictEqual(v.length, 1, 'flags a literal label in an inline noneOption object');
 v = findViolations(recoveryAttr(conditional(objectExpr(prop('label', literal('Try again')), onAction), identifier('undefined'))));
 assert.strictEqual(v.length, 1, 'flags an object held in a ternary branch, once');
 assert.match(v[0].message, /Try again/);
@@ -664,12 +744,100 @@ assert.strictEqual(v.length, 0, 'an object on a technical attribute stays silent
 v = findViolations(recoveryAttr(objectExpr(prop('label', literal('Restore')), onAction)), { allow: ['Restore'] });
 assert.strictEqual(v.length, 0, 'allowlist suppresses inline object copy');
 
+// 22c. Notice's preferred `action` and ActionsDetailsToggle's `extra` tab carry
+// copy only inside an inline object, while the same names also hold shell
+// mode strings, protocol object keys and a numeric width. They are judged by
+// the inline-object judge alone, and never join the main set.
+assert.deepStrictEqual([...OBJECT_COPY_ATTRS].sort(), ['action', 'extra'], 'OBJECT_COPY_ATTRS holds exactly action and extra');
+for (const name of OBJECT_COPY_ATTRS) {
+    assert.ok(!USER_FACING_ATTRS.has(name), `${name} stays out of USER_FACING_ATTRS, so it is never reported twice`);
+}
+const actionAttr = (value) => jsxAttr('action', jsxExpr(value));
+v = findViolations(actionAttr(objectExpr(prop('label', literal('Try Again')), onAction)));
+assert.strictEqual(v.length, 1, 'flags a literal label in an inline action object');
+assert.match(v[0].message, /action/);
+assert.match(v[0].message, /Try Again/);
+assert.strictEqual(v[0].node.type, 'ObjectExpression', 'reports the action object node itself');
+v = findViolations(actionAttr(conditional(identifier('undefined'), objectExpr(prop('label', literal('Retry')), onAction))));
+assert.strictEqual(v.length, 1, 'flags an action object held in a ternary branch, once');
+v = findViolations(actionAttr(objectExpr(prop('ariaLabel', literal('Retry the import')), prop('label', identifier('lbl')))));
+assert.strictEqual(v.length, 1, 'judges every copy key inside an action object');
+v = findViolations(jsxAttr('extra', jsxExpr(objectExpr(prop('id', literal('markets')), prop('label', literal('Markets')), prop('panel', identifier('marketsPanel'))))));
+assert.strictEqual(v.length, 1, 'flags the tab label in an inline extra object, and only once');
+assert.match(v[0].message, /extra/);
+assert.match(v[0].message, /Markets/);
+// The must-stay-silent shapes for the two object-only names.
+v = findViolations(jsxAttr('action', literal('edit')));
+assert.strictEqual(v.length, 0, 'a shell mode string action="edit" stays silent');
+v = findViolations(actionAttr(literal('stake')));
+assert.strictEqual(v.length, 0, 'a container mode string stays silent');
+v = findViolations(actionAttr(conditional(literal('stake'), literal('unstake'))));
+assert.strictEqual(v.length, 0, 'a ternary of mode strings stays silent');
+v = findViolations(actionAttr(logical(identifier('initialMode'), literal('stake'))));
+assert.strictEqual(v.length, 0, 'a mode fallback stays silent');
+v = findViolations(actionAttr(template('claim-', '')));
+assert.strictEqual(v.length, 0, 'a mode template stays silent');
+v = findViolations(actionAttr(objectExpr(prop('label', identifier('retryLabel')), onAction)));
+assert.strictEqual(v.length, 0, 'a runtime action label stays silent');
+v = findViolations(actionAttr(jsxElement()));
+assert.strictEqual(v.length, 0, 'an element action stays silent');
+v = findViolations(jsxAttr('extra', jsxExpr(identifier('appliedExtra'))));
+assert.strictEqual(v.length, 0, 'a runtime extra stays silent');
+v = findViolations(jsxAttr('extra', jsxExpr(objectExpr(prop('id', literal('x')), prop('label', tCall(identifier('k')))))));
+assert.strictEqual(v.length, 0, 'a translated extra label stays silent');
+v = findViolations(recoveryAttr(objectExpr(prop('action', literal('ISSUE')), prop('label', identifier('lbl')))));
+assert.strictEqual(v.length, 0, 'an action key inside an enrolled object is not a copy key');
+v = findViolations(fn([objectPattern(defaulted('action', literal('stake')), defaulted('extra', literal('wide')))]));
+assert.strictEqual(v.length, 0, 'action and extra prop defaults stay silent');
+v = findViolations(program(constTable('ACTIONS', objectExpr(prop('retry', literal('Try again')))), sinkRef('action', member(identifier('ACTIONS'), 'retry'))));
+assert.strictEqual(v.length, 0, 'an object-only name does not open constant tables');
+v = findViolations(actionAttr(objectExpr(prop('label', literal('Try Again')), onAction)), { allow: ['Try Again'] });
+assert.strictEqual(v.length, 0, 'allowlist suppresses action object copy');
+
 // Treat translation variables as user-facing even when the enclosing t()
 // call reaches JSX through an attribute CallExpression.
 v = findViolations(tCall(logical(identifier('label'), literal('Change unavailable'), '??')));
 assert.strictEqual(v.length, 1, 'flags nullish fallback copy passed into t() variables');
 v = findViolations(tCall(logical(identifier('label'), tCall(identifier('fallback')), '??')));
 assert.strictEqual(v.length, 0, 'allows a translated nullish fallback passed into t() variables');
+v = findViolations(tCall(logical(identifier('unit'), literal('coin'), '||')));
+assert.strictEqual(v.length, 1, 'flags `||` fallback copy passed into t() variables');
+v = findViolations(tCall(conditional(literal('buy bid'), literal('sell ask'))));
+assert.strictEqual(v.length, 1, 'flags ternary copy passed into t() variables');
+v = findViolations(tCall(conditional(literal('buy bid'), tCall(identifier('other')))));
+assert.strictEqual(v.length, 1, 'flags a ternary with one literal branch passed into t() variables');
+v = findViolations(tCall(logical(identifier('range'), literal(''), '||')));
+assert.strictEqual(v.length, 0, 'a trivial `||` fallback in a t() variable stays silent');
+v = findViolations(tCall(conditional(tCall(identifier('on')), tCall(identifier('off')))));
+assert.strictEqual(v.length, 0, 'a ternary of translated values in a t() variable stays silent');
+v = findViolations(tCallKey('sideState', conditional(literal('bid'), literal('ask'))));
+assert.strictEqual(v.length, 0, 'an ICU select argument named ...State stays silent');
+v = findViolations(tCall(conditional(literal('Trezor'), literal('Ledger'))));
+assert.strictEqual(v.length, 0, 'brand names no language translates stay silent in a t() variable');
+v = findViolations(tCall(logical(identifier('unit'), literal('BTC'), '||')));
+assert.strictEqual(v.length, 0, 'a ticker fallback stays silent in a t() variable');
+v = findViolations(tCall(literal('How Many Dispenses')));
+assert.strictEqual(v.length, 1, 'flags direct literal copy passed into t() variables');
+v = findViolations(tCall(template('About ', '')));
+assert.strictEqual(v.length, 1, 'flags direct template copy passed into t() variables');
+v = findViolations(tCall(callOn(literal('How Many Dispenses'), 'trim')));
+assert.strictEqual(v.length, 1, 'flags trimmed direct copy passed into t() variables');
+v = findViolations(tCall(literal('')));
+assert.strictEqual(v.length, 0, 'an empty direct t() variable stays silent');
+v = findViolations(tCall(template('', '/', '')));
+assert.strictEqual(v.length, 0, 'a pure-interpolation direct t() variable stays silent');
+for (const word of ['RECALL', 'DESTROY', 'WIPE', 'SWEEP', 'LOCK']) {
+    v = findViolations(tCallKey('word', literal(word)));
+    assert.strictEqual(v.length, 0, `typed confirmation word ${word} stays silent`);
+}
+v = findViolations(tCallKey('countState', literal('number')));
+assert.strictEqual(v.length, 0, 'a direct ICU select argument stays silent');
+v = findViolations(tCall(literal('Ledger')));
+assert.strictEqual(v.length, 0, 'a direct brand name stays silent');
+v = findViolations(tCall(identifier('label')));
+assert.strictEqual(v.length, 0, 'a runtime t() variable stays silent');
+v = findViolations(tCall(tCall(identifier('nested'))));
+assert.strictEqual(v.length, 0, 'a nested translation in t() variables stays silent');
 
 // ─── Export surface ───────────────────────────────────────────────
 //
@@ -678,7 +846,7 @@ assert.strictEqual(v.length, 0, 'allows a translated nullish fallback passed int
 // USER_FACING_ATTRS membership, so the second list could only drift.
 // Pin the surface so a dead export has to be justified here first.
 const EXPECTED_EXPORTS = [
-    'USER_FACING_ATTRS', 'create', 'default', 'findViolations',
+    'OBJECT_COPY_ATTRS', 'USER_FACING_ATTRS', 'create', 'default', 'findViolations',
     'isTrivialString', 'meta', 'propDefaultViolations', 'shouldSkipFile',
     'templateCopy',
 ];
@@ -827,6 +995,47 @@ visitors.CallExpression(tCall(logical(identifier('label'), literal('Change unava
 assert.strictEqual(reports.length, 27, 'create() flags nullish fallback copy passed into t() variables');
 visitors.CallExpression(tCall(logical(identifier('label'), tCall(identifier('fallback')), '??')));
 assert.strictEqual(reports.length, 27, 'create() allows a translated nullish fallback in t() variables');
+visitors.CallExpression(tCall(logical(identifier('unit'), literal('coin'), '||')));
+assert.strictEqual(reports.length, 28, 'create() flags `||` fallback copy passed into t() variables');
+visitors.CallExpression(tCall(conditional(literal('buy bid'), literal('sell ask'))));
+assert.strictEqual(reports.length, 29, 'create() flags ternary copy passed into t() variables');
+visitors.CallExpression(tCallKey('sideState', conditional(literal('bid'), literal('ask'))));
+visitors.CallExpression(tCall(conditional(literal('Trezor'), literal('Ledger'))));
+assert.strictEqual(reports.length, 29, 'create() skips select arguments and brand names in t() variables');
+visitors.CallExpression(tCall(literal('How Many Dispenses')));
+visitors.CallExpression(tCall(template('About ', '')));
+visitors.CallExpression(tCall(callOn(literal('How Many Dispenses'), 'trim')));
+assert.strictEqual(reports.length, 32, 'create() flags direct literal, template and trimmed t() variables');
+visitors.CallExpression(tCall(literal('')));
+visitors.CallExpression(tCall(template('', '/', '')));
+for (const word of ['RECALL', 'DESTROY', 'WIPE', 'SWEEP', 'LOCK']) {
+    visitors.CallExpression(tCallKey('word', literal(word)));
+}
+visitors.CallExpression(tCallKey('countState', literal('number')));
+visitors.CallExpression(tCall(literal('Ledger')));
+visitors.CallExpression(tCall(identifier('label')));
+visitors.CallExpression(tCall(tCall(identifier('nested'))));
+assert.strictEqual(reports.length, 32, 'create() keeps direct non-copy t() variable shapes silent');
+
+// Test 22c on the shipping side: the object-only names stay in step too.
+visitors.JSXAttribute(actionAttr(objectExpr(prop('label', literal('Try Again')), onAction)));
+assert.strictEqual(reports.length, 33, 'create() flags a literal label in an inline action object');
+assert.match(reports[32].message, /action object copy/);
+visitors.JSXAttribute(jsxAttr('extra', jsxExpr(objectExpr(prop('id', literal('markets')), prop('label', literal('Markets'))))));
+assert.strictEqual(reports.length, 34, 'create() flags the tab label in an inline extra object');
+visitors.JSXAttribute(jsxAttr('action', literal('stake')));
+visitors.JSXAttribute(actionAttr(conditional(literal('stake'), literal('unstake'))));
+visitors.JSXAttribute(actionAttr(objectExpr(prop('label', identifier('retryLabel')), onAction)));
+visitors.JSXAttribute(jsxAttr('extra', jsxExpr(identifier('appliedExtra'))));
+visitors.ObjectPattern(objectPattern(defaulted('action', literal('stake'))));
+assert.strictEqual(reports.length, 34, 'create() keeps action mode strings, runtime labels and defaults silent');
+// Test 18e on the shipping side.
+visitors.JSXAttribute(jsxAttr('signed', literal('− unknown')));
+visitors.JSXAttribute(jsxAttr('aside', jsxExpr(template('', ' positions'))));
+visitors.JSXAttribute(jsxAttr('counter', jsxExpr(template('', ' / ', ' bytes'))));
+assert.strictEqual(reports.length, 37, 'create() flags the signed, aside and counter copy props');
+visitors.JSXAttribute(jsxAttr('counter', jsxExpr(template('', ' / ', ''))));
+assert.strictEqual(reports.length, 37, 'create() leaves a pure-interpolation counter silent');
 
 // File filtering — smoke-file path is auto-skipped.
 const smokeContext = {

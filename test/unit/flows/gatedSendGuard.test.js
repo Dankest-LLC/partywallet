@@ -30,6 +30,7 @@ import {
     gatedGroupThreshold,
     GatedSendKeysMissingError,
     GatedRecipientPubkeyMissingError,
+    GatedSendTickUnresolvedError,
 } from '../../../packages/core/src/flows/gatedSendGuard.js';
 import { PubkeyMismatchError } from '../../../packages/core/src/flows/messageAction.js';
 import {
@@ -59,6 +60,7 @@ function gatedRow(keyHash, actionIndex) {
 function makeSdk(overrides = {}) {
     const keyByBuf = (k) => (k.equals(KEY_A) ? HASH_A : (k.equals(KEY_B) ? HASH_B : null));
     return {
+        getToken: vi.fn(async (tick) => [{ info: { tick } }]),
         getFiles: vi.fn(async () => [gatedRow(HASH_A, '100')]),
         getPublicKey: vi.fn(async () => RECIPIENT_PUBKEY),
         gatedFile: {
@@ -191,6 +193,25 @@ describe('prepareGatedSend detection', () => {
         expect(groups[0].files).toHaveLength(1);
     });
 
+    it('groups packs by publisher and key hash', async () => {
+        const rows = [
+            { ...gatedRow(HASH_A, '100'), source: 'issuer-a' },
+            { ...gatedRow(HASH_A, '101'), source: 'issuer-a' },
+            { ...gatedRow(HASH_A, '200'), source: 'issuer-b' },
+            gatedRow(HASH_A, '300'),
+            gatedRow(HASH_A, '301'),
+        ];
+        const sdk = makeSdk({ getFiles: vi.fn(async () => rows) });
+
+        const groups = await listGatedFiles({ sdk, tick: 'GATED' });
+
+        expect(groups.map((group) => [group.publisher, group.files.length])).toEqual([
+            ['issuer-a', 2],
+            ['issuer-b', 1],
+            ['', 2],
+        ]);
+    });
+
     it('matches gate tickers case-insensitively and keeps stored spelling', async () => {
         const row = { ...gatedRow(HASH_A, '100'), gate_ticker: 'MiXeD', status: 'valid' };
         const sdk = makeSdk({ getFiles: vi.fn(async () => [row]) });
@@ -212,9 +233,31 @@ describe('prepareGatedSend detection', () => {
         expect(sdk.getFiles).not.toHaveBeenCalled();
     });
 
+    it('resolves a ^id tick for gating while preserving it in the SEND command', async () => {
+        const sdk = makeSdk({ getToken: vi.fn(async () => [{ info: { tick: 'GATED' } }]) });
+        const vault = makeVault();
+        seedVaultKey(vault, HASH_A, KEY_A.toString('hex'));
+
+        const plan = await prepareGatedSend(makeArgs({ sdk, vault, tick: '^123' }));
+
+        expect(sdk.getToken).toHaveBeenCalledWith('^123');
+        expect(sdk.getFiles).toHaveBeenCalledWith('GATED', 'gate');
+        expect(plan.actionData.params.COMMAND).toMatch(/^SEND\|0\|\^123\|/);
+    });
+
     it('returns null for a ^id tick (indexer backstop documented)', async () => {
-        const sdk = makeSdk();
-        expect(await prepareGatedSend(makeArgs({ sdk, tick: '^123' }))).toBeNull();
+        const sdk = makeSdk({
+            getToken: vi.fn(async () => [{ info: { tick: 'PLAIN' } }]),
+            getFiles: vi.fn(async () => []),
+        });
+        expect(await prepareGatedSend(makeArgs({ sdk, tick: '^124' }))).toBeNull();
+        expect(sdk.getFiles).toHaveBeenCalledWith('PLAIN', 'gate');
+    });
+
+    it('refuses a ^id tick that cannot be resolved', async () => {
+        const sdk = makeSdk({ getToken: vi.fn(async () => []) });
+        await expect(prepareGatedSend(makeArgs({ sdk, tick: '^125' })))
+            .rejects.toBeInstanceOf(GatedSendTickUnresolvedError);
         expect(sdk.getFiles).not.toHaveBeenCalled();
     });
 
@@ -373,8 +416,16 @@ describe('gatedSendReadiness', () => {
         const sdk = makeSdk({ getFiles: vi.fn(async () => []) });
         const base = makeArgs({ sdk });
         expect((await gatedSendReadiness({ ...base, tick: 'BTC' })).state).toBe('ungated');
+        sdk.getToken.mockResolvedValueOnce([]);
         expect((await gatedSendReadiness({ ...base, tick: '^9' })).state).toBe('ungated');
         expect((await gatedSendReadiness({ ...base, tick: 'GATED' })).state).toBe('ungated');
+    });
+
+    it('reports caret ticks using their resolved gated ticker', async () => {
+        const sdk = makeSdk({ getToken: vi.fn(async () => [{ info: { tick: 'GATED' } }]) });
+        const report = await gatedSendReadiness(makeArgs({ sdk, tick: '^9' }));
+        expect(report.state).toBe('blocked');
+        expect(sdk.getFiles).toHaveBeenCalledWith('GATED', 'gate');
     });
 
     it('reports ready / partial / blocked from vault key coverage', async () => {
@@ -407,9 +458,8 @@ describe('gatedSendReadiness', () => {
 });
 
 // --- PC-29 unlock-threshold lane (GATE_MIN_AMOUNT) --------------------
-// Inert until the flag-day train pins activation heights; these
-// tests force activation through the test-only `_activationHeights`
-// override. Post-activation SEND rule: a pack's key handoff is required
+// The send side follows thresholds already recorded by the indexer,
+// independently of the publish-side deployment interlock. A pack's key handoff is required
 // only when the destination's POST-SEND balance meets the pack's
 // threshold; below it the send goes out plain and carries no key.
 describe('PC-29 unlock-threshold lane', () => {
@@ -429,17 +479,17 @@ describe('PC-29 unlock-threshold lane', () => {
         });
     }
 
-    it('is fully inert while no activation height is scheduled (frozen map)', async () => {
+    it('honors an indexer-recorded threshold while the publish map is null', async () => {
         const sdk = thresholdSdk({
             getFiles: vi.fn(async () => [thresholdRow(HASH_A, '100', '1000000')]),
         });
         const vault = makeVault();
         seedVaultKey(vault, HASH_A, KEY_A.toString('hex'));
-        // No _activationHeights override: production map, all-null. The
-        // absurd threshold must be ignored and the key attached as today.
-        const plan = await prepareGatedSend(makeArgs({ sdk, vault }));
-        expect(plan.attachedKeyHashes).toEqual([HASH_A]);
-        expect(sdk.getBalances).not.toHaveBeenCalled();
+        const plan = await prepareGatedSend(makeArgs({
+            sdk, vault, chainId: 'bitcoin-mainnet',
+        }));
+        expect(plan).toBeNull();
+        expect(sdk.getBalances).toHaveBeenCalledWith(RECIPIENT);
     });
 
     it('composes a plain SEND (null) when every pack is below threshold', async () => {
@@ -489,18 +539,44 @@ describe('PC-29 unlock-threshold lane', () => {
         expect(plan.warnings).toEqual([]);
     });
 
-    it('treats an unreadable destination balance as all-required', async () => {
+    it.each([
+        { thresholds: ['100', '5'], attaches: true },
+        { thresholds: ['100', '10'], attaches: false },
+        { thresholds: [null, '100'], attaches: true },
+        { thresholds: [null, null], attaches: true },
+    ])('preserves key-level handoff for publisher packs: $thresholds', async ({ thresholds, attaches }) => {
         const sdk = thresholdSdk({
-            getFiles: vi.fn(async () => [thresholdRow(HASH_A, '100', '100')]),
-            getBalances: vi.fn(async () => { throw new Error('explorer down'); }),
+            getFiles: vi.fn(async () => thresholds.map((threshold, index) => ({
+                ...thresholdRow(HASH_A, String(100 + index), threshold),
+                source: `issuer-${index}`,
+            }))),
         });
         const vault = makeVault();
         seedVaultKey(vault, HASH_A, KEY_A.toString('hex'));
-        // Attaching anyway always composes a VALID send; guessing "below"
-        // could compose a plain SEND the indexer rejects.
+
         const plan = await prepareGatedSend(makeArgs({ sdk, vault, _activationHeights: ACTIVE }));
+
+        if (!attaches) {
+            expect(plan).toBeNull();
+            return;
+        }
         expect(plan.attachedKeyHashes).toEqual([HASH_A]);
+        expect(plan.missingKeyHashes).toEqual([]);
         expect(plan.warnings).toEqual([]);
+    });
+
+    it('refuses the send when the destination balance cannot be read (18909)', async () => {
+        const down = new Error('explorer down');
+        const sdk = thresholdSdk({
+            getFiles: vi.fn(async () => [thresholdRow(HASH_A, '100', '100')]),
+            getBalances: vi.fn(async () => { throw down; }),
+        });
+        const vault = makeVault();
+        seedVaultKey(vault, HASH_A, KEY_A.toString('hex'));
+        // Attaching anyway would hand a below-threshold recipient the key for
+        // good; guessing "below" could compose a plain SEND the indexer rejects.
+        await expect(prepareGatedSend(makeArgs({ sdk, vault, _activationHeights: ACTIVE }))).rejects.toBe(down);
+        expect(sdk.messaging.eciesEncryptBytes).not.toHaveBeenCalled();
     });
 
     it('no balance row = zero balance; threshold boundary is inclusive', async () => {
@@ -546,6 +622,22 @@ describe('PC-29 unlock-threshold lane', () => {
         const mirrored = await gatedSendReadiness(base);
         expect(mirrored.state).toBe('ungated');
         expect(mirrored.belowThresholdCount).toBe(1);
+    });
+
+    it('readiness merges publisher packs that share one handoff key', async () => {
+        const sdk = thresholdSdk({
+            getFiles: vi.fn(async () => [
+                { ...gatedRow(HASH_A, '100'), source: 'issuer-a' },
+                { ...gatedRow(HASH_A, '200'), source: 'issuer-b' },
+            ]),
+        });
+        const vault = makeVault();
+        seedVaultKey(vault, HASH_A, KEY_A.toString('hex'));
+
+        const readiness = await gatedSendReadiness({ ...makeArgs({ sdk, vault }), to: null, amount: null });
+
+        expect(readiness.state).toBe('ready');
+        expect(readiness.groups).toEqual([{ keyHash: HASH_A, fileCount: 2, haveKey: true }]);
     });
 
     it('gatedGroupThreshold picks the pack minimum and rejects garbage', () => {

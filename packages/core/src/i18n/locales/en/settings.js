@@ -56,7 +56,7 @@ const messages = {
     // The same action on a button, where labels are Title Case.
     'settings.backup.revealRecoveryPhraseAction': 'Reveal Recovery Phrase',
     'settings.backup.enterYourWalletPasswordMake':
-        'Enter your wallet password. {RECOVERY_PHRASE_WARNING} Make sure no one is looking over your shoulder.',
+        'Enter your wallet password. {warning} Make sure no one is looking over your shoulder.',
     'settings.backup.backUpRecoveryPhrase': 'Back up recovery phrase',
     'settings.backup.useTheWalletPasswordTo':
         'Use the wallet password to reveal the words for copying to paper or another device.',
@@ -81,6 +81,7 @@ const messages = {
     'settings.backup.revealing': 'Revealing…',
     'settings.backup.yourRecoveryPhrase': 'Your recovery phrase',
     'settings.backup.wallet': 'Wallet:',
+    'settings.backup.walletFallback': 'Wallet',
     'settings.backup.hideRecoveryPhrase': 'Hide recovery phrase',
     'settings.backup.passphrase25thWord': 'Passphrase (25th word)',
     'settings.backup.revealPassphrase': 'Reveal passphrase',
@@ -226,6 +227,7 @@ const messages = {
     'settings.testNetworks.activated': '{name} is active. New addresses made: {count}.',
     'settings.testNetworks.alreadyActive': '{name} was already active. No new addresses were needed.',
     'settings.testNetworks.skippedAccounts': 'Already had an address on it, so left unchanged: {names}.',
+    'settings.testNetworks.custodySkippedAccounts': 'Their keys are on another device or seed, so they got no address: {names}.',
     'settings.testNetworks.actionsLabel': 'Network actions',
     'settings.testNetworks.detailsLabel': 'Network details',
     'settings.testNetworks.activateOnWallet': 'Activate on this wallet',
@@ -399,6 +401,8 @@ const messages = {
     'settings.display.restoresBalanceDisplayOptionsAnd': 'Clears token lists and saved filters too.',
     'settings.display.resetToDefaults': 'Reset to Defaults',
     'settings.connectedSites.connectedSitesUnavailable': 'Connected sites unavailable: {error}',
+    'settings.connectedSites.loadFailed': 'Try again later.',
+    'settings.connectedSites.saveChangeFailed': "Couldn't save this change on this device. Try again.",
     'settings.connectedSites.connectedSitesAndDappPermissions': 'Connected sites and dApp permissions',
     'settings.connectedSites.connectedSites': 'Connected sites',
     'settings.connectedSites.noSitesConnectedYet': 'No sites connected yet',
@@ -441,6 +445,7 @@ const messages = {
     'settings.connectedSites.httpsExampleComOrExample': 'https://example.com or *.example.com',
     'settings.connectedSites.originOrWildcardToBlock': 'Origin or wildcard to block',
     'settings.connectedSites.noPermissionRecord': 'No permission record.',
+    'settings.connectedSites.allAccounts': 'All accounts, including ones you add later',
     'settings.connectedSites.signMessages': 'Sign messages',
     'settings.connectedSites.alwaysAllow': 'Always allow',
     'settings.connectedSites.askEveryTime': 'Ask every time',
@@ -696,6 +701,7 @@ const messages = {
     'settings.connectedSites.disconnectSite': 'Disconnect site',
     'settings.connectedSites.disconnectedToast': 'Disconnected {name}',
     'settings.connectedSites.undo': 'Undo',
+    'settings.connectedSites.undoBlocked': "Couldn't reconnect this site because it's blocked. Unblock it before reconnecting.",
     'settings.connectedSites.blockTitle': 'Block {origin}?',
     'settings.connectedSites.blockMessage': 'This disconnects the site and prevents it from connecting or asking you to sign until you unblock it.',
     'settings.connectedSites.blockSite': 'Block site',
@@ -833,6 +839,8 @@ const messages = {
         "{count, plural, one {# label change hasn't been saved to the blockchain yet. Publishing needs your wallet password, so the wallet asks once instead of after every rename.} other {# label changes have not been saved to the blockchain yet. Publishing needs your wallet password, so the wallet asks once instead of after every rename.}}",
     'settings.backup.restoredSummary':
         '{contacts, plural, one {Restored # contact} other {Restored # contacts}} and {labels, plural, one {# label} other {# labels}}.',
+    'settings.backup.restorePassphraseRequired':
+        'Lock and unlock this wallet, enter its extra passphrase, then check again.',
     'settings.endpoints.refreshComplete':
         '{count, plural, one {Refresh complete: # network available from the registry.} other {Refresh complete: # networks available from the registry.}}',
     'settings.endpoints.lastRefreshed':
@@ -933,9 +941,9 @@ const messages = {
     'settings.notifications.pauseAllNotificationsIncludingPrice': 'Daily pause, including price alerts.',
     'settings.notifications.couldNotSaveQuietHours': "Couldn't save quiet hours. Try again.",
     'settings.backup.writeItOnPaperOr':
-        '{RECOVERY_PHRASE_WARNING} Write it on paper or store it in a password manager.',
+        '{warning} Write it on paper or store it in a password manager.',
     'settings.backup.enterTheRecoveryPhraseFrom':
-        "Enter the recovery phrase from your paper backup (or password manager). The wallet rebuilds the first {value} addresses on every active network from it and lists any that don't match. Nothing is saved.",
+        "Enter the recovery phrase from your paper backup (or password manager). The wallet rebuilds the first {countState, select, number {{value}} other {selected}} addresses on every active network from it and lists any that don't match. Nothing is saved.",
     'settings.backup.afterUploadingTheEncryptedFile':
         "After uploading the encrypted file to an HTTPS address you control, enter that address to make a QR for another device. The QR contains only the address and wallet name. It doesn't contain the backup file or password.",
     'settings.backup.theLabelsContactsAreEncrypted':

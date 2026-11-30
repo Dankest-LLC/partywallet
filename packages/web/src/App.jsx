@@ -77,6 +77,7 @@ import { UpdateNoticeBanner } from '@xchain-wallet/core/shared/components/Update
 import { LeftNav, FullLayoutWithNav } from '@xchain-wallet/core/shared/components/LeftNav.jsx';
 import { ShellAppHeader } from '@xchain-wallet/core/shared/components/ShellAppHeader.jsx';
 import { useCommandPalette } from '@xchain-wallet/core/shared/commandPalette/useCommandPalette.js';
+import { createRootViewOpener } from '@xchain-wallet/core/shared/rootViewOpener.js';
 import { useKeyboardShortcuts } from '@xchain-wallet/core/shared/keyboard/useKeyboardShortcuts.js';
 import { dismissAllOverlays, useBackHandler } from '@xchain-wallet/core/ui/backStack.js';
 import { navItemKey, useNavHistory, WALLET_SWITCH_KEEPS } from '@xchain-wallet/core/ui/navHistory.js';
@@ -108,12 +109,14 @@ import {
     trackHardwareFactories, useHardwareReconnect, useHardwareSessionReset,
 } from '@xchain-wallet/core/shared/hooks/useHardwareSessionReset.js';
 import { openHardwareSigner } from '@xchain-wallet/core/signers/hardwareReconnect.js';
+import { userFacingMessage } from '@xchain-wallet/core/shared/utils/userFacingMessage.js';
 import * as messaging from './messaging.js';
 import { getSessionStatus, listWallets, lockWallet, listAccounts } from './messaging.js';
 import { claimedDeepLinkRoute } from '../../desktop/renderer/deepLinkRoute.js';
 import { subscribeToNativeDeepLinks } from './deeplinks/nativeDeepLinks.js';
 import { canApplyNativeIntent, useNativeAppLifecycle } from './platform/nativeAppLifecycle.js';
 import { ExtensionBanner } from './components/ExtensionBanner.jsx';
+import { IosInstallHint, usePwaInstall } from './components/PwaInstall.jsx';
 import { useActiveVariant, shellForVariant } from './devVariant.js';
 import { deferNonCriticalWork } from './deferNonCriticalWork.js';
 import devShellStyles from './DevVariantShell.module.css';
@@ -146,6 +149,11 @@ const DevVariantBadge = lazyRoute(() => import('./DevVariantBadge.jsx'), 'DevVar
 // An unknown view renders inside the route outlet's Suspense like every other
 // route, so its EmptyState and ListPage styles stay out of the startup CSS.
 const RouteNotFound = lazyRoute(() => import('@xchain-wallet/core/shared/routes/RouteNotFound.jsx'), 'RouteNotFound');
+const NewerWalletNeeded = lazyRoute(() => import('@xchain-wallet/core/shared/routes/NewerWalletNeeded.jsx'), 'NewerWalletNeeded');
+const SiteRequestApproval = lazyRoute(() => import('@xchain-wallet/core/shared/routes/NewerWalletNeeded.jsx'), 'SiteRequestApproval');
+const SignApproval = lazyRoute(() => import('@xchain-wallet/core/shared/approval/SignApproval.jsx'), 'SignApproval');
+const loadLinkHandoff = import.meta.glob('./routes/LinkHandoff.jsx')['./routes/LinkHandoff.jsx'];
+const LinkHandoff = loadLinkHandoff ? lazyRoute(loadLinkHandoff, 'LinkHandoff') : null;
 const AddAccountForm = lazyRoute(() => import('@xchain-wallet/core/shared/routes/AddAccountForm.jsx'), 'AddAccountForm');
 const WalletPicker = lazyRoute(() => import('@xchain-wallet/core/shared/routes/WalletPicker.jsx'), 'WalletPicker');
 const AccountPicker = lazyRoute(() => import('@xchain-wallet/core/shared/routes/AccountPicker.jsx'), 'AccountPicker');
@@ -306,8 +314,16 @@ const loadPaletteBalanceRows = async (messagingClient, walletId, accountId) => {
 
 export function App() {
     const variantState = useActiveVariant();
+    if (LinkHandoff && typeof window !== 'undefined' && /^\/link(?:\/|$)/.test(window.location.pathname)) {
+        return (
+            <Suspense fallback={<Loading />}>
+                <LinkHandoff />
+            </Suspense>
+        );
+    }
     const { variant, source } = variantState;
     const shell = shellForVariant(variant);
+    const pwaInstall = usePwaInstall();
     // Pick the page-level wrapper. Four cases:
     //   sidebar              → simulate Chrome's side panel (right-edge column)
     //   extension            → simulate the Chrome extension toolbar popup (360×600 fixed)
@@ -327,7 +343,7 @@ export function App() {
                     <ToastHost>
                         <ExtensionBanner />
                         <RouteErrorBoundary>
-                            <AppInner />
+                            <AppInner pwaInstall={pwaInstall} />
                         </RouteErrorBoundary>
                     </ToastHost>
                 </div>
@@ -351,7 +367,44 @@ function GatedDevVariantBadge({ state }) {
     );
 }
 
-function AppInner() {
+// Runs a site request link: the runner parks the approval, the shared sign
+// screen answers it, and the runner delivers the result and follows return.
+function SiteRequestRun({ request, onDone }) {
+    const [entry, setEntry] = useState(null);
+    const [finished, setFinished] = useState(false);
+    const handle = useRef(null);
+    const doneRef = useRef(onDone);
+    doneRef.current = onDone;
+
+    useEffect(() => {
+        let alive = true;
+        import('./hostBridge.js').then(({ runSiteRequest }) => runSiteRequest(request, {
+            onApproval: (parked) => { if (alive) setEntry(parked); },
+            onDone: () => { if (alive) { setFinished(true); doneRef.current(); } },
+        })).then((started) => {
+            if (alive) handle.current = started;
+            else started.cancel();
+        });
+        return () => {
+            alive = false;
+            handle.current?.cancel();
+        };
+    }, [request]);
+
+    if (finished) return null;
+    if (!entry) return <SiteRequestApproval request={request} onReject={() => handle.current?.cancel()} />;
+    return (
+        <SignApproval
+            key={entry.id}
+            id={entry.id}
+            kind={entry.kind}
+            payload={entry.payload}
+            onReject={() => handle.current?.cancel()}
+        />
+    );
+}
+
+function AppInner({ pwaInstall }) {
     // No variant read here any more. Navigation surfaces are chosen
     // by <FullLayoutWithNav> from its measured container width; the variant
     // only decides the dev-preview frame and the messaging shell, both of
@@ -379,6 +432,7 @@ function AppInner() {
         /** @returns {'welcome' | 'create' | 'import' | 'import-freewallet' | 'pair-partner' | 'pair-signer'} */
         () => takePostDemoIntent() || 'welcome',
     );
+    const [licenseGateVisible, setLicenseGateVisible] = useState(false);
     const preserveInitialOnboardingStep = useRef(onboardingStep !== 'welcome');
     // One navigation history: opening a page pushes it, Back pops it. Each
     // entry keeps the item its page showed (see navContext below), so Back
@@ -395,7 +449,12 @@ function AppInner() {
     const setUnlockedView = nav.navigate;
     // A page opened from the sidebar, bottom bar, menu or palette is a root:
     // the history starts over on it and it shows no Back.
-    const openRootView = nav.navigateRoot;
+    // Every root open clears the form's source token, so no shell entry point
+    // (menu, bottom bar, palette, go-to shortcut) can leak one into another form.
+    const openRootView = createRootViewOpener(nav.navigateRoot, () => {
+        setFormSource(null);
+        setTokenAdminInitialPicker(null);
+    });
     const goBack = nav.back;
     const resetNav = nav.reset;
     useDocumentTitle({
@@ -799,6 +858,9 @@ function AppInner() {
     const [executePrefill, setExecutePrefill] = useState(
         /** @type {{ method?: string, paramsText?: string } | null} */ (null),
     );
+    const [siteRequestRoute, setSiteRequestRoute] = useState(
+        /** @type {{ view?: string, request?: Record<string, unknown> } | null} */ (null),
+    );
     // The launch guard keeps a URI authoritative through both unlock and the
     // later per-wallet last-view restore.
     const launchRouteState = useRef(createLaunchRouteState());
@@ -847,6 +909,12 @@ function AppInner() {
             });
     }, [resetNav]);
     useDemoAutoWipe(activeWalletId, refresh);
+    // An unlock that finds the encrypted vault gone lands on the screen a
+    // start-up read shows for the same state, and outranks any read in flight.
+    const showVaultUnavailable = useCallback((next) => {
+        statusRequest.current += 1;
+        setStatus({ state: 'error', ...next });
+    }, []);
 
     const finishFreshWalletCreation = useCallback(() => {
         const next = { hasWallet: true, hasSession: true, state: 'unlocked' };
@@ -881,6 +949,7 @@ function AppInner() {
         setSendPrefill(null);
         setScannedPsbt(null);
         setExecutePrefill(null);
+        setSiteRequestRoute(null);
         setMultisigInitialLink(null);
         setGlobalScannerOpen(false);
         launchRouteState.current.clear();
@@ -939,6 +1008,9 @@ function AppInner() {
             if (route.view === 'contract-execute') {
                 setContractRef(route.contractRef);
                 setExecutePrefill(route.executePrefill);
+            }
+            if (route.view === 'site-request-approval' || route.view === 'newer-wallet-needed') {
+                setSiteRequestRoute(route);
             }
             if (route.view === 'multisig-sign') setMultisigInitialLink(route.initialLink || null);
             // The launch guard holds a locked-session link through unlock and the
@@ -1159,12 +1231,17 @@ function AppInner() {
     // Manage, Reconnect: open the device inside the click and hand it to the bridge.
     const handleHardwareReconnect = (wallet, signer) => {
         if (!signer?.id) return;
-        openHardwareSigner(signer)
+        // The outcome goes back to the card, whose badge follows it.
+        return openHardwareSigner(signer)
             .then((live) => {
                 registerLocalSigner(signer.id, live);
                 showToast({ message: `${wallet?.name || 'Hardware wallet'} is connected.`, variant: 'success' });
+                return true;
             })
-            .catch((err) => showToast({ message: err?.message || 'Could not connect the hardware wallet.', variant: 'error' }));
+            .catch((err) => {
+                showToast({ message: userFacingMessage(err, 'Could not connect the hardware wallet.'), variant: 'error' });
+                return false;
+            });
     };
 
     // A hardware wallet's Accounts row opens the shared My Accounts page (G131),
@@ -1420,13 +1497,28 @@ function AppInner() {
                 </Suspense>
             );
         case 'locked':
-            return <Locked onUnlocked={refresh} />;
+            return <Locked onUnlocked={refresh} onVaultUnavailable={showVaultUnavailable} />;
         case 'unlocked': {
             // §24.2 / G053: wrap the unlocked-route render tree in
             // <FullLayoutWithNav> so the left nav is always visible at
             // ≥900px viewports. Existing route returns are captured by
             // the IIFE so the surrounding switch case stays readable.
             const routeNode = (() => {
+            if (siteRequestRoute?.view === 'site-request-approval' && siteRequestRoute.request) {
+                return (
+                    <SiteRequestRun
+                        request={siteRequestRoute.request}
+                        onDone={() => { launchRouteState.current.clear(); setSiteRequestRoute(null); resetNav('home'); }}
+                    />
+                );
+            }
+            if (siteRequestRoute?.view === 'newer-wallet-needed') {
+                return (
+                    <NewerWalletNeeded
+                        onBack={() => { setSiteRequestRoute(null); goBack(); }}
+                    />
+                );
+            }
             if (unlockedView === 'alerts' && activeWalletId) {
                 return (
                     <AlertsRoute
@@ -3126,6 +3218,7 @@ function AppInner() {
                         onNavigateToAdvanced={() => setUnlockedView('advanced')}
                         onNavigateToActionQueue={() => setUnlockedView('parallel-compose')}
                         onPairAnotherPhone={() => setUnlockedView('pair-partner')}
+                        pwaInstall={pwaInstall}
                     />
                 );
             }
@@ -3365,6 +3458,7 @@ function AppInner() {
                         onImportFromFreeWallet={() => setOnboardingStep('import-freewallet')}
                         onConnectHardware={() => setOnboardingStep('pair-signer')}
                         hardwareFactories={HARDWARE_PAIR_FACTORIES}
+                        onLicenseGateVisibleChange={setLicenseGateVisible}
                         onBack={() => {
                             setOnboardingStep('welcome');
                             goBack();
@@ -3525,10 +3619,6 @@ function AppInner() {
                     // A fresh payment, as the All actions row opens it.
                     setResumeCoinpay(null);
                 }
-                // A menu row opens its form free-entry: no token carried over
-                // from a Manage token or token page form (Back restores it).
-                setFormSource(null);
-                setTokenAdminInitialPicker(null);
                 // Every nav and menu row opens its page as a root: the history
                 // starts over on it, so it shows no Back (G06).
                 palette.navigate(view);
@@ -3545,6 +3635,7 @@ function AppInner() {
                 // that used to disagree with the CSS and leave 640-899px with
                 // no navigation at all.
                 <FullLayoutWithNav
+                    chromeHidden={licenseGateVisible}
                     routeKey={`${unlockedView}:${palette.navigationKey}`}
                     nav={
                         <LeftNav
@@ -3597,6 +3688,12 @@ function AppInner() {
                             <>
                                 {/* A second tab's lock screen can schedule the erase; it shows first. */}
                                 <EraseScheduledNotice />
+                                <IosInstallHint
+                                    show={pwaInstall.showIosHint}
+                                    currentView={unlockedView}
+                                    browser={pwaInstall.iosBrowser}
+                                    onDismiss={pwaInstall.dismissIosHint}
+                                />
                                 {waitingLinkDropped.node}
                                 <LockedSendOutcomeNotice walletId={activeWalletId} routeKey={unlockedView} />
                                 <QueuedBroadcastBanner walletId={activeWalletId} />
@@ -3698,6 +3795,7 @@ function AppInner() {
                         <Suspense fallback={null}>
                             <CommandPaletteHost
                                 open={palette.open}
+                                focusSearch={palette.focusSearch}
                                 onClose={palette.closePalette}
                                 ctx={paletteCtx}
                                 entityCtx={paletteEntityCtx}
@@ -3719,6 +3817,7 @@ function AppInner() {
                                     onSelect: handleMenuSelect,
                                     onOpenSettings: handleOpenSettings,
                                     onLock: handleNavLock,
+                                    onInstall: pwaInstall.install,
                                 }}
                             />
                         </Suspense>

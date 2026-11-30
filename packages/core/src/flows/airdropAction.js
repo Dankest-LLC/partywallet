@@ -46,6 +46,7 @@ import { tickerReferenceError } from '../shared/utils/tickerGrammar.js';
  * @property {(txid: string, opts?: object) => Promise<unknown>} [waitForTxid]
  * @property {object} [waitOpts]
  * @property {(phase: string, data: object) => void} [onProgress]
+ * @property {() => void | Promise<void>} [assertBroadcastAllowed]
  * @property {boolean} [trackPendingTx]
  */
 
@@ -119,6 +120,7 @@ export async function airdropAction(opts) {
         waitForTxid: opts.waitForTxid,
         waitOpts: opts.waitOpts,
         onProgress: opts.onProgress,
+        assertBroadcastAllowed: opts.assertBroadcastAllowed,
         onBroadcastFailure: opts.onBroadcastFailure,
     });
 }

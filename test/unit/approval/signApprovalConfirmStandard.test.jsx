@@ -15,7 +15,7 @@ vi.mock('../../../packages/core/src/shared/hooks/useFeeFiat.js', () => ({
     }),
 }));
 
-vi.mock('../../../packages/extension/src/approval/messaging.js', () => ({
+vi.mock('../../../packages/core/src/shared/approval/index.js', () => ({
     listWallets: async () => [{ id: 'wallet-1', name: 'Wallet 1' }],
     getSettings: async () => ({ walletMode: 'full' }),
     getAddressesByChain: async () => ({
@@ -55,7 +55,7 @@ vi.mock('../../../packages/extension/src/approval/messaging.js', () => ({
 vi.stubGlobal('React', React);
 
 const { SignApproval } = await import(
-    '../../../packages/extension/src/approval/kinds/SignApproval.jsx'
+    '../../../packages/core/src/shared/approval/SignApproval.jsx'
 );
 
 afterAll(() => vi.unstubAllGlobals());
@@ -160,10 +160,9 @@ describe('SignApproval Confirm Standard', () => {
         expect(password.compareDocumentPosition(buttons) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(screen.getByTestId('confirm-reject')).toHaveTextContent('Reject');
         expect(screen.getByTestId('confirm-approve')).toHaveTextContent('Approve');
-        // G130: Approve keeps its colour with no password; the tap says why
-        // at the top and marks the password field.
-        expect(screen.getByTestId('confirm-approve')).not.toBeDisabled();
+        // G130: the failing check is answered after a tap, never by disabling Approve.
+        expect(screen.getByTestId('confirm-approve')).toBeEnabled();
         fireEvent.click(screen.getByTestId('confirm-approve'));
-        expect(await screen.findByTestId('confirm-blocked')).toBeInTheDocument();
+        expect(screen.getByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'fails');
     });
 });

@@ -27,6 +27,7 @@ import { useDemoGuard } from '../hooks/useDemoGuard.jsx';
 import { useBalancesHidden } from '../hooks/useBalancesHidden.js';
 import { ActionConfirmScreen } from './ActionConfirmScreen.jsx';
 import { ResultScreen } from './ResultScreen.jsx';
+import { MobileAutopayNotice } from './MobileAutopayNotice.jsx';
 import { useOwnerActionLane } from '../hooks/useOwnerActionLane.js';
 import { useSignerReady } from '../hooks/useSignerReady.js';
 import { useNativeFee } from '../hooks/useNativeFee.js';
@@ -47,7 +48,8 @@ import '../../i18n/locales/en/actionDetail.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/market.js';
 
-const POLL_INTERVAL_MS = 5000;
+// 30 s: BTC blocks are 10 min apart, so orders change at most once per block.
+const POLL_INTERVAL_MS = 30_000;
 const chainRegistry = registryLib.defaultRegistry();
 const ORDER_GRID_COLUMNS = 'minmax(3rem, 0.6fr) repeat(3, minmax(5.5rem, 1fr)) minmax(4.75rem, auto)';
 const NUMERIC_CELL_STYLE = {
@@ -532,11 +534,12 @@ export function OpenOrdersPanel({ walletId, chainId, tick1, tick2, status, query
                                             color: 'var(--xc-text-muted)',
                                         }}>
                                             <Switch
-                                                label={t('components.openOrdersPanel.coinpayAutoPay', { value: on ? 'on' : 'off (notify-only)' })}
+                                                label={t('components.openOrdersPanel.coinpayAutoPay', { autoPayState: on ? 'on' : 'off' })}
                                                 help={t('components.openOrdersPanel.autoPayHelp')}
                                                 checked={on}
                                                 onChange={() => handleAutopayToggle(consent)}
                                             />
+                                            <MobileAutopayNotice />
                                         </div>
                                     );
                                 })()}

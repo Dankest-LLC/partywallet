@@ -63,6 +63,7 @@ import { getActiveNetwork } from './effectiveNetwork.js';
 import { fiatToCoin, getFiatRate, refreshFiatRates } from './priceLookup.js';
 import { serializeSettingsWrites } from './settings.js';
 import { RESERVATION_TTL_MS } from './reservationLedger.js';
+import { retiredRevealReleasesDonation } from './nativeFeeLane.js';
 
 /** Which registry address (descriptor.adsDonationAddresses) each recipient is paid at. */
 export const ADS_RECIPIENT_ROLE = Object.freeze({
@@ -86,6 +87,7 @@ export const ADS_RESERVATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const ADS_RESERVATION_REVIEW_GRACE_MS = RESERVATION_TTL_MS;
 
 const DECIMAL_RE = /^\d+(\.\d+)?$/;
+const ADS_BOOKING_KEYS_PER_SCOPE_MAX = 512;
 
 // Claims held by a submit running in this process right now. Such a claim is
 // live whatever its record says, so a reconcile never takes it mid-send.
@@ -153,6 +155,14 @@ export function adsSettingsOf(settings) {
         if (typeof merged[key] !== 'string' || !DECIMAL_RE.test(merged[key])) {
             merged[key] = createDefaultAdsSettings()[key];
         }
+    }
+    if ('bookedKeys' in merged) {
+        const scopes = merged.bookedKeys;
+        const valid = scopes && typeof scopes === 'object' && !Array.isArray(scopes)
+            && Object.values(scopes).every((keys) => (
+                Array.isArray(keys) && keys.every((key) => typeof key === 'string' && key.length > 0)
+            ));
+        if (!valid) delete merged.bookedKeys;
     }
     if ('reserved' in merged && !isAdsReservation(merged.reserved)) delete merged.reserved;
     return merged;
@@ -507,23 +517,121 @@ export function stepAdsQueue(settings, {
  * @param {string | null} [opts.currency]
  * @param {boolean} [opts.mainnet]              false for a testnet or regtest send: nothing accrues
  * @param {string | null} [opts.reservationId]  the claim these bytes took, settled here
+ * @param {string | null} [opts.bookingScope]   durable idempotence namespace
+ * @param {string | null} [opts.bookingKey]     durable idempotence key within the namespace
  * @returns {Promise<any>}
  */
 export async function commitAdsStep({
     vault, donationIncluded = false, donatedFiat = null, currency = null, mainnet = true, reservationId = null,
+    bookingScope = null, bookingKey = null,
+}) {
+    return (await commitAdsStepWithBooking({
+        vault, donationIncluded, donatedFiat, currency, mainnet, reservationId, bookingScope, bookingKey,
+    })).settings;
+}
+
+/**
+ * Book one broadcast and report the payout that was actually credited. The
+ * booking stamp lets a later confirmed replacement correct a payout it
+ * removed without guessing from an address or a current exchange rate.
+ *
+ * @param {Parameters<typeof commitAdsStep>[0]} opts
+ * @returns {Promise<{settings: any, booking: {fiat: string, currency: string} | null}>}
+ */
+export async function commitAdsStepWithBooking({
+    vault, donationIncluded = false, donatedFiat = null, currency = null, mainnet = true, reservationId = null,
+    bookingScope = null, bookingKey = null,
 }) {
     if (!vault) throw new Error('commitAdsStep: vault is required');
     try {
         return await serializeSettingsWrites(vault, async () => {
             const settings = await vault.settings.get();
-            if (!settings) return null;
-            const next = stepAdsQueue(settings, { donationIncluded, donatedFiat, currency, mainnet, reservationId });
+            if (!settings) return { settings: null, booking: null };
+            const ads = adsSettingsOf(settings);
+            const keyed = typeof bookingScope === 'string' && bookingScope
+                && typeof bookingKey === 'string' && bookingKey;
+            if (keyed && ads.bookedKeys?.[bookingScope]?.includes(bookingKey)) {
+                return { settings, booking: null };
+            }
+            const held = adsReservationOf(settings);
+            let paidFiat = null;
+            if (donationIncluded && reservationId && held?.id === reservationId && held.currency === ads.currency) {
+                paidFiat = held.fiat;
+            } else if (donationIncluded && !reservationId && mainnet !== false
+                && typeof donatedFiat === 'string' && DECIMAL_RE.test(donatedFiat)
+                && (currency == null || currency === ads.currency)) {
+                paidFiat = donatedFiat;
+            }
+            let next = stepAdsQueue(settings, { donationIncluded, donatedFiat, currency, mainnet, reservationId });
+            if (keyed) {
+                const nextAds = adsSettingsOf(next);
+                const bookedKeys = { ...(nextAds.bookedKeys ?? {}) };
+                bookedKeys[bookingScope] = [
+                    ...(bookedKeys[bookingScope] ?? []), bookingKey,
+                ].slice(-ADS_BOOKING_KEYS_PER_SCOPE_MAX);
+                next = { ...next, ads: { ...nextAds, bookedKeys } };
+            }
             if (next !== settings) await vault.settings.put(next);
-            return next;
+            return {
+                settings: next,
+                booking: paidFiat === null ? null : { fiat: paidFiat, currency: ads.currency },
+            };
         });
     } finally {
         if (reservationId) inFlightReservations.delete(reservationId);
     }
+}
+
+/** Remove completed idempotence namespaces without disturbing later scopes. */
+export async function releaseAdsBookingScopes({ vault, prefix }) {
+    if (!adsWritable(vault) || typeof prefix !== 'string' || !prefix) return false;
+    return serializeSettingsWrites(vault, async () => {
+        const settings = await vault.settings.get();
+        if (!settings) return false;
+        const ads = adsSettingsOf(settings);
+        const entries = Object.entries(ads.bookedKeys ?? {})
+            .filter(([scope]) => !scope.startsWith(prefix));
+        if (entries.length === Object.keys(ads.bookedKeys ?? {}).length) return false;
+        const nextAds = { ...ads };
+        if (entries.length > 0) nextAds.bookedKeys = Object.fromEntries(entries);
+        else delete nextAds.bookedKeys;
+        await vault.settings.put({ ...settings, ads: nextAds });
+        return true;
+    });
+}
+
+/**
+ * Put a payout back on the queue after a confirmed replacement removed its
+ * output. Pure and idempotence-neutral: callers must invoke it once per
+ * booking, only after the replacement outcome is settled.
+ *
+ * @param {any} settings
+ * @param {{fiat?: string, currency?: string} | null | undefined} booking
+ */
+export function reverseAdsBooking(settings, booking) {
+    if (!settings || typeof booking?.fiat !== 'string' || !DECIMAL_RE.test(booking.fiat)) return settings;
+    const ads = adsSettingsOf(settings);
+    if (booking.currency !== ads.currency) return settings;
+    const donated = subtractDecimalStrings(ads.donated, booking.fiat);
+    const nextAds = {
+        ...ads,
+        queued: sumDecimalStrings([ads.queued, booking.fiat]),
+        donated: donated !== null && compareDecimalStrings(donated, '0') === 1 ? donated : '0',
+        donationCount: Math.max(0, ads.donationCount - 1),
+    };
+    return { ...settings, ads: nextAds };
+}
+
+/** Reverse one confirmed donation-free replacement under the settings queue. */
+export async function reverseAdsBookingInVault({ vault, booking }) {
+    if (!adsWritable(vault)) return false;
+    return serializeSettingsWrites(vault, async () => {
+        const settings = await vault.settings.get();
+        const next = reverseAdsBooking(settings, booking);
+        if (next === settings) return false;
+        await vault.settings.put(next);
+        return true;
+    });
 }
 
 function adsWritable(vault) {
@@ -625,15 +733,19 @@ export async function returnAdsReservationToReview({ vault, reservationId, revie
 
 // Clear the held claim named `reservationId`, paying it when `settle` is set.
 async function endReservation(vault, reservationId, settle) {
-    if (typeof reservationId !== 'string' || !reservationId) return false;
+    if (typeof reservationId !== 'string' || !reservationId) return { ended: false, booking: null };
     inFlightReservations.delete(reservationId);
-    if (!adsWritable(vault)) return false;
+    if (!adsWritable(vault)) return { ended: false, booking: null };
     return serializeSettingsWrites(vault, async () => {
         const settings = await vault.settings.get();
-        if (!settings || adsReservationOf(settings)?.id !== reservationId) return false;
+        const held = adsReservationOf(settings);
+        if (!settings || held?.id !== reservationId) return { ended: false, booking: null };
         const next = stepAdsQueue(settings, { donationIncluded: settle, reservationId, accrue: false });
         if (next !== settings) await vault.settings.put(next);
-        return true;
+        return {
+            ended: true,
+            booking: settle ? { fiat: held.fiat, currency: held.currency } : null,
+        };
     });
 }
 
@@ -645,7 +757,7 @@ async function endReservation(vault, reservationId, settle) {
  * @param {{ vault: import('../storage/Vault.js').Vault, reservationId: string | null | undefined }} opts
  */
 export async function releaseAdsReservation({ vault, reservationId }) {
-    return endReservation(vault, reservationId, false);
+    return (await endReservation(vault, reservationId, false)).ended;
 }
 
 /**
@@ -657,6 +769,11 @@ export async function releaseAdsReservation({ vault, reservationId }) {
  * @param {{ vault: import('../storage/Vault.js').Vault, reservationId: string | null | undefined }} opts
  */
 export async function settleAdsReservation({ vault, reservationId }) {
+    return (await endReservation(vault, reservationId, true)).ended;
+}
+
+/** Settle a held claim and return the payout credited by that settlement. */
+export async function settleAdsReservationWithBooking({ vault, reservationId }) {
     return endReservation(vault, reservationId, true);
 }
 
@@ -705,7 +822,13 @@ export async function reconcileAdsReservation({ vault, now = Date.now() }) {
                 return settings;
             }
             if (!record || record.status === 'failed') verdict = 'release';
-            else if (SETTLED_STATUSES.has(record.status)) verdict = 'settle';
+            else if (SETTLED_STATUSES.has(record.status)) {
+                verdict = record.commitLanded === true
+                    && record.revealRetired === true
+                    && retiredRevealReleasesDonation(record.adsCommit)
+                    ? 'release'
+                    : 'settle';
+            }
             else if (PRE_SIGN_STATUSES.has(record.status) && now - held.at > ADS_RESERVATION_SIGNING_GRACE_MS) verdict = 'release';
         } else if (now - held.at > ADS_RESERVATION_TTL_MS) {
             verdict = 'release';

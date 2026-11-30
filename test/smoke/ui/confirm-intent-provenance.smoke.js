@@ -103,9 +103,66 @@ const decodedSources = screenSrc.match(/^\s*(const decoded|decoded=).*$/gm) || [
 assert.equal(decodedSources.length, 2,
     `exactly one derivation and one use of \`decoded\`, saw:\n  ${decodedSources.join('\n  ')}`);
 
+// Send keeps its form mounted while compose is pending. Its confirmation
+// summary must therefore use the same frozen request as compose, not whatever
+// recipients the draft holds when the host answers.
+const sendSrc = read('packages', 'core', 'src', 'shared', 'routes', 'Send.jsx');
+const sendSnapshotIdx = sendSrc.indexOf('confirmSendSnapshotRef.current = createSendConfirmSnapshot({');
+const sendComposeIdx = sendSrc.indexOf('compose: () => messaging.composeForConfirm(sendBase)');
+assert.ok(sendSnapshotIdx > -1 && sendComposeIdx > sendSnapshotIdx,
+    'Send freezes confirmation fields from sendBase before composing that request');
+const sendConfirmBlock = sendSrc.slice(
+    sendSrc.indexOf('if (confirmModalOpen) {'),
+    sendSrc.indexOf('// Why the review', sendSrc.indexOf('if (confirmModalOpen) {')),
+);
+assert.match(sendConfirmBlock, /const snapshot = confirmSendSnapshotRef\.current;/,
+    'Send confirmation reads the frozen compose snapshot');
+assert.match(sendConfirmBlock, /recipients: snapshotLegs\.map/,
+    'Send confirmation recipient rows come from the frozen compose snapshot');
+assert.ok(!/recipients: sendLegs\.map/.test(sendConfirmBlock),
+    'Send confirmation does not rebuild recipient rows from the live draft');
+
+const sweepSrc = read('packages', 'core', 'src', 'shared', 'routes', 'SweepForm.jsx');
+const sweepSnapshotIdx = sweepSrc.indexOf('sweepConfirmSnapshotRef.current = { destination: actionParams.DESTINATION };');
+const sweepComposeIdx = sweepSrc.indexOf('compose: () => messaging.composeForConfirm');
+assert.ok(sweepSnapshotIdx > -1 && sweepComposeIdx > sweepSnapshotIdx,
+    'Sweep freezes its destination before composing the request');
+const sweepConfirmBlock = sweepSrc.slice(
+    sweepSrc.indexOf('if (confirmModalOpen) {'),
+    sweepSrc.indexOf('// Why the review', sweepSrc.indexOf('if (confirmModalOpen) {')),
+);
+assert.match(sweepConfirmBlock, /const snapshot = sweepConfirmSnapshotRef\.current;/,
+    'Sweep confirmation reads the frozen compose snapshot');
+assert.ok(!/recipient: actionParams\.DESTINATION/.test(sweepConfirmBlock),
+    'Sweep confirmation does not read the live destination');
+
+const messageSrc = read('packages', 'core', 'src', 'shared', 'routes', 'ComposeMessage.jsx');
+assert.match(messageSrc, /messageConfirmSnapshotRef\.current = \{ destination: base\.destination \};[\s\S]*?actionConfirm\.run/,
+    'Message freezes the composed destination before opening confirmation');
+assert.match(messageSrc, /handshakeConfirmSnapshotRef\.current = \{ destination \};[\s\S]*?handshakeLane\.run/,
+    'The handshake lane freezes the destination it composes');
+for (const [start, end, snapshot] of [
+    ['if (handshakeLane.open) {', '// confirm page, rendered', 'handshakeConfirmSnapshotRef'],
+    ['if (actionConfirm.open) {', '// Address-book picker', 'messageConfirmSnapshotRef'],
+]) {
+    const block = messageSrc.slice(messageSrc.indexOf(start), messageSrc.indexOf(end, messageSrc.indexOf(start)));
+    assert.ok(block.includes(`const snapshot = ${snapshot}.current;`), `${snapshot} is read by its confirm block`);
+    assert.ok(!block.includes('toAddress.trim()'), `${snapshot} confirm block does not read the live destination`);
+}
+
+const betSrc = read('packages', 'core', 'src', 'shared', 'routes', 'BetFeedDetail.jsx');
+const betConfirmBlock = betSrc.slice(
+    betSrc.indexOf('if (actionConfirm.open) {'),
+    betSrc.indexOf('// The market fixes the network', betSrc.indexOf('if (actionConfirm.open) {')),
+);
+assert.ok(!/String\(amount\)|outcomeLabels\[Number\(outcome\)\]/.test(betConfirmBlock),
+    'Bet confirmation does not rebuild its signed stake or outcome from live form state');
+assert.match(betSrc, /const params = betParams\(\);[\s\S]*params,[\s\S]*onApprove:[\s\S]*params, prebuiltPsbt/,
+    'Bet compose and Approve share one frozen params object');
+
 // --- 4. the dApp approval window describes host-side too -------------
 
-const approval = read('packages', 'extension', 'src', 'approval', 'kinds', 'SignApproval.jsx');
+const approval = read('packages', 'core', 'src', 'shared', 'approval', 'SignApproval.jsx');
 assert.ok(!/decoderLib\.decodeAction/.test(approval),
     'the approval window no longer describes attacker-supplied params with the local describer');
 assert.match(approval, /describeActionOnHost\(/,

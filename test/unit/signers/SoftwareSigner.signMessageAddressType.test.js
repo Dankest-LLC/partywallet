@@ -26,14 +26,15 @@ function makeSigner(signMessage) {
 
 describe('SoftwareSigner message address type', () => {
     it.each([
-        ['p2pkh', {}],
-        ['p2sh-p2wpkh', { segwitRedeemScript: true }],
-        ['p2wpkh', { segwitNative: true }],
-    ])('uses the %s signature header on a legacy derivation path', async (addressType, opts) => {
+        ['p2pkh', {}, 'legacy'],
+        ['p2sh-p2wpkh', { segwitRedeemScript: true }, 'legacy'],
+        ['p2wpkh', { segwitNative: true }, 'legacy'],
+        ['p2tr', { format: 'bip322-simple' }, 'bip322-simple'],
+    ])('passes the %s signing options from the recorded address type', async (addressType, opts, format) => {
         const signMessage = vi.fn(() => 'signature');
         const signer = makeSigner(signMessage);
 
-        await signer.signMessage({
+        const result = await signer.signMessage({
             message: 'hello',
             chainId: 'bitcoin-mainnet',
             path: "m/0'/0/1",
@@ -41,6 +42,7 @@ describe('SoftwareSigner message address type', () => {
         });
 
         expect(signMessage).toHaveBeenCalledWith('hello', 'wif', opts);
+        expect(result).toEqual({ signature: 'signature', signatureFormat: format });
     });
 
     it('uses the recorded type for an imported key', async () => {
@@ -59,7 +61,7 @@ describe('SoftwareSigner message address type', () => {
         );
     });
 
-    it.each(['p2tr', 'unknown'])('refuses the unsupported %s type', async (addressType) => {
+    it('refuses an unsupported recorded address type', async () => {
         const signMessage = vi.fn(() => 'signature');
         const signer = makeSigner(signMessage);
 
@@ -67,23 +69,25 @@ describe('SoftwareSigner message address type', () => {
             message: 'hello',
             chainId: 'bitcoin-mainnet',
             path: "m/0'/0/1",
-            addressType,
+            addressType: 'unknown',
         })).rejects.toThrow(/not supported|unsupported address type/);
         expect(signMessage).not.toHaveBeenCalled();
     });
 
-    it('keeps purpose inference for callers without an address type', async () => {
+    it.each([
+        ["m/84'/0'/0'/0/0", { segwitNative: true }, 'legacy'],
+        ["m/86'/0'/0'/0/0", { format: 'bip322-simple' }, 'bip322-simple'],
+    ])('keeps purpose inference for callers without an address type (%s)', async (path, opts, format) => {
         const signMessage = vi.fn(() => 'signature');
         const signer = makeSigner(signMessage);
 
-        await signer.signMessage({
+        const result = await signer.signMessage({
             message: 'hello',
             chainId: 'bitcoin-mainnet',
-            path: "m/84'/0'/0'/0/0",
+            path,
         });
 
-        expect(signMessage).toHaveBeenCalledWith(
-            'hello', 'wif', { segwitNative: true },
-        );
+        expect(signMessage).toHaveBeenCalledWith('hello', 'wif', opts);
+        expect(result).toEqual({ signature: 'signature', signatureFormat: format });
     });
 });

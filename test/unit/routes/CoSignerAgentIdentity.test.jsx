@@ -130,8 +130,14 @@ describe('Edit look page', () => {
     it('refuses an empty name and writes nothing', async () => {
         const messaging = mountDetail();
         await openEditLook();
-        fireEvent.change(screen.getByLabelText(/^Account name/), { target: { value: '   ' } });
-        expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+        const name = screen.getByLabelText(/^Account name/);
+        fireEvent.change(name, { target: { value: '   ' } });
+        const save = screen.getByRole('button', { name: 'Save Changes' });
+        expect(save).toBeEnabled();
+        fireEvent.click(save);
+        const summary = await screen.findByRole('alert', { name: 'Form errors' });
+        expect(summary).toHaveTextContent('Account name is required.');
+        expect(name).toHaveAttribute('aria-invalid', 'true');
         expect(messaging.updateCoSignerAccount).not.toHaveBeenCalled();
         expect(readWalletTile('agent-1')).toEqual({});
     });

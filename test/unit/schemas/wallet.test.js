@@ -19,6 +19,8 @@ import {
     WALLET_MODES,
     CURRENT_VERSION,
     walletModeOf,
+    usesBip39Passphrase,
+    bip39PassphraseRefusal,
 } from '../../../packages/core/src/schemas/wallet.js';
 
 const BASE_KDF = {
@@ -125,6 +127,38 @@ describe('walletMode (§20, per wallet)', () => {
     });
 });
 
+describe('usesBip39Passphrase', () => {
+    it('treats the flag as meaningful only for BIP39 seeds', () => {
+        expect(usesBip39Passphrase({ format: 'bip39', passphraseEnabled: true })).toBe(true);
+        expect(usesBip39Passphrase({ format: 'bip39', passphraseEnabled: false })).toBe(false);
+        expect(usesBip39Passphrase({ format: 'counterwallet-legacy', passphraseEnabled: true })).toBe(false);
+        expect(usesBip39Passphrase({ format: 'wif-only', passphraseEnabled: true })).toBe(false);
+        expect(usesBip39Passphrase({ passphraseEnabled: true })).toBe(true);
+    });
+});
+
+describe('bip39PassphraseRefusal', () => {
+    it('pins the seed-derivation preconditions shared by flows and signers', () => {
+        expect(bip39PassphraseRefusal({
+            format: 'bip39', passphraseEnabled: true, hasStoredPassphrase: false,
+        })).toBe('passphrase-required');
+        expect(bip39PassphraseRefusal({
+            format: 'bip39', passphraseEnabled: true, hasStoredPassphrase: false,
+            bip39Passphrase: 'typed',
+        })).toBeNull();
+        expect(bip39PassphraseRefusal({
+            format: 'bip39', passphraseEnabled: true, hasStoredPassphrase: true,
+        })).toBeNull();
+        expect(bip39PassphraseRefusal({
+            format: 'counterwallet-legacy', bip39Passphrase: 'typed',
+        })).toBe('legacy-passphrase');
+        expect(bip39PassphraseRefusal({
+            format: 'wif-only', bip39Passphrase: 'typed',
+        })).toBe('wif-only-passphrase');
+        expect(bip39PassphraseRefusal({ format: 'counterwallet-legacy' })).toBeNull();
+    });
+});
+
 describe('createWallet', () => {
     it('creates a well-formed wallet', () => {
         const w = createWallet(BASE_INPUT);
@@ -164,6 +198,17 @@ describe('validateWallet', () => {
         const r = validateWallet(createWallet(BASE_INPUT));
         expect(r.ok).toBe(true);
         expect(r.errors).toHaveLength(0);
+    });
+
+    it('accepts only string-valued active address overrides', () => {
+        const wallet = createWallet(BASE_INPUT);
+        expect(validateWallet({
+            ...wallet, activeAddressByChainId: { 'bitcoin-regtest': 'addr-1' },
+        }).ok).toBe(true);
+        expect(validateWallet({
+            ...wallet, activeAddressByChainId: { 'bitcoin-regtest': null },
+        }).ok).toBe(false);
+        expect(validateWallet({ ...wallet, activeAddressByChainId: [] }).ok).toBe(false);
     });
 
     it('rejects non-object input', () => {

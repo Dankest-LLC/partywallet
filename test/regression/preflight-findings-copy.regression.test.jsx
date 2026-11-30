@@ -130,9 +130,12 @@ describe('regression/preflight-findings-copy', () => {
         expect(within(page).getAllByText('Ticker format needs review before signing.')).toHaveLength(1);
         expect(within(notice).getAllByText(/verdict was not reached/i)).toHaveLength(1);
         expect(within(page).getAllByText('The dry-run service did not return a second verdict.')).toHaveLength(1);
-        // G130 keeps Approve enabled; pressing it re-checks and focuses the
-        // blocking status instead of hiding the reason behind a disabled action.
-        expect(screen.getByTestId('confirm-approve')).toBeEnabled();
+        // G130 (reaffirmed 2026-11-29): Approve stays enabled on a blocking
+        // pre-flight finding; a tap says why at the top and sends nothing.
+        const approve = screen.getByTestId('confirm-approve');
+        expect(approve).toBeEnabled();
+        fireEvent.click(approve);
+        expect(await screen.findByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'fails');
         expect(messaging.issueToken).not.toHaveBeenCalled();
         // Nothing was broadcast, so the review says what the network would do,
         // never that it refused.

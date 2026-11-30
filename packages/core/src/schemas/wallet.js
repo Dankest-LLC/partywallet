@@ -52,6 +52,34 @@ export function walletModeOf(wallet) {
         : WALLET_MODE_DEFAULT;
 }
 
+/** The passphrase flag applies only to BIP39 seeds. */
+export function usesBip39Passphrase(wallet) {
+    return (wallet?.format ?? 'bip39') === 'bip39' && wallet?.passphraseEnabled === true;
+}
+
+/**
+ * Explain why a caller-supplied BIP39 passphrase cannot be used for this
+ * wallet's seed derivation, or return null when the inputs are compatible.
+ */
+export function bip39PassphraseRefusal({
+    format = 'bip39',
+    passphraseEnabled = false,
+    hasStoredPassphrase = false,
+    bip39Passphrase = '',
+} = {}) {
+    if (format === 'bip39' && passphraseEnabled
+        && !hasStoredPassphrase && bip39Passphrase.length === 0) {
+        return 'passphrase-required';
+    }
+    if (format === 'counterwallet-legacy' && bip39Passphrase.length > 0) {
+        return 'legacy-passphrase';
+    }
+    if (format === 'wif-only' && bip39Passphrase.length > 0) {
+        return 'wif-only-passphrase';
+    }
+    return null;
+}
+
 export const WALLET_ORIGINS = /** @type {const} */ ([
     'created',
     'demo',
@@ -104,6 +132,7 @@ export const WALLET_FORMATS = /** @type {const} */ ([
  * @property {string|null} encryptedPassphrase  §15.6 BIP39 passphrase, base64 ciphertext under this wallet's own master key; null when the wallet has none, and null on a passphrase wallet created before the passphrase was stored (awaiting the one-time capture step)
  * @property {KdfParams} kdfParams
  * @property {ImportedKey[]} importedKeys
+ * @property {Record<string, string>} [activeAddressByChainId]
  * @property {import('./multisigConfig.js').MultisigConfig[]} multisigs   §22: multiple per wallet (BTC-only at launch)
  * @property {typeof WALLET_MODES[number]} walletMode   §20: chosen once at create, import or pair; read-only afterwards
  */
@@ -183,6 +212,14 @@ export function validateWallet(record) {
     }
     check(errors, 'kdfParams', isKdfParams(r.kdfParams), 'malformed');
     checkEach(errors, 'importedKeys', r.importedKeys, isImportedKey, 'malformed');
+    check(
+        errors,
+        'activeAddressByChainId',
+        r.activeAddressByChainId === undefined
+            || (isPlainObject(r.activeAddressByChainId)
+                && Object.values(r.activeAddressByChainId).every(isNonEmptyString)),
+        'must be a map of chain ids to address ids',
+    );
     check(errors, 'walletMode', isOneOf(r.walletMode, WALLET_MODES), `must be one of ${WALLET_MODES.join(', ')}`);
 
     // A wif-only wallet must have at least one imported key (otherwise
@@ -213,10 +250,8 @@ export function validateWallet(record) {
         errors.push('format: a connected-hardware wallet must be "hardware"');
     }
 
-    // encryptedPassphrase (§15.6). The `format` half is carried here and not
-    // inherited from the passphraseEnabled rule above: only wif-only is
-    // guarded there, while counterwallet-legacy is refused a passphrase by
-    // the signer at runtime and is unguarded at the schema.
+    // encryptedPassphrase (§15.6). Readers use usesBip39Passphrase so a stale
+    // flag on another format cannot change seed derivation or request capture.
     if (r.format === 'bip39' && r.passphraseEnabled === true) {
         // null is the legacy state: a wallet written before the passphrase
         // was stored, awaiting its one-time capture at unlock.

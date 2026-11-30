@@ -60,6 +60,7 @@ import { fundActiveWalletFromMiner } from '../../../flows/regtestFaucet.js';
 import { MAX_CUSTOM_DESCRIPTOR_CHARS } from '../../../flows/customChains.js';
 import { useMessaging, screenVariantFor } from '../../useMessaging.js';
 import { useSettings } from '../../hooks/useSettings.js';
+import { useSupportedChains } from '../../hooks/useSupportedChains.js';
 import { useSignerReady } from '../../hooks/useSignerReady.js';
 import { useToast } from '../ToastHost.jsx';
 import { ActionList, ActionListItem } from '../ActionList.jsx';
@@ -186,9 +187,13 @@ export function customChainErrorText(err, fallback) {
     return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
 }
 
-/** The custom networks the vault holds, re-read on demand. */
+/**
+ * The custom networks the vault holds, re-read on demand and whenever the
+ * registry changes, so a network another window added or removed shows here.
+ */
 function useCustomNetworks() {
     const { messaging } = useMessaging();
+    const registeredChains = useSupportedChains();
     const [state, setState] = useState({ chains: [], loading: true, error: null });
     const load = useCallback(async () => {
         if (typeof messaging?.listCustomChains !== 'function') {
@@ -202,7 +207,7 @@ function useCustomNetworks() {
             setState({ chains: [], loading: false, error: userFacingMessage(err, t('settings.testNetworks.loadFailed')) });
         }
     }, [messaging]);
-    useEffect(() => { load(); }, [load]);
+    useEffect(() => { load(); }, [load, registeredChains]);
     return { ...state, reload: load };
 }
 
@@ -402,18 +407,23 @@ function useActivation({ walletId, descriptor, onActivated }) {
 
 /**
  * What a finished activation says, as a toast: how many addresses it made,
- * and by name each account it left alone because it already had one.
+ * by name each account it left alone because it already had one, and each
+ * account it left without one because another signer holds its keys.
  */
 export function activationMessage(descriptor, result) {
     const created = Array.isArray(result?.addresses) ? result.addresses.length : 0;
     const skipped = Array.isArray(result?.skippedAccountDetails) ? result.skippedAccountDetails : [];
+    const heldElsewhere = Array.isArray(result?.custodySkippedAccountDetails) ? result.custodySkippedAccountDetails : [];
     const name = networkName(descriptor);
-    const lead = created > 0
+    const names = (accounts) => accounts.map((account) => account?.name || account?.accountId).filter(Boolean).join(', ');
+    const parts = [created > 0 || heldElsewhere.length > 0
         ? t('settings.testNetworks.activated', { name, count: created })
-        : t('settings.testNetworks.alreadyActive', { name });
-    if (skipped.length === 0 || created === 0) return lead;
-    const names = skipped.map((account) => account?.name || account?.accountId).filter(Boolean).join(', ');
-    return `${lead} ${t('settings.testNetworks.skippedAccounts', { names })}`;
+        : t('settings.testNetworks.alreadyActive', { name })];
+    if (skipped.length > 0 && created > 0) parts.push(t('settings.testNetworks.skippedAccounts', { names: names(skipped) }));
+    if (heldElsewhere.length > 0) {
+        parts.push(t('settings.testNetworks.custodySkippedAccounts', { names: names(heldElsewhere) }));
+    }
+    return parts.join(' ');
 }
 
 function ActivateInPlace({ activation, descriptor, walletId }) {
@@ -1016,7 +1026,8 @@ function CustomNetworkForm({ editChainId, onReturnTo, settings }) {
         if (busy) return;
         const fieldErrors = validate();
         if (!formErrors.validate(fieldErrors)) return;
-        if (typeof messaging?.addCustomChain !== 'function' || (editing && typeof messaging?.removeCustomChain !== 'function')) {
+        if (typeof messaging?.addCustomChain !== 'function'
+            || (editing && typeof messaging?.replaceCustomChain !== 'function')) {
             formErrors.fail(t('settings.testNetworks.form.addUnwired'));
             return;
         }
@@ -1030,22 +1041,9 @@ function CustomNetworkForm({ editChainId, onReturnTo, settings }) {
         setBusy(true);
         try {
             if (editing) {
-                // No host call replaces a network in one step: remove the old
-                // descriptor, add the new one, and put the old one back if
-                // the new one is refused.
-                const { isUserAdded: _flag, ...previous } = original;
-                await messaging.removeCustomChain({ chainId: original.id });
+                const r = await messaging.replaceCustomChain({ chainId: original.id, descriptor });
                 mirrorRemove(original.id);
-                try {
-                    const r = await messaging.addCustomChain({ descriptor });
-                    mirrorAdd(r?.descriptor ?? descriptor);
-                } catch (err) {
-                    try {
-                        const back = await messaging.addCustomChain({ descriptor: previous });
-                        mirrorAdd(back?.descriptor ?? previous);
-                    } catch { /* the error below still names the refusal */ }
-                    throw err;
-                }
+                mirrorAdd(r?.descriptor ?? descriptor);
                 showToast({ message: t('settings.testNetworks.form.saved', { name: descriptor.displayName || descriptor.id }), variant: 'success' });
             } else {
                 const r = await messaging.addCustomChain({ descriptor });

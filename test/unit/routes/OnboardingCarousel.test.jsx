@@ -28,6 +28,7 @@ import { Onboarding } from '../../../packages/core/src/shared/routes/Onboarding.
 import { MessagingProvider } from '../../../packages/core/src/shared/MessagingProvider.jsx';
 import { LICENSE_VERSION } from '../../../packages/core/src/buildInfo.js';
 import * as branding from '../../../packages/core/src/branding/branding.js';
+import { useFakeTimeouts } from '../../helpers/fakeTimeouts.js';
 
 const carouselCss = readFileSync(
     join(process.cwd(), 'packages/core/src/shared/routes/OnboardingCarousel.module.css'),
@@ -271,7 +272,7 @@ describe('OnboardingCarousel: paginated (default motion)', () => {
     });
 
     it('auto-advances when enabled, then stops the moment the user interacts', () => {
-        vi.useFakeTimers();
+        useFakeTimeouts();
         stubMatchMedia(false);
         try {
             render(React.createElement(OnboardingCarousel, {
@@ -298,7 +299,7 @@ describe('OnboardingCarousel: paginated (default motion)', () => {
 
 describe('OnboardingCarousel: reduced motion', () => {
     it('stacks every frame without starting auto-advance', () => {
-        vi.useFakeTimers();
+        useFakeTimeouts();
         stubMatchMedia(true);
         const intervalSpy = vi.spyOn(globalThis, 'setInterval');
         const onDone = vi.fn();
@@ -361,19 +362,28 @@ describe('Onboarding: explainer gating', () => {
         globalThis.localStorage.setItem('xc:licenseAcceptedVersion', LICENSE_VERSION);
     }
 
-    it('keeps only the intro carousel free of app and page headers', () => {
+    it('keeps the licence and intro carousel free of app and page headers', () => {
         stubMatchMedia(false);
+        fireEvent.pointerDown(document.body);
 
         const license = mountOnboarding();
-        const licenseBanner = screen.getAllByRole('banner')
-            .find((banner) => within(banner).queryByRole('region', { name: 'App header' }));
-        expect(licenseBanner).toBeDefined();
-        expect(within(licenseBanner).getByRole('region', { name: 'App header' }))
-            .toBeInTheDocument();
-        expect(within(licenseBanner).getByRole('heading', { name: 'License Agreement' }))
-            .toBeInTheDocument();
+        expect(screen.queryByRole('region', { name: 'App header' })).not.toBeInTheDocument();
+        const title = screen.getByRole('heading', { name: 'License Agreement' });
+        const logo = screen.getByRole('img', { name: 'XChain Wallet' });
+        const bodyHeader = screen.getByRole('banner');
+        expect(bodyHeader).toContainElement(logo);
+        expect(bodyHeader).toContainElement(title);
+        expect(screen.getAllByRole('heading', { name: 'License Agreement' })).toHaveLength(1);
+        expect(logo.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(title).toHaveFocus();
+        expect(title).toHaveAttribute('data-quiet-focus');
 
         license.unmount();
+        const addWalletLicense = mountOnboarding({ onBack() {} });
+        expect(screen.getAllByRole('banner')).toHaveLength(1);
+        expect(screen.getAllByRole('heading', { name: 'License Agreement' })).toHaveLength(1);
+        addWalletLicense.unmount();
+
         acceptLicense();
         const carousel = mountOnboarding();
 
@@ -689,9 +699,10 @@ describe('Onboarding: demo entry', () => {
         const chainIds = importMnemonic.mock.calls[0][0].activeChainIds;
         expect(chainIds[0]).toBe('bitcoin-mainnet');
         expect(chainIds).toEqual(expect.arrayContaining(['bitcoin-testnet', 'bitcoin-regtest']));
-        expect(importMnemonic.mock.calls[0][0].password).toMatch(/^[0-9a-f]{64}$/);
+        // The fixed demo password, so a demo whose marker is lost still opens.
+        expect(importMnemonic.mock.calls[0][0].password).toBe('demo');
         expect(globalThis.localStorage.getItem('xc:demoWalletId')).toBe('demo-wallet');
-        expect(globalThis.localStorage.getItem('xc:demoWalletPassword')).toBe(importMnemonic.mock.calls[0][0].password);
+        expect(globalThis.localStorage.getItem('xc:demoWalletPassword')).toBe('demo');
     });
 
     it.each([

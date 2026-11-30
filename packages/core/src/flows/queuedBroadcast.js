@@ -28,31 +28,75 @@
 // record to preserve the work.
 
 import { createPendingTx, queuedRevealOf } from '../schemas/pendingTx.js';
+import { rawTxid } from '../signers/verifySignedTx.js';
 import { assertSigningAllowed } from './panicMode.js';
 import { assertMainnetActionAllowed } from './mainnetPrelaunch.js';
 import { classifyBroadcastFailure, isAlreadyOnNetworkRejection } from './broadcastPermanence.js';
 import { releaseAdsReservation, settleAdsReservation } from './ads.js';
+import {
+    bookQueuedCommitLeg,
+    bookQueuedDelivery,
+    canBookQueuedDeliveryBeforeTerminal,
+} from './adsDelivery.js';
+import { retiredRevealReleasesDonation } from './nativeFeeLane.js';
+import { stampPendingTxAdsBooking } from '../notifications/pendingTxBridge.js';
 
 // §36: a queued send that carries the automatic donation holds the claim on
-// the queue under its PendingTx id (submitAction). Delivery settles it, and a
-// permanent refusal or a discard lets it go, so the next send may carry the
-// payout. Bookkeeping only: it never changes what this drain returns.
-async function endAdsClaim(vault, pendingTxId, delivered) {
+// the queue under its PendingTx id (submitAction). Delivery or a landed commit
+// settles it; a refusal before any leg lands or a discard lets it go.
+// Bookkeeping only: it never changes what this drain returns.
+async function releaseAdsClaim(vault, pendingTxId) {
     try {
-        if (delivered) await settleAdsReservation({ vault, reservationId: pendingTxId });
-        else await releaseAdsReservation({ vault, reservationId: pendingTxId });
+        await releaseAdsReservation({ vault, reservationId: pendingTxId });
     } catch {
         // A refused settings write leaves the claim for reconcileAdsReservation.
     }
 }
 
-// In-flight drain guard. `broadcastTx` is an irreversible effector, so two
-// concurrent drains of the same record (double-click, or popup + background
-// racing) must not both reach the network. A drain claims its id here
-// synchronously before its first await, so a second call started in the same
-// context sees the claim and short-circuits. Cross-context / crash recovery is
-// handled by the persisted 'broadcasting' status transition.
+// Settle the claim once either leg reached the network, even when a later leg
+// was refused. The queued contribution belongs to the landed transaction.
+async function settleAdsClaim(vault, pendingTxId, record) {
+    const reservationId = typeof record?.adsCommit?.reservationId === 'string' && record.adsCommit.reservationId
+        ? record.adsCommit.reservationId : pendingTxId;
+    try {
+        await settleAdsReservation({ vault, reservationId });
+    } catch {
+        // A refused settings write leaves the claim for reconcileAdsReservation.
+    }
+}
+
+async function finishPermanentAdsClaim(vault, pendingTxId, record) {
+    if (record.commitLanded !== true
+        || retiredRevealReleasesDonation(record.adsCommit)) {
+        await releaseAdsClaim(vault, pendingTxId);
+        return;
+    }
+    await settleAdsClaim(vault, pendingTxId, record);
+}
+
+async function bookDeliveryBeforeTerminal(vault, chainRegistry, pendingTxId, record) {
+    let adsBooking = record.adsBooking;
+    await bookQueuedDelivery({
+        vault,
+        chainRegistry,
+        pendingTxId,
+        adsCommit: record.adsCommit ?? null,
+        stampBooking: async (bookingVault, id, booking) => {
+            adsBooking = { id, ...booking, paid: true, booked: true };
+            await stampPendingTxAdsBooking(bookingVault, id, booking);
+        },
+    });
+    return adsBooking;
+}
+
+// In-flight send guard. `broadcastTx` is an irreversible effector, so drains
+// and discards of the same record must exclude each other. Each operation
+// claims its id synchronously before its first await. Cross-context / crash
+// recovery is handled by the persisted 'broadcasting' status transition.
 const inFlightDrains = new Set();
+
+// The code a discard rejects with while another drain or discard holds the record.
+export const QUEUED_BROADCAST_BUSY = 'QUEUED_BROADCAST_BUSY';
 
 export class NoQueuedTxError extends Error {
     constructor(id) {
@@ -60,6 +104,17 @@ export class NoQueuedTxError extends Error {
         this.name = 'NoQueuedTxError';
         this.pendingTxId = id;
     }
+}
+
+function deliveredTxid(txHex, result, fallback) {
+    if (typeof fallback === 'string' && fallback) return fallback;
+    let fromBytes = null;
+    try { fromBytes = rawTxid(txHex); } catch { /* response or stored id may still be usable */ }
+    const response = typeof result === 'string' ? result : result?.txid;
+    const normalized = (value) => (
+        typeof value === 'string' && /^[0-9a-f]{64}$/i.test(value) ? value.toLowerCase() : null
+    );
+    return normalized(fromBytes) ?? normalized(response);
 }
 
 /**
@@ -74,6 +129,7 @@ export class NoQueuedTxError extends Error {
  * @property {string} txHex                       signed tx
  * @property {string} [psbtHex]                   optional; retained for parity with PendingTx shape
  * @property {string} [existingPendingTxId]       if set, update that record instead of creating a new one
+ * @property {object | null} [adsCommit]           compose-time ADS verdict for eventual delivery
  */
 
 /**
@@ -97,6 +153,7 @@ export async function enqueueSignedTx({
     txHex,
     psbtHex = '',
     existingPendingTxId,
+    adsCommit,
 }) {
     if (!vault) throw new Error('enqueueSignedTx: vault is required');
     if (typeof txHex !== 'string' || txHex.length === 0) {
@@ -113,13 +170,14 @@ export async function enqueueSignedTx({
             txHex,
             psbtHex: existing.psbtHex || psbtHex,
             error: null,
+            ...(adsCommit !== undefined ? { adsCommit } : {}),
         };
     } else {
         record = createPendingTx({
             chain, network, fromAddress, toAddress, action, actionSummary,
             psbtHex,
         });
-        record = { ...record, status: 'queued', txHex };
+        record = { ...record, status: 'queued', txHex, ...(adsCommit !== undefined ? { adsCommit } : {}) };
     }
     await vault.pendingTxs.put(record);
     return { pendingTxId: record.id, pendingTx: record };
@@ -151,8 +209,8 @@ export async function listQueuedBroadcasts({ vault, chainId, chainRegistry }) {
 
 /**
  * Attempt to broadcast a single queued PendingTx. Transitions:
- *   success              → status='broadcast', broadcastAt = now
- *   already on network   → status='broadcast' (the node holds this txid)
+ *   success              → status='broadcast', broadcastAt and txid recorded
+ *   already on network   → status='broadcast', bytes-derived txid recorded
  *   transient failure    → stays 'queued', error recorded, retry allowed
  *   permanent failure    → status='failed' (§5.3: inputs gone; only a
  *                          re-compose can succeed, so it stops retrying)
@@ -179,11 +237,11 @@ export async function drainQueuedBroadcast({
         throw new Error('drainQueuedBroadcast: pendingTxId is required');
     }
 
-    // Claim the drain synchronously, before any await, so a concurrent call in
-    // the same context short-circuits instead of double-broadcasting.
+    // Claim the id synchronously, before any await, so a concurrent drain or
+    // discard in the same context cannot race this irreversible operation.
     if (inFlightDrains.has(pendingTxId)) {
         throw new Error(
-            `drainQueuedBroadcast: PendingTx "${pendingTxId}" is already being broadcast`,
+            `drainQueuedBroadcast: PendingTx "${pendingTxId}" is already being broadcast or discarded`,
         );
     }
     inFlightDrains.add(pendingTxId);
@@ -266,8 +324,13 @@ export async function drainQueuedBroadcast({
             // marked commit-landed: a crash from here resumes with the reveal
             // alone, and a refused reveal keeps the record 'broadcast' on the
             // commit's txid instead of retiring the commit's spend as 'failed'.
+            // The landed commit is booked as its own transaction first, as the live send books it.
+            const commitAdsBooking = await bookQueuedCommitLeg({
+                vault, chainRegistry, pendingTxId, adsCommit: existing.adsCommit ?? null,
+            });
             current = {
                 ...existing,
+                ...commitAdsBooking,
                 status: 'broadcasting',
                 error: null,
                 txid: reveal.txid ?? existing.txid,
@@ -282,22 +345,46 @@ export async function drainQueuedBroadcast({
                 // a refused write leaves the pair on disk, and a resume re-sends
                 // the commit, which the node answers as already known.
             }
+            if (!retiredRevealReleasesDonation(current.adsCommit)) {
+                await settleAdsClaim(vault, pendingTxId, current);
+            }
+            // The commit request is a window in which another context can arm
+            // the freeze. Keep its landed reveal queued until the freeze lifts.
+            try {
+                assertSigningAllowed();
+            } catch (err) {
+                try { await vault.pendingTxs.put({ ...current, status: 'queued', error: null }); } catch { /* retry resumes the pair */ }
+                throw err;
+            }
         }
 
+        let broadcastResult;
         try {
-            await sdk.encoder.broadcastTx(current.txHex);
+            broadcastResult = await sdk.encoder.broadcastTx(current.txHex);
         } catch (err) {
             // Settle "already known" as delivery: the node holds this txid, so
             // retiring it as 'failed' would invite a re-compose that pays twice.
             if (isAlreadyOnNetworkRejection(err)) {
+                const bookFirst = canBookQueuedDeliveryBeforeTerminal({
+                    chainRegistry, adsCommit: current.adsCommit ?? null,
+                });
+                const adsBooking = bookFirst
+                    ? await bookDeliveryBeforeTerminal(vault, chainRegistry, pendingTxId, current)
+                    : current.adsBooking;
                 const delivered = {
                     ...current,
+                    ...(adsBooking ? { adsBooking } : {}),
+                    txid: deliveredTxid(current.txHex, null, current.txid),
                     status: 'broadcast',
                     broadcastAt: new Date().toISOString(),
                     error: null,
                 };
                 await vault.pendingTxs.put(delivered);
-                await endAdsClaim(vault, pendingTxId, true);
+                if (!bookFirst) {
+                    await bookQueuedDelivery({
+                        vault, chainRegistry, pendingTxId, adsCommit: delivered.adsCommit ?? null,
+                    });
+                }
                 if (onProgress) {
                     try { onProgress('broadcast', { pendingTxId }); } catch { /* swallow */ }
                 }
@@ -306,14 +393,26 @@ export async function drainQueuedBroadcast({
             return await settleDrainFailure(vault, pendingTxId, current, err);
         }
 
+        const bookFirst = canBookQueuedDeliveryBeforeTerminal({
+            chainRegistry, adsCommit: current.adsCommit ?? null,
+        });
+        const adsBooking = bookFirst
+            ? await bookDeliveryBeforeTerminal(vault, chainRegistry, pendingTxId, current)
+            : current.adsBooking;
         const broadcast = {
             ...current,
+            ...(adsBooking ? { adsBooking } : {}),
+            txid: deliveredTxid(current.txHex, broadcastResult, current.txid),
             status: 'broadcast',
             broadcastAt: new Date().toISOString(),
             error: null,
         };
         await vault.pendingTxs.put(broadcast);
-        await endAdsClaim(vault, pendingTxId, true);
+        if (!bookFirst) {
+            await bookQueuedDelivery({
+                vault, chainRegistry, pendingTxId, adsCommit: broadcast.adsCommit ?? null,
+            });
+        }
         if (onProgress) {
             try { onProgress('broadcast', { pendingTxId }); } catch { /* swallow */ }
         }
@@ -349,8 +448,7 @@ async function settleDrainFailure(vault, pendingTxId, record, err) {
     await vault.pendingTxs.put(status === 'failed' && record.commitLanded === true
         ? commitLandedRecord(record, msg)
         : { ...record, status, error: msg });
-    // Bytes that can never confirm never pay the donation.
-    if (status === 'failed') await endAdsClaim(vault, pendingTxId, false);
+    if (status === 'failed') await finishPermanentAdsClaim(vault, pendingTxId, record);
     const refreshed = await vault.pendingTxs.get(pendingTxId);
     return { pendingTx: refreshed, broadcast: false, error: msg, permanence };
 }
@@ -361,30 +459,44 @@ async function settleDrainFailure(vault, pendingTxId, record, err) {
  * Removes a record in either status a drain will send: 'queued', or
  * 'broadcasting' left behind by an interrupted claim. A claimed record left in
  * place keeps netting its spend and is rebuilt into the queue on the next boot.
- * A claim this context is draining right now is kept: that drain settles it.
+ * A live claim is kept: the operation holding that claim settles it, and this
+ * call rejects with code QUEUED_BROADCAST_BUSY rather than resolving false,
+ * because the holder can still fail and leave the record queued. A caller
+ * keeps or journals its discard on that rejection, as on any other.
  *
  * @param {{ vault: import('../storage/Vault.js').Vault, pendingTxId: string }} opts
- * @returns {Promise<boolean>}   true if a record left the queue (removed, or kept as commit-landed)
+ * @returns {Promise<boolean>}   true if a record left the queue (removed, or kept as commit-landed);
+ *   false when nothing is left to discard (missing or already terminal)
  */
 export async function discardQueuedBroadcast({ vault, pendingTxId }) {
     if (!vault) throw new Error('discardQueuedBroadcast: vault is required');
     if (typeof pendingTxId !== 'string' || !pendingTxId) {
         throw new Error('discardQueuedBroadcast: pendingTxId is required');
     }
-    const existing = await vault.pendingTxs.get(pendingTxId);
-    if (!existing) return false;
-    if (existing.status !== 'queued' && existing.status !== 'broadcasting') return false;
-    if (inFlightDrains.has(pendingTxId)) return false;
-    // Keep a discarded reveal whose commit landed, so the commit's spend stays netted.
-    if (existing.commitLanded === true) {
-        await vault.pendingTxs.put(commitLandedRecord(existing, 'reveal discarded; its commit is already on the network'));
-        await endAdsClaim(vault, pendingTxId, false);
-        return true;
+    if (inFlightDrains.has(pendingTxId)) {
+        throw Object.assign(
+            new Error(`discardQueuedBroadcast: PendingTx "${pendingTxId}" is already being broadcast or discarded`),
+            { code: QUEUED_BROADCAST_BUSY },
+        );
     }
-    const removed = await vault.pendingTxs.delete(pendingTxId);
-    // Discarded bytes never pay the donation, so the next send may carry it.
-    await endAdsClaim(vault, pendingTxId, false);
-    return removed;
+    inFlightDrains.add(pendingTxId);
+    try {
+        const existing = await vault.pendingTxs.get(pendingTxId);
+        if (!existing) return false;
+        if (existing.status !== 'queued' && existing.status !== 'broadcasting') return false;
+        // Keep a discarded reveal whose commit landed, so the commit's spend stays netted.
+        if (existing.commitLanded === true) {
+            await vault.pendingTxs.put(commitLandedRecord(existing, 'reveal discarded; its commit is already on the network'));
+            await releaseAdsClaim(vault, pendingTxId);
+            return true;
+        }
+        const removed = await vault.pendingTxs.delete(pendingTxId);
+        // Discarded bytes never pay the donation, so the next send may carry it.
+        await releaseAdsClaim(vault, pendingTxId);
+        return removed;
+    } finally {
+        inFlightDrains.delete(pendingTxId);
+    }
 }
 
 /**
@@ -401,6 +513,7 @@ function commitLandedRecord(existing, error) {
         status: 'broadcast',
         broadcastAt: existing.broadcastAt ?? new Date().toISOString(),
         txid: existing.commitTxid ?? existing.txid,
+        revealRetired: true,
         error,
     };
 }

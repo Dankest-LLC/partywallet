@@ -65,6 +65,7 @@ import { buildBalanceRows, formatAmount } from './BalanceList.jsx';
 import { FeeSection } from './formStandard/FeeSection.jsx';
 import { FormAction, FormFrame, FormSection, FromSection, joinSummary, useFormSections } from './formStandard/index.js';
 import { ResultScreen } from './ResultScreen.jsx';
+import { MobileAutopayNotice } from './MobileAutopayNotice.jsx';
 import { NATIVE_FEE_WARNING } from '../../sdk/nativeFeePreflight.js';
 import { submitFailureMessage, SIGNED_NOT_BROADCAST_TITLE } from '../utils/submitFailureMessage.js';
 import { preferredSourceId } from '../addressSelection.js';
@@ -365,13 +366,12 @@ export function PlaceOrderPanel({
         chainId, tick: tick2, skip: tick2.toUpperCase() === coinTicker,
     });
 
-    // PC-16: the GIVE side is the chain's native coin - the (only) shape
-    // that settles via CoinPay and can arm auto-pay. Buy gives tick2,
+    // The GIVE side is the chain's native coin, the only shape that settles
+    // via CoinPay and can arm auto pay. Buy gives tick2,
     // sell gives tick1.
     const giveIsNative = Boolean(coinTicker) &&
         (side === 'buy' ? tick2 : tick1).toUpperCase() === coinTicker;
-    // Software signers only: HW and watch-only can never sign unattended,
-    // so they stay notify-only (checkbox hidden, copy explains).
+    // Device and remote signers stay off because they cannot sign unattended.
     const { isWatcherMode } = useWalletMode();
     const signsUnattended = !isWatcherMode && !isHwSource(fromAddress);
     const autopayEligible = giveIsNative && signsUnattended;
@@ -876,13 +876,15 @@ export function PlaceOrderPanel({
                     }}
                 />
                 {result?.autopayArmed === true ? (
-                    <StatusMessage variant="success">
-                        {t('components.placeOrderPanel.coinpayAutoPayIsArmed')}
-                    </StatusMessage>
+                    <>
+                        <StatusMessage variant="success">
+                            {t('components.placeOrderPanel.coinpayAutoPayIsArmed')}
+                        </StatusMessage>
+                        <MobileAutopayNotice />
+                    </>
                 ) : result?.autopayArmed === false ? (
                     <StatusMessage variant="error">
                         {t('components.placeOrderPanel.theOrderWasPlacedBut')}
-                        {result?.autopayConsentError ? ` (${result.autopayConsentError})` : ''}
                         {t('components.placeOrderPanel.matchesWillNeedManualPayment')}
                     </StatusMessage>
                 ) : null}
@@ -1076,14 +1078,21 @@ export function PlaceOrderPanel({
             borderRadius: 'var(--xc-card-radius)',
             fontSize: '0.75rem',
         }}>
-            {signsUnattended ? (
+            <Switch
+                label={t('components.placeOrderPanel.enableCoinpayAutoPay')}
+                help={`${coinpaySettles} ${t('components.placeOrderPanel.helpAutopay')}`}
+                checked={autopayArm}
+                disabled={!signsUnattended}
+                onChange={(e) => setAutopayEnabled(e.target.checked)}
+            />
+            {!signsUnattended ? (
+                <StatusMessage variant="info" role="note">
+                    {isWatcherMode
+                        ? t('components.placeOrderPanel.autoPayIsUnavailableIn')
+                        : t('components.placeOrderPanel.autoPayIsUnavailableFor')}
+                </StatusMessage>
+            ) : (
                 <>
-                    <Switch
-                        label={t('components.placeOrderPanel.enableCoinpayAutoPay')}
-                        help={`${coinpaySettles} ${t('components.placeOrderPanel.helpAutopay')}`}
-                        checked={autopayEnabled}
-                        onChange={(e) => setAutopayEnabled(e.target.checked)}
-                    />
                     {autopayEnabled ? null : (
                         <p style={{ margin: '0 0 var(--xc-space-1)', color: 'var(--xc-text-muted)' }}>
                             {t('components.placeOrderPanel.autoPayOffLine')}
@@ -1107,6 +1116,7 @@ export function PlaceOrderPanel({
                             </li>
                         ))}
                     </ul>
+                    <MobileAutopayNotice />
                     {coinpayArmShown && exposure && exposure[chainId] ? (
                         <p style={{ margin: 'var(--xc-space-2) 0 0', color: 'var(--xc-text-muted)' }}>
                             {t('components.placeOrderPanel.outstandingAutoPayExposureOn')}{' '}
@@ -1115,15 +1125,6 @@ export function PlaceOrderPanel({
                             {t('components.placeOrderPanel.evenIfTheServiceThat')}
                         </p>
                     ) : null}
-                </>
-            ) : (
-                <>
-                    <p style={{ margin: 0, color: 'var(--xc-text-muted)' }}>{coinpaySettles}</p>
-                    <p style={{ margin: 'var(--xc-space-2) 0 0', color: 'var(--xc-text-muted)' }}>
-                        {isWatcherMode
-                            ? t('components.placeOrderPanel.autoPayIsUnavailableIn')
-                            : t('components.placeOrderPanel.autoPayIsUnavailableFor')}
-                    </p>
                 </>
             )}
         </div>
@@ -1380,8 +1381,8 @@ export function PlaceOrderPanel({
                             onPayChange={(raw) => editTicket('pay', raw)}
                             onGetChange={(raw) => editTicket('get', raw)}
                             onSettle={() => setTicketDraft(null)}
-                            payBalance={`Balance ${balanceFor(payTick) ?? '-'}`}
-                            getNote={price ? `at ${trimAmountTail(price)} each` : ''}
+                            payBalance={t('market.trade.balance', { amount: balanceFor(payTick) ?? '-' })}
+                            getNote={price ? t('market.trade.priceEach', { price: trimAmountTail(price) }) : ''}
                             onFlip={() => setSide(side === 'buy' ? 'sell' : 'buy')}
                         />
                     ) : (

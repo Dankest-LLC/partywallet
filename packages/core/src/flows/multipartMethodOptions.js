@@ -10,10 +10,19 @@ function invalidQuote(method) {
     return error;
 }
 
+export function multipartReviewFee(quote) {
+    if (Array.isArray(quote?.outputs)) {
+        if (quote.outputs.length !== quote.parts + 1) return NaN;
+        return quote.outputs.reduce((total, value) => total + value, 0);
+    }
+    return quote?.fundingTotal;
+}
+
 function methodSummary(method, quote) {
     if (quote === null) return { summary: null, fee: null };
 
-    const { parts, transactions, fee } = quote;
+    const { parts, transactions } = quote;
+    const fee = multipartReviewFee(quote);
     const partsValid = Number.isInteger(parts)
         && parts >= 2
         && parts <= MULTIPART_FILE_MAX_PARTS;

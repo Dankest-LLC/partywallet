@@ -116,6 +116,13 @@ const messages = {
     'send.destination.placeholder': 'Enter an address or name…',
     'send.destination.help':
         'The address or contact that receives this payment. Check the address carefully; a sent payment is final.',
+    'send.destination.bridgeWarning':
+        "This address is only for moving tokens between networks. A regular Send here can't be recovered and doesn't create tokens on the other network. Go back and use Move across chains instead.",
+    'send.destination.burnWarning':
+        "This is the network's burn address. Anything sent here is destroyed and can't be recovered.",
+    'send.destination.recipientWarning': 'Recipient {number}: {warning}',
+    'send.dispenser.belowFiatFill':
+        "At the current rate, this payment is worth about {payment} {fiat}, below the {price} {fiat} needed for one fill. The price can move before the payment lands; if it's still too low, you receive nothing and the payment isn't returned.",
     'send.amount.help':
         'How much of the selected asset to send. Max fills the most this From address can send after the network fee.',
     'send.paste.checkLabel': 'Check pasted recipient',
@@ -126,8 +133,9 @@ const messages = {
     'send.saveRecipient.saving': 'Saving…',
     'send.saveRecipient.saved': 'Recipient saved to contacts.',
     'send.token.hint': "Choose the coin or token to send. The network's own coin is selected by default.",
-    'send.balance.unavailable': 'Balance unavailable ({error})',
     'send.balance.unknown': 'Balance unavailable',
+    'send.balance.pendingUnknown':
+        'The balance service is still catching up on unconfirmed transactions, so part of this amount may already be spent.',
     'send.balance.available': '{amount} {ticker} available',
     'send.destroy.balanceShort':
         'This address holds {balance} {tick} now, less than the {amount} {tick} this destroy burns. Nothing was signed. Review the amount and try again.',
@@ -201,6 +209,9 @@ const messages = {
     'send.multiText.fileHelp':
         'A .csv or .txt file with one recipient per line: {format}. A header row is fine. A valid file fills the box above, where you can still edit it.',
     'send.multiText.fileInput': 'Choose a CSV file of recipients',
+    'send.fromSection.addressLabel': 'From address',
+    'send.fromSection.pickerLockedReason': 'This action signs from this address only',
+    'send.networkHelp': 'The chain this payment is sent on. Your From address, the token and the network fee are all on this network.',
 };
 
 addEnglish(messages);

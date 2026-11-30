@@ -24,11 +24,16 @@ import { withAccountLock } from './accountLock.js';
  * @param {import('../storage/Vault.js').Vault} vault
  * @param {string} accountId
  * @param {{ walletId?: string, chainId?: string }} [expectedScope]
- * @param {{ accountLocked?: boolean }} [options]  true when the caller already holds the account lock
+ * @param {{ accountLocked?: boolean, hours?: number, now?: () => number }} [options]
+ *        true when the caller already holds the account lock
  *        (the co-sign decision does), so write() does not queue behind its own caller
  * @returns {import('./vaultWindowStore.js').WindowPersistence}
  */
-export function createVaultWindowPersistence(vault, accountId, expectedScope = {}, { accountLocked = false } = {}) {
+export function createVaultWindowPersistence(vault, accountId, expectedScope = {}, {
+    accountLocked = false,
+    hours,
+    now,
+} = {}) {
     if (!vault || !vault.coSignerAccounts
         || typeof vault.coSignerAccounts.get !== 'function'
         || typeof vault.coSignerAccounts.put !== 'function') {
@@ -54,20 +59,75 @@ export function createVaultWindowPersistence(vault, accountId, expectedScope = {
         return acct;
     }
 
+    const tracksCoverage = Number.isFinite(hours) && hours > 0;
+    const readNow = typeof now === 'function' ? now : Date.now;
+    const coverageStart = () => Math.max(0, readNow() - hours * 3600 * 1000);
+
+    function legacyCoverageStart(state, policyHours) {
+        const earliestEntry = Array.isArray(state?.entries) ? state.entries.reduce((earliest, entry) => (
+            Number.isFinite(entry?.t) ? Math.min(earliest, entry.t) : earliest
+        ), Number.POSITIVE_INFINITY) : Number.POSITIVE_INFINITY;
+        const observedAt = Number.isFinite(earliestEntry) ? earliestEntry
+            : (Number.isFinite(state?.lastSeen) ? state.lastSeen : readNow());
+        return Math.max(0, observedAt - policyHours * 3600 * 1000);
+    }
+
+    function writtenCoverageStart(acct, state) {
+        if (tracksCoverage) {
+            return Math.max(coverageStart(), Number.isFinite(acct.window?.coverageStart)
+                ? acct.window.coverageStart : 0);
+        }
+        if (acct.window !== null && acct.window !== undefined
+            && Object.prototype.hasOwnProperty.call(acct.window, 'coverageStart')) {
+            return acct.window.coverageStart;
+        }
+        if (Object.prototype.hasOwnProperty.call(state, 'coverageStart')) return state.coverageStart;
+        const policyHours = acct.policy?.maxPerWindow?.hours;
+        if (!Number.isFinite(policyHours) || policyHours <= 0) return undefined;
+        return legacyCoverageStart(state, policyHours);
+    }
+
+    async function read() {
+        const acct = requireAccountScope(await vault.coSignerAccounts.get(accountId));
+        const state = acct.window ?? null;
+        if (!tracksCoverage || state === null) return state;
+        if (!Object.prototype.hasOwnProperty.call(state, 'coverageStart')) {
+            const start = legacyCoverageStart(state, hours);
+            if (!Number.isFinite(start) || start < 0) {
+                throw new Error('window coverage boundary is invalid');
+            }
+            const migrated = { ...state, coverageStart: start };
+            await vault.coSignerAccounts.put({
+                ...acct,
+                window: migrated,
+                updatedAt: new Date().toISOString(),
+            });
+            return migrated;
+        }
+        if (state.coverageStart === null) throw new Error('window coverage boundary is unknown');
+        if (!Number.isFinite(state.coverageStart) || state.coverageStart < 0) {
+            throw new Error('window coverage boundary is invalid');
+        }
+        if (coverageStart() < state.coverageStart) {
+            throw new Error('window coverage does not span the configured duration');
+        }
+        return state;
+    }
+
     return {
         // True when write() queues for the account lock itself. A caller already
         // holding that lock must not pair this port with a second lock of its own.
         locksAccount: !accountLocked,
         async read() {
-            const acct = requireAccountScope(await vault.coSignerAccounts.get(accountId));
-            return acct.window ?? null;
+            return tracksCoverage && !accountLocked ? withAccountLock(accountId, read) : read();
         },
         async write(state) {
             const store = async () => {
                 const acct = requireAccountScope(await vault.coSignerAccounts.get(accountId));
+                const start = writtenCoverageStart(acct, state);
                 await vault.coSignerAccounts.put({
                     ...acct,
-                    window: state,
+                    window: start === undefined ? state : { ...state, coverageStart: start },
                     updatedAt: new Date().toISOString(),
                 });
             };
@@ -109,7 +169,7 @@ export function buildAccountWindowStore({ vault, account, now, accountLocked = f
         persistence: createVaultWindowPersistence(vault, account.id, {
             walletId: account.walletId,
             chainId: account.chainId,
-        }, { accountLocked }),
+        }, { accountLocked, hours: win.hours, now }),
         hours: win.hours,
         now,
     });

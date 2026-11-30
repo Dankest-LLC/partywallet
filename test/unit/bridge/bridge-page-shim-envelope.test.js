@@ -34,6 +34,7 @@
 
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import providerSource from '../../../packages/extension/src/inject/xchainProvider.js?raw';
+import { SIGN_ACTION_ENABLED } from '../../../packages/extension/src/bridge/signActionEnabled.js';
 
 const { sendToken } = vi.hoisted(() => ({ sendToken: vi.fn() }));
 
@@ -94,6 +95,12 @@ function makeVault() {
             list: async () => [...sites.values()],
             findBy: async (field, value) => [...sites.values()].filter((s) => s[field] === value),
             put: async (s) => { sites.set(s.id, s); return s; },
+            update: async (id, decide) => {
+                const next = decide(sites.get(id) ?? null);
+                if (next == null) return false;
+                sites.set(next.id, next);
+                return true;
+            },
             delete: async (id) => { sites.delete(id); },
         },
     };
@@ -221,6 +228,7 @@ describe('what the reference dApp sees through the real provider', () => {
             'getBalances',
             'getSupportedChains',
             'isXChainWallet',
+            'login',
             'off',
             'on',
             'parallel',
@@ -246,6 +254,19 @@ describe('what the reference dApp sees through the real provider', () => {
         expect(result.ok).toBe(false);
         expect(result.error).toBe('INTERNAL_ERROR');
         expect(result.message).toMatch(/invalid response envelope/);
+    });
+
+    it('routes login to its dedicated request type and keeps signIn as an alias', async () => {
+        const requestTypes = [];
+        relayOverride = (data) => {
+            requestTypes.push(data.type);
+            reply(data.id, { ok: true, result: { ok: true } });
+        };
+
+        await provider.login({ appId: 'login-route' });
+        await provider.signIn({ appId: 'sign-in-route' });
+
+        expect(requestTypes).toEqual(['bridge.login', 'bridge.signIn']);
     });
 
     it('accepts responses only from the current window origin', async () => {
@@ -350,12 +371,12 @@ describe('what the reference dApp sees through the real provider', () => {
 
         const issueResult = await provider.signAction({
             chainId: CHAIN,
-            action: 'ISSUE',
+            action: 'STAKE',
             params: { asset: 'NEWCOIN', quantity: '1000000', divisibility: 0 },
         });
         expect(issueResult.ok).toBe(false);
         expect(issueResult.error).toBe('UNSUPPORTED_ACTION');
-        expect(issueResult.supportedActions).toEqual(['SEND', 'SWEEP']);
+        expect(issueResult.supportedActions).toEqual(SIGN_ACTION_ENABLED.slice());
     });
 
     it('a throttled signAction resolves THROTTLED with the retry window attached', async () => {

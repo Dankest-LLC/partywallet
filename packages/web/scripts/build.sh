@@ -49,9 +49,8 @@ pnpm --filter @xchain-wallet/web build
 bash tools/build-reproduce/check-no-dev-mock.sh
 
 # --- 4. Emit SHA256 manifest ---------------------------------------------
-# The verifier compares this manifest against the official release's
-# published RELEASE_HASHES.txt. Mismatches indicate build-environment
-# drift (toolchain pinning bug) or supply-chain tampering.
+# The verifier checks the packaged tarball against the signed release manifest,
+# extracts it, and compares this per-file manifest with the extracted content.
 #
 # No node_modules filter here, deliberately. See the extension
 # twin for the full reason: inside a `dist/` tree that pattern can only

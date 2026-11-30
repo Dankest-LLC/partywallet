@@ -52,7 +52,11 @@ function bindMessagingPubkeyLookups(sdk, descriptor) {
  * @property {(address: string, network?: string) => { valid: boolean, type: string|null, network: string|null, error: string|null }} wallet.validateAddress
  * @property {(txHex: string, encoder?: unknown) => Promise<{ txid: string }>} wallet.broadcastTx
  * @property {Object} auth
- * @property {(message: string, wif: string, opts?: { segwitNative?: boolean, segwitRedeemScript?: boolean }) => string} auth.signMessage
+ * @property {(message: string, wif: string, opts?: {
+ *     format?: 'bip322-simple',
+ *     segwitNative?: boolean,
+ *     segwitRedeemScript?: boolean
+ * }) => string} auth.signMessage
  * @property {(address: string, message: string, signature: string, network?: string) => { valid: boolean, error: string|null }} auth.verifyMessage
  * @property {(address: string, opts?: { message?: string }) => string} auth.generateChallenge
  * @property {() => Promise<void>} [init]
@@ -232,8 +236,9 @@ export class SDKRegistry {
      * REPLACES the whole map (unlike `setEndpointOverrides`, which merges)
      * so "Reset to default" on a chain actually reverts it, and
      * invalidates only the chains whose effective endpoints moved, so a
-     * settings save unrelated to endpoints does not tear down live SDK
-     * instances (and their WebSockets).
+     * settings save unrelated to endpoints does not drop live SDK
+     * instances. A dropped instance is only forgotten here; whoever holds
+     * its WebSocket (the notification service) rebinds on its next sync.
      *
      * @param {{ sdkEndpoints?: Record<string, any> }} settings full Settings record
      * @returns {{ changed: string[] }} chain ids whose instances were dropped

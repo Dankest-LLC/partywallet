@@ -101,6 +101,7 @@ function harness({ byChain = { [CHAIN]: [SOFTWARE] }, dropReveal = false } = {})
     // Everything crossing the host boundary is serialized, as it is in every shell.
     const wire = (v) => JSON.parse(JSON.stringify(v));
     const calls = [];
+    const preflight = vi.fn(async () => ({ verdict: 'pass', findings: [] }));
 
     const target = {
         getAddressesByChain: () => Promise.resolve(byChain),
@@ -108,7 +109,7 @@ function harness({ byChain = { [CHAIN]: [SOFTWARE] }, dropReveal = false } = {})
         signerReady: () => Promise.resolve({ ready: true }),
         getSettings: () => Promise.resolve({ walletMode: 'full' }),
         getSignerStatus: () => Promise.resolve({ status: 'unlocked' }),
-        preflight: () => Promise.resolve({ verdict: 'pass', findings: [] }),
+        preflight,
         composeForConfirm: async (req) => {
             calls.push({ method: 'composeForConfirm', req: wire(req) });
             const composed = await composeForConfirm({
@@ -143,7 +144,15 @@ function harness({ byChain = { [CHAIN]: [SOFTWARE] }, dropReveal = false } = {})
             return (args) => { calls.push({ method: String(prop), req: args }); return Promise.resolve({}); };
         },
     });
-    return { messaging, calls, trace, createTx, signPsbt, broadcastTx };
+    return {
+        messaging,
+        calls,
+        trace,
+        createTx,
+        signPsbt,
+        broadcastTx,
+        preflight,
+    };
 }
 
 async function mount(h) {
@@ -159,22 +168,46 @@ async function mount(h) {
     return utils;
 }
 
-async function pickFile(utils, size = FILE_BYTES) {
+async function pickFile(utils, size = FILE_BYTES, { waitUntilLoaded = true } = {}) {
     const bytes = new Uint8Array(size);
     for (let i = 0; i < size; i += 1) bytes[i] = (i * 31 + 7) & 0xff;
     const file = new File([bytes], 'big.bin', { type: 'application/octet-stream' });
     const input = utils.container.querySelector('input[type="file"]');
     await domAct(async () => { fireEvent.change(input, { target: { files: [file] } }); await drain(); });
+    // jsdom reads this File through FileReader, whose load event is a later
+    // task. Microtask draining is not a completion signal and can race the
+    // Publish click on a loaded runner. The visible field is populated only
+    // after PublishFileForm has received all bytes.
+    if (waitUntilLoaded) {
+        await waitFor(() => expect(utils.getByDisplayValue(file.name)).toBeTruthy(), WAIT);
+    }
     return file;
 }
 
-async function publishAndApprove(utils) {
+// Loaded CI venues need well over the default waits for the compose and confirm
+// round trips and for async mounts; scaled so a loaded runner does not outrun them.
+const WAIT = { timeout: slowTimeout(15000) };
+const TEST_TIMEOUT = slowTimeout(60000);
+
+async function waitForPreflight(h) {
+    await waitFor(() => {
+        expect(h.preflight).toHaveBeenCalledOnce();
+        return h.preflight.mock.results[0].value;
+    }, WAIT);
+}
+
+async function publishAndApprove(utils, h) {
     await waitFor(() => expect(utils.getByRole('button', { name: 'Publish File' }).disabled).toBe(false), WAIT);
     // No acknowledgement checkbox; the confirm screen states the permanence.
     expect(utils.queryByRole('checkbox')).toBeNull();
-    await domAct(async () => { fireEvent.click(utils.getByRole('button', { name: 'Publish File' })); await drain(); });
-    // The confirm screen arrives after the compose and preflight round trips,
-    // which take more than the default second inside a full parallel run.
+    await domAct(async () => {
+        fireEvent.click(utils.getByRole('button', { name: 'Publish File' }));
+        await drain();
+    });
+    await waitForPreflight(h);
+    await domAct(async () => {
+        await drain();
+    });
     const approve = await waitFor(() => {
         const el = utils.getByTestId('confirm-approve');
         expect(el.disabled).toBe(false);
@@ -185,11 +218,6 @@ async function publishAndApprove(utils) {
     await domAct(async () => { fireEvent.click(approve); await drain(); });
 }
 
-// Loaded CI venues need well over the default waits for the compose and confirm
-// round trips and for async mounts; scaled so a loaded runner does not outrun them.
-const WAIT = { timeout: slowTimeout(15000) };
-const TEST_TIMEOUT = slowTimeout(60000);
-
 describe('a public file above the legacy cap publishes as a Taproot envelope through the confirm lane', () => {
     beforeEach(() => { localStorage.clear(); });
 
@@ -197,7 +225,7 @@ describe('a public file above the legacy cap publishes as a Taproot envelope thr
         const h = harness();
         const utils = await mount(h);
         await pickFile(utils);
-        await publishAndApprove(utils);
+        await publishAndApprove(utils, h);
         await waitFor(() => expect(h.broadcastTx).toHaveBeenCalledTimes(2), WAIT);
 
         const compose = h.calls.find((c) => c.method === 'composeForConfirm');
@@ -234,7 +262,7 @@ describe('a public file above the legacy cap publishes as a Taproot envelope thr
         const h = harness();
         const utils = await mount(h);
         await pickFile(utils);
-        await publishAndApprove(utils);
+        await publishAndApprove(utils, h);
         await waitFor(() => expect(h.broadcastTx).toHaveBeenCalledTimes(2), WAIT);
         const composed = await h.createTx.mock.results[0].value;
         expect(composed.encoding).toBe('TAPROOT');
@@ -261,7 +289,11 @@ describe('a public file above the legacy cap publishes as a Taproot envelope thr
             fireEvent.click(utils.getByRole('button', { name: 'Publish File' }));
             await drain();
         });
-        await waitFor(() => expect(h.calls.some((c) => c.method === 'composeForConfirm')).toBe(true), WAIT);
+        await waitForPreflight(h);
+        await domAct(async () => {
+            await drain();
+        });
+        expect(h.calls.some((c) => c.method === 'composeForConfirm')).toBe(true);
         const approve = await waitFor(() => utils.getByTestId('confirm-approve'), WAIT);
         await domAct(async () => {
             fireEvent.click(approve);
@@ -279,7 +311,7 @@ describe('a public file above the legacy cap publishes as a Taproot envelope thr
     it('keeps a hardware source on the legacy ceiling and never asks for AUTO', async () => {
         const h = harness({ byChain: { [CHAIN]: [TREZOR] } });
         const utils = await mount(h);
-        await pickFile(utils);
+        await pickFile(utils, FILE_BYTES, { waitUntilLoaded: false });
         await waitFor(() => expect(utils.container.textContent).toMatch(/on-chain ceiling is/), WAIT);
         expect(h.calls.some((c) => c.method === 'composeForConfirm')).toBe(false);
     }, TEST_TIMEOUT);

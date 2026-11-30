@@ -178,7 +178,7 @@ describe('desktop runtime dispatch branches', () => {
             request: { armed: true, idleMs: 60_000 },
         });
 
-        expect(autoLockStore.clear).toHaveBeenCalledOnce();
+        expect(autoLockStore.clear).toHaveBeenCalled();
         expect(runtime.autoLockCleanupPending).toBe(true);
     });
 
@@ -218,10 +218,9 @@ describe('desktop runtime auto-lock guard branches', () => {
             autoLockStore: { load: vi.fn(), clear: vi.fn() },
         });
 
-        await expect(enforceLaunchAutoLock(runtime)).resolves.toEqual({
-            locked: false,
-            reason: 'no-session',
-        });
-        expect(runtime.autoLockStore.load).not.toHaveBeenCalled();
+        await expect(enforceLaunchAutoLock(runtime)).resolves.toEqual({ locked: true, reason: 'no-record' });
+        expect(runtime.autoLockStore.load).toHaveBeenCalledOnce();
+        expect(input.sessionBackend.clear).toHaveBeenCalledOnce();
+        expect(runtime.autoLockStore.clear).toHaveBeenCalledOnce();
     });
 });

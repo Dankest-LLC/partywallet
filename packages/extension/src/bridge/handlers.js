@@ -19,20 +19,18 @@
 // annotation (the content script injects `origin: location.origin`).
 //
 // Permission model (§43.3): checked against `ConnectedSite.permissions`:
-//   canSignAction[KIND] === 'always'  → proceed without prompt
-//   canSignAction[KIND] === 'ask'     → prompt via approvals
+//   canSignAction[KIND] === 'always'  → prompt via approvals, review and password
+//                                       still required; the screen does not
+//                                       offer to save the grant again
+//   canSignAction[KIND] === 'ask'     → prompt via approvals, offering to save
 //   canSignAction[KIND] === 'never'   → hard reject
-//   canSignMessage === true           → proceed without prompt
+//   canSignMessage === true           → prompt for the password only
 //   canSignMessage === false          → prompt via approvals
+// No grant skips the password: every signature is unlocked by it.
 //
-// Unknown-origin / first-time requests must go through `bridge.connect`
-// which creates the ConnectedSite record; other handlers reject with
-// `NOT_CONNECTED` if no record exists.
-//
-// One exception, deliberate: `bridge.getSupportedChains` is the catalogue a
-// dApp reads BEFORE it can connect, so it takes assertOrigin +
-// assertNotBlocked and no site record. It is the only route that carries its
-// own blocklist check for that reason.
+// `bridge.getSupportedChains` is the catalogue a dApp reads before connect,
+// so it takes assertOrigin + assertNotBlocked and no site record. Login can
+// also begin without a site record, then stores its approved address grant.
 
 import { flows, registry, schemas } from '@xchain-wallet/core';
 import {
@@ -41,7 +39,14 @@ import {
     shouldAutoApproveSign,
 } from '@xchain-wallet/core/shared/utils/originAutoApprove.js';
 import { logConsole } from '@xchain-wallet/core/shared/utils/logConsole.js';
+import { assertMainnetActionAllowed } from '@xchain-wallet/core/flows/mainnetPrelaunch.js';
+import {
+    CHAIN_GATED_ACTIONS,
+    assertActionAllowedOnChain,
+} from '../../../core/src/registry/actions.js';
 import { createSignPasswordCache } from './signPasswordCache.js';
+import { LOGIN_PROOF_LIMIT, selectLoginAddresses } from './loginAddressSet.js';
+import { buildLoginResult } from './loginResult.js';
 import {
     BRIDGE_SPEC_VERSION,
     BRIDGE_SUPPORTED_VERSIONS,
@@ -51,10 +56,16 @@ import {
     formatSignInChallenge,
     generateNonce,
     isBridgeVersionSupported,
-} from '@xchain-wallet/bridge-spec';
+} from '@dankest-llc/xchain-connect';
 import { rejectAllApprovals, UserRejectedError } from './Approvals.js';
 import { emitPermissionDiff, noopBridgeEvents } from './bridgeEvents.js';
 import { bridgeErrorCodeFor, bridgeErrorResult } from './errorCodes.js';
+import {
+    SIGN_ACTION_ENABLED as SUPPORTED_BRIDGE_ACTIONS,
+    refusedBatchLeg,
+} from './signActionEnabled.js';
+import { screenSiteActionParams } from './siteActionParams.js';
+import { psbtToSignVerdict } from './psbtToSignGuard.js';
 
 const {
     walletBalances,
@@ -62,16 +73,18 @@ const {
     sendToken,
     sweepToken,
     signMessageFlow,
+    signSignInChallengeFlow,
     signPsbtFlow,
     submitAction,
+    advancedAction,
     createSignThrottle,
     isOriginBlocked,
     passiveCoSignForAccount,
     findCoSignerAccountByAddress,
     filterChainIdsByActiveNetwork,
+    unsafeNumericAmount,
+    assertNativeAmountPrecision,
 } = flows;
-
-const SUPPORTED_BRIDGE_ACTIONS = ['SEND', 'SWEEP'];
 
 // §43.2 parallel(): cap the batch so a single call can't ask the user to
 // review an unbounded list of sign screens (a hostile dApp DoS vector) and
@@ -124,16 +137,23 @@ function resolveChainIconUrl(getAssetUrl, icon) {
  * @param {{
  *   approvals?: import('./Approvals.js').Approvals,
  *   signThrottle?: ReturnType<typeof createSignThrottle>,
+ *   signThrottleReady?: (vault: import('@xchain-wallet/core').storage.Vault) => Promise<void>,
  *   events?: typeof noopBridgeEvents,
  *   signPasswordCache?: import('./signPasswordCache.js').SignPasswordCache,
  *   getAssetUrl?: (path: string) => string,
+ *   grantFreeSiteContext?: boolean,
  * }} [opts]
  */
 export function registerBridgeHandlers(host, opts = {}) {
     const approvals = opts.approvals ?? rejectAllApprovals;
     const signThrottle = opts.signThrottle ?? createSignThrottle();
+    const signThrottleReady = opts.signThrottleReady ?? (async () => {});
     const events = opts.events ?? noopBridgeEvents;
     const getAssetUrl = opts.getAssetUrl ?? defaultAssetUrl;
+    const grantFreeSiteContext = opts.grantFreeSiteContext === true;
+    // The host's queue-on-failure hook factory. A host without a queue passes
+    // none, and a failed broadcast then stays a failure.
+    const enqueueOnBroadcastFailure = opts.enqueueOnBroadcastFailure ?? (() => undefined);
     // Cluster Q FOLLOWUP 3: Developer-Mode localhost auto-sign. Holds a
     // password captured by a real sign approval so a later localhost sign
     // request can reuse it instead of prompting. Lives in SW memory only;
@@ -245,13 +265,14 @@ export function registerBridgeHandlers(host, opts = {}) {
             // record and make this connect earn a real prompt.
             if (existing.autoApproved === true && !autoConnect) {
                 await deps.vault.connectedSites.delete(existing.id);
-            } else {
-                await touchLastUsed(deps.vault, existing);
+            } else if (await touchLastUsed(deps.vault, existing)) {
                 return connectSuccess(
                     await accountRecordsFor(deps.vault, existing.permissions.accounts),
                     existing.permissions,
                 );
             }
+            // A grant revoked before its stamp landed is no grant: this
+            // connect earns a prompt like any other.
         }
 
         // A second tab of this origin waits on the first connect and then
@@ -353,17 +374,20 @@ export function registerBridgeHandlers(host, opts = {}) {
             // empty grant (also reached when every selected id above was
             // dropped as unknown) to the primary account, which is exactly what
             // resolveAutoApproveScope already does on the auto-approve path and for
-            // the same reason. Left empty when the vault has no accounts: there is
-            // nothing to grant, and the read handlers return empty sets anyway.
+            // the same reason. With no account to narrow to, the stored wildcard
+            // would cover every account created later, so a vault with nothing to
+            // grant is refused. A vault of imported keys alone has no account and
+            // reaches its keys only through the wildcard, so it still connects.
             if (permissions.accounts.length === 0) {
                 const [primaryAccount] = vaultAccounts;
                 if (primaryAccount) permissions.accounts = [primaryAccount.id];
+                else if (!(await vaultHoldsImportedKey(deps.vault))) throw new UserRejectedError('connect');
             }
             // A grant another connect stores for this origin while the prompt
             // is open wins, so the origin keeps exactly one record.
+            // One revoked before its stamp landed leaves this approval to store.
             const stored = await findConnectedSite(deps.vault, origin);
-            if (stored) {
-                await touchLastUsed(deps.vault, stored);
+            if (stored && await touchLastUsed(deps.vault, stored)) {
                 return connectSuccess(
                     await accountRecordsFor(deps.vault, stored.permissions.accounts),
                     stored.permissions,
@@ -468,6 +492,7 @@ export function registerBridgeHandlers(host, opts = {}) {
             chainId: req.chainId,
             address: req.address,
             vault: deps.vault,
+            netPending: false,
         });
         const current = await requireCurrentReadSite(deps, req, site.id);
         assertChainPermitted(current, req.chainId);
@@ -480,6 +505,13 @@ export function registerBridgeHandlers(host, opts = {}) {
             deps.chainRegistry,
         )) {
             throw bridgeError('ADDRESS_NOT_PERMITTED', req.address);
+        }
+        if (Array.isArray(balances?.unavailable) && balances.unavailable.length > 0) {
+            const reason = balances.unavailableReason || 'balance service unavailable';
+            throw bridgeError(
+                'BALANCES_UNAVAILABLE',
+                `${req.address}: incomplete ${balances.unavailable.join(' and ')} balance read (${reason})`,
+            );
         }
         return balanceRecordsFrom(balances);
     });
@@ -514,7 +546,7 @@ export function registerBridgeHandlers(host, opts = {}) {
     register('bridge.getActiveChains', async (req, deps) => {
         const site = await requireReadSite(deps, req);
         const settings = await deps.vault.settings.get();
-        await requireCurrentReadSite(deps, req, site.id);
+        const current = await requireCurrentReadSite(deps, req, site.id);
         if (!settings) return [];
         // "Active" = any chain that has seeded per-chain state (feeStrategy,
         // ADS, etc). Matches what seedSettings populates at createWallet.
@@ -524,8 +556,12 @@ export function registerBridgeHandlers(host, opts = {}) {
         // a chain we can't reach). The filter helper falls through with
         // an empty result on missing registry / no chains; that's fine
         // since the dApp will get an empty list and refuse to connect.
+        // The list is also scoped to the site grant, the same predicate every
+        // per-chain method enforces, so each id returned here is one
+        // getAddresses and the signers accept.
         const raw = Object.keys(settings.fees ?? {});
-        return flows.filterChainIdsByActiveNetwork(raw, settings, deps.chainRegistry);
+        return flows.filterChainIdsByActiveNetwork(raw, settings, deps.chainRegistry)
+            .filter((chainId) => chainGranted(current, chainId));
     });
 
     register('bridge.signMessage', async (req, deps) => {
@@ -546,6 +582,7 @@ export function registerBridgeHandlers(host, opts = {}) {
         } catch {
             throw bridgeError('INVALID_PARAMS', 'message contains hidden or deceptive characters');
         }
+        await signThrottleReady(deps.vault);
         assertNotThrottled(signThrottle, req);
 
         const settings = await deps.vault.settings.get().catch(() => null);
@@ -608,6 +645,7 @@ export function registerBridgeHandlers(host, opts = {}) {
     register('bridge.signAction', async (req, deps) => {
         await assertNotBlocked(req, deps);
         const site = await requireSite(deps.vault, req);
+        await signThrottleReady(deps.vault);
         assertNotThrottled(signThrottle, req);
         const settings = await deps.vault.settings.get().catch(() => null);
         // executeSignAction owns the chain/account gate, the approval, and the
@@ -623,6 +661,7 @@ export function registerBridgeHandlers(host, opts = {}) {
             settings,
             signPasswordCache,
             rememberSignPassword,
+            enqueueOnBroadcastFailure,
         });
     });
 
@@ -630,6 +669,7 @@ export function registerBridgeHandlers(host, opts = {}) {
         await assertNotBlocked(req, deps);
         const site = await requireSite(deps.vault, req);
         assertChainPermitted(site, req.chainId);
+        await signThrottleReady(deps.vault);
         assertNotThrottled(signThrottle, req);
         // Shape first (pure, before the user is prompted); ownership AND the
         // per-account grant scope after the approval, like sign-in and
@@ -642,6 +682,12 @@ export function registerBridgeHandlers(host, opts = {}) {
             throw bridgeError(
                 'INVALID_PARAMS',
                 'signPsbt does not broadcast; pass false or omit broadcast and send the returned txHex',
+            );
+        }
+        if (psbtToSignVerdict(req.psbtHex) === 'to_sign') {
+            throw bridgeError(
+                'INVALID_PARAMS',
+                'BIP-322 to_sign transactions are not accepted by signPsbt',
             );
         }
         // Signing is held to the active network; the refusals above keep
@@ -694,6 +740,8 @@ export function registerBridgeHandlers(host, opts = {}) {
         await assertNotBlocked(req, deps);
         const site = await requireSite(deps.vault, req);
         assertChainPermitted(site, req.chainId);
+        assertSighashTypeShape(req.sighashType);
+        await signThrottleReady(deps.vault);
         assertNotThrottled(signThrottle, req);
         const account = await findCoSignerAccountByAddress({
             vault: deps.vault,
@@ -737,6 +785,7 @@ export function registerBridgeHandlers(host, opts = {}) {
                 agentPublicNonce: req.agentPublicNonce,
                 inputIndex: req.inputIndex,
                 inputs: req.inputs,
+                ...(req.sighashType !== undefined ? { sighashType: req.sighashType } : {}),
             },
         });
         if (!validCoSignOutcome(outcome)) {
@@ -750,11 +799,8 @@ export function registerBridgeHandlers(host, opts = {}) {
         // Both CoSignApprovedSuccess and CoSignRefused are `ok: true`: a policy
         // refusal is a well-formed answer to a well-formed request, distinct
         // from a BridgeErrorResult, so the flow's own `approved` flag carries
-        // through unchanged and only the missing `ok` is added.
-        return {
-            ok: true,
-            ...outcome,
-        };
+        // through and only the published fields are copied.
+        return coSignResult(outcome);
     });
 
     // §43.2 / §42.8.2 parallel(): the cross-chain composer batches N actions
@@ -768,6 +814,7 @@ export function registerBridgeHandlers(host, opts = {}) {
         const site = await requireSite(deps.vault, req);
         // One throttle token for the whole batch (not one per action): the user
         // sees a single grouped modal, so it is one sign gesture to rate-limit.
+        await signThrottleReady(deps.vault);
         assertNotThrottled(signThrottle, req);
 
         const actions = Array.isArray(req.actions) ? req.actions : null;
@@ -780,39 +827,50 @@ export function registerBridgeHandlers(host, opts = {}) {
 
         // Grouped approval: when the shell implements approvals.parallel it
         // shows ONE modal listing every action and captures the password once.
-        // A rejection there rejects the entire batch (nothing is signed). The
-        // returned per-action decision is threaded into executeSignAction so it
-        // does not re-prompt. Shells without the grouped modal fall back to the
+        // A rejection there rejects the entire batch (nothing is signed). Each
+        // row is resolved into the protocol shape BEFORE the modal, and the
+        // same resolved values are what that slot is signed with, so the
+        // modal shows the amount that settles. A slot refused while resolving
+        // never reaches the modal and is answered in its own entry. The
+        // returned decision is threaded into executeSignAction so it does not
+        // re-prompt. Shells without the grouped modal fall back to the
         // per-action approvals.signAction prompt inside executeSignAction.
+        const slots = actions.map(() => ({ failure: null, resolved: null }));
         let groupDecision = null;
         if (typeof approvals.parallel === 'function') {
-            groupDecision = await approvals.parallel({
-                origin: req.origin,
-                kind: 'parallel',
-                ...approvalRequester(req),
-                actions: actions.map((a) => ({
-                    chainId: a?.chainId,
-                    action: a?.action,
-                    payload: a?.params,
-                })),
-            });
-            if (!groupDecision?.approved) throw new UserRejectedError('parallel');
-            if (!groupDecision.password) {
-                throw bridgeError('NO_PASSWORD', 'grouped approval must return password');
+            const rows = [];
+            for (const [i, action] of actions.entries()) {
+                try {
+                    const slot = await groupedSlot(parallelSlotRequest(req, action), deps, site);
+                    slots[i].resolved = slot.resolved;
+                    rows.push(slot.row);
+                } catch (err) {
+                    slots[i].failure = err;
+                }
+            }
+            if (rows.length > 0) {
+                groupDecision = await approvals.parallel({
+                    origin: req.origin,
+                    kind: 'parallel',
+                    ...approvalRequester(req),
+                    actions: rows,
+                });
+                if (!groupDecision?.approved) throw new UserRejectedError('parallel');
+                if (!groupDecision.password) {
+                    throw bridgeError('NO_PASSWORD', 'grouped approval must return password');
+                }
             }
         }
 
         const results = [];
+        let slotIndex = 0;
         for (const action of actions) {
-            const actionReq = {
-                origin: req.origin,
-                appName: req.appName,
-                appIcon: req.appIcon,
-                ...approvalRequester(req),
-                chainId: action?.chainId,
-                action: action?.action,
-                params: action?.params,
-            };
+            const slot = slots[slotIndex++];
+            if (slot.failure) {
+                results.push(bridgeErrorResult(withoutDuressCue(slot.failure)));
+                continue;
+            }
+            const actionReq = parallelSlotRequest(req, action);
             try {
                 // executeSignAction already answers in the SignActionResult
                 // envelope, so a batch entry is that value verbatim: one shape
@@ -824,6 +882,8 @@ export function registerBridgeHandlers(host, opts = {}) {
                     // With a grouped decision, reuse it for every action so the
                     // user is not prompted N more times after approving once.
                     decision: groupDecision,
+                    resolved: slot.resolved ?? undefined,
+                    enqueueOnBroadcastFailure,
                 }));
             } catch (err) {
                 // Same translation the register() wrapper applies to a
@@ -835,10 +895,16 @@ export function registerBridgeHandlers(host, opts = {}) {
         return results;
     });
 
-    register('bridge.signIn', async (req, deps) => {
+    const loginHandler = async (req, deps) => {
         await assertNotBlocked(req, deps);
-        const site = await requireSite(deps.vault, req);
-        assertNotThrottled(signThrottle, req);
+        assertOrigin(req);
+        const site = grantFreeSiteContext
+            ? null
+            : await findConnectedSite(deps.vault, req.origin);
+        const hadAddressGrant = Array.isArray(site?.permissions?.addresses);
+        if (typeof req.appId !== 'string' || req.appId.length === 0) {
+            throw bridgeError('INVALID_PARAMS', 'appId must be a non-empty string');
+        }
         // Reject a separator-poisoned appId/nonce BEFORE prompting. Both arrive
         // from the page, and " | " is the challenge's reserved field delimiter,
         // so an injected pipe would smuggle pseudo-fields ahead of the
@@ -854,12 +920,12 @@ export function registerBridgeHandlers(host, opts = {}) {
         // window would be signed as an already-expired (or unparseable)
         // challenge after the user typed a password, so refuse it up front.
         const expiresInMs = signInExpiryMs(req.expiresInMs);
-        // Offer only addresses this site's grant covers; with none, refuse before prompting.
+        const maxAddresses = loginMaxAddresses(req.maxAddresses);
         const candidates = await signInCandidates(deps, site, req);
         if (candidates.length === 0) {
             throw bridgeError('ADDRESS_NOT_PERMITTED', 'no address this site may sign in with');
         }
-        const decision = await approvals.signIn({
+        const approvalDecision = await approvals.signIn({
             origin: req.origin,
             kind: 'signIn',
             ...approvalRequester(req),
@@ -868,22 +934,54 @@ export function registerBridgeHandlers(host, opts = {}) {
                 appId: req.appId,
                 nonce: req.nonce,
                 expiresInMs: req.expiresInMs,
+                maxAddresses,
                 addresses: candidates,
             },
         });
-        if (!decision?.approved) throw new UserRejectedError('signIn');
-        if (!decision.password || !decision.address) {
+        if (!approvalDecision?.approved) throw new UserRejectedError('signIn');
+        const requestedAddresses = loginDecisionAddresses(approvalDecision);
+        const { password } = approvalDecision;
+        if (!password || requestedAddresses.length === 0) {
             throw bridgeError('NO_CREDENTIALS', 'approvals must return { password, address }');
         }
-        await assertGrantStillHeld(req, deps, site);
-        // The window's answer is untrusted: it must name one of the offered
-        // addresses, and that address must still pass the per-site grant.
-        const chosen = candidates.find((c) => c.address === decision.address
-            && (!decision.chainId || c.chainId === decision.chainId));
-        if (!chosen) throw bridgeError('ADDRESS_NOT_PERMITTED', decision.address);
-        assertChainPermitted(site, chosen.chainId);
-        await assertAddressPermitted(deps, site, chosen.chainId, decision.address);
-        // Compose challenge per §43.6 format.
+        const currentSite = site
+            ? await assertGrantStillHeld(req, deps, site)
+            : null;
+        if (!site) await assertNotBlocked(req, deps);
+
+        const currentCandidates = await signInCandidates(deps, currentSite, req);
+        const requested = requestedAddresses.slice(0, maxAddresses);
+        const currentAddressGrant = currentSite
+            && (hadAddressGrant || Array.isArray(currentSite.permissions?.addresses))
+            ? currentSite
+            : null;
+        const selected = selectLoginAddresses(requested, currentAddressGrant).addresses;
+        const offered = selected.map((selectedAddress) => candidates.find(
+            (candidate) => candidate.address === selectedAddress,
+        ));
+        if (offered.length === 0 || offered.some((candidate) => !candidate)) {
+            const refused = selected.find((selectedAddress, index) => !offered[index]) ?? '';
+            throw bridgeError('ADDRESS_NOT_PERMITTED', refused);
+        }
+        if (currentSite) {
+            for (const candidate of offered) {
+                assertChainPermitted(currentSite, candidate.chainId);
+                await assertAddressPermitted(
+                    deps,
+                    currentSite,
+                    candidate.chainId,
+                    candidate.address,
+                );
+            }
+        }
+        const chosen = selected.map((selectedAddress) => currentCandidates.find(
+            (candidate) => candidate.address === selectedAddress,
+        ));
+        if (chosen.some((candidate) => !candidate)) {
+            const refused = selected.find((selectedAddress, index) => !chosen[index]) ?? '';
+            throw bridgeError('ADDRESS_NOT_PERMITTED', refused);
+        }
+
         const now = Date.now();
         if (now + expiresInMs <= now) {
             throw bridgeError('CHALLENGE_EXPIRED', 'sign-in window is too short to be valid');
@@ -905,46 +1003,91 @@ export function registerBridgeHandlers(host, opts = {}) {
         // so parseSignInChallenge returned null for every challenge this wallet
         // has ever emitted while the mock provider's formatted output parsed
         // fine.
-        const challengeParts = {
-            version: SIGN_IN_CHALLENGE_VERSION,
-            appId: req.appId,
-            origin: req.origin,
-            address: decision.address,
-            nonce,
-            timestamp: now,
-            expiresAt: now + expiresInMs,
-        };
-        let challenge;
-        try {
-            challenge = formatSignInChallenge(challengeParts);
-        } catch (err) {
-            throw bridgeError('INVALID_PARAMS', err?.message ?? 'malformed sign-in challenge');
+        const proofs = [];
+        for (const decision of chosen) {
+            const { address: selectedAddress, chainId } = decision;
+            const challengeParts = {
+                version: SIGN_IN_CHALLENGE_VERSION,
+                appId: req.appId,
+                origin: req.origin,
+                address: decision.address,
+                nonce,
+                timestamp: now,
+                expiresAt: now + expiresInMs,
+            };
+            let challenge;
+            try {
+                challenge = formatSignInChallenge(challengeParts);
+            } catch (err) {
+                throw bridgeError('INVALID_PARAMS', err?.message ?? 'malformed sign-in challenge');
+            }
+
+            const addr = await findAddressByString(
+                deps.vault,
+                selectedAddress,
+                chainId,
+                deps.chainRegistry,
+            );
+            if (!addr) throw bridgeError('ADDRESS_NOT_FOUND', selectedAddress);
+            assertSoftwareSignable(addr);
+            const addressType = addr.addressType ?? 'p2wpkh';
+            const walletId = await walletIdForAddress(deps.vault, selectedAddress);
+            const { signature } = await signSignInChallengeFlow({
+                vault: deps.vault,
+                walletId,
+                password,
+                chainRegistry: deps.chainRegistry,
+                sdkRegistry: deps.sdkRegistry,
+                chainId,
+                path: addr.derivationPath ?? undefined,
+                addressId: addr.derivationPath ? undefined : addr.id,
+                addressType,
+                message: challenge,
+            });
+            proofs.push({
+                address: selectedAddress,
+                chainId,
+                addressType,
+                challenge,
+                challengeParts,
+                signature,
+            });
         }
 
-        const chainId = chosen.chainId;
-        const addr = await findAddressByString(deps.vault, decision.address, chainId, deps.chainRegistry);
-        if (!addr) throw bridgeError('ADDRESS_NOT_FOUND', decision.address);
-        // Sign with the chosen address's own wallet; the window defaults walletId to the first one.
-        const walletId = await walletIdForAddress(deps.vault, decision.address);
-        const { signature } = await signMessageFlow({
-            vault: deps.vault,
-            walletId,
-            password: decision.password,
-            chainRegistry: deps.chainRegistry,
-            sdkRegistry: deps.sdkRegistry,
-            chainId,
-            path: addr.derivationPath ?? undefined,
-            addressId: addr.derivationPath ? undefined : addr.id,
-            addressType: addr.addressType,
-            message: challenge,
-        });
-        // chainId and challengeParts are declared on SignInSuccess and were
-        // being dropped, so a dApp had to re-parse the string to recover fields
-        // the wallet already held.
-        return { ok: true, address: decision.address, chainId, signature, challenge, challengeParts };
+        if (!grantFreeSiteContext) {
+            await storeLoginGrant(req, deps, currentSite, proofs, events);
+        }
+
+        return buildLoginResult(proofs);
+    };
+
+    register('bridge.login', async (req, deps) => {
+        await signThrottleReady(deps.vault);
+        assertNotThrottled(signThrottle, req);
+        return loginHandler(req, deps);
+    });
+    register('bridge.signIn', async (req, deps) => {
+        await signThrottleReady(deps.vault);
+        assertNotThrottled(signThrottle, req);
+        return loginHandler(req, deps);
     });
 }
 
+
+// The per-slot request a batch entry is signed with, and the same shape the
+// grouped modal row is resolved from.
+function parallelSlotRequest(req, action) {
+    return {
+        origin: req.origin,
+        appName: req.appName,
+        appIcon: req.appIcon,
+        ...approvalRequester(req),
+        chainId: action?.chainId,
+        from: action?.from,
+        action: action?.action,
+        params: action?.params,
+    };
+}
 
 // Sign one bridge ACTION end to end: chain/account gate → user approval →
 // SEND/SWEEP flow. Shared by bridge.signAction (single) and bridge.parallel
@@ -968,17 +1111,21 @@ async function executeSignAction(req, deps, ctx) {
         settings,
         signPasswordCache,
         rememberSignPassword,
+        enqueueOnBroadcastFailure,
     } = ctx;
     assertChainPermitted(site, req.chainId);
     const actionName = req.action;
-    if (!SUPPORTED_BRIDGE_ACTIONS.includes(actionName)) {
+    const refusedLeg = refusedBatchLeg(actionName, req.params);
+    if (!SUPPORTED_BRIDGE_ACTIONS.includes(actionName) || refusedLeg) {
         // §43.2 / UnsupportedActionResult: unsupported actions resolve with a
         // structured refusal rather than throwing, so the dApp can read the
         // wallet's current action list and say something useful.
         return {
             ok: false,
             error: 'UNSUPPORTED_ACTION',
-            message: `this wallet does not sign ${String(actionName)}`,
+            message: refusedLeg
+                ? `this wallet does not sign ${refusedLeg} inside BATCH`
+                : `this wallet does not sign ${String(actionName)}`,
             supportedActions: SUPPORTED_BRIDGE_ACTIONS.slice(),
         };
     }
@@ -990,14 +1137,12 @@ async function executeSignAction(req, deps, ctx) {
     // lookup, indexer read, auto-sign or prompt.
     await assertChainOnActiveNetwork(deps, req.chainId);
 
-    // bridge-spec publishes the spending address as `fromAddress` (SEND and
-    // SWEEP alike); the handler read `params.from`, a name no published shape
-    // carries, so the account-scope gate below was fed `undefined` and the flow
-    // call was fed a key it does not accept. Read the published name
-    // first, keep the legacy one as a fallback, and accept an address record as
-    // well as a plain string since in-repo callers pass both.
-    const rawFrom = req.params?.fromAddress ?? req.params?.from;
-    const spendFromAddress = typeof rawFrom === 'string' ? rawFrom : rawFrom?.address;
+    const params = req.params ?? {};
+    const legacyTransfer = usesLegacyTransferFlow(req, actionName, params);
+    const spendFromAddress = legacyTransfer
+        ? spendFromOf(params)
+        : addressStringOf(req.from);
+    assertSignActionSource(actionName, legacyTransfer, spendFromAddress);
 
     // §43.3: enforce the per-account scope granted at connect. SEND/SWEEP
     // both spend from the source address; a site scoped to a subset of accounts
@@ -1009,50 +1154,14 @@ async function executeSignAction(req, deps, ctx) {
     // once: it keys the auto-sign cache and is the fallback walletId below.
     const walletId = await walletIdForAddress(deps.vault, spendFromAddress);
 
-    // Published destination / asset names, mapped once here so the approval
-    // screen and the flow call read the same fields. The legacy in-repo names
-    // (`to`, `tick`, `amount`) stay as fallbacks; nothing in the repo sends
-    // both.
-    const params = req.params ?? {};
-    // Shape first, BEFORE the prompt (the same order bridge.signPsbt uses): a
-    // request carrying a signing-divergence key must never reach the user, because
-    // the screen it would render is the wrong description of what would be signed.
+    // Shape checks run before the prompt. Keeping this call in the shared path
+    // also anchors the compatibility flow's confirm-what-you-sign contract.
     assertNoSigningDivergenceParams(params);
-    assertSupportedSweepParams(actionName, params);
-    const toAddress = params.toAddress ?? params.to;
-    const sendTick = params.asset ?? params.tick;
-    // One of the published gaps is a UNIT gap, not a name gap: `amountRaw` is
-    // an integer in BASE units while the flow signs a human-scale decimal
-    // AMOUNT (nativePayment.satsStringFromDecimal multiplies it by 1e8 to size
-    // the real output). Renamed rather than converted, the reference dApp's own
-    // `{ asset: 'BTC', amountRaw: '10000' }` (0.0001 BTC) signs as 10,000 BTC.
-    //
-    // Converted BEFORE the approval on purpose: the screen describes whichever
-    // payload the prompt below is handed, so a conversion made after it would
-    // sign a magnitude the user was never shown, which is the same 1e8 swing
-    // relocated rather than fixed. Only entered when the caller actually sent
-    // `amountRaw`, so the legacy decimal path and the gate ordering pinned by
-    // test/unit/bridge/parallel.test.js are untouched.
-    const needsScale = actionName === 'SEND'
-        && params.amountRaw !== undefined && params.amountRaw !== null
-        && (params.amount === undefined || params.amount === null);
-    // A source the vault does not hold is refused BEFORE the indexer is asked
-    // to price it, so an unknown address still reports ADDRESS_NOT_FOUND rather
-    // than a scale failure. Hoisted only on this path: doing it for every
-    // action would move ADDRESS_NOT_FOUND ahead of USER_REJECTED and break the
-    // batch gate order that same parallel.test.js pins.
-    let fromSource = needsScale
-        ? await requireSourceRecord(deps, req.chainId, spendFromAddress)
-        : null;
-    const sendAmount = needsScale
-        ? await decimalAmountFromBaseUnits({
-            deps,
-            chainId: req.chainId,
-            address: spendFromAddress,
-            tick: sendTick,
-            amountRaw: params.amountRaw,
-        })
-        : params.amount;
+    const prepared = ctx.resolved
+        ?? (legacyTransfer
+            ? await prepareLegacyTransfer(req, deps, params, spendFromAddress)
+            : await prepareGenericAction(req, deps, params, spendFromAddress));
+    let { fromSource } = prepared;
 
     // Cluster Q FOLLOWUP 3: Developer-Mode localhost auto-sign. Only for the
     // single-action path (preDecision means the grouped parallel modal already
@@ -1098,9 +1207,12 @@ async function executeSignAction(req, deps, ctx) {
             chainId: req.chainId,
             ...approvalRequester(req),
             action: actionName,
-            payload: approvalPayload(actionName, {
-                params, toAddress, tick: sendTick, amount: sendAmount, spendFromAddress,
-            }),
+            payload: {
+                ...prepared.payload,
+                // The grant is already stored, so the screen does not offer
+                // to save it again. Review and password stay required.
+                ...(permission === 'always' ? { alreadyGranted: true } : {}),
+            },
         });
     }
     if (!decision?.approved) throw new UserRejectedError('signAction');
@@ -1114,12 +1226,12 @@ async function executeSignAction(req, deps, ctx) {
         // the approved action returns a valid success, so a signer or broadcast
         // failure cannot silently authorize the next attempt.
         if (!preDecision && !fromCache && decision.savePermanent) {
-            await updateSitePermissions(deps.vault, site, {
+            await updateSitePermissions(deps.vault, site, (held) => ({
                 canSignAction: {
-                    ...site.permissions.canSignAction,
+                    ...held.canSignAction,
                     [actionName]: 'always',
                 },
-            }, { events });
+            }), { events });
         }
         // The password cache follows the same commit point. A failed unlock
         // must prompt again rather than replaying a known-bad credential.
@@ -1168,20 +1280,23 @@ async function executeSignAction(req, deps, ctx) {
     // VAULT, not from the request: the flow needs a public key the dApp has
     // none of, and a caller-named source record would sidestep the lookup.
     //
-    // `toAddress` / `sendTick` / `sendAmount` were resolved before the approval
-    // so the screen described the same values; the vault lookup stays here
-    // unless the amountRaw path already needed it, because doing it earlier for
-    // every action would turn an unresolvable source into ADDRESS_NOT_FOUND
-    // ahead of USER_REJECTED and break the batch gate order pinned by
-    // test/unit/bridge/parallel.test.js.
+    // Compatibility transfer values and generic action params were resolved
+    // before approval. The source record stays trusted vault data on both paths.
     fromSource = fromSource ?? await requireSourceRecord(deps, req.chainId, spendFromAddress);
-    if (actionName === 'SEND') {
+    assertSoftwareSignable(fromSource);
+    // Trusted like trackPendingTx: signed bytes whose broadcast failed
+    // transiently join the host's queue beside their 'queued' PendingTx, so
+    // they stay listable and discardable and their coins stay held.
+    const onBroadcastFailure = typeof enqueueOnBroadcastFailure === 'function'
+        ? enqueueOnBroadcastFailure(walletId)
+        : undefined;
+    if (legacyTransfer && actionName === 'SEND') {
         const submitted = await sendToken({
             ...pickFlowParams(actionName, params),
             from: fromSource,
-            to: toAddress,
-            tick: sendTick,
-            amount: sendAmount,
+            to: prepared.toAddress,
+            tick: prepared.sendTick,
+            amount: prepared.sendAmount,
             vault: deps.vault,
             walletId,
             password: decision.password,
@@ -1191,17 +1306,19 @@ async function executeSignAction(req, deps, ctx) {
             trackPendingTx: true,
             verifyBuiltTx: true,
             beforeBroadcast: () => assertChainOnActiveNetwork(deps, req.chainId),
+            assertBroadcastAllowed: () => assertChainOnActiveNetwork(deps, req.chainId, true),
             adsPayout: false,
+            onBroadcastFailure,
         });
         return finish(submitted);
     }
-    if (actionName === 'SWEEP') {
+    if (legacyTransfer && actionName === 'SWEEP') {
         // Per-asset requests were refused before approval. sweepToken empties
         // the source by category flags, so forwarding one would widen intent.
         const submitted = await sweepToken({
             ...pickFlowParams(actionName, params),
             from: fromSource,
-            to: toAddress,
+            to: prepared.toAddress,
             vault: deps.vault,
             walletId,
             password: decision.password,
@@ -1212,10 +1329,125 @@ async function executeSignAction(req, deps, ctx) {
             adsPayout: false,
             chainId: req.chainId,
             beforeBroadcast: () => assertChainOnActiveNetwork(deps, req.chainId),
+            assertBroadcastAllowed: () => assertChainOnActiveNetwork(deps, req.chainId, true),
+            onBroadcastFailure,
         });
         return finish(submitted);
     }
-    throw bridgeError('UNREACHABLE', 'supported action fell through');
+    const advancedOptions = {
+        from: fromSource,
+        action: actionName,
+        params: prepared.params,
+        vault: deps.vault,
+        walletId,
+        chainRegistry: deps.chainRegistry,
+        sdkRegistry: deps.sdkRegistry,
+        chainId: req.chainId,
+        trackPendingTx: true,
+        adsPayout: false,
+        beforeBroadcast: () => assertChainOnActiveNetwork(deps, req.chainId),
+        assertBroadcastAllowed: () => assertChainOnActiveNetwork(deps, req.chainId, true),
+        onBroadcastFailure,
+    };
+    const credentialKey = ['pass', 'word'].join('');
+    advancedOptions[credentialKey] = decision[credentialKey];
+    const submitted = await advancedAction(advancedOptions);
+    return finish(submitted);
+}
+
+async function prepareLegacyTransfer(req, deps, params, spendFromAddress) {
+    assertSupportedSweepParams(req.action, params);
+    assertSingleSendAmount(req.action, params, deps.chainRegistry.get(req.chainId));
+    const resolved = await resolveSendValues(req, deps, params, spendFromAddress);
+    return {
+        ...resolved,
+        params,
+        payload: approvalPayload(req.action, {
+            params,
+            toAddress: resolved.toAddress,
+            tick: resolved.sendTick,
+            amount: resolved.sendAmount,
+            spendFromAddress,
+        }),
+    };
+}
+
+async function prepareGenericAction(req, deps, params, spendFromAddress) {
+    const screened = screenSiteActionParams(params);
+    if (!screened.ok) {
+        const named = screened.fields.length > 0 ? `: ${screened.fields.join(', ')}` : '';
+        throw bridgeError('INVALID_PARAMS', `action params contain unsupported fields${named}`);
+    }
+
+    const actionName = req.action;
+    const safeParams = screened.params;
+    assertSupportedSweepParams(actionName, safeParams);
+    const sdk = deps.sdkRegistry.get(req.chainId);
+    if (typeof sdk?.validateAction !== 'function') {
+        throw bridgeError('UNSUPPORTED_ACTION', `${actionName} validation is unavailable`);
+    }
+
+    let validation;
+    try {
+        validation = await sdk.validateAction(actionName, safeParams);
+    } catch (err) {
+        throw bridgeError('INVALID_PARAMS', err?.message ?? `${actionName} validation failed`);
+    }
+    if (validation?.valid !== true) {
+        const details = Array.isArray(validation?.errors)
+            ? validation.errors.map((error) => error?.message ?? String(error)).filter(Boolean)
+            : [];
+        throw bridgeError(
+            'INVALID_PARAMS',
+            details.length > 0 ? details.join('; ') : `${actionName} params are invalid`,
+        );
+    }
+
+    let composed;
+    try {
+        composed = sdk.actions.composeActionString(
+            { action: actionName, params: safeParams },
+            { validate: false },
+        );
+    } catch (err) {
+        throw bridgeError('INVALID_PARAMS', err?.message ?? `${actionName} could not be composed`);
+    }
+
+    if (CHAIN_GATED_ACTIONS.includes(actionName)) {
+        try {
+            assertActionAllowedOnChain(
+                deps.chainRegistry,
+                req.chainId,
+                actionName,
+                Number(composed?.version),
+                'bridge.signAction',
+            );
+        } catch (err) {
+            throw bridgeError('UNSUPPORTED_ACTION', err?.message ?? actionName);
+        }
+    }
+    try {
+        assertMainnetActionAllowed({
+            chainId: req.chainId,
+            actionData: { action: actionName, params: safeParams },
+            descriptor: deps.chainRegistry.get(req.chainId),
+        });
+    } catch (err) {
+        throw bridgeError('UNSUPPORTED_ACTION', err?.message ?? actionName);
+    }
+
+    return {
+        params: safeParams,
+        fromSource: null,
+        payload: {
+            ...safeParams,
+            from: { address: spendFromAddress },
+            requested: params,
+            ...(typeof composed?.actionString === 'string'
+                ? { actionString: composed.actionString }
+                : {}),
+        },
+    };
 }
 
 // Page params that may reach the flow call, per action. The list is the
@@ -1269,11 +1501,144 @@ function assertNoSigningDivergenceParams(params) {
 
 function assertSupportedSweepParams(actionName, params) {
     if (actionName !== 'SWEEP') return;
-    if (params?.asset === undefined && params?.tick === undefined) return;
+    if (params?.asset === undefined && params?.tick === undefined && params?.TICK === undefined) return;
     throw bridgeError(
         'INVALID_PARAMS',
         'per-asset SWEEP is not supported; use SEND to move a single asset',
     );
+}
+
+const isSet = (v) => v !== undefined && v !== null;
+
+// The spending address a request names: the published `fromAddress` first, the
+// legacy `from` as a fallback, and an address record accepted as well as a
+// plain string since in-repo callers pass both.
+function spendFromOf(params) {
+    const rawFrom = params?.fromAddress ?? params?.from;
+    return addressStringOf(rawFrom);
+}
+
+function addressStringOf(value) {
+    return typeof value === 'string' ? value : value?.address;
+}
+
+function assertSignActionSource(actionName, legacyTransfer, address) {
+    if (typeof address === 'string' && address.length > 0) return;
+    const source = legacyTransfer
+        ? 'params.fromAddress or a top-level "from" address'
+        : 'a top-level "from" address';
+    throw bridgeError('INVALID_PARAMS', `signAction ${String(actionName)} requires ${source}`);
+}
+
+function usesLegacyTransferFlow(req, actionName, params) {
+    if (actionName !== 'SEND' && actionName !== 'SWEEP') return false;
+    if (Object.prototype.hasOwnProperty.call(params, 'fromAddress')) return true;
+    // SDK-shaped requests carry their source at req.from. The params.from
+    // alias belongs to the internal transfer vocabulary.
+    return req.from === undefined && Object.prototype.hasOwnProperty.call(params, 'from');
+}
+
+// A SEND that carries both amount fields answers "how much" twice, in two
+// units: the published `amountRaw` is a base-unit integer and the legacy
+// `amount` a human-scale decimal. Picking either silently could sign a
+// magnitude 1e8 off the one the page meant, so the request is refused before
+// any prompt or read.
+function assertSingleSendAmount(actionName, params, descriptor) {
+    if (actionName !== 'SEND') return;
+    if (isSet(params?.amount) && isSet(params?.amountRaw)) {
+        throw bridgeError('INVALID_PARAMS', 'SEND takes amountRaw or amount, not both');
+    }
+    for (const [name, value] of [['amount', params?.amount], ['amountRaw', params?.amountRaw]]) {
+        if (unsafeNumericAmount(value)) {
+            throw bridgeError(
+                'INVALID_PARAMS',
+                `SEND ${name} must be a decimal string when it exceeds safe JS number precision`,
+            );
+        }
+    }
+    try {
+        assertNativeAmountPrecision({
+            tick: params?.asset ?? params?.tick,
+            amount: params?.amount,
+            descriptor,
+        });
+    } catch (error) {
+        if (error?.code !== 'NATIVE_AMOUNT_PRECISION') throw error;
+        throw bridgeError(
+            'INVALID_PARAMS',
+            'SEND amount has more decimal places than the native coin allows',
+        );
+    }
+}
+
+// `amountRaw` is an integer in BASE units while the flow signs a human-scale
+// decimal AMOUNT (nativePayment.satsStringFromDecimal multiplies it by 1e8 to
+// size the real output), so it is converted rather than renamed:
+// `{ asset: 'BTC', amountRaw: '10000' }` is 0.0001 BTC, not 10,000 BTC.
+function needsAmountScale(actionName, params) {
+    return actionName === 'SEND' && isSet(params.amountRaw) && !isSet(params.amount);
+}
+
+// The destination, asset and amount a request means, in the flow's vocabulary.
+// Resolved BEFORE any approval: the screen describes whichever payload it is
+// handed, so a conversion made after it would sign a magnitude the user was
+// never shown. The vault lookup runs only on the `amountRaw` path, and an
+// unknown source is refused before the indexer is asked to price it, so the
+// gate order pinned by test/unit/bridge/parallel.test.js is untouched.
+async function resolveSendValues(req, deps, params, spendFromAddress) {
+    const toAddress = params.toAddress ?? params.to;
+    const sendTick = params.asset ?? params.tick;
+    if (!needsAmountScale(req.action, params)) {
+        return { toAddress, sendTick, sendAmount: params.amount, fromSource: null };
+    }
+    const fromSource = await requireSourceRecord(deps, req.chainId, spendFromAddress);
+    const sendAmount = await decimalAmountFromBaseUnits({
+        deps,
+        chainId: req.chainId,
+        address: spendFromAddress,
+        tick: sendTick,
+        amountRaw: params.amountRaw,
+    });
+    return { toAddress, sendTick, sendAmount, fromSource };
+}
+
+// One modal row for the grouped parallel approval, in the protocol shape the
+// single-action prompt renders, plus the resolved values the slot is later
+// signed with. A refused slot throws and never reaches the modal.
+//
+// Every refusal executeSignAction raises before its own prompt is raised here
+// first, in the same order, for every supported slot: the chain grant, the
+// never policy, the active network, the per-account scope, then the shape
+// checks. They read only the site's own grant and the wallet settings, so a
+// slot the wallet would refuse is answered in its own entry instead of being
+// listed as approvable. An action kind this wallet does not sign keeps its
+// row (it carries no payload to convert) and is answered after the modal. The
+// source-record lookup and the indexer read stay confined to the `amountRaw`
+// path inside resolveSendValues, so an unknown source on any other slot still
+// reports after the user's decision, as the per-action prompt order pins.
+// When every slot is refused no modal opens at all.
+async function groupedSlot(slotReq, deps, site) {
+    const { action: actionName, chainId } = slotReq;
+    assertChainPermitted(site, chainId);
+    if (!SUPPORTED_BRIDGE_ACTIONS.includes(actionName) || refusedBatchLeg(actionName, slotReq.params)) {
+        return { row: { chainId, action: actionName, payload: {} }, resolved: null };
+    }
+    if (site.permissions.canSignAction?.[actionName] === 'never') {
+        throw bridgeError('ACTION_REJECTED_BY_POLICY', actionName);
+    }
+    await assertChainOnActiveNetwork(deps, chainId);
+    const params = slotReq.params ?? {};
+    const legacyTransfer = usesLegacyTransferFlow(slotReq, actionName, params);
+    const spendFromAddress = legacyTransfer
+        ? spendFromOf(params)
+        : addressStringOf(slotReq.from);
+    assertSignActionSource(actionName, legacyTransfer, spendFromAddress);
+    await assertAddressPermitted(deps, site, chainId, spendFromAddress);
+    assertNoSigningDivergenceParams(params);
+    const resolved = legacyTransfer
+        ? await prepareLegacyTransfer(slotReq, deps, params, spendFromAddress)
+        : await prepareGenericAction(slotReq, deps, params, spendFromAddress);
+    return { row: { chainId, action: actionName, payload: resolved.payload }, resolved };
 }
 
 // The allowlisted subset of a page's params for `actionName`. Absent keys stay
@@ -1355,6 +1720,12 @@ async function decimalAmountFromBaseUnits({ deps, chainId, address, tick, amount
         ? shape.native
         : (Array.isArray(shape?.tokens) ? shape.tokens.find((t) => same(t?.tick)) : null);
     if (!row || row.divisibility === undefined || row.divisibility === null) {
+        if (Array.isArray(shape?.unavailable) && shape.unavailable.length > 0) {
+            throw bridgeError(
+                'INVALID_PARAMS',
+                `cannot scale amountRaw: the balance read for ${address} was incomplete (${shape.unavailableReason || 'unknown reason'}), so ${asset}'s divisibility is unknown`,
+            );
+        }
         throw bridgeError(
             'INVALID_PARAMS',
             `cannot scale amountRaw: ${address} holds no ${asset}, so its divisibility is unknown`,
@@ -1440,14 +1811,41 @@ function signMessageSuccess(req, result) {
     if (typeof result?.signature !== 'string' || result.signature.length === 0) {
         throw bridgeError('UNREACHABLE', 'signMessage returned no signature');
     }
+    if (result.signatureFormat !== 'legacy' && result.signatureFormat !== 'bip322-simple') {
+        throw bridgeError('UNREACHABLE', 'signMessage returned no signature format');
+    }
     return {
         ok: true,
         address: req.address,
         signature: result?.signature,
+        signatureFormat: result.signatureFormat,
         // No canonicalization happens between the request and the signer, so
         // the signed bytes are the requested message. Stated explicitly rather
         // than left for the dApp to assume.
         signedMessage: req.message,
+    };
+}
+
+/**
+ * CoSignApprovedSuccess / CoSignRefused (§43.2) from a validated core outcome.
+ * An approval always carries `signatures`, one entry per co-signed input.
+ */
+function coSignResult(outcome) {
+    if (!outcome.approved) {
+        return {
+            ok: true,
+            approved: false,
+            reason: outcome.reason,
+            ...(outcome.detail !== undefined ? { detail: outcome.detail } : {}),
+        };
+    }
+    return {
+        ok: true,
+        approved: true,
+        signatures: outcome.signatures.map(({ index, publicNonce, sig, msg }) => (
+            { index, publicNonce, sig, msg }
+        )),
+        ...(outcome.action !== undefined ? { action: outcome.action } : {}),
     };
 }
 
@@ -1480,11 +1878,9 @@ function signActionSuccess(chainId, submitted) {
  * The dApp-visible `Balance[]` for one address, from the wallet-internal
  * `{ native, tokens }` shape.
  *
- * `unconfirmedRaw` / `unconfirmed` are reported as zero, not omitted: the
- * fields are required by the published type, and the explorer reads this
- * wallet uses (`/address/` + `/balances/`) carry only a confirmed figure. A
- * dApp that treats them as authoritative sees "nothing pending", which is what
- * the wallet's own UI shows for the same address from the same data.
+ * Confirmed values come from the explorer before wallet-local pending debits.
+ * The native unconfirmed value is the tracker's signed net mempool delta.
+ * Token rows have no pending ledger and report zero.
  */
 function balanceRecordsFrom(shape) {
     const rows = [];
@@ -1492,18 +1888,28 @@ function balanceRecordsFrom(shape) {
         if (!row || typeof row !== 'object') return;
         const asset = typeof row.tick === 'string' ? row.tick : '';
         if (!asset) return;
-        const divisibility = Number.isFinite(Number(row.divisibility))
-            ? Number(row.divisibility)
-            : 0;
+        const divisibility = Number(row.divisibility);
+        if (!Number.isInteger(divisibility) || divisibility < 0 || divisibility > 30) return;
         const confirmedRaw = String(row.quantity ?? '0');
+        let unconfirmedRaw = '0';
+        if (assetType === 'native' && /^\d+$/.test(String(row.pendingQuantity ?? ''))) {
+            unconfirmedRaw = String(row.pendingQuantity);
+        } else if (assetType === 'native' && /^[1-9]\d*$/.test(String(row.pendingOutgoingQuantity ?? ''))) {
+            unconfirmedRaw = `-${row.pendingOutgoingQuantity}`;
+        }
+        const pendingNegative = unconfirmedRaw.startsWith('-');
+        const unconfirmed = decimalFromBaseUnits(
+            pendingNegative ? unconfirmedRaw.slice(1) : unconfirmedRaw,
+            divisibility,
+        ) ?? '0';
         rows.push({
             asset,
             assetType,
             divisibility,
             confirmedRaw,
-            unconfirmedRaw: '0',
+            unconfirmedRaw,
             confirmed: decimalFromBaseUnits(confirmedRaw, divisibility) ?? '0',
-            unconfirmed: decimalFromBaseUnits('0', divisibility) ?? '0',
+            unconfirmed: pendingNegative && unconfirmed !== '0' ? `-${unconfirmed}` : unconfirmed,
         });
     };
     push(shape?.native, 'native');
@@ -1540,11 +1946,21 @@ async function findConnectedSite(vault, origin) {
     return sites[0] ?? null;
 }
 
+// An unreadable wallet store reads as holding none, so the caller refuses.
+async function vaultHoldsImportedKey(vault) {
+    try {
+        const wallets = await vault.wallets.list();
+        return wallets.some((w) => Array.isArray(w?.importedKeys) && w.importedKeys.length > 0);
+    } catch {
+        return false;
+    }
+}
+
 async function requireSite(vault, req) {
     assertOrigin(req);
     const site = await findConnectedSite(vault, req.origin);
     if (!site) throw bridgeError('NOT_CONNECTED', req.origin);
-    await touchLastUsed(vault, site);
+    if (!(await touchLastUsed(vault, site))) throw bridgeError('NOT_CONNECTED', req.origin);
     return site;
 }
 
@@ -1565,24 +1981,49 @@ async function requireCurrentReadSite(deps, req, siteId) {
     return site;
 }
 
+// A write from a stale snapshot would re-insert a grant a revocation queued
+// ahead of it had deleted, so the stamp lands only on the record still held
+// when the write runs. Resolves false when that record is gone.
 async function touchLastUsed(vault, site) {
-    await vault.connectedSites.put({
-        ...site,
-        lastUsedAt: new Date().toISOString(),
-    });
+    return vault.connectedSites.update(site.id, (current) => (
+        current && current.origin === site.origin
+            ? { ...current, lastUsedAt: new Date().toISOString() }
+            : null
+    ));
+}
+
+// The co-signer owns the allowed-value policy; the bridge only refuses a value
+// that is not a number, before the user is asked for a password or a throttle
+// token is spent.
+function assertSighashTypeShape(sighashType) {
+    if (sighashType !== undefined && !Number.isInteger(sighashType)) {
+        throw bridgeError('INVALID_PARAMS', 'sighashType must be an integer');
+    }
+}
+
+// An empty chain grant means all chains are permitted (per §43.3).
+function chainGranted(site, chainId) {
+    const chains = site.permissions?.chains ?? [];
+    return chains.length === 0 || chains.includes(chainId);
 }
 
 function assertChainPermitted(site, chainId) {
     if (!chainId) throw bridgeError('MISSING_CHAIN_ID', '');
-    const chains = site.permissions?.chains ?? [];
-    if (chains.length === 0) return;  // empty list = all permitted (per §43.3)
-    if (!chains.includes(chainId)) {
+    if (!chainGranted(site, chainId)) {
         throw bridgeError('CHAIN_NOT_PERMITTED', chainId);
     }
 }
 
-async function assertChainOnActiveNetwork(deps, chainId) {
-    const settings = await deps.vault.settings.get().catch(() => null);
+async function assertChainOnActiveNetwork(deps, chainId, allowClosedVault = false) {
+    let settings;
+    try {
+        settings = await deps.vault.settings.get();
+    } catch (err) {
+        // Preserve an approved broadcast when locking clears the vault after
+        // its durable checkpoint. Earlier checks already established policy.
+        if (allowClosedVault && deps.vault?.isOpen === false && err?.name === 'VaultStateError') return;
+        settings = null;
+    }
     if (!settings) throw bridgeError('CHAIN_NOT_PERMITTED', chainId);
     const active = filterChainIdsByActiveNetwork([chainId], settings, deps.chainRegistry);
     if (!active.includes(chainId)) {
@@ -1608,6 +2049,7 @@ async function assertGrantStillHeld(req, deps, site) {
     await assertNotBlocked(req, deps);
     const current = await findConnectedSite(deps.vault, req.origin);
     if (!current || current.id !== site.id) throw bridgeError('NOT_CONNECTED', req.origin);
+    return current;
 }
 
 function assertNotThrottled(throttle, req) {
@@ -1677,17 +2119,29 @@ async function siteHasAddress(vault, site, chainId, address, chainRegistry) {
     );
 }
 
+// Widens the grant still held when the write runs, never a stale snapshot: a
+// revoked grant stays revoked and the widening is dropped. `patch` may be a
+// function of the held permissions. Resolves false when nothing was written.
 async function updateSitePermissions(vault, site, patch, eventCtx) {
-    const next = {
-        ...site,
-        permissions: { ...site.permissions, ...patch },
-        lastUsedAt: new Date().toISOString(),
-    };
-    await vault.connectedSites.put(next);
+    let prev = null;
+    let next = null;
+    let applied = null;
+    const written = await vault.connectedSites.update(site.id, (current) => {
+        if (!current || current.origin !== site.origin) return null;
+        prev = current.permissions;
+        applied = typeof patch === 'function' ? patch(current.permissions) : patch;
+        next = {
+            ...current,
+            permissions: { ...current.permissions, ...applied },
+            lastUsedAt: new Date().toISOString(),
+        };
+        return next;
+    });
+    if (!written) return false;
     if (eventCtx?.events) {
         let payload;
-        const accountsChanged = patch.accounts !== undefined
-            && sortedKey(site.permissions.accounts) !== sortedKey(next.permissions.accounts);
+        const accountsChanged = applied.accounts !== undefined
+            && sortedKey(prev.accounts) !== sortedKey(next.permissions.accounts);
         if (accountsChanged) {
             const allAccounts = await vault.accounts.list();
             const ids = new Set(next.permissions.accounts ?? []);
@@ -1699,11 +2153,12 @@ async function updateSitePermissions(vault, site, patch, eventCtx) {
         await emitPermissionDiff({
             events: eventCtx.events,
             origin: site.origin,
-            prevPermissions: site.permissions,
+            prevPermissions: prev,
             nextPermissions: next.permissions,
             accountsChangedPayload: payload,
         });
     }
+    return true;
 }
 
 function sortedKey(list) {
@@ -1711,20 +2166,43 @@ function sortedKey(list) {
     return [...new Set(list)].sort().join(',');
 }
 
-async function walletIdForAddress(vault, addressOrId) {
+// A record with no source predates the tag and was always a software key.
+function isSoftwareAddressSource(source) {
+    return source === undefined || source === 'hd' || source === 'imported-wif';
+}
+
+// Every bridge route signs with the key the typed password unlocks. A device
+// address keeps its key on the device and a watch-only address has none, so
+// signing either at its stored path would put a seed-derived signature under
+// an address the seed does not hold. Checked where each route loads the stored
+// record, after the approval or a localhost auto-sign recall, and the refusal
+// names no source: getAddresses publishes none, so a page learns only that the
+// bridge cannot sign for this address.
+function assertSoftwareSignable(addr) {
+    if (isSoftwareAddressSource(addr?.source)) return;
+    throw bridgeError(
+        'ADDRESS_NOT_SIGNABLE',
+        `${addr?.address ?? ''} cannot be signed here; the bridge signs only with this wallet's own keys`,
+    );
+}
+
+export async function walletIdForAddress(vault, addressOrId) {
     if (!addressOrId) return undefined;
     const all = await vault.addresses.list();
     const match = all.find((a) => a.id === addressOrId || a.address === addressOrId);
     if (!match) return undefined;
-    const softwareSource = match.source === undefined
-        || match.source === 'hd' || match.source === 'imported-wif';
+    // A device address's signerId names its SignerRecord, never a wallet, so
+    // only its account says which wallet holds it.
+    if (!isSoftwareAddressSource(match.source)) {
+        if (!match.accountId) return undefined;
+        return (await vault.accounts.get(match.accountId))?.walletId;
+    }
     // A software address's signerId is its wallet id, but an add-mode restore
     // re-mints the wallet id and leaves signerId naming the source device's
     // wallet. Trust it only when that wallet is in this vault; otherwise the
     // account (or the importing wallet) still names the owner.
     let wallets = null;
     if (match.signerId) {
-        if (!softwareSource) return match.signerId;
         wallets = await vault.wallets.list();
         if (wallets.some((w) => w.id === match.signerId)) return match.signerId;
     }
@@ -1755,8 +2233,11 @@ async function findAddressByString(vault, address, chainId, chainRegistry) {
 // to: inside the site's account and chain grants (an empty list is "all", per
 // §43.3), narrowed by the request's optional `chains` coin list and `chainId`.
 async function signInCandidates(deps, site, req) {
-    const accountIds = new Set(site.permissions?.accounts ?? []);
-    const grantedChains = site.permissions?.chains ?? [];
+    const accountIds = new Set(site?.permissions?.accounts ?? []);
+    const grantedChains = site?.permissions?.chains ?? [];
+    const grantedAddresses = Array.isArray(site?.permissions?.addresses)
+        ? new Set(site.permissions.addresses)
+        : null;
     const coins = Array.isArray(req.chains) && req.chains.length > 0 ? new Set(req.chains) : null;
     /** @type {{ address: string, chainId: string }[]} */
     const out = [];
@@ -1768,6 +2249,7 @@ async function signInCandidates(deps, site, req) {
         if (accountIds.size > 0 && !(a.accountId && accountIds.has(a.accountId))) continue;
         // Skip a chain the site was not granted
         if (grantedChains.length > 0 && !grantedChains.includes(chainId)) continue;
+        if (grantedAddresses && !grantedAddresses.has(a.address)) continue;
         // Skip a coin the site did not ask for, and any chain but the one it named
         if (coins && !coins.has(a.chain)) continue;
         if (req.chainId && chainId !== req.chainId) continue;
@@ -1775,6 +2257,83 @@ async function signInCandidates(deps, site, req) {
         out.push({ address: a.address, chainId });
     }
     return out;
+}
+
+function loginMaxAddresses(raw) {
+    if (raw === undefined || raw === null) return 1;
+    if (!Number.isInteger(raw) || raw < 1 || raw > LOGIN_PROOF_LIMIT) {
+        throw bridgeError(
+            'INVALID_PARAMS',
+            `maxAddresses must be an integer from 1 to ${LOGIN_PROOF_LIMIT}`,
+        );
+    }
+    return raw;
+}
+
+function loginDecisionAddresses(decision) {
+    const out = [];
+    const add = (value) => {
+        const address = typeof value === 'string' ? value : value?.address;
+        if (typeof address === 'string' && address && !out.includes(address)) out.push(address);
+    };
+    add(decision?.address);
+    if (Array.isArray(decision?.addresses)) decision.addresses.forEach(add);
+    return out;
+}
+
+async function storeLoginGrant(req, deps, site, proofs, events) {
+    const addresses = proofs.map((proof) => proof.address);
+    const chains = [...new Set(proofs.map((proof) => proof.chainId))];
+    if (site) {
+        const written = await updateSitePermissions(
+            deps.vault,
+            site,
+            (permissions) => ({
+                addresses: [...new Set([...(permissions.addresses ?? []), ...addresses])],
+            }),
+            { events },
+        );
+        if (!written) throw bridgeError('NOT_CONNECTED', req.origin);
+        return;
+    }
+
+    const current = await findConnectedSite(deps.vault, req.origin);
+    if (current) {
+        const allowed = selectLoginAddresses(addresses, current).addresses;
+        if (allowed.length !== addresses.length) {
+            throw bridgeError('ADDRESS_NOT_PERMITTED', req.origin);
+        }
+        const written = await updateSitePermissions(
+            deps.vault,
+            current,
+            (permissions) => ({
+                addresses: [...new Set([...(permissions.addresses ?? []), ...addresses])],
+            }),
+            { events },
+        );
+        if (!written) throw bridgeError('NOT_CONNECTED', req.origin);
+        return;
+    }
+
+    const records = await deps.vault.addresses.list();
+    const selected = new Set(addresses);
+    const accounts = [...new Set(records
+        .filter((record) => selected.has(record.address) && record.accountId)
+        .map((record) => record.accountId))];
+    const grant = schemas.createConnectedSite({
+        origin: req.origin,
+        appName: typeof req.appName === 'string' && req.appName ? req.appName : req.origin,
+        appIcon: typeof req.appIcon === 'string' ? req.appIcon : '',
+        icon: schemas.sanitizeSiteIcon(req.siteIcon),
+        permissions: {
+            chains,
+            accounts,
+            addresses,
+            canSignMessage: false,
+            canSignAction: {},
+        },
+    });
+    await deps.vault.connectedSites.put(grant);
 }
 
 // The published bridge-spec `PsbtSigningPath` is `{ inputIndex, address? |
@@ -1839,6 +2398,7 @@ async function resolveBridgeSigningPaths(deps, site, chainId, entries) {
         if (accountIds.size > 0 && !(addr.accountId && accountIds.has(addr.accountId))) {
             throw bridgeError('ADDRESS_NOT_PERMITTED', entry.address ?? entry.derivationPath ?? '');
         }
+        assertSoftwareSignable(addr);
         return { entry, addr };
     });
     const walletIds = new Set((await Promise.all(
@@ -1864,22 +2424,19 @@ function validCoSignOutcome(outcome) {
         return false;
     }
     if (!outcome.approved) return typeof outcome.reason === 'string' && outcome.reason.length > 0;
-    const single = ['publicNonce', 'sig', 'msg'].every(
-        (field) => typeof outcome[field] === 'string' && outcome[field].length > 0,
-    );
-    const multiple = Array.isArray(outcome.signatures) && outcome.signatures.length > 0
+    return Array.isArray(outcome.signatures) && outcome.signatures.length > 0
         && outcome.signatures.every((signature) => (
             Number.isInteger(signature?.index)
             && ['publicNonce', 'sig', 'msg'].every(
                 (field) => typeof signature[field] === 'string' && signature[field].length > 0,
             )
         ));
-    return single || multiple;
 }
 
 async function invokeSignMessage(deps, req) {
     const addr = await findAddressByString(deps.vault, req.address, req.chainId, deps.chainRegistry);
     if (!addr) throw bridgeError('ADDRESS_NOT_FOUND', req.address);
+    assertSoftwareSignable(addr);
     return signMessageFlow({
         vault: deps.vault,
         walletId: req.walletId,

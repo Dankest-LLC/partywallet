@@ -352,6 +352,26 @@ describe('Address detail actions', () => {
         expect(screen.getByRole('button', { name: 'About Address index' })).toBeInTheDocument();
     });
 
+    it('uses the chain default when adding to a hardware account in a legacy wallet', async () => {
+        mount(messagingWith({
+            listWallets: vi.fn().mockResolvedValue([{ ...WALLET, format: 'counterwallet-legacy' }]),
+            getSupportedAddressTypes: vi.fn().mockResolvedValue({ supported: ['p2pkh', 'p2wpkh'] }),
+            getAddressesByChain: vi.fn().mockResolvedValue({
+                [CHAIN]: [{
+                    id: 'addr-1', address: ADDRESS, source: 'ledger', addressType: 'p2pkh',
+                    role: 'receive', accountId: ACCOUNT.id,
+                }],
+            }),
+        }));
+
+        await screen.findByRole('button', { name: `View address ${ADDRESS}` });
+        fireEvent.click(screen.getByRole('button', { name: 'Add or import address' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Add Address' }));
+
+        await waitFor(() => expect(screen.getByRole('combobox', { name: 'Type' }))
+            .toHaveTextContent(/^P2WPKH/));
+    });
+
     it('shows help for the imported key network and recovery acknowledgement', async () => {
         mount(messagingWith());
 

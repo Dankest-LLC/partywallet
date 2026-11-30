@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 60;
+	objectVersion = 77;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -15,17 +15,36 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		6D485C9A2368D830A676772E /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E2C9DAB680071D4819C1B587 /* Foundation.framework */; };
+		72C3B5B706D4CA4E7E6B5CEE /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E2C9DAB680071D4819C1B587 /* Foundation.framework */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		A801CF8B7E4164A72D5C3763 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 30098D9AD754B1172628F4BF /* Foundation.framework */; };
 		A97ED1F5A32F9B94FB73575E /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4A354EB802D7C37FC46E3F1 /* ScreenshotTests.swift */; };
+		B743BDC2B5DE096D28FE2D76 /* WatchWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F3B10C8461476BF17E94D62D /* WatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		CA50E91CF09D067FB1056287 /* WatchApp.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = CFA8144335A2ED911AA7F916 /* WatchApp.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F30C44658C705DD7BB9BE384 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E2C9DAB680071D4819C1B587 /* Foundation.framework */; };
 		XC1000B00000000000000001 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000001 /* MainViewController.swift */; };
-		XC1037B00000000000000001 /* DisabledCapacitorPlugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1037A00000000000000001 /* DisabledCapacitorPlugins.swift */; };
 		XC1000B00000000000000002 /* XChainVaultPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000002 /* XChainVaultPlugin.swift */; };
 		XC1000B00000000000000003 /* VaultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000003 /* VaultStore.swift */; };
 		XC1000B00000000000000004 /* VaultBiometricSidecar.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000004 /* VaultBiometricSidecar.swift */; };
-		XC1014B00000000000000001 /* XChainClipboardPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1014A00000000000000001 /* XChainClipboardPlugin.swift */; };
-		XC1060B00000000000000001 /* XChainAppPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1060A00000000000000001 /* XChainAppPlugin.swift */; };
 		XC1000B00000000000000006 /* XChainLinksPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000006 /* XChainLinksPlugin.swift */; };
+		XC1000B00000000000000007 /* CallbackAddressRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000007 /* CallbackAddressRule.swift */; };
+		XC1000B00000000000000008 /* CallbackPostRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000008 /* CallbackPostRule.swift */; };
+		XC1000B00000000000000009 /* CallbackSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000009 /* CallbackSession.swift */; };
+		XC1000B0000000000000000A /* CallbackResolve.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A0000000000000000A /* CallbackResolve.swift */; };
+		XC1000B0000000000000000B /* CallbackPostRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A0000000000000000B /* CallbackPostRequest.swift */; };
+		XC1000B0000000000000000C /* BrowserReturnHint.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A0000000000000000C /* BrowserReturnHint.swift */; };
+		XC1000B00000000000000012 /* BrowserReturnOpen.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000012 /* BrowserReturnOpen.swift */; };
+		XC1000B0000000000000000D /* CallbackPinnedTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A0000000000000000D /* CallbackPinnedTarget.swift */; };
+		XC1000B0000000000000000E /* CallbackPinnedTrust.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A0000000000000000E /* CallbackPinnedTrust.swift */; };
+		XC1000B0000000000000000F /* CallbackHttpWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A0000000000000000F /* CallbackHttpWire.swift */; };
+		XC1000B00000000000000010 /* CallbackHostAnswer.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000010 /* CallbackHostAnswer.swift */; };
+		XC1000B00000000000000011 /* CallbackPostPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000011 /* CallbackPostPlan.swift */; };
+		XC1000B00000000000000013 /* CallbackPostExchange.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000013 /* CallbackPostExchange.swift */; };
+		XC1000B00000000000000014 /* CallbackPostCall.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000014 /* CallbackPostCall.swift */; };
+		XC1000B00000000000000015 /* CallbackPostBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1000A00000000000000015 /* CallbackPostBridge.swift */; };
+		XC1014B00000000000000001 /* XChainClipboardPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1014A00000000000000001 /* XChainClipboardPlugin.swift */; };
+		XC1037B00000000000000001 /* DisabledCapacitorPlugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1037A00000000000000001 /* DisabledCapacitorPlugins.swift */; };
 		XC1040B00000000000000001 /* VaultArgon2id.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1040A00000000000000001 /* VaultArgon2id.swift */; };
 		XC1040B00000000000000002 /* argon2.c in Sources */ = {isa = PBXBuildFile; fileRef = XC1040A00000000000000002 /* argon2.c */; settings = {COMPILER_FLAGS = "-Os"; }; };
 		XC1040B00000000000000003 /* core.c in Sources */ = {isa = PBXBuildFile; fileRef = XC1040A00000000000000003 /* core.c */; settings = {COMPILER_FLAGS = "-Os"; }; };
@@ -38,9 +57,31 @@
 		XC1050B00000000000000001 /* VaultQrScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1050A00000000000000001 /* VaultQrScan.swift */; };
 		XC1050B00000000000000002 /* VaultQrScannerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1050A00000000000000002 /* VaultQrScannerViewController.swift */; };
 		XC1050B00000000000000003 /* VaultQrScanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1050A00000000000000003 /* VaultQrScanTests.swift */; };
+		XC1060B00000000000000001 /* XChainAppPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1060A00000000000000001 /* XChainAppPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		5A26FA034CB5F307291D80AF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D6CBA76BE00F3FD099C95CBA;
+			remoteInfo = WatchWidgets;
+		};
+		9D4BDE80C5C99BACF80AAFD5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9AEBD3C597314CEDA79B9AEB;
+			remoteInfo = WatchApp;
+		};
+		DF6BA9B70CFF357B75CEFC39 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9AEBD3C597314CEDA79B9AEB;
+			remoteInfo = WatchApp;
+		};
 		E00927FAC49399373EE380EE /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
@@ -57,6 +98,31 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		AB43C17A83BA5AC71C5D613B /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B743BDC2B5DE096D28FE2D76 /* WatchWidgets.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F32BA8886F0EF47DAE1EBF0D /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				CA50E91CF09D067FB1056287 /* WatchApp.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		15093055738F033C00556A51 /* ScreenshotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
 		2F6FCB9B35B7BBDD900034D5 /* AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -72,18 +138,36 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		8AD0783D6906AB125DEFFF62 /* WatchAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WatchAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		CFA8144335A2ED911AA7F916 /* WatchApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WatchApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E2C9DAB680071D4819C1B587 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		E4A354EB802D7C37FC46E3F1 /* ScreenshotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
+		F3B10C8461476BF17E94D62D /* WatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		XC1000A00000000000000001 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
-		XC1037A00000000000000001 /* DisabledCapacitorPlugins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisabledCapacitorPlugins.swift; sourceTree = "<group>"; };
 		XC1000A00000000000000002 /* XChainVaultPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vault/XChainVaultPlugin.swift; sourceTree = "<group>"; };
 		XC1000A00000000000000003 /* VaultStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vault/VaultStore.swift; sourceTree = "<group>"; };
 		XC1000A00000000000000004 /* VaultBiometricSidecar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vault/VaultBiometricSidecar.swift; sourceTree = "<group>"; };
 		XC1000A00000000000000005 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Version.xcconfig; path = Version.xcconfig; sourceTree = SOURCE_ROOT; };
-		XC1014A00000000000000001 /* XChainClipboardPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = clipboard/XChainClipboardPlugin.swift; sourceTree = "<group>"; };
-		XC1060A00000000000000001 /* XChainAppPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XChainAppPlugin.swift; sourceTree = "<group>"; };
 		XC1000A00000000000000006 /* XChainLinksPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/XChainLinksPlugin.swift; sourceTree = "<group>"; };
+		XC1000A00000000000000007 /* CallbackAddressRule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/CallbackAddressRule.swift; sourceTree = "<group>"; };
+		XC1000A00000000000000008 /* CallbackPostRule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/CallbackPostRule.swift; sourceTree = "<group>"; };
+		XC1000A00000000000000009 /* CallbackSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/CallbackSession.swift; sourceTree = "<group>"; };
+		XC1000A0000000000000000A /* CallbackResolve.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/CallbackResolve.swift; sourceTree = "<group>"; };
+		XC1000A0000000000000000B /* CallbackPostRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/CallbackPostRequest.swift; sourceTree = "<group>"; };
+		XC1000A0000000000000000C /* BrowserReturnHint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/BrowserReturnHint.swift; sourceTree = "<group>"; };
+		XC1000A00000000000000012 /* BrowserReturnOpen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/BrowserReturnOpen.swift; sourceTree = "<group>"; };
+		XC1000A0000000000000000D /* CallbackPinnedTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/CallbackPinnedTarget.swift; sourceTree = "<group>"; };
+		XC1000A0000000000000000E /* CallbackPinnedTrust.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/CallbackPinnedTrust.swift; sourceTree = "<group>"; };
+		XC1000A0000000000000000F /* CallbackHttpWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/CallbackHttpWire.swift; sourceTree = "<group>"; };
+		XC1000A00000000000000010 /* CallbackHostAnswer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/CallbackHostAnswer.swift; sourceTree = "<group>"; };
+		XC1000A00000000000000011 /* CallbackPostPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/CallbackPostPlan.swift; sourceTree = "<group>"; };
+		XC1000A00000000000000013 /* CallbackPostExchange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/CallbackPostExchange.swift; sourceTree = "<group>"; };
+		XC1000A00000000000000014 /* CallbackPostCall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/CallbackPostCall.swift; sourceTree = "<group>"; };
+		XC1000A00000000000000015 /* CallbackPostBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = links/CallbackPostBridge.swift; sourceTree = "<group>"; };
+		XC1014A00000000000000001 /* XChainClipboardPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = clipboard/XChainClipboardPlugin.swift; sourceTree = "<group>"; };
+		XC1037A00000000000000001 /* DisabledCapacitorPlugins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisabledCapacitorPlugins.swift; sourceTree = "<group>"; };
 		XC1040A00000000000000001 /* VaultArgon2id.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vault/VaultArgon2id.swift; sourceTree = "<group>"; };
 		XC1040A00000000000000002 /* argon2.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = src/argon2.c; sourceTree = "<group>"; };
 		XC1040A00000000000000003 /* core.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = src/core.c; sourceTree = "<group>"; };
@@ -93,11 +177,92 @@
 		XC1040A00000000000000007 /* blake2b.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = src/blake2/blake2b.c; sourceTree = "<group>"; };
 		XC1040A00000000000000008 /* VaultArgon2idTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultArgon2idTests.swift; sourceTree = "<group>"; };
 		XC1040A00000000000000009 /* argon2id-vectors.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "argon2id-vectors.json"; path = "../../../../test/fixtures/crypto/argon2id-vectors.json"; sourceTree = SOURCE_ROOT; };
+		XC1040A0000000000000000A /* AppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		XC1050A00000000000000001 /* VaultQrScan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vault/VaultQrScan.swift; sourceTree = "<group>"; };
 		XC1050A00000000000000002 /* VaultQrScannerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vault/VaultQrScannerViewController.swift; sourceTree = "<group>"; };
 		XC1050A00000000000000003 /* VaultQrScanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultQrScanTests.swift; sourceTree = "<group>"; };
-		XC1040A0000000000000000A /* AppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		XC1060A00000000000000001 /* XChainAppPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XChainAppPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		18AADDAE06848AFF9E5CE19D /* AppTests/Native */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = AppTests/Native;
+			sourceTree = "<group>";
+		};
+		3978BEA267B10830B5F9B28A /* App/activity */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = App/activity;
+			sourceTree = "<group>";
+		};
+		43C3F21DEDAB6D86C2F17715 /* WatchApp */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = WatchApp;
+			sourceTree = "<group>";
+		};
+		5EBD349D34C9811452EBE087 /* WatchAppTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = WatchAppTests;
+			sourceTree = "<group>";
+		};
+		6DBEE63DD4096E2DBFCB11EA /* App/watch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = App/watch;
+			sourceTree = "<group>";
+		};
+		7C332104CD3A9B4609096C33 /* AppUITests/Native */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = AppUITests/Native;
+			sourceTree = "<group>";
+		};
+		A08800000000000000000001 /* App/sounds */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = App/sounds;
+			sourceTree = "<group>";
+		};
+		A900500EC4A558ADCBF5461C /* WatchWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = WatchWidgets;
+			sourceTree = "<group>";
+		};
+		AC394D0E4E19843C922657A8 /* App/fold */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = App/fold;
+			sourceTree = "<group>";
+		};
+		B2E244DCD20E116541724B9B /* WatchShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = WatchShared;
+			sourceTree = "<group>";
+		};
+		EFBE8F0AC56248CAA030CCA1 /* App/notify */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = App/notify;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		1BB5C16122763EFED5182F93 /* Frameworks */ = {
@@ -108,11 +273,35 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2ED097B614DD8F19183E28A5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				72C3B5B706D4CA4E7E6B5CEE /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3011FED79650016851F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6BF034C013775CB1045A5376 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6D485C9A2368D830A676772E /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E034DC01F91DEA81C8516396 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F30C44658C705DD7BB9BE384 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -130,6 +319,7 @@
 			isa = PBXGroup;
 			children = (
 				958A5AA1EAC438AA53EDE306 /* iOS */,
+				6D01C42F92BF356BEA32F627 /* watchOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -153,6 +343,9 @@
 				504EC3041FED79650016851F /* App.app */,
 				2F6FCB9B35B7BBDD900034D5 /* AppUITests.xctest */,
 				XC1040A0000000000000000A /* AppTests.xctest */,
+				CFA8144335A2ED911AA7F916 /* WatchApp.app */,
+				8AD0783D6906AB125DEFFF62 /* WatchAppTests.xctest */,
+				F3B10C8461476BF17E94D62D /* WatchWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -174,6 +367,21 @@
 				XC1050A00000000000000002 /* VaultQrScannerViewController.swift */,
 				XC1014A00000000000000001 /* XChainClipboardPlugin.swift */,
 				XC1000A00000000000000006 /* XChainLinksPlugin.swift */,
+				XC1000A00000000000000007 /* CallbackAddressRule.swift */,
+				XC1000A00000000000000008 /* CallbackPostRule.swift */,
+				XC1000A00000000000000009 /* CallbackSession.swift */,
+				XC1000A0000000000000000A /* CallbackResolve.swift */,
+				XC1000A0000000000000000B /* CallbackPostRequest.swift */,
+				XC1000A0000000000000000C /* BrowserReturnHint.swift */,
+				XC1000A00000000000000012 /* BrowserReturnOpen.swift */,
+				XC1000A0000000000000000D /* CallbackPinnedTarget.swift */,
+				XC1000A0000000000000000E /* CallbackPinnedTrust.swift */,
+				XC1000A0000000000000000F /* CallbackHttpWire.swift */,
+				XC1000A00000000000000010 /* CallbackHostAnswer.swift */,
+				XC1000A00000000000000011 /* CallbackPostPlan.swift */,
+				XC1000A00000000000000013 /* CallbackPostExchange.swift */,
+				XC1000A00000000000000014 /* CallbackPostCall.swift */,
+				XC1000A00000000000000015 /* CallbackPostBridge.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -182,6 +390,14 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		6D01C42F92BF356BEA32F627 /* watchOS */ = {
+			isa = PBXGroup;
+			children = (
+				E2C9DAB680071D4819C1B587 /* Foundation.framework */,
+			);
+			name = watchOS;
 			sourceTree = "<group>";
 		};
 		958A5AA1EAC438AA53EDE306 /* iOS */ = {
@@ -244,6 +460,9 @@
 			dependencies = (
 				8AE79BDA91370CD667A0AEF7 /* PBXTargetDependency */,
 			);
+			fileSystemSynchronizedGroups = (
+				7C332104CD3A9B4609096C33 /* AppUITests/Native */,
+			);
 			name = AppUITests;
 			productName = AppUITests;
 			productReference = 2F6FCB9B35B7BBDD900034D5 /* AppUITests.xctest */;
@@ -256,10 +475,19 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				F32BA8886F0EF47DAE1EBF0D /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5D276D3DAD5B2FB39D0DAEDF /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				6DBEE63DD4096E2DBFCB11EA /* App/watch */,
+				EFBE8F0AC56248CAA030CCA1 /* App/notify */,
+				3978BEA267B10830B5F9B28A /* App/activity */,
+				AC394D0E4E19843C922657A8 /* App/fold */,
+				A08800000000000000000001 /* App/sounds */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -268,6 +496,72 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		9AEBD3C597314CEDA79B9AEB /* WatchApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7ADB20DADD35A1FED6D0B1D8 /* Build configuration list for PBXNativeTarget "WatchApp" */;
+			buildPhases = (
+				5A5EDD28516D9297FCC66CCF /* Sources */,
+				6BF034C013775CB1045A5376 /* Frameworks */,
+				288114497FC75D74404EF9B1 /* Resources */,
+				AB43C17A83BA5AC71C5D613B /* Embed App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DF640C402840D7F070DB47B6 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				43C3F21DEDAB6D86C2F17715 /* WatchApp */,
+				B2E244DCD20E116541724B9B /* WatchShared */,
+			);
+			name = WatchApp;
+			productName = WatchApp;
+			productReference = CFA8144335A2ED911AA7F916 /* WatchApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D6CBA76BE00F3FD099C95CBA /* WatchWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E64A621DD63EDF10094316A /* Build configuration list for PBXNativeTarget "WatchWidgets" */;
+			buildPhases = (
+				054D91CDB04EA5E8C4D81403 /* Sources */,
+				E034DC01F91DEA81C8516396 /* Frameworks */,
+				1AC8751F62B2A34688BD1C2A /* Resources */,
+				35FA9FA41273C744987DD8EC /* Generate WatchWidgets Info */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A900500EC4A558ADCBF5461C /* WatchWidgets */,
+				B2E244DCD20E116541724B9B /* WatchShared */,
+			);
+			name = WatchWidgets;
+			productName = WatchWidgets;
+			productReference = F3B10C8461476BF17E94D62D /* WatchWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		EA2D68016E5F2EDD2FE0FF6D /* WatchAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5CA0E7DEAFA6016BCF7D1E8D /* Build configuration list for PBXNativeTarget "WatchAppTests" */;
+			buildPhases = (
+				CC5C54DA0F14816C697F3520 /* Sources */,
+				2ED097B614DD8F19183E28A5 /* Frameworks */,
+				87E5CD2443AB5DEFA74A517B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				840D8A9B9B84FE0AC855C4C7 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5EBD349D34C9811452EBE087 /* WatchAppTests */,
+			);
+			name = WatchAppTests;
+			productName = WatchAppTests;
+			productReference = 8AD0783D6906AB125DEFFF62 /* WatchAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 		XC1040C00000000000000003 /* AppTests */ = {
 			isa = PBXNativeTarget;
@@ -281,6 +575,9 @@
 			);
 			dependencies = (
 				XC1040C00000000000000007 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				18AADDAE06848AFF9E5CE19D /* AppTests/Native */,
 			);
 			name = AppTests;
 			productName = AppTests;
@@ -318,6 +615,7 @@
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
 			);
+			preferredProjectObjectVersion = 77;
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -325,11 +623,28 @@
 				504EC3031FED79650016851F /* App */,
 				0F153D4201C1B32BD3E54CE2 /* AppUITests */,
 				XC1040C00000000000000003 /* AppTests */,
+				9AEBD3C597314CEDA79B9AEB /* WatchApp */,
+				EA2D68016E5F2EDD2FE0FF6D /* WatchAppTests */,
+				D6CBA76BE00F3FD099C95CBA /* WatchWidgets */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		1AC8751F62B2A34688BD1C2A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		288114497FC75D74404EF9B1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3021FED79650016851F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -340,6 +655,13 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		87E5CD2443AB5DEFA74A517B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -360,7 +682,36 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		35FA9FA41273C744987DD8EC /* Generate WatchWidgets Info */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Generate WatchWidgets Info";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/WatchWidgets-Info.plist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/usr/bin/plutil -create xml1 \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleDisplayName -string XChain \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleExecutable -string '$(EXECUTABLE_NAME)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleIdentifier -string '$(PRODUCT_BUNDLE_IDENTIFIER)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleInfoDictionaryVersion -string 6.0 \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleName -string '$(PRODUCT_NAME)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundlePackageType -string '$(PRODUCT_BUNDLE_PACKAGE_TYPE)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleShortVersionString -string '$(MARKETING_VERSION)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleVersion -string '$(CURRENT_PROJECT_VERSION)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert NSExtension -xml '<dict><key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string></dict>' \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
+		054D91CDB04EA5E8C4D81403 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		504EC3001FED79650016851F /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -383,7 +734,36 @@
 				XC1014B00000000000000001 /* XChainClipboardPlugin.swift in Sources */,
 				XC1060B00000000000000001 /* XChainAppPlugin.swift in Sources */,
 				XC1000B00000000000000006 /* XChainLinksPlugin.swift in Sources */,
+				XC1000B00000000000000007 /* CallbackAddressRule.swift in Sources */,
+				XC1000B00000000000000008 /* CallbackPostRule.swift in Sources */,
+				XC1000B00000000000000009 /* CallbackSession.swift in Sources */,
+				XC1000B0000000000000000A /* CallbackResolve.swift in Sources */,
+				XC1000B0000000000000000B /* CallbackPostRequest.swift in Sources */,
+				XC1000B0000000000000000C /* BrowserReturnHint.swift in Sources */,
+				XC1000B00000000000000012 /* BrowserReturnOpen.swift in Sources */,
+				XC1000B0000000000000000D /* CallbackPinnedTarget.swift in Sources */,
+				XC1000B0000000000000000E /* CallbackPinnedTrust.swift in Sources */,
+				XC1000B0000000000000000F /* CallbackHttpWire.swift in Sources */,
+				XC1000B00000000000000010 /* CallbackHostAnswer.swift in Sources */,
+				XC1000B00000000000000011 /* CallbackPostPlan.swift in Sources */,
+				XC1000B00000000000000013 /* CallbackPostExchange.swift in Sources */,
+				XC1000B00000000000000014 /* CallbackPostCall.swift in Sources */,
+				XC1000B00000000000000015 /* CallbackPostBridge.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A5EDD28516D9297FCC66CCF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC5C54DA0F14816C697F3520 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -407,11 +787,29 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		5D276D3DAD5B2FB39D0DAEDF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = WatchApp;
+			target = 9AEBD3C597314CEDA79B9AEB /* WatchApp */;
+			targetProxy = DF6BA9B70CFF357B75CEFC39 /* PBXContainerItemProxy */;
+		};
+		840D8A9B9B84FE0AC855C4C7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = WatchApp;
+			target = 9AEBD3C597314CEDA79B9AEB /* WatchApp */;
+			targetProxy = 9D4BDE80C5C99BACF80AAFD5 /* PBXContainerItemProxy */;
+		};
 		8AE79BDA91370CD667A0AEF7 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = App;
 			target = 504EC3031FED79650016851F /* App */;
 			targetProxy = E00927FAC49399373EE380EE /* PBXContainerItemProxy */;
+		};
+		DF640C402840D7F070DB47B6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = WatchWidgets;
+			target = D6CBA76BE00F3FD099C95CBA /* WatchWidgets */;
+			targetProxy = 5A26FA034CB5F307291D80AF /* PBXContainerItemProxy */;
 		};
 		XC1040C00000000000000007 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -441,6 +839,31 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
+		17E04B07FB691D171EB4F029 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = XC1000A00000000000000005 /* Version.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = WatchApp/WatchApp.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = XChain;
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.xchain.wallet.ios;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				INFOPLIST_KEY_WKWatchOnly = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 		4AB7EED7B4B1FD23618F7CE0 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -614,6 +1037,43 @@
 			};
 			name = Release;
 		};
+		69B2A29E5628117B0349E897 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = XC1000A00000000000000005 /* Version.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = WatchWidgets/WatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "$(DERIVED_FILE_DIR)/WatchWidgets-Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		7FD4DF58E98EFFF1608F30F7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = XC1000A00000000000000005 /* Version.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WatchApp.app/WatchApp";
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 		86C32E16C01AD18DEF528C64 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -627,6 +1087,65 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = App;
+			};
+			name = Debug;
+		};
+		935803A81631370013D25C94 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = XC1000A00000000000000005 /* Version.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WatchApp.app/WatchApp";
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		BF695051B3A25521ED51192E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = XC1000A00000000000000005 /* Version.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = WatchApp/WatchApp.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = XChain;
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.xchain.wallet.ios;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				INFOPLIST_KEY_WKWatchOnly = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		D2B8FE7B28690DE7FFE96D94 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = XC1000A00000000000000005 /* Version.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = WatchWidgets/WatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "$(DERIVED_FILE_DIR)/WatchWidgets-Info.plist";
+				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
 			};
 			name = Debug;
 		};
@@ -689,6 +1208,33 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5CA0E7DEAFA6016BCF7D1E8D /* Build configuration list for PBXNativeTarget "WatchAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7FD4DF58E98EFFF1608F30F7 /* Release */,
+				935803A81631370013D25C94 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5E64A621DD63EDF10094316A /* Build configuration list for PBXNativeTarget "WatchWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				69B2A29E5628117B0349E897 /* Release */,
+				D2B8FE7B28690DE7FFE96D94 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7ADB20DADD35A1FED6D0B1D8 /* Build configuration list for PBXNativeTarget "WatchApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				17E04B07FB691D171EB4F029 /* Release */,
+				BF695051B3A25521ED51192E /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

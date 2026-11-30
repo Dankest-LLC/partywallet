@@ -28,6 +28,7 @@
 import { explorerCoinCode, tickerForCoin } from '../registry/coinTicker.js';
 import { decimalToBaseUnitsRounded } from '../shared/utils/amountFormat.js';
 import { importedAddressIdsFor } from './_importedAddressIds.js';
+import { completeBalancePages } from './balancePages.js';
 import { synthesizeDemoBalances } from './demoFixtures.js';
 import { UNCONFIRMED_COMMITTED_STATUSES } from './pendingDeltas.js';
 import { explorerFreshScope, explorerReadFresh } from '../sdk/explorerRateLimit.js';
@@ -138,7 +139,8 @@ export { BALANCE_MAX_AGE_MS, BALANCE_CHECK_INTERVAL_MS };
  * (History's pending rows, a pending action's detail) reads again. Only
  * pending watching runs at this rate; settled data follows the age rule above.
  */
-export const PENDING_POLL_INTERVAL_MS = 20000;
+// 60 s: BTC blocks are 10 min apart, so pending state changes at most once per block.
+export const PENDING_POLL_INTERVAL_MS = 60_000;
 
 // D-6: the explorer `/balances/` endpoint is the XChain TOKEN ledger only; it
 // never carries the chain's NATIVE coin (BTC/LTC/DOGE) balance, which lives at
@@ -158,12 +160,28 @@ function nativeFromAddress(addrResp, nativeTicker) {
     const pending = balances?.pending == null || !isExactNonnegativeDecimal(balances.pending)
         ? null
         : atomicFromHumanAmount(balances.pending, 8);
+    const outgoing = pendingOutgoingAtomic(balances?.pending);
     return {
         tick: nativeTicker,
         quantity: confirmed,
         divisibility: 8,
         ...(pending == null ? {} : { pendingQuantity: pending }),
+        ...(outgoing == null ? {} : { pendingOutgoingQuantity: outgoing }),
     };
+}
+
+// The tracker's `pending` is a signed net: a confirmed coin the mempool is
+// spending leaves `confirmed` untouched and takes its value off `pending`.
+// A negative figure is therefore coins already on their way out, in atomic
+// units, or null when the net is not negative or not an exact decimal string.
+// It is a net, so incoming coins in the same mempool make it understate the
+// outgoing side; it is never an incoming amount.
+function pendingOutgoingAtomic(pending) {
+    if (typeof pending !== 'string') return null;
+    const match = /^-(\d+(?:\.\d+)?)$/.exec(pending.trim());
+    if (!match) return null;
+    const atomic = atomicFromHumanAmount(match[1], 8, 'up');
+    return atomic == null || BigInt(atomic) === 0n ? null : atomic;
 }
 
 // `/balances/` returns { data: [...token rows], total }. Map the rows to the
@@ -178,7 +196,9 @@ function nativeFromAddress(addrResp, nativeTicker) {
 // exactly as nativeFromAddress does for the coin balance; passing it through
 // unscaled made every decimals>0 token read 10^decimals too small (3000
 // XCHAIN shown as 0.00003000). Rows that already carry `quantity` (demo
-// fixtures, dev mocks) are atomic already and pass through untouched.
+// fixtures, dev mocks) are atomic already and pass through untouched. Every
+// token row must carry an explicit scale, including indivisible tokens whose
+// scale is zero; otherwise an atomic quantity cannot be interpreted safely.
 export function tokensFromBalances(balResp, scope) {
     return tokenRowsFromBalances(balResp, scope).rows;
 }
@@ -194,7 +214,15 @@ function tokenRowsFromBalances(balResp, scope) {
     const truncated = Number.isSafeInteger(total) && total > balResp.data.length;
     const rows = [];
     let invalid = false;
+    let unscaled = 0;
     for (const row of balResp.data) {
+        // A row that names no scale cannot be read safely, so it alone is left
+        // out. `unscaled` makes the caller report the token read as partial
+        // while preserving every readable row.
+        if (rowNamesNoScale(row, scope)) {
+            unscaled += 1;
+            continue;
+        }
         const normalized = normalizeTokenBalanceRow(row, scope);
         if (!normalized) {
             invalid = true;
@@ -202,14 +230,21 @@ function tokenRowsFromBalances(balResp, scope) {
         }
         rows.push(normalized);
     }
-    return { rows, invalid, truncated };
+    return { rows, invalid, truncated, unscaled };
+}
+
+function rowNamesNoScale(row, scope) {
+    if (!row || typeof row !== 'object' || !balanceScopeMatches(row, scope)) return false;
+    return (row.divisibility ?? row.decimals) == null;
 }
 
 function normalizeTokenBalanceRow(row, scope) {
     if (!row || typeof row !== 'object') return null;
     if (!balanceScopeMatches(row, scope)) return null;
     const tick = typeof row.tick === 'string' ? row.tick.trim() : '';
-    const divisibility = Number(row.divisibility ?? row.decimals ?? 0);
+    const rawDivisibility = row.divisibility ?? row.decimals;
+    if (rawDivisibility === undefined || rawDivisibility === null) return null;
+    const divisibility = Number(rawDivisibility);
     if (!tick || !Number.isInteger(divisibility) || divisibility < 0 || divisibility > 18) return null;
 
     let quantity;
@@ -255,6 +290,16 @@ function balanceScopeMatches(subject, scope) {
         subject, 'network', [scope.network, ...(scope.networkAliases || [])],
     )) return false;
     return true;
+}
+
+function tokenScopeFor({ address, descriptor, nativeTicker }) {
+    return {
+        address,
+        coin: descriptor?.coin,
+        coinAliases: [nativeTicker, explorerCoinCode(descriptor)],
+        network: descriptor?.networkKind,
+        networkAliases: [descriptor?.id],
+    };
 }
 
 function isExactNonnegativeInteger(value) {
@@ -404,6 +449,7 @@ export function applyPendingBalanceDeltas(byChain, pendingTxs, chainRegistry) {
     // One transaction is one spend: signing an identical payment again leaves a
     // second record with the same txid, and netting both would debit it twice.
     const nettedTxids = new Set();
+    const locallyNetted = new Set();
     for (const pending of pendingTxs) {
         if (!pending || !LIVE_PENDING_STATUSES.has(pending.status)) continue;
         if (typeof pending.txid === 'string' && pending.txid) {
@@ -421,6 +467,7 @@ export function applyPendingBalanceDeltas(byChain, pendingTxs, chainRegistry) {
             if (native && /^\d+$/.test(String(pending.nativeDebitSats ?? ''))) {
                 native.quantity = subtractAtomic(native.quantity, pending.nativeDebitSats);
                 appliedExactNativeDebit = true;
+                locallyNetted.add(native);
             }
             const debits = Array.isArray(pending.balanceDebits) && pending.balanceDebits.length > 0
                 ? pending.balanceDebits
@@ -433,7 +480,10 @@ export function applyPendingBalanceDeltas(byChain, pendingTxs, chainRegistry) {
                 if (native && tick === nativeTick) {
                     if (!appliedExactNativeDebit) {
                         const atomic = atomicFromHumanAmount(debit.amount, native.divisibility ?? 8, 'up');
-                        if (atomic !== null) native.quantity = subtractAtomic(native.quantity, atomic);
+                        if (atomic !== null) {
+                            native.quantity = subtractAtomic(native.quantity, atomic);
+                            locallyNetted.add(native);
+                        }
                     }
                     continue;
                 }
@@ -445,7 +495,26 @@ export function applyPendingBalanceDeltas(byChain, pendingTxs, chainRegistry) {
             }
         }
     }
+    netTrackerOutgoing(byChain, locallyNetted);
     return byChain;
+}
+
+// A coin the tracker already books as leaving, with no live send of this wallet
+// netted against it (another device, a restored vault, a lost record), comes
+// off the spendable figure here. Where a local debit was netted the tracker's
+// figure describes the same spend, so it is dropped and never taken twice.
+// The marker never outlives the read: it is not part of the balance shape.
+function netTrackerOutgoing(byChain, locallyNetted) {
+    for (const entries of Object.values(byChain)) {
+        for (const entry of Array.isArray(entries) ? entries : []) {
+            const native = entry?.balances?.native;
+            if (!native || !Object.prototype.hasOwnProperty.call(native, 'pendingOutgoingQuantity')) continue;
+            if (!locallyNetted.has(native)) {
+                native.quantity = subtractAtomic(native.quantity, native.pendingOutgoingQuantity);
+            }
+            delete native.pendingOutgoingQuantity;
+        }
+    }
 }
 
 // D-6: fetch the { native, tokens } shape for ONE address: the TOKEN ledger
@@ -459,7 +528,14 @@ async function fetchAddressShape({ sdk, address, nativeTicker, descriptor, opts 
         sdk.getBalances(address, opts).catch((e) => (e instanceof Error ? e : new Error(String(e)))),
         sdk.getAddress(address).catch((e) => (e instanceof Error ? e : new Error(String(e)))),
     ]);
-    return shapeFromReads({ balResp, addrResp, nativeTicker, descriptor, address });
+    const scope = tokenScopeFor({ address, descriptor, nativeTicker });
+    const fullBalResp = balResp instanceof Error
+        ? balResp
+        : await completeBalancePages({
+            sdk, address, first: balResp, opts,
+            acceptsPage: (body) => balanceScopeMatches(body, scope),
+        });
+    return shapeFromReads({ balResp: fullBalResp, addrResp, nativeTicker, descriptor, address });
 }
 
 /**
@@ -498,17 +574,13 @@ export function shapeFromReads({ balResp, addrResp, nativeTicker, descriptor, ad
     // projecting the coin from zero. A confirmed amount that is not a
     // non-negative decimal (text, a negative, an object) is the same
     // "could not read": the number is unknown, not zero.
-    const tokenScope = {
-        address,
-        coin: descriptor?.coin,
-        coinAliases: [nativeTicker, explorerCoinCode(descriptor)],
-        network: descriptor?.networkKind,
-        networkAliases: [descriptor?.id],
-    };
+    const tokenScope = tokenScopeFor({ address, descriptor, nativeTicker });
     const tokenResult = balOk
         ? tokenRowsFromBalances(balResp, tokenScope)
         : { rows: [], invalid: false, truncated: false };
-    const balUnreadable = balOk && (tokenResult.invalid || tokenResult.truncated);
+    const balUnreadable = balOk && (
+        tokenResult.invalid || tokenResult.truncated || (tokenResult.unscaled ?? 0) > 0
+    );
     const addrUnreadable = addrOk && nativeAnswerUnreadable(addrResp, address);
     const unavailable = [
         ...(balOk && !balUnreadable ? [] : ['tokens']),
@@ -519,7 +591,9 @@ export function shapeFromReads({ balResp, addrResp, nativeTicker, descriptor, ad
         : (balUnreadable
             ? (tokenResult.invalid
                 ? 'balance service returned invalid token data'
-                : 'balance service returned only part of the token list')
+                : ((tokenResult.unscaled ?? 0) > 0
+                    ? 'balance service returned a token without a scale'
+                    : 'balance service returned only part of the token list'))
             : (addrUnreadable ? NATIVE_BALANCE_UNREADABLE_REASON : addrResp?.message));
     return {
         native: addrOk && !addrUnreadable ? nativeFromAddress(addrResp, nativeTicker) : null,
@@ -627,6 +701,7 @@ async function demoWalletOwning({ vault, chainRegistry, chainId, address }) {
  * @property {string} address
  * @property {import('../storage/Vault.js').Vault} [vault]  lets the read recognise a demo wallet's address and answer from its fixture instead of the explorer; callers without a vault read the explorer as before
  * @property {object} [opts]                  passed through to `sdk.getBalances`
+ * @property {boolean} [netPending]           subtract live pending sends from quantity; defaults true
  */
 
 /**
@@ -639,7 +714,9 @@ async function demoWalletOwning({ vault, chainRegistry, chainId, address }) {
  * @param {AddressBalancesOpts} params
  * @returns {Promise<unknown>}
  */
-export async function addressBalances({ sdkRegistry, chainRegistry, chainId, address, vault, opts }) {
+export async function addressBalances({
+    sdkRegistry, chainRegistry, chainId, address, vault, opts, netPending = true,
+}) {
     if (!sdkRegistry) throw new Error('addressBalances: sdkRegistry is required');
     if (!chainId) throw new Error('addressBalances: chainId is required');
     if (!address) throw new Error('addressBalances: address is required');
@@ -683,7 +760,7 @@ export async function addressBalances({ sdkRegistry, chainRegistry, chainId, add
     const shape = indexed.size > 0
         ? await explorerFreshScope(sdk, readShape)
         : await readShape();
-    if (!vault || !chainRegistry || !shape || typeof shape !== 'object') return shape;
+    if (!vault || !chainRegistry || !shape || typeof shape !== 'object' || !netPending) return shape;
     // Net this address's unconfirmed sends the way Home does, so the Send form's
     // available amount and Max never offer coins an earlier send already spent.
     let pendingTxs = [];
@@ -1013,20 +1090,29 @@ async function batchChunkEntries({ sdk, chunk, nativeTicker, descriptor, opts })
         });
     }
     if (!isBatchShape(resp, chunk[0].address)) return fallBack();
-    return chunk.map((addr) => {
+    return Promise.all(chunk.map(async (addr) => {
         const base = baseEntryFor(addr);
         const { balResp, addrResp } = readsFromBatchEntry(
             resp ? resp[addr.address] : null, addr.address,
         );
         try {
+            // A batch slot holds one page of the ledger; only a slot whose total
+            // outruns its page costs a per-address read for the rest.
+            const scope = tokenScopeFor({ address: addr.address, descriptor, nativeTicker });
+            const full = balResp instanceof Error
+                ? balResp
+                : await completeBalancePages({
+                    sdk, address: addr.address, first: balResp, opts,
+                    acceptsPage: (body) => balanceScopeMatches(body, scope),
+                });
             base.balances = shapeFromReads({
-                balResp, addrResp, nativeTicker, descriptor, address: addr.address,
+                balResp: full, addrResp, nativeTicker, descriptor, address: addr.address,
             });
         } catch (e) {
             applyFailure(base, e);
         }
         return base;
-    });
+    }));
 }
 
 /**

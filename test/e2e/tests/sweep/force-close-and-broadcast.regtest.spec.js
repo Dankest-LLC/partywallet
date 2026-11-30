@@ -100,7 +100,7 @@ const PASSWORD = 'regtestpassword123';
  * Fee-bearing broadcasts ride on this address: the mint (on Bitcoin only, since
  * off Bitcoin the tokens arrive over the bridge), the dispenser and the sweep.
  */
-const FUNDING = 2;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
 const TICK = 'XCHAIN';
 const MINT = 1000;
 /** Escrowed into the dispenser, so the sweep has an offer to force-close. */

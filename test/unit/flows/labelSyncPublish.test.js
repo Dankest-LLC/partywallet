@@ -124,6 +124,12 @@ async function makeWallet(vault, { passphraseEnabled, bip39Passphrase = '' } = {
     return { wallet, mnemonic };
 }
 
+async function clearStoredPassphrase(vault, wallet) {
+    const awaitingCapture = { ...wallet, encryptedPassphrase: null };
+    await vault.wallets.put(awaitingCapture);
+    return awaitingCapture;
+}
+
 function discoveryNameForSeed(seed) {
     const key = computeLabelSyncCommitmentKey(seed);
     try {
@@ -164,6 +170,67 @@ beforeEach(() => {
 });
 
 describe('publishLabelsNow: stored passphrase (§15.6) drives the commitment key', () => {
+    it('refuses an awaiting-capture wallet before deriving or submitting', async () => {
+        const vault = await openVault();
+        const { wallet } = await makeWallet(vault, {
+            passphraseEnabled: true,
+            bip39Passphrase: 'the fifth element',
+        });
+        await clearStoredPassphrase(vault, wallet);
+
+        await expect(publish(vault, wallet.id)).rejects.toMatchObject({ code: 'PASSPHRASE_REQUIRED' });
+        expect(submitAction).not.toHaveBeenCalled();
+    });
+
+    it('refuses an awaiting-capture wallet on the unlocked-session path too', async () => {
+        const vault = await openVault();
+        const { wallet } = await makeWallet(vault, {
+            passphraseEnabled: true,
+            bip39Passphrase: 'the fifth element',
+        });
+        await clearStoredPassphrase(vault, wallet);
+        const masterKey = await deriveMasterKeyAsync(PASSWORD, wallet.kdfParams);
+
+        await expect(publish(vault, wallet.id, { password: undefined, masterKey }))
+            .rejects.toMatchObject({ code: 'PASSPHRASE_REQUIRED' });
+        expect(submitAction).not.toHaveBeenCalled();
+    });
+
+    it('uses a supplied passphrase when an awaiting-capture wallet receives one', async () => {
+        const vault = await openVault();
+        const typedPassphrase = 'the fifth element';
+        const { wallet, mnemonic } = await makeWallet(vault, {
+            passphraseEnabled: true,
+            bip39Passphrase: typedPassphrase,
+        });
+        await clearStoredPassphrase(vault, wallet);
+
+        const result = await publish(vault, wallet.id, { bip39Passphrase: typedPassphrase });
+
+        expect(result.discoveryName).toBe(await discoveryNameForPassphrase(mnemonic, typedPassphrase));
+    });
+
+    it('refuses a passphrase on a legacy wallet before decrypting its seed', async () => {
+        const vault = await openVault();
+        const { wallet } = await makeWallet(vault, { passphraseEnabled: false });
+        const originalGet = vault.wallets.get.bind(vault.wallets);
+        vault.wallets.get = vi.fn(async (id) => ({ ...(await originalGet(id)), format: 'counterwallet-legacy' }));
+
+        await expect(publish(vault, wallet.id, { bip39Passphrase: 'not supported' }))
+            .rejects.toThrow('counterwallet-legacy wallets do not support a BIP39 passphrase');
+        expect(submitAction).not.toHaveBeenCalled();
+    });
+
+    it('refuses an unknown wallet format instead of deriving a BIP39 seed', async () => {
+        const vault = await openVault();
+        const { wallet } = await makeWallet(vault, { passphraseEnabled: false });
+        const originalGet = vault.wallets.get.bind(vault.wallets);
+        vault.wallets.get = vi.fn(async (id) => ({ ...(await originalGet(id)), format: 'future-format' }));
+
+        await expect(publish(vault, wallet.id)).rejects.toThrow('unsupported wallet format "future-format"');
+        expect(submitAction).not.toHaveBeenCalled();
+    });
+
     it('AT7.1: publishes under the address the wallet itself derives, not the passphrase-less one', async () => {
         const vault = await openVault();
         const storedPassphrase = 'the fifth element';

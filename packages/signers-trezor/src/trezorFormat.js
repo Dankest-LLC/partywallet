@@ -22,6 +22,7 @@
 import {
     enablesRelativeLock, isDeviceTxVersion, isValidSequence,
 } from '../../core/src/signers/verifySignedTx.js';
+import { toTrezorRefTx } from './trezorRefTx.js';
 
 /**
  * Convert a BIP32 path string into Trezor's `address_n` integer
@@ -284,24 +285,23 @@ export function toTrezorSignTransaction({ decomposed, coin, signingPaths }) {
         };
     });
 
-    // Previous transactions. p2pkh inputs always need theirs. Segwit inputs
-    // carry theirs only when the PSBT holds the full previous transaction (the
-    // hardware send path asks the encoder for it with attachPrevTx). When EVERY
-    // input does, all of them go along. Connect 9 (the hosted /9/ the shells
+    // Previous transactions are sent only when the PSBT carries one for every
+    // input (the hardware send path asks the encoder for them with attachPrevTx).
+    // Connect 9 (the hosted /9/ the shells
     // load; read at connect-9.7.4 signTransaction.ts) uses a given refTxs list
     // as is and fetches from Trezor's own backend only when it is absent, and
     // that backend cannot see the team regtest rail and has no Litecoin
     // testnet; Connect 10 throws when any is missing. A partial set is not
     // sent: under either version it leaves an input unanswered, while omitting
-    // it keeps the earlier backend fetch on mainnet.
+    // it keeps the earlier backend fetch on mainnet. toTrezorRefTx maps each.
     const allCarryPrevTx = decomposed.inputs.every((inp) => Boolean(inp.prevTxInfo));
     const refTxs = [];
     const seenRefs = new Set();
-    for (const inp of decomposed.inputs) {
-        if (inp.prevTxInfo && (inp.scriptType === 'p2pkh' || allCarryPrevTx)) {
+    for (const [inputIndex, inp] of decomposed.inputs.entries()) {
+        if (allCarryPrevTx && inp.prevTxInfo) {
             if (seenRefs.has(inp.prevTxInfo.hash)) continue;
             seenRefs.add(inp.prevTxInfo.hash);
-            refTxs.push(inp.prevTxInfo);
+            refTxs.push(toTrezorRefTx(inp.prevTxInfo, inputIndex));
         }
     }
 

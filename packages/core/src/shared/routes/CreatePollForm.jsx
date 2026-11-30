@@ -8,6 +8,7 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
+import { isDeviceAddressSource } from '../../schemas/constants.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -17,6 +18,7 @@ import {
     Input,
     ListPage,
     Notice,
+    NoticeList,
     PageHeader,
     Screen,
     Select,
@@ -214,7 +216,7 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
         return (addressesByChain[chainId] || []).find((a) => a.id === fromAddressId) || null;
     }, [chainId, fromAddressId, addressesByChain]);
 
-    const isHwSource = fromAddress?.source === 'trezor' || fromAddress?.source === 'ledger';
+    const isHwSource = isDeviceAddressSource(fromAddress?.source);
     const [hwStatus, setHwStatus] = useState('idle');
     const onHwStatusChange = useCallback(({ status }) => setHwStatus(status), []);
     const { isWatcherMode } = useWalletMode();
@@ -1015,9 +1017,7 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                         </WarningCard>
                         {bindingErrors.length > 0 ? (
                             <Notice tone="danger" role="note" data-poll-binding-errors="">
-                                {bindingErrors.length === 1
-                                    ? bindingErrors[0]
-                                    : <ul>{bindingErrors.map((e) => <li key={e}>{e}</li>)}</ul>}
+                                <NoticeList items={bindingErrors.map((e) => ({ key: e, content: e }))} />
                             </Notice>
                         ) : null}
                     </>

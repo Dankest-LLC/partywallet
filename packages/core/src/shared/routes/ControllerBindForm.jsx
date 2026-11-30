@@ -8,6 +8,7 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
+import { isDeviceAddressSource } from '../../schemas/constants.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // Network, From and the fee selector render inside the standard
@@ -53,6 +54,7 @@ import { isValidAddressForChain } from '../utils/addressValidation.js';
 import { controllerBindValidationError } from '../../flows/controllerBind.js';
 import { useTokenInfo } from '../hooks/useTokenInfo.js';
 import { tokenIssuerEligibility } from '../utils/tokenIssuerEligibility.js';
+import { invalidateTokenInfo } from '../utils/tokenInfoCache.js';
 import { toggleActionClass, waitForTxOutputsVisible } from '../utils/controllerBindClasses.js';
 import { MAX_MEMO_LENGTH } from '../utils/memoLimit.js';
 import { t } from '../../i18n/index.js';
@@ -94,14 +96,9 @@ const ACTION_CLASS_GROUP_HELP = 'One binding is sent per ticked class. Ownership
 // watch-only address reaches the form so a full-mode wallet can explain why it
 // cannot sign, while watcher mode can build the unsigned transaction.
 function isFormSource(address) {
-    switch (address?.source) {
-        case 'hd': return externalIndexOf(address.derivationPath) !== null;
-        case 'trezor':
-        case 'ledger':
-        case 'watch-only':
-            return true;
-        default: return false;
-    }
+    if (isDeviceAddressSource(address?.source)) return true;
+    if (address?.source === 'hd') return externalIndexOf(address.derivationPath) !== null;
+    return address?.source === 'watch-only';
 }
 
 const NO_SOURCE_MESSAGE = 'No address on this network to sign from. Use Receive to generate one first.';
@@ -166,6 +163,7 @@ export function ControllerBindForm({ walletId, chainId: initialChainId, tick, on
     const [sourceError, setSourceError] = useState(/** @type {string | null} */ (null));
 
     const [fromAddressId, setFromAddressId] = useState(/** @type {string | null} */ (null));
+    const defaultFromIdRef = useRef(/** @type {string | null} */ (null));
     // 'token' → ISSUE v6 (gate a TICK); 'address' → ADDRESS v1 (gate the signer).
     const [target, setTarget] = useState(/** @type {'token' | 'address'} */ (tick ? 'token' : 'address'));
     const [selectedTick, setSelectedTick] = useState('');
@@ -270,7 +268,9 @@ export function ControllerBindForm({ walletId, chainId: initialChainId, tick, on
                 setSourceError(null);
                 // preferredSourceId falls back to the newest HD address, which a
                 // hardware-only or watch-only wallet does not hold.
-                setFromAddressId(preferredSourceId(addrs, active?.[cid]) || addrs[0].id);
+                const picked = preferredSourceId(addrs, active?.[cid]) || addrs[0].id;
+                defaultFromIdRef.current = picked;
+                setFromAddressId(picked);
             })
             .catch((err) => {
                 if (!cancelled) setLoadError(userFacingMessage(err, 'Failed to load addresses.'));
@@ -334,8 +334,12 @@ export function ControllerBindForm({ walletId, chainId: initialChainId, tick, on
     // finishes loading after the user has already selected the token target.
     useEffect(() => {
         if (target !== 'token' || !selectedTick || !ownedTokens) return;
+        if (fromAddressId && fromAddressId !== defaultFromIdRef.current) return;
         const token = ownedTokens.find((row) => row.tick === selectedTick);
-        if (token && token.ownerAddressId !== fromAddressId) setFromAddressId(token.ownerAddressId);
+        if (token && token.ownerAddressId !== fromAddressId) {
+            defaultFromIdRef.current = null;
+            setFromAddressId(token.ownerAddressId);
+        }
     }, [fromAddressId, ownedTokens, selectedTick, target]);
 
     // Action-class list from the SDK (degrades to the locked-fact list).
@@ -387,7 +391,7 @@ export function ControllerBindForm({ walletId, chainId: initialChainId, tick, on
         sourceAddress: fromAddress?.address,
     });
 
-    const isHwSource = fromAddress?.source === 'trezor' || fromAddress?.source === 'ledger';
+    const isHwSource = isDeviceAddressSource(fromAddress?.source);
     const isBlockedWatchOnlySource = fromAddress?.source === 'watch-only' && !isWatcherMode;
     const [hwStatus, setHwStatus] = useState('idle');
     const onHwStatusChange = useCallback(({ status }) => setHwStatus(status), []);
@@ -523,6 +527,9 @@ export function ControllerBindForm({ walletId, chainId: initialChainId, tick, on
             return;
         }
         if (target === 'token' && issuerEligibility.pending) {
+            // A tick read before it was issued can sit cached as unknown, so
+            // the refused tap asks again.
+            invalidateTokenInfo(chainId, selectedTick);
             setFormError(`Wait for the wallet to verify the current owner of ${selectedTick}.`);
             setFormErrorSection('controller');
             return;

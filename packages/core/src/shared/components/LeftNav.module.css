@@ -73,7 +73,7 @@
 
 /* Width changes animate only once the first frame has painted and never
    during a drag, so a reload paints the saved state in place and the edge
-   tracks the pointer 1:1 (the Prometheus sidebar's sb-anim rule). */
+   tracks the pointer 1:1. */
 .layout[data-xc-side-menu-motion='on'] > .sidebar {
     transition: width 120ms ease-out;
 }
@@ -138,6 +138,15 @@
     margin-bottom: var(--xc-space-3);
 }
 
+/* Avoid combining the host gap with extra spacing on the iOS install hint.
+   Scope the smaller content gap so other notices keep their shared spacing.
+   Older webviews without :has() keep the shared gap. */
+@supports selector(:has(*)) {
+    .notices:has(> [data-ios-install-hint]:last-child) {
+        margin-bottom: var(--xc-space-2);
+    }
+}
+
 .notices > * {
     margin: 0;
 }
@@ -197,7 +206,7 @@
 
 /* Match the short-landscape tab row so an invisible 12px spacer does not
    remain below the route after the visible bar becomes shorter. */
-@media (orientation: landscape) and (max-height: 480px) and (min-aspect-ratio: 3/2) {
+@media (orientation: landscape) and (max-height: 480px) and (min-aspect-ratio: 7/5) {
     .layoutWithBottomBar > .main {
         padding-bottom: calc(44px + env(safe-area-inset-bottom, 0));
     }
@@ -506,7 +515,7 @@
     margin-inline: var(--xc-space-2);
 }
 
-@media (orientation: landscape) and (max-height: 480px) and (min-aspect-ratio: 3/2) {
+@media (orientation: landscape) and (max-height: 480px) and (min-aspect-ratio: 7/5) {
     .layout[data-xc-tier] {
         --xc-page-top: var(--xc-space-2);
     }
@@ -583,8 +592,8 @@
     border: 0;
 }
 
-/* ── G100 side menu edge: the Prometheus sidebar's chevron tab and resize
-   strip, on the menu's inline-end edge. The edge box is a zero-width grid
+/* G100 side menu edge: the chevron tab and resize strip sit on the menu's
+   inline-end edge. The edge box is a zero-width grid
    item in the menu's cell, pinned to its end, so both controls ride the
    edge at every width and in every state. */
 .sideMenuEdge {

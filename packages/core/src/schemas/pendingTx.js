@@ -95,6 +95,8 @@ export const CONFIRMED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
  * @property {boolean} [commitLanded]  a queued reveal or phase-2 spend whose
  *          commit is already on the network, so no retry or discard may retire
  *          it as 'failed' or delete it. Additive and undefined-tolerant
+ * @property {boolean} [revealRetired]  a commit-landed reveal that will not be
+ *          retried, so reconciliation can end its donation claim by encoding
  * @property {string | null} [commitTxid]  that landed commit's txid, which
  *          the queued record's own txid (the reveal's) no longer names
  * @property {string | null} [revealTxHex]  the signed reveal or phase-2 spend of a
@@ -107,6 +109,12 @@ export const CONFIRMED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
  * @property {string | null} [rbfReplacesPendingTxId]  on a fee-bump replacement, the
  *          id of the original PendingTx it evicts, so a queue rebuilt from the vault
  *          can retire that original. Additive and undefined-tolerant
+ * @property {{id: string, fiat: string, currency: string, paid: boolean, booked: boolean, reversed?: boolean} | null} [adsBooking]
+ *          the donation payout booked for this replacement family. `paid`
+ *          describes whether this record's own outputs still carry it.
+ * @property {{chainId: string, donationIncluded: boolean, donatedFiat?: string | null, currency?: string | null, mainnet?: boolean, reservationId?: string | null, bookingKey?: string | null, encoding?: string | null} | null} [adsCommit]
+ *          the compose-time donation verdict for queued signed bytes; `encoding` is the
+ *          signed encoding, which says whether a two-phase commit carries the payout.
  */
 
 /**
@@ -263,6 +271,12 @@ export function validatePendingTx(record) {
     );
     check(
         errors,
+        'revealRetired',
+        r.revealRetired === undefined || typeof r.revealRetired === 'boolean',
+        'must be a boolean',
+    );
+    check(
+        errors,
         'commitTxid',
         r.commitTxid === undefined || r.commitTxid === null || isNonEmptyString(r.commitTxid),
         'must be null or a non-empty string',
@@ -288,6 +302,42 @@ export function validatePendingTx(record) {
         r.rbfReplacesPendingTxId === undefined || r.rbfReplacesPendingTxId === null
             || isNonEmptyString(r.rbfReplacesPendingTxId),
         'must be null or a non-empty string',
+    );
+    check(
+        errors,
+        'adsBooking',
+        r.adsBooking === undefined || r.adsBooking === null || (
+            isPlainObject(r.adsBooking)
+            && isNonEmptyString(r.adsBooking.id)
+            && typeof r.adsBooking.fiat === 'string' && /^\d+(\.\d+)?$/.test(r.adsBooking.fiat)
+            && isNonEmptyString(r.adsBooking.currency)
+            && typeof r.adsBooking.paid === 'boolean'
+            && typeof r.adsBooking.booked === 'boolean'
+            && (r.adsBooking.reversed === undefined || typeof r.adsBooking.reversed === 'boolean')
+        ),
+        'must be null or a donation booking stamp',
+    );
+    check(
+        errors,
+        'adsCommit',
+        r.adsCommit === undefined || r.adsCommit === null || (
+            isPlainObject(r.adsCommit)
+            && isNonEmptyString(r.adsCommit.chainId)
+            && typeof r.adsCommit.donationIncluded === 'boolean'
+            && (r.adsCommit.donatedFiat === undefined || r.adsCommit.donatedFiat === null
+                || (typeof r.adsCommit.donatedFiat === 'string'
+                    && /^\d+(\.\d+)?$/.test(r.adsCommit.donatedFiat)))
+            && (r.adsCommit.currency === undefined || r.adsCommit.currency === null
+                || isNonEmptyString(r.adsCommit.currency))
+            && (r.adsCommit.mainnet === undefined || typeof r.adsCommit.mainnet === 'boolean')
+            && (r.adsCommit.reservationId === undefined || r.adsCommit.reservationId === null
+                || isNonEmptyString(r.adsCommit.reservationId))
+            && (r.adsCommit.bookingKey === undefined || r.adsCommit.bookingKey === null
+                || isNonEmptyString(r.adsCommit.bookingKey))
+            && (r.adsCommit.encoding === undefined || r.adsCommit.encoding === null
+                || isNonEmptyString(r.adsCommit.encoding))
+        ),
+        'must be null or a queued donation verdict',
     );
     return result(errors);
 }

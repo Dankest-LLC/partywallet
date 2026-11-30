@@ -14,13 +14,15 @@
 // invisible to a freeze scoped to "sign-path" chokepoints (review finding
 // uuid:e646a392).
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { drainQueuedBroadcast, NoQueuedTxError } from '../../../packages/core/src/flows/queuedBroadcast.js';
 import {
     activatePanicMode,
     deactivatePanicMode,
     PanicModeActiveError,
 } from '../../../packages/core/src/flows/panicMode.js';
+import { MAINNET_LAUNCH_EPOCH } from '../../../packages/core/src/flows/mainnetPrelaunch.js';
+import { createDefaultSettings } from '../../../packages/core/src/schemas/settings.js';
 
 function memCollection(initial = []) {
     const m = new Map(initial.map((r) => [r.id, JSON.parse(JSON.stringify(r))]));
@@ -61,6 +63,8 @@ const chainRegistry = {
         coin === 'bitcoin' && network === 'regtest' ? 'bitcoin-regtest' : null
     ),
 };
+
+const GENESIS_COINBASE = '01000000010000000000000000000000000000000000000000000000000000000000000000ffffffff4d04ffff001d0104455468652054696d65732030332f4a616e2f32303039204368616e63656c6c6f72206f6e206272696e6b206f66207365636f6e64206261696c6f757420666f722062616e6b73ffffffff0100f2052a01000000434104678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38c4f35504e51ec112de5c384df7ba0b8d578a4c702b6bf11d5fac00000000';
 
 describe('drainQueuedBroadcast: panic-mode freeze', () => {
     afterEach(() => {
@@ -122,6 +126,33 @@ describe('drainQueuedBroadcast: panic-mode freeze', () => {
         await expect(drainQueuedBroadcast({
             vault, sdkRegistry, chainRegistry, pendingTxId: 'missing',
         })).rejects.toBeInstanceOf(NoQueuedTxError);
+    });
+
+    it('keeps a landed reveal queued when panic mode activates during its commit request', async () => {
+        const pendingTxs = memCollection([queuedPendingTx({
+            txid: 'commit-id', revealTxHex: 'reveal-hex', revealTxid: 'reveal-id',
+        })]);
+        const sent = [];
+        const sdkRegistry = { get: () => ({ encoder: { broadcastTx: async (hex) => {
+            sent.push(hex);
+            if (sent.length === 1) activatePanicMode({ durationMs: 60 * 60 * 1000 });
+            return {};
+        } } }) };
+
+        await expect(drainQueuedBroadcast({
+            vault: { pendingTxs }, sdkRegistry, chainRegistry, pendingTxId: 'ptx-1',
+        })).rejects.toBeInstanceOf(PanicModeActiveError);
+        expect(sent).toEqual(['deadbeef']);
+        expect(await pendingTxs.get('ptx-1')).toMatchObject({
+            status: 'queued', txid: 'reveal-id', txHex: 'reveal-hex', commitLanded: true,
+        });
+
+        deactivatePanicMode();
+        await drainQueuedBroadcast({
+            vault: { pendingTxs }, sdkRegistry, chainRegistry, pendingTxId: 'ptx-1',
+        });
+        expect(sent).toEqual(['deadbeef', 'reveal-hex']);
+        expect((await pendingTxs.get('ptx-1')).status).toBe('broadcast');
     });
 });
 
@@ -300,5 +331,103 @@ describe('drainQueuedBroadcast: in-flight / idempotency guard', () => {
         });
         expect(broadcastCalls).toBe(1);
         expect(result.broadcast).toBe(true);
+    });
+
+    it('records normalized transaction ids for successful and already-known deliveries', async () => {
+        const responseRows = memCollection([queuedPendingTx()]);
+        const responseSdk = {
+            get: () => ({ encoder: { broadcastTx: async () => ({ txid: 'AB'.repeat(32) }) } }),
+        };
+        const response = await drainQueuedBroadcast({
+            vault: { pendingTxs: responseRows }, sdkRegistry: responseSdk,
+            chainRegistry, pendingTxId: 'ptx-1',
+        });
+        expect(response.pendingTx.txid).toBe('ab'.repeat(32));
+
+        const knownRows = memCollection([queuedPendingTx({ txHex: GENESIS_COINBASE })]);
+        const knownSdk = {
+            get: () => ({ encoder: { broadcastTx: async () => { throw new Error('txn-already-known'); } } }),
+        };
+        const known = await drainQueuedBroadcast({
+            vault: { pendingTxs: knownRows }, sdkRegistry: knownSdk,
+            chainRegistry, pendingTxId: 'ptx-1',
+        });
+        expect(known.pendingTx.txid).toBe('4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b');
+    });
+});
+
+describe('drainQueuedBroadcast: landed commit settlement', () => {
+    it('settles the claim after commit-time accounting is refused and the reveal fails permanently', async () => {
+        const record = queuedPendingTx({
+            chain: 'bitcoin',
+            network: 'mainnet',
+            txHex: 'commit-hex',
+            txid: 'commit-id',
+            revealTxHex: 'reveal-hex',
+            revealTxid: 'reveal-id',
+            adsCommit: {
+                chainId: 'bitcoin-mainnet',
+                donationIncluded: true,
+                donatedFiat: '30',
+                currency: 'USD',
+                mainnet: true,
+                reservationId: 'ptx-1',
+                encoding: 'TAPROOT',
+            },
+        });
+        const pendingTxs = memCollection([record]);
+        const defaults = createDefaultSettings();
+        let settings = {
+            ...defaults,
+            ads: {
+                ...defaults.ads,
+                queued: '30',
+                sendAt: '25',
+                reserved: {
+                    id: 'ptx-1', fiat: '30', currency: 'USD', chainId: 'bitcoin-mainnet',
+                    pendingTxId: 'ptx-1', at: 1,
+                },
+            },
+        };
+        let settingsWrites = 0;
+        const vault = {
+            pendingTxs,
+            settings: {
+                get: async () => structuredClone(settings),
+                put: async (next) => {
+                    settingsWrites += 1;
+                    if (settingsWrites <= 2) throw new Error('refused commit settlement');
+                    settings = structuredClone(next);
+                },
+            },
+        };
+        const mainnetRegistry = {
+            chainIdFor: () => 'bitcoin-mainnet',
+            get: () => ({ id: 'bitcoin-mainnet', coin: 'bitcoin', networkKind: 'mainnet' }),
+        };
+        const sdkRegistry = {
+            get: () => ({ encoder: { broadcastTx: async (hex) => {
+                if (hex === 'reveal-hex') throw new Error('bad-txns-inputs-missingorspent');
+                return { txid: 'commit-id' };
+            } } }),
+        };
+
+        const now = vi.spyOn(Date, 'now').mockReturnValue((MAINNET_LAUNCH_EPOCH + 1) * 1000);
+        let result;
+        try {
+            result = await drainQueuedBroadcast({
+                vault, sdkRegistry, chainRegistry: mainnetRegistry, pendingTxId: 'ptx-1',
+            });
+        } finally {
+            now.mockRestore();
+        }
+
+        expect(result).toMatchObject({ broadcast: false, permanence: 'permanent' });
+        expect(result.pendingTx).toMatchObject({
+            status: 'broadcast', txid: 'commit-id', commitLanded: true, revealRetired: true,
+        });
+        expect(settingsWrites).toBe(3);
+        expect(settings.ads).toMatchObject({ queued: '0', donated: '30', donationCount: 1 });
+        expect(settings.ads.reserved).toBeUndefined();
     });
 });

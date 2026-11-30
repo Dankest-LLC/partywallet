@@ -61,8 +61,26 @@ test.describe('adding a second wallet', () => {
         await createWallet(page, { password: PASSWORD, name: 'First Wallet' });
         await expect(unlockedShell(page)).toBeVisible();
 
+        // A new licence version can re-fire while a wallet is already open.
+        // That gate is the same headerless page as first run, with none of the
+        // unlocked shell chrome around it.
+        await page.evaluate(() => localStorage.setItem('xc:licenseAcceptedVersion', 'stale-version'));
         await openWalletPicker(page);
         await page.getByRole('button', { name: 'Add wallet' }).click();
+        await expect(page.getByRole('region', { name: 'App header' })).toHaveCount(0);
+        await expect(page.getByRole('navigation')).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: 'License Agreement' })).toHaveCount(1);
+        await expect(page.getByRole('heading', { name: 'Add Wallet' })).toHaveCount(0);
+        const terms = page.getByLabel('License terms');
+        await terms.evaluate((element) => {
+            element.scrollTop = element.scrollHeight;
+            element.dispatchEvent(new Event('scroll', { bubbles: true }));
+        });
+        await page.getByRole('checkbox').check();
+        await page.getByRole('button', { name: 'Accept and Continue' }).click();
+        await expect(page.getByRole('region', { name: 'App header' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Add Wallet' })).toBeVisible();
+
         await createWallet(page, {
             password: PASSWORD, name: 'Second Wallet', navigate: false,
         });

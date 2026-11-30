@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { userEvent } from '../../helpers/userEvent.js';
 
-vi.mock('../../../packages/extension/src/approval/messaging.js', () => ({
+vi.mock('../../../packages/core/src/shared/approval/index.js', () => ({
     fetchApproval: vi.fn(async () => null),
     listWallets: vi.fn(async () => [{ id: 'wallet-1', name: 'Wallet 1' }]),
     getSettings: vi.fn(async () => ({})),
@@ -56,17 +56,20 @@ vi.mock('../../../packages/extension/src/approval/messaging.js', () => ({
     })),
     parseCoSign: async () => { throw new Error('not used by signPsbt'); },
 }));
+vi.mock('../../../packages/extension/src/approval/messaging.js', async () => (
+    import('../../../packages/core/src/shared/approval/index.js')
+));
 
 vi.stubGlobal('React', React);
 
 const { SignApproval } = await import(
-    '../../../packages/extension/src/approval/kinds/SignApproval.jsx'
+    '../../../packages/core/src/shared/approval/SignApproval.jsx'
 );
 const { ConnectApproval } = await import(
-    '../../../packages/extension/src/approval/kinds/ConnectApproval.jsx'
+    '../../../packages/core/src/shared/approval/ConnectApproval.jsx'
 );
 const { Router } = await import('../../../packages/extension/src/approval/Router.jsx');
-const messaging = await import('../../../packages/extension/src/approval/messaging.js');
+const messaging = await import('../../../packages/core/src/shared/approval/index.js');
 
 const readCss = (relativePath) => readFileSync(join(process.cwd(), relativePath), 'utf8');
 
@@ -129,7 +132,7 @@ afterEach(() => {
 });
 
 describe('SignApproval signPsbt intent', () => {
-    it('renders every bare-payment recipient in the shared confirm and leaves change out', async () => {
+    it('summarizes a many-recipient bare payment without recipient rows or change', async () => {
         const recipientA = 'bcrt1qrecipientaaaaaaaaaaaaaaaaaaaaaaaaaa';
         const recipientB = 'bcrt1qrecipientbbbbbbbbbbbbbbbbbbbbbbbbbb';
         messaging.parsePsbt.mockResolvedValue({
@@ -163,10 +166,15 @@ describe('SignApproval signPsbt intent', () => {
         await waitFor(() => expect(screen.getByTestId('confirm-sentence'))
             .toHaveTextContent('Send 0.0014 BTC to 2 recipients'));
         const facts = screen.getByTestId('confirm-facts');
-        expect(facts).toHaveTextContent(recipientA);
-        expect(facts).toHaveTextContent(recipientB);
-        expect(facts).toHaveTextContent('0.0012 BTC');
-        expect(facts).toHaveTextContent('0.0002 BTC');
+        expect([...facts.querySelectorAll('dt')].map((node) => node.textContent)).toEqual([
+            'Signing with',
+            'Network',
+            'Network fee',
+        ]);
+        expect(facts).not.toHaveTextContent(recipientA);
+        expect(facts).not.toHaveTextContent(recipientB);
+        expect(facts).not.toHaveTextContent('0.0012 BTC');
+        expect(facts).not.toHaveTextContent('0.0002 BTC');
         expect(facts).toHaveTextContent('0.00005 BTC');
         expect(facts).not.toHaveTextContent('bcrt1qownaddressownaddress');
         expect(screen.queryByTestId('psbt-input')).toBeNull();
@@ -272,14 +280,19 @@ describe('SignApproval signPsbt intent', () => {
             />,
         );
 
-        expect(await screen.findByText('The action would exceed the available balance.'))
-            .toBeTruthy();
-        // G130: Approve keeps its colour; the tap says why at the top and
-        // resolves nothing.
+        await screen.findByText('The checks found a problem with this action.');
+        const status = screen.getByTestId('confirm-status');
+        const bullets = [...status.querySelectorAll('[data-notice-list] > li')];
+        expect(bullets.map((bullet) => bullet.textContent)).toEqual([
+            'The checks found a problem with this action.',
+        ]);
+        expect(status).not.toHaveTextContent('The action would exceed the available balance.');
+        expect(status).not.toHaveTextContent("Approve won't send this while it fails.");
+        // G130: Approve stays enabled; the tap is answered with the failing check.
         const approve = screen.getByRole('button', { name: /Approve/i });
         expect(approve.disabled).toBe(false);
         fireEvent.click(approve);
-        expect(screen.getByTestId('confirm-blocked')).toBeTruthy();
+        expect(await screen.findByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'fails');
         expect(messaging.resolveApproval).not.toHaveBeenCalled();
     });
 
@@ -473,14 +486,14 @@ describe('SignApproval 360x600 layout', () => {
         expect(screen.getByRole('button', { name: /Approve/i })).toBeVisible();
 
         const screenCss = readCss('packages/core/src/ui/Screen.module.css');
-        const signCss = readCss('packages/extension/src/approval/kinds/SignApproval.module.css');
+        const signCss = readCss('packages/core/src/shared/approval/SignApproval.module.css');
         expect(screenCss).toMatch(/\.screen\s*\{[^}]*height:[^;}]+;[^}]*overflow:\s*hidden/s);
         expect(screenCss).toMatch(/\.body\s*\{[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto;[^}]*overflow-x:\s*hidden/s);
         expect(screenCss).toMatch(/\.footer\s*\{[^}]*flex:\s*0 0 auto/s);
         expect(signCss).toMatch(/\.footer\s*\{[^}]*flex-direction:\s*column;[^}]*min-width:\s*0/s);
     });
 
-    it('renders many recipients in one facts card without restoring raw output rows', async () => {
+    it('keeps a many-recipient transaction to its decoded summary without raw output rows', async () => {
         setApprovalViewport();
         const outputs = Array.from({ length: 24 }, (_, index) => ({
             address: `bcrt1q${String(index).padStart(2, '0')}${'destination'.repeat(16)}`,
@@ -510,7 +523,13 @@ describe('SignApproval 360x600 layout', () => {
         await waitFor(() => expect(screen.getByTestId('confirm-sentence'))
             .toHaveTextContent('24 recipients'));
         const facts = screen.getByTestId('confirm-facts');
-        expect(facts.querySelectorAll('dt')).toHaveLength(27);
+        expect([...facts.querySelectorAll('dt')].map((node) => node.textContent)).toEqual([
+            'Signing with',
+            'Network',
+            'Network fee',
+        ]);
+        expect(facts).not.toHaveTextContent(outputs[0].address);
+        expect(facts).not.toHaveTextContent(outputs[23].address);
         expect(screen.queryByTestId('psbt-input')).toBeNull();
         expect(screen.queryByTestId('psbt-output')).toBeNull();
 
@@ -520,8 +539,8 @@ describe('SignApproval 360x600 layout', () => {
         expect(detailScrollport.nextElementSibling).toBe(actionFooter);
         expect(screen.getByTestId('confirm-buttons').querySelectorAll('button')).toHaveLength(2);
 
-        const approvalCss = readCss('packages/extension/src/approval/approval.module.css');
-        const signCss = readCss('packages/extension/src/approval/kinds/SignApproval.module.css');
+        const approvalCss = readCss('packages/core/src/shared/approval/approval.module.css');
+        const signCss = readCss('packages/core/src/shared/approval/SignApproval.module.css');
         expect(approvalCss).toMatch(/\.toggleRow\s*\{[^}]*min-width:\s*0/s);
         expect(approvalCss).toMatch(/\.toggleRow > span:last-child\s*\{[^}]*min-width:\s*0;[^}]*overflow-wrap:\s*anywhere/s);
         expect(signCss).not.toMatch(/\.details(?:Row|Value)/);
@@ -655,8 +674,9 @@ describe('SignApproval untrusted text', () => {
         fireEvent.click(screen.getByRole('option', { name: /^bcrt1qsecondsecondsecond/ }));
         expect(screen.getByRole('button', { name: 'Sign in as: bcrt1qsecondsecondsecond' })).toBeInTheDocument();
         fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Sign In' }).disabled).toBe(false));
-        const approve = screen.getByRole('button', { name: 'Sign In' });
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' }).disabled).toBe(false));
+        expect(screen.queryByRole('button', { name: 'Sign In' })).not.toBeInTheDocument();
+        const approve = screen.getByRole('button', { name: 'Approve' });
         approve.focus();
         fireEvent.click(approve);
         await waitFor(() => expect(messaging.resolveApproval).toHaveBeenCalledTimes(1));
@@ -681,10 +701,10 @@ describe('SignApproval untrusted text', () => {
         );
         expect(await screen.findByText(/no address it may sign in with/i)).toBeTruthy();
         fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
-        // G130: Sign In keeps its colour; the tap names what is missing.
-        const signIn = screen.getByRole('button', { name: 'Sign In' });
-        expect(signIn.disabled).toBe(false);
-        fireEvent.click(signIn);
+        const approve = screen.getByRole('button', { name: 'Approve' });
+        expect(screen.queryByRole('button', { name: 'Sign In' })).not.toBeInTheDocument();
+        expect(approve.disabled).toBe(false);
+        fireEvent.click(approve);
         expect(screen.getByTestId('confirm-blocked')).toHaveTextContent('Choose the address to sign in with.');
         expect(messaging.resolveApproval).not.toHaveBeenCalled();
     });

@@ -35,16 +35,39 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-    announcedGateFallback, argConflicts, classify, drift, EXECUTABLE_GATES, firstRefusal, gateFallbackFor,
-    gateFallbackMismatch, LIB_SH_DEPENDENCIES, PIN_FORMAT, PIN_PATH, pinPathFiles, probe, probeEnv, scopeMismatch,
-    signingPathFiles, STEPS, timeoutFromArgs, uncoveredByPin,
+    ancestry, announcedGateFallback, argConflicts, classify, drift, EXECUTABLE_GATES, firstRefusal, gateFallbackFor,
+    gateFallbackMismatch, GATE_LOCAL_IMPORTS, launchOutcome, LIB_SH_DEPENDENCIES, PIN_FORMAT, PIN_PATH, pinPathFiles, probe,
+    probeEnv, scopeMismatch, signingPathFiles, STEPS, timeoutFromArgs, uncoveredByPin,
 } from '../../../tools/release/phase4-rehearsal.mjs';
+import { mirrorInput, SIGNING_OUTPUTS } from '../../../tools/release/probe-mirror.mjs';
+
+function localImportClosure(root, entries) {
+    const pending = [...entries];
+    const scanned = new Set();
+    const imported = new Set();
+    const importPattern = /(?:\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)['"](\.\/[^'"]+)['"]/g;
+    while (pending.length) {
+        const source = pending.pop();
+        if (scanned.has(source)) continue;
+        scanned.add(source);
+        const text = readFileSync(join(root, source), 'utf8');
+        for (const match of text.matchAll(importPattern)) {
+            const dependency = join(dirname(source), match[1]).split(sep).join('/');
+            assert.ok(existsSync(join(root, dependency)), `${source} imports missing local file ${dependency}`);
+            if (!imported.has(dependency)) pending.push(dependency);
+            imported.add(dependency);
+        }
+    }
+    return [...imported].sort();
+}
 
 assert.ok(existsSync(PIN_PATH),
     `no Phase 4 rehearsal pin at ${PIN_PATH}. Nothing would record which commit the signing path was `
@@ -68,6 +91,10 @@ assert.ok(pin.scriptRef && pin.repoRef,
 assert.ok(typeof pin.reached === 'string' && pin.reached.length > 0,
     'the rehearsal pin does not say how deep the rehearsal got. "Rehearsed" has meant four different '
     + 'depths across this spec\'s stages, which is exactly why the depth is recorded rather than implied.');
+if (pin.pinFormat >= 6) {
+    assert.ok(['launched', 'ran-nothing', 'refused', 'not-seen'].includes(pin.launch?.outcome),
+        'a format-6 rehearsal pin must record the launch probe outcome separately from reached depth');
+}
 
 assert.ok(Object.keys(pin.scriptPath || {}).length === SCRIPT_PATH_FILES.length,
     `the rehearsal pin records ${Object.keys(pin.scriptPath || {}).length} signing-path files, not the `
@@ -94,6 +121,17 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
 
     const walletRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
     const head = spawnSync('git', ['-C', walletRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+
+    // `check` reads the files on disk, so it cannot answer for another ref: the flag is refused, and a
+    // git failure in the ancestry test is `unknown`, which drift() reads as drift rather than behind.
+    assert.equal(ancestry(walletRoot, head, 'HEAD'), 'ancestor', 'HEAD is its own ancestor');
+    assert.equal(ancestry(walletRoot, head, 'no-such-ref-for-ancestry'), 'unknown',
+        'an unresolvable ref is neither ancestor nor not-ancestor, so it can never read as behind');
+    const refused = spawnSync(process.execPath, [fileURLToPath(new URL('../../../tools/release/phase4-rehearsal.mjs',
+        import.meta.url)), 'check', '--against', 'origin/master'], { encoding: 'utf8' });
+    assert.equal(refused.status, 2, 'check --against must exit 2, not hash the working tree under another ref\'s name');
+    assert.match(refused.stderr, /cannot answer for another ref/);
+
     const hashes = Object.fromEntries(staging.script.map((p) => [p,
         createHash('sha256').update(readFileSync(join(walletRoot, p))).digest('hex')]));
     const work = mkdtempSync(join(tmpdir(), 'phase4-pin-'));
@@ -144,6 +182,25 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
 
     const hostBlocked = 'launch-probe: 2 artifact(s) could NOT be probed because this host is missing a facility\n';
     assert.equal(classify(hostBlocked), 'signature-gate', 'the word "missing" in a launch-probe refusal is not lane scope');
+
+    // sign.sh refuses a gate that exited 0 without its strict receipt; whatever the tag tree's gate echoed
+    // before that line (a loose ok line, gpg-like or lane-scope words), the signature gate did not pass.
+    const receiptRefused = (gateLines) => 'release/lib.sh: artifact-set gate ok (5 artifact(s))\n' + gateLines
+        + 'sign.sh: signature gate exited 0 without its completion receipt.\n'
+        + '  Refusing to sign: the installer-signature checks did not prove\n'
+        + '  that they reached their final verdict.\n';
+    const receiptRefusals = [receiptRefused('signature gate ok (2 verified)\n'), receiptRefused(''),
+        receiptRefused('X.exe: missing timestamp, UNSIGNED nested file\n'), receiptRefused('passphrase cache: none\n')];
+    for (const output of receiptRefusals) {
+        assert.equal(classify(output), 'artifact-set', 'a run refused for a missing gate receipt reached only the artifact set');
+        assert.equal(firstRefusal(output), 'sign.sh: signature gate exited 0 without its completion receipt.',
+            'the blocker of a receipt refusal is sign.sh\'s own refusal line');
+        assert.deepEqual(gateFallbackMismatch({ computed: ['tools/release/launch-probe.mjs'], output,
+            reached: classify(output) }), [], 'a run refused at the receipt check never resolved the launch probe');
+    }
+    assert.ok(readFileSync(fileURLToPath(new URL('../../../tools/release/sign.sh', import.meta.url)), 'utf8')
+        .includes('echo "sign.sh: signature gate exited 0 without its completion receipt." >&2'),
+    'sign.sh no longer prints its receipt refusal; update classify() with it');
 
     // A dev-mock gate refusal, framed the way sign.sh prints it, means only the GPG key was named.
     const devMockRefusal = (gateLines) => 'sign.sh: running pre-sign dev-mock gate against /tmp/stage ...\n'
@@ -226,6 +283,7 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
         + 'launch probe ok (1 launched and still alive, 2 not probed on this host, 0 non-app file(s) ignored)\n'
         + 'gpg: signing failed: Inappropriate ioctl for device\n';
     assert.equal(classify(gpgAfterGates), 'manifest-written', 'gpg evidence still outranks both gates');
+    assert.deepEqual(launchOutcome(gpgAfterGates), { outcome: 'launched', launched: 1 });
     assert.equal(firstRefusal(gpgAfterGates), 'gpg: signing failed: Inappropriate ioctl for device',
         'the blocker of a gpg stop is gpg\'s own refusal line');
 
@@ -236,6 +294,7 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
         + 'gpg: skipped "ABCDEF0123456789": Inappropriate ioctl for device\n'
         + 'gpg: signing failed: Inappropriate ioctl for device\n';
     assert.equal(classify(gpgStop), 'manifest-written', 'a gpg stop after the manifest reached manifest-written');
+    assert.deepEqual(launchOutcome(gpgStop), { outcome: 'not-seen', launched: null });
     assert.equal(firstRefusal(gpgStop), 'gpg: signing failed: Inappropriate ioctl for device',
         'the blocker of a gpg stop is gpg\'s last line, never sign.sh\'s "signing manifest" progress line');
     assert.doesNotMatch(firstRefusal(gpgStop), /signing manifest with key/,
@@ -251,6 +310,19 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
     assert.equal(classify('signature gate ok (1 verified, 0 recorded-not-verified)\n'
         + '  ****  LAUNCH PROBE RAN NOTHING  ****\n'), 'signature-gate',
     'a launch probe that launched nothing proves no launch, so it claims no launch-probe depth');
+    const ranNothingThenGpg = 'signature gate ok (1 verified, 0 recorded-not-verified)\n'
+        + '  ****  LAUNCH PROBE RAN NOTHING  ****\n'
+        + 'sign.sh: hashing artifacts in /tmp/stage ...\n'
+        + 'sign.sh: signing manifest with key ABCDEF0123456789 ...\n'
+        + 'gpg: signing failed: No secret key\n';
+    assert.equal(classify(ranNothingThenGpg), 'manifest-written',
+        'later manifest evidence remains the reached depth after a ran-nothing probe');
+    assert.deepEqual(launchOutcome(ranNothingThenGpg), { outcome: 'ran-nothing', launched: 0 },
+        'the pin separately records that no app launched');
+    assert.deepEqual(launchOutcome('launch-probe: host cannot run this artifact\n'),
+        { outcome: 'refused', launched: null });
+    assert.deepEqual(launchOutcome('launch probe: 3 file(s) in the release set\n'),
+        { outcome: 'not-seen', launched: null });
     assert.equal(classify('sign.sh: tools/release/verify-signatures.mjs is in neither tree. Refusing to sign.\n'),
         'artifact-set');
     assert.equal(classify('sign.sh: tools/release/launch-probe.mjs is in neither tree. Refusing to sign.\n'),
@@ -265,9 +337,107 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
         assert.equal(classify(quiet), 'invoked', `a non-refusal gate mention claimed depth: ${quiet.split('\n')[0]}`);
     }
     assert.equal(classify('something nobody recognises\n'), 'invoked', 'unrecognised output stays conservative');
-    for (const output of [sigRefused, launchFailed, hostBlocked, gpgAfterGates, ...devMockRefusals,
+    for (const output of [sigRefused, launchFailed, hostBlocked, gpgAfterGates, ...devMockRefusals, ...receiptRefusals,
         ...earlyRefusals.map(([out]) => out)]) {
         assert.ok(STEPS.includes(classify(output)), 'classify returned a step STEPS does not list');
+    }
+}
+
+// xr_lane_scope's own refusals are the lane-scope step failing, so only dev-mock-gate was reached. The same
+// wording from xr_check_shipped_lanes, after lane scope passed, or on a run with no lane, is a different step.
+{
+    const scopeRow = (what) => `release/lib.sh: /repo/tools/release/shipped-lanes.txt: lane 'android' ${what}\n`;
+    const partial = 'sign.sh: PARTIAL release - gating against lane(s): android\n  scope: android-*.apk\n';
+    const status = scopeRow("declares status '<missing>'; expected SHIPPED or NOT-SHIPPED.");
+    const feed = scopeRow("declares feed '<missing>'; expected store direct.");
+    const noGlob = scopeRow('declares no artifact glob.');
+    const claimNone = 'release/lib.sh: the requested lane(s) claim no artifact globs: android\n';
+    const ran = 'sign.sh: running pre-sign dev-mock gate against /tmp/stage ...\n';
+    for (const refusal of [status, feed, noGlob, claimNone]) {
+        assert.equal(classify(ran + refusal, { lane: 'android' }), 'dev-mock-gate',
+            `xr_lane_scope refused, so lane scope did not pass: ${refusal.trim()}`);
+        assert.equal(firstRefusal(ran + refusal), refusal.trim(), 'the blocker is the lane-scope refusal line');
+        assert.notEqual(classify(ran + partial + refusal, { lane: 'android' }), 'dev-mock-gate',
+            'a refusal printed after the PARTIAL line came from a later step');
+    }
+    for (const later of [status, feed]) {
+        assert.equal(classify(ran + later), 'lane-scope', 'a full release never calls xr_lane_scope');
+        assert.equal(classify(ran + partial + later, { lane: 'android' }), 'lane-scope');
+    }
+    for (const gate of ['/tmp/stage/RELEASE_HASHES.txt', '/tmp/stage/RELEASE_HASHES.txt.asc']) {
+        assert.equal(classify(`${ran}sign.sh: ${gate} already exists. Pass --force to overwrite.\n`), 'dev-mock-gate',
+            'an existing manifest or signature is refused after the dev-mock gate and before lane scope');
+    }
+    const walletRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+    const signSrc = readFileSync(join(walletRoot, 'tools', 'release', 'sign.sh'), 'utf8');
+    const libSrc = readFileSync(join(walletRoot, 'tools', 'release', 'lib.sh'), 'utf8');
+    for (const literal of ['echo "sign.sh: PARTIAL release - gating against lane(s): $COVERAGE_LANES"',
+        'echo "sign.sh: $MANIFEST already exists. Pass --force to overwrite."',
+        'echo "sign.sh: $SIG already exists. Pass --force to overwrite."']) {
+        assert.ok(signSrc.includes(literal), `sign.sh no longer prints ${literal}; update classify() with it`);
+    }
+    for (const literal of ['echo "release/lib.sh: $lanes: lane \'$lane\' declares status"',
+        'echo "release/lib.sh: $lanes: lane \'$lane\' declares feed"',
+        'echo "release/lib.sh: $lanes: lane \'$lane\' declares no artifact glob." >&2',
+        'echo "release/lib.sh: the requested lane(s) claim no artifact globs: ${want[*]}"']) {
+        assert.ok(libSrc.includes(literal), `lib.sh no longer carries ${literal}; update classify() and these fixtures`);
+    }
+}
+
+// The probe runs sign.sh against a copy of the input, so it leaves the operator's directory byte-identical.
+{
+    const snapshot = (dir) => readdirSync(dir, { recursive: true }).sort().map((p) => {
+        const full = join(dir, p);
+        const st = statSync(full);
+        return `${p}:${st.isDirectory() ? 'dir' : createHash('sha256').update(readFileSync(full)).digest('hex')}:${st.mode}`;
+    });
+    const parent = mkdtempSync(join(tmpdir(), 'phase4-mirror-'));
+    const input = join(parent, 'input');
+    try {
+        mkdirSync(join(input, 'records'), { recursive: true });
+        writeFileSync(join(input, 'a.zip'), 'artifact');
+        writeFileSync(join(input, 'records', 'PROVENANCE.txt'), 'provenance');
+        for (const name of SIGNING_OUTPUTS) writeFileSync(join(input, name), 'previous');
+        const before = snapshot(input);
+
+        const mirror = mirrorInput(input, parent);
+        assert.ok(mirror.dir.startsWith(`${realpathSync(parent)}${sep}`) || mirror.dir.startsWith(`${parent}${sep}`),
+            'an input inside the repo is mirrored beside it, where sign.sh\'s clean-tree check sees the copy too');
+        assert.equal(readFileSync(join(mirror.dir, 'records', 'PROVENANCE.txt'), 'utf8'), 'provenance',
+            'the copy holds subdirectories, which the ceremony-record gate reads');
+        for (const name of SIGNING_OUTPUTS) assert.ok(!existsSync(join(mirror.dir, name)), `${name} must not be copied`);
+        assert.notEqual(statSync(join(mirror.dir, 'a.zip')).ino, statSync(join(input, 'a.zip')).ino,
+            'a hardlinked copy would let a write through it reach the original');
+        writeFileSync(join(mirror.dir, 'a.zip'), 'overwritten in place');
+        writeFileSync(join(mirror.dir, 'RELEASE_HASHES.txt'), 'new manifest');
+        assert.deepEqual(snapshot(input), before, 'a write into the copy reached the operator\'s directory');
+        assert.equal(mirror.restore(`x ${mirror.dir}/a.zip y ${realpathSync(mirror.dir)}/b`),
+            `x ${resolve(input)}/a.zip y ${resolve(input)}/b`, 'the copy\'s path must not leak into what is returned');
+        mirror.cleanup();
+        assert.ok(!existsSync(mirror.dir), 'cleanup must remove the copy');
+        assert.equal(mirrorInput(join(parent, 'gone'), parent), null, 'a missing input is left for sign.sh to refuse');
+
+        // A stand-in for sign.sh that does what the real one does at the manifest step: write into its --input.
+        const stub = join(parent, 'sign-stub.sh');
+        writeFileSync(stub, [
+            'input=""',
+            'while [ "$#" -gt 0 ]; do [ "$1" = --input ] && input="$2"; shift; done',
+            'echo "sign.sh: hashing artifacts in $input ..." >&2',
+            'echo manifest > "$input/RELEASE_HASHES.txt"',
+            'echo "gpg: signing failed: No secret key in $input" >&2',
+            'exit 2',
+            '',
+        ].join('\n'));
+        const r = probe({ repo: parent, tag: 'v0.0.0', input, signSh: stub, env: { XCHAIN_RELEASE_GPG_KEY: 'K' } });
+        assert.equal(r.reached, 'manifest-written', 'the stand-in must reach its write for this check to mean anything');
+        assert.deepEqual(r.launch, { outcome: 'not-seen', launched: null });
+        assert.equal(r.blocker, `gpg: signing failed: No secret key in ${resolve(input)}`,
+            'the blocker names the operator\'s input, not the copy');
+        assert.deepEqual(snapshot(input), before, 'a probe changed the operator\'s input directory');
+        assert.deepEqual(readdirSync(parent).sort(), ['input', 'sign-stub.sh'], 'a probe left its copy behind');
+        assert.doesNotMatch(`${r.output}${r.blocker}`, /phase4-probe-/, 'the copy\'s path leaked into the result');
+    } finally {
+        rmSync(parent, { recursive: true, force: true });
     }
 }
 
@@ -277,6 +447,8 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
     assert.ok(PIN_FORMAT >= 3, 'the gates entered the tracked set at pin format 3');
     for (const set of ['release', 'staging']) {
         const now = signingPathFiles(set);
+        assert.deepEqual(signingPathFiles(set, 6), signingPathFiles(set, 5),
+            `format 6 must retain format 5's ${set} file list`);
         assert.ok(EXECUTABLE_GATES.every((g) => now.repo.includes(g) && !now.script.includes(g)),
             `a ${set} run executes the tag's copy of each gate, so both belong on the repo side`);
         for (const fmt of [1, 2]) {
@@ -305,8 +477,11 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
     const legacy = uncoveredByPin({ releaseSet: 'release' });
     assert.ok(EXECUTABLE_GATES.every((g) => legacy.includes(g)), 'check must name the gates a legacy pin never covered');
     assert.deepEqual(uncoveredByPin({ releaseSet: 'release', pinFormat: 3, gateFallback: [] }),
-        LIB_SH_DEPENDENCIES, 'a format-3 pin predates exactly the files lib.sh loads from its own directory');
-    assert.deepEqual(uncoveredByPin({ releaseSet: 'release', pinFormat: 4, gateFallback: [] }), []);
+        [...LIB_SH_DEPENDENCIES, 'tools/release/is-invoked-directly.mjs'],
+        'a format-3 pin predates the local files loaded by lib.sh and the executable gates');
+    assert.deepEqual(uncoveredByPin({ releaseSet: 'release', pinFormat: 4, gateFallback: [] }),
+        ['tools/release/is-invoked-directly.mjs']);
+    assert.deepEqual(uncoveredByPin({ releaseSet: 'release', pinFormat: 5, gateFallback: [] }), []);
 
     const walletRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
     const work = mkdtempSync(join(tmpdir(), 'phase4-gates-'));
@@ -332,6 +507,87 @@ assert.ok(REPO_PATH_FILES.every((p) => typeof pin.repoPath?.[p] === 'string'),
         const stale = drift({ pinFile });
         assert.ok(!stale.ok && stale.moved.some((m) => m.path === probeGate),
             'a pin must go STALE when a fallback gate, which the run executed from this checkout, moves');
+    } finally {
+        rmSync(work, { recursive: true, force: true });
+    }
+}
+
+// Gate-local imports stay on the same tree side as every gate that imports them.
+{
+    const walletRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+    const importedByGate = Object.fromEntries(EXECUTABLE_GATES.map((gate) => [gate,
+        localImportClosure(walletRoot, [gate])]));
+    assert.ok(Object.values(importedByGate).some((files) => files.length > 0),
+        'found no local gate import, so this guard scans nothing');
+    for (const gate of EXECUTABLE_GATES) {
+        assert.deepEqual([...GATE_LOCAL_IMPORTS[gate]].sort(), importedByGate[gate],
+            `${gate} has a local import phase4-rehearsal does not track`);
+    }
+
+    const fallbacks = [[], [EXECUTABLE_GATES[0]], [EXECUTABLE_GATES[1]], [...EXECUTABLE_GATES]];
+    for (const set of ['release', 'staging']) {
+        for (const gateFallback of fallbacks) {
+            const files = signingPathFiles(set, 5, { gateFallback });
+            for (const gate of EXECUTABLE_GATES) {
+                const side = gateFallback.includes(gate) ? files.script : files.repo;
+                assert.ok(importedByGate[gate].every((dependency) => side.includes(dependency)),
+                    `${set} does not track ${gate}'s local imports on the gate's tree side`);
+            }
+            const dependencies = [...new Set(Object.values(importedByGate).flat())];
+            for (const dependency of dependencies) {
+                const scriptExpected = EXECUTABLE_GATES.some((gate) => gateFallback.includes(gate)
+                    && importedByGate[gate].includes(dependency));
+                const repoExpected = EXECUTABLE_GATES.some((gate) => !gateFallback.includes(gate)
+                    && importedByGate[gate].includes(dependency));
+                assert.equal(files.script.includes(dependency), scriptExpected,
+                    `${dependency} is on the wrong script side for ${set}`);
+                assert.equal(files.repo.includes(dependency), repoExpected,
+                    `${dependency} is on the wrong repo side for ${set}`);
+            }
+        }
+        for (const fmt of [1, 2, 3, 4]) {
+            const files = signingPathFiles(set, fmt);
+            assert.ok(Object.values(GATE_LOCAL_IMPORTS).flat().every(
+                (dependency) => !files.script.includes(dependency) && !files.repo.includes(dependency)),
+                `format ${fmt} must keep the file lists it was recorded with`);
+        }
+    }
+    const libImports = localImportClosure(walletRoot, LIB_SH_DEPENDENCIES.filter((p) => p.endsWith('.mjs')));
+    assert.ok(libImports.every((dependency) => signingPathFiles('release', 5).script.includes(dependency)),
+        'a local import of a lib.sh dependency is missing from the script-side signing path');
+}
+
+// A format-5 pin must notice the helper changing on either tree side.
+{
+    const walletRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+    const helper = 'tools/release/is-invoked-directly.mjs';
+    const probeGate = 'tools/release/launch-probe.mjs';
+    const head = spawnSync('git', ['-C', walletRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+    const hashes = (paths) => Object.fromEntries(paths.map((p) => [p,
+        createHash('sha256').update(readFileSync(join(walletRoot, p))).digest('hex')]));
+    const work = mkdtempSync(join(tmpdir(), 'phase4-gate-imports-'));
+    try {
+        const pinFile = join(work, 'pin.json');
+        const write = (gateFallback, scriptPath, repoPath) => writeFileSync(pinFile, JSON.stringify({
+            pinFormat: 5, releaseSet: 'release', gateFallback, tag: 'v0.0.0',
+            reached: 'manifest-written', scriptRef: head, repoRef: head, scriptPath, repoPath,
+        }));
+        const mixed = signingPathFiles('release', 5, { gateFallback: [probeGate] });
+        const mixedScript = hashes(mixed.script);
+        const mixedRepo = hashes(mixed.repo);
+        write([probeGate], mixedScript, mixedRepo);
+        const clean = drift({ pinFile });
+        assert.ok(clean.ok && clean.moved.length === 0 && clean.repoDiverged.length === 0,
+            'a format-5 pin of today\'s gate helper bytes must read clean');
+        write([probeGate], { ...mixedScript, [helper]: 'f'.repeat(64) }, mixedRepo);
+        assert.ok(drift({ pinFile }).moved.some((m) => m.path === helper),
+            'a fallback-side helper change must make the pin stale');
+
+        const tagged = signingPathFiles('release', 5);
+        const taggedRepo = hashes(tagged.repo);
+        write([], hashes(tagged.script), { ...taggedRepo, [helper]: 'f'.repeat(64) });
+        assert.ok(drift({ pinFile }).repoDiverged.some((m) => m.path === helper),
+            'a tag-side helper change must be reported as repo divergence');
     } finally {
         rmSync(work, { recursive: true, force: true });
     }

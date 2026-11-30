@@ -68,6 +68,12 @@ function memCollection() {
     return {
         get: async (id) => (m.has(id) ? copy(m.get(id)) : null),
         put: async (rec) => { m.set(rec.id, copy(rec)); },
+        update: async (id, decide) => {
+            const next = decide(m.has(id) ? copy(m.get(id)) : null);
+            if (next == null) return false;
+            m.set(id, copy(next));
+            return true;
+        },
         list: async () => Array.from(m.values()).map(copy),
         delete: async (id) => m.delete(id),
         find: async (id) => (m.has(id) ? copy(m.get(id)) : null),
@@ -100,7 +106,9 @@ function deferred() {
 function ownedWalletTables() {
     return {
         accounts: { findBy: async () => [{ id: 'acct-w1', walletId: W }] },
-        addresses: { list: async () => [{ id: 'addr-w1', accountId: 'acct-w1', address: OWNED_ADDR }] },
+        addresses: { list: async () => [{
+            id: 'addr-w1', accountId: 'acct-w1', chain: 'bitcoin', network: 'regtest', address: OWNED_ADDR,
+        }] },
     };
 }
 
@@ -306,6 +314,31 @@ describe('broadcast.queue.broadcast removes by identity after the network await'
         }
     });
 
+    it('ignores a retry deadline inflated by a backward clock correction', async () => {
+        const broadcastTx = vi.fn(async () => ({ txid: 'tx-A' }));
+        const h = makeHost({
+            entries: [entry('A', { retryAttempt: 1, nextRetryAt: Date.now() + 3_600_000 })],
+            broadcastTx,
+        });
+
+        const result = await h.call('broadcast.queue.broadcast', { walletId: W, id: 'A' });
+        expect(result.ok, JSON.stringify(result.error ?? {})).toBe(true);
+        expect(broadcastTx).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a legitimate in-cap retry pause', async () => {
+        const broadcastTx = vi.fn();
+        const h = makeHost({
+            entries: [entry('A', { retryAttempt: 7, nextRetryAt: Date.now() + 30_000 })],
+            broadcastTx,
+        });
+
+        const result = await h.call('broadcast.queue.broadcast', { walletId: W, id: 'A' });
+        expect(result.ok).toBe(false);
+        expect(result.error).toMatchObject({ name: 'BroadcastFailedTransientError' });
+        expect(broadcastTx).not.toHaveBeenCalled();
+    });
+
     it('a second broadcast of the same entry fails before it reaches the network', async () => {
         const gate = deferred();
         const broadcastTx = vi.fn(() => gate.promise);
@@ -329,6 +362,36 @@ describe('broadcast.queue.broadcast removes by identity after the network await'
 
 describe('broadcast.queue.broadcast books the ADS verdict the entry carries', () => {
     const mainEntry = (id, extra = {}) => entry(id, { chainId: MAIN, ...extra });
+
+    it.each([
+        ['lands', vi.fn(async () => ({ txid: 'tx-A' }))],
+        ['is already known', vi.fn(async () => { throw new Error('txn-already-known'); })],
+    ])('books a keyed verdict before terminal settlement when the retry %s', async (_label, broadcastTx) => {
+        const terminal = deferred();
+        const pendingTxs = memCollection();
+        const update = pendingTxs.update;
+        pendingTxs.update = async (id, decide) => {
+            const next = decide(await pendingTxs.get(id));
+            if (next?.status === 'broadcast') await terminal.promise;
+            return update(id, () => next);
+        };
+        await pendingTxs.put({
+            id: 'p1', chain: 'bitcoin', network: 'mainnet', fromAddress: OWNED_ADDR,
+            status: 'queued', txHex: TX_HEX,
+        });
+        const adsCommit = {
+            chainId: MAIN, donationIncluded: false, mainnet: true, bookingKey: 'p1',
+        };
+        const h = makeHost({
+            entries: [mainEntry('A', { pendingTxId: 'p1', adsCommit })], pendingTxs, broadcastTx,
+        });
+
+        const inFlight = h.call('broadcast.queue.broadcast', { walletId: W, id: 'A' });
+        await vi.waitFor(() => expect(h.ads().queued).toBe('30.05'));
+        expect(await pendingTxs.get('p1')).toMatchObject({ status: 'broadcasting' });
+        terminal.resolve();
+        expect((await inFlight).ok).toBe(true);
+    });
 
     it('donationIncluded=true takes the donated amount off the queue once the bytes land', async () => {
         const h = makeHost({
@@ -631,7 +694,7 @@ describe('the host queue settles the PendingTx half it was handed', () => {
             entries: [entry('A', { pendingTxId: 'p1' })],
             broadcastTx: vi.fn(async () => 'tx-A'),
         });
-        locked.vault.pendingTxs.get = async () => { throw new Error('VaultStateError: vault is closed'); };
+        locked.vault.pendingTxs.update = async () => { throw new Error('VaultStateError: vault is closed'); };
         const res = await locked.call('broadcast.queue.broadcast', { walletId: W, id: 'A' });
         expect(res.ok).toBe(true);
         expect(await locked.list()).toEqual([]);
@@ -669,15 +732,15 @@ describe('a settlement the vault refused survives the entry that owed it', () =>
             broadcastTx: vi.fn(async () => 'tx-A'),
         });
         await h.vault.pendingTxs.put(queuedRecord('p1'));
-        const open = h.vault.pendingTxs.get;
-        h.vault.pendingTxs.get = async () => { throw new Error('VaultStateError: vault is closed'); };
+        const open = h.vault.pendingTxs.update;
+        h.vault.pendingTxs.update = async () => { throw new Error('VaultStateError: vault is closed'); };
 
         // The bytes land and the entry leaves the queue, so nothing but the
         // journal still names the record the broadcast settles.
         expect((await h.call('broadcast.queue.broadcast', { walletId: W, id: 'A' })).ok).toBe(true);
         expect(await h.list()).toEqual([]);
 
-        h.vault.pendingTxs.get = open;
+        h.vault.pendingTxs.update = open;
         await h.list();
         const rec = await h.vault.pendingTxs.get('p1');
         expect(rec.status).toBe('broadcast');
@@ -694,11 +757,11 @@ describe('a settlement the vault refused survives the entry that owed it', () =>
         await h.vault.pendingTxs.put(queuedRecord('p1'));
         await h.vault.pendingTxs.put(queuedRecord('p2'));
         await h.list();
-        const open = h.vault.pendingTxs.get;
-        h.vault.pendingTxs.get = async () => { throw new Error('VaultStateError: vault is closed'); };
+        const open = h.vault.pendingTxs.update;
+        h.vault.pendingTxs.update = async () => { throw new Error('VaultStateError: vault is closed'); };
 
         expect((await h.call('broadcast.queue.broadcast', { walletId: W, id: 'A' })).ok).toBe(true);
-        h.vault.pendingTxs.get = open;
+        h.vault.pendingTxs.update = open;
         await h.list();
 
         expect(await h.vault.pendingTxs.get('p1')).toMatchObject({ status: 'broadcast', txid: 'tx-A' });
@@ -711,11 +774,11 @@ describe('a settlement the vault refused survives the entry that owed it', () =>
             broadcastTx: vi.fn(async () => { throw new Error('bad-txns-inputs-missingorspent'); }),
         });
         await h.vault.pendingTxs.put(queuedRecord('p1'));
-        const open = h.vault.pendingTxs.get;
-        h.vault.pendingTxs.get = async () => { throw new Error('VaultStateError: vault is closed'); };
+        const open = h.vault.pendingTxs.update;
+        h.vault.pendingTxs.update = async () => { throw new Error('VaultStateError: vault is closed'); };
 
         await h.call('broadcast.queue.broadcast', { walletId: W, id: 'A' });
-        h.vault.pendingTxs.get = open;
+        h.vault.pendingTxs.update = open;
         await h.list();
         expect(await h.vault.pendingTxs.get('p1')).toMatchObject({
             status: 'failed', error: 'bad-txns-inputs-missingorspent',
@@ -749,7 +812,7 @@ describe('a settlement the vault refused survives the entry that owed it', () =>
                 storage: createBroadcastQueueStorage(),
                 pendingTxs: {
                     ...records,
-                    get: async () => { throw new Error('VaultStateError: vault is closed'); },
+                    update: async () => { throw new Error('VaultStateError: vault is closed'); },
                 },
                 broadcastTx: vi.fn(async () => 'tx-A'),
             });
@@ -941,8 +1004,11 @@ describe('submitAction hands the queue what it needs to settle both halves', () 
         const [record] = await vault.pendingTxs.list();
         expect(record.status).toBe('queued');
         expect(payload.pendingTxId).toBe(record.id);
-        // The verdict names the claim these bytes hold, so the queue settles it.
-        expect(payload.adsCommit).toEqual({ ...PAID, mainnet: true, reservationId: record.id });
+        // The verdict names the claim these bytes hold, so the queue settles it,
+        // and books under the record id, the key every booking of this send shares.
+        expect(payload.adsCommit).toEqual({
+            ...PAID, mainnet: true, reservationId: record.id, bookingKey: record.id, encoding: 'OP_RETURN',
+        });
         // Nothing books on the failed attempt (the queued tx is what donates),
         // but the claim stays held while the bytes wait in the queue.
         expect(settings.ads).toMatchObject({ queued: '30', donated: '0', donationCount: 0 });
@@ -1190,8 +1256,14 @@ describe('a reload rebuilds the queue from the durable PendingTx half', () => {
         },
         addresses: {
             list: async () => ([
-                { id: 'addr-a', accountId: `acct-${W}`, address: A_ADDR },
-                { id: 'addr-b', accountId: `acct-${W2}`, address: B_ADDR },
+                {
+                    id: 'addr-a', accountId: `acct-${W}`,
+                    chain: 'bitcoin', network: 'regtest', address: A_ADDR,
+                },
+                {
+                    id: 'addr-b', accountId: `acct-${W2}`,
+                    chain: 'bitcoin', network: 'regtest', address: B_ADDR,
+                },
             ]),
         },
     });
@@ -1334,6 +1406,11 @@ describe('a reload rebuilds the queue from the durable PendingTx half', () => {
                 if (rec.status !== 'broadcasting') throw new Error('VaultStateError: vault is closed');
                 return records.put(rec);
             },
+            update: (id, decide) => records.update(id, (current) => {
+                const next = decide(current);
+                if (next?.status !== 'broadcasting') throw new Error('VaultStateError: vault is closed');
+                return next;
+            }),
         };
         const first = makeHost({
             entries: [entry('A', { pendingTxId: 'p1' })],
@@ -1449,6 +1526,7 @@ describe('a reload rebuilds the queue from the durable PendingTx half', () => {
             pendingTxs: {
                 ...records,
                 put: async () => { throw new Error('VaultStateError: vault is closed'); },
+                update: async () => { throw new Error('VaultStateError: vault is closed'); },
             },
             broadcastTx: vi.fn(),
             storage: {
@@ -1570,7 +1648,10 @@ describe('the host queue keeps a reveal whose commit landed out of failed', () =
             broadcastTx: vi.fn(),
             wallets: { list: async () => [{ id: W }], get: async (id) => ({ id, importedKeys: [] }) },
             accounts: { findBy: async (key, value) => (key === 'walletId' ? [{ id: `acct-${value}`, walletId: value }] : []) },
-            addresses: { list: async () => [{ id: 'addr-a', accountId: `acct-${W}`, address: A_ADDR }] },
+            addresses: { list: async () => [{
+                id: 'addr-a', accountId: `acct-${W}`,
+                chain: 'bitcoin', network: 'regtest', address: A_ADDR,
+            }] },
         });
         const listed = await h.list();
         expect(listed).toHaveLength(1);

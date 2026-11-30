@@ -32,8 +32,8 @@
 #   2. Derives SOURCE_DATE_EPOCH from that ref's commit date
 #   3. Builds the reproducible-build Docker image
 #   4. Runs the in-container build (see scripts/build.sh)
-#   5. Prints the resulting SHA256 manifest for diffing against the
-#      published RELEASE_HASHES.txt
+#   5. Prints a per-file SHA256 manifest for a content comparison with
+#      the packaged extension archive
 
 set -euo pipefail
 
@@ -48,8 +48,8 @@ case "${1:-}" in
     -h|--help)
         cat <<'USAGE'
 reproduce.sh - rebuild the Chrome MV3 extension bundle deterministically
-and print its SHA-256 manifest, for diffing against the published
-RELEASE_HASHES.txt.
+and print its per-file SHA-256 manifest. Compare it with the unpacked
+release archive by following the reproducible-builds verification protocol.
 
 Usage:
   scripts/reproduce.sh                       # build current HEAD
@@ -200,6 +200,10 @@ docker run --rm \
 echo "[reproduce] done. Manifest:"
 cat "${OUT_DIR_ABS}/RELEASE_HASHES.txt"
 echo
-echo "Compare the above against the official RELEASE_HASHES.txt in the"
-echo "release tag's attachments. The unpacked bundle should match; the"
-echo "store-published .crx will not (Chrome re-signs it)."
+cat <<'GUIDANCE'
+The signed release manifest covers the packaged extension zip, not these
+per-file paths. Verify the zip against that manifest, unpack it, hash its
+files, and diff that content manifest with this output. See the Extension
+verification protocol in the reproducible-builds documentation for commands.
+The store-published .crx will not match because the store re-signs it.
+GUIDANCE

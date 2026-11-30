@@ -8,6 +8,7 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
+import { isDeviceAddressSource } from '../../schemas/constants.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, EmptyState, FormErrorSummary, FormErrorsContext, Icon, InfoTip, Input, ListPage, PageHeader, Screen, StatusMessage, useFormErrors } from '@xchain-wallet/core/ui';
 import { registry as registryLib } from '@xchain-wallet/core';
@@ -27,6 +28,7 @@ import { neutralizeControlText } from '../utils/textHardening.js';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
+import { startVisibleInterval } from '../utils/visibleInterval.js';
 import { FeeSection } from '../components/formStandard/index.js';
 import {
     customFeeEstimate,
@@ -40,6 +42,8 @@ import styles from './IssueTokenForm.module.css';
 import consoleStyles from './OracleConsole.module.css';
 
 const chainRegistry = registryLib.defaultRegistry();
+// 2 min: BTC blocks are 10 min apart, so markets change at most once per block.
+const ORACLE_REFRESH_MS = 120_000;
 
 function extractRows(resp) {
     if (!resp) return [];
@@ -153,8 +157,9 @@ export function useOracleMarkets({ walletId, accountId, messaging }) {
                 for (const a of addrs || []) pairs.push({ chainId, address: a.address, addr: a });
             }
             const results = await Promise.all(pairs.map((p) => messaging
-                .betFeeds({ chainId: p.chainId, query: p.address, type: 'source', opts: { limit: 100 } })
-                .then((r) => ({ p, feeds: extractRows(r) }))
+                // Every page: the closed market still waiting on a result is often the oldest.
+                .betFeeds({ chainId: p.chainId, query: p.address, type: 'source', opts: { limit: 100 }, allPages: true })
+                .then((r) => ({ p, feeds: extractRows(r), truncated: r?.truncated === true }))
                 .catch((requestError) => ({ p, feeds: [], requestError }))));
             if (sequence !== loadSequence.current) return;
             const failures = results.filter((entry) => entry.requestError);
@@ -180,6 +185,8 @@ export function useOracleMarkets({ walletId, accountId, messaging }) {
                 setError(background
                     ? 'Some markets could not be refreshed. The available markets are shown below.'
                     : 'Some markets could not be loaded. The available markets are shown below.');
+            } else if (results.some((entry) => entry.truncated)) {
+                setError('Some older markets could not be loaded. The available markets are shown below.');
             }
         } catch {
             if (sequence !== loadSequence.current) return;
@@ -194,9 +201,10 @@ export function useOracleMarkets({ walletId, accountId, messaging }) {
 
     useEffect(() => {
         reload(false);
-        const timer = setInterval(() => reload(true), 30_000);
+        // Paused while hidden.
+        const stopTimer = startVisibleInterval(() => reload(true), ORACLE_REFRESH_MS);
         return () => {
-            clearInterval(timer);
+            stopTimer();
             loadSequence.current += 1;
         };
     }, [reload]);
@@ -277,7 +285,7 @@ export function useOracleMarketActions({ walletId, demoGuard, onDone }) {
         && Number.isFinite(feeEstimate.rateValue) && feeEstimate.rateValue > 0)
         ? displayRateToSettingsCustom(feeEstimate.unit, feeEstimate.rateValue)
         : null;
-    const isHw = fromAddress?.source === 'trezor' || fromAddress?.source === 'ledger';
+    const isHw = isDeviceAddressSource(fromAddress?.source);
     const signerReady = useSignerReady(walletId);
     const [hwStatus, setHwStatus] = useState('idle');
     const onHwStatusChange = useCallback(({ status }) => setHwStatus(status), []);

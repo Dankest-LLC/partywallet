@@ -94,6 +94,12 @@ function makeVault({ autoSignLocalhostMs, developerMode = true, origin = ORIGIN 
             list: async () => [...sites.values()],
             findBy: async (field, value) => [...sites.values()].filter((s) => s[field] === value),
             put: async (s) => { sites.set(s.id, s); return s; },
+            update: async (id, decide) => {
+                const next = decide(sites.get(id) ?? null);
+                if (next == null) return false;
+                sites.set(next.id, next);
+                return true;
+            },
             delete: async (id) => { sites.delete(id); },
         },
     };
@@ -119,7 +125,9 @@ function buildHost(vault, approvals, { signPasswordCache } = {}) {
 }
 
 beforeEach(() => {
-    signMessageFlow.mockReset().mockImplementation(async (args) => ({ signature: 'sig', usedPassword: args.password }));
+    signMessageFlow.mockReset().mockImplementation(async (args) => ({
+        signature: 'sig', signatureFormat: 'legacy', usedPassword: args.password,
+    }));
     sendToken.mockReset().mockImplementation(async (args) => ({ txid: 'tx', usedPassword: args.password }));
 });
 

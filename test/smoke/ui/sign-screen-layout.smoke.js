@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const wsRoot = join(here, '..', '..', '..');
-const signPath = join(wsRoot, 'packages', 'extension', 'src', 'approval', 'kinds', 'SignApproval.jsx');
+const signPath = join(wsRoot, 'packages', 'core', 'src', 'shared', 'approval', 'SignApproval.jsx');
 const sendPath = join(wsRoot, 'packages', 'core', 'src', 'shared', 'routes', 'Send.jsx');
 
 const signSrc = readFileSync(signPath, 'utf8');
@@ -63,8 +63,13 @@ assert.doesNotMatch(
 );
 assert.match(
     signSrc,
-    /kind === 'signIn' \? 'Sign In' : 'Approve'/,
-    'every kind but signIn approves with a bare "Approve"',
+    /approveLabel = t\('extension\.connect\.approve'\)/,
+    'every kind approves with the translated bare "Approve"',
+);
+assert.doesNotMatch(
+    signSrc,
+    /\? 'Sign In' : 'Approve'/,
+    'the retired per-kind approve-label ternary has not come back',
 );
 assert.match(
     confirmStandardSrc,
@@ -76,11 +81,10 @@ assert.match(
     /Icon\.ThumbsDownIcon/,
     'the shared Reject button carries the thumbs-down icon',
 );
-assert.match(
-    signSrc,
-    /<ConfirmButtons[\s\S]{0,300}approveLabel=\{approveLabel\}/,
-    'SignApproval passes the derived verb to the shared button pair',
-);
+const confirmButtonsElement = signSrc.match(/<ConfirmButtons\b[\s\S]*?\/>/)?.[0];
+assert.ok(confirmButtonsElement, 'SignApproval renders the shared button pair');
+assert.match(confirmButtonsElement, /\bapproveLabel=\{approveLabel\}/,
+    'SignApproval passes the derived verb to the shared button pair');
 
 // --- 1b. action labels on the in-wallet confirm surface ------------------
 //
@@ -261,11 +265,11 @@ assert.doesNotMatch(confirmStandardCss, /\.stack\s*\{[^}]*padding-(?:block-)?top
         }
         assert.doesNotMatch(approveBtn, /variant="danger"/, `${name}: Approve is not danger`);
     };
-    const connectSrc = read('packages', 'extension', 'src', 'approval', 'kinds', 'ConnectApproval.jsx');
+    const connectSrc = read('packages', 'core', 'src', 'shared', 'approval', 'ConnectApproval.jsx');
     assertPair('ConnectApproval', footerOf(connectSrc, 'data-connect-actions'), THUMBS, true);
     assert.match(signSrc, /signingUnavailable \? \([\s\S]{0,500}<Button[\s\S]{0,300}variant="danger"/,
         'SignApproval fail-closed state offers only the red Reject button');
-    assert.match(signSrc, /:\s*\(\s*<ConfirmButtons[\s\S]{0,300}approveLabel=\{approveLabel\}/,
+    assert.match(signSrc, /:\s*\(\s*<ConfirmButtons\b/,
         'SignApproval ready state delegates to the shared Reject and Approve pair');
     assert.equal(en['extension.connect.approve'], 'Approve', 'ConnectApproval approve label is Approve');
     {
@@ -280,7 +284,8 @@ assert.doesNotMatch(confirmStandardCss, /\.stack\s*\{[^}]*padding-(?:block-)?top
         assert.match(approveBtn, THUMBS.approve, 'ConfirmStandard: Approve carries the thumbs up');
         assert.match(approveBtn, /variant="success"/, 'ConfirmStandard: Approve is green');
         assert.match(rejectBtn, /className=\{styles\.button\}/, 'ConfirmStandard: Reject takes the half width');
-        assert.match(approveBtn, /className=\{styles\.button\}/, 'ConfirmStandard: Approve takes the half width');
+        assert.match(approveBtn, /className=\{[^}\n]*styles\.button[^}\n]*\}/,
+            'ConfirmStandard: Approve takes the half width');
     }
     for (const name of ['ActionConfirmScreen', 'MessageConfirmScreen', 'PsbtConfirmScreen']) {
         const src = read('packages', 'core', 'src', 'shared', 'components', `${name}.jsx`);

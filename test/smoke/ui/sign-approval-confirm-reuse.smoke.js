@@ -31,9 +31,9 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const wsRoot = join(here, '..', '..', '..');
-const signPath = join(wsRoot, 'packages', 'extension', 'src', 'approval', 'kinds', 'SignApproval.jsx');
+const signPath = join(wsRoot, 'packages', 'core', 'src', 'shared', 'approval', 'SignApproval.jsx');
 const approvalMsgPath = join(wsRoot, 'packages', 'extension', 'src', 'approval', 'messaging.js');
-const bridgeSpecDir = join(wsRoot, 'packages', 'bridge-spec');
+const bridgeSpecDir = join(wsRoot, 'packages', 'connect');
 
 const signSrc = readFileSync(signPath, 'utf8');
 const msgSrc = readFileSync(approvalMsgPath, 'utf8');
@@ -135,7 +135,7 @@ assert.doesNotMatch(
 assert.match(
     signSrc,
     /preflightBlocked[\s\S]{0,200}!canApproveWithReport\(preflightState\.report, acknowledged\)/,
-    'a blocking pre-flight finding disables Approve',
+    'a blocking pre-flight finding refuses an Approve tap',
 );
 assert.match(
     signSrc,

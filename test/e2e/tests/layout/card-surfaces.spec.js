@@ -29,6 +29,7 @@ import {
 } from '../../fixtures/wallet.js';
 import { selectNamedToken } from '../../fixtures/crossChain.js';
 import { enterDemoWallet } from '../../fixtures/responsive.js';
+import { startAfterMainnetLaunch } from '../../fixtures/clock/afterMainnetLaunch.js';
 
 const VIEWPORTS = [
     { width: 360, height: 800 },
@@ -353,8 +354,8 @@ for (const viewport of VIEWPORTS) {
         }
 
         // The locked demo wallet: its exit block, then a lockout notice.
-        // Without the stored demo password it stays on the Locked screen.
-        await page.evaluate(() => localStorage.removeItem('xc:demoWalletPassword'));
+        // The Lock press holds the lock for the tab session, reloads included,
+        // so the demo's silent re-unlock (stored or fixed password) stays off.
         await lock(page);
         measured += await measure(page, 'Locked demo', faults);
         await showLockout(page);
@@ -398,6 +399,7 @@ test('the Locked screen and its Forgot Password page share the card rules at eve
 
 test('every card in the confirm stack is the same width at every size', async ({ page }) => {
     test.setTimeout(10 * 60 * 1000);
+    await startAfterMainnetLaunch(page);
     await createWallet(page);
     // Sign message signs in place with no approval page (ruling U92), so an
     // order review opens the confirm stack instead.

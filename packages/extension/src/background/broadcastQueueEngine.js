@@ -15,7 +15,7 @@
 import { probeTxInclusion } from '@xchain-wallet/core/flows/txInclusionProbe.js';
 import { rawTxid } from '@xchain-wallet/core/signers/verifySignedTx.js';
 import {
-    OWED_SETTLEMENT_LIMIT,
+    capOwedSettlementRecords,
     foldOwedSettlement,
     owedRecordKey,
     sealBroadcastQueueStore,
@@ -56,6 +56,35 @@ function queuedRevealFields(source) {
 }
 
 /**
+ * Rewrite, in place, a two-phase queue entry still holding its commit into the
+ * reveal its durable record says is owed. The queue save that follows an advance
+ * is best effort, so a refused save leaves the stored entry one phase behind the
+ * record, and a retry of it would send the commit again instead of the reveal.
+ * Only a record that is still sendable and names the same commit is trusted;
+ * every other entry field is left as it is.
+ *
+ * @param {any} entry
+ * @param {any} record
+ * @returns {boolean} whether the entry changed
+ */
+function syncEntryToCommitLandedRecord(entry, record) {
+    if (!entry || record?.commitLanded !== true || entry.commitLanded === true) return false;
+    if (record.status !== 'queued' && record.status !== 'broadcasting') return false;
+    if (typeof record.txHex !== 'string' || !record.txHex) return false;
+    const commitTxid = typeof record.commitTxid === 'string' ? record.commitTxid.toLowerCase() : '';
+    const entryTxid = typeof entry.txid === 'string' ? entry.txid.toLowerCase() : '';
+    if (commitTxid && entryTxid && commitTxid !== entryTxid) return false;
+    entry.signedTxHex = record.txHex;
+    if (typeof record.txid === 'string' && record.txid) entry.txid = record.txid;
+    else delete entry.txid;
+    delete entry.revealTxHex;
+    delete entry.revealTxid;
+    delete entry.commitTxid;
+    Object.assign(entry, commitLandedFields(record));
+    return true;
+}
+
+/**
  * The donation verdict a queued entry carries, reduced to its known fields, or
  * null when it is malformed. The fiat amount and currency are what the booking
  * takes off the donation queue; an entry from an older build has neither and
@@ -64,7 +93,7 @@ function queuedRevealFields(source) {
  * these bytes hold, which their broadcast settles and their discard releases.
  *
  * @param {unknown} verdict
- * @returns {{ chainId: string, donationIncluded: boolean, donatedFiat?: string, currency?: string, mainnet?: boolean, reservationId?: string } | null}
+ * @returns {{ chainId: string, donationIncluded: boolean, donatedFiat?: string, currency?: string, mainnet?: boolean, reservationId?: string, bookingKey?: string, encoding?: string } | null}
  */
 export function cleanAdsCommit(verdict) {
     if (!verdict || typeof verdict !== 'object') return null;
@@ -77,6 +106,8 @@ export function cleanAdsCommit(verdict) {
         ...(typeof v.currency === 'string' && v.currency ? { currency: v.currency } : {}),
         ...(typeof v.mainnet === 'boolean' ? { mainnet: v.mainnet } : {}),
         ...(typeof v.reservationId === 'string' && v.reservationId ? { reservationId: v.reservationId } : {}),
+        ...(typeof v.bookingKey === 'string' && v.bookingKey ? { bookingKey: v.bookingKey } : {}),
+        ...(typeof v.encoding === 'string' && v.encoding ? { encoding: v.encoding } : {}),
     };
 }
 
@@ -100,21 +131,24 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
     // its own, and `getQueue` hands the routes the live array they splice, so
     // the array identity has to survive the merge.
     //
-    // No per-entry tombstone is needed to stop the merge resurrecting a removed
-    // entry. A merge runs while `queueStore.loaded` is false, which happens in
-    // two windows. Before the first load latches, the map holds nothing but
+    // A merge runs while `queueStore.loaded` is false, which happens in two
+    // windows. Before the first load latches, the map holds nothing but
     // entries `pushQueueEntry` added, whose saves persistQueue declined.
     // After a web lease reload whose read failed, the map also holds what this
     // store saved before it went dormant, and another writer may have removed
-    // some of it since. `queueStore.persisted` tells the two apart: it records
-    // what the key held at the last save that resolved or read adopted into live
-    // state, so a live entry it names that the snapshot lacks was removed and is
-    // dropped, and one it does not name never reached storage and stays. Before
-    // the first load the record is empty, so that window keeps every live entry.
+    // some of it since. `queueStore.persisted` records what the key held at the
+    // last save that resolved or read adopted into live state, and it settles
+    // both directions without a per-entry tombstone. A live entry it names that
+    // the snapshot lacks was removed by the other writer and is dropped; one it
+    // does not name never reached storage and stays. A snapshot entry it names
+    // that the live array lacks was removed here (a Discard or retirement whose
+    // save was refused) and is not folded back, and the load's write-back then
+    // drops it from the blob. Before the first load the record is empty, so
+    // that window keeps every live entry and restores every stored one.
     //
-    // The one removal that can run in that window is `pruneWalletFromQueue`,
-    // so it records the walletId in `queueStore.prunedWallets`; the merge skips
-    // those wallets, and the load's write-back drops them from the blob.
+    // A whole wallet goes with its array, which leaves nothing to compare, so
+    // `pruneWalletFromQueue` records the walletId in `queueStore.prunedWallets`;
+    // the merge skips those wallets, and the load's write-back drops them.
     //
     // One exception: `restoreQueueFromVault` also runs in that window, and it
     // rebuilds a PendingTx the blob may already hold under a different entry
@@ -125,7 +159,10 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
     // a retirement whose persistQueue write was refused leaves the entry in the
     // blob, and the next boot merges it back in. `reconcileRestoredEntries`
     // below is what judges those entries against the durable half.
+    // Resolves true when a stored entry removed here was left out, so the
+    // caller writes the blob back without it.
     function mergeQueueSnapshot(snapshot, known) {
+        let droppedRemoved = false;
         // Drop in place what the key held before this read and no longer does.
         for (const [walletId, live] of queuedBroadcasts.entries()) {
             const named = known?.get(walletId);
@@ -154,21 +191,24 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
             for (const entry of live) {
                 for (const pendingTxId of pendingTxIdsOf(entry)) byPendingTx.set(pendingTxId, entry);
             }
+            const named = known?.get(walletId);
             const missing = [];
             for (const e of restorable) {
                 if (held.has(e.id)) continue;
                 const twin = e.pendingTxId ? byPendingTx.get(e.pendingTxId) : null;
                 if (twin) adoptSnapshotVerdict(twin, e);
+                else if (named?.has(e.id)) droppedRemoved = true;
                 else missing.push(e);
             }
             // Persisted entries were signed before anything this process
             // queued, so they go in front to keep the list oldest-first.
             if (missing.length > 0) live.unshift(...missing);
         }
+        return droppedRemoved;
     }
-    // Copy the blob copy's ADS verdict and fee-bump link onto a vault-rebuilt
-    // twin of the same bytes; a rebuild carries no verdict, and carries the link
-    // only from a record that names it, so the blob copy fills it for the rest.
+    // Copy the blob copy's ADS verdict, fee-bump link and retry backoff onto a
+    // vault-rebuilt twin of the same bytes. A rebuild carries no verdict or
+    // retry state, so the blob copy keeps the attempt from moving backwards.
     function adoptSnapshotVerdict(live, persisted) {
         if (live.signedTxHex !== persisted.signedTxHex) return;
         mergePendingTxIds(live, persisted);
@@ -178,6 +218,18 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
         }
         const link = persisted.rbfReplacesPendingTxId;
         if (!live.rbfReplacesPendingTxId && typeof link === 'string' && link) live.rbfReplacesPendingTxId = link;
+        if (Number.isSafeInteger(persisted.retryAttempt) && persisted.retryAttempt > 0) {
+            const liveAttempt = Number.isSafeInteger(live.retryAttempt) && live.retryAttempt > 0
+                ? live.retryAttempt
+                : 0;
+            live.retryAttempt = Math.max(liveAttempt, persisted.retryAttempt);
+        }
+        if (Number.isFinite(persisted.nextRetryAt)) {
+            const liveRetryAt = Number.isFinite(live.nextRetryAt) ? live.nextRetryAt : null;
+            if (liveRetryAt === null || persisted.nextRetryAt > liveRetryAt) {
+                live.nextRetryAt = persisted.nextRetryAt;
+            }
+        }
         const verdict = cleanAdsCommit(persisted.adsCommit);
         if (!verdict) return;
         if (!live.adsCommit) {
@@ -265,7 +317,10 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
                 // one was in flight had its own persist refused, so the
                 // write-back below is its only route to storage.
                 const owedAtMerge = heldOwed || queueStore.owed.length > 0;
-                mergeQueueSnapshot(snapshot, knownQueues);
+                // An entry removed here while writes were refused is still in
+                // the blob, so the write-back below has to run to drop it, even
+                // when the removal left this process holding nothing.
+                const replayedRemoval = mergeQueueSnapshot(snapshot, knownQueues);
                 mergeOwedSettlements(persistedOwed, knownOwed);
                 queueStore.loaded = true;
                 queueStore.storage.adoptRead?.();
@@ -280,7 +335,7 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
                 // it and the loss of signed bytes is total. Awaited inside the
                 // single-flight promise so a save a later mutation issues
                 // cannot be overtaken by this one.
-                if (heldEntries || replayedPrune) await persistQueue();
+                if (heldEntries || replayedPrune || replayedRemoval) await persistQueue();
                 // The journal half needs no read check of its own here. Both
                 // halves ride one storage key, and a `loadSettlements` that
                 // threw returned above before `loaded` latched, so reaching
@@ -319,17 +374,36 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
             return false;
         }
     }
+    /** Save the queue and its repair journal as one checkpoint when supported. */
+    async function persistQueueAndSettlements() {
+        if (queueStore.sealed || queueStore.dormant || !queueStore.storage) return false;
+        if (!queueStore.loaded) {
+            await ensureQueueLoaded();
+            if (queueStore.sealed || queueStore.dormant || !queueStore.loaded) return false;
+        }
+        const snapshot = toStoredQueueSnapshot(queuedBroadcasts);
+        const owed = queueStore.owed.map((entry) => ({ ...entry }));
+        try {
+            if (typeof queueStore.storage.savePair === 'function') {
+                await queueStore.storage.savePair(snapshot, owed);
+                return true;
+            }
+            if (typeof queueStore.storage.saveSettlements !== 'function') return false;
+            await queueStore.storage.saveSettlements(owed);
+            await queueStore.storage.save(snapshot);
+            return true;
+        } catch (_e) {
+            return false;
+        }
+    }
     // Hold a PendingTx write the vault refused until a vault takes it. Leaving
     // the queue is what makes an entry unretriable, and a record left 'queued'
     // after its bytes landed keeps netting the spend out of the balance.
     // The journal is `queueStore.owed`, shared like the map, so a record a
     // torn-down host writes is the one the next host's open vault drains.
-    // Cap the journal so a vault that never reopens cannot grow the stored blob
-    // without bound. Positional: the array is kept oldest-first, so the front goes.
+    // Cap ordinary records while retaining every reveal repair record.
     function capOwedSettlements() {
-        if (queueStore.owed.length > OWED_SETTLEMENT_LIMIT) {
-            queueStore.owed = queueStore.owed.slice(-OWED_SETTLEMENT_LIMIT);
-        }
+        queueStore.owed = capOwedSettlementRecords(queueStore.owed);
     }
     function mergeOwedSettlements(persisted, known) {
         if (!Array.isArray(persisted)) return;
@@ -382,11 +456,13 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
     // PendingTx and the write to apply, never signed bytes, and never enters
     // `queuedBroadcasts`, so no route can list or broadcast one. Reveal records
     // rebuild their transaction bytes from the PendingTx during replay.
-    function recordOwedSettlement(walletId, pendingTx, op, payload) {
+    function recordOwedSettlement(walletId, pendingTx, op, payload, options = {}) {
         const pendingTxIds = typeof pendingTx === 'string' ? [pendingTx] : pendingTxIdsOf(pendingTx);
-        for (const pendingTxId of pendingTxIds) recordOneOwedSettlement(walletId, pendingTxId, op, payload);
+        for (const pendingTxId of pendingTxIds) {
+            recordOneOwedSettlement(walletId, pendingTxId, op, payload, options);
+        }
     }
-    function recordOneOwedSettlement(walletId, pendingTxId, op, payload) {
+    function recordOneOwedSettlement(walletId, pendingTxId, op, payload, options) {
         if (!pendingTxId) return;
         const record = {
             id: `s-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -403,7 +479,7 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
         queueStore.owed = queueStore.owed.filter((s) => s.pendingTxId !== pendingTxId);
         queueStore.owed.push(folded);
         capOwedSettlements();
-        void persistOwedSettlements();
+        if (options.persist !== false) void persistOwedSettlements();
     }
     /**
      * Replay every owed write against an open vault. Each record is applied,
@@ -440,6 +516,9 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
                     // discard reads the commit-landed state it recorded.
                     if (owed.patch) verdict = await applyPendingTxPatch(vault, owed.pendingTxId, owed.patch);
                     if (verdict !== 'unreachable') {
+                        // A record another drain or discard holds rejects as busy,
+                        // so an overlapping flush keeps it: only a discard that
+                        // finished, or found nothing left to discard, retires it.
                         try {
                             await discardQueuedBroadcast({ vault, pendingTxId: owed.pendingTxId });
                             verdict = 'settled';
@@ -579,8 +658,14 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
     // scan reads four collections, and one pass per wallet per process covers
     // it: every later enqueue goes through `pushQueueEntry`.
     const recoveredWallets = new Set();
+    function addressScopeKey(chain, network, address) {
+        if (typeof chain !== 'string' || !chain
+            || typeof network !== 'string' || !network
+            || typeof address !== 'string' || !address) return null;
+        return JSON.stringify([chain, network, address]);
+    }
     /**
-     * Address strings this wallet spends from: its accounts' addresses plus the
+     * Scoped addresses this wallet spends from: its accounts' addresses plus the
      * imported keys the wallet record links, which carry `accountId: null` and
      * are therefore missed by the account walk alone (§11.3.3). Same join
      * `removeWallet` applies when it decides which PendingTx rows die with the
@@ -603,9 +688,10 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
         /** @type {Set<string>} */
         const owned = new Set();
         for (const addr of Array.isArray(all) ? all : []) {
-            if (!addr || typeof addr.address !== 'string' || !addr.address) continue;
+            const scope = addressScopeKey(addr?.chain, addr?.network, addr?.address);
+            if (!scope) continue;
             if ((addr.accountId && accountIds.has(addr.accountId)) || importedIds.has(addr.id)) {
-                owned.add(addr.address);
+                owned.add(scope);
             }
         }
         return owned;
@@ -650,7 +736,7 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
      * snapshot does, so it is gone in exactly the failure this read serves.
      *
      * Four conditions bound what comes back, and each is a refusal:
-     *   - the record's `fromAddress` belongs to THIS wallet. An unreadable
+     *   - the record's chain, network and `fromAddress` belong to THIS wallet. An unreadable
      *     table or an empty address set restores nothing rather than guessing,
      *     because a wrong join would list one wallet's signed bytes under
      *     another.
@@ -685,6 +771,7 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
         let owned;
         let queued;
         let claimed = [];
+        let claimScanOk = true;
         try {
             owned = await ownedAddressesFor(vault, walletId);
             if (owned.size === 0) return;
@@ -699,10 +786,16 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
         } catch (_e) {
             // The interrupted-claim half is additive. A vault that answers the
             // 'queued' read and refuses this one still gets its never-sent
-            // records back rather than losing both halves to one refusal.
+            // records back rather than losing both halves to one refusal. Keep
+            // recovery un-latched so a later call retries this half; queued
+            // entries restored now are held by id and skipped on that retry.
             claimed = [];
+            claimScanOk = false;
         }
-        recoveredWallets.add(walletId);
+        // Removal can land during either vault read. Do not recreate its live
+        // queue after the prune has completed.
+        if (isWalletRemoved(walletId)) return;
+        if (claimScanOk) recoveredWallets.add(walletId);
         const candidates = [
             ...(Array.isArray(queued) ? queued.map((record) => ({ record, resumedClaim: false })) : []),
             ...(Array.isArray(claimed) ? claimed.map((record) => ({ record, resumedClaim: true })) : []),
@@ -714,7 +807,7 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
             .filter(({ record: r, resumedClaim }) => r
                 && typeof r.txHex === 'string' && r.txHex
                 && typeof r.id === 'string' && !held.has(r.id)
-                && owned.has(r.fromAddress)
+                && owned.has(addressScopeKey(r.chain, r.network, r.fromAddress))
                 && !(resumedClaim && createdInThisProcess(r)))
             .sort((a, b) => String(a.record.createdAt || '').localeCompare(String(b.record.createdAt || '')));
         for (const { record, resumedClaim } of restorable) {
@@ -742,15 +835,13 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
                 ...(typeof record.rbfReplacesPendingTxId === 'string' && record.rbfReplacesPendingTxId
                     ? { rbfReplacesPendingTxId: record.rbfReplacesPendingTxId }
                     : {}),
-                // No ADS verdict: it rode the entry, never the record, so the
-                // donation this transaction may carry is not re-derivable here.
-                // Booking nothing under-counts the accumulator; booking a guess
-                // credits a donation that was never paid.
-                adsCommit: null,
+                // New queued records carry the compose-time verdict. Older
+                // records have none and still settle only the claim they hold.
+                adsCommit: cleanAdsCommit(record.adsCommit),
             });
         }
     }
-    // Whether a record was created after this store was built (a store with no boot stamp claims none).
+    // Whether a record was created after this store was built or last took its lease (a store with no boot stamp claims none).
     function createdInThisProcess(record) {
         const created = Date.parse(record.createdAt);
         return Number.isFinite(queueStore.bootedAt) && Number.isFinite(created)
@@ -879,6 +970,7 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
                 retired.add(entry.id);
                 continue;
             }
+            if (syncEntryToCommitLandedRecord(entry, record)) relabelled = true;
             // Sampled after the read: a broadcast that took the claim during it holds the record legitimately.
             if (record.status === 'broadcasting' && entry.resumedClaim !== true
                 && !queueStore.inFlight?.has(`${walletId}:${entry.id}`)) {
@@ -937,6 +1029,9 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
         // Refuse a removed wallet: no route lists its queue, so the entry would never be sent or discarded.
         if (isWalletRemoved(walletId)) return { entry: null, persisted: false };
         await ensureQueueLoaded();
+        // A removal can finish while a load or its repair save is pending.
+        // Check before liveTwinOf, which creates the wallet's map entry.
+        if (isWalletRemoved(walletId)) return { entry: null, persisted: false };
         // A first list in the gap after the 'queued' stamp may have rebuilt
         // these bytes already; give that entry the verdict instead of a twin.
         const twin = liveTwinOf(walletId, entry);
@@ -972,7 +1067,8 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
      * stamped 'queued' (`pendingTxId`) and the ADS verdict the signed bytes
      * carry (`adsCommit`); both ride on the stored record so the broadcast
      * and discard routes can settle the durable half and book the donation
-     * once the bytes actually land. Renderer enqueues carry neither.
+     * once the bytes actually land. Renderer enqueues name no PendingTx and
+     * carry an accrue-only verdict keyed by their txid.
      *
      * @param {string} walletId
      * `resumedClaim` marks an entry rebuilt from a record the broadcast route
@@ -1071,6 +1167,28 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
         return 'closed';
     }
     /**
+     * Bring one live entry up to the phase its durable record holds, reading the
+     * record itself. The broadcast route runs this before it verifies and sends the
+     * entry's bytes, since a window can reach the send without a list having
+     * reconciled the restored queue first. A record the vault cannot answer for
+     * leaves the entry as it is.
+     *
+     * @param {any} vault
+     * @param {any} entry
+     * @returns {Promise<boolean>} whether the entry changed
+     */
+    async function syncEntryToDurableRecord(vault, entry) {
+        if (typeof entry?.pendingTxId !== 'string' || !entry.pendingTxId) return false;
+        if (typeof vault?.pendingTxs?.get !== 'function') return false;
+        let record;
+        try {
+            record = await vault.pendingTxs.get(entry.pendingTxId);
+        } catch (_e) {
+            return false;
+        }
+        return syncEntryToCommitLandedRecord(entry, record);
+    }
+    /**
      * Apply one patch to a PendingTx the queue still owns, reporting which of
      * the three outcomes above happened.
      *
@@ -1086,56 +1204,66 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
      * @returns {Promise<'settled' | 'closed' | 'unreachable'>}
      */
     async function applyPendingTxPatch(vault, pendingTxId, patch) {
-        let existing;
+        let verdict = 'closed';
         try {
-            existing = await vault?.pendingTxs?.get(pendingTxId);
-        } catch (_e) {
-            return 'unreachable';
-        }
-        if (!existing) return 'closed';
-        if (existing.status !== 'queued' && existing.status !== 'broadcasting') return 'closed';
-        try {
-            await vault.pendingTxs.put({ ...existing, ...patch });
-        } catch (_e) {
-            return 'unreachable';
-        }
-        return 'settled';
-    }
-    /** Promote a two-phase record from its commit to the reveal already held in the vault. */
-    async function applyRevealPromotion(vault, pendingTxId, reveal) {
-        let existing;
-        try {
-            existing = await vault?.pendingTxs?.get(pendingTxId);
-        } catch (_e) {
-            return 'unreachable';
-        }
-        if (!existing) return 'closed';
-        if (existing.status !== 'queued' && existing.status !== 'broadcasting') return 'closed';
-        if (existing.commitLanded === true) return 'settled';
-        const revealTxid = typeof existing.revealTxid === 'string' && existing.revealTxid
-            ? existing.revealTxid
-            : null;
-        const expectedTxid = typeof reveal?.txid === 'string' && reveal.txid ? reveal.txid : null;
-        if (typeof existing.revealTxHex !== 'string' || !existing.revealTxHex) return 'closed';
-        if (expectedTxid && revealTxid && expectedTxid !== revealTxid) return 'closed';
-        try {
-            await vault.pendingTxs.put({
-                ...existing,
-                status: 'broadcasting',
-                txHex: existing.revealTxHex,
-                txid: expectedTxid ?? revealTxid ?? null,
-                commitLanded: true,
-                commitTxid: reveal?.commitTxid ?? existing.commitTxid ?? null,
-                error: null,
+            await vault?.pendingTxs?.update(pendingTxId, (existing) => {
+                if (!existing) return null;
+                if (existing.status !== 'queued' && existing.status !== 'broadcasting') return null;
+                verdict = 'settled';
+                // The network holds a landed commit's spend, so a refusal never
+                // retires its record as failed.
+                return patch?.status === 'failed' && existing.commitLanded === true
+                    ? {
+                        ...existing,
+                        ...patch,
+                        status: 'broadcast',
+                        broadcastAt: existing.broadcastAt ?? new Date().toISOString(),
+                        txid: existing.commitTxid ?? existing.txid ?? null,
+                    }
+                    : { ...existing, ...patch };
             });
         } catch (_e) {
             return 'unreachable';
         }
-        return 'settled';
+        return verdict;
+    }
+    /** Promote a two-phase record from its commit to the reveal already held in the vault. */
+    async function applyRevealPromotion(vault, pendingTxId, reveal) {
+        let verdict = 'closed';
+        try {
+            await vault?.pendingTxs?.update(pendingTxId, (existing) => {
+                if (!existing) return null;
+                if (existing.status !== 'queued' && existing.status !== 'broadcasting') return null;
+                if (existing.commitLanded === true) {
+                    verdict = 'settled';
+                    return null;
+                }
+                const revealTxid = typeof existing.revealTxid === 'string' && existing.revealTxid
+                    ? existing.revealTxid
+                    : null;
+                const expectedTxid = typeof reveal?.txid === 'string' && reveal.txid ? reveal.txid : null;
+                if (typeof existing.revealTxHex !== 'string' || !existing.revealTxHex) return null;
+                if (expectedTxid && revealTxid && expectedTxid !== revealTxid) return null;
+                verdict = 'settled';
+                return {
+                    ...existing,
+                    status: 'broadcasting',
+                    txHex: existing.revealTxHex,
+                    txid: expectedTxid ?? revealTxid ?? null,
+                    commitLanded: true,
+                    commitTxid: reveal?.commitTxid ?? existing.commitTxid ?? null,
+                    error: null,
+                };
+            });
+        } catch (_e) {
+            return 'unreachable';
+        }
+        return verdict;
     }
     return {
         ensureQueueLoaded,
         persistQueue,
+        persistQueueAndSettlements,
         persistOwedSettlements,
         recordOwedSettlement,
         flushOwedSettlements,
@@ -1144,6 +1272,7 @@ export function createBroadcastQueueEngine({ store: queueStore, importedAddressI
         getQueue,
         restoreQueueFromVault,
         reconcileRestoredEntries,
+        syncEntryToDurableRecord,
         enqueueOnBroadcastFailure,
         enqueueSignedBroadcast,
         isWalletRemoved,

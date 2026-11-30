@@ -92,14 +92,19 @@ describe('BetFeedsList wide split', () => {
     it('swaps the detail without opening a route and saves the shared width under bets', async () => {
         layoutWidth = 1686;
         const onOpenMarket = vi.fn();
-        mount(makeMessaging(), { onOpenMarket });
+        const onSelectMarket = vi.fn();
+        mount(makeMessaging(), { onOpenMarket, onSelectMarket });
         await screen.findByRole('region', { name: 'First market' });
+        await waitFor(() => expect(onSelectMarket).toHaveBeenCalledWith({ chainId: CHAIN, feedIndex: 7 }));
 
-        fireEvent.click(screen.getByRole('button', { name: 'Second market' }));
-        const detail = await screen.findByRole('region', { name: 'Second market' });
+        const second = screen.getByRole('button', { name: 'Second market' });
+        fireEvent.click(second);
+        await waitFor(() => expect(second).toHaveAttribute('aria-current', 'true'));
+        expect(onSelectMarket).toHaveBeenLastCalledWith({ chainId: CHAIN, feedIndex: 8 });
+
+        const detail = screen.getByRole('region', { name: 'Second market' });
         expect(within(detail).getByRole('heading', { name: 'Detail 8' })).toBeInTheDocument();
         expect(onOpenMarket).not.toHaveBeenCalled();
-        expect(screen.getByRole('button', { name: 'Second market' })).toHaveAttribute('aria-current', 'true');
 
         fireEvent.keyDown(screen.getByRole('separator', { name: 'Resize the prediction markets list' }), { key: 'ArrowLeft' });
         const prefs = JSON.parse(localStorage.getItem('xc:displayPrefs'));

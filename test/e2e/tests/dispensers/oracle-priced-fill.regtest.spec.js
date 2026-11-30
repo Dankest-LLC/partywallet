@@ -69,7 +69,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** Covers the coin protocol fee, the oracle usage fee, and network fees. */
-const FUNDING = 3;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 3;
 /** What the dispenser sells: XCHAIN, free-mintable on regtest. */
 const MINT = 1000;
 /**

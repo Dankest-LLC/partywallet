@@ -21,13 +21,12 @@
 // back/reject; the header back arrow rejects the request. Both exits stay
 // reachable however long the intent is (§5.2.7 - a safety property, not
 // cosmetic). Once a signature exists both exits lock until a terminal state.
-// Approve never looks disabled (G130): it goes busy synchronously in the
-// click handler's tick, before any await, and a tap that cannot go ahead yet
-// (no password, a failing check, a refusal) sends nothing and says why at the
-// top of the page (G129).
+// Approve goes busy synchronously in the click handler's tick, before any
+// await. A blocking pre-flight finding disables it; other incomplete steps
+// answer a tap with the reason at the top of the page (G129).
 
 import { useState, useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
-import { Notice, Screen, PageHeader, StatusMessage } from '@xchain-wallet/core/ui';
+import { Notice, NoticeList, Screen, PageHeader, StatusMessage } from '@xchain-wallet/core/ui';
 import { LearnNote } from './LearnNote.jsx';
 import { xchainProtocolFeeLine } from '../../flows/protocolFeeDisclosure.js';
 import { FEE_BEARING_ACTIONS, isFeeBearingAction } from '../../flows/feeBearingActions.js';
@@ -44,6 +43,7 @@ import {
     confirmHeadline,
     confirmStatus,
     confirmWarning,
+    composedRecipients,
     decodedFacts,
     feeFacts,
     recipientFacts,
@@ -56,7 +56,6 @@ import { OriginIdentity } from './OriginIdentity.jsx';
 import { useFocusTrap } from '../utils/focusTrap.js';
 import { approveSettle } from '../utils/approveSettle.js';
 import { useLongOperationStatus } from '../hooks/useLongOperationStatus.js';
-import { CONTRACT_CALL_WARNING } from '../utils/securityMomentCopy.js';
 import { MessagingContext } from '../MessagingContext.js';
 import { readActiveWallet } from '../utils/activeWalletMemory.js';
 import styles from './ConfirmActionModal.module.css';
@@ -171,11 +170,17 @@ export function reportWithoutUnverifiedNativeFeeWarning(report) {
         finding?.code !== 'NATIVE_FEE_FORFEIT'
     ));
     if (findings.length === report.findings.length) return report;
-    const hasVisibleConcern = findings.some((finding) => (
+    const hasFinding = findings.some((finding) => (
         finding?.severity === 'warning' || finding?.severity === 'error'
-    )) || report.restricted
+    ));
+    // A dry run that never answered (aborted, timed out or declined) leaves the
+    // report not checked whatever else missed beside it: the warn notice shows
+    // no unverified line, so holding warn would read as a reason the action
+    // fails. preflightCheckState keeps it notChecked, never a pass.
+    const unanswered = findings.some((finding) => finding?.code === 'DRYRUN_UNAVAILABLE');
+    const hasVisibleConcern = hasFinding || (!unanswered && (report.restricted
         // A check settlement decides is the blue note, never a concern that holds warn.
-        || (report.unverified || []).some((u) => !isSettleTimeUnverified(u));
+        || (report.unverified || []).some((u) => !isSettleTimeUnverified(u))));
     return {
         ...report,
         findings,
@@ -251,11 +256,10 @@ export function ActionWarningsCard({ ids }) {
     const title = actionWarningTitle(ids) || t('actionWarnings.title');
     return (
         <StatusMessage variant="warning" role={null} testId="confirm-action-warnings" title={title}>
-            <ul aria-label={title}>
-                {lines.map((item) => (
-                    <li key={item.key} data-testid="confirm-action-warning">{item.text}</li>
-                ))}
-            </ul>
+            <NoticeList
+                label={title}
+                items={lines.map((item) => ({ key: item.key, content: item.text, attrs: { 'data-testid': 'confirm-action-warning' } }))}
+            />
         </StatusMessage>
     );
 }
@@ -419,11 +423,25 @@ export function ConfirmActionModal({
     useFocusTrap(pageRef, { active: open, initialFocusRef: titleRef });
     const previewReady = phase === 'ready' && !reportLoading;
     const [settledRequest, setSettledRequest] = useState(null);
+    const [settleEpoch, setSettleEpoch] = useState(0);
+    useEffect(() => {
+        if (!open) return undefined;
+        const restartSettle = () => {
+            setSettledRequest(null);
+            setSettleEpoch((epoch) => epoch + 1);
+        };
+        window.addEventListener('resize', restartSettle);
+        window.addEventListener('xchain:native-fold', restartSettle);
+        return () => {
+            window.removeEventListener('resize', restartSettle);
+            window.removeEventListener('xchain:native-fold', restartSettle);
+        };
+    }, [open]);
     useEffect(() => {
         if (!previewReady || approveSettle.ms <= 0) return undefined;
         const timer = setTimeout(() => setSettledRequest(composed ?? true), approveSettle.ms);
         return () => clearTimeout(timer);
-    }, [previewReady, composed]);
+    }, [previewReady, composed, settleEpoch]);
     const approveSettled = previewReady && (approveSettle.ms <= 0 || settledRequest === (composed ?? true));
     const approveInFlight = approvalAttempt !== null && approvalAttempt.request === composed;
     const signingTime = useLongOperationStatus(signaturePhase);
@@ -639,7 +657,8 @@ export function ConfirmActionModal({
         });
         // The protocol fee as the screen knows it: the XCHAIN lane from the
         // pre-flight quote, the native lane from the composed output, else
-        // the form's own figure; a known-free action has no row.
+        // the form's own positive figure. Only the confirmation data can show
+        // an action is free, so a form's zero never hides the unknown row.
         const formProtocolFee = summary?.protocolFee?.amount ? summary.protocolFee : null;
         const protocolLabel = t('execute.protocolFee');
         if (protocolFee) {
@@ -653,7 +672,7 @@ export function ConfirmActionModal({
                 ? (typeof formatNativeFee === 'function' ? formatNativeFee(formProtocolFee.amount) : null)
                 : (typeof formatProtocolFee === 'function' ? formatProtocolFee(formProtocolFee.amount) : null);
             fees.push({ key: 'protocol', label: protocolLabel, amount: String(formProtocolFee.amount), ticker: tick, fiat });
-        } else if (protocolFeeUnavailable && !formProtocolFee) {
+        } else if (protocolFeeUnavailable) {
             fees.push({ key: 'protocol', label: protocolLabel, amount: null, ticker: 'XCHAIN' });
         }
         if (oracleFee) {
@@ -679,7 +698,11 @@ export function ConfirmActionModal({
     // --- the one facts card: the action's rows, who signs, the network and each fee ---
     // There is no Total block (G127 revised 2026-11-16): the sentence says
     // what the action moves and each fee is its own row with its fiat value.
-    const recipients = Array.isArray(form?.recipients) ? form.recipients.filter((row) => row && row.to) : [];
+    const formRecipients = Array.isArray(form?.recipients) ? form.recipients.filter((row) => row && row.to) : [];
+    // A multi-send's per-asset rows come from the legs the host decoded out of
+    // the composed bytes. The form's rows only stand in without a full decode.
+    const composedLegs = variant === 'action' && head.kind === 'multiSend' ? composedRecipients(decoded) : null;
+    const recipients = composedLegs || formRecipients;
     const feeLabels = new Set(fees.map((fee) => fee.label));
     // A caller's PSBT shows its decoded action in its own panel
     // (PsbtIntentPanel), so only the action variant draws the decode here.
@@ -725,14 +748,6 @@ export function ConfirmActionModal({
         ...sentFact,
         ...composedFacts,
         ...formFacts,
-        ...(variant === 'action' && String(summary?.notice || '').trim()
-            ? [{
-                key: 'notice',
-                label: t('confirmStandard.facts'),
-                value: String(summary.notice).trim(),
-                testId: 'confirm-summary-notice',
-            }]
-            : []),
         // #40: the page names the spender. When the one address line shows
         // something else (a send's recipient), the source is a From row, so
         // each address still shows once. A caller's PSBT lists its inputs,
@@ -774,19 +789,20 @@ export function ConfirmActionModal({
         actionWarningIds: cardIds,
         decodedWarnings: variant === 'action' && Array.isArray(formattedDecoded?.warnings) ? formattedDecoded.warnings : [],
         extraWarnings: [
-            ...(isContractCall ? [CONTRACT_CALL_WARNING] : []),
+            ...(isContractCall ? [t('common.contractCallWarning')] : []),
             ...(Array.isArray(extraWarnings) ? extraWarnings : []),
         ],
         testId: warningTestId,
     });
-    // Reject and Approve, docked. Approve is busy while a request is in
-    // flight and otherwise always live (G130).
+    // Reject and Approve, docked. Approve stays enabled (G130); handleApprove
+    // answers a blocked tap at the top of the page (G129).
     const footer = (
         <ConfirmDecisionFooter
             onReject={handleReject}
             onApprove={handleApprove}
             rejectDisabled={exitsLocked}
             approveLoading={approveInFlight || signaturePhase}
+            approveSettled={approveSettled}
         />
     );
 
@@ -810,7 +826,8 @@ export function ConfirmActionModal({
             {t('components.confirmActionModal.aHardwareDeviceVerifiesNative')}
         </p>
     ) : null;
-    const pageLabel = t('components.confirmActionModal.confirm', { value: (headline !== undefined ? headline : head.sentence) || 'action' });
+    const confirmName = (headline !== undefined ? headline : head.sentence) || '';
+    const pageLabel = t('components.confirmActionModal.confirm', { nameState: confirmName ? 'named' : 'unnamed', value: confirmName });
 
     // The confirm page always opens at its top; it must not inherit how far
     // the form behind it was scrolled.
@@ -847,6 +864,7 @@ export function ConfirmActionModal({
                 )}
                 facts={messageFacts || facts}
                 preserveFactOrder={variant === 'message'}
+                information={variant === 'action' ? summary?.notice : ''}
                 messageText={variant === 'message' ? messageText : undefined}
                 warning={warning}
             >

@@ -84,6 +84,7 @@ jobs:
       # outside the workspace, so the sibling cannot sit beside the repo the way
       # a developer checkout puts it.
       XCHAIN_DOCS_ROOT: ${{ github.workspace }}/.docs-sibling
+      XCHAIN_DOCS_BRANCH_ROOT: ${{ github.workspace }}/.docs-sibling/action-manifest-ref
       XCHAIN_ACTION_MANIFEST_ROOT: ${{ github.workspace }}/.docs-sibling/action-manifest-ref
     steps:
       - uses: actions/checkout@v4
@@ -557,8 +558,21 @@ jobs:
           gatePid=$!
           until grep -qx venue-lock-acquired "$gateState"; do
             if ! kill -0 "$gatePid" 2>/dev/null; then
-              echo "::error::The regtest venue lock was not acquired: $(cat "$gateState")"
-              exit 1
+              gateStatus=0
+              wait "$gatePid" || gateStatus=$?
+              # ssh itself exits 255 (unreachable host, refused key), which is a
+              # broken venue and fails the job. Any other exit is the venue gate
+              # giving up its two-hour lock wait while other runs held the venue:
+              # that is contention, not a defect in this commit, so it reports
+              # NOT RUN the way an unconfigured venue does.
+              if [ "$gateStatus" = 255 ]; then
+                echo "::error::The regtest venue could not be reached: $(cat "$gateState")"
+                exit 1
+              fi
+              echo "::warning::regtest e2e venue run NOT RUN: the venue lock stayed busy for the gate wait (exit $gateStatus)"
+              echo "### regtest e2e venue run NOT RUN" >> "$GITHUB_STEP_SUMMARY"
+              echo "Other runs held the shared regtest venue for the whole lock wait, so this rolling shard did not execute." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
             fi
             sleep 5
           done
@@ -661,8 +675,5 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        # `test`, `coverage` and `e2e` are aggregators over their shard jobs:
-        # they fail whenever a shard did, cancelled ones included, so counting
-        # them would turn a cancelled shard into a stated assertion. The shard
-        # jobs carry every finding by name.
-        run: node tools/release/run-verdict.mjs --run ${{ github.run_id }} --exclude verdict --exclude test --exclude coverage --exclude e2e
+        # Aggregate exclusions are defined by CI_AGGREGATE_JOBS in run-verdict.mjs.
+        run: node tools/release/run-verdict.mjs --run ${{ github.run_id }} --exclude verdict

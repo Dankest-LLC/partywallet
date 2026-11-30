@@ -54,6 +54,7 @@
 // signing, background broadcasts. Only the one round-trip to ask the
 // device for a signature crosses the boundary.
 
+import { isDeviceSignerKind } from '../schemas/constants.js';
 import { Signer, SignerStatusError, assertCannotSignEnvelopeReveal } from './Signer.js';
 import { SignatureMismatchError } from './verifyInputSignatures.js';
 
@@ -77,7 +78,7 @@ export class RemoteSigner extends Signer {
         super();
         if (!id) throw new Error('RemoteSigner: id is required');
         if (!displayName) throw new Error('RemoteSigner: displayName is required');
-        if (kind !== 'trezor' && kind !== 'ledger') {
+        if (!isDeviceSignerKind(kind)) {
             throw new Error(`RemoteSigner: kind must be 'trezor' or 'ledger' (got "${kind}")`);
         }
         if (typeof transport !== 'function') {
@@ -135,8 +136,8 @@ export class RemoteSigner extends Signer {
         // (flows/signerCapability.js) should keep hardware off this path entirely;
         // this is the backstop for when it does not. See
         // assertCannotSignEnvelopeReveal for why the guard covers envelopeReveal
-        // and not the P2SH/P2WSH `reveal` flag, whose lane the capability gate
-        // keeps off this transport.
+        // and not the P2SH/P2WSH `reveal` flag. submitWithSigner and
+        // publishMultipartFile gate both reveal lanes before funding.
         assertCannotSignEnvelopeReveal(this._id, params);
         const res = await this._callOrThrow('signPsbt', params);
         if (!res || typeof res.txHex !== 'string' || typeof res.txid !== 'string') {

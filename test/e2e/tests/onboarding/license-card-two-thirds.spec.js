@@ -7,9 +7,8 @@
 // thirds as wide as the content lane, centred on it, with the checkbox and
 // Accept and continue directly under the card, a short landscape phone
 // 844px wide included. Below 834px the terms still fill the full lane width.
-// Accept and continue stays a compact button sized to its one-line label at
-// every width; it never stretches across a phone lane (operator ruling
-// 2026-11-18: the full-width phone Accept was rejected).
+// Below 834px Accept and continue spans the terms lane and sits exactly 8px
+// below the acknowledgement row. From 834px U68 keeps both controls on one row.
 
 import { expect, test } from '../../fixtures/wallet.js';
 
@@ -32,6 +31,8 @@ const NARROW = [
 async function measure(page) {
     const form = page.getByRole('form', { name: 'License agreement' });
     await expect(form).toBeVisible();
+    await expect(page.getByRole('region', { name: 'App header' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'License Agreement' })).toHaveCount(1);
     await form.evaluate(() => document.fonts.ready);
     return form.evaluate((element) => {
         const terms = element.querySelector('[aria-label="License terms"]');
@@ -147,15 +148,21 @@ for (const viewport of WIDE) {
 }
 
 for (const viewport of NARROW) {
-    test(`license Accept stays compact on one line at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    // Below 834px Accept is the page's main action and spans the full lane
+    // (G50; operator 2026-11-21 on the installed extension popup).
+    test(`license Accept spans the lane on one line at ${viewport.width}x${viewport.height}`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await page.goto('/');
         const layout = await measure(page);
         const laneWidth = layout.laneRight - layout.laneLeft;
-        expect(layout.acceptWidth, 'Accept is sized to its label, not stretched across the lane')
-            .toBeLessThanOrEqual(laneWidth * 0.75);
+        expect(layout.acceptWidth, 'Accept spans the content lane')
+            .toBeGreaterThanOrEqual(laneWidth - 2);
         expect(layout.acceptLabelLines, 'Accept label sits on one line').toBe(1);
         expect(layout.acceptLeft, 'Accept starts inside the content lane').toBeGreaterThanOrEqual(layout.laneLeft - 1);
         expect(layout.acceptRight, 'Accept ends inside the content lane').toBeLessThanOrEqual(layout.laneRight + 1);
+        expect(Math.abs((layout.acknowledgementTop - layout.termsBottom) - 8), 'checkbox row is 8px below the terms')
+            .toBeLessThanOrEqual(1);
+        expect(Math.abs((layout.acceptTop - layout.acknowledgementBottom) - 8), 'Accept is 8px below the checkbox row')
+            .toBeLessThanOrEqual(1);
     });
 }

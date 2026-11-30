@@ -198,6 +198,7 @@ describe('list first-load states', () => {
 
         // My bets waits on the wallet's bets under the list's own loading line.
         expect(await screen.findByRole('status', { name: 'Loading prediction markets' })).toBeInTheDocument();
+        await waitFor(() => expect(bets).toHaveBeenCalledOnce());
         await act(async () => firstLoad.reject(new Error('private transport detail')));
         expect(await screen.findByText('Could not load positions for any of your addresses.')).toBeInTheDocument();
         expect(document.body).not.toHaveTextContent('private transport detail');
@@ -220,6 +221,7 @@ describe('list first-load states', () => {
         });
 
         expect(screen.getByRole('status', { name: 'Loading orders' })).toBeInTheDocument();
+        await waitFor(() => expect(getAddressesByChain).toHaveBeenCalledOnce());
         await act(async () => firstLoad.reject(new Error('private transport detail')));
         expect(await screen.findByText('No orders yet')).toBeInTheDocument();
         expect(document.body).not.toHaveTextContent('private transport detail');
@@ -238,6 +240,7 @@ describe('list first-load states', () => {
         });
 
         expect(screen.getByRole('status', { name: 'Loading swaps' })).toBeInTheDocument();
+        await waitFor(() => expect(getAddressesByChain).toHaveBeenCalledOnce());
         await act(async () => firstLoad.reject(new Error('private transport detail')));
         expect(await screen.findByText('No swaps yet')).toBeInTheDocument();
         expect(document.body).not.toHaveTextContent('private transport detail');

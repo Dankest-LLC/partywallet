@@ -19,14 +19,21 @@
 // receive address a second time.
 
 import { createAddress } from '../schemas/address.js';
-import { addressSourceForSignerKind } from '../schemas/constants.js';
+import {
+    addressSourceForSignerKind,
+    isDeviceAddressSource,
+    isDeviceSignerKind,
+} from '../schemas/constants.js';
 import { tickerForCoin } from '../registry/coinTicker.js';
 import { unlockWallet } from './unlockWallet.js';
 import { hardwareWalletRecord, refuseHardwareWallet } from './hardwareWallet.js';
 import { HardwareAddressMismatchError } from './verifyReceiveAddress.js';
-import { defaultAddressTypeForWallet } from './_defaultAddressType.js';
-import { indexSpaceSharedForAccount } from './_addressIndexSpace.js';
+import {
+    defaultAddressTypeForAccount,
+    indexSpaceSharedForAccount,
+} from './_addressIndexSpace.js';
 import { sdkSupportedAddressTypes } from './sdkAddressTypes.js';
+import { assertSignerOwnsAccount } from './addressCustody/accountCustody.js';
 
 export class NoMatchingAccountError extends Error {
     constructor(walletId, accountIndex) {
@@ -97,8 +104,8 @@ async function probeIndexFunding({
  * @property {string} chainId
  * @property {string} [accountId]               preferred: pick the Account by id
  * @property {number} [accountIndex]            fallback: pick by BIP44 index (default 0). Ignored when `accountId` is supplied.
- * @property {string} [addressType]             defaults by wallet format via
- *                                              defaultAddressTypeForWallet (p2pkh for counterwallet-legacy)
+ * @property {string} [addressType]             defaults by account derivation source
+ *                                              (p2pkh only for the legacy seed account)
  * @property {number} [derivationIndex]         advanced: derive this external index instead of the lowest unheld index
  * @property {string} [label]                   defaults to "<TICKER> Address #N+1" (e.g. "BTC Address #2")
  */
@@ -167,14 +174,6 @@ async function deriveReceiveAddress({
     if (!descriptor) {
         throw new Error(`receiveAddress: unknown chain "${chainId}"`);
     }
-    const type = addressType
-        ?? await defaultAddressTypeForWallet(vault, walletId, descriptor);
-    if (!descriptor.addressTypes.includes(type)) {
-        throw new Error(
-            `receiveAddress: addressType "${type}" not supported on ${chainId}`,
-        );
-    }
-
     let walletFormat;
     let walletOrigin;
     try {
@@ -216,6 +215,14 @@ async function deriveReceiveAddress({
     // below must not apply: partitioning by type there would re-issue the
     // key already held at that index under another encoding.
     const allAddresses = await vault.addresses.list();
+    const type = addressType ?? defaultAddressTypeForAccount(descriptor, walletFormat, {
+        account, addresses: allAddresses, signerKind: providedSigner?.kind,
+    });
+    if (!descriptor.addressTypes.includes(type)) {
+        throw new Error(
+            `receiveAddress: addressType "${type}" not supported on ${chainId}`,
+        );
+    }
     const sharedIndexSpace = await indexSpaceSharedForAccount(vault, walletId, {
         account, addresses: allAddresses, signerKind: providedSigner?.kind,
     });
@@ -231,7 +238,7 @@ async function deriveReceiveAddress({
         // external index space per account, so a Trezor account keeps
         // allocating index+1 instead of colliding at 0. imported-wif /
         // watch-only have a null derivationPath and drop out below.
-        if (a.source !== 'hd' && a.source !== 'trezor' && a.source !== 'ledger') continue;
+        if (a.source !== 'hd' && !isDeviceAddressSource(a.source)) continue;
         if (typeof a.derivationPath !== 'string') continue;
         const parts = a.derivationPath.split('/');
         // BIP44-style path: m / purpose' / coin' / account' / change / index
@@ -261,8 +268,10 @@ async function deriveReceiveAddress({
     const ownsSigner = !providedSigner;
     const signerKind = signer.kind;
 
-    const isHardware = signerKind === 'trezor' || signerKind === 'ledger';
+    const isHardware = isDeviceSignerKind(signerKind);
     try {
+        // Inside the try so an unlocked seed is locked again on refusal.
+        assertSignerOwnsAccount(signer, account.id, allAddresses, 'receiveAddress');
         const addressSource = addressSourceForSignerKind(signerKind);
         let targetIndex = derivationIndex;
         let derived;

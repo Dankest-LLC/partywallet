@@ -100,7 +100,10 @@ describe('sweepToken wire params', () => {
         const vault = makeVault();
         const prebuilt = { psbtHex: 'dead', encoding: 'op_return', actionString: 'SWEEP|0|x', version: 0 };
         const beforeBroadcast = vi.fn();
-        await sweepToken(sweepOpts(vault, { memo: 'bye', prebuiltPsbt: prebuilt, beforeBroadcast }));
+        const assertBroadcastAllowed = vi.fn();
+        await sweepToken(sweepOpts(vault, {
+            memo: 'bye', prebuiltPsbt: prebuilt, beforeBroadcast, assertBroadcastAllowed,
+        }));
         const call = vi.mocked(submitAction).mock.calls[0][0];
         expect(call.actionData.action).toBe('SWEEP');
         expect(call.actionData.params).toEqual({
@@ -114,6 +117,7 @@ describe('sweepToken wire params', () => {
         });
         expect(call.prebuiltPsbt).toBe(prebuilt);
         expect(call.beforeBroadcast).toBe(beforeBroadcast);
+        expect(call.assertBroadcastAllowed).toBe(assertBroadcastAllowed);
     });
 
     it('refuses an all-flags-off no-op sweep', async () => {

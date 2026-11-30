@@ -68,6 +68,7 @@ function makeHarness({ reveal = revealOf(), revealAction = ACTION } = {}) {
         wallet: { decomposePsbt: vi.fn((hex) => decomposed[hex]) },
         decoder: {
             decodeActionStringFromPsbt: vi.fn(() => ({ ok: false, reason: 'NO_ACTION' })),
+            rawDataMatches: vi.fn(() => true),
             decodeActionFromPsbt: vi.fn(() => ({ ok: true, actionString: revealAction })),
             assertEnvelopeCarrierBinding: vi.fn(),
             describe: vi.fn(() => ({ summary: 'described', details: [], warnings: [] })),
@@ -148,7 +149,9 @@ describe('composeActionForConfirm on the Taproot envelope lane', () => {
                 { address: SOURCE, scriptPubKeyHex: '0014', scriptType: 'p2wpkh', value: 900 },
             ],
         }));
-        h.sdk.decoder.decodeActionStringFromPsbt = vi.fn(() => ({ ok: true, actionString: ACTION }));
+        h.sdk.decoder.decodeActionStringFromPsbt = vi.fn(() => ({
+            ok: true, actionString: ACTION, pushes: ['action'],
+        }));
         const composed = await composeActionForConfirm(ARGS(h));
         expect(composed.envelopeFees).toBeNull();
         expect(composed.networkFeeSats).toBe(100);
@@ -164,6 +167,7 @@ describe('checkEnvelopeReveal', () => {
         ownAddresses: [SOURCE],
         actionString: ACTION,
         decodeRevealAction: () => ({ ok: true, actionString: ACTION }),
+        rawData: null,
         assertEnvelopeCarrierBinding: () => {},
     });
 

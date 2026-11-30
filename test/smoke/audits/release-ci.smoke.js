@@ -25,6 +25,7 @@ const read = (p) => readFileSync(join(root, p), 'utf8');
 const WORKFLOW = '.github/workflows/release.yml';
 assert.ok(existsSync(join(root, WORKFLOW)), `${WORKFLOW} exists`);
 const wf = read(WORKFLOW);
+const toolchain = JSON.parse(read('tools/release/toolchain.json'));
 
 // A boundary-aware "does the file reference this exact URL" check: a plain
 // substring search would also match the URL appearing as a piece of some
@@ -401,6 +402,18 @@ if (docsAvailable()) {
 assert.ok(jobs.has('mobile-ios'), 'workflow has an iOS lane');
 const ios = jobs.get('mobile-ios');
 
+assert.deepEqual(toolchain.xcode, {
+    version: '27.2',
+    build: '27B52',
+    developerDir: '/Applications/Xcode_27.2.app/Contents/Developer',
+    _versionNote: 'Exact version and build keep the macOS release toolchain reproducible.',
+}, 'the release toolchain pins the installed Xcode version, build and developer directory');
+assert.match(ios,
+    /xcode-select --switch \/Applications\/Xcode_27\.2\.app\/Contents\/Developer/,
+    'the iOS lane selects the Xcode installation pinned by toolchain.json');
+assert.ok(ios.includes("test \"$(xcodebuild -version)\" = $'Xcode 27.2\\nBuild version 27B52'"),
+    'the iOS lane refuses an Xcode installation whose version or build drifts');
+
 assert.ok(/XCHAIN_BUILD_PROFILE:\s*store/.test(ios),
     'the iOS lane must build the web shell at the `store` profile, or the ipa '
     + 'has the wrong CSP, sourcemap setting and profile stamp');
@@ -417,6 +430,24 @@ assert.ok(/ASC_KEY_ID:\s*\$\{\{\s*secrets\.APPLE_API_KEY_ID/.test(ios),
 // first and reported on the wrong one. Split into step blocks instead, and gate
 // on what the step actually asks for.
 const iosSteps = ios.split(/^ {6}- (?=name:|uses:|run:)/m);
+const watchBuild = iosSteps.find((step) => step.includes('name: Build WatchApp for the simulator'));
+assert.ok(watchBuild, 'the iOS lane builds WatchApp for the watchOS simulator');
+assert.match(watchBuild, /xcodebuild build\s+-scheme WatchApp/,
+    'the watch simulator build uses the WatchApp scheme');
+assert.match(watchBuild, /-destination 'generic\/platform=watchOS Simulator'/,
+    'the WatchApp build targets the generic watchOS simulator');
+
+const watchTest = iosSteps.find((step) => step.includes('name: Test WatchApp on both watch sizes'));
+assert.ok(watchTest, 'the iOS lane tests WatchApp on both watch sizes');
+assert.match(watchTest, /xcodebuild test -scheme WatchApp/,
+    'the watch test step runs the WatchApp scheme');
+for (const watchSpec of [
+    '41mm:Apple-Watch-Series-9-41mm',
+    '49mm:Apple-Watch-Ultra-4-49mm',
+]) {
+    assert.match(watchTest, new RegExp(`['"]${watchSpec}['"]`),
+        `the watch test step covers ${watchSpec}`);
+}
 for (const step of ['ios-archive.sh', 'ios-export.sh']) {
     const callers = iosSteps.filter((b) => new RegExp(`run: bash tools/release/${step}`).test(b));
     assert.ok(callers.length > 0, `the iOS lane runs ${step}`);
@@ -440,6 +471,23 @@ for (const step of ['ios-archive.sh', 'ios-export.sh']) {
 // landing this lane early bought nothing.
 const simBuild = /-destination 'generic\/platform=iOS Simulator'/.test(ios);
 assert.ok(simBuild, 'the iOS lane builds for the simulator with no signing identity');
+
+// --- 8c. The Android lane builds and tests both form factors -----------
+
+const mobileWorkflow = read('.github/workflows/mobile.yml');
+const mobileAndroid = jobBlocks(mobileWorkflow).get('android');
+assert.ok(mobileAndroid, 'mobile.yml must keep an Android job');
+const androidSteps = stepBlocks(mobileAndroid);
+
+const androidBundles = androidSteps.find((step) => step.includes(':app:bundleRelease'));
+assert.ok(androidBundles, 'the Android lane builds the phone release bundle explicitly');
+assert.match(androidBundles, /:app:bundleRelease\s+:wear:bundleRelease/,
+    'the Android lane builds the Wear release bundle beside the phone bundle');
+
+const androidUnitTests = androidSteps.find((step) => step.includes(':app:testDebugUnitTest'));
+assert.ok(androidUnitTests, 'the Android lane runs the phone native unit tests');
+assert.match(androidUnitTests, /:app:testDebugUnitTest\s+:wear:testDebugUnitTest/,
+    'the Android lane runs the Wear native unit tests beside the phone tests');
 
 // --- 9. The PR-triggered workflow holds no signing secrets -------------
 
@@ -496,6 +544,8 @@ assert.match(manifestCheckout,
     'the canonical action manifest checkout must use the PR base, master on master, and develop otherwise');
 assert.match(manifestCheckout, /^\s{10}path:\s*\.docs-sibling\/action-manifest-ref\s*$/m,
     'the canonical action manifest checkout must stay under the ignored docs sibling');
+assert.ok(/^\s{6}XCHAIN_DOCS_BRANCH_ROOT:\s*\$\{\{\s*github\.workspace\s*\}\}\/\.docs-sibling\/action-manifest-ref/m.test(testJob),
+    'XCHAIN_DOCS_BRANCH_ROOT must point at the branch-matched documentation checkout');
 assert.ok(/^\s{6}XCHAIN_ACTION_MANIFEST_ROOT:\s*\$\{\{\s*github\.workspace\s*\}\}\/\.docs-sibling\/action-manifest-ref/m.test(testJob),
     'XCHAIN_ACTION_MANIFEST_ROOT must point at the branch-matched documentation checkout');
 assert.ok(!/^xchain-documentation=/m.test(read('.ci-siblings-pins')),

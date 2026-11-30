@@ -30,6 +30,7 @@ const componentSizes = {
     Notice: FIXED_SIZE,
     StatusMessage: FIXED_SIZE,
     StatusMessageGroup: FIXED_SIZE,
+    NoticeList: FIXED_SIZE,
     Button: ALL_SIZES,
     Spinner: ALL_SIZES,
     Checkbox: FIXED_SIZE,
@@ -41,7 +42,7 @@ const componentSizes = {
     Select: FIELD_SIZES,
     Textarea: FIELD_SIZES,
     RadioGroup: FIXED_SIZE,
-    IconSelect: FIXED_SIZE,
+    IconSelect: ALL_SIZES,
     AddressCombobox: FIELD_SIZES,
     AddressField: FIELD_SIZES,
     ChainBadge: BADGE_SIZES,
@@ -141,6 +142,12 @@ function ComponentPreview({ name, size, state }) {
         );
     case 'StatusMessage':
         return <UI.StatusMessage variant={statusVariant}>{state === 'error' ? error : 'Wallet is ready'}</UI.StatusMessage>;
+    case 'NoticeList':
+        return (
+            <UI.Notice tone="danger" title="Fix 2 things to continue">
+                <UI.NoticeList items={[{ key: 'to', content: 'Enter a recipient address.' }, { key: 'amount', content: 'Amount must be a positive number.' }]} />
+            </UI.Notice>
+        );
     case 'StatusMessageGroup':
         return <UI.StatusMessageGroup entries={[{ key: 'preview', variant: statusVariant, children: state === 'error' ? error : 'Wallet is ready' }]} />;
     case 'Button':
@@ -179,7 +186,7 @@ function ComponentPreview({ name, size, state }) {
             />
         );
     case 'IconSelect':
-        return <UI.IconSelect label="Action" value="send" onChange={noop} options={sampleOptions} disabled={disabled} />;
+        return <UI.IconSelect label="Action" value="send" onChange={noop} options={sampleOptions} size={nativeSize} disabled={disabled} />;
     case 'AddressCombobox':
         return <UI.AddressCombobox label="To" value="" onChange={noop} suggestions={sampleSuggestions} size={nativeSize} disabled={disabled} error={error} />;
     case 'AddressField':

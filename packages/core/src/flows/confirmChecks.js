@@ -23,14 +23,14 @@
 //      addresses. Any other output is a blocking tamper error.
 //
 //   2. Action-byte cross-check (inline OP_RETURN only): the decoded
-//      action string in the PSBT must equal the intended action string.
+//      action string and binary payload must equal the intended bytes.
 //
 //   3. Carrier-script check (P2SH/P2WSH chunk lanes): the redeem scripts
 //      the encoder committed to must hash to outputs actually present in
 //      this PSBT, AND their data pushes must concatenate to the intended
-//      action. This used to be residual encoder trust, because check 2
-//      skips these encodings and the commit output is only a hash - so
-//      the lane carrying the LARGEST payloads was the least verified.
+//      action. Check 2 skips these encodings and the commit output is
+//      only a hash, so without this check the lane carrying the LARGEST
+//      payloads would be the least verified.
 //      Closed by having the encoder RETURN the scripts (spec §5.3.2)
 //      rather than re-deriving them here, which would need a byte-parity
 //      gate against the encoder forever.
@@ -113,7 +113,7 @@ export function sameSats(a, b) {
  * @param {string} args.encoding   'OP_RETURN' | 'P2SH' | 'P2WSH' | 'MULTISIGN'
  * @param {{ address: string|null, value: number|string }|null} [args.adsOutput]   the automatic donation the build kept, when present (named on its own confirm line)
  * @param {number} [args.payloadByteLen]   byte length of the compiled action+rawData push, which decides the carrier allowance
- * @returns {{ addressed: Array<{ address: string, value: number|string, isAds: boolean }>, encoding: string, carrierAllowance: number, carrierExactCount: number|null }}
+ * @returns {{ addressed: Array<{ address: string, value: number|string, isAds: boolean }>, encoding: string, reportedEncoding: unknown, carrierAllowance: number, carrierExactCount: number|null }}
  */
 export function buildExpectedOutputs({ customOutputs = [], encoding, adsOutput = null, payloadByteLen }) {
     // Values are carried through UNCOERCED: pre-rounding the expected side with Number()
@@ -129,6 +129,8 @@ export function buildExpectedOutputs({ customOutputs = [], encoding, adsOutput =
     return {
         addressed,
         encoding: enc,
+        // Unnormalised, for the known-lane check in assertNoTamper.
+        reportedEncoding: encoding ?? null,
         carrierAllowance: expectedCarrierAllowance(enc, payloadByteLen),
         carrierExactCount: exactChunkCarrierCount(enc, payloadByteLen),
     };
@@ -329,7 +331,7 @@ function isCarrier(out, encoding) {
 }
 
 /**
- * Cross-check the decoded action bytes against the intended action string.
+ * Cross-check the decoded action bytes and inline payload against the intent.
  * Only meaningful for inline OP_RETURN encodings; for P2SH/P2WSH the params
  * are not in this PSBT (two-phase), so this returns { ok: true, skipped: true }.
  *
@@ -338,9 +340,13 @@ function isCarrier(out, encoding) {
  * @param {string} args.actionString              the intended (composed) action string
  * @param {string} args.encoding
  * @param {(psbtOrHex: string, opts?: object) => { ok: boolean, actionString?: string, reason?: string }} args.decodeActionFromPsbt
+ * @param {string|Uint8Array|null} [args.rawData]
+ * @param {boolean} [args.rawDataCompressed]
+ * @param {(pushes: unknown[], rawData: unknown, compressed: boolean) => boolean} [args.rawDataMatches]
  * @returns {{ ok: boolean, skipped?: boolean, decoded?: object, reason?: string }}
  */
-export function checkActionByteMatch({ psbtHex, actionString, encoding, decodeActionFromPsbt }) {
+export function checkActionByteMatch({ psbtHex, actionString, encoding, decodeActionFromPsbt,
+                                       rawData, rawDataCompressed, rawDataMatches }) {
     if (String(encoding || '').toUpperCase() !== 'OP_RETURN') {
         return { ok: true, skipped: true };
     }
@@ -350,6 +356,23 @@ export function checkActionByteMatch({ psbtHex, actionString, encoding, decodeAc
     }
     if (decoded.actionString !== actionString) {
         return { ok: false, reason: 'action-string-mismatch', decoded };
+    }
+    if (rawData !== undefined) {
+        if (typeof rawDataMatches !== 'function') {
+            return { ok: false, reason: 'no-raw-data-verifier', decoded };
+        }
+        if (!Array.isArray(decoded.pushes)) {
+            return { ok: false, reason: 'raw-data-pushes-missing', decoded };
+        }
+        let matches = false;
+        try {
+            matches = rawDataMatches(decoded.pushes, rawData, rawDataCompressed === true);
+        } catch {
+            matches = false;
+        }
+        if (!matches) {
+            return { ok: false, reason: 'raw-data-mismatch', decoded };
+        }
     }
     return { ok: true, decoded };
 }
@@ -394,6 +417,27 @@ export function checkCarrierScripts({ psbt, carrierScripts, encoding, actionStri
     });
 }
 
+/** The carrier lanes the encoder can answer with, in the exact case it writes them. */
+export const ACTION_ENCODINGS = Object.freeze(['OP_RETURN', 'P2SH', 'P2WSH', 'MULTISIGN', 'TAPROOT']);
+
+// Each content check skips the lanes it does not own, so an action whose lane
+// is none of them would clear every check while carrying nothing. The raw
+// value is matched by exact case because the submit path routes on exact
+// equality (the envelope pair, the phase-2 reveal). TAPROOT is safe to admit
+// only because both callers refuse an incomplete envelope before this runs,
+// and its carrier is checked as an addressed slot and by the reveal check.
+// OP_RETURN and the chunk lanes read their carrier out of the PSBT in their
+// own checks; MULTISIGN has none, so its carrier must at least be present.
+function assertKnownActionLane(expected, actionString, carrierCount) {
+    if (typeof actionString !== 'string' || actionString.length === 0) return;
+    const reported = expected.reportedEncoding !== undefined ? expected.reportedEncoding : expected.encoding;
+    const mismatch = (reason) => new TamperDetectedError(
+        'The action encoded in the transaction does not match what you approved.',
+        { reason, encoding: reported });
+    if (!ACTION_ENCODINGS.includes(reported)) throw mismatch('unknown-encoding');
+    if (reported === 'MULTISIGN' && carrierCount < 1) throw mismatch('carrier-missing');
+}
+
 /**
  * Run ALL THREE checks and THROW a TamperDetectedError on any failure. This
  * is the action-variant hook's blocking path; the PSBT variant calls the
@@ -404,7 +448,8 @@ export function checkCarrierScripts({ psbt, carrierScripts, encoding, actionStri
  * @returns {{ outputSet: object, actionBytes: object, carrier: object }}
  */
 export function assertNoTamper({ psbtHex, expected, ownAddresses, decomposePsbt, actionString, decodeActionFromPsbt,
-                                 psbt, carrierScripts, rawData, rawDataCompressed, network, verifyCarrierScripts }) {
+                                 psbt, carrierScripts, rawData, rawDataCompressed, network, verifyCarrierScripts,
+                                 rawDataMatches }) {
     const outputSet = checkOutputSet({ psbtHex, expected, ownAddresses, decomposePsbt });
     // Injected outputs first: when a response both adds and drops one, the
     // added output is the thing the user is being asked to pay, so it is the
@@ -425,7 +470,11 @@ export function assertNoTamper({ psbtHex, expected, ownAddresses, decomposePsbt,
             `The transaction spends ${inputs.foreign.length} coin(s) this wallet does not hold.`,
             { inputs: inputs.foreign, reason: 'foreign-input' });
     }
-    const actionBytes = checkActionByteMatch({ psbtHex, actionString, encoding: expected.encoding, decodeActionFromPsbt });
+    assertKnownActionLane(expected, actionString, outputSet.carrierCount);
+    const actionBytes = checkActionByteMatch({
+        psbtHex, actionString, encoding: expected.encoding, decodeActionFromPsbt,
+        rawData, rawDataCompressed, rawDataMatches,
+    });
     if (!actionBytes.ok) {
         throw new TamperDetectedError(
             'The action encoded in the transaction does not match what you approved.',

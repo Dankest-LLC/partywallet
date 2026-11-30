@@ -10,7 +10,7 @@
 
 // Regression: bridge.signAction consumes the shape bridge-spec PUBLISHES.
 //
-//`SendActionParams` (packages/bridge-spec/src/index.ts:219-225)
+//`SendActionParams` (packages/connect/src/index.ts:219-225)
 // declares fromAddress / toAddress / asset / amountRaw; the handler authorized
 // `params.from` and spread the request straight into sendToken, whose contract
 // is from / to / tick / amount with `from` a resolved address record. A
@@ -57,6 +57,7 @@ function fakeVault() {
         connectedSites: {
             findBy: async (field, value) => [site].filter((s) => s[field] === value),
             put: async () => site,
+            update: async (id, decide) => decide(site.id === id ? site : null) != null,
         },
         wallets: { list: async () => [{ id: 'wallet-1' }] },
         accounts: { list: async () => [], get: async () => ({ walletId: 'wallet-1' }) },

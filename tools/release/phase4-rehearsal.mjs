@@ -63,6 +63,8 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { mirrorInput } from './probe-mirror.mjs';
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WALLET_ROOT = resolve(HERE, '..', '..');
 export const PIN_PATH = join(WALLET_ROOT, 'tools', 'release', 'pins', 'phase4-rehearsal-pin.json');
@@ -88,6 +90,12 @@ export const EXECUTABLE_GATES = [
     'tools/release/launch-probe.mjs',
 ];
 
+// Files imported from beside each gate follow the same tag or fallback tree as that gate.
+export const GATE_LOCAL_IMPORTS = {
+    'tools/release/verify-signatures.mjs': ['tools/release/is-invoked-directly.mjs'],
+    'tools/release/launch-probe.mjs': ['tools/release/is-invoked-directly.mjs'],
+};
+
 // List the files lib.sh loads from its own directory (`$here/...`), always the invoking checkout's copy.
 export const LIB_SH_DEPENDENCIES = [
     'tools/release/update-info.mjs',
@@ -95,9 +103,11 @@ export const LIB_SH_DEPENDENCIES = [
 ];
 
 // Read a pin with no pinFormat with the fixed legacy split, which is what recorded it.
-// Format 3 adds the executable gates and format 4 lib.sh's own-directory files;
-// older formats keep the lists they were recorded with.
-export const PIN_FORMAT = 4;
+// Format 3 adds the executable gates, format 4 lib.sh's own-directory files,
+// format 5 the gates' own-directory imports, and format 6 the launch outcome.
+// Format 6 keeps format 5's file lists. Older formats keep the lists they were
+// recorded with.
+export const PIN_FORMAT = 6;
 
 /**
  * The script-side and repo-side files for a release set, mirroring lib.sh's
@@ -110,6 +120,7 @@ export const PIN_FORMAT = 4;
  *
  * From format 4 the files lib.sh loads from its own directory join the script
  * side for both release sets, since lib.sh is always the invoking checkout's.
+ * From format 5 each executable gate's local imports join the gate's side.
  *
  * @param {string} releaseSet  'release' or 'staging'
  * @param {number} [pinFormat] the pin format to read; below 2 is the fixed legacy split
@@ -129,9 +140,13 @@ export function signingPathFiles(releaseSet, pinFormat = PIN_FORMAT, { gateFallb
         : { script: SIGNING_SCRIPTS, repo: [LANE_ROSTER, ...SIGNING_CONTROLS] };
     if (pinFormat < 3) return split;
     const ownDir = pinFormat < 4 ? [] : LIB_SH_DEPENDENCIES;
+    const fallbackGates = EXECUTABLE_GATES.filter((p) => gateFallback.includes(p));
+    const tagGates = EXECUTABLE_GATES.filter((p) => !gateFallback.includes(p));
+    const localImports = (gates) => [...new Set(gates.flatMap((p) => GATE_LOCAL_IMPORTS[p] ?? []))];
     return {
-        script: [...split.script, ...ownDir, ...EXECUTABLE_GATES.filter((p) => gateFallback.includes(p))],
-        repo: [...split.repo, ...EXECUTABLE_GATES.filter((p) => !gateFallback.includes(p))],
+        script: [...split.script, ...ownDir, ...fallbackGates,
+            ...(pinFormat < 5 ? [] : localImports(fallbackGates))],
+        repo: [...split.repo, ...tagGates, ...(pinFormat < 5 ? [] : localImports(tagGates))],
     };
 }
 
@@ -177,7 +192,9 @@ export function gateFallbackMismatch({ computed, output, reached }) {
 
 // The steps a signing run passes through, deepest last. `reached` is the last
 // one that succeeded, so it orders and a check can ask "did it get at least
-// this far" rather than string-matching a message.
+// this far" rather than string-matching a message. Reaching launch-probe or a
+// later step means the gate exited 0, not that it launched an app; pins record
+// that separately in `launch`.
 export const STEPS = [
     'invoked',
     'gpg-key-named',
@@ -239,12 +256,22 @@ export function dirtySigningPath(root = WALLET_ROOT, files = SIGNING_SCRIPTS) {
     return dirty;
 }
 
+// Whether xr_lane_scope itself refused: a --lane run that never printed the PARTIAL line and whose
+// output carries one of that function's own lines. xr_check_shipped_lanes repeats the status, feed
+// and no-glob wording after lane scope has passed, and a full release never calls xr_lane_scope,
+// so the words alone prove nothing about the step.
+function laneScopeRefused(output, lane) {
+    if (!lane || /PARTIAL release - gating against lane\(s\): /.test(output)) return false;
+    return /^release\/lib\.sh: .*: lane '[^']*' declares (status|feed|no artifact glob)/m.test(output)
+        || /^release\/lib\.sh: the requested lane\(s\) claim no artifact globs/m.test(output);
+}
+
 // Classify sign.sh's own refusal into the step it died at. The strings are
 // matched against the script's OWN messages, so a reworded refusal falls
 // through to the conservative answer rather than silently claiming depth: an
 // unrecognised failure reports the step BEFORE the shallowest thing it could
 // be, never a deeper one.
-export function classify(output) {
+export function classify(output, { lane = null } = {}) {
     // Match the pristine-clone and ceremony-record refusals first: they run after the GPG key is named and
     // before the dev-mock gate, sign.sh exits right after each, and the free text they echo (absent-field
     // 'missing', marker bodies, porcelain paths) is indented, so only sign.sh itself can start these lines.
@@ -253,12 +280,19 @@ export function classify(output) {
     if (/^sign\.sh: .* is not checked out at /m.test(output)) return 'gpg-key-named';
     if (/^sign\.sh: tag '[^']*' does not exist in /m.test(output)) return 'gpg-key-named';
     if (/is not a lane declared in/.test(output)) return 'dev-mock-gate';
+    if (laneScopeRefused(output, lane)) return 'dev-mock-gate';
+    // The manifest and signature refusals sit after the dev-mock gate and before lane scope.
+    if (/^sign\.sh: .* already exists\. Pass --force to overwrite\.$/m.test(output)) return 'dev-mock-gate';
     if (/dev-mock gate exited 0 without saying it read anything/.test(output)) return 'gpg-key-named';
     // Match sign.sh's own dev-mock refusal before any vocabulary test: sign.sh exits right after it,
     // and the gate output it echoes says "missing", which the generic match below reads as lane scope.
     if (/pre-sign dev-mock gate FAILED/.test(output)) return 'gpg-key-named';
     if (/XCHAIN_RELEASE_GPG_KEY is not set/.test(output)) return 'invoked';
     if (/unknown argument/.test(output)) return 'invoked';
+    // sign.sh exits right after refusing a signature gate that printed no strict receipt, so nothing
+    // deeper ran. The gate output echoed before it comes from the tag tree and may hold an ok line in
+    // another form or words the matchers below read as depth, so this sits above all of them.
+    if (/^sign\.sh: signature gate exited 0 without its completion receipt\.$/m.test(output)) return 'artifact-set';
     // The gpg markers are tested FIRST, because reaching them means every
     // earlier step passed. They used to sit below the generic word match, and a
     // run that wrote a manifest and then failed at the signature was filed as
@@ -271,13 +305,26 @@ export function classify(output) {
     // Match the signature gate and launch probe on their own line-anchored words, deepest first,
     // above the generic match whose vocabulary (UNSIGNED, missing) both gates' refusals carry.
     // The spaced `launch probe:` progress line and the `predates` notice prove nothing, so neither matches.
-    // Only the ok line proves a launch; a run that launched nothing stays at the signature gate.
+    // With no later evidence, only the ok line reaches the launch-probe step.
+    // A ran-nothing probe can continue to the manifest; launchOutcome records
+    // whether anything actually launched independently of this depth.
     if (/^launch probe ok \(/m.test(output)) return 'launch-probe';
     if (/^launch-probe: |launch-probe\.mjs is in neither tree/m.test(output)) return 'signature-gate';
     if (/^signature gate ok \(/m.test(output)) return 'signature-gate';
     if (/^verify-signatures: |verify-signatures\.mjs is in neither tree/m.test(output)) return 'artifact-set';
     if (/UNSIGNED|UNDECLARED|missing/i.test(output)) return 'lane-scope';
     return 'invoked';
+}
+
+/** The launch probe's own verdict, independent of how far sign.sh continued. */
+export function launchOutcome(output) {
+    const launched = /^launch probe ok \((\d+) launched/m.exec(String(output));
+    if (launched) return { outcome: 'launched', launched: Number(launched[1]) };
+    if (/LAUNCH PROBE RAN NOTHING/.test(String(output))) {
+        return { outcome: 'ran-nothing', launched: 0 };
+    }
+    if (/^launch-probe: /m.test(String(output))) return { outcome: 'refused', launched: null };
+    return { outcome: 'not-seen', launched: null };
 }
 
 // The variables sign.sh reads in place of an absent flag. A rehearsal's scope
@@ -343,10 +390,29 @@ function refuseConflicts(args) {
 
 /**
  * Drive sign.sh's preconditions and report how deep they got.
- * Never writes anything; `pin` is what records an observation.
+ * Never writes into `input`: sign.sh runs against a throwaway copy of it that is removed
+ * afterwards, with the copy's path mapped back to `input` in everything returned.
+ * `pin` is what records an observation.
  */
-export function probe({ repo, tag, input, lane, staging = false, env = {}, timeoutMs = 120000 }) {
-    const signSh = join(WALLET_ROOT, 'tools', 'release', 'sign.sh');
+export function probe(opts) {
+    const mirror = mirrorInput(opts.input, opts.repo);
+    try {
+        const result = driveSign({ ...opts, input: mirror ? mirror.dir : opts.input });
+        if (!mirror) return result;
+        return {
+            ...result,
+            blocker: result.blocker === null ? null : mirror.restore(result.blocker),
+            output: mirror.restore(result.output),
+        };
+    } finally {
+        mirror?.cleanup();
+    }
+}
+
+function driveSign({
+    repo, tag, input, lane, staging = false, env = {}, timeoutMs = 120000,
+    signSh = join(WALLET_ROOT, 'tools', 'release', 'sign.sh'),
+}) {
     const args = ['--tag', tag, '--input', input, '--repo', repo];
     if (lane) args.unshift('--lane', lane);
     // WITHOUT THIS A REHEARSAL CANNOT REACH THE MANIFEST AT ALL, and that is
@@ -383,15 +449,17 @@ export function probe({ repo, tag, input, lane, staging = false, env = {}, timeo
     if (timedOut || r.signal) {
         return {
             reached: null,
+            launch: null,
             exitCode: r.status,
             killed: timedOut ? `timed out after ${timeoutMs / 1000}s` : `killed by ${r.signal}`,
             blocker: null,
             output,
         };
     }
-    const reached = r.status === 0 ? 'signature' : classify(output);
+    const reached = r.status === 0 ? 'signature' : classify(output, { lane });
     return {
         reached,
+        launch: launchOutcome(output),
         exitCode: r.status,
         killed: null,
         blocker: r.status === 0 ? null : firstRefusal(output),
@@ -442,10 +510,11 @@ function usage() {
       tools/release/pins/phase4-rehearsal-pin.json. Refuses to write a pin for a run
       it did not just watch, or for one the timeout killed.
 
-  check [--against <ref>] [--pin <file>]
+  check [--pin <file>]
       Has the script side of the signing path moved since the pinned
-      observation? Exits 1 naming every file that changed, 3 if there is
-      no pin at all. Repo-side (tag tree) divergence is reported, not
+      observation? Hashes this checkout's files on disk and tests ancestry
+      against HEAD; to check another ref, check it out and run it there.
+      Exits 1 naming every file that changed, 3 if there is no pin at all. Repo-side (tag tree) divergence is reported, not
       gated: only a rehearsal at a newer tag can re-pin it.
 
 Exit codes: 0 clean, 1 drift or a failed probe, 2 usage, 3 no pin.`);
@@ -548,6 +617,7 @@ function cmdPin(argv) {
         // Gates the tag predated, which sign.sh ran from this checkout and this pin hashes on the script side.
         gateFallback,
         reached: result.reached,
+        launch: result.launch,
         reachedSignature: result.reached === 'signature',
         blocker: portable(result.blocker),
         scriptRef,
@@ -557,7 +627,7 @@ function cmdPin(argv) {
         observedAt: new Date().toISOString(),
     };
     writeFileSync(PIN_PATH, `${JSON.stringify(pin, null, 4)}\n`);
-    console.log(`[phase4-rehearsal] pinned: reached '${result.reached}' at script ${String(scriptRef).slice(0, 8)} / repo ${String(repoRef).slice(0, 8)}`);
+    console.log(`[phase4-rehearsal] pinned: reached '${result.reached}', launch '${result.launch.outcome}' at script ${String(scriptRef).slice(0, 8)} / repo ${String(repoRef).slice(0, 8)}`);
     if (result.blocker) console.log(`[phase4-rehearsal] blocker: ${result.blocker}`);
     return 0;
 }
@@ -580,45 +650,56 @@ function cmdPin(argv) {
 // The CI venue always tests the pushed commit, where the distinction cannot
 // arise, so a behind-tree report would have been noise on every stale
 // checkout and signal on none.
-function isAncestor(root, a, b) {
+//
+// The bytes hashed are the files on disk, and the commit those bytes belong to
+// is HEAD, so ancestry is always tested against HEAD. A git failure (an
+// unresolvable ref, an unborn HEAD) is neither answer: it is `unknown`, and an
+// unknown direction is drift, never behind.
+export function ancestry(root, a, b) {
     const r = spawnSync('git', ['-C', root, 'merge-base', '--is-ancestor', a, b], { stdio: 'ignore' });
-    return r.status === 0;
+    if (r.status === 0) return 'ancestor';
+    return r.status === 1 ? 'not-ancestor' : 'unknown';
 }
 
-export function drift({ pinFile = PIN_PATH, against = 'HEAD' } = {}) {
+export function classifyHistory(movedCount, pinInHead, headInPin) {
+    return {
+        behind: movedCount > 0 && pinInHead === 'not-ancestor' && headInPin === 'ancestor',
+        diverged: movedCount > 0 && pinInHead === 'not-ancestor' && headInPin === 'not-ancestor',
+    };
+}
+
+export function drift({ pinFile = PIN_PATH, root = WALLET_ROOT } = {}) {
     if (!existsSync(pinFile)) return { ok: false, missing: true, moved: [] };
     const pin = JSON.parse(readFileSync(pinFile, 'utf8'));
     const files = pinPathFiles(pin);
-    const now = contentHashes(WALLET_ROOT, files.script);
+    const now = contentHashes(root, files.script);
     const moved = [];
     for (const p of files.script) {
         const then = pin.scriptPath?.[p] ?? null;
         if (then !== now[p]) moved.push({ path: p, pinned: then, now: now[p] });
     }
 
-    // A tree that does not CONTAIN the pinned commit is behind it (or on an
-    // unrelated branch), so its differing bytes are the old ones rather than
-    // new ones. Reported as `behind` and not as drift. When the pinned ref
-    // cannot be resolved at all - a shallow clone, or a pin from a commit that
-    // never landed - we cannot tell the directions apart, and the honest
-    // answer is the conservative one: report drift rather than assume behind,
-    // because assuming behind is the reading that hides a real staleness.
+    // Only a HEAD that is an ancestor of the pin is strictly behind. Split
+    // histories are drift because either branch can carry signing changes the
+    // rehearsal never saw. An unresolvable ref is drift for the same reason:
+    // its direction cannot be established safely.
     const resolvable = pin.scriptRef
-        && spawnSync('git', ['-C', WALLET_ROOT, 'cat-file', '-e', `${pin.scriptRef}^{commit}`],
+        && spawnSync('git', ['-C', root, 'cat-file', '-e', `${pin.scriptRef}^{commit}`],
             { stdio: 'ignore' }).status === 0;
-    const behind = moved.length > 0 && resolvable
-        && !isAncestor(WALLET_ROOT, pin.scriptRef, against);
+    const pinInHead = resolvable ? ancestry(root, pin.scriptRef, 'HEAD') : 'unknown';
+    const headInPin = resolvable ? ancestry(root, 'HEAD', pin.scriptRef) : 'unknown';
+    const { behind, diverged } = classifyHistory(moved.length, pinInHead, headInPin);
 
     return {
-        ok: moved.length === 0 || behind, missing: false, moved, behind,
-        repoDiverged: repoDivergence(pin), pin, files,
+        ok: moved.length === 0 || behind, missing: false, moved, behind, diverged,
+        repoDiverged: repoDivergence(pin, root), pin, files,
     };
 }
 
 /** Repo-side files whose copy in this checkout differs from the tag tree the rehearsal read. */
-export function repoDivergence(pin) {
+export function repoDivergence(pin, root = WALLET_ROOT) {
     const { repo } = pinPathFiles(pin);
-    const now = contentHashes(WALLET_ROOT, repo);
+    const now = contentHashes(root, repo);
     return repo
         .map((p) => ({ path: p, pinned: pin.repoPath?.[p] ?? null, now: now[p] }))
         .filter((m) => m.pinned !== m.now);
@@ -630,7 +711,7 @@ export function uncoveredByPin(pin) {
     const current = signingPathFiles(pin.releaseSet ?? 'release', PIN_FORMAT,
         { gateFallback: pin.gateFallback ?? [] });
     const had = new Set([...pinned.script, ...pinned.repo]);
-    return [...current.script, ...current.repo].filter((p) => !had.has(p));
+    return [...new Set([...current.script, ...current.repo])].filter((p) => !had.has(p));
 }
 
 // Say which files an older pin cannot cover, so an OK line never implies it watched them.
@@ -657,9 +738,14 @@ function reportRepoSide(d) {
 }
 
 function cmdCheck(argv) {
-    const against = arg(argv, '--against') || 'HEAD';
+    if (argv.includes('--against')) {
+        console.error('[phase4-rehearsal] check hashes the files on disk and tests ancestry against HEAD, '
+            + 'so it cannot answer for another ref.'
+            + '\n  To check a ref, check it out (a git worktree is enough) and run `check` there.');
+        return 2;
+    }
     const pinFile = arg(argv, '--pin') || PIN_PATH;
-    const d = drift({ pinFile, against });
+    const d = drift({ pinFile });
     if (d.missing) {
         console.error('[phase4-rehearsal] no pin at ' + pinFile
             + '\n  Nothing records where Phase 4 was last rehearsed, which is the state that let'
@@ -674,7 +760,7 @@ function cmdCheck(argv) {
     }
     if (d.ok) {
         console.log(`[phase4-rehearsal] OK: the ${d.files.script.length} script-side signing-path files `
-            + `at ${against} are byte-identical to the rehearsal pinned at ${String(d.pin.scriptRef).slice(0, 8)} `
+            + `on disk at HEAD are byte-identical to the rehearsal pinned at ${String(d.pin.scriptRef).slice(0, 8)} `
             + `(reached '${d.pin.reached}', observed ${d.pin.observedAt}).`);
         reportRepoSide(d);
         reportUncovered(d.pin);
@@ -682,6 +768,10 @@ function cmdCheck(argv) {
     }
     console.error(`[phase4-rehearsal] STALE: the signing path has moved since the rehearsal pinned at `
         + `${String(d.pin.scriptRef).slice(0, 8)}:`);
+    if (d.diverged) {
+        console.error('  HEAD and the pinned commit have split histories; neither contains the other, '
+            + 'so the differing bytes may be unrehearsed changes.');
+    }
     for (const m of d.moved) console.error(`  ${m.path}`);
     reportRepoSide(d);
     reportUncovered(d.pin);
@@ -712,6 +802,8 @@ function main() {
             return 1;
         }
         console.log(`[phase4-rehearsal] reached: ${r.reached} (exit ${r.exitCode})`);
+        console.log(`[phase4-rehearsal] launch: ${r.launch.outcome}`
+            + (r.launch.launched === null ? '' : ` (${r.launch.launched})`));
         if (r.blocker) console.log(`[phase4-rehearsal] blocker: ${r.blocker}`);
         return r.reached === 'signature' ? 0 : 1;
     }

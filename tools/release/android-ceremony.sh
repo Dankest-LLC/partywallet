@@ -108,6 +108,88 @@ if [ -n "${CI:-}" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then
     die "refusing to run in CI. Release artifacts are signed in the maintainer ceremony (§7)."
 fi
 
+if [ "$REHEARSAL" -eq 1 ]; then
+    rehearsal_default() {
+        printf -v "$1" '%s' "$2"
+        echo "==> rehearsal default: $1=$2"
+    }
+
+    if [ -z "$TAG" ]; then
+        PACKAGE_VERSION="$(node -e '
+const fs = require("fs");
+const pkg = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+process.stdout.write(pkg.version || "");
+' "$MOBILE_DIR/package.json")"
+        [ -n "$PACKAGE_VERSION" ] && rehearsal_default TAG "v$PACKAGE_VERSION"
+    fi
+    if [ -z "$OUTPUT_DIR" ]; then
+        rehearsal_default OUTPUT_DIR \
+            "$REPO_ROOT/tmp/ceremony-rehearsal-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+    fi
+
+    XCHAIN_KEY_DIR="${XCHAIN_KEY_DIR:-$HOME/.xchain-release}"
+    if [ -z "${XCHAIN_K9_KEYSTORE:-}" ] && [ -f "$XCHAIN_KEY_DIR/xchain-play-upload.p12" ]; then
+        rehearsal_default XCHAIN_K9_KEYSTORE "$XCHAIN_KEY_DIR/xchain-play-upload.p12"
+    fi
+    [ -n "${XCHAIN_K9_ALIAS:-}" ] \
+        || rehearsal_default XCHAIN_K9_ALIAS "xchain-upload"
+    if [ -z "${XCHAIN_K9_PASSFILE:-}" ] && [ -f "$XCHAIN_KEY_DIR/k9-upload.pass" ]; then
+        rehearsal_default XCHAIN_K9_PASSFILE "$XCHAIN_KEY_DIR/k9-upload.pass"
+    fi
+    if [ -z "${XCHAIN_K10_KEYSTORE:-}" ] && [ -f "$XCHAIN_KEY_DIR/xchain-direct-apk.p12" ]; then
+        rehearsal_default XCHAIN_K10_KEYSTORE "$XCHAIN_KEY_DIR/xchain-direct-apk.p12"
+    fi
+    [ -n "${XCHAIN_K10_ALIAS:-}" ] \
+        || rehearsal_default XCHAIN_K10_ALIAS "xchain-direct"
+    if [ -z "${XCHAIN_K10_PASSFILE:-}" ] && [ -f "$XCHAIN_KEY_DIR/k10-direct.pass" ]; then
+        rehearsal_default XCHAIN_K10_PASSFILE "$XCHAIN_KEY_DIR/k10-direct.pass"
+    fi
+
+    if [ -z "${BUNDLETOOL:-}" ]; then
+        BUNDLETOOL_JARS=()
+        for candidate in "$XCHAIN_KEY_DIR"/bundletool-*.jar; do
+            [ -f "$candidate" ] && BUNDLETOOL_JARS+=("$candidate")
+        done
+        if [ "${#BUNDLETOOL_JARS[@]}" -gt 1 ]; then
+            die "found ${#BUNDLETOOL_JARS[@]} bundletool-*.jar files in $XCHAIN_KEY_DIR; expected one"
+        elif [ "${#BUNDLETOOL_JARS[@]}" -eq 1 ]; then
+            rehearsal_default BUNDLETOOL "${BUNDLETOOL_JARS[0]}"
+        fi
+    fi
+
+    if [ -n "${JAVA_HOME:-}" ]; then
+        if [ -d "$JAVA_HOME/bin" ] \
+            && [ -x "$JAVA_HOME/bin/java" ] \
+            && [ -x "$JAVA_HOME/bin/jarsigner" ]; then
+            PATH="$JAVA_HOME/bin:$PATH"
+            echo "==> rehearsal default: PATH=$JAVA_HOME/bin"
+        fi
+    elif [ -d /opt/homebrew/opt/openjdk@21/bin ] \
+        && [ -x /opt/homebrew/opt/openjdk@21/bin/java ] \
+        && [ -x /opt/homebrew/opt/openjdk@21/bin/jarsigner ]; then
+        PATH="/opt/homebrew/opt/openjdk@21/bin:$PATH"
+        echo "==> rehearsal default: PATH=/opt/homebrew/opt/openjdk@21/bin"
+    fi
+
+    ANDROID_BUILD_TOOLS_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/homebrew/share/android-commandlinetools}}/build-tools"
+    if [ -d "$ANDROID_BUILD_TOOLS_ROOT" ]; then
+        ANDROID_BUILD_TOOLS_VERSION="$(node -e '
+const fs = require("fs");
+const root = process.argv[1];
+const versions = fs.readdirSync(root).filter((name) => fs.statSync(`${root}/${name}`).isDirectory());
+versions.sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+process.stdout.write(versions.at(-1) || "");
+' "$ANDROID_BUILD_TOOLS_ROOT")"
+        ANDROID_BUILD_TOOLS="$ANDROID_BUILD_TOOLS_ROOT/$ANDROID_BUILD_TOOLS_VERSION"
+        if [ -n "$ANDROID_BUILD_TOOLS_VERSION" ] \
+            && [ -d "$ANDROID_BUILD_TOOLS" ] \
+            && [ -x "$ANDROID_BUILD_TOOLS/apksigner" ]; then
+            PATH="$ANDROID_BUILD_TOOLS:$PATH"
+            echo "==> rehearsal default: PATH=$ANDROID_BUILD_TOOLS"
+        fi
+    fi
+fi
+
 [ -n "$TAG" ] || die "--tag vX.Y.Z is required"
 [ -n "$OUTPUT_DIR" ] || die "--output <dir> is required"
 
@@ -278,9 +360,12 @@ EOF
 # filename as the release they re-upload (rails §2/§3).
 ARTIFACT_VERSION="$(node "$MOBILE_DIR/scripts/version.js" "$TAG" --artifact)"
 [ -n "$ARTIFACT_VERSION" ] || die "could not derive an artifact version from $TAG"
+WEAR_VERSION_CODE="$(node "$MOBILE_DIR/scripts/version.js" "$TAG" --wear)"
+[ -n "$WEAR_VERSION_CODE" ] || die "could not derive a Wear versionCode from $TAG"
 echo "==> $TAG -> versionCode $VERSION_CODE, versionName $VERSION_NAME, artifacts v$ARTIFACT_VERSION"
 
 AAB_NAME="xchain-wallet-android-v${ARTIFACT_VERSION}.aab"
+WEAR_AAB_NAME="xchain-wallet-wear-v${ARTIFACT_VERSION}.aab"
 APK_NAME="xchain-wallet-v${ARTIFACT_VERSION}.apk"
 
 # ---------------------------------------------------------------------
@@ -322,12 +407,15 @@ if ! ( cd "$ANDROID_DIR" && ./gradlew --no-daemon clean bundleRelease ); then
 fi
 
 RAW_AAB="$ANDROID_DIR/app/build/outputs/bundle/release/app-release.aab"
+RAW_WEAR_AAB="$ANDROID_DIR/wear/build/outputs/bundle/release/wear-release.aab"
 [ -f "$RAW_AAB" ] || die "gradle did not produce $RAW_AAB"
+[ -f "$RAW_WEAR_AAB" ] || die "gradle did not produce $RAW_WEAR_AAB"
 
 mkdir -p "$OUTPUT_DIR"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 cp "$RAW_AAB" "$WORK_DIR/$AAB_NAME"
+cp "$RAW_WEAR_AAB" "$WORK_DIR/$WEAR_AAB_NAME"
 
 # ---------------------------------------------------------------------
 # 1b. Verify what is actually inside the bundle, BEFORE any key touches it
@@ -360,25 +448,51 @@ echo "==> verifying the built bundle's manifest (§5, §7)"
 verify_bundle_manifest "$WORK_DIR/$AAB_NAME" "$WORK_DIR/merged-manifest.xml" \
     || die "the built bundle does not match what §5 and §7 pin; nothing was signed"
 
+echo "==> verifying the built Wear bundle's manifest"
+java -jar "$BUNDLETOOL" dump manifest --bundle="$WORK_DIR/$WEAR_AAB_NAME" \
+    > "$WORK_DIR/wear-merged-manifest.xml" \
+    || die "bundletool could not dump the Wear manifest; nothing was signed"
+node "$REPO_ROOT/tools/release/verify-wear-manifest.mjs" \
+    "$WORK_DIR/wear-merged-manifest.xml" \
+    --version-code "$WEAR_VERSION_CODE" \
+    || die "the built Wear bundle does not match the pinned manifest; nothing was signed"
+
 # ---------------------------------------------------------------------
 # 2. Sign the AAB with K9 (Play upload key)
 # ---------------------------------------------------------------------
 
-if [ -n "${XCHAIN_K9_PASSFILE:-}" ]; then
-    echo "==> signing the AAB with K9 (password read from its 0600 file)"
-    jarsigner -verbose:summary \
-        -sigalg SHA256withRSA -digestalg SHA-256 \
-        -keystore "$XCHAIN_K9_KEYSTORE" \
-        -storepass:file "$XCHAIN_K9_PASSFILE" \
-        "$WORK_DIR/$AAB_NAME" "$XCHAIN_K9_ALIAS"
-else
-    echo "==> signing the AAB with K9 (you will be prompted for the keystore password)"
-    jarsigner -verbose:summary \
-        -sigalg SHA256withRSA -digestalg SHA-256 \
-        -keystore "$XCHAIN_K9_KEYSTORE" \
-        "$WORK_DIR/$AAB_NAME" "$XCHAIN_K9_ALIAS"
-fi
-jarsigner -verify "$WORK_DIR/$AAB_NAME" >/dev/null || die "K9 signature did not verify"
+sign_with_k9() {
+    local artifact="$1"
+    if [ -n "${XCHAIN_K9_PASSFILE:-}" ]; then
+        echo "==> signing $(basename "$artifact") with K9 (password read from its 0600 file)"
+        jarsigner -verbose:summary \
+            -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore "$XCHAIN_K9_KEYSTORE" \
+            -storepass:file "$XCHAIN_K9_PASSFILE" \
+            "$artifact" "$XCHAIN_K9_ALIAS"
+    else
+        echo "==> signing $(basename "$artifact") with K9 (you will be prompted for the keystore password)"
+        jarsigner -verbose:summary \
+            -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore "$XCHAIN_K9_KEYSTORE" \
+            "$artifact" "$XCHAIN_K9_ALIAS"
+    fi
+    local verification
+    if ! verification="$(jarsigner -verify "$artifact" 2>&1)"; then
+        printf '%s\n' "$verification" >&2
+        die "K9 signature did not verify for $artifact"
+    fi
+    if printf '%s\n' "$verification" | grep -Fq 'jar is unsigned'; then
+        printf '%s\n' "$verification" >&2
+        die "K9 signature did not verify for $artifact"
+    fi
+    if ! printf '%s\n' "$verification" | grep -Fxq 'jar verified.'; then
+        printf '%s\n' "$verification" >&2
+        die "K9 signature did not verify for $artifact"
+    fi
+}
+sign_with_k9 "$WORK_DIR/$AAB_NAME"
+sign_with_k9 "$WORK_DIR/$WEAR_AAB_NAME"
 
 # ---------------------------------------------------------------------
 # 3. Derive the universal APK FROM THAT SAME AAB, then sign with K10
@@ -479,6 +593,7 @@ fi
 # do-not-publish note, so a failure between the two steps cannot leave
 # unmarked signed bytes on disk.
 mv "$WORK_DIR/$AAB_NAME" "$OUTPUT_DIR/$AAB_NAME"
+mv "$WORK_DIR/$WEAR_AAB_NAME" "$OUTPUT_DIR/$WEAR_AAB_NAME"
 mv "$WORK_DIR/$APK_NAME" "$OUTPUT_DIR/$APK_NAME"
 
 # ---------------------------------------------------------------------
@@ -606,6 +721,7 @@ fi
 echo
 echo "==> staged in $OUTPUT_DIR:"
 echo "    $AAB_NAME   (Play upload; NEVER hosted publicly)"
+echo "    $WEAR_AAB_NAME   (Play upload, Wear OS; NEVER hosted publicly)"
 echo "    $APK_NAME   (direct download, STORE feature set; hosted on downloads.xchain.io)"
 if [ -n "${XCHAIN_BUILD_ANDROID_FULL:-}" ]; then
     echo "    $FULL_APK_NAME   (direct download, FULL feature set)"
@@ -632,7 +748,7 @@ fi
 # The full APK belongs to its own lane (android-full), so a set holding it
 # needs both lanes named: --lane android alone refuses it as undeclared.
 if [ -n "${XCHAIN_BUILD_ANDROID_FULL:-}" ]; then
-    echo "Next: sign all three artifacts into a GPG-signed manifest (K1). These"
+    echo "Next: sign all four artifacts into a GPG-signed manifest (K1). These"
     echo "lanes are signed on their own, and the full APK is its own lane, so pass"
     echo "--lane android,android-full - with --lane android alone the artifact-set"
     echo "gate refuses the -full.apk as undeclared, and with no --lane it demands"
@@ -642,7 +758,7 @@ if [ -n "${XCHAIN_BUILD_ANDROID_FULL:-}" ]; then
     echo "      bash tools/release/sign.sh --tag $TAG --lane android,android-full \\"
     echo "        --input $OUTPUT_DIR"
 else
-    echo "Next: sign both artifacts into a GPG-signed manifest (K1). This lane is"
+    echo "Next: sign all three artifacts into a GPG-signed manifest (K1). This lane is"
     echo "signed on its own, so pass --lane android - without it the artifact-set"
     echo "gate demands the web, extension and desktop artifacts this ceremony does"
     echo "not build, and refuses:"

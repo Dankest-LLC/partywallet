@@ -15,6 +15,7 @@ import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useChainIdsWithAction } from '../hooks/useSupportedChains.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { outcomeLabelsOf } from '../utils/betOutcomeLabels.js';
+import { startVisibleInterval } from '../utils/visibleInterval.js';
 // The standard title-line filter, the gauge card and the wallet's bets loader.
 import { ListFilterMenu } from '../components/ListFilterMenu.jsx';
 import { BetMarketCard, betPoolTotal } from '../components/BetMarketCard.jsx';
@@ -85,7 +86,8 @@ export function useBetChainIds() {
 // How often the market list re-reads the chain while it is on screen. Matches
 // the OracleConsole tick, which is the same problem on the other side of the
 // role boundary (its gating is re-derived every 30s for the same reason).
-const REFRESH_MS = 30_000;
+// 2 min: BTC blocks are 10 min apart, so the list changes at most once per block.
+const REFRESH_MS = 120_000;
 
 function extractRows(resp) {
     if (!resp) return [];
@@ -230,6 +232,7 @@ export function BetFeedsList({
     // listed; All and My bets share the network's own list.
     const readMode = view === 'markets' ? 'own' : 'network';
     const [rowsMode, setRowsMode] = useState(/** @type {string | null} */ (null));
+    const [rowsPartial, setRowsPartial] = useState(false);
 
     useEffect(() => {
         if (!chainId) return undefined;
@@ -238,10 +241,12 @@ export function BetFeedsList({
 
         // The markets this network's wallet addresses created, newest first,
         // with the Status filter applied here since a creator read carries
-        // every status. Fails only when no address answered.
+        // every status. Fails only when no address answered. Each address is
+        // read to its last page, so an older market still waiting on a result
+        // is listed; `partial` says a walk stopped with rows still missing.
         const readOwn = () => Promise.all([...ownAddresses].map((address) => Promise.resolve()
-            .then(() => messaging.betFeeds({ chainId, query: address, type: 'source', opts: { limit: 100 } }))
-            .then(extractRows)
+            .then(() => messaging.betFeeds({ chainId, query: address, type: 'source', opts: { limit: 100 }, allPages: true }))
+            .then((r) => ({ rows: extractRows(r), truncated: r?.truncated === true }))
             .catch(() => null)))
             .then((answers) => {
                 if (answers.length > 0 && answers.every((a) => a === null)) {
@@ -249,12 +254,13 @@ export function BetFeedsList({
                 }
                 const seen = new Set();
                 const all = [];
-                for (const m of answers.flat()) {
+                for (const m of answers.flatMap((a) => (a ? a.rows : []))) {
                     if (!m || seen.has(String(m.action_index))) continue;
                     seen.add(String(m.action_index));
                     if (!openOnly || m.feed_status === 'open') all.push(m);
                 }
-                return all.sort((a, b) => Number(b.action_index || 0) - Number(a.action_index || 0));
+                const list = all.sort((a, b) => Number(b.action_index || 0) - Number(a.action_index || 0));
+                return { list, partial: answers.some((a) => a?.truncated === true) };
             });
 
         // `clear` separates the FIRST read of a chain/filter from the refreshes
@@ -262,7 +268,7 @@ export function BetFeedsList({
         // and doing that every 30 seconds would flash the whole list.
         const load = (clear) => {
             const requestId = ++latestRequestId;
-            if (clear) { setRows(null); setError(null); }
+            if (clear) { setRows(null); setError(null); setRowsPartial(false); }
             // Filter on the stored feed status rather than fetching everything and
             // deciding client-side, so paging stays meaningful on a busy chain.
             const req = openOnly
@@ -270,11 +276,12 @@ export function BetFeedsList({
                 : { chainId, opts: { limit: 50 } };
             const read = readMode === 'own'
                 ? readOwn()
-                : messaging.betFeeds(req).then(extractRows);
+                : messaging.betFeeds(req).then((r) => ({ list: extractRows(r), partial: false }));
             return read
-                .then((list) => {
+                .then(({ list, partial }) => {
                     if (!cancelled && requestId === latestRequestId) {
                         setRows(list);
+                        setRowsPartial(partial);
                         setRowsMode(readMode);
                         setError(null);
                     }
@@ -297,13 +304,10 @@ export function BetFeedsList({
         // already mounted, so nothing re-runs. Measured in a live run: six list
         // requests, all in the first thirty seconds, and none after the market
         // closed several minutes later.
-        // No visibility gate on purpose. The wallet's background-poll routes
-        // gate on `document.visibilityState`, which is right for a poll that
-        // drives a submit; this one only replaces a read-only list, and a gate
-        // would leave a returning user looking at whatever was true when they
-        // last had the tab in front of them.
-        const timer = setInterval(() => load(false), REFRESH_MS);
-        return () => { cancelled = true; clearInterval(timer); };
+        // Paused while hidden; startVisibleInterval re-reads once on return, so a
+        // returning user does not look at stale data.
+        const stopTimer = startVisibleInterval(() => load(false), REFRESH_MS);
+        return () => { cancelled = true; stopTimer(); };
     }, [chainId, openOnly, messaging, feedsReload, readMode, ownAddresses]);
 
     const betsByMarket = useMemo(() => {
@@ -528,6 +532,12 @@ export function BetFeedsList({
         notice = (
             <StatusMessage variant="error" recovery={{ label: 'Try Again', onAction: walletBets.reload }}>
                 {walletBets.error}
+            </StatusMessage>
+        );
+    } else if (readMode === 'own' && rowsPartial) {
+        notice = (
+            <StatusMessage variant="info">
+                Some of your older markets could not be loaded, so this list may be incomplete.
             </StatusMessage>
         );
     }

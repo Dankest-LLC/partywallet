@@ -52,6 +52,9 @@
 import { isWithinQuietHours } from './quietHours.js';
 import { taggedLogger } from './taggedLogger.js';
 import { withAlertInbox } from './notificationInbox.js';
+import { composeRequestAlert } from './requestAlert.js';
+import { wantsPayDueAlert } from './payDueAlert.js';
+import { watchRequestFrom } from '../watch/buildWatchRequest.js';
 
 const DEDUP_TTL_MS = 30_000;
 const DEDUP_CAP = 200;
@@ -145,6 +148,12 @@ function addressLabel(addr) {
     return walletName ? `${walletName} wallet's ${addr.label}` : addr.label;
 }
 
+export function coinpayRole(data, address) {
+    if (data?.payer_address === address) return 'payer';
+    if (data?.payee_address === address) return 'payee';
+    return 'neutral';
+}
+
 export class NotificationService {
     /**
      * @param {Object} deps
@@ -181,6 +190,11 @@ export class NotificationService {
         getPendingTxids,
         onTxConfirmed,
         onMempoolSeen,
+        lookupCoinpayConsent,
+        buildCoinpayReview,
+        openCoinpay,
+        setPayDueRequest,
+        newRequestId,
         now,
         logger,
     } = {}) {
@@ -192,10 +206,20 @@ export class NotificationService {
         this._getActiveAddresses = getActiveAddresses;
         this._getSdkForChain = getSdkForChain;
         this._getSettings = getSettings;
+        this._delivery = notify;
         this._notify = withAlertInbox(notify, { recordAlert, now });
         this._getPendingTxids = typeof getPendingTxids === 'function' ? getPendingTxids : null;
         this._onTxConfirmed = typeof onTxConfirmed === 'function' ? onTxConfirmed : null;
         this._onMempoolSeen = typeof onMempoolSeen === 'function' ? onMempoolSeen : null;
+        this._lookupCoinpayConsent = typeof lookupCoinpayConsent === 'function' ? lookupCoinpayConsent : null;
+        this._buildCoinpayReview = typeof buildCoinpayReview === 'function' ? buildCoinpayReview : null;
+        this._openCoinpay = typeof openCoinpay === 'function' ? openCoinpay : null;
+        this._setPayDueRequest = typeof setPayDueRequest === 'function'
+            ? setPayDueRequest
+            : (request) => import('../watch/watchHost.js')
+                .then(({ setPendingRequest }) => setPendingRequest(request))
+                .catch((e) => this._log.warn('NotificationService: watch request publish failed', e));
+        this._newRequestId = typeof newRequestId === 'function' ? newRequestId : undefined;
         this._now = typeof now === 'function' ? now : () => Date.now();
         this._log = taggedLogger(logger, 'notify');
 
@@ -214,12 +238,23 @@ export class NotificationService {
         this._recent = new Map();
         /** @type {Map<string, number>} `${chainId}:${tx_hash}` already announced -> expiry ms */
         this._announced = new Map();
+        this._requestAlert = null;
+        this._requestExpiryTimer = null;
+        this._actionUnsub = null;
     }
 
     /** Connect + subscribe for every active address. Idempotent. */
     async start() {
         if (this._started) return this;
         this._started = true;
+        if (typeof this._delivery.onAction === 'function') {
+            try {
+                const unsub = this._delivery.onAction((event) => this._handleDeliveryAction(event));
+                this._actionUnsub = typeof unsub === 'function' ? unsub : null;
+            } catch (e) {
+                this._log.warn('NotificationService: action subscription failed', e);
+            }
+        }
         const generation = ++this._syncGeneration;
         await this._sync(generation);
         return this;
@@ -237,6 +272,11 @@ export class NotificationService {
     stop() {
         this._syncGeneration += 1;
         this._stopEpoch += 1;
+        if (this._actionUnsub) {
+            try { this._actionUnsub(); } catch (e) { this._log.warn('NotificationService: action unsubscribe failed', e); }
+            this._actionUnsub = null;
+        }
+        this.withdrawRequestAlert();
         for (const { unsub } of this._subs.values()) {
             try { unsub(); } catch (e) { this._log.warn('NotificationService: unsubscribe failed', e); }
         }
@@ -249,6 +289,90 @@ export class NotificationService {
         this._recent.clear();
         this._announced.clear();
         this._started = false;
+    }
+
+    /** Post or replace the one request card shown by the native delivery surface. */
+    async postRequestAlert(request, { labels, openOnPhoneTitle, route } = {}) {
+        const plan = composeRequestAlert(request, { labels, now: this._now });
+        if (!plan || typeof openOnPhoneTitle !== 'string' || !openOnPhoneTitle || typeof route !== 'function') return false;
+
+        this.withdrawRequestAlert();
+        this._requestAlert = { id: request.id, route };
+        if (Number.isFinite(request.expiresAt)) {
+            this._requestExpiryTimer = setTimeout(
+                () => this.withdrawRequestAlert(request.id),
+                request.expiresAt - this._now(),
+            );
+            if (typeof this._requestExpiryTimer?.unref === 'function') this._requestExpiryTimer.unref();
+        }
+
+        return this._notify({
+            ...plan,
+            id: request.id,
+            category: request.kind,
+            actions: [{ id: 'openOnPhone', title: openOnPhoneTitle }],
+        });
+    }
+
+    async composeCoinpayReview(payload, context = {}) {
+        const role = context.role ?? 'neutral';
+        let hasAutopayConsent;
+        if (payload?.kind === 'coinpay-required' && role === 'payer' && this._lookupCoinpayConsent) {
+            try {
+                hasAutopayConsent = await this._lookupCoinpayConsent(context);
+            } catch (e) {
+                this._log.warn('NotificationService: CoinPay consent lookup failed', e);
+            }
+        }
+        if (!wantsPayDueAlert({ kind: payload?.kind, role, hasAutopayConsent })) return false;
+        if (!this._buildCoinpayReview || !this._openCoinpay) return false;
+
+        let review;
+        try {
+            review = await this._buildCoinpayReview(payload, context);
+        } catch (e) {
+            this._log.warn('NotificationService: CoinPay review build failed', e);
+            return false;
+        }
+        const request = watchRequestFrom({ ...review, kind: 'paydue' }, {
+            ...(this._newRequestId ? { newId: this._newRequestId } : {}),
+        });
+        if (!request) return false;
+        this._setPayDueRequest(request);
+        return this.postRequestAlert(request, {
+            labels: { paydue: 'Payment due' },
+            openOnPhoneTitle: 'Open on phone',
+            route: () => this._openCoinpay(review.route),
+        });
+    }
+
+    /** Withdraw the current request card when its confirm closes or expires. */
+    withdrawRequestAlert(id) {
+        if (!this._requestAlert || (id !== undefined && id !== this._requestAlert.id)) return false;
+        const requestId = this._requestAlert.id;
+        if (this._requestExpiryTimer !== null) clearTimeout(this._requestExpiryTimer);
+        this._requestExpiryTimer = null;
+        this._requestAlert = null;
+        try {
+            Promise.resolve(this._delivery.cancel?.(requestId)).catch((e) => {
+                this._log.warn('NotificationService: request withdrawal failed', e);
+            });
+        } catch (e) {
+            this._log.warn('NotificationService: request withdrawal failed', e);
+        }
+        return true;
+    }
+
+    _handleDeliveryAction(event) {
+        if (event?.action !== 'openOnPhone' || !this._requestAlert) return;
+        if (event.id !== undefined && event.id !== this._requestAlert.id) return;
+        try {
+            Promise.resolve(this._requestAlert.route()).catch((e) => {
+                this._log.warn('NotificationService: request route failed', e);
+            });
+        } catch (e) {
+            this._log.warn('NotificationService: request route failed', e);
+        }
     }
 
     /** Reconcile live subscriptions to match the desired active-address set. */
@@ -277,6 +401,8 @@ export class NotificationService {
             this._retireConnectFailure(state);
             this._connectFailures.delete(chainId);
         }
+
+        this._dropSwappedConnections(desiredChains);
 
         // Drop subscriptions no longer wanted.
         for (const [key, entry] of Array.from(this._subs.entries())) {
@@ -315,6 +441,40 @@ export class NotificationService {
                 try { if (sdk.disconnectWs) sdk.disconnectWs(); } catch (e) { this._log.warn('NotificationService: disconnect failed', e); }
                 this._conns.delete(chainId);
             }
+        }
+    }
+
+    /**
+     * Forget a connected chain whose registry instance was replaced (an
+     * endpoint override moved, a custom chain was re-added, the pool changed),
+     * so the sync that follows reconnects it on the new instance. A cached
+     * socket and its subscriptions would otherwise keep streaming from the
+     * endpoint the operator just moved away from.
+     * @param {Set<string>} desiredChains
+     */
+    _dropSwappedConnections(desiredChains) {
+        // A chain whose old endpoint never connected is retrying (or has given
+        // up) on the old instance; a new instance gets a fresh attempt set.
+        for (const [chainId, state] of Array.from(this._connectFailures.entries())) {
+            if (!desiredChains.has(chainId) || !state.sdk) continue;
+            let current = null;
+            try { current = this._getSdkForChain(chainId); } catch { continue; }
+            if (!current || current === state.sdk) continue;
+            this._retireConnectFailure(state);
+            this._connectFailures.delete(chainId);
+        }
+        for (const [chainId, sdk] of Array.from(this._conns.entries())) {
+            if (!desiredChains.has(chainId)) continue;
+            let current = null;
+            try { current = this._getSdkForChain(chainId); } catch { continue; }
+            if (!current || current === sdk) continue;
+            for (const [key, entry] of Array.from(this._subs.entries())) {
+                if (entry.chainId !== chainId) continue;
+                try { entry.unsub(); } catch (e) { this._log.warn('NotificationService: unsubscribe failed', e); }
+                this._subs.delete(key);
+            }
+            try { if (sdk.disconnectWs) sdk.disconnectWs(); } catch (e) { this._log.warn('NotificationService: disconnect failed', e); }
+            this._conns.delete(chainId);
         }
     }
 
@@ -445,6 +605,7 @@ export class NotificationService {
 
         /** @type {{ kind: string, title: string, body: string } | null} */
         let plan = null;
+        let coinpayContext = null;
 
         switch (msg.type) {
             case 'MEMPOOL_ACTION': {
@@ -519,12 +680,18 @@ export class NotificationService {
                 // event reaches both the payer and the payee address, so each
                 // side is told its own part; an event naming neither stays neutral.
                 if (flags.incomingReceipts) {
-                    if (data.payer_address === addr.address) {
-                        plan = { kind: 'coinpay-required', title: 'Payment due for a matched order', body: `One of your orders on ${addr.label} was matched. Send the coin payment before the payment window closes, or the match expires.` };
-                    } else if (data.payee_address === addr.address) {
-                        plan = { kind: 'coinpay-required', title: 'Order matched, awaiting payment', body: `One of your orders on ${addr.label} was matched. The buyer has until the payment window closes to send the coin payment.` };
-                    } else {
-                        plan = { kind: 'coinpay-required', title: 'Coin payment due', body: `An order on ${addr.label} was matched and needs a coin payment before the payment window closes.` };
+                    const role = coinpayRole(data, addr.address);
+                    coinpayContext = { role, event: data, chainId: addr.chainId, address: addr.address };
+                    switch (role) {
+                        case 'payer':
+                            plan = { kind: 'coinpay-required', title: 'Payment due for a matched order', body: `One of your orders on ${addr.label} was matched. Send the coin payment before the payment window closes, or the match expires.` };
+                            break;
+                        case 'payee':
+                            plan = { kind: 'coinpay-required', title: 'Order matched, awaiting payment', body: `One of your orders on ${addr.label} was matched. The buyer has until the payment window closes to send the coin payment.` };
+                            break;
+                        default:
+                            plan = { kind: 'coinpay-required', title: 'Coin payment due', body: `An order on ${addr.label} was matched and needs a coin payment before the payment window closes.` };
+                            break;
                     }
                 }
                 break;
@@ -581,6 +748,9 @@ export class NotificationService {
         } catch (e) {
             this._log.error('NotificationService: notify adapter threw', e);
             delivered = false;
+        }
+        if (coinpayContext) {
+            await this.composeCoinpayReview({ ...plan, data }, coinpayContext);
         }
         // A false return lets an adapter report that permission or host state
         // refused every visible delivery surface.

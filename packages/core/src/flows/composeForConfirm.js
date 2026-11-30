@@ -53,6 +53,7 @@ import { compiledPayloadByteLen, envelopeEncoderOpts, rawDataByteLen } from './e
 import { capRbfToDescriptor } from './rbfCap.js';
 import { assertSafeActionText } from '../shared/utils/actionTextSafety.js';
 import { withDefaultFeePerKb } from './feeEstimate.js';
+import { assertMainnetActionAllowed } from './mainnetPrelaunch.js';
 
 // FILE v0's COMPRESSION field index in the full action string, and the encoder's
 // own field-setting rule mirrored byte for byte (pad the optional fields up to
@@ -121,6 +122,7 @@ function carriedPayloadOf(composedActionString, suppliedRawData, compression) {
  *
  * @typedef {Object} ComposedAction
  * @property {string|null} actionString        NULL on a bare native payment (there is no action)
+ * @property {string|null} approvedActionString  the action string as composed, before any transparent compression rewrote its COMPRESSION field; NULL on a bare native payment
  * @property {string|null} action              NULL on a bare native payment
  * @property {number|string|null} version      NULL on a bare native payment
  * @property {boolean} bareNativePayment       true when the request carries no XChain content
@@ -165,6 +167,7 @@ export async function composeForConfirm({
     assertSafeActionText(actionData);
     const descriptor = chainRegistry.get(chainId);
     if (!descriptor) throw new Error(`composeForConfirm: unknown chain "${chainId}"`);
+    assertMainnetActionAllowed({ chainId, actionData, descriptor });
     // Cap RBF before anything reads the options, so the preview and the signed bytes agree.
     const requestedEncoderOpts = capRbfToDescriptor(descriptor, withDefaultFeePerKb({
         chainId,
@@ -534,6 +537,9 @@ export async function composeForConfirm({
         // it is what the confirm checks compare against and what the submit path
         // re-declares on the prebuilt lane.
         actionString: encodedActionString,
+        // The string before the encoder's compression pass, which is the one the
+        // envelope carrier binding rule must be handed beside the original bytes.
+        approvedActionString: bareNativePayment ? null : createResult.actionString,
         action: bareNativePayment ? null : createResult.action,
         version: bareNativePayment ? null : createResult.version,
         bareNativePayment,

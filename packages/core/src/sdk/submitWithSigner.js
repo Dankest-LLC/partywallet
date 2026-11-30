@@ -45,8 +45,19 @@ import { assertRevealPaysApprovedOutputs } from './p2shRevealOutputs.js';
 import { compiledPayloadByteLen, envelopeEncoderOpts } from '../flows/envelopeSelection.js';
 import { chunkLaneOpener, signerSubject } from '../shared/utils/chunkLaneCopy.js';
 import { assertBuiltActionMatchesIntent } from '../flows/verifyBuiltAction.js';
+import { isDeviceSignerKind } from '../schemas/constants.js';
 
 export { RevealInputsRefusedError } from './p2shRevealInputs.js';
+
+// A device signer cannot sign a segwit input from its amount and script alone:
+// Ledger and Trezor both need the whole previous transaction. The encoder
+// attaches it only when asked, so a build whose signer is a device asks here,
+// once, for every flow that reaches the atomic build.
+function deviceSignerBuildOpts(signer) {
+    let kind;
+    try { kind = signer?.kind; } catch { kind = undefined; }
+    return isDeviceSignerKind(kind) ? { attachPrevTx: true } : {};
+}
 
 // Broadcast signed bytes, treating "the node already holds this txid" as delivery: the
 // answer comes from a later re-send of the same signed bytes after a lost response.
@@ -175,6 +186,13 @@ export class EnvelopeConfirmLaneError extends Error {
     }
 }
 
+// A TAPROOT label in any case marks a pair, so a label the completeness gate
+// below would not accept as written is refused there rather than signed as a
+// plain transaction with no reveal. Completeness itself keeps the exact label.
+function isTaprootLabel(encoding) {
+    return typeof encoding === 'string' && encoding.toUpperCase() === 'TAPROOT';
+}
+
 /**
  * Whether an encoder answer (or a prebuilt PSBT) is a TAPROOT commit/reveal pair.
  *
@@ -183,7 +201,7 @@ export class EnvelopeConfirmLaneError extends Error {
  */
 export function isEnvelopePair(built) {
     if (!built || typeof built !== 'object') return false;
-    return built.encoding === 'TAPROOT' || Boolean(built.revealPsbt) || Boolean(built.envelope);
+    return isTaprootLabel(built.encoding) || Boolean(built.revealPsbt) || Boolean(built.envelope);
 }
 
 /**
@@ -271,6 +289,7 @@ export function assertCompleteEnvelope(built, action) {
  * @property {{ timeout?: number, pollInterval?: number, requireValid?: boolean }} [waitOpts]
  * @property {(phase: SubmitPhase, data: object) => void} [onProgress]
  * @property {(transactions: { signed: { signedPsbtHex: string, txHex: string, txid: string }, revealSigned: { signedPsbtHex: string, txHex: string, txid: string } | null, psbtHex: string, finalPsbtHex: string }) => void | Promise<void>} [beforeBroadcast] called after the commit and any reveal (the TAPROOT envelope reveal or the P2SH/P2WSH phase-2 spend) are signed and before anything is broadcast
+ * @property {() => void | Promise<void>} [assertBroadcastAllowed] side-effect-free final check after the durable broadcast checkpoint and before phase 1 reaches the network
  * @property {boolean} [verifyBuiltTx]   atomic path only: run the confirm pipeline's tamper checks on the
  *                                       PSBT the encoder returns before the signer sees it (flows/verifyBuiltAction.js).
  *                                       Set by callers whose approval came before the build, such as a dApp signAction.
@@ -309,6 +328,7 @@ export async function submitWithSigner({
     waitOpts,
     onProgress = () => {},
     beforeBroadcast,
+    assertBroadcastAllowed,
     verifyBuiltTx = false,
 }) {
     if (!sdkRegistry) throw new Error('submitWithSigner: sdkRegistry is required');
@@ -526,6 +546,7 @@ export async function submitWithSigner({
             encoded = await encoder.createTx({
                 ...(bareNativePayment ? {} : { data: createResult.actionString }),
                 ...effectiveEncoderOpts,
+                ...deviceSignerBuildOpts(signer),
             });
         } catch (err) {
             throw annotateEncoderFeeRequirement(err, preflight.quote);
@@ -575,7 +596,9 @@ export async function submitWithSigner({
     // is refused here with a typed error instead of failing there after the
     // user approved the commit: the pre-dispatch check
     // Signer.js#assertCannotSignEnvelopeReveal says belongs in this file.
-    const needsPhase2 = encoded.encoding === 'P2SH' || encoded.encoding === 'P2WSH';
+    // Same reading as the fee placement above: a chunk label in any case is a
+    // two-transaction action, so its commit never goes out without the reveal.
+    const needsPhase2 = isChunkEncoding(encoded.encoding);
     if (needsPhase2 && !signerSupportsChunkReveal(signer)) {
         let signerKind;
         try { signerKind = signer.kind; } catch { signerKind = undefined; }
@@ -681,6 +704,8 @@ export async function submitWithSigner({
             // Prefer what the COMMIT was built with; an absent carry (older
             // composer, or the atomic path) falls back to today's behaviour.
             rawData: revealOpts?.rawData ?? effectiveEncoderOpts.rawData,
+            // Carried bytes already have the commit's stored representation.
+            compress: revealOpts ? false : effectiveEncoderOpts.compress,
             // The reveal's surplus sweep / floor pad lands here. Taking it from
             // the submit-side opts sent it to the spending address while the
             // commit's change went to the rotated one. Renderer-supplied, like
@@ -779,6 +804,12 @@ export async function submitWithSigner({
         txHex: signed.txHex,
         ...(revealSigned ? { revealTxid: revealSigned.txid, revealTxHex: revealSigned.txHex } : {}),
     });
+    // The durable checkpoint above yields to storage. Re-check mutable policy
+    // after it completes so a network switch or panic freeze cannot race the
+    // final pre-broadcast checks. Keep this outside the broadcast error wrapper:
+    // a refusal must retire the pending record, never enter the retry queue.
+    assertSigningAllowed();
+    if (typeof assertBroadcastAllowed === 'function') await assertBroadcastAllowed();
     try {
         await broadcastSigned(encoder, signed.txHex);
     } catch (err) {

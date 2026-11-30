@@ -21,7 +21,24 @@
  * @property {string} [query]           the filter value (block / address / source / token / status / feed index)
  * @property {string} [type]            how to interpret `query` (see the SDK method's type enum)
  * @property {object} [opts]            paging opts ({ page, limit, sortorder })
+ * @property {boolean} [allPages]       read down the explorer's `next_before` cursor until the
+ *   reply's `total` is covered; the reply then carries `truncated: true` when rows are still missing
  */
+
+import { followObligationPages } from '../market/obligationPaging.js';
+
+// A failure on the first page rejects to the caller. A page below it that
+// fails ends the walk, and the rows already read still come back flagged
+// `truncated` rather than being thrown away.
+function followRemainingPages(first, readPage) {
+    return followObligationPages(first, async (page) => {
+        try {
+            return await readPage(page);
+        } catch {
+            return null;
+        }
+    });
+}
 
 function requireSdk(params, ctx) {
     if (!params?.sdkRegistry) throw new Error(`${ctx}: sdkRegistry is required`);
@@ -40,10 +57,12 @@ function requireSdk(params, ctx) {
  * whether a market still takes bets.
  * @param {BetQueryOpts} params
  */
-export async function betFeedsForChain({ sdkRegistry, chainId, query, type, opts }) {
+export async function betFeedsForChain({ sdkRegistry, chainId, query, type, opts, allPages }) {
     const sdk = requireSdk({ sdkRegistry, chainId }, 'betFeedsForChain');
     if (typeof sdk.getBetFeeds !== 'function') throw new Error('betFeedsForChain: sdk.getBetFeeds is unavailable');
-    return sdk.getBetFeeds(query || null, type || null, opts);
+    const first = await sdk.getBetFeeds(query || null, type || null, opts);
+    if (!allPages) return first;
+    return followRemainingPages(first, (page) => sdk.getBetFeeds(query || null, type || null, { ...(opts || {}), ...page }));
 }
 
 /**
@@ -69,10 +88,12 @@ export async function betFeedDetail({ sdkRegistry, chainId, feedIndex, opts }) {
  * `address` is the bettor; `feed` scopes to one market.
  * @param {BetQueryOpts} params
  */
-export async function betsForQuery({ sdkRegistry, chainId, query, type, opts }) {
+export async function betsForQuery({ sdkRegistry, chainId, query, type, opts, allPages }) {
     const sdk = requireSdk({ sdkRegistry, chainId }, 'betsForQuery');
     if (typeof sdk.getBets !== 'function') throw new Error('betsForQuery: sdk.getBets is unavailable');
-    return sdk.getBets(query || null, type || null, opts);
+    const first = await sdk.getBets(query || null, type || null, opts);
+    if (!allPages) return first;
+    return followRemainingPages(first, (page) => sdk.getBets(query || null, type || null, { ...(opts || {}), ...page }));
 }
 
 /**
@@ -170,16 +191,20 @@ export async function projectBetPayout({
     if (typeof sdk?.betting?.projectPayout !== 'function') {
         throw new Error('projectBetPayout: sdk.betting.projectPayout is unavailable');
     }
-    // With no declared outcome count, size the list to at least reach the outcome
-    // being backed: an unbacked outcome is a normal thing to project on, and the
-    // caller has not given us anything to range-check it against.
+    // With no declared outcome count, preserve every valid pool and then pad only
+    // as far as the selected outcome. The 16-outcome consensus bound still caps
+    // dense input, while a declared count remains authoritative below.
     const index = Number(outcome);
     const declared = Number(outcomeCount);
-    const floor = Number.isInteger(declared) && declared > 0 && declared <= 16
-        ? declared
-        : (Number.isInteger(index) && index >= 0 ? Math.min(index + 1, 16) : 0);
+    const declaredSize = Number.isInteger(declared) && declared > 0 && declared <= 16
+        ? declared : null;
+    const normalizedPools = betPoolAmounts(pools, declaredSize ?? undefined).slice(0, 16);
+    if (declaredSize === null && Number.isInteger(index) && index >= 0) {
+        const minimumSize = Math.min(index + 1, 16);
+        while (normalizedPools.length < minimumSize) normalizedPools.push('0');
+    }
     return sdk.betting.projectPayout({
-        pools: betPoolAmounts(pools, floor),
+        pools: normalizedPools,
         outcome,
         stake,
         ...(feePct !== undefined && feePct !== null && { feePct }),

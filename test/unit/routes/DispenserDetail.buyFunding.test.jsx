@@ -18,6 +18,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import React from 'react';
+import { useFakeTimeouts } from '../../helpers/fakeTimeouts.js';
 import { MessagingProvider } from '../../../packages/core/src/shared/MessagingProvider.jsx';
 import { DispenserDetail } from '../../../packages/core/src/shared/routes/DispenserDetail.jsx';
 
@@ -51,10 +52,10 @@ const DISPENSER = {
     current_status: 'open',
 };
 
-function mount({ buyerHolds, dispenser = DISPENSER }) {
+function mount({ buyerHolds, buyerDivisibility = 0, dispenser = DISPENSER }) {
     const tokens = buyerHolds == null
         ? []
-        : [{ tick: 'MEMEVALID', quantity: buyerHolds, divisibility: 0 }];
+        : [{ tick: 'MEMEVALID', quantity: buyerHolds, divisibility: buyerDivisibility }];
     const messaging = {
         getDispenserByActionIndex: vi.fn().mockResolvedValue(dispenser),
         getAddressesByChain: vi.fn().mockResolvedValue(ADDRESSES),
@@ -112,7 +113,7 @@ async function settle() {
 }
 
 beforeEach(() => {
-    vi.useFakeTimers();
+    useFakeTimeouts();
 });
 
 afterEach(() => {
@@ -185,7 +186,8 @@ describe('dispenser Buy panel funding check (D-37)', () => {
 
     it('keeps fill counts above the safe integer limit exact', async () => {
         const messaging = mount({
-            buyerHolds: '90071992.54740993',
+            buyerHolds: '9007199254740993',
+            buyerDivisibility: 8,
             dispenser: {
                 ...DISPENSER,
                 get_amount: '0.00000001',

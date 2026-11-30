@@ -70,7 +70,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, readdirSync, realpathSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
-import { join, dirname, resolve as resolvePath } from 'node:path';
+import { basename, join, dirname, resolve as resolvePath } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
@@ -88,6 +88,17 @@ const UPDATE_VERIFY = resolvePath(HERE, '../../packages/desktop/main/updateVerif
 const WALLET_ROOT = resolvePath(HERE, '../..');
 
 export const RECORD_VERSION = 1;
+
+export function artifactArch(name) {
+    const file = basename(String(name));
+    if (file.includes('arm64') || file.includes('aarch64')) return 'arm64';
+    if (file.includes('armv7l') || file.includes('armhf')) return 'armv7l';
+    if (file.includes('universal')) return 'universal';
+    if (file.includes('i386') || file.includes('i686') || file.includes('ia32')) return 'ia32';
+    if (file.includes('x86_64') || file.includes('amd64')
+        || file.includes('-x64') || file.includes('_x64')) return 'x64';
+    return null;
+}
 
 // ------------------------------------------------- the automated swap check
 //
@@ -315,13 +326,10 @@ function assign(entry, key, value) {
  * anywhere. `selection` reports which of the two branches fired so a
  * rehearsal can refuse the fallback rather than pass on a coin flip.
  *
- * `candidates` is reported because the fallback is only DANGEROUS when
- * there was a choice to get wrong. Linux gets one pointer per arch, so
- * its ymls list a single AppImage and taking the first is taking the only
- * one; Windows and macOS put both arches in one file, where the same
- * branch silently hands a machine the other architecture's installer.
- * Same upstream code path, opposite consequence, so the caller needs the
- * count to tell them apart.
+ * `candidates` is reported because a fallback among several files is
+ * order-dependent and is refused immediately. A one-file fallback still
+ * needs the caller's independent filename architecture check before it is
+ * accepted.
  *
  * macOS is NOT only `findFile`. MacUpdater first runs `filterFilesForArch`
  * over the list, and an Apple-silicon Mac (Rosetta included) keeps only the
@@ -398,6 +406,22 @@ export function swapExercisesLane(swap) {
     if (!lane) return false;
     if (swap['exercised-arch'] !== undefined) return swap['exercised-arch'] === lane.arch;
     return deviceInstalledArch(lane) === lane.arch;
+}
+
+/**
+ * Whether a human swap entry updated a version to itself, the case validateSwapCheck refuses
+ * for machine results as "nothing was swapped". An entry without `to` claims a swap into the
+ * record's own release, so its target is the record tag; one without `from` is not judged here.
+ *
+ * @param {{from?: string, to?: string}} swap
+ * @param {string} recordTag
+ * @returns {boolean}
+ */
+export function swapIsSameVersion(swap, recordTag) {
+    const norm = (v) => String(v ?? '').trim().replace(/^v/, '');
+    const from = norm(swap?.from);
+    if (!from) return false;
+    return from === (norm(swap?.to) || norm(recordTag));
 }
 
 /** Whether a lane's named device installs another lane's artifact, so `attest` refuses it for this lane. */
@@ -534,6 +558,16 @@ export async function probeLane({ lane, feedBase, channel, tag, fetch: fetchImpl
             `${lane.arch} matched no filename and fell back to the first of ${candidates} `
             + `listed .${lane.format} files (${file.url}). electron-updater would hand this `
             + 'machine that artifact whatever arch it is. Artifact names must carry their arch.',
+        );
+    }
+    const selectedArch = artifactArch(file.url);
+    entry.checks.selectedArch = selectedArch;
+    if (selectedArch !== lane.arch) {
+        return fail(
+            'selection',
+            `${lane.id} requires ${lane.arch}, but selected ${file.url} names `
+            + `${selectedArch ?? 'no arch token'}. electron-updater would install that artifact `
+            + 'for this lane.',
         );
     }
 
@@ -1022,7 +1056,9 @@ export function coverageDemand({ lanesText, releaseArtifacts }) {
     let carried = { oses: new Set(), direct: [] };
     if (releaseArtifacts !== undefined) {
         const oses = osesInRelease(releaseArtifacts);
-        if (oses === null) return everything('the release named by --prod-input carries no artifacts');
+        if (oses === null) {
+            return everything('the release named by --prod-input carries no artifact any lane recognises');
+        }
         carried = { oses, direct: lanesInRelease(releaseArtifacts).directLanes };
     }
     const demanded = new Set();
@@ -1195,24 +1231,29 @@ export function resolveProdFeed(repo) {
  * release ships" are answered by one rule rather than two.
  *
  * A 404 means the tag published no manifest at all. Every other non-OK
- * status throws, so the caller can fail shut rather than read an error
- * page as an empty release.
+ * status, or a 200 that is not a complete manifest for this tag, throws so
+ * the caller fails shut rather than reading an error page as an empty release.
  *
  * @returns {Promise<{oses: Set<string>, source: string}>}
  */
 export async function publishedOsesAt({ previousTag, prodFeedBase, fetchImpl = fetch }) {
     const url = `${String(prodFeedBase).replace(/\/+$/, '')}/RELEASE_HASHES/${previousTag}.txt`;
+    const parsed = await readPublishedManifest({ url, tag: previousTag, fetchImpl });
+    if (!parsed) return { oses: new Set(), source: `${url} (404, nothing published)` };
+    return { oses: osesInRelease([...parsed.entries.keys()]) || new Set(), source: url };
+}
+
+async function readPublishedManifest({ url, tag, fetchImpl }) {
     const res = await fetchImpl(url);
-    if (res.status === 404) return { oses: new Set(), source: `${url} (404, nothing published)` };
+    if (res.status === 404) return null;
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-    const text = await res.text();
-    // sha256sum format: `<hash>  ./<name>`. `#` lines are the header.
-    const names = text.split('\n')
-        .map((l) => l.trim())
-        .filter((l) => l && !l.startsWith('#'))
-        .map((l) => l.split(/\s+/).slice(1).join(' '))
-        .filter(Boolean);
-    return { oses: osesInRelease(names) || new Set(), source: url };
+    const { parseManifest } = await import(pathToFileURL(UPDATE_VERIFY).href);
+    const parsed = parseManifest(await res.text());
+    if (!parsed.ok) throw new Error(`${url} is not a release manifest (${parsed.reason})`);
+    if (parsed.header.tag?.replace(/-resign\d+$/, '') !== tag) {
+        throw new Error(`${url} describes ${parsed.header.tag || 'no tag'}, not ${tag}`);
+    }
+    return parsed;
 }
 
 /**
@@ -1225,7 +1266,9 @@ export async function publishedOsesAt({ previousTag, prodFeedBase, fetchImpl = f
  * deliberately does not contain and whose signing identity does not exist.
  *
  * Same fail-shut posture: an unusable listing returns null, and callers
- * treat null as "every OS", which is the historical behaviour.
+ * treat null as "every OS", which is the historical behaviour. A non-empty
+ * listing that names no desktop artifact and no direct-lane artifact is
+ * unusable too.
  *
  * @returns {Set<string>|null}
  */
@@ -1242,6 +1285,11 @@ export function osesInRelease(releaseArtifacts) {
             && (lane.os !== 'darwin' || n.includes('mac')));
         if (hit) found.add(lane.os);
     }
+    // Nothing recognised and no direct-lane artifact either: a listing this
+    // function could not read, which is not the same as a release with no
+    // desktop half. An APK-only or android-plus-extension listing keeps its
+    // empty set, since it names a shape the direct lanes already claim.
+    if (found.size === 0 && !lanesInRelease(releaseArtifacts).direct) return null;
     return found;
 }
 
@@ -1433,9 +1481,16 @@ export function assertRecord({ record, tag, prodManifestSha256, releaseArtifacts
             + `${laneById(swap.lane).arch}, so it is not counted as ${swap.lane} evidence.`,
         );
     }
+    // An entry that updated a version to itself watched nothing, so it is reported and never counted.
+    const sameVersion = (s) => swapIsSameVersion(s, record.tag);
+    for (const swap of swaps.filter(sameVersion)) {
+        notes.push(`the swap on ${swap.lane} (${swap.device}) is from ${swap.from} to the same version, `
+            + 'so nothing was swapped and it is not counted.');
+    }
     // Desktop lanes only: a direct lane's swap says nothing about the desktop OS tally.
     const swappedOs = new Set(
-        swaps.filter(swapExercisesLane).map((s) => LANES.find((l) => l.id === s.lane)?.os).filter(Boolean),
+        swaps.filter((s) => swapExercisesLane(s) && !sameVersion(s))
+            .map((s) => LANES.find((l) => l.id === s.lane)?.os).filter(Boolean),
     );
     const requirement = record['swap-requirement'];
     // Checked whatever the release contains: this is the record's SHAPE,
@@ -1515,8 +1570,9 @@ export function assertRecord({ record, tag, prodManifestSha256, releaseArtifacts
                 problems.push(`lane ${result.id} failed at ${result.failed}: ${result.reason}`);
                 continue;
             }
-            const observed = swaps.find((s) => s.lane === lane.id);
-            if (observed && !lane.device) {
+            const claimed = swaps.find((s) => s.lane === lane.id);
+            const observed = swaps.find((s) => s.lane === lane.id && !sameVersion(s));
+            if (claimed && !lane.device) {
                 // `attest` refuses this, so it can only arrive by hand. An
                 // install-over that names no device is a claim about
                 // nothing, and it would otherwise silence the note below.
@@ -1890,6 +1946,10 @@ async function main(argv) {
             fail(`lane ${laneId} did not pass its feed-side probe, so there is nothing\n`
                 + '  a swap on it would prove. Fix the probe failure and re-run.');
         }
+        if (swapIsSameVersion({ from }, record.tag)) {
+            fail(`--from ${from} is the version this record is for (${record.tag}): nothing was swapped.\n`
+                + '  --from is the version that was installed BEFORE the update.');
+        }
         record.swaps = record.swaps || [];
         record.swaps.push({
             lane: laneId,
@@ -2043,6 +2103,8 @@ async function main(argv) {
                 for (const swap of record.swaps || []) {
                     // A swap that installed another lane's artifact covers nothing for its own lane.
                     if (!swapExercisesLane(swap)) continue;
+                    // A swap from a version to itself watched nothing.
+                    if (swapIsSameVersion(swap, record.tag)) continue;
                     // A swap filed against a runner was not watched by anyone.
                     if (deviceNamesCiRunner(swap.device)) continue;
                     seen.set(swap.lane, { tag: record.tag, device: swap.device, at: swap.at });
@@ -2173,7 +2235,8 @@ function earlierTagsOf(repo, tag, run = gitRun) {
  * The previous PUBLISHED release: the newest earlier tag whose manifest the production feed serves.
  *
  * An unpublished tag's 404 must never read as "nothing to update from", so a 404 is skipped and
- * named, and any other answer that cannot name a published tag THROWS rather than waive the swap.
+ * named. Every other answer must be a complete manifest for that tag or this THROWS rather than
+ * waive the swap.
  *
  * @returns {Promise<{previousTag: string|null, skipped: string[]}>}
  */
@@ -2188,17 +2251,16 @@ export async function previousPublishedTag({ repo, tag, prodFeedBase, fetchImpl 
     const skipped = [];
     for (const candidate of earlier) {
         const url = `${String(prodFeedBase).replace(/\/+$/, '')}/RELEASE_HASHES/${candidate}.txt`;
-        let res;
+        let parsed;
         try {
-            res = await fetchImpl(url);
+            parsed = await readPublishedManifest({ url, tag: candidate, fetchImpl });
         } catch (err) {
             throw new Error(`could not read ${url} (${String(err?.message || err)}).\n  ${override}`);
         }
-        if (res.status === 404) {
+        if (!parsed) {
             skipped.push(candidate);
             continue;
         }
-        if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}.\n  ${override}`);
         return { previousTag: candidate, skipped };
     }
     throw new Error(`none of the ${earlier.length} earlier tag(s) has a manifest on ${prodFeedBase}. `

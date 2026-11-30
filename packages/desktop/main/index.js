@@ -90,8 +90,10 @@ import {
     registerProtocolClients,
 } from './protocol.js';
 import { attachSignerBridgeListener } from './signerBridgeListener.js';
+import { attachSiteRequestHandler, SITE_REQUEST_CHANNEL } from './siteRequest.js';
 import { createTrezorBridge } from './trezorBridgeWindow.js';
 import { attachUpdater, desktopInstallChannel } from './updater.js';
+import { retainUpdaterEvent } from './updaterState/retainUpdaterEvent.js';
 import { applyTorRouting, applyProxyToSession } from './torRouting.js';
 import {
     installProcessErrorHandlers,
@@ -101,6 +103,7 @@ import {
 } from './errorBoundary.js';
 import { stateChangeForMessage } from './multiWindowState.js';
 import { saveBackupFile } from './backupSave.js';
+import { registerPickedFile } from './pickedFileRegistration.js';
 import { writeFile as writeFileAsync } from 'node:fs/promises';
 import { createQuitDeferral, isQuitDeferringMessage } from './quitGuard.js';
 import {
@@ -1156,7 +1159,8 @@ void runMainTask(async () => {
     // electron-updater is active only in packaged direct-download builds.
     // Events relay to every open renderer so every window can surface an
     // update offer. The launch check starts before the first window exists,
-    // so the latest event is retained for a renderer that subscribes later.
+    // so the latest offer or download state is retained for a renderer that
+    // subscribes later; a checking or failed-check event does not replace it.
     // `getState` returns the broadcast shape and keeps one rendering path.
     let lastUpdaterEvent = null;
     let downloadAndInstall = null;
@@ -1172,7 +1176,7 @@ void runMainTask(async () => {
             resourcesPath: process.resourcesPath,
             onEvent: (event) => {
                 if (updateCheckVisible) event.userInitiated = true;
-                lastUpdaterEvent = event;
+                lastUpdaterEvent = retainUpdaterEvent(lastUpdaterEvent, event);
                 broadcastToWindows('xchain:updater', event);
             },
             canRestart: () => activeSendOperations === 0,
@@ -1358,6 +1362,15 @@ void runMainTask(async () => {
         }
     });
 
+    // A file the user picked, as the preload resolved it: answers an opaque
+    // token and the size, never the path. Main opens an upload's file only
+    // through a token issued here, so page script cannot name a path.
+    ipcMain.handle('xchain:register-picked-file', async (event, ...args) => {
+        if (!isTrustedSender(event)) return null;
+        if (args.length !== 1) return null;
+        return registerPickedFile(args[0]);
+    });
+
     // Save an encrypted backup through the native dialog. The renderer hands
     // the file and a suggested name; main picks nothing itself and answers
     // with the written path or "not saved", which is what lets the backup
@@ -1455,6 +1468,27 @@ void runMainTask(async () => {
     // main-process MessageHost. `action.*.hw` handlers consult the
     // same process-wide `signerBridge` registry this listener feeds.
     attachSignerBridgeListener({ ipcMain, isTrustedSender });
+    attachSiteRequestHandler({
+        ipcMain,
+        isTrustedSender,
+        register: (_channel, listener) => {
+            ipcMain.handle(SITE_REQUEST_CHANNEL, async (event, ...args) => {
+                if (!isTrustedSender(event)) return { sent: false, reason: 'FORBIDDEN_SENDER' };
+                return listener(event, ...args);
+            });
+        },
+        dependencies: async () => {
+            const settings = runtime?.vault
+                ? await flowsLib.getSettings(runtime.vault)
+                : null;
+            return {
+                openExternal: shell.openExternal,
+                fetchImpl: globalThis.fetch,
+                developerMode: settings?.developerMode === true,
+                tor: settings?.privacy?.torRouting === true,
+            };
+        },
+    });
 
     // §24.6 / G057: install the application menu (File → New Window)
     // before opening the primary window so the accelerator is live the

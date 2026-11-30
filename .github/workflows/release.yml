@@ -444,7 +444,9 @@ jobs:
       - name: Install snapcraft (Snap Store lane, §16)
         if: env.SNAP_CSC_LINK != ''
         run: |
-          sudo snap install snapcraft --classic
+          sudo apt-get update
+          sudo apt-get install --yes squashfs-tools
+          sudo snap install snapcraft --channel=latest/stable --classic
           sudo lxd init --auto
           if sudo iptables -S DOCKER-USER >/dev/null 2>&1; then
             sudo iptables -I DOCKER-USER -i lxdbr0 -j ACCEPT
@@ -466,6 +468,24 @@ jobs:
         env:
           XCHAIN_BUILD_SNAP: '1'
         run: pnpm -C packages/desktop dist --linux snap --x64 --arm64
+      - name: Assert both snaps carry the desktop entry
+        if: env.SNAP_CSC_LINK != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for arch in amd64 arm64; do
+            snaps=(packages/desktop/dist/*_"${arch}".snap)
+            if [ "${#snaps[@]}" -ne 1 ]; then
+              echo "::error::expected one ${arch} snap, found ${#snaps[@]}"
+              exit 1
+            fi
+            listing="$(unsquashfs -l "${snaps[0]}")"
+            if ! grep -qE '(^|/)meta/gui/xchain-wallet\.desktop$' <<<"${listing}"; then
+              echo "::error::${snaps[0]} has no meta/gui/xchain-wallet.desktop"
+              exit 1
+            fi
+          done
       - name: Dev-mock gate
         run: bash tools/build-reproduce/check-no-dev-mock.sh
       # Blockmaps are delta-update metadata and differential updates are a
@@ -762,6 +782,7 @@ jobs:
           path: |
             packages/desktop/dist/*.dmg
             packages/desktop/dist/*mac*.zip
+            packages/desktop/dist/*-mas.pkg
             packages/desktop/dist/*.yml
           if-no-files-found: error
 
@@ -955,20 +976,18 @@ jobs:
       # rejected at ingestion for an identity mismatch, so a lane that ran
       # without these would produce exactly the artifact §15 warns about.
       #
-      # IT CARRIES THE SIGNING ENVIRONMENT TOO, and that is not belt-and-
-      # braces. `XCHAIN_BUILD_APPX=1` does not narrow the target list to the
-      # store package: the config emits nsis + zip + appx, so this step
-      # REBUILDS the two installers the step above just signed, into the same
-      # `dist/`, overwriting them. Without these values that rebuild is
-      # unsigned, and the release would upload unsigned twins of correctly
-      # signed files with nothing in the log to say so.
+      # Narrow this step to appx, as the store-only macOS and Linux steps are
+      # narrowed to their own targets, so it cannot rebuild the signed direct
+      # download installers. It intentionally carries no signing environment.
+      # With no certificate configured, app-builder-lib preserves the Partner
+      # Center publisher and leaves the package unsigned for Store ingestion.
+      # Keep signing subjects and certificate links scoped to the signed build
+      # steps so this package continues to match its store artifact class.
       - name: Build the Microsoft Store package (opt-in, §15)
         if: env.APPX_IDENTITY_NAME != '' && env.APPX_PUBLISHER != ''
         env:
           XCHAIN_BUILD_APPX: '1'
-          WIN_CSC_SUBJECT_NAME: ${{ secrets.WIN_CSC_SUBJECT_NAME }}
-          XCHAIN_REQUIRE_WIN_SIGNING: '1'
-        run: pnpm -C packages/desktop dist --win --x64 --arm64
+        run: pnpm -C packages/desktop dist --win appx --x64 --arm64
       - name: Drop delta metadata and build byproducts
         shell: bash
         run: rm -f packages/desktop/dist/*.blockmap packages/desktop/dist/builder-debug.yml
@@ -987,6 +1006,7 @@ jobs:
           path: |
             packages/desktop/dist/*.exe
             packages/desktop/dist/*win*.zip
+            packages/desktop/dist/*-appx.appx
             packages/desktop/dist/*.yml
           if-no-files-found: error
 
@@ -1068,6 +1088,10 @@ jobs:
         with:
           node-version: 22.23.2
           cache: pnpm
+      - name: Select Xcode 27.2 (27B52)
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_27.2.app/Contents/Developer
+          test "$(xcodebuild -version)" = $'Xcode 27.2\nBuild version 27B52'
       - run: pnpm install --frozen-lockfile
       - name: Pin SOURCE_DATE_EPOCH to the tag commit
         run: echo "SOURCE_DATE_EPOCH=$(git log -1 --pretty=%at)" >> "$GITHUB_ENV"
@@ -1095,6 +1119,10 @@ jobs:
         env:
           XCHAIN_RELEASE_TAG: ${{ github.ref_name }}
         run: pnpm --filter @xchain-wallet/mobile sync:ios
+      - name: Generate the watch targets
+        run: |
+          gem install --user-install xcodeproj --version 1.28.0 --no-document
+          ruby packages/mobile/scripts/add-watch-targets.rb
       - name: Show the version the project will build
         run: cat packages/mobile/ios/App/Version.xcconfig
       # No signing identity required, so this runs whether or not Apple
@@ -1107,6 +1135,32 @@ jobs:
              -destination 'generic/platform=iOS Simulator'
              CODE_SIGNING_ALLOWED=NO
              build
+      - name: Build WatchApp for the simulator
+        run: xcodebuild build
+             -scheme WatchApp
+             -project packages/mobile/ios/App/App.xcodeproj
+             -configuration Release
+             -destination 'generic/platform=watchOS Simulator'
+             CODE_SIGNING_ALLOWED=NO
+      - name: Test WatchApp on both watch sizes
+        run: |
+          set -euo pipefail
+          phone="$(xcrun simctl create 'XC Release iPhone' com.apple.CoreSimulator.SimDeviceType.iPhone-17)"
+          for watch_spec in \
+            '41mm:Apple-Watch-Series-9-41mm' \
+            '49mm:Apple-Watch-Ultra-4-49mm'
+          do
+            size="${watch_spec%%:*}"
+            device_type="${watch_spec#*:}"
+            watch="$(xcrun simctl create "XC Release Watch ${size}" \
+              "com.apple.CoreSimulator.SimDeviceType.${device_type}")"
+            xcrun simctl pair "$watch" "$phone"
+            xcodebuild test -scheme WatchApp \
+              -project packages/mobile/ios/App/App.xcodeproj \
+              -configuration Release \
+              -destination "platform=watchOS Simulator,id=${watch}" \
+              CODE_SIGNING_ALLOWED=NO
+          done
       - name: Resolve the published app association
         run: |
           association_domain="$(sed -n 's|.*applinks:\([^<]*\).*|\1|p' packages/mobile/ios/App/App/App.entitlements | head -1)"

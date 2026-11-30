@@ -6,8 +6,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import * as spec from '../../../../packages/bridge-spec/src/index.ts';
-import * as runtime from '../../../../packages/bridge-spec/src/runtime.js';
+import * as spec from '../../../../packages/connect/src/index.ts';
+import * as runtime from '../../../../packages/connect/src/runtime.js';
+import { providerReady } from '../../../../packages/connect/src/transportPick.js';
 import { BUNDLED_DESCRIPTORS } from '../../../../packages/core/src/registry/index.js';
 import { resolveAutoApproveScope } from '../../../../packages/core/src/shared/utils/originAutoApprove.js';
 import { EXAMPLE_CONNECT_OPTS } from '../../../../packages/test-dapp/src/example.ts';
@@ -21,14 +22,14 @@ const messaging = vi.hoisted(() => ({
     getSettings: vi.fn(async () => ({})),
     resolveApproval: vi.fn(async () => ({ approved: true })),
 }));
-vi.mock('../../../../packages/extension/src/approval/messaging.js', () => messaging);
+vi.mock('../../../../packages/core/src/shared/approval/index.js', () => messaging);
 
 const { ConnectApproval } = await import(
-    '../../../../packages/extension/src/approval/kinds/ConnectApproval.jsx'
+    '../../../../packages/core/src/shared/approval/ConnectApproval.jsx'
 );
 
 const bridgeSpecSource = readFileSync(
-    join(process.cwd(), 'packages/bridge-spec/src/index.ts'),
+    join(process.cwd(), 'packages/connect/src/index.ts'),
     'utf8',
 );
 const injectSource = readFileSync(
@@ -123,6 +124,8 @@ describe('provider interface conformance', () => {
             .filter((method) => method !== 'on' && method !== 'off')
             .sort();
         expect(expected.length).toBeGreaterThanOrEqual(13);
+        // `login` is the named request-path alias of `signIn`.
+        const expectedRequestPaths = [...expected, 'login'].sort();
         const inject = [...injectSource.matchAll(/\b(?:send|sendResult)\(\s*'bridge\.(\w+)'/g)]
             .map((match) => match[1]).sort();
         const publicBody = contentSource.match(/const PUBLIC_TYPES = new Set\(\[([\s\S]*?)\]\);/);
@@ -133,9 +136,9 @@ describe('provider interface conformance', () => {
         const publicTypes = publicEntries.map((entry) => entry.slice('bridge.'.length)).sort();
         const registered = [...handlersSource.matchAll(/\bregister\(\s*'bridge\.(\w+)'/g)]
             .map((match) => match[1]).sort();
-        expect([...new Set(inject)]).toEqual(expected);
-        expect([...new Set(publicTypes)]).toEqual(expected);
-        expect([...new Set(registered)]).toEqual(expected);
+        expect([...new Set(inject)]).toEqual(expectedRequestPaths);
+        expect([...new Set(publicTypes)]).toEqual(expectedRequestPaths);
+        expect([...new Set(registered)]).toEqual(expectedRequestPaths);
     });
 
     it('serves approved and rejected coSign results from the mock', async () => {
@@ -165,6 +168,7 @@ describe('provider interface conformance', () => {
         const result = await new MockXChainProvider().connect();
         expect(result.ok).toBe(true);
         expect(Object.keys(result).sort()).toEqual(interfaceFieldNames('ConnectSuccess'));
+        expect(result.version).toBe(runtime.BRIDGE_SPEC_VERSION);
         expect(result.supportedVersions).toEqual(runtime.BRIDGE_SUPPORTED_VERSIONS);
         expect(result.supportedVersions).toContain(result.version);
     });
@@ -191,7 +195,6 @@ describe('provider interface conformance', () => {
             () => provider.signAction({ chainId: 'bitcoin-regtest', action: 'SEND', params: {} }),
             () => provider.signPsbt({ chainId: 'bitcoin-regtest', psbtHex: '00', signingPaths: [] }),
             () => provider.coSign({ chainId: 'bitcoin-regtest', aggregateAddress: 'a', psbtHex: '00' }),
-            () => provider.signIn({ appId: 'app' }),
         ];
         for (const call of calls) {
             await expect(call()).resolves.toEqual({ ok: false, error: 'NOT_CONNECTED' });
@@ -228,15 +231,18 @@ describe('provider interface conformance', () => {
         });
         await provider.connect({ requestedChains: chains });
 
-        expect(interfaceFieldNames('SignInParams')).toEqual(['appId', 'chainId', 'chains', 'expiresInMs', 'nonce']);
+        expect(interfaceFieldNames('SignInParams')).toEqual(['appId', 'chainId', 'chains', 'expiresInMs', 'maxAddresses', 'nonce']);
         await expect(provider.signIn({ appId: 'example', chainId: 'litecoin-regtest' }))
             .resolves.toMatchObject({ ok: true, address: 'ltc-address', chainId: 'litecoin-regtest' });
         await expect(provider.signIn({ appId: 'example', chains: ['litecoin'] }))
             .resolves.toMatchObject({ ok: true, address: 'ltc-address', chainId: 'litecoin-regtest' });
         await expect(provider.signIn({ appId: 'example', chainId: 'dogecoin-regtest' }))
             .resolves.toEqual({ ok: false, error: 'ADDRESS_NOT_AUTHORIZED' });
-        await expect(provider.signIn({ appId: 'example' }))
-            .resolves.toMatchObject({ ok: true, address: 'btc-address', chainId: 'bitcoin-regtest' });
+        const multi = await provider.signIn({ appId: 'example', maxAddresses: 2 });
+        expect(multi).toMatchObject({ ok: true, address: 'btc-address', chainId: 'bitcoin-regtest' });
+        expect(multi.addresses).toHaveLength(2);
+        await expect(provider.signIn({ appId: 'example', maxAddresses: 6 }))
+            .resolves.toEqual({ ok: false, error: 'INVALID_PARAMS' });
     });
 
     it('pins the mock sign-in default expiry to the spec and refuses an invalid window', async () => {
@@ -256,6 +262,10 @@ describe('provider interface conformance', () => {
             .toBe(runtime.SIGN_IN_DEFAULT_EXPIRY_MS);
         for (const expiresInMs of [0, -1, Number.NaN, 'abc']) {
             await expect(provider.signIn({ appId: 'example', expiresInMs }))
+                .resolves.toEqual({ ok: false, error: 'INVALID_PARAMS' });
+        }
+        for (const appId of [undefined, null, '', 5, true, {}, []]) {
+            await expect(provider.signIn({ appId }))
                 .resolves.toEqual({ ok: false, error: 'INVALID_PARAMS' });
         }
     });
@@ -357,14 +367,18 @@ describe('single-source bridge runtime', () => {
             'isXChainAvailable',
             'getProvider',
             'generateNonce',
-            'makeSignInParams',
             'validateSignInChallenge',
         ];
         for (const name of names) expect(spec[name], name).toBe(runtime[name]);
     });
 
     it('pins inject literals to the published bridge constants', () => {
-        expect(literal('VERSION')).toBe(runtime.BRIDGE_SPEC_VERSION);
+        expect(literal('PROVIDER_VERSION')).toBe(runtime.PROTOCOL_VERSION);
+        expect(providerReady({ version: literal('PROVIDER_VERSION') })).toBe(true);
+        expect(injectSource).not.toMatch(/const VERSION = /);
+        const mock = new MockXChainProvider();
+        expect(mock.version).toBe(literal('PROVIDER_VERSION'));
+        expect(providerReady(mock)).toBe(true);
         expect(literal('READY_EVENT')).toBe(runtime.PROVIDER_READY_EVENT);
         expect(runtime.BRIDGE_SUPPORTED_VERSIONS).toContain(runtime.BRIDGE_SPEC_VERSION);
     });

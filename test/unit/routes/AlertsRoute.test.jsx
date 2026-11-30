@@ -81,6 +81,28 @@ describe('AlertsRoute', () => {
         expect(screen.getAllByLabelText('Unread')).toHaveLength(3);
     });
 
+    it('highlights a Payment due signing refusal and keeps its pay action', () => {
+        const onSelect = vi.fn();
+        mount({
+            alerts: [{
+                id: 'payment-due:bitcoin-mainnet:42',
+                type: 'payments',
+                label: 'Payment due',
+                title: 'Pay 0.5 BTC',
+                message: 'Order #42: sign to pay',
+                attention: 'autopay-cannot-sign',
+                at: now,
+                read: false,
+                action: { label: 'Pay now', onSelect },
+            }],
+        });
+
+        const copy = screen.getByText("Auto Pay can't sign this address. Tap to pay.");
+        expect(copy.closest('li')).toHaveClass(routeStyles.attention);
+        fireEvent.click(screen.getByRole('button', { name: 'Pay now' }));
+        expect(onSelect).toHaveBeenCalledOnce();
+    });
+
     it('filters every alert text, reports matches, highlights matches, and clears search', () => {
         mount();
         // No match line while nothing is filtered.
@@ -211,6 +233,19 @@ describe('AlertsRoute', () => {
 
         expect(await screen.findByText('BTC rose above $120,000')).toBeTruthy();
         expect(screen.queryByText('Payment due')).toBeNull();
+    });
+
+    it('lists a capped payments scan with no returned rows as a partial-list item', async () => {
+        messaging = {
+            listAlertInbox: vi.fn(async () => []),
+            getAddressesByChain: vi.fn(async () => ({ 'bitcoin-mainnet': [{ address: 'bc1qcapped' }] })),
+            getCoinpayObligationsForAddress: vi.fn(async () => ({ data: [], total: 2000, truncated: true })),
+        };
+        const onResumeCoinpay = vi.fn();
+        mount({ walletId: 'wallet-capped-scan', alerts: [], onResumeCoinpay });
+
+        expect(await screen.findByText('Some payments did not load')).toBeTruthy();
+        expect(screen.queryByRole('heading', { name: 'No notifications' })).toBeNull();
     });
 
     it('shows one plain empty state and has no serious accessibility violations', async () => {

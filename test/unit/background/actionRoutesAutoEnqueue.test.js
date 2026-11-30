@@ -33,7 +33,8 @@ vi.mock('@xchain-wallet/core', async (importOriginal) => {
     const actual = await importOriginal();
     const failing = {};
     for (const name of ['issueToken', 'sweepToken', 'dividendAction', 'orderAction', 'createPollAction',
-        'placeBetAction', 'depositAction', 'deployChunkedRun', 'submitLabelsPublication', 'publishLabelsNow']) {
+        'placeBetAction', 'depositAction', 'deployChunkedRun', 'createList', 'airdropAction',
+        'submitLabelsPublication', 'publishLabelsNow']) {
         failing[name] = (...args) => stubs.run(name, ...args);
     }
     // The one-shot label publish resolves the active address first; the stub vault has none.
@@ -58,13 +59,13 @@ function memCollection() {
     };
 }
 
-function makeHost() {
+function makeHost(activeNetwork = { current: 'regtest' }) {
     const sdk = { encoder: { broadcastTx: vi.fn() }, waitForAction: vi.fn() };
     const host = createBackgroundHost({
         vault: {
             pendingTxs: memCollection(),
             wallets: { list: async () => [{ id: W }] },
-            settings: { get: async () => ({ schemaVersion: 2, ads: { enabled: false, perChain: {} } }), put: async () => {} },
+            settings: { get: async () => ({ schemaVersion: 2, activeNetwork: activeNetwork.current, ads: { enabled: false, perChain: {} } }), put: async () => {} },
         },
         chainRegistry: { get: () => ({ id: CHAIN, coin: 'bitcoin', networkKind: 'regtest' }), list: () => [] },
         sdkRegistry: { get: () => sdk, for: () => sdk },
@@ -144,5 +145,80 @@ describe('a transient broadcast failure on any action joins the queue at once', 
             pendingTxId: `p-${flowName}`,
             adsCommit: { chainId: CHAIN, donationIncluded: true },
         });
+    });
+});
+
+describe('sweep active-network checks', () => {
+    it('refuses before the sweep flow signs on a different active network', async () => {
+        stubs.run = vi.fn();
+        const call = makeHost({ current: 'testnet' });
+
+        const response = await call('action.sweep', { walletId: W, chainId: CHAIN });
+
+        expect(response.ok).toBe(false);
+        expect(response.error.name).toBe('ActiveNetworkChangedError');
+        expect(response.error.message).toContain('review the action again');
+        expect(stubs.run).not.toHaveBeenCalled();
+    });
+
+    it('rechecks after signing and refuses before broadcast', async () => {
+        const activeNetwork = { current: 'regtest' };
+        const broadcast = vi.fn();
+        stubs.run = vi.fn(async (_name, opts) => {
+            activeNetwork.current = 'testnet';
+            await opts.beforeBroadcast();
+            broadcast();
+            return { txid: 'must-not-broadcast' };
+        });
+        const call = makeHost(activeNetwork);
+
+        const response = await call('action.sweep', { walletId: W, chainId: CHAIN });
+
+        expect(response.ok).toBe(false);
+        expect(response.error.name).toBe('ActiveNetworkChangedError');
+        expect(broadcast).not.toHaveBeenCalled();
+    });
+
+    it('rechecks after the durable checkpoint and refuses a later network switch', async () => {
+        const activeNetwork = { current: 'regtest' };
+        const broadcast = vi.fn();
+        stubs.run = vi.fn(async (_name, opts) => {
+            await opts.beforeBroadcast();
+            activeNetwork.current = 'testnet';
+            await opts.assertBroadcastAllowed();
+            broadcast();
+            return { txid: 'must-not-broadcast' };
+        });
+        const call = makeHost(activeNetwork);
+
+        const response = await call('action.sweep', { walletId: W, chainId: CHAIN });
+
+        expect(response.ok).toBe(false);
+        expect(response.error.name).toBe('ActiveNetworkChangedError');
+        expect(broadcast).not.toHaveBeenCalled();
+    });
+});
+
+describe('multi-step action active-network checks', () => {
+    it.each([
+        ['action.createList', 'createList'],
+        ['action.airdrop', 'airdropAction'],
+    ])('%s rechecks after its durable checkpoint', async (route, flowName) => {
+        const activeNetwork = { current: 'regtest' };
+        const broadcast = vi.fn();
+        stubs.run = vi.fn(async (name, opts) => {
+            expect(name).toBe(flowName);
+            activeNetwork.current = 'testnet';
+            await opts.assertBroadcastAllowed();
+            broadcast();
+            return { txid: 'must-not-broadcast' };
+        });
+        const call = makeHost(activeNetwork);
+
+        const response = await call(route, { walletId: W, chainId: CHAIN });
+
+        expect(response.ok).toBe(false);
+        expect(response.error.name).toBe('ActiveNetworkChangedError');
+        expect(broadcast).not.toHaveBeenCalled();
     });
 });

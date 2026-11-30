@@ -8,6 +8,7 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
+import { isDeviceAddressSource } from '../../schemas/constants.js';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     Screen,
@@ -76,9 +77,11 @@ import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useSignerReady } from '../hooks/useSignerReady.js';
 import { useSettings } from '../hooks/useSettings.js';
 import { useWalletMode } from '../hooks/useWalletMode.js';
+import { useRegistryVersion } from '../hooks/useSupportedChains.js';
 import { getActiveNetwork } from '../../flows/effectiveNetwork.js';
 import { activeNetworkLabel } from '../utils/activeNetworkSwitch.js';
 import { useConfirmAction } from '../hooks/useConfirmAction.js';
+import { createSendConfirmSnapshot } from './send/confirmSnapshot.js';
 import { isHwSignBack } from '../../signers/hardwareSession.js';
 import { prebuiltPsbtFromComposed } from '../../flows/prebuiltPsbtFromComposed.js';
 import { ActionConfirmScreen } from '../components/ActionConfirmScreen.jsx';
@@ -91,7 +94,7 @@ import {
     resolvePreflightPrivacy,
     resolveTestSendFiat,
 } from '../../schemas/settings.js';
-import { createUndoSendRequest, isUndoSendCancellation } from '../../flows/undoSend.js';
+import { createUndoHoldId, createUndoSendRequest, isUndoSendCancellation } from '../../flows/undoSend.js';
 import { checkRecipientNovelty } from '../../flows/recipientNovelty.js';
 import { classifySignRisk } from '../../flows/signRiskClassifier.js';
 import { isDemoWallet } from '../../flows/demoMode.js';
@@ -251,6 +254,7 @@ import {
 import { customFeeReviewStop } from '../../flows/feeEstimate.js';
 import { coinToFiatExact, fiatToCoin } from '../../flows/priceLookup.js';
 import { useTickFiatRate } from '../hooks/useFiatRate.js';
+import { usePriceAlertPrices } from '../hooks/usePriceAlertPrices.js';
 import { useFeeFiat } from '../hooks/useFeeFiat.js';
 import { HwSignBlock } from '../components/HwSignBlock.jsx';
 import { useToast } from '../components/ToastHost.jsx';
@@ -292,6 +296,7 @@ import {
 } from '../utils/amountFormat.js';
 import { dustThresholdForCoin } from '../../sdk/nativeFeePreflight.js';
 import { encoderFieldError } from '../../sdk/encoderFieldErrors.js';
+import { protocolDestinationFindings } from '../utils/protocolDestination.js';
 // Ahead of this file's own sheet, so the shared button base loads first and
 // the hero's rules follow it; a CSS-file composes would inline a second copy
 // of Button.module.css.
@@ -320,8 +325,8 @@ import { classifyEntryStatusWithoutMempool } from '../utils/historyFilter.js';
 import { startVisibleInterval } from '../utils/visibleInterval.js';
 import { PENDING_POLL_INTERVAL_MS } from '../../flows/balances.js';
 import {
-    externalIndexOf,
     hasAnyAddress,
+    newestDerivedExternalId,
     signingAddressesByChain,
     WATCH_ONLY_SIGNING_MESSAGE,
 } from '../addressSelection.js';
@@ -692,6 +697,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     const confirmBusy = ['composing', 'preflighting', 'ready', 'signing', 'rechecking']
         .includes(confirmAction.phase);
     const confirmLaunchRef = useRef(false);
+    const confirmSendSnapshotRef = useRef(null);
     const submitInFlightRef = useRef(false);
 
     // §34.2: Cmd/Ctrl+Enter submits the visible stage's form (compose ->
@@ -1795,24 +1801,13 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         // from-address half is skipped.
         if (pickedSourceChain !== chainId) {
             // Prefer the chain's active (operating) address; fall back to the
-            // newest HD external address when no active address is resolvable.
+            // newest HD external address, then the newest hardware-device one,
+            // when no active address is resolvable.
             const activeId = activeByChain[chainId]?.id;
             if (activeId && all.some((a) => a.id === activeId)) {
                 setFromAddressId(activeId);
             } else {
-                const addrs = all.filter(
-                    (a) => a.source === 'hd' && externalIndexOf(a.derivationPath) !== null,
-                );
-                if (addrs.length > 0) {
-                    const sorted = [...addrs].sort((a, b) => {
-                        const ai = (externalIndexOf(a.derivationPath) ?? -1);
-                        const bi = (externalIndexOf(b.derivationPath) ?? -1);
-                        return bi - ai;
-                    });
-                    setFromAddressId(sorted[0].id);
-                } else {
-                    setFromAddressId(null);
-                }
+                setFromAddressId(newestDerivedExternalId(all));
             }
         }
         // Default the tick to the native coin only when the field is
@@ -2030,7 +2025,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 if (cancelled) return;
                 setPreviewBalances({
                     loading: false,
-                    error: 'Balances could not be loaded. Check your connection and try again.',
+                    error: true,
                     sdkShape: null,
                 });
             });
@@ -2193,13 +2188,48 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         })) : [],
         enabled: !isDemo && isMultiSend,
     });
+    const dispenserFiatAlerts = useMemo(() => {
+        const codes = new Set();
+        const groups = isMultiSend ? dispensersByRecipient : [dispensersAtDestination];
+        for (const group of groups) {
+            for (const dispenser of group || []) {
+                const code = String(dispenser?.row?.fiat_code || '').trim().toUpperCase();
+                if (code) codes.add(code);
+            }
+        }
+        return [...codes].sort().map((fiatCurrency) => ({ chainId, fiatCurrency }));
+    }, [chainId, isMultiSend, dispensersByRecipient, dispensersAtDestination]);
+    const dispenserFiatPriceFor = usePriceAlertPrices({
+        alerts: dispenserFiatAlerts,
+        allowCoingeckoFallback: settings?.privacy?.priceDataEnabled !== false,
+    });
+    const dispenserFiatRateFor = useCallback((fiatCurrency) => dispenserFiatPriceFor({
+        chainId,
+        fiatCurrency,
+    }), [chainId, dispenserFiatPriceFor]);
     const dispenserNotice = useMemo(() => (isMultiSend
         ? multiDispenserDestinationNotice({
             dispensersByRecipient, payer: fromAddress?.address, amounts: sendLegs.map((leg) => leg.amount),
+            fiatRateFor: dispenserFiatRateFor,
         })
         : dispenserDestinationNotice({
             dispensers: dispensersAtDestination, payer: fromAddress?.address, amount: String(amount).trim(),
-        })), [isMultiSend, dispensersByRecipient, sendLegs, dispensersAtDestination, fromAddress?.address, amount]);
+            fiatRateFor: dispenserFiatRateFor,
+        })), [
+        isMultiSend, dispensersByRecipient, sendLegs, dispensersAtDestination,
+        fromAddress?.address, amount, dispenserFiatRateFor,
+    ]);
+    const protocolDestinationWarnings = useMemo(() => {
+        const destinations = isMultiSend ? sendLegs.map((leg) => leg.to) : [toAddress];
+        return protocolDestinationFindings(destinations, chainId).map(({ index, kind }) => {
+            const warning = t(kind === 'bridge'
+                ? 'send.destination.bridgeWarning'
+                : 'send.destination.burnWarning');
+            return isMultiSend
+                ? t('send.destination.recipientWarning', { number: index + 1, warning })
+                : warning;
+        });
+    }, [isMultiSend, sendLegs, toAddress, chainId]);
     const dispenserNoticeBlock = dispenserNotice ? (
         <div data-testid="send-dispenser-notice">
             <StatusMessage variant="status">
@@ -2275,6 +2305,11 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         }
         return /** @type {{ mode: 'low' | 'normal' | 'fast' | 'custom', customRate?: number }} */ ({ mode: 'normal' });
     });
+    const registryVersion = useRegistryVersion(chainRegistry);
+    const feeUnitRef = useRef({
+        chainId,
+        unit: chainId ? resolveFeeUnit(chainRegistry.get(chainId)) : null,
+    });
     const prefillFeeConsumedRef = useRef(Boolean(
         (prefill?.feePriority && ['low', 'normal', 'fast'].includes(prefill.feePriority))
         || (prefill?.feeSelection && ['low', 'normal', 'fast', 'custom'].includes(prefill.feeSelection.mode)),
@@ -2316,6 +2351,25 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         }
     }, [chainId, chainFeeSettings]);
 
+    // Keep a custom choice stable in smallest units per kB when a live
+    // descriptor changes only how that rate is displayed.
+    useEffect(() => {
+        const unit = chainId ? resolveFeeUnit(chainRegistry.get(chainId)) : null;
+        const previous = feeUnitRef.current;
+        feeUnitRef.current = { chainId, unit };
+        if (!chainId || previous.chainId !== chainId || previous.unit === unit
+            || feePick.mode !== 'custom') return;
+        const customRate = Number(feePick.customRate);
+        if (!Number.isFinite(customRate)) return;
+        const perKb = displayRateToSettingsCustom(previous.unit, customRate);
+        setFeePick((current) => current.mode === 'custom'
+            ? { ...current, customRate: settingsCustomToDisplayRate(unit, perKb) }
+            : current);
+        // registryVersion is the registry mutation signal; feePick is read from
+        // the render caused by that signal and must not retrigger conversion.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [chainId, registryVersion]);
+
     // §44.3 RBF toggle, in the shared Advanced section. The per-send
     // preference seeds from the chain's resolved fee config (§35.10: resolved
     // even with no stored entry, so a chain switch always reseeds) until the
@@ -2347,7 +2401,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             .then((tiers) => { if (!cancelled && tiers) setFeeTiers(tiers); })
             .catch(() => { /* keep the placeholder seed */ });
         return () => { cancelled = true; };
-    }, [chainId, messaging, isDemo]);
+    }, [chainId, messaging, isDemo, registryVersion]);
 
     const feeEstimate = useMemo(() => {
         if (!chainId) return null;
@@ -2364,7 +2418,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         const liveTier = feeTiers ? feeTiers[feePick.mode] : null;
         if (liveTier) return liveTier;
         return estimateNativeSendFee({ chainId, chainRegistry, speed: feePick.mode });
-    }, [chainId, feePick, feeTiers]);
+    }, [chainId, feePick, feeTiers, registryVersion]);
 
     const coinControlChange = useMemo(() => {
         const ticker = nativeTickerFor(descriptor) || '';
@@ -2784,6 +2838,8 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     // unavailable; then its amount is unknown, not zero.
     const sourceHalfUnavailable = Array.isArray(previewBalances.sdkShape?.unavailable)
         && previewBalances.sdkShape.unavailable.includes(isNativeSend ? 'native' : 'tokens');
+    const sourcePendingUnknown = isNativeSend && !sourceHalfUnavailable
+        && previewBalances.sdkShape?.native?.pendingUnknown === true;
     const sourceLacksTick = useMemo(() => {
         if (previewBalances.loading || previewBalances.error || !previewBalances.sdkShape || sourceHalfUnavailable) return null;
         const tickUpper = tick.trim().toUpperCase();
@@ -3142,7 +3198,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         setStage('review');
     }
 
-    const isHwSource = fromAddress?.source === 'trezor' || fromAddress?.source === 'ledger';
+    const isHwSource = isDeviceAddressSource(fromAddress?.source);
     const hasNovelSendRecipient = useMemo(() => {
         const desc = chainId ? chainRegistry.get(chainId) : null;
         if (!isHwSource || !desc?.coin) return false;
@@ -3243,6 +3299,15 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 ...(isMultiSend ? { legs: sendLegs } : {}),
                 ...(createUndoSendRequest(settings) || {}),
             };
+            confirmSendSnapshotRef.current = createSendConfirmSnapshot({
+                sendBase,
+                sendTotals,
+                isMultiSend,
+                isNativeSend,
+                coinControlEnabled,
+                coinControlLabel,
+                feeEstimateAmount: feeEstimate?.coinAmount,
+            });
             setSubmitError(null);
             setSubmitErrorCause(null);
             const res = await confirmAction.confirm({
@@ -3298,17 +3363,18 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     // lane, so its deferred outputs and any envelope must ride along.
                     const prebuiltPsbt = prebuiltPsbtFromComposed(composed);
                     const holding = Boolean(sendBase.holdId && sendBase.undoSeconds);
+                    const attempt = holding ? { ...sendBase, holdId: createUndoHoldId() } : sendBase;
                     if (holding) {
-                        undoHoldIdRef.current = sendBase.holdId;
+                        undoHoldIdRef.current = attempt.holdId;
                         setUndoHoldActive(true);
                         startUndoSend(sendBase.undoSeconds);
                     }
                     const dispatched = isHwSource
                         ? messaging.sendAssetHw({
-                            ...sendBase, signerId: fromAddress.signerId, prebuiltPsbt,
+                            ...attempt, signerId: fromAddress.signerId, prebuiltPsbt,
                         })
                         : messaging.sendToken({
-                            ...sendBase, password: passwordValueRef.current, prebuiltPsbt,
+                            ...attempt, password: passwordValueRef.current, prebuiltPsbt,
                         });
                     // A rejected attempt (wrong password, device retry) leaves the confirm
                     // open for another Approve. Its countdown ends here, or the retry
@@ -3394,7 +3460,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         feePerKb, settings, messaging, confirmAction, draft, haptic,
         isNativeSend, isHwSource, isMultiSend, sendLegs, sendTotals, startUndoSend,
         clearUndoHold, resetUndoSend, reportUndoHandoffOutcome, showToast, changeAddress, coinControlEnabled, selectedUtxos, maxActive,
-        feeTiers,
+        feeTiers, feeEstimate?.coinAmount, coinControlLabel,
     ]);
 
     // Why the review's Approve cannot send yet, or null. Approve never looks
@@ -3726,25 +3792,31 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     // fit small viewports); all other form state stays intact behind it. It goes
     // through the SHARED <ActionConfirmScreen>, which owns the exact fee and deltas.
     if (confirmModalOpen) {
-        // Hero and before and after, from what this form already holds:
-        // the amount, the recipient, the source's balances (unless hidden or
-        // unchecked) and the composed fee, else the form's fee estimate.
-        const sendTick = tick.trim().toUpperCase();
-        const nativeTick = nativeTickerFor(descriptor) || '';
+        // Transaction-defining copy comes from the same immutable snapshot
+        // handed to compose, never from the draft that remains behind it.
+        const snapshot = confirmSendSnapshotRef.current;
+        const summaryChainId = snapshot?.chainId || chainId;
+        const summaryDescriptor = chainRegistry.get(summaryChainId) || descriptor;
+        const snapshotLegs = Array.isArray(snapshot?.legs) ? snapshot.legs : [];
+        const snapshotTotals = Array.isArray(snapshot?.totals) ? snapshot.totals : [];
+        const snapshotMulti = snapshot?.isMultiSend === true;
+        const snapshotNative = snapshot?.isNativeSend === true;
+        const sendTick = String(snapshot?.tick || '').trim().toUpperCase();
+        const nativeTick = nativeTickerFor(summaryDescriptor) || '';
         const composedFeeSats = confirmAction.composed?.networkFeeSats;
         const sendFeeAmount = Number.isSafeInteger(composedFeeSats) && composedFeeSats >= 0
-            ? decimalStringFromSats(BigInt(composedFeeSats), descriptor)
-            : (feeEstimate?.coinAmount ? String(feeEstimate.coinAmount) : null);
-        const sendAmount = String(amount).trim();
+            ? decimalStringFromSats(BigInt(composedFeeSats), summaryDescriptor)
+            : snapshot?.feeEstimateAmount;
+        const sendAmount = String(snapshot?.amount || '').trim();
         // A hidden balance stays hidden here too. An unchecked one (the
         // network could not confirm it is current) is still the balance the
         // form shows, so it is the "before" this page shows.
-        const showBalances = !balancesHidden && !isMultiSend;
+        const showBalances = !balancesHidden && !snapshotMulti;
         const sendChanges = [];
         const nativeBefore = showBalances && nativeSourceBalance?.amount != null
             ? String(nativeSourceBalance.amount).trim()
             : '';
-        if (showBalances && isNativeSend && nativeBefore && sendFeeAmount && sendAmount) {
+        if (showBalances && snapshotNative && nativeBefore && sendFeeAmount && sendAmount) {
             const nativeAfter = sumDecimalStrings([nativeBefore, `-${sendAmount}`, `-${sendFeeAmount}`]);
             sendChanges.push({
                 label: t('components.confirmSummary.your', { tick: nativeTick }),
@@ -3769,7 +3841,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     });
                 }
             }
-        } else if (showBalances && !isNativeSend && sourceBalance?.amount != null && sendAmount) {
+        } else if (showBalances && !snapshotNative && sourceBalance?.amount != null && sendAmount) {
             const tokenBefore = String(sourceBalance.amount).trim();
             sendChanges.push({
                 label: t('components.confirmSummary.your', { tick: sendTick }),
@@ -3788,31 +3860,31 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         }
         const sendSummary = {
             verb: t('send.title'),
-            amount: isMultiSend ? '' : sendAmount,
+            amount: snapshotMulti ? '' : sendAmount,
             // Several assets have no one icon to show.
-            ticker: isMultiSend && sendTotals.length > 1 ? '' : sendTick,
-            chainId,
+            ticker: snapshotMulti && snapshotTotals.length > 1 ? '' : sendTick,
+            chainId: summaryChainId,
             direction: 'out',
-            address: fromAddress?.address,
-            recipient: isMultiSend ? undefined : (toAddress.trim() || undefined),
+            address: snapshot?.fromAddress || undefined,
+            recipient: snapshotMulti ? undefined : (String(snapshot?.to || '').trim() || undefined),
             // A multi-recipient send names its high-level count in the hero;
             // the facts card has one exact summary row per asset.
-            ...(isMultiSend ? {
-                target: `${sendLegs.length} recipients`,
-                recipients: sendLegs.map((leg) => ({ to: leg.to, tick: leg.tick.toUpperCase(), amount: leg.amount })),
-                totals: recipientTotalsText(sendLegs),
+            ...(snapshotMulti ? {
+                target: `${snapshotLegs.length} recipients`,
+                recipients: snapshotLegs.map((leg) => ({ to: leg.to, tick: leg.tick.toUpperCase(), amount: leg.amount })),
+                totals: recipientTotalsText(snapshotLegs),
             } : {}),
             changes: sendChanges,
-            networkFee: feeEstimate?.coinAmount ? { amount: String(feeEstimate.coinAmount), ticker: nativeTick } : undefined,
+            networkFee: snapshot?.feeEstimateAmount ? { amount: snapshot.feeEstimateAmount, ticker: nativeTick } : undefined,
             // The advanced choices the user made, as facts card rows (G127):
             // a default (automatic inputs, change back to the source, no fee
             // bumping) is not a detail that matters for this send. A decoded
             // Memo row, when the host sends one, wins over this one.
             facts: [
-                ...(trimmedMemo ? [{ label: t('send.memo'), value: trimmedMemo }] : []),
-                ...(rbfForSend ? [{ label: t('send.advanced.feeBumping'), value: t('send.advanced.allowed') }] : []),
-                ...(coinControlEnabled ? [{ label: t('send.advanced.coinControl'), value: coinControlLabel }] : []),
-                ...(changeAddress?.address ? [{ label: t('send.advanced.changeAddress'), value: changeAddress.address, address: true }] : []),
+                ...(snapshot?.memo ? [{ label: t('send.memo'), value: snapshot.memo }] : []),
+                ...(snapshot?.rbf ? [{ label: t('send.advanced.feeBumping'), value: t('send.advanced.allowed') }] : []),
+                ...(snapshot?.coinControlEnabled ? [{ label: t('send.advanced.coinControl'), value: snapshot.coinControlLabel }] : []),
+                ...(snapshot?.changeAddress ? [{ label: t('send.advanced.changeAddress'), value: snapshot.changeAddress, address: true }] : []),
             ],
         };
         return (
@@ -3822,12 +3894,12 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 formatNativeFee={formatConfirmFeeFiat}
                 walletId={walletId}
                 screenVariant={variant}
-                chainLabel={descriptor?.displayName || chainId}
+                chainLabel={summaryDescriptor?.displayName || summaryChainId}
                 // Fallback only: the composed PSBT's exact fee wins (§5.2.5).
-                feeText={feeEstimate?.coinAmount
+                feeText={snapshot?.feeEstimateAmount
                     ? t('send.networkFeeValue', {
-                        amount: feeEstimate.coinAmount,
-                        ticker: nativeTickerFor(descriptor) || '',
+                        amount: snapshot.feeEstimateAmount,
+                        ticker: nativeTick,
                     }).trim()
                     : undefined}
                 signerReady={signerReady}
@@ -3849,9 +3921,12 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 hwRequireExplicitConfirmReason={signRisk.reason}
                 extraWarnings={[
                     ...unusualSendWarnings,
+                    ...protocolDestinationWarnings,
                     ...(dispenserNotice?.warnings || []),
                 ]}
-                warningTestId={unusualSendWarnings.length > 0 ? 'send-unusual-warnings' : undefined}
+                warningTestId={unusualSendWarnings.length > 0 || protocolDestinationWarnings.length > 0
+                    ? 'send-unusual-warnings'
+                    : undefined}
                 extraCredentials={(
                     <>
                         {dispenserNoticeBlock}
@@ -4512,10 +4587,38 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 && sourceBalance && parseFloat(sourceBalance.amount || '0') > 0
                 ? { label: t('send.useMax'), onAction: onMax, icon: <Icon.MaxIcon /> }
                 : undefined}
-            onChangeCapture={() => {
+            onClickCapture={(event) => {
+                if (!confirmBusy) return;
+                event.preventDefault();
+                event.stopPropagation();
+            }}
+            onChangeCapture={(event) => {
+                if (confirmBusy) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    return;
+                }
                 if (submitError) setSubmitError(null);
                 if (submitFieldError) setSubmitFieldError(null);
             }}
+            onDropCapture={(event) => {
+                if (!confirmBusy) return;
+                event.preventDefault();
+                event.stopPropagation();
+            }}
+            onPasteCapture={(event) => {
+                if (!confirmBusy) return;
+                event.preventDefault();
+                event.stopPropagation();
+            }}
+            onKeyDownCapture={(event) => {
+                // Enter inside a recipient editor commits a row without a click,
+                // so it needs its own refusal while the request is composing.
+                if (!confirmBusy || event.key !== 'Enter') return;
+                event.preventDefault();
+                event.stopPropagation();
+            }}
+            aria-busy={confirmAction.composing || undefined}
             /*
               * State the signing freeze at the TOP of the form, so a duress observer
               * never watches a transaction get composed first. Duress-armed freezes
@@ -4596,7 +4699,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                         : (chainId ? [chainId] : [])}
                     chainRegistry={chainRegistry}
                     onNetworkChange={onNetworkChange}
-                    networkHelp="The chain this payment is sent on. Your From address, the token and the network fee are all on this network."
+                    networkHelp={t('send.networkHelp')}
                     address={fromAddress?.address || null}
                     addressId="send-from"
                     revealKey={sectionErrorKey(sendFormErrorIds.has('send-from'))}
@@ -4783,7 +4886,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     previewBalances.loading
                         ? ((balanceGateWaived || balanceGateSettledRef.current) ? t('send.balance.unknown') : t('common.loading'))
                         : previewBalances.error
-                            ? t('send.balance.unavailable', { error: previewBalances.error })
+                            ? t('send.balance.unknown')
                             : networkOffline && !isDemo && !previewBalances.sdkShape
                                 ? t('send.balance.unknown')
                                 : sourceHalfUnavailable
@@ -4801,6 +4904,11 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             />
             {maxNote ? (
                 <p className={styles.balanceHint} role="status">{maxNote}</p>
+            ) : null}
+            {sourcePendingUnknown && !previewBalances.loading && !previewBalances.error ? (
+                <p className={styles.balanceHint} role="status" data-testid="send-pending-unknown">
+                    {t('send.balance.pendingUnknown')}
+                </p>
             ) : null}
             {/* Say it while the amount field still has focus, not only on Send.
                 Suppressed once Send has already put the same sentence in the error map,

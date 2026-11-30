@@ -34,7 +34,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -46,6 +46,29 @@ const {
 
 const repoExpectations = readExpectations(root);
 
+{
+    const dir = mkdtempSync(join(tmpdir(), 'xchain-watch-bundle-'));
+    const files = [
+        'packages/mobile/ios/App/App.xcodeproj/project.pbxproj',
+        'packages/core/src/uri/xchainUri.js',
+        'packages/mobile/ios/App/App/Info.plist',
+        'packages/mobile/ios/App/App/App.entitlements',
+    ];
+    try {
+        for (const file of files) {
+            mkdirSync(dirname(join(dir, file)), { recursive: true });
+            writeFileSync(join(dir, file), readFileSync(join(root, file)));
+        }
+        const project = join(dir, files[0]);
+        writeFileSync(project, `${readFileSync(project)}\nPRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch;\nPRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch.widgets;`);
+        assert.equal(readExpectations(dir).bundleId, 'io.xchain.wallet.ios');
+        writeFileSync(project, `${readFileSync(project)}\nPRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch.other;`);
+        assert.throws(() => readExpectations(dir), /there is no single id/);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+
 // The one fact readExpectations cannot supply on a checkout where sync:ios has
 // not run: Version.xcconfig is generated and git-ignored. Pinned here so the
 // suite behaves the same on a fresh clone and on a machine mid-release.
@@ -55,7 +78,7 @@ const expected = { ...repoExpectations, marketingVersion: MARKETING, buildNumber
 
 assert.equal(expected.bundleId, 'io.xchain.wallet.ios',
     'the pbxproj bundle id did not come back; every check below would then compare undefined');
-assert.deepEqual(expected.associatedDomains, ['applinks:xchain.io'],
+assert.deepEqual(expected.associatedDomains, ['applinks:wallet.xchain.io', 'applinks:xchain.io'],
     'App.entitlements did not yield the associated-domains claim, so the link fixtures are meaningless');
 assert.ok(expected.usageDescriptionKeys.includes('NSCameraUsageDescription'),
     'the source Info.plist did not yield its usage descriptions');
@@ -76,7 +99,7 @@ const buildInfo = (over = {}) => ({
 const buildEntitlements = (over = {}) => ({
     'application-identifier': `829JG9YLH3.${expected.bundleId}`,
     'com.apple.developer.team-identifier': '829JG9YLH3',
-    'com.apple.developer.associated-domains': [APPLINK],
+    'com.apple.developer.associated-domains': expected.associatedDomains,
     'get-task-allow': false,
     ...over,
 });
@@ -608,6 +631,31 @@ if (process.platform === 'darwin') {
             '</dict></plist>',
         ].join('\n'));
 
+        const watchApp = join(app, 'Watch', 'WatchApp.app');
+        const widget = join(watchApp, 'PlugIns', 'WatchWidgets.appex');
+        const writeBundleInfo = (bundle, values) => {
+            mkdirSync(bundle, { recursive: true });
+            writeFileSync(join(bundle, 'Info.plist'), [
+                '<?xml version="1.0" encoding="UTF-8"?>',
+                '<plist version="1.0"><dict>',
+                ...Object.entries(values).map(plistEntry),
+                '</dict></plist>',
+            ].join('\n'));
+        };
+        const watchInfo = {
+            CFBundleIdentifier: `${expected.bundleId}.watch`,
+            CFBundleShortVersionString: cliMarketing,
+            CFBundleVersion: cliBuild,
+            WKCompanionAppBundleIdentifier: expected.bundleId,
+        };
+        const widgetInfo = {
+            CFBundleIdentifier: `${expected.bundleId}.watch.widgets`,
+            CFBundleShortVersionString: cliMarketing,
+            CFBundleVersion: cliBuild,
+        };
+        writeBundleInfo(watchApp, watchInfo);
+        writeBundleInfo(widget, widgetInfo);
+
         const cli = (args) => {
             try {
                 execFileSync('node', [VERIFIER, ...args], { encoding: 'utf8', stdio: 'pipe', cwd: root });
@@ -621,6 +669,22 @@ if (process.platform === 'darwin') {
             '--marketing-version', cliMarketing, '--build-number', cliBuild]);
         if (unsignedRun.code === 0) console.log('  ok   the CLI reads an XML Info.plist out of a .app');
         else { failures += 1; console.error(`  FAIL the CLI could not read a synthesised .app:\n${unsignedRun.out}`); }
+
+        writeBundleInfo(watchApp, { ...watchInfo, CFBundleVersion: '1' });
+        const badWatch = cli([app, '--stage', 'archive', '--unsigned',
+            '--marketing-version', cliMarketing, '--build-number', cliBuild]);
+        if (badWatch.code === 1 && /watch app CFBundleVersion is "1"/.test(badWatch.out)) {
+            console.log('  ok   the CLI rejects a watch app version that differs from the phone');
+        } else { failures += 1; console.error(`  FAIL the CLI did not inspect the watch app:\n${badWatch.out}`); }
+        writeBundleInfo(watchApp, watchInfo);
+
+        writeBundleInfo(widget, { ...widgetInfo, CFBundleVersion: '1' });
+        const badWidget = cli([app, '--stage', 'archive', '--unsigned',
+            '--marketing-version', cliMarketing, '--build-number', cliBuild]);
+        if (badWidget.code === 1 && /watch widgets CFBundleVersion is "1"/.test(badWidget.out)) {
+            console.log('  ok   the CLI rejects a widget version that differs from the phone');
+        } else { failures += 1; console.error(`  FAIL the CLI did not inspect the widget:\n${badWidget.out}`); }
+        writeBundleInfo(widget, widgetInfo);
 
         const signedRun = cli([app, '--stage', 'archive']);
         if (signedRun.code === 1 && /carries no entitlements at all/.test(signedRun.out)) {

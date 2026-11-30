@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 // Worked example: what a third-party dApp author writes to talk to the
-// XChain wallet via @xchain-wallet/bridge-spec.
+// XChain wallet via @dankest-llc/xchain-connect.
 //
 // Covers the full Phase 1 surface: discover provider, connect, read
 // accounts/addresses/balances, sign-in, sign a message, sign a SEND,
@@ -23,8 +23,8 @@
 //     uninstall();
 
 import {
+    generateNonce,
     getProvider,
-    makeSignInParams,
     parseSignInChallenge,
     validateSignInChallenge,
     type BridgeErrorCode,
@@ -33,7 +33,7 @@ import {
     type SendActionParams,
     type SignActionParams,
     type SignActionResult,
-} from '@xchain-wallet/bridge-spec';
+} from '@dankest-llc/xchain-connect';
 import { MockXChainProvider } from './mock-provider.js';
 
 const APP_ID = 'example.com';
@@ -85,7 +85,7 @@ export async function runExample(): Promise<ExampleReport> {
 
         await provider.getBalances(chainId, fromAddress);
 
-        const signInParams = makeSignInParams(APP_ID);
+        const signInParams = { appId: APP_ID, nonce: generateNonce() };
         const signIn = await provider.signIn(signInParams);
         if (signIn.ok) {
             // A challenge that will not parse is a FAILURE, never a pass. Written as
@@ -129,6 +129,7 @@ export async function runExample(): Promise<ExampleReport> {
         // Phase 2+ action - expected to be rejected by a Phase 1 wallet.
         const issueResult = await provider.signAction({
             chainId,
+            from: fromAddress,
             action: 'ISSUE',
             params: { asset: 'NEWCOIN', quantity: '1000000', divisibility: 0 },
         });

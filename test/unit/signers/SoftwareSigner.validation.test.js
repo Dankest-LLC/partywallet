@@ -91,7 +91,6 @@ describe('SoftwareSigner signing input validation', () => {
     it.each([
         [{}, 'exactly one of'],
         [{ path: PATH, addressId: 'imported-1' }, 'exactly one of'],
-        [{ path: "m/86'/0'/0'/0/0" }, 'p2tr message signing not supported'],
     ])('refuses invalid message key input %#', async (key, message) => {
         await expect(makeSigner().signMessage({
             message: 'hello', chainId: 'bitcoin', ...key,
@@ -123,5 +122,35 @@ describe('SoftwareSigner signing input validation', () => {
         [{ chainId: 'bitcoin', path: 'invalid', msgHash: 'aa'.repeat(32) }, 'invalid path'],
     ])('validates classical multisig input %#', async (params, message) => {
         await expect(makeSigner().signMultisigClassical(params)).rejects.toThrow(message);
+    });
+});
+
+describe('SoftwareSigner sighash override contract', () => {
+    it.each([0x81, 0x02, 3, 0])('refuses a signingPaths sighashType of %i without reaching the SDK', async (sighashType) => {
+        const signPsbt = vi.fn(() => ({ signedPsbtHex: 'aa', txHex: 'bb', txid: 'cc' }));
+        const signer = makeSigner({ sdk: { wallet: { signPsbt } } });
+        await expect(signer.signPsbt({
+            psbtHex: '00', chainId: 'bitcoin', signingPaths: [{ inputIndex: 0, path: PATH, sighashType }],
+        })).rejects.toThrow(`cannot sign under sighashType ${sighashType}`);
+        expect(signPsbt).not.toHaveBeenCalled();
+    });
+
+    it.each([undefined, null, 1])('signs normally when sighashType is %j', async (sighashType) => {
+        const signPsbt = vi.fn(() => ({ signedPsbtHex: 'aa', txHex: 'bb', txid: 'cc' }));
+        const signer = makeSigner({ sdk: { wallet: { signPsbt } } });
+        const out = await signer.signPsbt({
+            psbtHex: '00', chainId: 'bitcoin', signingPaths: [{ inputIndex: 0, path: PATH, sighashType }],
+        });
+        expect(out.txid).toBe('cc');
+        expect(signPsbt).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses a non-default sighashType on the multisig lane too', async () => {
+        const signMultisigPsbt = vi.fn();
+        const signer = makeSigner({ sdk: { wallet: { signMultisigPsbt } } });
+        await expect(signer.signMultisigPsbt({
+            chainId: 'bitcoin', psbtHex: '00', signingPaths: [{ inputIndex: 0, path: PATH, sighashType: 0x81 }],
+        })).rejects.toThrow('cannot sign under sighashType 129');
+        expect(signMultisigPsbt).not.toHaveBeenCalled();
     });
 });

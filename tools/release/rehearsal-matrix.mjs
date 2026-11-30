@@ -108,6 +108,7 @@
 // pointless.
 
 import { readFileSync } from 'node:fs';
+import { isInvokedDirectly } from './is-invoked-directly.mjs';
 
 /**
  * @typedef {Object} Lane
@@ -409,6 +410,7 @@ export const ALL_OS_TRIGGER_PATHS = [
     // The stored upload record validates its size against this ceiling.
     'packages/core/src/flows/fileSizeLimits.js',
     'packages/core/src/registry/coinTicker.js',
+    'packages/core/src/shared/nativeShell.js',
     'packages/core/src/shared/utils/textHardening.js',
     'packages/core/src/util/display_name.js',
     'packages/core/src/util/uuid.js',
@@ -562,7 +564,7 @@ basenameGlobMatch(glob, name), directLanesForArtifacts(names),
 directLanesForShipped(lanesText, names).
 `;
 
-if (process.argv[1] && process.argv[1].endsWith('rehearsal-matrix.mjs')) {
+if (isInvokedDirectly(import.meta.url)) {
     const argv = process.argv.slice(2);
     if (argv.some((a) => a === '--help' || a === '-h')) {
         process.stdout.write(USAGE);

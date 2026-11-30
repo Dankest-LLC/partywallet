@@ -21,6 +21,7 @@
 
 import { clearSigningSecret } from './signingSecretSession.js';
 import { AUTO_LOCK_REQUEST_CEILING_MS } from '@xchain-wallet/core/shared/hooks/autoLockGuard.js';
+import { createPersistentLockBackstop } from './lock/backstop.js';
 
 /**
  * Raised when any step of the lock sequence failed. Every other step still
@@ -136,6 +137,47 @@ export function requestHoldsAutoLock(type) {
 }
 
 /**
+ * Read the persisted idle deadline before a restored host is published.
+ * Missing, disarmed and unexpired records are valid; unreadable and expired
+ * records require the caller to lock the restored session.
+ *
+ * @param {{ readAutoLockState: () => Promise<unknown>, shouldAutoLock: (state: unknown, now: number) => boolean, now?: () => number }} deps
+ * @returns {Promise<'valid' | 'expired' | 'unreadable'>}
+ */
+export async function checkAutoLockDeadline(deps) {
+    let state;
+    try {
+        state = await deps.readAutoLockState();
+    } catch {
+        return 'unreadable';
+    }
+    return deps.shouldAutoLock(state, (deps.now ?? Date.now)()) ? 'expired' : 'valid';
+}
+
+/**
+ * Finish a restored-session deadline check without letting a superseded
+ * result lock a newer session.
+ *
+ * @param {{ masterKey: Uint8Array, checkDeadline: () => Promise<string>, isCurrent: () => boolean, lockWalletNow: () => Promise<void>, logger?: { error: Function } }} deps
+ * @returns {Promise<string>}
+ */
+export async function gateRestoredSession(deps) {
+    const deadline = await deps.checkDeadline();
+    if (!deps.isCurrent()) {
+        deps.masterKey.fill(0);
+        return 'superseded';
+    }
+    if (deadline === 'valid') return deadline;
+    deps.masterKey.fill(0);
+    try {
+        await deps.lockWalletNow();
+    } catch (err) {
+        (deps.logger ?? console).error('[xchain] restored-session auto-lock failed:', err);
+    }
+    return deadline;
+}
+
+/**
  * Track the trusted UI requests in flight that hold a due idle lock. `begin`
  * runs once per request and returns its completion callback. A request holds
  * the lock from its start until it ends or `ceilingMs` passes, whichever
@@ -177,6 +219,7 @@ export function createUiRequestTracker(opts = {}) {
  * @property {() => Promise<unknown>} readAutoLockState
  * @property {() => Promise<void>} clearAutoLockState
  * @property {(state: unknown, now: number) => boolean} shouldAutoLock
+ * @property {{ load: () => Promise<boolean>, save: (pending: boolean) => Promise<void> }} [pendingStore]   where the failed-clear marker outlives the worker
  * @property {() => number} [now]
  * @property {{ log: Function, error: Function }} [logger]
  * @property {typeof handleWalletLock} [lock]               seam for tests; defaults to the real handler
@@ -202,104 +245,23 @@ export function createUiRequestTracker(opts = {}) {
  * While a clear is pending the session key may still be in storage, so the
  * worker must read as locked: a host build reads `cleanupPending` and builds
  * nothing from that key, and the next tick retries the clear whether or not
- * an idle deadline is due.
+ * an idle deadline is due. With a `pendingStore` the flag outlives the worker,
+ * so an eviction before the retry cannot forget the clear (lock/backstop.js).
  *
  * @param {LockBackstopDeps} deps
  */
 export function createLockBackstop(deps) {
-    const now = deps.now ?? Date.now;
-    const logger = deps.logger ?? console;
-    const lock = deps.lock ?? handleWalletLock;
-
-    // Set when a lock attempt failed to clear a secret; see above.
-    let cleanupPending = false;
-
-    async function lockWalletNow() {
-        const { sessionBackend, signingSecretBackend } = deps.lockDeps();
-        try {
-            await lock(null, {
-                sessionBackend,
-                signingSecretBackend,
-                onLocked: () => deps.tearDownHost(),
-            });
-        } catch (err) {
-            cleanupPending = true;
-            throw err;
-        }
-        cleanupPending = false;
-        await deps.clearAutoLockState();
-    }
-
-    // Retry a clear a failed lock left behind. The host is already torn down,
-    // so no deadline or in-flight request has anything left to hold open.
-    async function retryPendingClear() {
-        if (!cleanupPending) return 'skipped';
-        logger.log('[xchain] auto-lock: retrying the secret clear a failed lock left behind');
-        try {
-            await lockWalletNow();
-            return 'locked';
-        } catch (err) {
-            logger.error('[xchain] auto-lock clear retry failed:', err);
-            return 'failed';
-        }
-    }
-
-    async function maybeAutoLock() {
-        if (cleanupPending) return retryPendingClear();
-        // Already locked; nothing to do.
-        if (!deps.isUnlocked()) {
-            return 'skipped';
-        }
-        // A record storage cannot read is a deadline this worker cannot
-        // enforce, so it locks rather than leaving the session open for good.
-        let unreadable = false;
-        let state;
-        try { state = await deps.readAutoLockState(); } catch { unreadable = true; }
-        if (!unreadable && !deps.shouldAutoLock(state, now())) return 'skipped';
-        // A due lock waits for in-flight signing work. The request tracker
-        // stops counting a request after its ceiling, so a hung one cannot
-        // hold the wallet open for good.
-        if (deps.isRequestActive?.()) return 'deferred';
-        logger.log(unreadable
-            ? '[xchain] auto-lock: record unreadable, locking wallet'
-            : '[xchain] auto-lock: idle timeout reached, locking wallet');
-        try {
-            await lockWalletNow();
-            return 'locked';
-        } catch (err) {
-            logger.error('[xchain] auto-lock lock failed:', err);
-            return 'failed';
-        }
-    }
-
-    // The dispatcher's own lock path (a popup-driven `wallet.lock`) reports
-    // the same outcome, so it keeps the record on the same condition.
-    function onLocked(result) {
-        if (result?.secretsCleared === false) {
-            cleanupPending = true;
-        } else {
-            cleanupPending = false;
-            deps.clearAutoLockState().catch(() => { /* best-effort */ });
-        }
-        // Returned so the lock reply waits for the teardown, which may first
-        // hand armed auto pay to its locked session (PC-16 Phase B).
-        return deps.tearDownHost();
-    }
-
-    // A session is legitimately live again, so any secret a previous failed
-    // lock left behind is no longer something to chase.
-    function noteUnlocked() {
-        cleanupPending = false;
-    }
-
-    return {
-        lockWalletNow,
-        maybeAutoLock,
-        onLocked,
-        noteUnlocked,
-        retryPendingClear,
-        get cleanupPending() { return cleanupPending; },
-    };
+    const checkRestoreDeadline = () => checkAutoLockDeadline({
+        readAutoLockState: deps.readAutoLockState,
+        shouldAutoLock: deps.shouldAutoLock,
+        now: deps.now ?? Date.now,
+    });
+    return createPersistentLockBackstop(
+        deps,
+        deps.lock ?? handleWalletLock,
+        AUTO_LOCK_REQUEST_CEILING_MS,
+        checkRestoreDeadline,
+    );
 }
 
 /**

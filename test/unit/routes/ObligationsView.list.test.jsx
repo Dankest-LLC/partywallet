@@ -10,16 +10,18 @@
 // it: the scan keeps pending rows only). What each row buys comes from one
 // bulk read for the whole list, however many rows there are.
 
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MessagingProvider } from '../../../packages/core/src/shared/MessagingProvider.jsx';
 
-const hookState = vi.hoisted(() => ({ obligations: [] }));
+const hookState = vi.hoisted(() => ({ obligations: [], incomplete: false }));
 
 vi.mock('../../../packages/core/src/shared/hooks/useCoinpayObligations.js', async (importOriginal) => ({
     scanCoinpayObligations: (await importOriginal()).scanCoinpayObligations,
     useCoinpayObligations: () => ({
         obligations: hookState.obligations,
+        incomplete: hookState.incomplete,
         scanning: false,
         error: null,
         refresh: vi.fn(),
@@ -32,6 +34,7 @@ vi.mock('../../../packages/core/src/shared/hooks/useNetworkOffline.js', () => ({
 
 import { ObligationsView, shortTimeLeft } from '../../../packages/core/src/shared/routes/ObligationsView.jsx';
 import { scanCoinpayObligations } from '../../../packages/core/src/shared/hooks/useCoinpayObligations.js';
+import viewStyles from '../../../packages/core/src/shared/routes/ObligationsView.module.css';
 
 const PAYEE = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
 const PAYER = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
@@ -76,6 +79,7 @@ function renderView({ onPay = vi.fn(), getCoinpayMatchSides } = {}) {
 afterEach(() => {
     cleanup();
     hookState.obligations = [];
+    hookState.incomplete = false;
     vi.useRealTimers();
 });
 
@@ -84,6 +88,13 @@ describe('ObligationsView list', () => {
         renderView();
         expect(screen.getByText('No payments due')).toBeTruthy();
         expect(screen.queryByRole('button', { name: /Refresh Payments|Pay Now/ })).toBeNull();
+    });
+
+    it('shows an incomplete-read notice instead of claiming no payments are due', () => {
+        hookState.incomplete = true;
+        renderView();
+        expect(screen.getByText(/Couldn't load every payment due/)).toBeTruthy();
+        expect(screen.queryByText('No payments due')).toBeNull();
     });
 
     it('draws each row as ring, title, pay line and chevron, and nothing else', async () => {
@@ -103,6 +114,35 @@ describe('ObligationsView list', () => {
         // no address and no auto pay chip on the row.
         expect(button.querySelectorAll('svg[data-xc-directional]')).toHaveLength(1);
         expect(button).not.toHaveTextContent(/#?700210|Match|Order|bc1q|Auto pay/i);
+    });
+
+    it('highlights an owed row that auto pay cannot sign, opens pay, and clears after payment', async () => {
+        hookState.obligations = [row(700210, { attention: 'autopay-cannot-sign' })];
+        const { onPay, messaging, utils } = renderView();
+        const button = await screen.findByRole('button', { name: /Auto Pay can't sign this address\. Tap to pay\./ });
+
+        expect(button).toHaveAttribute('data-autopay-cannot-sign');
+        expect(button).toHaveClass(viewStyles.attentionRow);
+        expect(button).toHaveTextContent("Auto Pay can't sign this address. Tap to pay.");
+        const css = readFileSync('packages/core/src/shared/routes/ObligationsView.module.css', 'utf8');
+        const attentionRule = css.match(/\.attentionRow\s*\{([^}]*)\}/)?.[1] || '';
+        expect(attentionRule).not.toMatch(/border-inline-start/);
+        expect(css).toMatch(/\.attentionRow::before\s*\{[^}]*inset-inline-start:\s*0;[^}]*width:\s*3px;/s);
+        fireEvent.click(button);
+        expect(onPay).toHaveBeenCalledWith({
+            chainId: 'bitcoin-mainnet',
+            address: PAYER,
+            orderMatchActionIndex: '700210',
+        });
+
+        hookState.obligations = [];
+        utils.rerender(
+            <MessagingProvider shell="web" messaging={messaging}>
+                <ObligationsView walletId="w1" onPay={onPay} onBack={() => {}} />
+            </MessagingProvider>,
+        );
+        expect(screen.queryByText("Auto Pay can't sign this address. Tap to pay.")).toBeNull();
+        expect(utils.container.querySelector('[data-autopay-cannot-sign]')).toBeNull();
     });
 
     it('shows Buying with a loading placeholder until the bought side is known, never a guess', async () => {
@@ -125,13 +165,13 @@ describe('ObligationsView list', () => {
             { action_index: '700210', coinpay_status: 'pending_coinpay', payer_address: PAYER, payee_address: PAYEE, coin_amount: '0.0015', expiration: now() + 3600 },
             { action_index: '700211', coinpay_status: 'fulfilled', payer_address: PAYER, payee_address: PAYEE, coin_amount: '0.0016', expiration: now() + 3600 },
         ];
-        hookState.obligations = await scanCoinpayObligations({
+        hookState.obligations = (await scanCoinpayObligations({
             messaging: {
                 getAddressesByChain: async () => ({ 'bitcoin-mainnet': [{ address: PAYER }] }),
                 getCoinpayObligationsForAddress: async () => ({ data: rows }),
             },
             walletId: 'w1',
-        });
+        })).obligations;
         renderView();
         await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
         expect(screen.getByRole('button', { name: /Pay 0\.0015 BTC/ })).toBeTruthy();

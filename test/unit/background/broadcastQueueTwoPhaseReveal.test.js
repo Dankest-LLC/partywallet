@@ -41,6 +41,12 @@ function memCollection() {
     return {
         get: async (id) => (m.has(id) ? copy(m.get(id)) : null),
         put: async (rec) => { m.set(rec.id, copy(rec)); },
+        update: async (id, decide) => {
+            const next = decide(m.has(id) ? copy(m.get(id)) : null);
+            if (next == null) return false;
+            m.set(id, copy(next));
+            return true;
+        },
         list: async () => Array.from(m.values()).map(copy),
         delete: async (id) => m.delete(id),
         find: async (id) => (m.has(id) ? copy(m.get(id)) : null),
@@ -73,7 +79,10 @@ function bootHost({ pendingTxs, broadcastTx, entries = [], queueStorage = null }
         pendingTxs,
         wallets: { list: async () => [{ id: W }], get: async (id) => ({ id, importedKeys: [] }) },
         accounts: { findBy: async (key, value) => (key === 'walletId' ? [{ id: `acct-${value}`, walletId: value }] : []) },
-        addresses: { list: async () => [{ id: 'addr-a', accountId: `acct-${W}`, address: ADDR }] },
+        addresses: { list: async () => [{
+            id: 'addr-a', accountId: `acct-${W}`,
+            chain: 'litecoin', network: 'regtest', address: ADDR,
+        }] },
         settings: { get: vi.fn(async () => ({})), put: vi.fn(async () => {}) },
     };
     const tracker = trackerFor([...COMMIT.prevouts, ...REVEAL.prevouts], networks.regtest);
@@ -304,6 +313,28 @@ describe('the host queue sends a two-phase entry as commit then reveal', () => {
         expect(second.ok).toBe(false);
         expect(second.error).toMatchObject({ name: 'QueuedBroadcastInFlightError' });
         expect(h.sent()).toEqual([COMMIT.txHex]);
+    });
+
+    // A reveal signed without a txid leaves the advanced entry on the commit's txid,
+    // so the record must take the txid the encoder reported for the reveal.
+    it('tracks the reveal under the txid the encoder reported when the entry names none', async () => {
+        const pendingTxs = memCollection();
+        await pendingTxs.put(record({ revealTxid: null }));
+        const { revealTxid: _t, ...noRevealTxid } = pair;
+        const h = bootHost({
+            pendingTxs,
+            entries: [noRevealTxid],
+            broadcastTx: async (hex) => ({ txid: hex === REVEAL.txHex ? 'txid-PHASE2' : 'txid-PHASE1' }),
+        });
+
+        const res = await h.call('broadcast.queue.broadcast', { walletId: W, id: 'A' });
+
+        expect(res.ok, JSON.stringify(res.error)).toBe(true);
+        expect(res.result.txid).toBe('txid-PHASE2');
+        expect(h.sent()).toEqual([COMMIT.txHex, REVEAL.txHex]);
+        expect(await pendingTxs.get('p1')).toMatchObject({
+            status: 'broadcast', txid: 'txid-PHASE2', commitLanded: true, commitTxid: 'txid-PHASE1',
+        });
     });
 
     it('sends an entry written before the reveal field as the one transaction it names', async () => {

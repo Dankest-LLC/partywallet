@@ -111,6 +111,7 @@ import pending from './pending.js';
 import preflightCopy from './preflightCopy.js';
 import projectRoster from './projectRoster.js';
 import publishFile from './publishFile.js';
+import pwaInstall from './pwaInstall.js';
 import receive from './receive.js';
 import renameAccount from './renameAccount.js';
 import renameWallet from './renameWallet.js';
@@ -120,6 +121,7 @@ import send from './send.js';
 import settings from './settings.js';
 import shell from './shell.js';
 import signerSelect from './signerSelect.js';
+import siteRequest from './siteRequest.js';
 import stakeNew from './stakeNew.js';
 import tokenDetail from './tokenDetail.js';
 import tokenMarket from './tokenMarket.js';
@@ -133,6 +135,7 @@ import verifySignature from './verifySignature.js';
 import walletDetails from './walletDetails.js';
 import walletMenu from './walletMenu.js';
 import walletPicker from './walletPicker.js';
+import watch from './watch.js';
 
 export const en = {
     ...accountPicker,
@@ -194,6 +197,7 @@ export const en = {
     ...preflightCopy,
     ...projectRoster,
     ...publishFile,
+    ...pwaInstall,
     ...receive,
     ...renameAccount,
     ...renameWallet,
@@ -203,6 +207,7 @@ export const en = {
     ...settings,
     ...shell,
     ...signerSelect,
+    ...siteRequest,
     ...stakeNew,
     ...tokenDetail,
     ...tokenMarket,
@@ -216,6 +221,7 @@ export const en = {
     ...walletDetails,
     ...walletMenu,
     ...walletPicker,
+    ...watch,
 };
 
 // Default export so the lazy locale loader (`import.meta.glob(..., {

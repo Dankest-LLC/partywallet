@@ -35,6 +35,11 @@ import {
 } from './Signer.js';
 import { logConsole } from '../shared/utils/logConsole.js';
 import { defaultAddressTypeForFormat } from '../flows/_defaultAddressType.js';
+import {
+    signMessageOptsFromAddressType,
+    signMessageOptsFromPath,
+} from './messageSignOptions.js';
+import { bip39PassphraseRefusal } from '../schemas/wallet.js';
 
 /**
  * @typedef {Object} WalletEncryptionInputs
@@ -129,16 +134,21 @@ export class SoftwareSigner extends Signer {
             && enc.encryptedPassphrase.length > 0
             ? enc.encryptedPassphrase
             : null;
-        if (format === 'bip39' && enc.passphraseEnabled
-            && storedPassphrase === null && bip39Passphrase.length === 0) {
+        const passphraseRefusal = bip39PassphraseRefusal({
+            format,
+            passphraseEnabled: enc.passphraseEnabled,
+            hasStoredPassphrase: storedPassphrase !== null,
+            bip39Passphrase,
+        });
+        if (passphraseRefusal === 'passphrase-required') {
             throw new Error('SoftwareSigner.unlock: bip39Passphrase is required');
         }
-        if (format === 'counterwallet-legacy' && bip39Passphrase.length > 0) {
+        if (passphraseRefusal === 'legacy-passphrase') {
             throw new Error(
                 'SoftwareSigner.unlock: counterwallet-legacy wallets do not support a BIP39 passphrase',
             );
         }
-        if (format === 'wif-only' && bip39Passphrase.length > 0) {
+        if (passphraseRefusal === 'wif-only-passphrase') {
             throw new Error(
                 'SoftwareSigner.unlock: wif-only wallets have no mnemonic and do not accept a BIP39 passphrase',
             );
@@ -468,7 +478,12 @@ export class SoftwareSigner extends Signer {
             level: 'info',
             message: `signMessage chain=${chainId}`,
         });
-        return { signature };
+        return {
+            signature,
+            signatureFormat: sigOpts.format === 'bip322-simple'
+                ? 'bip322-simple'
+                : 'legacy',
+        };
     }
 
     _assertSdkRegistry(method) {
@@ -962,7 +977,20 @@ function assertSameSigningSource(signingPaths, method) {
     for (const sp of signingPaths) assertEntryShape(sp, method);
 }
 
+const SIGHASH_ALL = 1;
+
+// The SDK signs every input under its default SIGHASH_ALL and takes no
+// per-input override, so a different requested type is refused rather than
+// answered with a signature of another type, matching the hardware signers.
 function assertEntryShape(entry, method) {
+    if (entry.sighashType !== undefined && entry.sighashType !== null
+        && entry.sighashType !== SIGHASH_ALL) {
+        throw new Error(
+            `SoftwareSigner.${method}: cannot sign under sighashType ${entry.sighashType} `
+            + `(input ${entry.inputIndex}); this signer supports only the default SIGHASH_ALL `
+            + `(${SIGHASH_ALL}). Re-request the signature without a sighash override.`,
+        );
+    }
     const hasPath = typeof entry.path === 'string' && entry.path.length > 0;
     const hasAddressId = typeof entry.addressId === 'string' && entry.addressId.length > 0;
     if (hasPath === hasAddressId) {
@@ -971,28 +999,4 @@ function assertEntryShape(entry, method) {
             `SoftwareSigner.${method}: signing entry must supply exactly one of \`path\` or \`addressId\``,
         );
     }
-}
-
-function signMessageOptsFromAddressType(addressType) {
-    if (addressType === 'p2pkh') return {};
-    if (addressType === 'p2sh-p2wpkh') return { segwitRedeemScript: true };
-    if (addressType === 'p2wpkh') return { segwitNative: true };
-    if (addressType === 'p2tr') {
-        throw new Error('SoftwareSigner.signMessage: p2tr message signing not supported');
-    }
-    throw new Error(`SoftwareSigner.signMessage: unsupported address type "${addressType}"`);
-}
-
-// Compatibility fallback: map BIP44 purpose number to SDK signMessage opts.
-// Paths outside the standard purposes (44/49/84) default to plain p2pkh
-// signing, the SDK's behavior when no opts are supplied.
-function signMessageOptsFromPath(path) {
-    const m = /^m\/(\d+)'/.exec(path);
-    const purpose = m?.[1];
-    if (purpose === '84') return { segwitNative: true };
-    if (purpose === '49') return { segwitRedeemScript: true };
-    if (purpose === '86') {
-        throw new Error('SoftwareSigner.signMessage: p2tr message signing not supported');
-    }
-    return {};
 }

@@ -58,7 +58,10 @@ import { EXPLORER_RATE_LIMIT_DEFAULTS } from '../../../../packages/core/src/sdk/
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 100;
+// The only signed transaction mints the XCHAIN that opens the form. The
+// deliberately short ISSUE is refused before signing, and its balance is
+// asserted unchanged, so one coin leaves ample network-fee margin.
+const FUNDING = 1;
 const SUPPLY = '1000';
 const TICK = `RQT${Date.now().toString().slice(-6)}`;
 

@@ -62,8 +62,8 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-/** Wallet A needs miner fees only; wallet B also has to pay the ask. */
-const FUNDING = 2;
+const MAKER_FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
+const TAKER_FUNDING = REGTEST_COIN === 'RBTC' ? 3.01 : 2;
 /** XCHAIN for wallet A's ISSUE fee; the traded token is issued per test. */
 const MINT = 1000;
 /** The escrowed token side. */
@@ -251,7 +251,7 @@ test.describe(`ORDER match + CoinPay on ${REGTEST_CHAIN_LABEL}`, () => {
             await switchToRegtest(page, PASSWORD);
 
             ({ source: maker } = await openCreateOrder(page));
-            await fundAddress(maker, FUNDING);
+            await fundAddress(maker, MAKER_FUNDING);
             await page.reload();
             await unlockAfterReload(page, PASSWORD);
             await mintXchain(page, MINT);
@@ -281,7 +281,7 @@ test.describe(`ORDER match + CoinPay on ${REGTEST_CHAIN_LABEL}`, () => {
             ({ source: taker } = await openCreateOrder(page));
             expect(taker, 'wallet B derived the same address as wallet A').not.toBe(maker);
 
-            await fundAddress(taker, FUNDING);
+            await fundAddress(taker, TAKER_FUNDING);
             await page.reload();
             await unlockAfterReload(page, PASSWORD);
         });
@@ -373,9 +373,11 @@ test.describe(`ORDER match + CoinPay on ${REGTEST_CHAIN_LABEL}`, () => {
                 .toBeVisible({ timeout: 60_000 });
             // The debt must be named in COIN units. Reading it as base units is
             // D-137: the explorer serves a decimal here, and a wallet that
-            // demanded all digits labelled a 1 LTC debt "1 base unit".
+            // demanded all digits labelled a 1 LTC debt "1 base unit". The row
+            // text joins cells unspaced ("Pay 1 BTC1h 58m"), so the ticker ends
+            // at a non-letter.
             await expect(pending, 'the queue does not name the amount owed in coin units')
-                .toContainText(new RegExp(`(^|\\s)${ASK}(?:\\.0+)?\\s*${COIN}(?=\\s|$)`));
+                .toContainText(new RegExp(`(^|\\s)${ASK}(?:\\.0+)?\\s*${COIN}(?![A-Za-z])`));
             await expect(pending, 'the queue labels the debt in the wrong unit (D-137)')
                 .not.toContainText(/base units/);
 
@@ -459,7 +461,7 @@ test.describe(`ORDER match + CoinPay on ${REGTEST_CHAIN_LABEL}`, () => {
             await switchToRegtest(page, PASSWORD);
 
             ({ source: maker } = await openCreateOrder(page));
-            await fundAddress(maker, FUNDING);
+            await fundAddress(maker, MAKER_FUNDING);
             await page.reload();
             await unlockAfterReload(page, PASSWORD);
             await mintXchain(page, MINT);
@@ -486,7 +488,7 @@ test.describe(`ORDER match + CoinPay on ${REGTEST_CHAIN_LABEL}`, () => {
 
             ({ source: taker } = await openCreateOrder(page));
             expect(taker, 'wallet B derived the same address as wallet A').not.toBe(maker);
-            await fundAddress(taker, FUNDING);
+            await fundAddress(taker, TAKER_FUNDING);
             await page.reload();
             await unlockAfterReload(page, PASSWORD);
 

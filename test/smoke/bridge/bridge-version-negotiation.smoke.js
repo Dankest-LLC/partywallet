@@ -24,9 +24,8 @@
 //     BridgeErrorCode union.
 //   - bridge/handlers.js calls isBridgeVersionSupported in bridge.connect
 //     and rejects with BRIDGE_VERSION_MISMATCH on mismatch.
-//   - connect's return shape now carries `supportedVersions` so a dApp
-//     can pre-detect via provider.version + supportedVersions before
-//     attempting any version-specific method.
+//   - connect's return shape carries `supportedVersions` for bridge-spec
+//     negotiation. provider.version is the separate request protocol version.
 
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
@@ -47,8 +46,8 @@ const wsRoot = join(here, '..', '..', '..');
 // below true of "the bridge spec source" without caring which file a given
 // declaration ended up in.
 const specSrc = [
-    readFileSync(join(wsRoot, 'packages', 'bridge-spec', 'src', 'runtime.js'), 'utf8'),
-    readFileSync(join(wsRoot, 'packages', 'bridge-spec', 'src', 'index.ts'), 'utf8'),
+    readFileSync(join(wsRoot, 'packages', 'connect', 'src', 'runtime.js'), 'utf8'),
+    readFileSync(join(wsRoot, 'packages', 'connect', 'src', 'index.ts'), 'utf8'),
 ].join('\n');
 const handlersSrc = readFileSync(
     join(wsRoot, 'packages', 'extension', 'src', 'bridge', 'handlers.js'),
@@ -82,7 +81,7 @@ assert.doesNotMatch(
 
 assert.match(
     handlersSrc,
-    /import \{[\s\S]+?BRIDGE_SPEC_VERSION,[\s\S]+?BRIDGE_SUPPORTED_VERSIONS,[\s\S]+?isBridgeVersionSupported,[\s\S]+?\} from '@xchain-wallet\/bridge-spec'/,
+    /import \{[\s\S]+?BRIDGE_SPEC_VERSION,[\s\S]+?BRIDGE_SUPPORTED_VERSIONS,[\s\S]+?isBridgeVersionSupported,[\s\S]+?\} from '@dankest-llc\/xchain-connect'/,
     'handlers imports the version-negotiation symbols',
 );
 // The handler must read the option name the spec publishes. Reading
@@ -129,7 +128,7 @@ assert.doesNotMatch(
 // --- 3. isBridgeVersionSupported range behaviour --------------------------
 
 const { BRIDGE_SPEC_VERSION, isBridgeVersionSupported, BRIDGE_SUPPORTED_VERSIONS } =
-    await import(join(wsRoot, 'packages', 'bridge-spec', 'src', 'runtime.js'));
+    await import(join(wsRoot, 'packages', 'connect', 'src', 'runtime.js'));
 
 assert.deepEqual(BRIDGE_SUPPORTED_VERSIONS, ['0.1.0'], 'one supported version today');
 assert.ok(
@@ -141,6 +140,35 @@ for (const pass of ['0.1.0', '^0.1.0', '~0.1.0', '>=0.1.0', '>0.0.9', '*', '^0.1
 }
 for (const fail of ['^1.2.0', '~0.2.0', '0.2.0', '>=0.2.0', '<0.1.0', 'not-a-range']) {
     assert.equal(isBridgeVersionSupported(fail), false, `${fail} is not satisfied by 0.1.0`);
+}
+// Multi-comparator ranges, spaced and unspaced: an operator separated from its
+// version by whitespace is still one comparator, so each spaced form must give
+// the same answer as its unspaced twin.
+const spacedTwins = [
+    ['>=0.1.0 <0.2.0', '>= 0.1.0 < 0.2.0', true],
+    ['>=0.1.0,<0.2.0', '>= 0.1.0, < 0.2.0', true],
+    ['^0.1.0', '^ 0.1.0', true],
+    ['~0.1.0', '~ 0.1.0', true],
+    ['=0.1.0', '= 0.1.0', true],
+    ['>=v0.1.0', '>= v0.1.0', true],
+    ['>=0.0.1 <=0.1.0', '>= 0.0.1 <= 0.1.0', true],
+    ['>=0.2.0 || >=0.1.0 <0.2.0', '>= 0.2.0 || >= 0.1.0 < 0.2.0', true],
+    ['>=0.2.0', '>= 0.2.0', false],
+    ['>0.1.0', '> 0.1.0', false],
+    ['<0.1.0', '< 0.1.0', false],
+    ['>=0.1.0 <0.1.0', '>= 0.1.0 < 0.1.0', false],
+    ['>=0.0.1 <0.1.0', '>= 0.0.1 < 0.1.0', false],
+    ['^1.0.0', '^ 1.0.0', false],
+    ['~0.2.0', '~ 0.2.0', false],
+];
+for (const [unspaced, spaced, expected] of spacedTwins) {
+    assert.equal(isBridgeVersionSupported(unspaced), expected, `${unspaced} gives ${expected}`);
+    assert.equal(isBridgeVersionSupported(spaced), expected, `${spaced} matches its unspaced twin`);
+}
+// Malformed ranges still fail closed: a dangling or doubled operator is never
+// skipped as noise, and hyphen ranges stay outside the grammar.
+for (const fail of ['>= 0.1.0 <', '>=', '>= ', '> = 0.1.0', '>= <= 0.1.0', '0.1.0 - 0.2.0', '0.1.0>= 9.9.9', '0.1.0< 0.0.1']) {
+    assert.equal(isBridgeVersionSupported(fail), false, `${fail} fails closed`);
 }
 // Unchanged pass-through: no requirement means no negotiation to fail.
 for (const skip of ['', undefined, null, 42]) {

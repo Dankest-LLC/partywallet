@@ -12,7 +12,7 @@ import { t } from '../../i18n/index.js';
 import { isExactTypedConfirmation } from '../../flows/typedConfirmation.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // Network, From, the fee selector and the section frame come from the Form Standard.
-import { AddressField, Button, FieldNote, FormNotice, FormPage, Icon, InfoTip, Input, Notice, OptionSwitch, OptionSwitchList, PageHeader, Screen, StatusMessage, useFormErrors } from '@xchain-wallet/core/ui';
+import { AddressField, Button, FieldNote, FormNotice, FormPage, Icon, InfoTip, Input, Notice, NoticeList, OptionSwitch, OptionSwitchList, PageHeader, Screen, StatusMessage, useFormErrors } from '@xchain-wallet/core/ui';
 import {
     FeeSection,
     FormAction,
@@ -393,7 +393,7 @@ export function SweepForm({
         } catch (err) {
             setScanError(err?.name === 'InvalidPasswordError' || err?.name === 'WrongPasswordError'
                 ? 'Incorrect password.'
-                : (err?.message || 'Key recovery scan failed.'));
+                : 'Could not recover unlock keys. Check your connection and try again.');
         } finally {
             setScanning(false);
         }
@@ -477,6 +477,7 @@ export function SweepForm({
     const CONFIRM_MODAL_PHASES = ['preflighting', 'ready', 'signing', 'rechecking'];
     const confirmModalOpen = CONFIRM_MODAL_PHASES.includes(confirmAction.phase);
     const passwordValueRef = useRef('');
+    const sweepConfirmSnapshotRef = useRef(/** @type {{ destination: string } | null} */ (null));
     passwordValueRef.current = password;
 
     const decoded = useMemo(() => {
@@ -532,6 +533,7 @@ export function SweepForm({
         if (!chainId || !from) return;
         setSubmitError(null);
         setTypedConfirm('');
+        sweepConfirmSnapshotRef.current = { destination: actionParams.DESTINATION };
         try {
             const res = await confirmAction.confirm({
                 chainId,
@@ -800,11 +802,7 @@ export function SweepForm({
             ) : null}
             {!migrateLane && gatedTicks.length > 0 ? (
                 <StatusMessage variant="warning" role="alert">
-                    {gatedTicks.map((tick) => (
-                        <p key={tick}>
-                            {gatedTickWarningCopy(tick, 'sweep recipients')}
-                        </p>
-                    ))}
+                    <NoticeList items={gatedTicks.map((tick) => ({ key: tick, content: gatedTickWarningCopy(tick, 'sweep recipients') }))} />
                 </StatusMessage>
             ) : null}
         </>
@@ -861,6 +859,7 @@ export function SweepForm({
     }
 
     if (confirmModalOpen) {
+        const snapshot = sweepConfirmSnapshotRef.current;
         return (
             <ActionConfirmScreen
                 confirmAction={confirmAction}
@@ -871,7 +870,7 @@ export function SweepForm({
                     direction: 'none',
                     chainId,
                     address: fromAddress?.address,
-                    ...(actionParams.DESTINATION ? { recipient: actionParams.DESTINATION } : {}),
+                    ...(snapshot?.destination ? { recipient: snapshot.destination } : {}),
                     ...(missingKeysNotice ? { notice: missingKeysNotice } : {}),
                 }}
                 screenVariant={variant}
@@ -1095,6 +1094,7 @@ export function SweepForm({
                     variant="warning"
                     role="alert"
                     lines={gatedTicks.map((tick) => gatedTickWarningCopy(tick, 'sweep recipients'))}
+                    bullets
                 />
             ) : null}
 

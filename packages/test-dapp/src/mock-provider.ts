@@ -8,7 +8,7 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
-// Mock XChainProvider for exercising @xchain-wallet/bridge-spec without a
+// Mock XChainProvider for exercising @dankest-llc/xchain-connect without a
 // real wallet. Useful for:
 //
 //   - dApp integration tests that don't want to spin up the extension
@@ -18,6 +18,7 @@ import {
     formatSignInChallenge,
     SIGN_IN_CHALLENGE_VERSION,
     SIGN_IN_DEFAULT_EXPIRY_MS,
+    PROTOCOL_VERSION,
     BRIDGE_SPEC_VERSION,
     BRIDGE_SUPPORTED_VERSIONS,
     isBridgeVersionSupported,
@@ -43,7 +44,7 @@ import {
     type BridgeEventMap,
     type BridgeEvent,
     type SitePermissions,
-} from '@xchain-wallet/bridge-spec';
+} from '@dankest-llc/xchain-connect';
 import { approvedCoSign, signingPathsError } from './mock-signing.js';
 
 export interface MockProviderOptions {
@@ -91,6 +92,28 @@ const hexEncode = (s: string): string =>
         '',
     );
 
+function mockSignatureFormat(addressType: string): 'legacy' | 'bip322-simple' {
+    return addressType === 'p2tr' ? 'bip322-simple' : 'legacy';
+}
+
+function mockLoginChallenge(
+    params: SignInParams,
+    address: Address,
+    now: number,
+    expiresAt: number,
+) {
+    const parts = {
+        version: SIGN_IN_CHALLENGE_VERSION as 2,
+        appId: params.appId,
+        origin: globalThis.location?.origin ?? 'https://mock-dapp.example',
+        address: address.address,
+        nonce: params.nonce ?? `mock-nonce-${now.toString(16)}`,
+        timestamp: now,
+        expiresAt,
+    };
+    return { parts, challenge: formatSignInChallenge(parts) };
+}
+
 // Builds the error the production bridge throws: a BridgeError whose `code`
 // names the failure and whose extra hints (retryAfterMs and the like) ride along.
 function codedError(code: string, message: string, hints: object = {}): Error & { code: string } {
@@ -126,7 +149,7 @@ const DEFAULT_ADDRESS: Address = {
 };
 
 export class MockXChainProvider implements XChainProvider {
-    readonly version: string = BRIDGE_SPEC_VERSION;
+    readonly version: string = PROTOCOL_VERSION;
     readonly isXChainWallet = true as const;
 
     private readonly opts: Required<Omit<MockProviderOptions, 'throttle'>> & {
@@ -134,6 +157,7 @@ export class MockXChainProvider implements XChainProvider {
     };
     private connected = false;
     private grantedPermissions: SitePermissions | null = null;
+    private signInGrant = false;
     private readonly listeners = new Map<
         BridgeEvent,
         Set<BridgeEventMap[BridgeEvent]>
@@ -168,17 +192,22 @@ export class MockXChainProvider implements XChainProvider {
         };
     }
 
-    // Priority: blockedSite > not connected > throttle > rejectAll. Returning
-    // the matching error result lets sign* methods short-circuit before doing
-    // any work, which mirrors how the production wallet checks site status
-    // and the connection before it opens an approval window. connect() passes
-    // forConnect so only the blocked-site check applies to it.
-    private maybeBlockedOrThrottled(forConnect = false): { ok: false; error: 'BLOCKED_BY_USER' | 'NOT_CONNECTED' } | { ok: false; error: 'THROTTLED'; retryAfterMs: number; burst?: number; windowMs?: number } | null {
+    // Priority: blockedSite > connection > chain grant > throttle > rejectAll.
+    // signIn bypasses only the connection check because production creates a
+    // narrow site grant after approving a sign-in-first request.
+    private maybeBlockedOrThrottled(forConnect = false, chainId?: ChainId, requireConnection = true): { ok: false; error: 'BLOCKED_BY_USER' | 'NOT_CONNECTED' | 'CHAIN_NOT_SUPPORTED'; message?: string } | { ok: false; error: 'THROTTLED'; retryAfterMs: number; burst?: number; windowMs?: number } | null {
         if (this.opts.blockedSite) {
             return { ok: false, error: 'BLOCKED_BY_USER' };
         }
-        if (!forConnect && !this.connected) {
+        if (!forConnect && requireConnection && !this.connected) {
             return { ok: false, error: 'NOT_CONNECTED' };
+        }
+        if (!forConnect && chainId && !this.isChainGranted(chainId)) {
+            return {
+                ok: false,
+                error: 'CHAIN_NOT_SUPPORTED',
+                message: `CHAIN_NOT_SUPPORTED: ${chainId} is outside the connect grant`,
+            };
         }
         if (!forConnect && this.opts.throttle) {
             const t = this.opts.throttle;
@@ -223,16 +252,16 @@ export class MockXChainProvider implements XChainProvider {
             : supportedIds.filter((id) => opts.requestedChains?.includes(id));
         if (chains.length === 0) return { ok: false, error: 'USER_REJECTED' };
         this.connected = true;
+        this.signInGrant = false;
         this.grantedPermissions = {
             chains,
             accounts: this.opts.accounts.map((a) => a.id),
             canSignMessage: true,
             canSignAction: { SEND: 'ask', SWEEP: 'ask' },
         };
-        this.emit('accountsChanged', this.opts.accounts);
         return {
             ok: true,
-            version: this.version,
+            version: BRIDGE_SPEC_VERSION,
             supportedVersions: [...BRIDGE_SUPPORTED_VERSIONS],
             accounts: this.opts.accounts,
             chains,
@@ -241,23 +270,37 @@ export class MockXChainProvider implements XChainProvider {
     }
 
     async disconnect(): Promise<void> {
+        const wasConnected = this.connected;
         this.connected = false;
         this.grantedPermissions = null;
-        this.emit('disconnect', 'user-requested');
+        this.signInGrant = false;
+        if (wasConnected) this.emit('disconnect', 'user-requested');
     }
 
     async getAccounts(): Promise<Account[]> {
         this.assertConnected();
-        return this.opts.accounts;
+        const accounts = new Set(this.grantedPermissions?.accounts ?? []);
+        return accounts.size === 0
+            ? this.opts.accounts
+            : this.opts.accounts.filter((account) => accounts.has(account.id));
     }
 
     async getAddresses(chainId: ChainId): Promise<Address[]> {
         this.assertConnected();
-        return this.opts.addresses[chainId] ?? [];
+        this.assertChainGranted(chainId);
+        return (this.opts.addresses[chainId] ?? [])
+            .filter((address) => this.isAccountGranted(address.accountId));
     }
 
     async getBalances(chainId: ChainId, address: string): Promise<Balance[]> {
         this.assertConnected();
+        this.assertChainGranted(chainId);
+        if (!this.isAddressGranted(chainId, address)) {
+            throw codedError(
+                'ADDRESS_NOT_AUTHORIZED',
+                `ADDRESS_NOT_AUTHORIZED: ${address} is outside the account grant`,
+            );
+        }
         return this.opts.balances[`${chainId}|${address}`] ?? [];
     }
 
@@ -267,11 +310,11 @@ export class MockXChainProvider implements XChainProvider {
 
     async getActiveChains(): Promise<ChainId[]> {
         this.assertConnected();
-        return this.opts.activeChains;
+        return this.opts.activeChains.filter((id) => this.isChainGranted(id));
     }
 
     async signMessage(params: SignMessageParams): Promise<SignMessageResult> {
-        const blockedOrThrottled = this.maybeBlockedOrThrottled();
+        const blockedOrThrottled = this.maybeBlockedOrThrottled(false, params.chainId);
         if (blockedOrThrottled) return blockedOrThrottled;
         if (this.opts.rejectAll) return { ok: false, error: 'USER_REJECTED' };
         return {
@@ -279,13 +322,14 @@ export class MockXChainProvider implements XChainProvider {
             address: params.address,
             signedMessage: params.message,
             signature: `mock-sig:${hexEncode(params.message).slice(0, 32)}`,
+            signatureFormat: 'legacy',
         };
     }
 
     async signAction<TParams = Record<string, unknown>>(
         params: SignActionParams<TParams>,
     ): Promise<SignActionResult> {
-        const blockedOrThrottled = this.maybeBlockedOrThrottled();
+        const blockedOrThrottled = this.maybeBlockedOrThrottled(false, params.chainId);
         if (blockedOrThrottled) return blockedOrThrottled;
         if (this.opts.rejectAll) return { ok: false, error: 'USER_REJECTED' };
         if (!this.opts.supportedActions.includes(params.action)) {
@@ -294,6 +338,20 @@ export class MockXChainProvider implements XChainProvider {
                 error: 'UNSUPPORTED_ACTION',
                 supportedActions: this.opts.supportedActions,
                 message: `Action ${params.action} not yet surfaced`,
+            };
+        }
+        const actionParams = params.params as Record<string, unknown>;
+        const usesTransferSource = (params.action === 'SEND' || params.action === 'SWEEP')
+            && Object.prototype.hasOwnProperty.call(actionParams, 'fromAddress');
+        const source = usesTransferSource ? actionParams.fromAddress : params.from;
+        if (typeof source !== 'string' || source.length === 0) {
+            const field = usesTransferSource
+                ? 'params.fromAddress or a top-level "from" address'
+                : 'a top-level "from" address';
+            return {
+                ok: false,
+                error: 'INVALID_PARAMS',
+                message: `signAction ${params.action} requires ${field}`,
             };
         }
         // No actionIndex: a real wallet resolves signAction at BROADCAST and
@@ -308,40 +366,53 @@ export class MockXChainProvider implements XChainProvider {
     }
 
     async signPsbt(params: SignPsbtParams): Promise<SignPsbtResult> {
-        const blockedOrThrottled = this.maybeBlockedOrThrottled();
+        const blockedOrThrottled = this.maybeBlockedOrThrottled(false, params.chainId);
         if (blockedOrThrottled) return blockedOrThrottled;
         const shapeError = signingPathsError(params.signingPaths);
         if (shapeError) return { ok: false, error: 'INVALID_PARAMS', message: shapeError };
-        if (params.broadcast !== undefined && typeof params.broadcast !== 'boolean') {
-            return { ok: false, error: 'INVALID_PARAMS', message: 'broadcast must be a boolean' };
-        }
-        if (params.broadcast === true) {
-            return { ok: false, error: 'INVALID_PARAMS', message: 'signPsbt does not broadcast' };
-        }
         if (this.opts.rejectAll) return { ok: false, error: 'USER_REJECTED' };
         const signed = params.psbtHex + 'deadbeef';
         return { ok: true, signedPsbtHex: signed, txHex: 'mock-txhex' };
     }
 
     async coSign(params: CoSignParams): Promise<CoSignResult> {
-        const blockedOrThrottled = this.maybeBlockedOrThrottled();
+        const blockedOrThrottled = this.maybeBlockedOrThrottled(false, params.chainId);
         if (blockedOrThrottled) return blockedOrThrottled;
+        const { sighashType } = params;
+        if (sighashType !== undefined && !Number.isInteger(sighashType)) {
+            return { ok: false, error: 'INVALID_PARAMS', message: 'sighashType must be an integer' };
+        }
         if (this.opts.rejectAll) return { ok: false, error: 'USER_REJECTED' };
+        if (sighashType !== undefined && sighashType !== 0) {
+            return {
+                ok: true,
+                approved: false,
+                reason: 'SIGHASH_TYPE_NOT_ALLOWED',
+                detail: { sighashType },
+            };
+        }
         return approvedCoSign(params);
     }
 
     async signIn(params: SignInParams): Promise<SignInResult> {
-        const blockedOrThrottled = this.maybeBlockedOrThrottled();
+        const blockedOrThrottled = this.maybeBlockedOrThrottled(false, undefined, false);
         if (blockedOrThrottled) return blockedOrThrottled;
         if (this.opts.rejectAll) return { ok: false, error: 'USER_REJECTED' };
-        const chainId = this.opts.activeChains.find((id) => (
-            (!params.chainId || params.chainId === id)
-            && this.opts.addresses[id]?.some((a) => !params.chains?.length || params.chains.includes(a.chain))
-        ));
-        const firstAddress = chainId
-            ? this.opts.addresses[chainId]?.find((a) => !params.chains?.length || params.chains.includes(a.chain))
-            : undefined;
-        if (!chainId || !firstAddress) {
+        if (typeof params.appId !== 'string' || params.appId.length === 0) {
+            return { ok: false, error: 'INVALID_PARAMS' };
+        }
+        const maxAddresses = params.maxAddresses ?? 1;
+        if (!Number.isInteger(maxAddresses) || maxAddresses < 1 || maxAddresses > 5) {
+            return { ok: false, error: 'INVALID_PARAMS' };
+        }
+        const candidates = this.opts.activeChains.flatMap((chainId) => (
+            this.isChainGranted(chainId) && (!params.chainId || params.chainId === chainId)
+                ? (this.opts.addresses[chainId] ?? [])
+                    .filter((address) => !params.chains?.length || params.chains.includes(address.chain))
+                    .map((address) => ({ chainId, address }))
+                : []
+        )).slice(0, maxAddresses);
+        if (candidates.length === 0) {
             return { ok: false, error: 'ADDRESS_NOT_AUTHORIZED' };
         }
         const expiresInMs = params.expiresInMs ?? SIGN_IN_DEFAULT_EXPIRY_MS;
@@ -350,30 +421,34 @@ export class MockXChainProvider implements XChainProvider {
         }
         const now = Date.now();
         const expiresAt = now + expiresInMs;
-        const parts = {
-            version: SIGN_IN_CHALLENGE_VERSION as 2,
-            appId: params.appId,
-            // A real wallet stamps the requesting page's origin at the
-            // content-script boundary; the mock uses the page it runs in.
-            origin: globalThis.location?.origin ?? 'https://mock-dapp.example',
-            address: firstAddress.address,
-            nonce: params.nonce ?? `mock-nonce-${now.toString(16)}`,
-            timestamp: now,
-            expiresAt,
-        };
-        const challenge = formatSignInChallenge(parts);
+        const proofs = candidates.map(({ chainId, address }) => {
+            const { challenge } = mockLoginChallenge(params, address, now, expiresAt);
+            return {
+                address: address.address,
+                chainId,
+                addressType: address.addressType,
+                challenge,
+                signature: `mock-sig:${challenge.length.toString(16)}`,
+                signatureFormat: mockSignatureFormat(address.addressType),
+            };
+        });
+        const first = proofs[0];
+        const { parts } = mockLoginChallenge(params, candidates[0].address, now, expiresAt);
+        this.storeSignInGrant(proofs, candidates);
         return {
             ok: true,
-            address: firstAddress.address,
-            chainId,
-            challenge,
+            address: first.address,
+            chainId: first.chainId,
+            challenge: first.challenge,
             challengeParts: parts,
-            signature: `mock-sig:${challenge.length.toString(16)}`,
+            signature: first.signature,
+            signatureFormat: first.signatureFormat,
+            addresses: proofs,
         };
     }
 
     async parallel(
-        actions: SignActionParams[],
+        actions: readonly SignActionParams<unknown>[],
     ): Promise<SignActionResult[]> {
         if (!Array.isArray(actions) || actions.length === 0) {
             throw codedError('INVALID_PARAMS', 'parallel requires a non-empty actions array');
@@ -414,6 +489,53 @@ export class MockXChainProvider implements XChainProvider {
         if (!set) return;
         for (const fn of set) {
             (fn as (...a: unknown[]) => void)(...args);
+        }
+    }
+
+    // The connect grant gates every per-chain read and signing method: a
+    // chain outside it is refused with CHAIN_NOT_SUPPORTED.
+    private isChainGranted(chainId: ChainId): boolean {
+        const chains = this.grantedPermissions?.chains ?? [];
+        return chains.length === 0 || chains.includes(chainId);
+    }
+
+    private isAccountGranted(accountId: string | null | undefined): boolean {
+        if (!this.signInGrant) return true;
+        const accounts = this.grantedPermissions?.accounts ?? [];
+        return accounts.length === 0
+            || (typeof accountId === 'string' && accounts.includes(accountId));
+    }
+
+    private isAddressGranted(chainId: ChainId, address: string): boolean {
+        if (!this.signInGrant) return true;
+        const record = (this.opts.addresses[chainId] ?? [])
+            .find((candidate) => candidate.address === address);
+        return Boolean(record && this.isAccountGranted(record.accountId));
+    }
+
+    private storeSignInGrant(
+        proofs: Array<{ chainId: ChainId }>,
+        candidates: Array<{ address: Address }>,
+    ): void {
+        if (this.connected) return;
+        this.connected = true;
+        this.signInGrant = true;
+        this.grantedPermissions = {
+            chains: [...new Set(proofs.map((proof) => proof.chainId))],
+            accounts: [...new Set(candidates
+                .map(({ address }) => address.accountId)
+                .filter((id): id is string => typeof id === 'string' && id.length > 0))],
+            canSignMessage: false,
+            canSignAction: {},
+        };
+    }
+
+    private assertChainGranted(chainId: ChainId): void {
+        if (!this.isChainGranted(chainId)) {
+            throw codedError(
+                'CHAIN_NOT_SUPPORTED',
+                `CHAIN_NOT_SUPPORTED: ${chainId} is outside the connect grant`,
+            );
         }
     }
 

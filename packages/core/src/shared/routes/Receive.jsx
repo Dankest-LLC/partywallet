@@ -8,6 +8,7 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
+import { isDeviceAddressSource } from '../../schemas/constants.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { AddressField, AddressText, Button, CopyButton, EmptyState, FormNotice, FormPage, Icon, ListPage, MultisigBadge, PageHeader, Screen, StatusMessage } from '@xchain-wallet/core/ui';
@@ -46,6 +47,11 @@ import { pickDefaultChainId } from '../chainSelection.js';
 import { addressTypeLabel } from '../utils/addressTypeLabel.js';
 import { explorerPageUrl } from '../utils/explorerLinks.js';
 import { loadSupportedAddressTypes, offeredAddressType } from '../utils/supportedAddressTypes.js';
+import {
+    RECEIVE_QR_ERROR_CORRECTION,
+    receiveQrUri,
+    requestLabelFor,
+} from '../utils/receiveQrUri.js';
 import { Settings } from './Settings.jsx';
 import {
     hasAvailableChain,
@@ -68,28 +74,12 @@ const chainRegistry = registryLib.defaultRegistry();
 const NATIVE_COIN_DECIMALS = 8;
 const TOKEN_AMOUNT_MAX_DECIMALS = 18;
 const QR_FALLBACK_PIXEL_SIZE = 512;
-// The label a request carries is bounded by the limit the parser applies to a
-// scanned link, so a long label never becomes a code this wallet's own Send
-// screen refuses.
-const REQUEST_LABEL_MAX = uriLib.URI_PARAMETER_LIMITS.label;
+
+export { requestLabelFor };
 
 /** A leading decimal mark is a zero whole part (".5" is 0.5), never a dropped key that leaves the "5" to read as five coins. */
 export function withLeadingZero(typed) {
     return typed.startsWith('.') ? `0${typed}` : typed;
-}
-
-/**
- * The address label as it travels in a payment request: control characters
- * replaced and the text cut, on a whole character, to the URI label limit.
- */
-export function requestLabelFor(label) {
-    const clean = String(label || '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim();
-    let out = '';
-    for (const character of clean) {
-        if (out.length + character.length > REQUEST_LABEL_MAX) break;
-        out += character;
-    }
-    return out.trim();
 }
 
 export function qrPixelSizeFor(cssWidth, devicePixelRatio) {
@@ -152,7 +142,8 @@ function newestAddressOfType(addresses, addressType) {
     let newestIndex = -1;
     for (const candidate of addresses || []) {
         if (candidate?.addressType !== addressType) continue;
-        if (!['hd', 'trezor', 'ledger', 'watch-only'].includes(candidate.source || 'hd')) continue;
+        if (!['hd', 'watch-only'].includes(candidate.source || 'hd')
+            && !isDeviceAddressSource(candidate.source)) continue;
         const parts = typeof candidate.derivationPath === 'string'
             ? candidate.derivationPath.split('/')
             : [];
@@ -503,7 +494,7 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
     // need (and support) on-device confirmation. Reset the verify state
     // whenever the shown address changes.
     const isHwAddress = hasReceiveAddress
-        && (address.source === 'trezor' || address.source === 'ledger');
+        && (isDeviceAddressSource(address.source));
     const hwDeviceLabel = address?.source === 'ledger'
         ? 'Ledger'
         : address?.source === 'trezor' ? 'Trezor' : 'device';
@@ -673,7 +664,7 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
                     ? uriLib.encodeBip21Uri({ scheme: descriptor.uriScheme, address: m.address })
                     : m.address;
                 const dataUrl = await QRCode.toDataURL(uri, {
-                    errorCorrectionLevel: 'M',
+                    errorCorrectionLevel: RECEIVE_QR_ERROR_CORRECTION,
                     margin: 4,
                     width: qrPixelSize,
                     color: { dark: '#0F172A', light: '#FFFFFF' },
@@ -834,21 +825,14 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
     // The QR and text-copy paths share one BIP21-style payment request. The
     // optional chain extension distinguishes testnet from regtest, whose
     // address formats and URI schemes are otherwise identical.
-    const qrUri = useMemo(() => {
-        if (!hasReceiveAddress || !descriptor || !activeChainId) return null;
-        const amount = reqAmount.trim();
-        const tick = reqTick.trim().toUpperCase();
-        return uriLib.encodeBip21Uri({
-            scheme: descriptor.uriScheme,
-            address: address.address,
-            amount,
-            label: requestLabelFor(address.label) || undefined,
-            params: {
-                chain: activeChainId,
-                ...(tick ? { tick } : {}),
-            },
-        });
-    }, [address, hasReceiveAddress, descriptor, activeChainId, reqAmount, reqTick]);
+    const qrUri = useMemo(() => receiveQrUri({
+        descriptor,
+        chainId: activeChainId,
+        address: hasReceiveAddress ? address.address : null,
+        label: address?.label,
+        amount: reqAmount,
+        tick: reqTick,
+    }), [address, hasReceiveAddress, descriptor, activeChainId, reqAmount, reqTick]);
 
     useEffect(() => {
         if (!qrUri) {
@@ -857,7 +841,7 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
         }
         let cancelled = false;
         QRCode.toDataURL(qrUri, {
-            errorCorrectionLevel: 'M',
+            errorCorrectionLevel: RECEIVE_QR_ERROR_CORRECTION,
             margin: 4,
             width: qrPixelSize,
             color: { dark: '#0F172A', light: '#FFFFFF' },
@@ -1146,7 +1130,7 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
     // verification failure. The amount error stays under its field.
     const hwVerifyNotice = isHwAddress
         ? (hwVerify.status === 'mismatch'
-            ? `${t('receive.your')} ${hwDeviceLabel} ${t('receive.showedADifferentAddressDo')}`
+            ? t('receive.deviceShowedDifferentAddress', { hwDeviceLabel })
             : hwVerify.status === 'error' ? hwVerify.message : null)
         : null;
     const pageNotice = loadError
@@ -1171,7 +1155,7 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
                 type (the newest address's type, else the chain default). */}
             {!hasReceiveAddress && descriptor && addressType ? (
                 <FormNotice variant="status">
-                    {`${t('receive.thereIsNo')} ${addressTypeLabel(addressType)} ${t('receive.addressYetCreateOneTo')}`}
+                    {t('receive.noAddressOfType', { addressType: addressTypeLabel(addressType) })}
                 </FormNotice>
             ) : null}
 
@@ -1266,11 +1250,11 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
                             </div>
                             {hwVerify.status === 'confirmed' ? (
                                 <p className={styles.hint} role="status">
-                                    {t('receive.addressVerifiedOnYour')} {hwDeviceLabel}{t('receive.itIsSafeToShare')}
+                                    {t('receive.addressVerifiedOnDevice', { hwDeviceLabel })}
                                 </p>
                             ) : (
                                 <p className={styles.hint}>
-                                    {t('receive.verifyThisAddressOnYour')} {hwDeviceLabel} {t('receive.beforeSharingItThisProtects')}
+                                    {t('receive.verifyAddressOnDeviceHint', { hwDeviceLabel })}
                                 </p>
                             )}
                             <Button

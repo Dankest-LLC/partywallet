@@ -8,6 +8,7 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
+import { isDeviceAddressSource } from '../../schemas/constants.js';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/routes.js';
 import '../../i18n/locales/en/components.js';
@@ -79,6 +80,7 @@ import {
 } from '../utils/amountFormat.js';
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
 import { readFailureMessage } from '../utils/readFailureMessage.js';
+import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { titleCase } from '../utils/titleCase.js';
 import { isValidAddressForChain } from '../utils/addressValidation.js';
 import { bpsToPercent, permissionsToVerbs } from '../utils/contractConsentLabels.js';
@@ -677,7 +679,7 @@ export function StakingForm({
             .catch((err) => {
                 if (cancelled) return;
                 setLoadError(kindRef.current === 'contract'
-                    ? (err?.message || 'Failed to load addresses.')
+                    ? userFacingMessage(err, 'Failed to load addresses.')
                     : readFailureMessage(err, 'load your staking addresses'));
             });
         return () => { cancelled = true; };
@@ -1110,7 +1112,7 @@ export function StakingForm({
     }, [isRevoke, fromAddressId, addressesByChain, chainId, messaging, demoGuard.blocked]);
 
     // --- Signing -------------------------------------------------------------
-    const isHwSource = fromAddress?.source === 'trezor' || fromAddress?.source === 'ledger';
+    const isHwSource = isDeviceAddressSource(fromAddress?.source);
     // Only Unstake and Claim read the hardware signer's record (null otherwise).
     const hwSignerInfo = useSignerInfo({
         walletId: isPosition ? walletId : null,
@@ -1604,7 +1606,7 @@ export function StakingForm({
                     never a dead end. */}
                 <TargetField
                     {...targetField}
-                    name={contractMeta.name || 'Unnamed contract'}
+                    targetName={contractMeta.name || 'Unnamed contract'}
                     detail={`#${contractActionIndex}`}
                 />
             </FormPage>,
@@ -2130,14 +2132,14 @@ export function StakingForm({
                 {isContract ? (
                     <TargetField
                         {...targetField}
-                        name={contractMeta.name || 'Unnamed contract'}
+                        targetName={contractMeta.name || 'Unnamed contract'}
                         detail={`#${contractActionIndex}`}
                         hint={contractCooldownHint(currentAction, contractMeta.cooldown, descriptor?.coin)}
                     />
                 ) : (
                     <TargetField
                         {...targetField}
-                        name="Validator staking"
+                        targetName="Validator staking"
                         detail={descriptor ? <ChainBadge descriptor={descriptor} size="sm" /> : null}
                         icon={<Icon.StakeIcon />}
                     />

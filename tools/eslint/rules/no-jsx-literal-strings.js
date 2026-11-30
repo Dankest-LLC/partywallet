@@ -39,8 +39,15 @@
 //     message, description, lead, legend, closeLabel, searchLabel, subtitle,
 //     chainLabel, accessibleLabel, visibleLabel, labelPrefix,
 //     unavailableMessage, intro, secondaryActionLabel, secondaryLabel,
-//     doneLabel (the USER_FACING_ATTRS set below is the authority; keep this
-//     list in step with it). The names from `heading` on are component props
+//     doneLabel, addressLabel, pickerLabel, pickerLockedReason,
+//     iconLockedReason, addressHelp, networkHelp, expiresHelp, flipLabel,
+//     resizeLabel, resizeHint, listLabel, detailLabel, searchPlaceholder,
+//     disabledReason, fallbackMessage, payBalance, amountLabel, give, get,
+//     clearLabel, inputLabel, chooseLabel, pickLabel, viewLabel, winnerLabel,
+//     chartRegionLabel, tabsLabel, infoLabel, infoAria, pill, tag, notice,
+//     noneOption, walletName, targetName, fileLabel, getNote, valueText,
+//     statusText, subLeft, subRight, badgeTitle, signed, aside, counter (the USER_FACING_ATTRS set below
+//     is the authority; keep this list in step with it). The names from `heading` on are component props
 //     rather than DOM attributes: shipping components
 //     render copy through them, so a DOM-only set left that copy out of the
 //     translator index.
@@ -61,6 +68,9 @@
 //     for those same attribute names, written directly or as a ternary /
 //     `||` branch, when a property whose KEY is in the set holds copy.
 //     style={{ color: 'red' }} stays silent because `style` is not in it.
+//   - Object-only copy attributes  action={{ label: 'Try again' }}  → flagged
+//     for the OBJECT_COPY_ATTRS names (action, extra) through that same
+//     inline-object judge and nothing else, so action="stake" stays silent.
 //   - JSXExpressionContainer in JSX content, holding a Literal, a
 //     template or a ternary / `||` fallback:
 //                              <span>{'literal'}</span>          → flagged
@@ -81,9 +91,11 @@
 //     (`T.file` judges only `file`), a computed key reaches every entry,
 //     and only string-shaped values count, so an id or a nested object
 //     beside the copy stays silent. A table no sink reads is never judged.
-//   - Nullish fallbacks in translation variables:
-//     t('key', { value: label ?? 'Unavailable' }) → flagged. Passing a
-//     second t() call or a runtime value as the fallback stays silent.
+//   - Copy in translation variables: direct strings and templates, plus a
+//     `??` / `||` fallback or ternary branch, are flagged. For example,
+//     t('key', { label: 'How Many Dispenses' }) is copy. Empty strings,
+//     pure-interpolation templates, runtime or translated values, `...State`
+//     ICU ids, brand names, tickers and typed-confirmation words stay silent.
 //
 // What the rule cannot see, so a clean run is not proof a screen has no
 // untranslated copy:
@@ -94,6 +106,10 @@
 //     descriptor array that is filtered and mapped before it renders, or
 //     a function-local `const retry = { label: 'Try again' }` passed as
 //     recovery={retry}).
+//   - A t() variable named `...State`, which is skipped as an ICU select
+//     argument. English written as its value (a branch id that happens to
+//     read as a word) is not judged, so keep the words in the dictionary's
+//     select branches.
 //   - Copy props and descriptor keys outside USER_FACING_ATTRS, wherever
 //     the copy is written; a component that renders copy through a new
 //     prop name needs that name added to the set.
@@ -191,6 +207,9 @@ const USER_FACING_ATTRS = new Set([
     'ariaLabel',
     'iconLabel',
     'aria',
+    // Notice (StatusMessage) renders `dismissLabel` as the aria-label of
+    // its corner close X.
+    'dismissLabel',
     // ConfirmActionModal renders `headline` verbatim as the header line
     // and inside its aria-label; HistoryRow renders `statusLabel` into
     // the status bubble; CheckboxPicker renders `allLabel` as its
@@ -347,12 +366,107 @@ const USER_FACING_ATTRS = new Set([
     'secondaryActionLabel',
     'secondaryLabel',
     'doneLabel',
+    // Props written one hop earlier than the sink they reach. FromSection
+    // forwards `addressLabel`, `pickerLabel`, `addressHelp`, `networkHelp` and
+    // `pickerLockedReason` (as AddressField's `iconLockedReason`) to field
+    // labels, tips and the locked icon's title; the expiration fields
+    // forward `expiresHelp` to the Expires tip; GiveGetQuick renders
+    // `flipLabel` as the flip button's aria-label and title, and its `give` /
+    // `get` objects carry `label` and `amountLabel` (the swap ticket's
+    // `payBalance` becomes its `balanceText`); ListDetailSplit forwards
+    // `resizeLabel`, `resizeHint`, `listLabel` and `detailLabel` to the
+    // splitter's and regions' DOM aria-labels and title; the list toolbar's
+    // `searchPlaceholder` is the search box's placeholder; ActionList renders
+    // `disabledReason` verbatim; MultipartUploadSection renders
+    // `fallbackMessage` as its status line. Across packages/*/src each name
+    // is a JSX attribute or prop default carrying copy or a runtime value,
+    // which no gate reports, and the same-named identifiers (CSS-module
+    // classes, locals, helper functions) are not JSX attributes or prop
+    // keys. `give` and `get` appear only as the GiveGet ticket objects.
+    'addressLabel',
+    'pickerLabel',
+    'pickerLockedReason',
+    'iconLockedReason',
+    'addressHelp',
+    'networkHelp',
+    'expiresHelp',
+    'flipLabel',
+    'resizeLabel',
+    'resizeHint',
+    'listLabel',
+    'detailLabel',
+    'searchPlaceholder',
+    'disabledReason',
+    'fallbackMessage',
+    'payBalance',
+    'amountLabel',
+    'give',
+    'get',
+    // The same one-hop shape in the field components: ListField and FileField
+    // forward `clearLabel`, `inputLabel` and `chooseLabel` to button text and
+    // aria-labels, TargetField and the GiveGet address row forward `pickLabel`,
+    // FormFrame forwards `viewLabel` to its view switch, the outcome layouts
+    // render `winnerLabel`, `chartRegionLabel` and `tabsLabel` as pill text and
+    // aria-labels, and StopSlider forwards `infoLabel` to its InfoTip.
+    'clearLabel',
+    'inputLabel',
+    'chooseLabel',
+    'pickLabel',
+    'viewLabel',
+    'winnerLabel',
+    'chartRegionLabel',
+    'tabsLabel',
+    'infoLabel',
+    // StopSlider forwards infoAria to InfoTip and renders pill; IconSelect and
+    // FormSection render tag; NetworksPickerScreen renders notice;
+    // FiatCurrencyPicker renders noneOption's copy; walletName, targetName and
+    // fileLabel are visible identity text in their respective components.
+    'infoAria',
+    'pill',
+    'tag',
+    'notice',
+    'noneOption',
+    'walletName',
+    'targetName',
+    'fileLabel',
+    // Visible copy forwarded through component-specific props. SwapTicket
+    // turns getNote into balanceText, ListField renders valueText as text and
+    // title, DispenserHero renders the three status props in spans, and
+    // DispensersList forwards badgeTitle to a DOM title.
+    'getNote',
+    'valueText',
+    'statusText',
+    'subLeft',
+    'subRight',
+    'badgeTitle',
+    // Copy a component renders verbatim: BalanceChanges' ChangeLine renders
+    // `signed`, OutcomeDetailLayout renders `aside` beside the result title,
+    // and Input, Textarea and TradeHeader render `counter`. No call site under
+    // packages/*/src passes a technical value through them: the other
+    // `counter` sites use t() or a template whose only static text is ' / ',
+    // and PollDetail's `aside` is a runtime value. OrderDetailBody's
+    // `counter={`for ...`}` is reported and stays until that screen migrates.
+    'signed',
+    'aside',
+    'counter',
 ]);
+
+// Props whose copy only ever arrives inside an inline object, and whose name
+// also carries technical values, so they cannot join USER_FACING_ATTRS.
+// Notice (StatusMessage) prefers `action` over `recovery` and renders
+// `action.label` as its button text and accessible name, but the three App.jsx
+// shells pass `action="stake"`-style mode strings and the protocol builders use
+// `action` as an object key. ActionsDetailsToggle renders `extra.label` as a
+// tab label, while LeftNav takes a numeric width under `extra`. These names
+// are judged only through inlineObjectCopy: never as a bare string, template,
+// ternary of strings, constant table, object key or prop default.
+const OBJECT_COPY_ATTRS = new Set(['action', 'extra']);
 
 // There is deliberately no technical-attribute deny-list here. Both
 // `create()` and `findViolations` decide by USER_FACING_ATTRS membership,
-// so a second list of names to exclude was unreachable code that could
-// only drift out of step with the set that actually decides.
+// plus the narrower OBJECT_COPY_ATTRS allow-list above, so a second list of
+// names to exclude was unreachable code that could only drift out of step
+// with the sets that actually decide.
 
 const DEFAULT_IGNORE_FILES = [
     /\.smoke\.js$/,
@@ -465,7 +579,22 @@ function branchCopy(node, allow = [], minLength = 2) {
     return null;
 }
 
-/** Return untranslated nullish fallback copy passed as a t() variable. */
+// Names that read the same in every language, so a fallback to one of them
+// inside a translated template is not English copy.
+const UNTRANSLATED_NAMES = ['BTC', 'Ledger', 'Trezor'];
+
+// These are exact destructive-action tokens the user must type, not copy.
+const TYPED_CONFIRMATION_WORDS = ['RECALL', 'DESTROY', 'WIPE', 'SWEEP', 'LOCK'];
+
+// A variable named `...State` is the argument of an ICU `select`: its value
+// picks a branch whose text lives in the dictionary, so it is an id, not copy.
+const SELECT_ARGUMENT_KEY = /State$/;
+
+/**
+ * Return untranslated copy passed as a direct t() variable or through a
+ * `??`, `||`, `&&` or ternary branch. The enclosing attribute or content
+ * container holds a call, so no other gate opens these values.
+ */
 function translationVarViolations(node, allow = [], minLength = 2) {
     if (node?.type !== 'CallExpression' || node.callee?.type !== 'Identifier' || node.callee.name !== 't') {
         return [];
@@ -473,14 +602,27 @@ function translationVarViolations(node, allow = [], minLength = 2) {
     const vars = node.arguments?.[1];
     if (vars?.type !== 'ObjectExpression') return [];
     const out = [];
+    const mergedAllow = [...allow, ...UNTRANSLATED_NAMES, ...TYPED_CONFIRMATION_WORDS];
     for (const prop of vars.properties ?? []) {
         if ((prop?.type !== 'Property' && prop?.type !== 'ObjectProperty') || prop.computed) continue;
-        if (prop.value?.type !== 'LogicalExpression' || prop.value.operator !== '??') continue;
-        const copy = branchCopy(prop.value, allow, minLength);
+        if (prop.key?.type === 'Identifier' && SELECT_ARGUMENT_KEY.test(prop.key.name)) continue;
+        const value = unwrapTrim(prop.value);
+        const branched = value?.type === 'LogicalExpression' || value?.type === 'ConditionalExpression';
+        let copy = null;
+        if (value?.type === 'Literal' && typeof value.value === 'string'
+            && !isTrivialString(value.value, mergedAllow, minLength)) {
+            copy = value.value;
+        } else if (value?.type === 'TemplateLiteral') {
+            copy = templateCopy(value, mergedAllow, minLength);
+        } else if (branched) {
+            copy = branchCopy(value, mergedAllow, minLength);
+        }
         if (copy === null) continue;
         out.push({
             node: prop.value,
-            message: `Translation variable fallback "${truncate(copy)}" should use t('key').`,
+            message: branched
+                ? `Translation variable fallback "${truncate(copy)}" should use t('key').`
+                : `Translation variable "${truncate(copy)}" should use t('key').`,
         });
     }
     return out;
@@ -547,6 +689,23 @@ function inlineObjectCopy(node, allow = [], minLength = 2) {
         if (nested !== null) return nested;
     }
     return null;
+}
+
+/**
+ * Return the copy an OBJECT_COPY_ATTRS attribute carries in an inline
+ * object, as `{ node, copy }`, or null for any other attribute or shape.
+ * Shared by findViolations and create() so the two paths cannot drift.
+ *
+ * @param {string} attrName
+ * @param {object} value      the JSXAttribute's value
+ * @param {string[]} allow
+ * @param {number} minLength
+ * @returns {{ node: object, copy: string } | null}
+ */
+function objectOnlyCopy(attrName, value, allow = [], minLength = 2) {
+    if (!OBJECT_COPY_ATTRS.has(attrName) || value?.type !== 'JSXExpressionContainer') return null;
+    const copy = inlineObjectCopy(value.expression, allow, minLength);
+    return copy === null ? null : { node: value.expression, copy };
 }
 
 /**
@@ -796,6 +955,10 @@ export function findViolations(node, options = {}) {
                     out.push(...tableViolations(v.expression, attrName, tables, judged, allow, minLength));
                 }
             }
+            const objectOnly = objectOnlyCopy(attrName, n.value, allow, minLength);
+            if (objectOnly) {
+                out.push({ node: objectOnly.node, message: `Inline ${attrName} object copy "${truncate(objectOnly.copy)}" should use t('key').` });
+            }
             // Descend once, and enter an expression container at its
             // *expression* rather than at the container itself. The
             // container belongs to this attribute and the branch above
@@ -916,6 +1079,9 @@ function create(context) {
         },
         JSXAttribute(node) {
             const attrName = node.name?.name;
+            // Mirrors the findViolations object-only branch.
+            const objectOnly = objectOnlyCopy(attrName, node.value, allow, minLength);
+            if (objectOnly) context.report({ node: objectOnly.node, message: `Inline ${attrName} object copy should use t('key')` });
             if (!USER_FACING_ATTRS.has(attrName)) return;
             const v = node.value;
             if (v?.type === 'Literal' && typeof v.value === 'string'
@@ -992,4 +1158,4 @@ function create(context) {
 }
 
 export default { meta, create };
-export { meta, create, USER_FACING_ATTRS };
+export { meta, create, USER_FACING_ATTRS, OBJECT_COPY_ATTRS };

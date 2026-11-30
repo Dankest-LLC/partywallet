@@ -9,6 +9,7 @@ import {
     mintXchain,
     readReceiveAddress,
     REGTEST_CHAIN_LABEL,
+    REGTEST_COIN,
     seedPrices,
     selectVenueChain,
     switchToRegtest,
@@ -49,7 +50,7 @@ test.describe(`Meme token wizard template on ${REGTEST_CHAIN_LABEL}`, () => {
         await switchToRegtest(page, PASSWORD);
         const source = await readReceiveAddress(page);
 
-        await fundAddress(source, 3);
+        await fundAddress(source, REGTEST_COIN === 'RBTC' ? 0.01 : 3);
         await page.reload();
         await unlockAfterReload(page, PASSWORD);
         await seedPrices();

@@ -43,6 +43,7 @@
 
 import Capacitor
 import Foundation
+import UIKit
 
 /// Carries a link from `SceneDelegate` to the plugin.
 ///
@@ -73,6 +74,9 @@ final class XChainLinkInbox {
     private static let schemeWeb = "https"
     private static let hostWeb = "xchain.io"
     private static let pathPrefixWeb = "/wallet/link/"
+    private static let hostWallet = "wallet.xchain.io"
+    private static let pathPrefixWallet = "/link/"
+    private static let maxLinkLength = 16384
 
     /// Delivery can arrive on the main thread (the scene callbacks) while the
     /// plugin drains on the bridge's queue, so the one field they share is
@@ -136,17 +140,19 @@ final class XChainLinkInbox {
         return url
     }
 
-    /// The URL, if it is one of ours. Nil for everything else.
+    /// The URL, if it uses xchain.io/wallet/link/ or wallet.xchain.io/link/.
+    /// Nil for everything else.
     ///
     /// Mirrors `isAcceptableDeepLink` in nativeDeepLinks.js, including the
-    /// 4096-character bound and the reason it parses instead of prefix-matching:
+    /// 16,384-unit bound on the whole link as native intake receives it and the
+    /// reason it parses instead of prefix-matching:
     /// `https://xchain.io.evil.com/` and `https://xchain.io@evil.com/` both pass
     /// a naive `hasPrefix`, and `URLComponents` puts the host where it belongs.
     /// The JS half checks this too; that is the half that still runs if this
     /// plugin is ever replaced, and this is the half that keeps a hostile link
     /// out of the WebView entirely.
     static func accept(_ raw: String?) -> String? {
-        guard let raw = raw, !raw.isEmpty, raw.count <= 4096,
+        guard let raw = raw, !raw.isEmpty, raw.utf16.count <= Self.maxLinkLength,
               let parsed = URLComponents(string: raw),
               let scheme = parsed.scheme?.lowercased() else { return nil }
 
@@ -154,6 +160,9 @@ final class XChainLinkInbox {
         if scheme == Self.schemeWeb,
            parsed.host?.lowercased() == Self.hostWeb,
            parsed.percentEncodedPath.hasPrefix(Self.pathPrefixWeb) { return raw }
+        if scheme == Self.schemeWeb,
+           parsed.host?.lowercased() == Self.hostWallet,
+           parsed.percentEncodedPath.hasPrefix(Self.pathPrefixWallet) { return raw }
 
         // An http:// link, another host, or a scheme some other app aimed at us.
         // The association file and the URL types should not have routed it here
@@ -168,8 +177,19 @@ public class XChainLinksPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "XChainLinksPlugin"
     public let jsName = "XChainLinks"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "takePendingLink", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "takePendingLink", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "post", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "resolveHost", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "returnToBrowser", returnType: CAPPluginReturnPromise)
     ]
+
+    var postChannel: CallbackPostCall.ChannelFactory = CallbackPostCall.systemChannel
+    var hostLookup: CallbackResolve.Lookup = CallbackResolve.systemLookup
+    var returnOpener: BrowserReturnOpen.Opener = { url, done in
+        DispatchQueue.main.async {
+            UIApplication.shared.open(url, options: [:], completionHandler: done)
+        }
+    }
 
     override public func load() {
         XChainLinkInbox.shared.attach(self)
@@ -185,6 +205,41 @@ public class XChainLinksPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["url": url])
         } else {
             call.resolve([:])
+        }
+    }
+
+    @objc func post(_ call: CAPPluginCall) {
+        CallbackPostBridge.handle(call, channel: postChannel)
+    }
+
+    @objc func resolveHost(_ call: CAPPluginCall) {
+        let host = call.getString("host")
+        let lookup = hostLookup
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let list = CallbackHostAnswer.addresses(host: host, lookup: lookup) else {
+                call.reject("Callback host lookup failed")
+                return
+            }
+            call.resolve(["addresses": list])
+        }
+    }
+
+    @objc func returnToBrowser(_ call: CAPPluginCall) {
+        let url = call.getString("url")
+        let browser = call.getString("browser")
+        guard let url = url,
+              !BrowserReturnHint.candidates(url: url, browser: browser).isEmpty
+        else {
+            call.reject("Return URL refused")
+            return
+        }
+
+        BrowserReturnOpen.open(url: url, browser: browser, opener: returnOpener) { opened in
+            if opened {
+                call.resolve([:])
+            } else {
+                call.reject("No browser opened the return URL")
+            }
         }
     }
 }

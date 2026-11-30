@@ -36,11 +36,72 @@
 
 'use strict';
 
-const { readFileSync } = require('node:fs');
+const { existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const { SUBJECT_VAR, assertWindowsSigningMaterial } = require('./scripts/windows-signing.cjs');
 const { assertMacosSigningMaterial, macosSigningStatus } = require('./scripts/macos-signing.cjs');
+const {
+    installSnapcraftDesktopCompatibility,
+} = require('./scripts/snapcraft-desktop.cjs');
+
+const SNAPCRAFT_DESKTOP_NORMALIZATIONS = new WeakMap();
+
+function installSnapcraftDesktopNormalization(context) {
+    const snapTarget = (context.targets || []).find((target) => target.name === 'snap');
+    if (!snapTarget) return;
+
+    installSnapcraftDesktopCompatibility(context);
+
+    const options = context.packager.packagerOptions;
+    let state = SNAPCRAFT_DESKTOP_NORMALIZATIONS.get(options);
+    if (!state) {
+        state = {
+            normalizedDirs: new Set(),
+            previous: options.effectiveOptionComputed,
+            stageDirs: [],
+        };
+        SNAPCRAFT_DESKTOP_NORMALIZATIONS.set(options, state);
+        options.effectiveOptionComputed = async (computed) => {
+            if (state.previous && await state.previous(computed)) return true;
+
+            const apps = computed?.snap?.base === 'core24'
+                ? Object.values(computed.snap.apps || {})
+                : [];
+            const desktopPaths = apps.map((app) => app?.desktop).filter(Boolean);
+            if (desktopPaths.length === 0) return false;
+
+            let generated = 0;
+            for (const stageDir of state.stageDirs) {
+                if (state.normalizedDirs.has(stageDir)) continue;
+                const yamlPath = join(stageDir, 'snap', 'snapcraft.yaml');
+                if (!existsSync(yamlPath)) continue;
+                generated += 1;
+                const lines = readFileSync(yamlPath, 'utf8').split('\n');
+                const filtered = lines.filter((line) => !desktopPaths.some(
+                    (desktopPath) => line.trim() === `desktop: ${desktopPath}`,
+                ));
+                if (filtered.length === lines.length) {
+                    throw new Error(`Core 24 desktop key was not generated in ${yamlPath}`);
+                }
+                writeFileSync(yamlPath, filtered.join('\n'));
+                state.normalizedDirs.add(stageDir);
+            }
+            if (generated === 0) {
+                throw new Error(`Core 24 snapcraft.yaml was not generated in ${state.stageDirs.join(', ')}`);
+            }
+            for (const app of apps) delete app.desktop;
+            return false;
+        };
+    }
+
+    const stageDir = context.packager.info.stageDirPathCustomizer(
+        snapTarget,
+        context.packager,
+        context.arch,
+    );
+    if (!state.stageDirs.includes(stageDir)) state.stageDirs.push(stageDir);
+}
 
 const here = __dirname;
 const rootPkg = JSON.parse(
@@ -563,12 +624,29 @@ const config = {
     // any umask, still hands fpm and mksquashfs the same modes. The
     // mksquashfs wrapper applies the rule once more to the AppImage stage,
     // which also holds files this hook never sees (AppRun, the .desktop).
+    //
+    // IT ALSO REFUSES A WRONG-ARCH NATIVE ADDON. npmRebuild is off, so a
+    // `.node` is packed as the install compiled it, for the host arch, into
+    // every target arch; v0.343.1's arm64 packages shipped an x86-64
+    // secp256k1.node that way and silently ran the JS fallback. Every `.node`
+    // in the packed tree must be an ELF for this tree's arch, or the build
+    // stops here, before fpm, mksquashfs or snapcraft wraps it. No addon at
+    // all is the current, deliberate outcome; scripts/linux-native-arch.cjs
+    // has the rule.
     afterPack: async (context) => {
         if (context.electronPlatformName !== 'linux') {
             return;
         }
+        installSnapcraftDesktopNormalization(context);
         const { normalizeTreeModes } = require('./scripts/deterministic-modes.cjs');
         normalizeTreeModes(context.appOutDir);
+        const {
+            assertLinuxNativeAddonsMatchArch,
+        } = require('./scripts/linux-native-arch.cjs');
+        const { arch, addons } = assertLinuxNativeAddonsMatchArch(context.appOutDir, context.arch);
+        process.stdout.write(`[linux-native-arch] ${arch}: ${addons.length === 0
+            ? 'no native addon'
+            : addons.map((a) => a.file).join(', ')}\n`);
     },
 
     // --- The store package lands where nothing looks ---------
@@ -651,16 +729,9 @@ const config = {
         enableEmbeddedAsarIntegrityValidation: true,
     },
 
-    // Explicit asar: reduces startup I/O + lets electron-builder
-    // write deterministic archive entries. THERE IS ONE NATIVE MODULE,
-    // and asar already unpacks it: a Linux install compiles
-    // tiny-secp256k1 (root package.json's pnpm onlyBuiltDependencies),
-    // and the Linux artifacts ship
-    // resources/app.asar.unpacked/node_modules/tiny-secp256k1/build/Release/secp256k1.node
-    // (counted it in the release lane's own.deb). It needs no
-    // asarUnpack entry because *.node is unpacked by default; a macOS
-    // build compiles nothing, which is why this read as "none right
-    // now" for as long as it did.
+    // Explicit asar reduces startup I/O and lets electron-builder write
+    // deterministic archive entries. The packaged wallet has no native
+    // dependency now that Ledger uses bitcoinjs-lib 7.
     asar: true,
 
     // Resources we ship alongside the app bundle. The renderer build
@@ -678,15 +749,8 @@ const config = {
         '!**/.DS_Store',
     ],
 
-    // `npmRebuild: false` skips electron-builder's post-install
-    // rebuild step, and NOT because there are no native deps: there is
-    // one, and the INSTALL is what compiles it. The Linux artifacts are
-    // built by `pnpm install` inside the verifier's pinned container,
-    // so electron-builder invoking node-gyp afterwards would recompile
-    // that addon outside the pinned toolchain, against timestamps
-    // nothing controls. See the `desktop-linux` job in
-    // .github/workflows/release.yml ("THE COMPILE HAPPENS AT INSTALL
-    // TIME, NOT AT PACKAGE TIME").
+    // `npmRebuild: false` skips an unnecessary electron-builder rebuild.
+    // Runtime dependencies currently carry no native addon.
     npmRebuild: false,
 
     // `buildDependenciesFromSource: false` opts out of building
@@ -894,28 +958,13 @@ const config = {
         extendInfo: {
             ITSAppUsesNonExemptEncryption: false,
         },
-        // NO UNIVERSAL ASAR MERGE. With the merge on, the v0.343.0 store
-        // build hung inside @electron/universal and electron-builder exited
-        // 0 with no .pkg (MAS-RESULT.txt, builds 2 and 3): the security
-        // override `glob: ^14.0.6` in pnpm-workspace.yaml gives
-        // @electron/asar 3.4.1 glob 14, whose API asar's promisify(glob)
-        // never settles on. The override is a security floor and stays.
-        // Off is sound because the store build carries no native module
-        // (files below), so both arch halves hold the same app.asar, and
-        // @electron/universal refuses the build, loudly, if they ever
-        // differ.
+        // Keep the v0.343.1 store-build behavior until ASAR merging is
+        // deliberately re-enabled. pnpm-workspace.yaml now keeps
+        // @electron/asar on glob's callback-compatible, patched 7.x line, so
+        // the universal merge no longer hangs. Off remains sound because the
+        // store build carries no native module, so both arch
+        // halves hold the same app.asar.
         mergeASARs: false,
-        // tiny-secp256k1's compiled binding stays out of the store build.
-        // A Mac install compiles it for the host arch only, so the x64 half
-        // of a universal app would carry an arm64 Mach-O, which
-        // @electron/universal refuses (v0.343.0 build-1). Its index.js
-        // falls back to the pure-JS implementation when the binding is
-        // absent, which is what the v0.342.1 and v0.343.0 store builds
-        // shipped after moving build/ aside by hand. Store build only: the
-        // Linux packages ship the binding their install compiles.
-        files: [
-            '!**/node_modules/tiny-secp256k1/build{,/**/*}',
-        ],
     },
 
     // --- Windows -------------------------------------------------------
@@ -940,6 +989,10 @@ const config = {
             // actually aimed at it (see buildAppx).
             ...(buildAppx ? [{ target: 'appx', arch: ARCHES }] : []),
         ],
+
+        // AppxTarget inherits the win signing options after packaging. Store
+        // packages must remain unsigned here so the Store can sign them.
+        signExts: ['!.appx'],
 
         // electron-builder v26 moved every signtool setting off `win` and
         // into `win.signtoolOptions`. Verified against 26.15.7: the v26

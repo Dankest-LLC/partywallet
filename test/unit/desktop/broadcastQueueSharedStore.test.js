@@ -33,6 +33,8 @@ import {
     broadcastQueuePathFor,
     broadcastQueuePrunedPathFor,
 } from '../../../packages/desktop/main/broadcastQueueStorage.js';
+import { createBroadcastQueueEngine } from '../../../packages/extension/src/background/broadcastQueueEngine.js';
+import { createBroadcastQueueStore } from '../../../packages/extension/src/background/broadcastQueueStore.js';
 import { ChainRegistry } from '../../../packages/core/src/registry/index.js';
 import { signedTxFor, trackerFor } from '../../helpers/signedTx.js';
 
@@ -40,6 +42,13 @@ const W = 'wallet-1';
 const W2 = 'wallet-2';
 const CHAIN = 'bitcoin-testnet';
 const SIGNED = signedTxFor({ inputs: [{ type: 'p2wpkh' }] });
+const SIGNED2 = signedTxFor({ inputs: [{ type: 'p2pkh' }] });
+
+function deferred() {
+    let resolve;
+    const promise = new Promise((done) => { resolve = done; });
+    return { promise, resolve };
+}
 
 /** In-memory byte backend with the load/save/clear shape the runtime takes. */
 function memoryBackend(initial = null) {
@@ -313,5 +322,55 @@ describe('desktop runtime persists its broadcast queue across relaunches', () =>
         const recovered = JSON.parse(await fs.readFile(path, 'utf8'));
         expect(recovered.queues['wallet-2']).toEqual([otherEntry]);
         expect(recovered.queues[W]).toHaveLength(1);
+    });
+});
+
+describe('desktop queue and settlement checkpoints', () => {
+    it('does not overwrite an enqueue persisted during a checkpoint write', async () => {
+        const dir = await fs.mkdtemp(join(tmpdir(), 'xchain-desktop-broadcast-pair-'));
+        const path = broadcastQueuePathFor(dir);
+        const storage = new FileBroadcastQueueStorage(path);
+        const store = createBroadcastQueueStore({ storage });
+        const engine = createBroadcastQueueEngine({
+            store,
+            importedAddressIdsFor: async () => new Set(),
+            discardQueuedBroadcast: async () => {},
+        });
+        await engine.ensureQueueLoaded();
+        const first = await engine.enqueueSignedBroadcast(W, {
+            chainId: CHAIN, signedTxHex: SIGNED.txHex, summary: 'A',
+        });
+        expect(first.persisted).toBe(true);
+        store.owed.push({ id: 'owed-1', pendingTxId: 'pending-1', op: 'patch', recordedAt: 1 });
+
+        const entered = deferred();
+        const release = deferred();
+        const writeFile = fs.writeFile.bind(fs);
+        let holdFirstWrite = true;
+        const write = vi.spyOn(fs, 'writeFile').mockImplementation(async (...args) => {
+            if (holdFirstWrite) {
+                holdFirstWrite = false;
+                entered.resolve();
+                await release.promise;
+            }
+            return writeFile(...args);
+        });
+        try {
+            const checkpoint = engine.persistQueueAndSettlements();
+            await entered.promise;
+            const second = engine.enqueueSignedBroadcast(W, {
+                chainId: CHAIN, signedTxHex: SIGNED2.txHex, summary: 'B',
+            });
+            release.resolve();
+            expect(await checkpoint).toBe(true);
+            expect((await second).persisted).toBe(true);
+        } finally {
+            release.resolve();
+            write.mockRestore();
+        }
+
+        const blob = JSON.parse(await fs.readFile(path, 'utf8'));
+        expect(blob.queues[W].map((entry) => entry.summary)).toEqual(['A', 'B']);
+        expect(blob.settlements).toHaveLength(1);
     });
 });

@@ -21,6 +21,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('../../../packages/core/src/flows/gatedSendGuard.js', () => ({
     prepareGatedSend: vi.fn(async () => null),
     getGatedGroupsForSend: vi.fn(async () => []),
+    resolveGateTicker: vi.fn(async ({ tick }) => String(tick).trim().toUpperCase()),
+    GatedSendTickUnresolvedError: class GatedSendTickUnresolvedError extends Error {},
 }));
 vi.mock('../../../packages/core/src/flows/submitAction.js', () => ({
     submitAction: vi.fn(async () => ({ txid: 'send-tx-1' })),
@@ -200,6 +202,26 @@ describe('buildSendPsbt with legs (watcher parity)', () => {
             change: 'bcrt1qwalletchange',
             utxos,
         });
+    });
+
+    it('builds an exportable PSBT for a plain native-coin send', async () => {
+        const { encoder, sdk, opts: o } = watcherOpts({ to: A, tick: 'BTC', amount: '1' });
+        const res = await buildSendPsbt(o);
+        expect(res).toMatchObject({
+            psbtHex: '70736274ff', actionString: null, action: null, version: null,
+        });
+        expect(sdk.actions.createAction).not.toHaveBeenCalled();
+        expect(encoder.createTx).toHaveBeenCalledWith(expect.objectContaining({
+            customOutputs: [{ address: A, value: '100000000' }],
+        }));
+        expect(encoder.createTx.mock.calls[0][0]).not.toHaveProperty('data');
+    });
+
+    it('composes the SEND action for a native send with a memo', async () => {
+        const { sdk, opts: o } = watcherOpts({ to: A, tick: 'BTC', amount: '1', memo: 'hi' });
+        const res = await buildSendPsbt(o);
+        expect(sdk.actions.createAction).toHaveBeenCalledTimes(1);
+        expect(res).toMatchObject({ actionString: 'SEND|1|…', action: 'SEND', version: 1 });
     });
 
     it('makes the same native refusal as sendToken, so the two paths cannot disagree', async () => {

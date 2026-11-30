@@ -8,7 +8,7 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Checkbox, FormPage, Icon, PageHeader, Screen, StatusMessage, useFormErrors } from '@xchain-wallet/core/ui';
 import * as branding from '@xchain-wallet/core/branding/branding.js';
 import { BootHeader } from '../components/BootHeader.jsx';
@@ -17,7 +17,7 @@ import { LICENSE_NAME, LICENSE_FILE, LICENSE_VERSION } from '../../buildInfo.js'
 // device with no wallet, and the barrel would pull every flow into startup.
 import { generateBip39Mnemonic } from '../../crypto/mnemonic.js';
 import { demoCaptureMnemonic } from '../../flows/demoCapture.js';
-import { getDemoWalletId, markDemoWallet } from '../../flows/demoMode.js';
+import { DEMO_WALLET_PASSWORD, getDemoWalletId, markDemoWallet } from '../../flows/demoMode.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useNativeExitRoot } from '../hooks/useNativeExitRoot.js';
 import { demoOwnsVaultPassword, exitDemoWallet } from '../utils/demoGraduation.js';
@@ -28,6 +28,7 @@ import { getHardwareFactories, workingHardwareVendors } from '../../signers/hard
 import { OnboardingCarousel } from './OnboardingCarousel.jsx';
 import styles from './Onboarding.module.css';
 import { t } from '../../i18n/index.js';
+import { lastInputWasKeyboard } from '../../ui/inputModality.js';
 
 const LICENSE_STORAGE_KEY = 'xc:licenseAcceptedAt';
 const LICENSE_VERSION_KEY = 'xc:licenseAcceptedVersion';
@@ -163,9 +164,10 @@ function markAccepted() {
  * @param {() => void} [props.onDemoEntered]          fires after the demo wallet persists; caller refreshes App state into the unlocked tree
  * @param {() => void} [props.onWalletFound]          re-reads App state when this tab finds a wallet another tab created, which opens the lock screen; without it the page reloads
  * @param {() => void} [props.onBack]                 rendered as a Cancel button when present (used by the unlocked-state "Add Wallet" entry point)
+ * @param {(visible: boolean) => void} [props.onLicenseGateVisibleChange] lets an unlocked shell withhold its persistent chrome only while a new licence version is awaiting acceptance
  * @param {'fresh' | 'add'} [props.mode]              'fresh' = no wallet on the device; 'add' = adds to an already-open vault. Defaults to 'fresh'.
  */
-export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFactories, onDemoEntered, onWalletFound, onBack, mode = 'fresh' }) {
+export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFactories, onDemoEntered, onWalletFound, onBack, onLicenseGateVisibleChange, mode = 'fresh' }) {
     const { messaging, shell } = useMessaging();
     const variant = screenVariantFor(shell);
     const isFull = variant === 'full';
@@ -205,6 +207,7 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
     // lane, where `onBack` is supplied and the user is plainly a returner).
     const [explainerSeenAt, setExplainerSeenAt] = useState(() => readExplainerSeen());
     const licenseScrollRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+    const licenseTitleRef = useRef(/** @type {HTMLHeadingElement | null} */ (null));
     const licenseSatisfied = !!licenseAcceptedAt && licenseAcceptedVersion === LICENSE_VERSION;
     const licenseDisabledReason = !scrolledToEnd
         ? 'Review all license terms to continue.'
@@ -215,6 +218,27 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
     useEffect(() => {
         if (scrolledToEnd) licenseErrors.clear(licenseAckId);
     }, [scrolledToEnd, licenseErrors.clear]);
+
+    // A version bump can show the gate inside the unlocked Add Wallet route.
+    // Tell that shell to withhold all persistent chrome while this page is up.
+    useLayoutEffect(() => {
+        onLicenseGateVisibleChange?.(!licenseSatisfied);
+        return () => onLicenseGateVisibleChange?.(false);
+    }, [licenseSatisfied, onLicenseGateVisibleChange]);
+
+    // The title moved from PageHeader into the headerless licence form. Keep
+    // PageHeader's focus contract: announce the new screen to assistive
+    // technology, but draw a focus box only for keyboard navigation.
+    useEffect(() => {
+        if (licenseSatisfied) return;
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
+        const heading = licenseTitleRef.current;
+        if (!heading) return;
+        if (lastInputWasKeyboard()) delete heading.dataset.quietFocus;
+        else heading.dataset.quietFocus = '';
+        heading.focus({ preventScroll: true });
+    }, [licenseSatisfied]);
 
     useEffect(() => {
         const el = licenseScrollRef.current;
@@ -291,15 +315,11 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
         setDemoError(null);
         setWalletFound(false);
         try {
-            // 32-byte hex auto-password kept in the session cache; the
-            // user never sees it. Mnemonic generated locally per the
+            // The fixed demo password, shown on the lock screen, so a demo
+            // whose marker is lost can still be opened or recognised and
+            // erased (flows/demoMode.js). Mnemonic generated locally per the
             // standard CreateWallet path.
-            const passwordBytes = new Uint8Array(32);
-            globalThis.crypto.getRandomValues(passwordBytes);
-            const password = Array.from(passwordBytes, (b) =>
-                b.toString(16).padStart(2, '0'),
-            ).join('');
-            passwordBytes.fill(0);
+            const password = DEMO_WALLET_PASSWORD;
             // Fresh per demo session, except under the store-listing
             // capture harness, which needs the address in the public
             // screenshots to be the same address on every capture
@@ -348,9 +368,8 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
                     }
                 } catch { /* best-effort */ }
             }
-            // Persist the auto-password so a reload can silently re-unlock
-            // this throwaway demo wallet instead of stranding the user on
-            // the password screen with a key they never typed.
+            // Persist the password so a reload can silently re-unlock this
+            // throwaway demo wallet instead of stopping on the password screen.
             if (walletId) markDemoWallet(walletId, { password });
             // Seed a few demo contacts (random names, 1-3 chains each) into the
             // address book so the Contacts screen, Send picker, and message
@@ -440,8 +459,8 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
             title={titleCase(t('walletPicker.add'))}
         />
     ) : null;
-    // The first-run pages have no shell around them, so each gets the logo
-    // header and a page header; the Add-Wallet shortcut keeps the shell's own.
+    // Other first-run pages have no shell around them, so each gets the logo
+    // header and a page header. The licence gate above is the headerless exception.
     const firstRunFrame = (title) => (onBack ? null : <BootHeader title={title} />);
 
     // First-launch + version-bump gate. The Add-Wallet shortcut (when
@@ -450,15 +469,16 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
     // re-acceptance through every entry path.
     if (!licenseSatisfied) {
         return (
-            <Screen variant={variant} header={firstRunFrame(t('onboarding.licenseAgreement'))}>
+            <Screen variant={variant} header={null}>
                 <FormPage
                     label={t('onboarding.licenseAgreement')}
                     fill
                     fullWidth
                     className={styles.licenseForm}
                     errors={licenseErrors}
-                    headingAs={onBack ? 'h1' : 'h2'}
+                    headingAs="h1"
                     title={t('onboarding.licenseAgreement')}
+                    titleRef={licenseTitleRef}
                     visual={(
                         <img
                             src={branding.logoUrl()}

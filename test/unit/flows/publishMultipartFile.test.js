@@ -57,6 +57,7 @@ function txid(number) {
 
 function harness({
     lane = 'envelope', buildMode = 'one_call', multipart = 'complete', signedStart = 0,
+    fundingChangeValue = null,
 } = {}) {
     const events = [];
     const broadcasts = [];
@@ -72,7 +73,12 @@ function harness({
                 psbt: 'funding-psbt',
                 outputs: opts.customOutputs.map((output, vout) => ({
                     vout, ...output, scriptPubKey: `script-${vout}`,
-                })),
+                })).concat(fundingChangeValue === null ? [] : [{
+                    vout: opts.customOutputs.length,
+                    address: SOURCE.address,
+                    value: fundingChangeValue,
+                    scriptPubKey: 'change-script',
+                }]),
             };
             if (opts.options?.envelopeCommitHex) return { psbt: 'two-step-reveal' };
             if (lane === 'standard') return { psbt: 'standard-commit', encoding: 'P2SH' };
@@ -93,6 +99,7 @@ function harness({
         } }] })),
     };
     const signer = {
+        kind: 'software',
         signPsbt: vi.fn(async ({ psbtHex }) => {
             signedNumber += 1;
             return { psbtHex, txid: txid(signedNumber), txHex: `${signedNumber.toString(16).padStart(2, '0')}aa` };
@@ -149,6 +156,25 @@ function resumedRecord() {
 }
 
 describe('multipart publish funding and envelope delivery', () => {
+    it('refuses unsupported reveal signers before planning, recording or funding', async () => {
+        for (const lane of ['standard', 'envelope']) {
+            for (const kind of ['ledger', 'trezor', undefined]) {
+                const h = harness({ lane });
+                h.signer.kind = kind;
+                const opts = options(h);
+                await expect(publishMultipartFile(opts)).rejects.toMatchObject({
+                    name: 'MultipartSignerCapabilityError',
+                    code: 'FILE_MULTIPART_SIGNER_UNSUPPORTED',
+                    lane,
+                });
+                expect(opts.planMultipartFile).not.toHaveBeenCalled();
+                expect(h.signer.signPsbt).not.toHaveBeenCalled();
+                expect(h.vault.pendingFileUploads.put).not.toHaveBeenCalled();
+                expect(h.encoder.broadcastTx).not.toHaveBeenCalled();
+            }
+        }
+    });
+
     it('checkpoints the record and signed recovery pairs before broadcast', async () => {
         const h = harness();
         const result = await publishMultipartFile(options(h));
@@ -167,6 +193,17 @@ describe('multipart publish funding and envelope delivery', () => {
         ));
         expect(sent.wave.pieces.every((piece) => piece.signedTxids.length === 2)).toBe(true);
     });
+
+    it('keeps exact large change values through funding output matching', async () => {
+        const h = harness({ fundingChangeValue: '9007199254740993' });
+        const result = await publishMultipartFile(options(h));
+        expect(result.record.stage).toBe('complete');
+        const funded = h.vault.history.find((record) => record.wave?.fundingTxid ?? record.fundingTxid);
+        const fundingOutputs = funded.wave?.fundingOutputs ?? funded.fundingOutputs;
+        expect(fundingOutputs).toHaveLength(3);
+        expect(fundingOutputs.every((output) => Number.isSafeInteger(output.value))).toBe(true);
+        expect(h.broadcasts).toHaveLength(7);
+    });
 });
 
 // The explorer can know a piece transaction before the indexer numbers its FILE
@@ -183,6 +220,34 @@ describe('multipart publish piece action indexes', () => {
             (piece) => piece.actionIndex !== null,
         ));
         expect(sent).toBeDefined();
+    });
+});
+
+describe('multipart publish fee rate fallback', () => {
+    it('prices from the encoder fee tiers, never the transaction-building estimate, when no rate is given', async () => {
+        const h = harness();
+        h.encoder.estimateFee = vi.fn(async (params) => h.encoder.createTx(params));
+        h.encoder.getFeeTiers = vi.fn(async () => ({ low: 1, medium: 2, high: 3 }));
+        const result = await publishMultipartFile(options(h, { rate: undefined }));
+        expect(result.record.stage).toBe('complete');
+        expect(h.encoder.getFeeTiers).toHaveBeenCalledTimes(1);
+        expect(h.encoder.estimateFee).not.toHaveBeenCalled();
+        const funding = h.encoder.createTx.mock.calls.map(([arg]) => arg).find((arg) => arg.customOutputs);
+        expect(funding.feePerKb).toBe(3000);
+    });
+
+    it('reads the tiers from the SDK when it carries them, and refuses a missing high tier', async () => {
+        const h = harness();
+        h.sdk.getFeeTiers = vi.fn(async () => ({ low: 1, medium: 2 }));
+        await expect(publishMultipartFile(options(h, { rate: undefined })))
+            .rejects.toThrow(/invalid high fee rate/);
+        expect(h.sdk.getFeeTiers).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses to guess a rate when the encoder cannot read fee tiers', async () => {
+        const h = harness();
+        await expect(publishMultipartFile(options(h, { rate: undefined })))
+            .rejects.toThrow(/fee rate is required/);
     });
 });
 

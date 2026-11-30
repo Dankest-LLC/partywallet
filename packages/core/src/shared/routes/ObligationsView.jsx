@@ -13,6 +13,7 @@ import {
     ChainBadge, EmptyState, ListPage, ListRow, PageHeader, Screen, Skeleton, StatusMessage,
 } from '@xchain-wallet/core/ui';
 import { registry as registryLib } from '@xchain-wallet/core';
+import { alertsAutopayCannotSign } from '../../i18n/locales/en/alerts.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useCoinpayObligations } from '../hooks/useCoinpayObligations.js';
 import { useNetworkOffline } from '../hooks/useNetworkOffline.js';
@@ -102,7 +103,9 @@ function ScopedObligationsView({ walletId, activeAccountId, onPay, onBack }) {
     const { offline, recheck } = useNetworkOffline({ walletId });
     // The hook scans on mount, on every poll and when the window becomes
     // visible again, so the page has no manual refresh control.
-    const { obligations, scanning, error: scanError } = useCoinpayObligations(
+    const {
+        obligations, incomplete, scanning, error: scanError,
+    } = useCoinpayObligations(
         walletId,
         activeAccountId,
         { pollMs: 30_000, offline },
@@ -177,6 +180,11 @@ function ScopedObligationsView({ walletId, activeAccountId, onPay, onBack }) {
                         {scanError && !offline ? (
                             <StatusMessage variant="error" className={styles.hint}>{scanError}</StatusMessage>
                         ) : null}
+                        {incomplete && !offline ? (
+                            <StatusMessage variant="error" className={styles.hint}>
+                                Couldn't load every payment due. Older payments may be missing from this list.
+                            </StatusMessage>
+                        ) : null}
                     </>
                 )}
             >
@@ -188,7 +196,7 @@ function ScopedObligationsView({ walletId, activeAccountId, onPay, onBack }) {
                     <p className={styles.hint}>Scanning for payments due…</p>
                 ) : null}
 
-                {!showOffline && !scanError && due.length === 0 && !(scanning && obligations.length === 0) ? (
+                {!showOffline && !scanError && !incomplete && due.length === 0 && !(scanning && obligations.length === 0) ? (
                     <EmptyState title="No payments due" body="Matched orders that need a coin payment appear here." />
                 ) : null}
 
@@ -380,7 +388,9 @@ function DueRow({ row, side, onPay }) {
     let leading = null;
     if (side) leading = <PairIcons chainId={row.chainId} first={side.tick} second={coinTick} />;
     else if (descriptor) leading = <ChainBadge descriptor={descriptor} size="sm" showName={false} />;
-    const named = [typeof title === 'string' ? title : 'Buying', pay, time ? `${time} left` : null]
+    const cannotSign = row.attention === 'autopay-cannot-sign';
+    const attentionCopy = cannotSign ? alertsAutopayCannotSign : null;
+    const named = [typeof title === 'string' ? title : 'Buying', pay, attentionCopy, time ? `${time} left` : null]
         .filter(Boolean).join(', ');
     return (
         <ListRow
@@ -392,9 +402,16 @@ function DueRow({ row, side, onPay }) {
             })}
             aria-label={named}
             chevron
+            className={cannotSign ? styles.attentionRow : undefined}
+            data-autopay-cannot-sign={cannotSign ? '' : undefined}
             leading={leading}
             title={title}
-            subtitle={<span className={styles.rowDetail}>{pay}</span>}
+            subtitle={(
+                <span className={styles.rowDetail}>
+                    <span>{pay}</span>
+                    {attentionCopy ? <span className={styles.attentionCopy}>{attentionCopy}</span> : null}
+                </span>
+            )}
             trailing={<DueRing row={row} side={side} />}
             trailingClassName={styles.ringSlot}
         />

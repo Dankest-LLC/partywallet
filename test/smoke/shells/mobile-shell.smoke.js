@@ -28,7 +28,7 @@
 //   5. Exactly one exported component (§1 deep-link invariant): a second
 //      exported activity, receiver or service is an entry point into a wallet
 //      that no unlock screen guards.
-//   6. No Firebase/Play-Services wiring (§1, §9: push is a non-goal).
+//   6. No Firebase or FCM wiring (§1, §9: push is a non-goal; play-services-wearable is the one Play Services dependency).
 //   7. Keystores and the generated version file are ignored by git (K9/K10
 //      custody, §4).
 //   8. When both trees exist, the staged webDir is byte-identical to
@@ -286,7 +286,7 @@ for (const component of manifest.matchAll(/<(activity|receiver|provider)\b([\s\S
     );
 }
 
-// --- 6. No Firebase / Play Services -----------------------------------
+// --- 6. No Firebase or FCM --------------------------------------------
 
 const rootGradle = readFileSync(join(android, 'build.gradle'), 'utf8');
 for (const [name, text] of [['app/build.gradle', appGradle], ['build.gradle', rootGradle]]) {
@@ -296,6 +296,33 @@ for (const [name, text] of [['app/build.gradle', appGradle], ['build.gradle', ro
         `${name} does not wire google-services (push/FCM is a non-goal)`,
     );
 }
+
+const wearGradle = readFileSync(join(android, 'wear', 'build.gradle'), 'utf8');
+assert.match(
+    readFileSync(join(android, 'settings.gradle'), 'utf8'),
+    /include ':wear'/,
+    'the Android project includes the Wear application module',
+);
+assert.match(wearGradle, /applicationId 'io\.xchain\.wallet\.android'/);
+assert.match(wearGradle, /applicationIdSuffix '\.debug'/);
+assert.match(wearGradle, /minSdk = 30\b/);
+assert.match(wearGradle, /compileSdk = rootProject\.ext\.compileSdkVersion/);
+assert.match(wearGradle, /targetSdk = rootProject\.ext\.targetSdkVersion/);
+assert.match(
+    wearGradle,
+    /test\/fixtures\/watch/,
+    'Wear unit tests read the shared cross-platform watch fixtures',
+);
+assert.match(
+    wearGradle,
+    /com\.google\.android\.gms:play-services-wearable:\$wearPlayServicesVersion/,
+    'Wear uses the one allowed Play Services dependency at its central pin',
+);
+assert.doesNotMatch(
+    wearGradle,
+    /^\s*(classpath|apply plugin:).*google-services/m,
+    'wear/build.gradle does not wire google-services',
+);
 
 // --- 7. Ignore rules for key material and generated files -------------
 
@@ -443,13 +470,30 @@ function assertRelativeOrder(source, first, second, firstShouldPrecede, message)
         : firstPosition > secondPosition, message);
 }
 
-assert.match(mainActivity, /registerPlugin\(XChainVaultPlugin\.class\)/);
-assertRelativeOrder(
+for (const plugin of [
+    'XChainVaultPlugin',
+    'XChainLinksPlugin',
+    'XChainSplashPlugin',
+    'XChainAppPlugin',
+    'XChainClipboardPlugin',
+    'XChainWatchPlugin',
+    'XChainNotifyPlugin',
+    'XChainActivityPlugin',
+]) {
+    const registration = `registerPlugin(${plugin}.class)`;
+    assert.ok(mainActivity.includes(registration), `${plugin} is registered`);
+    assertRelativeOrder(
+        mainActivity,
+        registration,
+        'super.onCreate(',
+        true,
+        `${plugin} is registered before super.onCreate builds the bridge`,
+    );
+}
+assert.match(
     mainActivity,
-    'registerPlugin(XChainVaultPlugin.class)',
-    'super.onCreate(',
-    true,
-    'the plugin is registered BEFORE super.onCreate builds the bridge',
+    /BackgroundActivityWorker\.enqueue\(this\)/,
+    'the background activity worker is enqueued after startup',
 );
 
 // SSC-1: the plugins Capacitor registers FOR us, which the rule about
@@ -789,15 +833,6 @@ assert.match(
     'an Intent is extracted once: Capacitor hands the launch intent to both load()'
     + ' and handleOnNewIntent, and getIntent() keeps returning it afterwards',
 );
-assert.match(mainActivity, /registerPlugin\(XChainLinksPlugin\.class\)/);
-assertRelativeOrder(
-    mainActivity,
-    'registerPlugin(XChainLinksPlugin.class)',
-    'super.onCreate(',
-    true,
-    'the links plugin is registered before the bridge is built, like the vault',
-);
-
 // The web half must agree with the native half on the plugin name and must
 // still refuse the lookalike hosts.
 const deepLinkJs = readFileSync(
@@ -1399,8 +1434,8 @@ const shippedLanes = readFileSync(
 );
 assert.match(
     shippedLanes,
-    /^android\s+(SHIPPED|NOT-SHIPPED)\s+store-only\s+xchain-wallet-android-v\*\.aab\s+xchain-wallet-v\*\[0-9\]\.apk\s*$/m,
-    'shipped-lanes.txt declares the android lane with BOTH artifacts (one build, two signatures)',
+    /^android\s+(SHIPPED|NOT-SHIPPED)\s+store-only\s+xchain-wallet-android-v\*\.aab\s+xchain-wallet-wear-v\*\.aab\s+xchain-wallet-v\*\[0-9\]\.apk\s*$/m,
+    'shipped-lanes.txt declares the android lane with the phone AAB, Wear AAB, and direct APK',
 );
 // The feed column is asserted, not merely tolerated. Play is its
 // own update channel, so this lane carries no electron-updater pointer and

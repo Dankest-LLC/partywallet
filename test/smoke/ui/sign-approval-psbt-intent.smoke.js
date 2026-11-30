@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const wsRoot = join(here, '..', '..', '..');
-const signPath = join(wsRoot, 'packages', 'extension', 'src', 'approval', 'kinds', 'SignApproval.jsx');
+const signPath = join(wsRoot, 'packages', 'core', 'src', 'shared', 'approval', 'SignApproval.jsx');
 const approvalMsgPath = join(wsRoot, 'packages', 'extension', 'src', 'approval', 'messaging.js');
 
 const signSrc = readFileSync(signPath, 'utf8');
@@ -97,13 +97,18 @@ assert.match(signSrc, /psbtDecodePending\s*=\s*\n?\s*kind === 'signPsbt' &&[\s\S
     'holds approval while the PSBT decode is still in flight');
 assert.match(signSrc, /psbtApprovalBlocked = psbtDecodeFailed \|\| psbtDecodePending/,
     'combines the failed and pending gates');
-// G130: Approve is never disabled; the handler answers a blocked tap with
-// the reason at the top of the window and sends nothing.
+// G130, reaffirmed by the operator 2026-11-29 over the 2026-11-23 ruling:
+// Approve is never disabled; every gate, a blocking pre-flight finding
+// included, answers a blocked tap with the reason and sends nothing.
 assert.match(signSrc, /if \(psbtApprovalBlocked \|\| coSignApprovalBlocked\) \{[\s\S]{0,300}?return/,
     'the Approve handler refuses while the decode gate is blocked');
 assert.match(signSrc, /const blocked = approveBlockReason\(\);\s*if \(blocked\) \{[\s\S]{0,500}?return;/,
     'a blocked tap says why and sends nothing');
-assert.doesNotMatch(signSrc, /approveDisabled=/, 'the Approve button is never disabled (G130)');
+assert.deepEqual(
+    signSrc.match(/approveDisabled=/g) || [],
+    [],
+    'Approve is never disabled, a blocking pre-flight finding included (G130)',
+);
 
 // --- 7. Co-sign approvals get the same gate (WYSIWYS parity) -------------
 // A coSign request the wallet already knows is undecodable or out-of-policy

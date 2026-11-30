@@ -19,6 +19,7 @@
 // destination, amount or extra output went straight to the signer.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { SIGN_ACTION_ENABLED } from '../../../packages/extension/src/bridge/signActionEnabled.js';
 
 const signer = {
     kind: 'software',
@@ -65,6 +66,7 @@ function fakeVault(settings = { activeNetwork: 'regtest', blockedOrigins: [] }) 
         connectedSites: {
             findBy: async (field, value) => [site].filter((s) => s[field] === value),
             put: async () => site,
+            update: async (id, decide) => decide(site.id === id ? site : null) != null,
         },
         wallets: { list: async () => [{ id: 'wallet-1' }], get: async () => ({ id: 'wallet-1' }) },
         accounts: { list: async () => [], get: async () => ({ id: 'acct-1', walletId: 'wallet-1' }) },
@@ -110,7 +112,10 @@ function fakeSdkRegistry({ outputs, decoded }) {
         },
         wallet: { decomposePsbt: () => ({ inputs: [{}], outputs }) },
         decoder: {
-            decodeActionStringFromPsbt: () => ({ ok: true, actionString: decoded ?? built?.data }),
+            decodeActionStringFromPsbt: () => ({
+                ok: true, actionString: decoded ?? built?.data, pushes: ['action'],
+            }),
+            rawDataMatches: () => true,
         },
         getAddress: async () => ({ balances: { confirmed: '1.5' } }),
         getBalances: async () => ({ data: [{ tick: 'JDOG', quantity: '900000', decimals: 0 }] }),
@@ -226,7 +231,7 @@ describe('bridge.signAction checks the built transaction before signing', () => 
         const approvals = { signAction: vi.fn() };
         const { sdkRegistry } = fakeSdkRegistry({ outputs: [OPRETURN, CHANGE] });
         const resp = await signAction({
-            action: 'ISSUE',
+            action: 'STAKE',
             params: { fromAddress: FROM },
             sdkRegistry,
             settings: { activeNetwork: 'mainnet', blockedOrigins: [] },
@@ -234,7 +239,7 @@ describe('bridge.signAction checks the built transaction before signing', () => 
         });
 
         expect(resultOf(resp)).toMatchObject({ ok: false, error: 'UNSUPPORTED_ACTION' });
-        expect(resultOf(resp).supportedActions).toEqual(['SEND', 'SWEEP']);
+        expect(resultOf(resp).supportedActions).toEqual(SIGN_ACTION_ENABLED.slice());
         expect(approvals.signAction).not.toHaveBeenCalled();
         expect(signer.signPsbt).not.toHaveBeenCalled();
     });

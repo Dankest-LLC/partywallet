@@ -65,7 +65,8 @@ import {
 
 export { openFromAddress, FROM_ADDRESS_LABEL };
 import { kdfStepTimeout } from '../timeout-budget.js';
-import { rateLimitDelayMs, venueVerdict } from './venueHealth.js';
+import { rateLimitDelayMs, venueStartDecision } from './venueHealth.js';
+import { fundingAmountForCoin } from './fundingAmount.js';
 import { pickOption } from './pickOption.js';
 import { fieldByLabel, searchTokenPicker } from './fields.js';
 import { selectNamedToken } from './crossChain.js';
@@ -284,21 +285,36 @@ export async function assertVenueReachable() {
         + bitcoinPorts
         + '"$XC_REGTEST_SSH_HOST"';
 
-    let status;
-    try {
-        const res = await fetch(`${EXPLORER_URL}/${REGTEST_COIN}/api/status`, {
-            signal: AbortSignal.timeout(10_000),
-        });
-        status = await res.json();
-    } catch (err) {
-        throw new Error(`${hint}\n\nExplorer ${EXPLORER_URL} did not answer: ${err.message}`);
-    }
+    const startedAt = Date.now();
+    let lastAdvanceAt = startedAt;
+    let previousLastBlock;
+    while (true) {
+        let status;
+        try {
+            const res = await fetch(`${EXPLORER_URL}/${REGTEST_COIN}/api/status`, {
+                signal: AbortSignal.timeout(10_000),
+            });
+            status = await res.json();
+        } catch (err) {
+            throw new Error(`${hint}\n\nExplorer ${EXPLORER_URL} did not answer: ${err.message}`);
+        }
 
-    // A reachable-but-lagging chain produces confusing spec failures
-    // (funds that never arrive), so check liveness, not just liveness of
-    // the socket.
-    const unfit = venueVerdict(status, REGTEST_COIN);
-    if (unfit) throw new Error(`${hint}\n\n${unfit}`);
+        const now = Date.now();
+        const lastBlock = status?.last_block?.[REGTEST_COIN];
+        const decision = venueStartDecision(status, REGTEST_COIN, {
+            lastAdvanceAtMs: lastAdvanceAt,
+            observedAtMs: now,
+            previousLastBlock,
+        });
+        lastAdvanceAt = decision.lastAdvanceAtMs ?? lastAdvanceAt;
+        previousLastBlock = lastBlock;
+
+        if (decision.action === 'ready') break;
+        if (decision.action === 'fail' || now - startedAt >= 90_000) {
+            throw new Error(`${hint}\n\n${decision.verdict}`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 3_000));
+    }
 
     let miner;
     try {
@@ -479,6 +495,36 @@ async function waitForIndexedTip({ budgetMs = INDEX_WAIT_TIMEOUT_MS } = {}) {
         await new Promise((r) => setTimeout(r, 2_000));
     }
     return false;
+}
+
+/** How long the wallet reuses an identical explorer read (explorerRateLimit.js reuseMs). */
+const WALLET_STATUS_REUSE_MS = 2_000;
+
+/**
+ * Holds until the indexer has stood at the node's tip for longer than the
+ * wallet reuses a status read. `assertReferencedOfferActionable` refuses to
+ * sign a cancel, edit or close on any `last_block` / `chain_tip` gap, and any
+ * block mined on the venue opens one. Throws when the tip is never held.
+ */
+export async function waitForIndexerAtTip(timeoutMs = 120_000) {
+    const deadline = Date.now() + timeoutMs;
+    let atTipSince = null;
+    let last = null;
+    while (Date.now() < deadline) {
+        last = await explorerJson('status').catch(() => last);
+        const indexed = Number(last?.last_block?.[REGTEST_COIN]);
+        const tip = Number(last?.chain_tip?.[REGTEST_COIN]);
+        if (Number.isFinite(tip) && indexed === tip) {
+            atTipSince ??= Date.now();
+            if (Date.now() - atTipSince > WALLET_STATUS_REUSE_MS) return;
+        } else {
+            atTipSince = null;
+        }
+        await new Promise((r) => setTimeout(r, 500));
+    }
+    throw new Error(`the ${REGTEST_COIN} indexer never held the chain tip (indexed `
+        + `${last?.last_block?.[REGTEST_COIN]}, tip ${last?.chain_tip?.[REGTEST_COIN]}), so the wallet `
+        + 'would refuse to sign an action on an offer as unverifiable. Venue state, not a wallet defect');
 }
 
 /**
@@ -705,8 +751,9 @@ export async function seedPrices({ attempts = 4 } = {}) {
  * kind of e2e flake, because it looks like a wallet bug.
  */
 export async function fundAddress(address, amountBtc = 1) {
+    const fundingAmount = fundingAmountForCoin(amountBtc, REGTEST_COIN);
     const before = await countUtxos(address);
-    await minerRpc('send_funds', { address, amount: amountBtc });
+    await minerRpc('send_funds', { address, amount: fundingAmount });
     await minerRpc('generate_blocks', { count: 1 });
 
     const deadline = Date.now() + 60_000;
@@ -714,7 +761,7 @@ export async function fundAddress(address, amountBtc = 1) {
         if ((await countUtxos(address)) > before) return;
         await new Promise((r) => setTimeout(r, 1_000));
     }
-    throw new Error(`Funding ${address} with ${amountBtc} BTC never appeared in the utxo-tracker view`);
+    throw new Error(`Funding ${address} with ${fundingAmount} BTC never appeared in the utxo-tracker view`);
 }
 
 async function countUtxos(address) {
@@ -1300,6 +1347,55 @@ export async function setHistoryDateWindow(page, from, to) {
     await fieldByLabel(panel, 'From date').fill(from);
     await fieldByLabel(panel, 'To date').fill(to);
     await closeHistoryFilters(page);
+}
+
+/** History's list-and-detail split box (PanelSplit's `data-list-detail`). */
+function historySplit(page) {
+    return page.locator('[data-list-detail="two-panel"]');
+}
+
+/**
+ * Opens a History row's action detail and returns where it drew.
+ *
+ * History draws a list-and-detail split (`data-list-detail="two-panel"`, the
+ * detail in a region named "Action details") while its content is at least
+ * LIST_DETAIL_MIN_WIDTH wide, and routes to a standalone ActionDetail page
+ * below that. `pane` is the detail region in the split and `main` on the
+ * standalone page. `title` holds the detail's "<Action> #<index>" title in
+ * either layout: the split names it in a screen-reader h2 at the top of the
+ * pane (ActionDetailView's embedded frame), the standalone page in its header.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Locator} row  one `[data-history-key]` row
+ * @returns {Promise<{ split: boolean, pane: import('@playwright/test').Locator, title: import('@playwright/test').Locator }>}
+ */
+export async function openHistoryDetail(page, row) {
+    await row.getByRole('button').first().click();
+    await expect(page.getByRole('region', { name: 'Transaction details' }),
+        'the History row opened no action detail').toBeVisible({ timeout: 30_000 });
+    const split = await historySplit(page).isVisible();
+    if (split) {
+        const pane = historySplit(page).getByRole('region', { name: 'Action details', exact: true });
+        return { split, pane, title: pane.getByRole('heading', { level: 2 }).first() };
+    }
+    return {
+        split,
+        pane: page.getByRole('main'),
+        title: page.getByRole('banner').filter({ has: page.getByRole('heading', { level: 1 }) }).first(),
+    };
+}
+
+/**
+ * Returns from a History action detail to the list. The split keeps the list
+ * on screen beside the detail, with its filters applied, so there is nothing
+ * to leave; the standalone page goes back through "Back to history", and
+ * History re-mounts with its default date window.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+export async function backToHistoryList(page) {
+    if (await historySplit(page).isVisible()) return;
+    await page.getByRole('button', { name: 'Back to history', exact: true }).click();
 }
 
 /**

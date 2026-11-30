@@ -22,6 +22,7 @@ import {
     exportBackupFile,
     importBackupFile,
 } from '../../../packages/core/src/flows/backupFile.js';
+import { serializeSettingsWrites } from '../../../packages/core/src/flows/settings.js';
 import { createDefaultSettings } from '../../../packages/core/src/schemas/settings.js';
 
 vi.setConfig({ testTimeout: ARGON2ID_TEST_TIMEOUT_MS });
@@ -70,6 +71,7 @@ function vault({ wallet = null, accounts = [], addresses = [], settings = null }
         addresses: collection(addresses),
         contacts: collection(),
         connectedSites: collection(),
+        signers: collection(),
         pendingTxs: collection(),
         settings: settingsStore(settings),
     };
@@ -288,6 +290,44 @@ describe('wallet backup file round trips', () => {
                 key.fill(0);
             }
         }
+    });
+
+    it('waits for queued settings writes before deciding and writing restore settings', async () => {
+        const { fileContent } = await exportFixture('seed');
+        const target = vault();
+        const getAddress = target.addresses.get.getMockImplementation();
+        let addressReads = 0;
+        let reachedResolve;
+        const reachedFinalStage = new Promise((resolve) => { reachedResolve = resolve; });
+        target.addresses.get.mockImplementation(async (id) => {
+            const record = await getAddress(id);
+            addressReads += 1;
+            // Fire on the last staging read: the conflict check and staging each read both seed addresses.
+            if (addressReads === 4) reachedResolve();
+            return record;
+        });
+        let release;
+        const held = serializeSettingsWrites(target, () => new Promise((resolve) => { release = resolve; }));
+        await Promise.resolve();
+        const restoring = importBackupFile({
+            vault: target,
+            fileContent,
+            password: BACKUP_PASSWORD,
+            walletPassword: WALLET_PASSWORD,
+            devicePassword: DEVICE_PASSWORD,
+        });
+
+        try {
+            await reachedFinalStage;
+            await new Promise((resolve) => { setTimeout(resolve, 0); });
+            expect(target.settings.get).toHaveBeenCalledOnce();
+            expect(target.wallets.put).not.toHaveBeenCalled();
+        } finally {
+            release();
+            await Promise.all([held, restoring]);
+        }
+        expect(target.settings.get).toHaveBeenCalledTimes(2);
+        expect(target.wallets.put).toHaveBeenCalledOnce();
     });
 
     it('reports a wrong backup password as a plain user-facing error', async () => {

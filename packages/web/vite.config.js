@@ -27,6 +27,7 @@ import { resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { colorMixFallback } from './cssFallbacks.js';
+import { deterministicCssModuleOrderPlugin } from './cssDeterminism.js';
 import react from '@vitejs/plugin-react';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { metaContentSecurityPolicyFor, profileAllowsTrezorConnect } from './src/csp.js';
@@ -387,6 +388,15 @@ export default defineConfig({
             // Point the bare musig subpath at its real file (see note above).
             { find: '@brandonblack/musig/base_crypto', replacement: musigBaseCrypto },
             { find: /^uint8array-tools$/, replacement: uint8ArrayToolsCjs },
+            // SDK 0.28.2's browser branch in bitcoinjs_compat/internals.js asks for
+            // `bitcoinjs-lib/src/cjs/<name>.cjs`, which bitcoinjs-lib 7's `./src/*`
+            // export doubles into src/cjs/cjs/<name>.cjs.cjs, so the dev pre-bundle
+            // fails. The exported subpath names the same shipped CJS file.
+            { find: /^bitcoinjs-lib\/src\/cjs\/(bufferutils|types)\.cjs$/, replacement: 'bitcoinjs-lib/src/$1' },
+            // Its bitcoinjs-lib 6 fallback names two bip174 v2 internals that bip174 3
+            // does not export. That branch never runs on bitcoinjs-lib 7, so the ids
+            // point at the package root only to let the dev pre-bundle resolve them.
+            { find: /^bip174\/src\/lib\/converter\/(tools|input\/witnessUtxo)$/, replacement: 'bip174' },
         ],
     },
     // xchain-sdk is a `link:` dependency, so it resolves OUTSIDE this project
@@ -496,6 +506,10 @@ export default defineConfig({
         commonjsOptions: {
             include: [/node_modules/, /xchain-sdk/],
             transformMixedEsModules: true,
+            // SDK 0.28.2's bitcoinjs-lib 6 fallback names two bip174 v2 internals that
+            // bip174 3 does not export. The wallet loads bitcoinjs-lib 7, so that branch
+            // never runs; ignoring the ids keeps the resolver from failing the build.
+            ignore: ['bip174/src/lib/converter/tools', 'bip174/src/lib/converter/input/witnessUtxo'],
         },
     },
     server: {
@@ -518,6 +532,7 @@ export default defineConfig({
         headers: { 'Content-Security-Policy': "frame-ancestors 'none'" },
     },
     plugins: [
+        deterministicCssModuleOrderPlugin(),
         polyfillShimResolver,
         i18nNamespacePlugin,
         initialBundleSizePlugin,

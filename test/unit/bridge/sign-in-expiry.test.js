@@ -16,7 +16,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const flowMocks = vi.hoisted(() => ({
-    signMessageFlow: vi.fn(),
+    signSignInChallengeFlow: vi.fn(),
 }));
 
 vi.mock('@xchain-wallet/core', async (importOriginal) => {
@@ -29,7 +29,7 @@ const { MessageHost } =
 const { registerBridgeHandlers } =
     await import('../../../packages/extension/src/bridge/handlers.js');
 const { SIGN_IN_DEFAULT_EXPIRY_MS, parseSignInChallenge } =
-    await import('@xchain-wallet/bridge-spec');
+    await import('@dankest-llc/xchain-connect');
 
 const ORIGIN = 'https://dapp.example';
 const CHAIN = 'bitcoin-regtest';
@@ -99,6 +99,7 @@ function makeVault() {
             list: async () => [site],
             findBy: async (field, value) => (site[field] === value ? [site] : []),
             put: async (s) => s,
+            update: async (id, decide) => decide(site.id === id ? site : null) != null,
             delete: async () => {},
         },
     };
@@ -127,8 +128,8 @@ const call = (host, request) => host.handle({
 });
 
 beforeEach(() => {
-    flowMocks.signMessageFlow.mockReset();
-    flowMocks.signMessageFlow.mockResolvedValue({ signature: 'sig-1' });
+    flowMocks.signSignInChallengeFlow.mockReset();
+    flowMocks.signSignInChallengeFlow.mockResolvedValue({ signature: 'sig-1' });
 });
 
 describe('bridge.signIn refuses an expiry window that cannot yield a valid challenge', () => {
@@ -147,7 +148,7 @@ describe('bridge.signIn refuses an expiry window that cannot yield a valid chall
         expect(resp.ok).toBe(false);
         expect(resp.error.code).toBe('INVALID_PARAMS');
         expect(signIn).not.toHaveBeenCalled();
-        expect(flowMocks.signMessageFlow).not.toHaveBeenCalled();
+        expect(flowMocks.signSignInChallengeFlow).not.toHaveBeenCalled();
     });
 
     it('a window that rounds to an expiry equal to now is refused as expired, after the prompt', async () => {
@@ -156,7 +157,27 @@ describe('bridge.signIn refuses an expiry window that cannot yield a valid chall
         const resp = await call(host, { expiresInMs: 1e-9 });
         expect(resp.ok).toBe(false);
         expect(resp.error.code).toBe('CHALLENGE_EXPIRED');
-        expect(flowMocks.signMessageFlow).not.toHaveBeenCalled();
+        expect(flowMocks.signSignInChallengeFlow).not.toHaveBeenCalled();
+    });
+});
+
+describe('bridge.signIn refuses an invalid appId before prompting', () => {
+    it.each([
+        ['absent', undefined],
+        ['null', null],
+        ['empty', ''],
+        ['number', 5],
+        ['boolean', true],
+        ['object', {}],
+        ['array', []],
+    ])('%s appId is refused', async (_label, appId) => {
+        const signIn = approve();
+        const host = signInHost(signIn);
+        const resp = await call(host, { appId });
+        expect(resp.ok).toBe(false);
+        expect(resp.error.code).toBe('INVALID_PARAMS');
+        expect(signIn).not.toHaveBeenCalled();
+        expect(flowMocks.signSignInChallengeFlow).not.toHaveBeenCalled();
     });
 });
 

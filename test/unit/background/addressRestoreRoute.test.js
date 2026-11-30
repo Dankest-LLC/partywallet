@@ -57,11 +57,13 @@ const addressRecord = (over = {}) => ({
     ...over,
 });
 
-function makeHost({ addresses = [], accounts } = {}) {
+function makeHost({ addresses = [], accounts, wallets } = {}) {
     const vault = {
         addresses: memCollection(addresses),
         ...(accounts ? { accounts: memCollection(accounts) } : {}),
-        wallets: memCollection([{ id: 'w1', name: 'Main', importedKeys: [] }]),
+        wallets: memCollection(wallets || [{
+            id: 'w1', name: 'Main', importedKeys: [{ addressId: 'addr-1' }],
+        }]),
         settings: { get: async () => ({ schemaVersion: 2 }), put: async () => {} },
     };
     const host = createBackgroundHost({
@@ -129,15 +131,63 @@ describe('addresses.restore fails closed when the vault moved under the snapshot
         const rec = addressRecord();
         const h = makeHost({ addresses: [rec] });
         await h.call('addresses.delete', { id: rec.id });
-        // Re-import: same address string, brand-new record id.
         const reimported = addressRecord({ id: 'addr-2', label: 'Re-imported' });
         await h.vault.addresses.put(reimported);
+        await h.vault.wallets.put({
+            id: 'w1', name: 'Main', importedKeys: [{ addressId: 'addr-2' }],
+        });
 
         const res = await h.call('addresses.restore', { address: rec });
         expect(res.result).toEqual({ ok: false, restored: false, reason: 'address-already-present' });
         // One row for that address, not two.
         const rows = await h.vault.addresses.list();
         expect(rows.filter((r) => r.address === rec.address).map((r) => r.id)).toEqual(['addr-2']);
+    });
+
+    it('refuses when re-import appended a second key entry', async () => {
+        const rec = addressRecord();
+        const h = makeHost({ addresses: [rec] });
+        await h.call('addresses.delete', { id: rec.id });
+        await h.vault.addresses.put(addressRecord({ id: 'addr-2' }));
+        await h.vault.wallets.put({
+            id: 'w1', name: 'Main', importedKeys: [{ addressId: rec.id }, { addressId: 'addr-2' }],
+        });
+
+        const res = await h.call('addresses.restore', { address: rec });
+        expect(res.result).toEqual({ ok: false, restored: false, reason: 'address-already-present' });
+    });
+
+    it('restores when the matching imported address belongs to another wallet', async () => {
+        const rec = addressRecord();
+        const h = makeHost({
+            addresses: [rec],
+            wallets: [
+                { id: 'w1', importedKeys: [{ addressId: rec.id }] },
+                { id: 'w2', importedKeys: [{ addressId: 'addr-2' }] },
+            ],
+        });
+        await h.call('addresses.delete', { id: rec.id });
+        await h.vault.addresses.put(addressRecord({ id: 'addr-2', signerId: 'w2' }));
+
+        const res = await h.call('addresses.restore', { address: rec });
+        expect(res.result).toEqual({ ok: true, restored: true });
+        expect((await h.vault.addresses.list()).map((row) => row.id).sort())
+            .toEqual(['addr-1', 'addr-2']);
+    });
+
+    it('restores an imported address beside a matching HD address', async () => {
+        const rec = addressRecord();
+        const hd = addressRecord({
+            id: 'addr-hd', accountId: 'acct-1', source: 'derived', signerId: 'w1',
+        });
+        const h = makeHost({
+            addresses: [rec, hd],
+            accounts: [{ id: 'acct-1', walletId: 'w1' }],
+        });
+        await h.call('addresses.delete', { id: rec.id });
+
+        const res = await h.call('addresses.restore', { address: rec });
+        expect(res.result).toEqual({ ok: true, restored: true });
     });
 
     it('allows the same address string on a different network', async () => {
@@ -169,6 +219,54 @@ describe('addresses.restore fails closed when the vault moved under the snapshot
 
         const res = await h.call('addresses.restore', { address: rec });
         expect(res.result).toEqual({ ok: true, restored: true });
+    });
+
+    it('restores an HD address beside a matching imported address', async () => {
+        const hd = addressRecord({
+            id: 'addr-hd', accountId: 'acct-1', source: 'derived', signerId: 'w1',
+        });
+        const imported = addressRecord();
+        const h = makeHost({
+            addresses: [hd, imported],
+            accounts: [{ id: 'acct-1', walletId: 'w1' }],
+        });
+        await h.call('addresses.delete', { id: hd.id });
+
+        const res = await h.call('addresses.restore', { address: hd });
+        expect(res.result).toEqual({ ok: true, restored: true });
+    });
+
+    it('refuses an HD duplicate from the same account and source', async () => {
+        const hd = addressRecord({
+            id: 'addr-hd', accountId: 'acct-1', source: 'derived', signerId: 'w1',
+        });
+        const h = makeHost({ addresses: [hd], accounts: [{ id: 'acct-1', walletId: 'w1' }] });
+        await h.call('addresses.delete', { id: hd.id });
+        await h.vault.addresses.put({ ...hd, id: 'addr-hd-2' });
+
+        const res = await h.call('addresses.restore', { address: hd });
+        expect(res.result).toEqual({ ok: false, restored: false, reason: 'address-already-present' });
+    });
+
+    it('refuses an imported address after its wallet is removed', async () => {
+        const rec = addressRecord();
+        const h = makeHost({ addresses: [rec] });
+        await h.call('addresses.delete', { id: rec.id });
+        await h.vault.wallets.delete('w1');
+
+        const res = await h.call('addresses.restore', { address: rec });
+        expect(res.result).toEqual({ ok: false, restored: false, reason: 'owner-missing' });
+        expect(await h.vault.addresses.get(rec.id)).toBe(null);
+    });
+
+    it('refuses an imported address its wallet no longer lists', async () => {
+        const rec = addressRecord();
+        const h = makeHost({ addresses: [rec], wallets: [{ id: 'w1', importedKeys: [] }] });
+        await h.call('addresses.delete', { id: rec.id });
+
+        const res = await h.call('addresses.restore', { address: rec });
+        expect(res.result).toEqual({ ok: false, restored: false, reason: 'owner-missing' });
+        expect(await h.vault.addresses.get(rec.id)).toBe(null);
     });
 });
 

@@ -45,12 +45,10 @@ const verify = join(repo, 'tools', 'release', 'verify.sh');
 // with a space, and the two mobile artifacts are the whole point.
 //
 // BOTH ARCHITECTURES OF EVERY DESKTOP LANE, and the names are
-// electron-builder's real ones rather than approximations. This list used
-// to be one arch (and had `-mac-arch` the wrong way round), which the gate
-// accepted happily until the arch column landed - the same blind spot that
-// let all six lanes ship one arch for real (§8). Note the x64
-// AppImage carries NO arch token: that is electron-builder's default-arch
-// rule, not an omission here, and lib.sh's classifier knows it.
+// electron-builder's real ones rather than approximations. A one-arch list
+// here would hide the blind spot that let all six lanes ship one arch for
+// real (§8), so both arches stay listed. The AppImage name is forced, so
+// the x64 artifact carries the `x86_64` token like this fixture.
 const ARTIFACTS = [
     ['xchain-wallet-web-v0.333.1.tar.gz', 'default'],
     ['xchain-wallet-extension-v0.333.1.zip', 'default'],
@@ -205,6 +203,15 @@ for (const row of rows) {
         (t) => ['x64', 'arm64', 'armv7l', 'universal', 'multi'].includes(t),
     ), `unknown arch token in: ${row.join(' ')}`);
 }
+const desktopPattern = /(?:\.dmg|mac.*\.zip|\.exe|win.*\.zip|AppImage|\.deb|mas\.pkg|appx|\.snap)/;
+const desktopRows = rows.filter((row) => desktopPattern.test(row[1]));
+assert.ok(desktopRows.some((row) => row[1] === '*-mas.pkg'), 'the desktop profile guard covers the MAS package');
+assert.ok(desktopRows.some((row) => row[1] === '*-appx.appx'), 'the desktop profile guard covers the appx package');
+assert.ok(desktopRows.some((row) => row[1] === '*.snap'), 'the desktop profile guard covers the snap package');
+assert.ok(
+    desktopRows.every((row) => row[2] === 'default'),
+    'desktop artifacts stay on the default profile until packages/desktop implements profile selection',
+);
 
 // A stale list is caught where it is written, not where it is used: the
 // release that discovers a missing profile should be the one being declared,
@@ -563,6 +570,7 @@ const configImports = [
     ['./buildProfile.js', join(repo, 'packages', 'web', 'buildProfile.js')],
     ['./bundleBudget.js', join(repo, 'packages', 'web', 'bundleBudget.js')],
     ['./cssFallbacks.js', join(repo, 'packages', 'web', 'cssFallbacks.js')],
+    ['./cssDeterminism.js', join(repo, 'packages', 'web', 'cssDeterminism.js')],
     ['./i18nNamespaces.js', join(repo, 'packages', 'web', 'i18nNamespaces.js')],
     ['./src/surfaces/registry.js', hiddenRegistry],
     ['./regtestSidecar.js', join(repo, 'packages', 'web', 'regtestSidecar.js')],

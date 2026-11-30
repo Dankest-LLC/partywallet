@@ -27,6 +27,8 @@
 // this one when the flow layer already owns the wording.
 
 import { t } from '../../i18n/index.js';
+import { hasWalletEncoderCopy } from '../../sdk/encoderErrorCode.js';
+import { ENCODER_CATCH_ALL_REASON } from '../../sdk/encoderCatchAll.js';
 
 // A leading `identifier:` or `some.namespaced-identifier:` segment, including
 // kebab-case producer names such as `multisig-envelope:`. The lowercase first
@@ -46,7 +48,13 @@ const MAX_REFUSAL_REASON_LENGTH = 500;
 // (the confirm page's refusals, a cosigner reply whose signature or step 1
 // nonce does not check out); the code names the case and is not developer
 // output, so it must not hide that sentence.
-const USER_COPY_CODES = new Set(['NATIVE_FEE_CHANGED', 'INPUTS_SPENT', 'MULTISIG_SIGNATURE_INVALID', 'MULTISIG_NONCE_INVALID']);
+export const USER_COPY_CODES = new Set([
+    'NATIVE_FEE_CHANGED',
+    'INPUTS_SPENT',
+    'ADS_DONATION_STALE',
+    'MULTISIG_SIGNATURE_INVALID',
+    'MULTISIG_NONCE_INVALID',
+]);
 // A rejected private key carries the SDK's machine code beside a sentence the
 // flow already wrote for the user (wifFailureMessage), so the code must not
 // hide that sentence.
@@ -135,8 +143,11 @@ export function protocolRefusalReason(err) {
     const message = errorText(err);
     if (!ENCODER_REFUSAL_PREFIX.test(message)) return null;
     const reason = message.replace(ENCODER_REFUSAL_PREFIX, '').trim();
-    if (!reason || isInternalRpcFailure(e, reason) || COIN_SELECTION_SHORTFALL.test(reason)
-        || INTERNALS.test(reason) || WIRE_TEXT.test(reason) || SERIALIZED_DATA.test(reason)) {
+    // A refusal the wallet already words itself (no spendable coins, a lagging
+    // balance tracker, a fee under the relay floor) keeps that sentence too.
+    if (!reason || isInternalRpcFailure(e, reason) || ENCODER_CATCH_ALL_REASON.test(reason)
+        || COIN_SELECTION_SHORTFALL.test(reason) || INTERNALS.test(reason) || WIRE_TEXT.test(reason) || SERIALIZED_DATA.test(reason)
+        || hasWalletEncoderCopy(err)) {
         return null;
     }
     return reason.slice(0, MAX_REFUSAL_REASON_LENGTH).trimEnd();

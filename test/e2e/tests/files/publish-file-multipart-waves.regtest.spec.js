@@ -34,6 +34,7 @@ const UNLOCK_VALUE = ['multipart', 'waves', 'word123'].join('');
 const EXPECTED_PARTS = 101;
 const FILE_BYTES = (EXPECTED_PARTS - 1) * multipartPartCapacity('TAPROOT', 3) + 1_000;
 const EXPECTED_TRANSACTIONS = 206;
+const FUNDING_BTC = 2.3;
 const MAX_MINED_BLOCKS = 150;
 const STAMP = Date.now().toString().slice(-8);
 const FILE_NAME = `multipart-waves-${STAMP}.bin`;
@@ -135,7 +136,7 @@ test.describe(`Publish a multipart file in funding waves on ${REGTEST_CHAIN_LABE
             await switchToRegtest(page, UNLOCK_VALUE);
             source = await readReceiveAddress(page);
             expect(source).toMatch(REGTEST_ADDRESS_RE);
-            await fundAddress(source, 5);
+            await fundAddress(source, FUNDING_BTC);
             await page.reload();
             await unlockAfterReload(page, UNLOCK_VALUE);
         });

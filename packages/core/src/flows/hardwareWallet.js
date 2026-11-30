@@ -20,10 +20,11 @@ import { createWallet as createWalletRecord } from '../schemas/wallet.js';
 import { createSignerRecord, SIGNER_KINDS } from '../schemas/signer.js';
 import { createAccount as createAccountRecord } from '../schemas/account.js';
 import { createAddress } from '../schemas/address.js';
-import { createDefaultSettings } from '../schemas/settings.js';
+import { createDefaultSettings, inflateSettings } from '../schemas/settings.js';
 import { tickerForCoin } from '../registry/coinTicker.js';
 import { makeFreshKdfParams } from '../crypto/kdf.js';
 import { seedSettingsForChains } from './seedSettings.js';
+import { serializeSettingsWrites } from './settings.js';
 import { NAME_MAX_LENGTH, hasVisibleText, nameKey, nameLength } from '../util/display_name.js';
 import { ledgerIdentitiesFromAccounts, withLedgerIdentities } from '../signers/ledgerIdentity.js';
 // The format files only, never the signer classes or package index: they hold
@@ -224,6 +225,39 @@ async function writeAll(vault, entries) {
     }
 }
 
+function sameSettingsValue(left, right) {
+    if (left === right) return true;
+    if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') {
+        return (left ?? null) === (right ?? null);
+    }
+    if (Array.isArray(left) !== Array.isArray(right)) return false;
+    if (Array.isArray(left)) {
+        return left.length === right.length
+            && left.every((item, index) => sameSettingsValue(item, right[index]));
+    }
+    const keys = (value) => Object.keys(value)
+        .filter((key) => value[key] !== null && value[key] !== undefined);
+    const leftKeys = keys(left);
+    const rightKeys = keys(right);
+    return leftKeys.length === rightKeys.length
+        && leftKeys.every((key) => Object.hasOwn(right, key)
+            && sameSettingsValue(left[key], right[key]));
+}
+
+function entriesWithSeededSettings({
+    vault, existingSettings, entries, chainRegistry, chainIds, records,
+}) {
+    const baseSettings = existingSettings
+        ?? { ...createDefaultSettings(), activeNetwork: entries[0].descriptor.networkKind };
+    const settings = seedSettingsForChains(baseSettings, chainRegistry, chainIds);
+    return [
+        ...(!sameSettingsValue(existingSettings, settings)
+            ? [{ store: vault.settings, record: settings }]
+            : []),
+        ...records,
+    ];
+}
+
 /**
  * Create a hardware wallet with its signer, accounts and addresses.
  *
@@ -334,18 +368,29 @@ export async function addHardwareWallet(input) {
     });
 
     const chainIds = [...new Set(entries.map((e) => e.chainId))];
-    const existingSettings = await vault.settings.get();
-    const baseSettings = existingSettings
-        ?? { ...createDefaultSettings(), activeNetwork: entries[0].descriptor.networkKind };
-    const settings = seedSettingsForChains(baseSettings, chainRegistry, chainIds);
-
     const accountRecords = [...accountByIndex.values()];
-    await writeAll(vault, [
-        { store: vault.settings, record: settings },
+    const records = [
         { store: vault.wallets, record: wallet },
         { store: vault.signers, record: signer },
         ...accountRecords.map((record) => ({ store: vault.accounts, record })),
         ...addresses.map(({ address }) => ({ store: vault.addresses, record: address })),
-    ]);
+    ];
+    await serializeSettingsWrites(vault, async () => {
+        if (typeof vault.putManyGuarded === 'function') {
+            await vault.putManyGuarded((document) => entriesWithSeededSettings({
+                vault,
+                existingSettings: document.settings ? inflateSettings(document.settings) : null,
+                entries,
+                chainRegistry,
+                chainIds,
+                records,
+            }));
+            return;
+        }
+        const existingSettings = await vault.settings.get();
+        await writeAll(vault, entriesWithSeededSettings({
+            vault, existingSettings, entries, chainRegistry, chainIds, records,
+        }));
+    });
     return { wallet, signer, accounts: accountRecords, addresses };
 }

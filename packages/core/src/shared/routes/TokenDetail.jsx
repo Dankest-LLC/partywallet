@@ -23,6 +23,7 @@ import { ConfirmModal } from '../components/ConfirmModal.jsx';
 import { ListFilterMenu } from '../components/ListFilterMenu.jsx';
 import { formatCompactChartValue, Sparkline, synthesizeTokenChart } from '../components/Sparkline.jsx';
 import { isDemoWallet } from '../../flows/demoMode.js';
+import { DEMO_CHART_SEED } from '../../flows/demoCapture.js';
 import { synthesizeDemoNativePrices } from '../../flows/demoFixtures.js';
 import { BEHIND_CHART_FILL, BEHIND_CHART_STROKE, ChartRangeTabs, RANGES as CHART_RANGES, defaultRangeId, priceHistoryForRange, rangeChangeFor, rangeWindowStart } from '../components/PortfolioChart.jsx';
 import portfolioChartStyles from '../components/PortfolioChart.module.css';
@@ -58,6 +59,7 @@ import { prepareValuation } from '../utils/portfolioValuation.js';
 import { coinFromChainId, formatFiat } from '../components/BalanceList.jsx';
 import { BridgeOriginTick } from './BridgeOriginBadge.jsx';
 import { parseBridgedTick, bridgeDisplayTick, coinDisplay } from './BridgeTick.js';
+import { destroyRefusalFor } from '../../registry/destroyPolicy.js';
 import {
     decimalFromBaseUnits,
     expandDecimalNotation,
@@ -75,6 +77,7 @@ import { extractHolderRows } from '../utils/holderRows.js';
 import { explorerPage, uniqueRows } from '../utils/pagedRows.js';
 import { percentChangeDisplay } from '../utils/percentFormat.js';
 import { safeHttpUrl, safeImageSrc } from '../utils/externalUrl.js';
+import { embeddedDataLabel, isDataUrl } from '../utils/embeddedDataLabel.js';
 import { readActiveAccount } from '../utils/activeAccountMemory.js';
 import { isBalanceCacheFresh, readBalanceCache } from '../utils/balanceCache.js';
 import { chainReadFailed, sumTickOnChain } from '../utils/walletBalanceShape.js';
@@ -779,7 +782,7 @@ function TokenDetailContent({
                 history,
             }),
             priceMap: {},
-            seedId: walletId,
+            seedId: isDemo ? DEMO_CHART_SEED : walletId,
             synthesize: isDemo,
             requestRange: detailWalletHistory.requestRange,
         };
@@ -949,6 +952,7 @@ function TokenDetailContent({
         isSignerMode,
         isWatcherMode,
         tick,
+        sourceCoin: coinFromChainId(chainId),
         atomicQuantity,
         networkActionsAvailable,
         core: [
@@ -1053,6 +1057,9 @@ function TokenDetailContent({
             noBalanceReason: atomicQuantity != null && atomicQuantity <= 0n
                 ? capitalize(t('tokenDetail.actions.needsBalance', { tick }))
                 : null,
+            // The Supply group's Destroy follows the same refusal rule as the
+            // registry tile; the Destroy form keeps its own refusal as the backstop.
+            destroyRefusalReason: destroyRefusalFor({ tick, sourceCoin: coinFromChainId(chainId) })?.reason || null,
             extraActions: actionGrid.ownerExtra.map((tile) => ({
                 id: tile.id,
                 label: tile.label,
@@ -1502,6 +1509,7 @@ function buildAssetActionTiles({
     isSignerMode,
     isWatcherMode,
     tick,
+    sourceCoin,
     atomicQuantity,
     networkActionsAvailable,
     core,
@@ -1519,6 +1527,8 @@ function buildAssetActionTiles({
         else if (!networkActionsAvailable) reason = t('tokenDetail.actions.needsNetwork');
         else if (NEEDS_BALANCE_ACTION_IDS.has(entry.id) && atomicQuantity != null && atomicQuantity <= 0n) {
             reason = t('tokenDetail.actions.needsBalance', { tick });
+        } else if (entry.id === 'destroy') {
+            reason = destroyRefusalFor({ tick, sourceCoin })?.reason || null;
         }
         const descriptionKey = ACTION_DESCRIPTION_KEYS[entry.id];
         return {
@@ -2304,6 +2314,8 @@ function TokenProfile({ assetInfo, tick, chainId, loading, loadFailed, explorerU
 
 function fileDisplayName(file, fallback = 'Untitled file') {
     if (file?.title || file?.name) return file.title || file.name;
+    // A data: URL's "path" is its payload, so it names the file by its label.
+    if (isDataUrl(file?.url)) return embeddedDataLabel(file.url);
     try {
         const path = new URL(file?.url || '').pathname.split('/').filter(Boolean);
         return decodeURIComponent(path[path.length - 1] || fallback);
@@ -2344,11 +2356,18 @@ export function tokenFileEntries(assetInfo) {
 
 export function PublicFileTile({ file, onOpenExternal }) {
     const [imageFailed, setImageFailed] = useState(false);
-    const canOpen = Boolean(file.url) && !file.locked;
+    // Only an http(s) address opens; a picture data: URL is a thumbnail source
+    // and never a link (safeImageSrc's contract).
+    const canOpen = Boolean(safeHttpUrl(file.url)) && !file.locked;
+    // A picture embedded only in the source (normalizeMediaUrl takes no data:
+    // URL as an address) still draws when safeImageSrc admits it.
+    const previewSrc = file.kind === 'image' && !file.locked
+        ? safeImageSrc(file.url) || (isDataUrl(file.source) ? safeImageSrc(file.source) : null)
+        : null;
     const body = (
         <>
             <span className={styles.fileTilePreview}>
-                {file.kind === 'image' && canOpen && safeImageSrc(file.url) && !imageFailed ? <img src={file.url} alt={file.displayName} loading="lazy" onError={() => setImageFailed(true)} /> : <Icon.FileTypeIcon type={file.type || file.kind} aria-label={imageFailed ? `${file.displayName} unavailable` : undefined} />}
+                {previewSrc && !imageFailed ? <img src={previewSrc} alt={file.displayName} loading="lazy" onError={() => setImageFailed(true)} /> : <Icon.FileTypeIcon type={file.type || file.kind} aria-label={imageFailed ? `${file.displayName} unavailable` : undefined} />}
                 {(file.kind === 'audio' || file.kind === 'video') ? <span className={styles.fileTilePlay}><Icon.PlayIcon /></span> : null}
             </span>
             <span className={styles.fileTileBody}>
@@ -2361,7 +2380,7 @@ export function PublicFileTile({ file, onOpenExternal }) {
                 <small>Locked: {file.locked ? 'Yes' : 'No'}</small>
                 {file.packId ? <small>Pack ID: {file.packId}</small> : null}
                 {file.dataRef ? <small>Linked action: {file.dataRef}</small> : null}
-                {file.source ? <small>URL: {file.source}</small> : null}
+                {file.source ? <small>{isDataUrl(file.source) ? embeddedDataLabel(file.source) : `URL: ${file.source}`}</small> : null}
             </span>
             {canOpen ? <Icon.ExternalLinkIcon aria-hidden="true" /> : null}
         </>
@@ -2878,7 +2897,7 @@ function GatedContentPanel({ walletId, chainId, tick, groups, loading, error, pa
                 const heading = meta?.name || (isPack ? `Pack (${g.files.length} files)` : g.files[0]?.name) || 'Gated file';
                 return (
                     <GatedGroupCard
-                        key={g.keyHash}
+                        key={`${g.publisher || ''}|${g.keyHash}`}
                         group={g}
                         heading={heading}
                         description={meta?.description}
@@ -2897,6 +2916,19 @@ function GatedContentPanel({ walletId, chainId, tick, groups, loading, error, pa
             })}
         </div>
     );
+}
+
+/** @typedef {{ plaintextBase64: string, byteLength: number, storedForm: boolean, inflateError: string | null }} UnlockedGatedFile */
+
+// Keeps the inflate outcome beside the bytes so the viewer can say when it is
+// showing a file's stored form because decompression failed.
+function unlockedGatedFileOf(resp) {
+    return /** @type {UnlockedGatedFile} */ ({
+        plaintextBase64: resp.plaintextBase64,
+        byteLength: resp.byteLength,
+        storedForm: resp.storedForm === true,
+        inflateError: resp.inflateError ?? null,
+    });
 }
 
 function GatedGroupCard({
@@ -2919,11 +2951,11 @@ function GatedGroupCard({
     const [unlockError, setUnlockError] = useState(/** @type {string | null} */ (null));
     const [accessError, setAccessError] = useState(/** @type {string | null} */ (null));
     const [submitting, setSubmitting] = useState(false);
-    /** @type {[Map<string, { plaintextBase64: string, byteLength: number }>, Function]} */
+    /** @type {[Map<string, UnlockedGatedFile>, Function]} */
     const [unlocked, setUnlocked] = useState(() => new Map());
     /** @type {[any | null, Function]} */
     const [pendingFile, setPendingFile] = useState(null);
-    /** @type {[{ name: string, declaredType: string | null, plaintextBase64: string } | null, Function]} */
+    /** @type {[({ name: string, declaredType: string | null } & UnlockedGatedFile) | null, Function]} */
     const [viewer, setViewer] = useState(null);
     const passwordRef = useRef(/** @type {HTMLInputElement | null} */ (null));
     const fileOpenBusyRef = useRef(false);
@@ -2943,9 +2975,9 @@ function GatedGroupCard({
     function openFile(plain, file) {
         if (!plain) return;
         setViewer({
+            ...plain,
             name: file.name || `Action #${file.actionIndex}`,
             declaredType: file.type || null,
-            plaintextBase64: plain.plaintextBase64,
         });
     }
 
@@ -2986,10 +3018,7 @@ function GatedGroupCard({
                         actionIndex: f.actionIndex,
                         keyHash: group.keyHash,
                     });
-                    results.set(String(f.actionIndex), {
-                        plaintextBase64: resp.plaintextBase64,
-                        byteLength: resp.byteLength,
-                    });
+                    results.set(String(f.actionIndex), unlockedGatedFileOf(resp));
                 }
                 setUnlocked(results);
                 const target = results.get(String(file.actionIndex));
@@ -3030,10 +3059,7 @@ function GatedGroupCard({
                             gateTicker: tick,
                             chainId,
                         });
-                        results.set(String(f.actionIndex), {
-                            plaintextBase64: resp.plaintextBase64,
-                            byteLength: resp.byteLength,
-                        });
+                        results.set(String(f.actionIndex), unlockedGatedFileOf(resp));
                     }
                     setUnlocked(results);
                     const target = results.get(String(file.actionIndex));
@@ -3122,10 +3148,7 @@ function GatedGroupCard({
                         { code: 'GATED_FILE_KEY_MISSING' },
                     );
                 }
-                results.set(String(firstFile.actionIndex), {
-                    plaintextBase64: firstResp.plaintextBase64,
-                    byteLength: firstResp.byteLength,
-                });
+                results.set(String(firstFile.actionIndex), unlockedGatedFileOf(firstResp));
                 for (const file of group.files) {
                     if (results.has(String(file.actionIndex))) continue;
                     const resp = await messaging.unlockGatedContent({
@@ -3137,10 +3160,7 @@ function GatedGroupCard({
                         gateTicker: tick,
                         chainId,
                     });
-                    results.set(String(file.actionIndex), {
-                        plaintextBase64: resp.plaintextBase64,
-                        byteLength: resp.byteLength,
-                    });
+                    results.set(String(file.actionIndex), unlockedGatedFileOf(resp));
                 }
             }
             setUnlocked(results);
@@ -3183,7 +3203,7 @@ function GatedGroupCard({
                         return (
                             <li key={f.actionIndex}>
                                 <UnlockedFileLink
-                                    name={f.name || `Action #${f.actionIndex}`}
+                                    fileLabel={f.name || `Action #${f.actionIndex}`}
                                     type={f.type}
                                     onOpen={() => openFile(plain, f)}
                                 />
@@ -3270,6 +3290,8 @@ function GatedGroupCard({
                     name={viewer.name}
                     declaredType={viewer.declaredType}
                     plaintextBase64={viewer.plaintextBase64}
+                    storedForm={viewer.storedForm}
+                    inflateError={viewer.inflateError}
                     onClose={() => setViewer(null)}
                 />
             ) : null}
@@ -3283,7 +3305,7 @@ function GatedGroupCard({
 // as a blob href or new-tab document from here - the viewer sniffs the
 // bytes and renders through script-inert surfaces only, with download
 // as the fallback. The declared `type` is cosmetic (icon + chip).
-function UnlockedFileLink({ name, type, onOpen }) {
+function UnlockedFileLink({ fileLabel, type, onOpen }) {
     return (
         <Button
             onClick={onOpen}
@@ -3294,7 +3316,7 @@ function UnlockedFileLink({ name, type, onOpen }) {
                 width: '100%',
                 textAlign: 'left',
             }}
-            aria-label={`Open unlocked file ${name}`}
+            aria-label={`Open unlocked file ${fileLabel}`}
             icon={null}
         >
             <span className={styles.gatedTileContent}>
@@ -3302,7 +3324,7 @@ function UnlockedFileLink({ name, type, onOpen }) {
                     <Icon.FileTypeIcon type={type} />
                     <span className={styles.gatedTileOpen}><Icon.UnlockIcon /> Open</span>
                 </span>
-                <span className={styles.gatedTileBody}><strong>{name}</strong><small>{type || 'File'}</small></span>
+                <span className={styles.gatedTileBody}><strong>{fileLabel}</strong><small>{type || 'File'}</small></span>
             </span>
         </Button>
     );

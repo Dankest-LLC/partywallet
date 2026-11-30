@@ -38,6 +38,7 @@ import {
     ChromeMetaBackend,
     ChromeSessionBackend,
     ChromeStorageBackend,
+    createSessionSaveFence,
 } from './storage/index.js';
 import { createVaultKeyring } from './background/vaultKeyring.js';
 import {
@@ -70,6 +71,8 @@ import {
     readAutoLockState,
     stampAutoLockActivity,
     clearAutoLockState,
+    armProvisionalAutoLock,
+    armedOrLocked,
     shouldAutoLock,
 } from './background/autoLockState.js';
 import {
@@ -77,18 +80,14 @@ import {
     createHostBuildFlight,
     createKeepaliveTick,
     createUiRequestTracker,
+    gateRestoredSession,
     sequenceUnlockedSession,
 } from './background/walletLock.js';
 import {
     createBridgeEventBroadcaster,
     notifyDisconnectedSites,
 } from './bridge/bridgeEvents.js';
-import {
-    applyLayoutMode,
-    attachLayoutModeListener,
-    currentLayoutMode,
-    readLayoutMode,
-} from './background/layoutMode.js';
+import { createToolbarViewController } from './background/layoutMode.js';
 import { attachExtensionCommandListener } from './background/extensionCommands.js';
 import { restoreLabelSyncBestEffort } from './background/walletCreate.js';
 import { startLabelSyncRestoreTask } from './background/labelSyncRestoreTasks.js';
@@ -96,20 +95,23 @@ import { announceAutoLockUnsaved, createSurfaceStateBroadcaster } from './shared
 import { attachApprovalWatchListener } from './shared/approvalWatch.js';
 import { createChromeNotifier } from './background/chromeNotifications.js';
 import { createRestartStringSetStorage } from './background/restartStateStorage.js';
+import {
+    COINPAY_AUTOPAY_NOTIFIED_KEY,
+    DEADLINE_SEEN_KEY,
+    DISPENSER_ESCROW_SEEN_KEY,
+    GOV_POLL_SEEN_KEY,
+    PRICE_ALERT_FIRED_KEY,
+} from './background/wipeExtensionStorage.js';
 
 logConsole.attach();
 
-// Apply the user's saved layout mode (popup vs sidepanel) at worker
-// boot, then watch storage for live changes from the in-wallet
-// settings UI. The controller keeps the applied mode in memory so a
-// keyboard gesture can call chrome.sidePanel.open synchronously.
-(async () => {
-    const mode = await readLayoutMode();
-    await applyLayoutMode(mode);
-})().catch((err) => {
-    console.warn('[xchain-wallet/extension] layout mode initialization failed:', err);
-});
-attachLayoutModeListener();
+// The toolbar icon follows the view the user picked (popup, side panel or
+// full-screen tab). Its listeners register in this first turn so the click,
+// port or tab event that wakes the worker reaches them; the controller keeps
+// the applied mode in memory so a click or keyboard gesture can call
+// chrome.sidePanel.open synchronously.
+const toolbarView = createToolbarViewController();
+toolbarView.start();
 
 const surfaceStateBroadcaster = createSurfaceStateBroadcaster();
 const surfaceStateEvents = {
@@ -246,11 +248,6 @@ let governancePollWatcher = null;
 let coinpayAutopayWatcher = null;
 let deadlineWatcher = null;
 let dispenserEscrowWatcher = null;
-const GOV_POLL_SEEN_KEY = 'governancePollsSeen';
-const DEADLINE_SEEN_KEY = 'deadlinesSeen';
-const DISPENSER_ESCROW_SEEN_KEY = 'dispenserEscrowSeen';
-const PRICE_ALERT_FIRED_KEY = 'priceAlertsFired';
-const COINPAY_AUTOPAY_NOTIFIED_KEY = 'coinpayAutopayNotified';
 const EXTENSION_AUTOPAY_INSTANCE_ID = 'extension-service-worker';
 const priceAlertFiredStore = createRestartStringSetStorage(PRICE_ALERT_FIRED_KEY);
 const coinpayAutopayNotifiedStore = createRestartStringSetStorage(COINPAY_AUTOPAY_NOTIFIED_KEY);
@@ -348,6 +345,7 @@ const ensureHost = createHostBuildFlight(buildHost);
 // Bumped by every teardown. A build that finds it moved since it started was
 // overtaken by a lock or a wipe and must not install its host.
 let hostEpoch = 0;
+const sessionSaveFence = createSessionSaveFence(() => { hostEpoch += 1; });
 
 // The session slot a host build reads while a refused lock's clear is pending.
 const LOCK_PENDING_SESSION = Object.freeze({ load: async () => null });
@@ -356,6 +354,10 @@ async function buildHost() {
     if (host) return host;
     const epoch = hostEpoch;
     const pool = signerPool;
+    // The pending flag is fail-closed until its stored marker loads, so the
+    // build waits for it; a lock landing during that wait moves the epoch.
+    await lockBackstop.whenReady?.();
+    if (epoch !== hostEpoch) return null;
     // A key that survived a refused lock is no session: while its clear is
     // pending the build reads nothing, so it never rebuilds the locked host.
     // A lock landing mid-read moves hostEpoch, which the check below catches.
@@ -369,6 +371,17 @@ async function buildHost() {
     }
     if (!masterKey) {
         // No unlocked session. The popup must unlock + re-init the host.
+        return null;
+    }
+    const restoreDeadline = await sessionSaveFence.track(gateRestoredSession({
+        masterKey,
+        checkDeadline: () => lockBackstop.checkRestoreDeadline(),
+        isCurrent: () => epoch === hostEpoch,
+        lockWalletNow,
+        logger: console,
+    }));
+    if (restoreDeadline !== 'valid' || epoch !== hostEpoch) {
+        masterKey.fill(0);
         return null;
     }
     // Zero the loaded buffer once the Vault has taken its private copy; the
@@ -468,14 +481,11 @@ async function buildHost() {
         loadAmountRules: () => flowsLib.amountRulesFromSdk(preflightAmountModules),
         approvals: approvalBroker,
         surfaceStateEvents,
+        // A saved endpoint override drops the chain's SDK instance; the
+        // watcher rebinds its socket to the new one.
+        onSdkEndpointsChanged: async () => { await notificationService?.refresh(); },
         // §26: an auto-lock arm storage refused locks at once (fail closed).
-        onAutoLockArmRefused: async () => {
-            try {
-                await lockBackstop.lockWalletNow();
-            } finally {
-                void announceAutoLockUnsaved();
-            }
-        },
+        onAutoLockArmRefused: lockAfterRefusedAutoLockArm,
         // §43.2 / Cluster F FOLLOWUP 1: fan-out for bridge events so
         // dApps subscribed via provider.on(...) get accountsChanged /
         // chainChanged / disconnect when the wallet mutates connected
@@ -803,6 +813,11 @@ function noteAutoLockActivity(type) {
 // Lock sequencing (retry record kept across a lock that left a secret behind)
 // lives in walletLock.js so it can be imported and driven by a test; this
 // module registers chrome.* listeners at load and cannot be.
+// The failed-clear marker lives in session storage so it survives eviction.
+const LOCK_CLEANUP_PENDING_SESSION_KEY = 'xchain-wallet:lock-cleanup-pending';
+const lockCleanupPendingBackend = new ChromeSessionBackend({
+    key: LOCK_CLEANUP_PENDING_SESSION_KEY,
+});
 const lockBackstop = createLockBackstop({
     // Built per attempt: a lock that left a secret behind gets retried.
     lockDeps: () => ({
@@ -824,21 +839,34 @@ const lockBackstop = createLockBackstop({
     readAutoLockState,
     clearAutoLockState,
     shouldAutoLock,
+    pendingStore: {
+        load: async () => {
+            const value = await lockCleanupPendingBackend.load();
+            return value?.[0] === 1;
+        },
+        save: async (pending) => {
+            if (pending) await lockCleanupPendingBackend.save(Uint8Array.of(1));
+            else await lockCleanupPendingBackend.clear();
+        },
+    },
 });
 
 const { lockWalletNow, maybeAutoLock } = lockBackstop;
 
+// An auto-lock arm storage refused locks at once (fail closed), on the
+// foreground arm route and on the unlock path alike.
+async function lockAfterRefusedAutoLockArm() {
+    try {
+        await lockBackstop.lockWalletNow();
+    } finally {
+        void announceAutoLockUnsaved();
+    }
+}
+
 attachExtensionCommandListener({
     commandsApi: typeof chrome === 'undefined' ? null : chrome.commands,
-    openWallet: (tab) => {
-        if (currentLayoutMode() === 'sidepanel' && chrome.sidePanel?.open) {
-            const windowId = Number.isInteger(tab?.windowId)
-                ? tab.windowId
-                : chrome.windows?.WINDOW_ID_CURRENT;
-            if (Number.isInteger(windowId)) return chrome.sidePanel.open({ windowId });
-        }
-        return chrome.action.openPopup();
-    },
+    // The open-wallet shortcut does what a toolbar click does.
+    openWallet: (tab) => toolbarView.activate(tab),
     lockWallet: lockWalletNow,
 });
 
@@ -861,19 +889,41 @@ attachSessionMetaListener({
     // gets swapped on tearDownHost so the reference can change between
     // unlock cycles. (See sessionMeta.js handling of `signerPool`.)
     signerPool: () => signerPool,
+    beforeSessionSave: () => sessionSaveFence.beforeSave(),
     onUnlocked: () => {
         lastActivityStampAt = 0;
-        lockBackstop.noteUnlocked();
-        // Drop an earlier session's deadline before publishing unlocked. The
-        // popup re-arms with the current timeout once it receives that state.
-        return sequenceUnlockedSession({
+        // Rejects when the stale failed-clear marker cannot be reset, which
+        // fails the unlock rather than leave a marker that relocks it later.
+        const pendingReset = lockBackstop.noteUnlocked();
+        // Drop the previous unlock's deadline and record one for this unlock
+        // before publishing unlocked (a popup that never settles would leave none).
+        return Promise.resolve(pendingReset).then(() => sequenceUnlockedSession({
             clearAutoLockState,
             continueUnlock: () => ensureHost()
-                .then(() => surfaceStateEvents.publish('session', { state: 'unlocked' }))
-                .catch((err) => {
+                .then(() => true, (err) => {
                     console.error('[xchain] ensureHost after unlock failed:', err);
+                    return false;
+                })
+                .then(async (built) => {
+                    // A refused record would die with this worker while the
+                    // session key survives it, so that unlock locks instead.
+                    let armed;
+                    try {
+                        armed = await armedOrLocked(
+                            () => armProvisionalAutoLock(() => (vault ? vault.settings.get() : null), Date.now()),
+                            lockAfterRefusedAutoLockArm,
+                        );
+                    } finally {
+                        // The record is written or the wallet locked, so the idle
+                        // check stops waiting for this unlock to settle.
+                        lockBackstop.noteUnlockSettled();
+                    }
+                    if (built && armed) await surfaceStateEvents.publish('session', { state: 'unlocked' });
+                })
+                .catch((err) => {
+                    console.error('[xchain] unlocked session could not be published:', err);
                 }),
-        });
+        }));
     },
     startLabelSyncRestore: (opts) => startLabelSyncRestoreTask({
         walletId: opts.walletId,
@@ -882,11 +932,15 @@ attachSessionMetaListener({
     // Keeps the auto-lock record (and tears the host down) per the backstop's
     // rule: a secret that survived the clear leaves the idle alarm the job.
     onLocked: (result) => lockBackstop.onLocked(result),
-    isLockPending: () => lockBackstop.cleanupPending === true,
+    isLockPending: () => lockBackstop.isLockPending(),
     // PC-16 Phase B: the Locked screen's auto pay line and Stop, and the end
     // of locked auto pay before any unlock, create or import opens a vault.
     lockedAutopay,
-    beforeSessionStart: (type) => lockedAutopay.end(type === 'wallet.unlock' ? 'unlock' : 'wallet-switch'),
+    beforeSessionStart: (type) => {
+        // Holds off the orphaned-secret sweep while this session writes its slots.
+        lockBackstop.noteSessionStarting();
+        return lockedAutopay.end(type === 'wallet.unlock' ? 'unlock' : 'wallet-switch');
+    },
     // wallet.hardware.balances keeps the open vault's price-data switch; with
     // no open vault (a fresh install) the defaults apply.
     readSettings: () => (vault ? vault.settings.get() : null),
@@ -909,6 +963,25 @@ attachPanicStateListener({ flows: flowsLib, isTrustedSender: isTrustedExtensionS
 // every request it held, is gone.
 attachApprovalWatchListener();
 
+function clearErasedWalletRuntimeState() {
+    let removed = [];
+    try {
+        ({ removed } = registryLib.clearUserAddedChains(chainRegistry));
+    } catch (err) {
+        console.error('[xchain] custom-chain reset failed:', err);
+    }
+    try {
+        if (typeof sdkRegistry?.applyEndpointOverridesFromSettings === 'function') {
+            sdkRegistry.applyEndpointOverridesFromSettings({});
+        }
+    } catch (err) {
+        console.error('[xchain] endpoint reset failed:', err);
+    }
+    for (const id of removed) {
+        try { sdkRegistry?.invalidate?.(id); } catch (_err) { /* wipe continues */ }
+    }
+}
+
 // "Wipe wallet data": always on, and pre-host on purpose. The escapes that
 // reach it (Locked "Forgot password", the corrupt-vault WIPE, demo exit)
 // all run with the vault CLOSED, so it cannot live behind ensureHost. The
@@ -919,6 +992,7 @@ attachWipeStorageListener({
     beforeWipe: () => sealBroadcastQueues(),
     onWiped: async () => {
         await tearDownHost();
+        clearErasedWalletRuntimeState();
         renewBroadcastQueueStore();
         void surfaceStateEvents.publish('session', { state: 'no-wallet' });
     },
@@ -950,8 +1024,8 @@ attachBridgeBootGate({
         : sendResponse(WALLET_LOCKED_ENVELOPE)),
 });
 
-// A restarted worker checks its idle deadline at once rather than at the
-// first keepalive alarm, so a record it cannot read locks before any request.
+// Restored hosts validate their idle deadline before publication. This pass
+// keeps enforcing the deadline for an already-warm host at worker boot.
 ensureHost()
     .catch((err) => {
         console.error('[xchain] background init failed:', err);

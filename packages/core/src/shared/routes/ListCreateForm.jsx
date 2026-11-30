@@ -62,6 +62,7 @@ import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/confirmStandard.js';
 import '../../i18n/locales/en/routes.js';
+import '../../i18n/locales/en/projectRoster.js';
 import { customFeeReviewStop } from '../../flows/feeEstimate.js';
 import styles from './IssueTokenForm.module.css';
 import { preferredSourceId } from '../addressSelection.js';
@@ -1446,8 +1447,8 @@ function StandardListBody({
                 >
                     <Input
                         label="Name"
-                        help={`A public on-chain name for this list, up to ${LIST_META_NAME_MAX_BYTES} UTF-8 bytes.`}
-                        hint={`${utf8ByteLength(trimmedName)} / ${LIST_META_NAME_MAX_BYTES} bytes`}
+                        help={`A public on-chain name for this list, up to ${LIST_META_NAME_MAX_BYTES} characters. Accented letters and emoji count as more than one.`}
+                        hint={`${utf8ByteLength(trimmedName)} / ${LIST_META_NAME_MAX_BYTES}`}
                         error={nameError || undefined}
                         value={listName}
                         onChange={(e) => { setListName(e.target.value); setFormError(null); }}
@@ -1455,8 +1456,8 @@ function StandardListBody({
                     />
                     <Input
                         label="Description"
-                        help={`A public on-chain description of this list, up to ${LIST_META_DESCRIPTION_MAX_BYTES} UTF-8 bytes.`}
-                        hint={`${utf8ByteLength(trimmedDescription)} / ${LIST_META_DESCRIPTION_MAX_BYTES} bytes`}
+                        help={`A public on-chain description of this list, up to ${LIST_META_DESCRIPTION_MAX_BYTES} characters. Accented letters and emoji count as more than one.`}
+                        hint={`${utf8ByteLength(trimmedDescription)} / ${LIST_META_DESCRIPTION_MAX_BYTES}`}
                         error={descriptionError || undefined}
                         value={listDescription}
                         onChange={(e) => { setListDescription(e.target.value); setFormError(null); }}
@@ -2173,7 +2174,8 @@ function ownerText(value) {
 // name and description.
 // ---------------------------------------------------------------------------
 
-const POLL_INTERVAL_MS = 10_000;
+// 30 s: BTC blocks are 10 min apart, so an index check changes at most once per block.
+const POLL_INTERVAL_MS = 30_000;
 
 // PC-10 fork-repoint rail (spec §3): the three consumer classes with an
 // edit screen that can point them at a different list index. AIRDROP isn't
@@ -3793,8 +3795,8 @@ function ListMembersBody({
                     ) : null}
                     <Input
                         label="Name"
-                        help={`Leave this empty to keep the current name. The X sets the name to nothing on the chain. The name is public and can be at most ${LIST_META_NAME_MAX_BYTES} bytes. A new name is its own transaction, published apart from a member change.`}
-                        counter={`${utf8ByteLength(trimmedName)} / ${LIST_META_NAME_MAX_BYTES} bytes`}
+                        help={`Leave this empty to keep the current name. The X sets the name to nothing on the chain. The name is public and can be at most ${LIST_META_NAME_MAX_BYTES} characters; accented letters and emoji count as more than one. A new name is its own transaction, published apart from a member change.`}
+                        counter={t('projectRoster.byteCount', { used: utf8ByteLength(trimmedName), max: LIST_META_NAME_MAX_BYTES })}
                         error={nameError || undefined}
                         value={name}
                         onChange={(event) => { setName(event.target.value); setFormError(null); }}
@@ -3805,8 +3807,8 @@ function ListMembersBody({
                     />
                     <Textarea
                         label="Description"
-                        help={`Leave this empty to keep the current description. The X sets the description to nothing on the chain. The description is public and can be at most ${LIST_META_DESCRIPTION_MAX_BYTES} bytes.`}
-                        counter={`${utf8ByteLength(trimmedDescription)} / ${LIST_META_DESCRIPTION_MAX_BYTES} bytes`}
+                        help={`Leave this empty to keep the current description. The X sets the description to nothing on the chain. The description is public and can be at most ${LIST_META_DESCRIPTION_MAX_BYTES} characters; accented letters and emoji count as more than one.`}
+                        counter={t('projectRoster.byteCount', { used: utf8ByteLength(trimmedDescription), max: LIST_META_DESCRIPTION_MAX_BYTES })}
                         error={descriptionError || undefined}
                         value={description}
                         onChange={(event) => { setDescription(event.target.value.replace(/[\r\n]+/g, ' ')); setFormError(null); }}
@@ -4339,7 +4341,7 @@ function ListShareBody({ cfg, walletId, listRef, actionField = null, shared, onS
                 {shareIntro}
                 {shareFacts}
                 {blockers.length > 0 ? (
-                    <FormNotice variant="warning" role="alert" lines={blockers} />
+                    <FormNotice variant="warning" role="alert" lines={blockers} bullets />
                 ) : null}
                 {/* The review's warnings card (actionWarnings LIST_SHARE) holds the
                     full warnings; a watcher build has no review, so it shows here. */}
@@ -4365,6 +4367,23 @@ function ListShareBody({ cfg, walletId, listRef, actionField = null, shared, onS
 // ---------------------------------------------------------------------------
 // Transfer: LIST format 3, through the owner-action lane.
 // ---------------------------------------------------------------------------
+
+/**
+ * The single address a transfer's New owner field holds, as the recipient
+ * parser reads it: wrapping quotes and stray commas dropped, a single-case
+ * bech32 address in lowercase. The network checks the published string as
+ * is, so this value, not the typed text, is what gets checked, signed and
+ * shown.
+ *
+ * @param {string} text
+ * @param {any} descriptor
+ * @returns {string | null} null unless the text is exactly one valid address
+ */
+function transferDestinationFrom(text, descriptor) {
+    const candidates = airdropLib.parsePaste(text);
+    const classified = airdropLib.classifyRecipients(candidates, descriptor);
+    return candidates.length === 1 && classified.valid.length === 1 ? classified.valid[0] : null;
+}
 
 /**
  * Transfer ownership of an existing list with LIST format 3.
@@ -4500,6 +4519,7 @@ function ListTransferBody({ cfg, walletId, listRef, actionField = null, shared, 
         hardware: 'createListHw',
     });
     const trimmedDestination = destination.trim();
+    const newOwner = transferDestinationFrom(trimmedDestination, descriptor);
     const trimmedMemo = memo.trim();
     const transferListName = typeof listDetail?.name === 'string' && listDetail.name
         ? neutralizeControlText(listDetail.name, { maxLength: 64 })
@@ -4507,11 +4527,9 @@ function ListTransferBody({ cfg, walletId, listRef, actionField = null, shared, 
     const transferMemberCount = listDetail ? currentListMemberCount(listDetail) : null;
 
     function validate() {
-        const candidates = airdropLib.parsePaste(trimmedDestination);
-        const classified = airdropLib.classifyRecipients(candidates, descriptor);
-        const destinationError = candidates.length !== 1 || classified.valid.length !== 1
+        const destinationError = newOwner === null
             ? 'Destination must be one valid address for the selected network.'
-            : owner && trimmedDestination.toLowerCase() === owner.toLowerCase()
+            : owner && newOwner.toLowerCase() === owner.toLowerCase()
                 ? 'Destination must be different from the current owner.' : null;
         const memoTooLong = memoLengthError(trimmedMemo);
         const problems = {
@@ -4540,7 +4558,7 @@ function ListTransferBody({ cfg, walletId, listRef, actionField = null, shared, 
         const params = {
             VERSION: '3',
             LIST_ACTION_INDEX: listActionIndex,
-            DESTINATION: trimmedDestination,
+            DESTINATION: newOwner,
             MEMO: trimmedMemo,
         };
         try {
@@ -4610,7 +4628,7 @@ function ListTransferBody({ cfg, walletId, listRef, actionField = null, shared, 
                     direction: 'none',
                     chainId: listRef.chainId,
                     address: fromRecord?.address,
-                    ...(trimmedDestination ? { recipient: trimmedDestination } : {}),
+                    ...(newOwner ? { recipient: newOwner } : {}),
                     // Only sharing or editing a shared list pays a protocol
                     // fee (listFeeSchedule.js), so a transfer's is known: none.
                     protocolFee: { amount: '0', ticker: 'XCHAIN' },

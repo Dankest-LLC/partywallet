@@ -22,8 +22,10 @@ vi.mock('../../../packages/core/src/shared/hooks/useSettings.js', () => ({
 vi.mock('../../../packages/core/src/shared/useMessaging.js', () => ({
     useMessaging: () => ({ messaging }),
 }));
+// One shared spy, so a test can read back the toasts the page raised.
+const toast = vi.hoisted(() => ({ show: vi.fn() }));
 vi.mock('../../../packages/core/src/shared/components/ToastHost.jsx', () => ({
-    useToast: () => ({ showToast: vi.fn() }),
+    useToast: () => ({ showToast: toast.show }),
 }));
 vi.mock('../../../packages/core/src/flows/biometricUnlock.js', () => ({
     describeBiometric: biometric.describe,
@@ -373,6 +375,46 @@ describe('ConnectedSitesSection settings controls', () => {
 
         await waitFor(() => expect(messaging.deleteConnectedSite).toHaveBeenCalledWith({ id: 'site-1' }));
         expect(await screen.findByText('No sites connected yet')).toBeTruthy();
+    });
+
+    it('explains a refused Undo at the top of the page and keeps the page usable', async () => {
+        const site = { id: 'site-1', origin: 'https://dapp.example', appName: 'Example dApp', permissions: {} };
+        const blockedErr = Object.assign(new Error('sites.restore: origin is blocked'), { code: 'BLOCKED_BY_USER' });
+        for (const [refusal, text] of [
+            [blockedErr, "Couldn't reconnect this site because it's blocked. Unblock it before reconnecting."],
+            [new Error('sites.restore: site.id is required'), "Couldn't save this change on this device. Try again."],
+        ]) {
+            toast.show.mockClear();
+            let connected = [site];
+            let finishInitialLoad;
+            const initialLoad = new Promise((resolve) => { finishInitialLoad = resolve; });
+            messaging.listConnectedSites = vi.fn()
+                .mockReturnValueOnce(initialLoad)
+                .mockImplementation(async () => connected);
+            messaging.deleteConnectedSite = vi.fn(async () => { connected = []; });
+            messaging.restoreConnectedSite = vi.fn(async () => { throw refusal; });
+            let reportToast;
+            const toastShown = new Promise((resolve) => { reportToast = resolve; });
+            toast.show.mockImplementationOnce(reportToast);
+            render(<ConnectedSitesSection />);
+            await act(async () => { finishInitialLoad(connected); });
+            fireEvent.click(screen.getByText('Example dApp').closest('button'));
+            fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Disconnect site' }));
+            const shownToast = await toastShown;
+            await act(async () => { await shownToast.onAction(); });
+
+            expect(messaging.restoreConnectedSite).toHaveBeenCalledWith({ site });
+            expect(toast.show).toHaveBeenCalledTimes(1);
+            const notice = screen.getByText(text);
+            const list = screen.getByText('No sites connected yet');
+            expect(notice.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+                'the refusal notice sits above the page content').toBeTruthy();
+            expect(document.body.textContent).not.toMatch(/Connected sites unavailable|sites\.restore/);
+            fireEvent.click(screen.getByRole('radio', { name: 'Options' }));
+            expect(screen.queryByText(text)).toBeNull();
+            cleanup();
+        }
     });
 
     it('requires confirmation before blocking a connected origin', async () => {

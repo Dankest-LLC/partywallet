@@ -20,6 +20,7 @@ import { strict as assert } from 'node:assert';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from '@babel/parser';
 import { withEnglishCopy } from '../_localized-source.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -35,9 +36,8 @@ function sourceFiles(dir) {
 }
 
 // Caught-message shapes that reach the screen without the user-facing filter:
-// an error setter handed `<caught>?.message || ...` under any variable name,
+// an error setter handed `<caught>?.message || ...` anywhere in its argument,
 // and an `error:` field of a load-state object built the same way.
-const RAW_SETTER = /set[A-Za-z]*(?:Error|Err|Status)\(\s*\(?\s*[A-Za-z_$][\w$]*\??\.message\s*(?:\|\||\?\?)/g;
 const RAW_STATE_FIELD = /\berror:\s*(?:[^,\n;]*\?\s*null\s*:\s*)?\(?\s*[A-Za-z_$][\w$]*\??\.message\s*(?:\|\||\?\?)/g;
 // The approval screen keeps the caught message in its decode state on purpose:
 // its panels filter it at render time and offer the original as a disclosure.
@@ -46,8 +46,58 @@ const STATE_FIELD_ROOTS = [
     'packages/core/src/shared/components',
 ];
 
-function rawErrorShapes(source, patterns) {
-    return patterns.flatMap((pattern) => [...source.matchAll(pattern)].map((match) => match.index));
+function visit(node, callback) {
+    if (!node || typeof node !== 'object') return;
+    callback(node);
+    for (const value of Object.values(node)) {
+        if (Array.isArray(value)) value.forEach((item) => visit(item, callback));
+        else if (value?.type) visit(value, callback);
+    }
+}
+
+function readsMessage(node) {
+    if (node?.type !== 'MemberExpression' && node?.type !== 'OptionalMemberExpression') return false;
+    const namesMessage = node.computed
+        ? node.property?.type === 'StringLiteral' && node.property.value === 'message'
+        : node.property?.type === 'Identifier' && node.property.name === 'message';
+    return namesMessage && node.object?.type === 'Identifier';
+}
+
+function containsRawMessage(node) {
+    if (!node) return false;
+    if (node.type === 'LogicalExpression') {
+        if (['||', '??'].includes(node.operator) && readsMessage(node.left)) return true;
+        return containsRawMessage(node.left) || containsRawMessage(node.right);
+    }
+    if (node.type === 'ConditionalExpression') {
+        return containsRawMessage(node.consequent) || containsRawMessage(node.alternate);
+    }
+    if (node.type === 'ParenthesizedExpression' || node.type === 'ChainExpression') {
+        return containsRawMessage(node.expression);
+    }
+    if (node.type === 'SequenceExpression') {
+        return node.expressions.some(containsRawMessage);
+    }
+    return false;
+}
+
+function rawErrorShapes(source, includeStateField = true) {
+    const found = [];
+    if (/set[A-Za-z]*(?:Error|Err|Status)\s*\(/.test(source)) {
+        const ast = parse(source, { sourceType: 'module', plugins: ['jsx', 'importAttributes'] });
+        visit(ast, (node) => {
+            if (node.type !== 'CallExpression' && node.type !== 'OptionalCallExpression') return;
+            if (node.callee?.type !== 'Identifier'
+                || !/^set[A-Za-z]*(?:Error|Err|Status)$/.test(node.callee.name)) return;
+            if (containsRawMessage(node.arguments[0])) found.push(node.loc.start.line);
+        });
+    }
+    if (includeStateField) {
+        for (const match of source.matchAll(RAW_STATE_FIELD)) {
+            found.push(source.slice(0, match.index).split('\n').length);
+        }
+    }
+    return found;
 }
 
 function rawErrorSetters() {
@@ -60,10 +110,9 @@ function rawErrorSetters() {
     return sourceRoots.flatMap((sourceRoot) => sourceFiles(join(root, sourceRoot)))
         .flatMap((file) => {
             const rel = file.slice(root.length + 1).split('\\').join('/');
-            const patterns = STATE_FIELD_ROOTS.some((prefix) => rel.startsWith(`${prefix}/`))
-                ? [RAW_SETTER, RAW_STATE_FIELD]
-                : [RAW_SETTER];
-            return rawErrorShapes(readFileSync(file, 'utf8'), patterns).map((index) => `${rel}:${index}`);
+            const includeStateField = STATE_FIELD_ROOTS.some((prefix) => rel.startsWith(`${prefix}/`));
+            return rawErrorShapes(readFileSync(file, 'utf8'), includeStateField)
+                .map((line) => `${rel}:${line}`);
         });
 }
 
@@ -72,16 +121,18 @@ for (const raw of [
     "setLoadError(err?.message || 'Failed to load addresses.')",
     "setLoadError(caught?.message || 'Failed to load.')",
     "setError(ex.message ?? 'x')",
+    "setLoadError(kind === 'contract' ? (err?.message || 'Failed to load addresses.') : readFailureMessage(err, 'load addresses'))",
     "setStatus({ error: err?.message || 'x' })",
     "{ loading: false, error: missing ? null : (err?.message || String(err)) }",
 ]) {
-    assert.ok(rawErrorShapes(raw, [RAW_SETTER, RAW_STATE_FIELD]).length > 0, `guard flags: ${raw}`);
+    assert.ok(rawErrorShapes(raw).length > 0, `guard flags: ${raw}`);
 }
 for (const filtered of [
     "setLoadError(userFacingMessage(err, 'Failed to load addresses.'))",
+    "setLoadError(kind === 'contract' ? userFacingMessage(err, 'x') : readFailureMessage(err, 'load addresses'))",
     "setStatus({ error: userFacingMessage(err, 'x') })",
 ]) {
-    assert.equal(rawErrorShapes(filtered, [RAW_SETTER, RAW_STATE_FIELD]).length, 0, `guard passes: ${filtered}`);
+    assert.equal(rawErrorShapes(filtered).length, 0, `guard passes: ${filtered}`);
 }
 
 const issueSrc = withEnglishCopy(read('packages/core/src/shared/routes/IssueTokenForm.jsx'));

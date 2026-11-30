@@ -8,6 +8,7 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
+import { isDeviceAddressSource } from '../../schemas/constants.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddressField, Button, EmptyState, Icon, IconSelect, ListPage, PageHeader, Screen, StatusMessage, useFormErrors } from '@xchain-wallet/core/ui';
 import { decoder as decoderLib, registry as registryLib } from '@xchain-wallet/core';
@@ -62,6 +63,7 @@ import {
 import { outcomeLabelsOf, outcomePhrase, safeOutcomeLabel } from '../utils/betOutcomeLabels.js';
 import { neutralizeControlText } from '../utils/textHardening.js';
 import { formatLocalDateTime } from '../utils/dateTime.js';
+import { tickAmountOf } from '../utils/walletBalanceShape.js';
 import styles from './IssueTokenForm.module.css';
 import local from './BetFeedDetail.module.css';
 // The blue market hero and the page under it: the outcome page layout the
@@ -165,9 +167,24 @@ export function poolRowsForOutcomes(rows, outcomeCount) {
     return valid;
 }
 
-// The compatibility reconstruction is bounded, and the screen says so out
-// loud when an empty terminal aggregate requires more rows than this read.
-const SETTLED_BET_LIMIT = 500;
+// Explorer bet lists serve at most this many rows per page. The detail read
+// walks the keyset pages and reports when the paging cap still leaves rows out.
+const BET_PAGE_ROWS = 100;
+
+function betReadStatus(resp, rows) {
+    const hasTotal = !Array.isArray(resp) && resp && typeof resp === 'object'
+        && resp.total !== null && resp.total !== undefined && resp.total !== '';
+    const rawTotal = hasTotal
+        ? Number(resp.total)
+        : NaN;
+    const total = Number.isFinite(rawTotal) && rawTotal >= 0 ? rawTotal : null;
+    return {
+        total,
+        partial: resp?.truncated === true || (total !== null
+            ? total > rows.length
+            : rows.length >= BET_PAGE_ROWS),
+    };
+}
 
 function statusLabel(status) {
     if (status === 'open') return 'Positions available';
@@ -314,6 +331,8 @@ export function BetFeedDetail({
     // tab, this wallet's own lines and a terminal split rebuild.
     const [feedBets, setFeedBets] = useState(/** @type {any[] | null} */ (null));
     const [feedBetsFailed, setFeedBetsFailed] = useState(false);
+    const [feedBetsPartial, setFeedBetsPartial] = useState(false);
+    const [feedBetsTotal, setFeedBetsTotal] = useState(/** @type {number | null} */ (null));
     // The tab strip under the hero. Null until the user picks a tab, so the
     // first tab opens: Actions for the market's own oracle (G102), else Bet,
     // or Result once the market stops taking bets. Ownership arrives with the
@@ -366,22 +385,30 @@ export function BetFeedDetail({
         setSettledPartial(false);
         setFeedBets(null);
         setFeedBetsFailed(false);
+        setFeedBetsPartial(false);
+        setFeedBetsTotal(null);
         if (!feed) return undefined;
         const explorerPools = Array.isArray(feed.pools) ? feed.pools : [];
         const terminal = !isLiveFeedStatus(feed.feed_status);
         if (terminal && explorerPools.length > 0) setSettledSplit(explorerPools);
         const rebuildSplit = terminal && explorerPools.length === 0;
         if (typeof messaging.bets !== 'function') { setFeedBets([]); return undefined; }
-        messaging.bets({ chainId, query: String(feedIndex), type: 'feed', opts: { limit: SETTLED_BET_LIMIT } })
+        messaging.bets({
+            chainId,
+            query: String(feedIndex),
+            type: 'feed',
+            opts: { limit: BET_PAGE_ROWS },
+            allPages: true,
+        })
             .then((resp) => {
                 if (cancelled) return;
-                const rows = Array.isArray(resp) ? resp : (resp?.data || []);
+                const rows = Array.isArray(resp) ? resp : (Array.isArray(resp?.data) ? resp.data : []);
+                const read = betReadStatus(resp, rows);
                 setFeedBets(rows);
+                setFeedBetsPartial(read.partial);
+                setFeedBetsTotal(read.total);
                 if (!rebuildSplit) return;
-                // A page-sized answer means there may be more, and a total that
-                // silently omits bets is worse than one that admits its bound:
-                // this screen is where someone checks what a market did.
-                setSettledPartial(rows.length >= SETTLED_BET_LIMIT);
+                setSettledPartial(read.partial);
                 setSettledSplit(splitFromBets(rows, outcomeLabelsOf(feed).length));
             })
             // Falling back to the explorer rows keeps the screen readable; an
@@ -439,7 +466,7 @@ export function BetFeedDetail({
                         (entry) => String(entry?.tick || '').trim().toUpperCase() === tick,
                     );
                 const divisibility = Number(rawAsset?.divisibility);
-                setStakeBalance(balance?.unknown ? null : String(balance?.amount ?? '0'));
+                setStakeBalance(tickAmountOf({ balances: sdkShape }, balance));
                 setStakeBalanceDivisibility(
                     Number.isInteger(divisibility) && divisibility >= 0 ? divisibility : null,
                 );
@@ -447,7 +474,15 @@ export function BetFeedDetail({
             .catch(() => { /* Max stays disabled when this address's balance cannot be read. */ });
         return () => { cancelled = true; };
     }, [chainId, feed?.tick, fromAddress?.address, messaging]);
-    const isHwSource = fromAddress?.source === 'trezor' || fromAddress?.source === 'ledger';
+    const stakeDivisibility = stakeTokenInfo?.divisibility ?? stakeBalanceDivisibility;
+    const rawProjectionDecimals = typeof stakeDivisibility === 'string'
+        ? stakeDivisibility.trim() : stakeDivisibility;
+    const numericProjectionDecimals = rawProjectionDecimals === ''
+        || rawProjectionDecimals === null || rawProjectionDecimals === undefined
+        ? null : Number(rawProjectionDecimals);
+    const projectionDecimals = Number.isSafeInteger(numericProjectionDecimals)
+        && numericProjectionDecimals >= 0 ? numericProjectionDecimals : null;
+    const isHwSource = isDeviceAddressSource(fromAddress?.source);
     const [hwStatus, setHwStatus] = useState('idle');
     const onHwStatusChange = useCallback(({ status }) => setHwStatus(status), []);
 
@@ -503,8 +538,8 @@ export function BetFeedDetail({
     const outcomeLabels = useMemo(() => outcomeLabelsOf(feed), [feed]);
 
     // Projected payout comes from the SDK's own settlement-order math over the
-    // host, never a local approximation: a projection that disagrees with the
-    // settled amount in the last decimal place reads to a user as a bug.
+    // host, never a local approximation. It waits for the wager token's actual
+    // precision because the SDK fallback would mis-round other token formats.
     //
     // Failures stay silent on purpose: a stake half-typed ("0.", "") is not an
     // error the user needs told about, it just has no projection yet.
@@ -512,6 +547,7 @@ export function BetFeedDetail({
         let cancelled = false;
         setProjected(null);
         if (!feed || outcome === null || betAmountError(amount, feed.min_amount)) return undefined;
+        if (projectionDecimals === null) return undefined;
         if (typeof messaging.betProjectPayout !== 'function') return undefined;
         messaging.betProjectPayout({
             chainId,
@@ -520,11 +556,12 @@ export function BetFeedDetail({
             outcome,
             stake: amount,
             feePct: feed.fee || 0,
+            decimals: projectionDecimals,
         })
             .then((v) => { if (!cancelled) setProjected(v && typeof v === 'object' ? v : null); })
             .catch(() => { if (!cancelled) setProjected(null); });
         return () => { cancelled = true; };
-    }, [feed, outcome, amount, chainId, messaging, outcomeLabels]);
+    }, [feed, outcome, amount, chainId, messaging, outcomeLabels, projectionDecimals]);
 
     // The UI-level params, derived in ONE place so the object handed to compose is
     // byte-for-byte the object handed to submit. Two derivations could diverge and
@@ -635,11 +672,12 @@ export function BetFeedDetail({
                 setResult(res);
                 return;
             }
+            const params = betParams();
             const res = await actionConfirm.run({
                 chainId,
                 from,
                 compose: () => messaging.composeBetForConfirm(withAdvancedOptions({
-                    walletId, chainId, from, builder: 'placeBetParams', params: betParams(),
+                    walletId, chainId, from, builder: 'placeBetParams', params,
                     // The fee mode must reach COMPOSE, not just submit: the
                     // FEE_DESTINATION output has to be inside the PSBT the user
                     // approves and the tamper check verifies.
@@ -652,7 +690,7 @@ export function BetFeedDetail({
                 // market once more and stops before the signature.
                 recheckBeforeSign: closedMarketRefusal,
                 onApprove: (prebuiltPsbt) => submitConfirmed({
-                    walletId, chainId, from, params: betParams(), prebuiltPsbt,
+                    walletId, chainId, from, params, prebuiltPsbt,
                     payFeeInNativeCoin: nativeFee.flag,
                     ...(feePerKb != null ? { feePerKb } : {}),
                 }),
@@ -771,12 +809,9 @@ export function BetFeedDetail({
     if (actionConfirm.open) {
         // The stake leaves the signer on the chosen outcome.
         const betTick = String(feed?.tick || '').trim().toUpperCase();
-        const betAmount = String(amount).trim();
-        const betOutcome = Array.isArray(outcomeLabels) && outcome != null ? outcomeLabels[Number(outcome)] : null;
         const betSummary = {
             verb: t('components.confirmSummary.verbPlaceBet'),
-            ...(betTick && betAmount ? { amount: betAmount, ticker: betTick } : {}),
-            ...(betOutcome ? { target: neutralizeControlText(betOutcome, { maxLength: 80 }) } : {}),
+            ...(betTick ? { ticker: betTick } : {}),
             direction: 'out',
             chainId,
             address: fromAddress?.address,
@@ -963,7 +998,6 @@ export function BetFeedDetail({
 
     // 25, 50 and 75 percent of the source address's stake balance,
     // rounded down to the token's decimals; Max is the whole balance.
-    const stakeDivisibility = stakeTokenInfo?.divisibility ?? stakeBalanceDivisibility;
     const portionOf = (percent) => {
         if (stakeBalance === null) return null;
         if (percent === 100) return stakeBalance;
@@ -1035,9 +1069,11 @@ export function BetFeedDetail({
     const recentBets = (Array.isArray(feedBets) ? feedBets : [])
         .slice()
         .sort((a, b) => Number(b?.action_index || 0) - Number(a?.action_index || 0));
-    const betsPartialNote = Array.isArray(feedBets) && feedBets.length >= SETTLED_BET_LIMIT ? (
+    const betsPartialNote = feedBetsPartial ? (
         <p className={styles.hint}>
-            This market has more than {SETTLED_BET_LIMIT} positions; only {SETTLED_BET_LIMIT} were read.
+            {feedBetsTotal === null
+                ? 'Not every position in this market could be read.'
+                : `Only the most recent ${feedBets.length} of ${feedBetsTotal} positions could be read.`}
         </p>
     ) : null;
     // What this wallet currently holds on each outcome.
@@ -1097,6 +1133,9 @@ export function BetFeedDetail({
                     ) : null}
                 </div>
             )}
+            {feedBetsPartial ? (
+                <p className={local.positionQuiet}>Your position may be incomplete because not every market position could be read.</p>
+            ) : null}
         </section>
     );
 
@@ -1250,7 +1289,7 @@ export function BetFeedDetail({
             verdict={verdict}
             icon={<Icon.VerifyIcon />}
             title={live ? 'Current split' : 'Final split'}
-            aside={`${betCount} position${betCount === 1 ? '' : 's'}`}
+            aside={t('components.outcomeDetailLayout.positionCount', { count: betCount })}
             rows={splitRows}
             winnerLabel="Winner"
             empty={<EmptyState title="No outcomes recorded" body="Settled market outcomes appear here." titleAs="p" />}
@@ -1259,8 +1298,9 @@ export function BetFeedDetail({
                     {youBet}
                     {!live && settledPartial ? (
                         <p className={styles.hint}>
-                            This market has more than {SETTLED_BET_LIMIT} positions, so the split above covers the
-                            most recent {SETTLED_BET_LIMIT} rather than all of them.
+                            {feedBetsTotal === null
+                                ? 'The split above is incomplete because not every position could be read.'
+                                : `The split above covers the most recent ${feedBets.length} of ${feedBetsTotal} positions rather than all of them.`}
                         </p>
                     ) : null}
                     {!live ? (
@@ -1287,6 +1327,7 @@ export function BetFeedDetail({
                         label="Outcome"
                         help="Pick the result you think will happen. Everyone backing the winning outcome splits the whole pot, minus the oracle's fee."
                         value={outcome === null ? '' : String(outcome)}
+                        disabled={submitting || actionConfirm.composing}
                         onChange={(next) => { setOutcome(Number(next)); setFormError(null); }}
                         options={outcomes.map((label, i) => ({
                             value: String(i),
@@ -1307,6 +1348,7 @@ export function BetFeedDetail({
                         label="Amount"
                         help="How much of this outcome to buy. The amount buys a share of the pot that every later purchase re-divides, and payouts round down. Once confirmed, a position cannot be cancelled or moved to another outcome."
                         amount={amount}
+                        disabled={submitting || actionConfirm.composing}
                         tick={feed.tick || ''}
                         divisibility={stakeDivisibility}
                         onAmountFieldChange={(rawValue) => {
@@ -1342,6 +1384,7 @@ export function BetFeedDetail({
                                     variant="ghost"
                                     className={`${local.portion} ${active ? local.portionActive : ''}`}
                                     aria-pressed={active}
+                                    disabled={submitting || actionConfirm.composing}
                                     onClick={() => pickPortion(percent)}
                                 >
                                     {percent === 100 ? 'Max' : `${percent}%`}
@@ -1662,6 +1705,7 @@ export function BetFeedDetail({
                         revealKey={sectionErrorKey('memo')}
                         maxLength={MAX_MEMO_LENGTH}
                         value={memo}
+                        disabled={submitting || actionConfirm.composing}
                         onChange={(e) => setMemo(e.target.value)}
                     />
             </FormFrame>

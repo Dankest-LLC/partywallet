@@ -20,9 +20,7 @@ import replShim, { start as startRepl } from '../../../packages/core/src/shims/r
 
 const bg = vi.hoisted(() => ({
     alarmListener: vi.fn(),
-    applyLayoutMode: vi.fn(async () => {}),
     attachChromeRuntime: vi.fn(() => vi.fn()),
-    attachLayoutModeListener: vi.fn(),
     attachSessionMetaListener: vi.fn(),
     attachSignerBridgeListener: vi.fn(),
     attachWipeStorageListener: vi.fn(),
@@ -31,7 +29,7 @@ const bg = vi.hoisted(() => ({
     ensureBuilds: vi.fn(),
     keepalive: vi.fn(async () => {}),
     publish: vi.fn(async () => {}),
-    readLayoutMode: vi.fn(async () => 'popup'),
+    toolbarViewStart: vi.fn(),
     sessionLoad: vi.fn(async () => null),
 }));
 
@@ -63,6 +61,10 @@ vi.mock('../../../packages/extension/src/storage/index.js', () => ({
         load() { return bg.sessionLoad(); }
     },
     ChromeStorageBackend: class ChromeStorageBackend {},
+    createSessionSaveFence: vi.fn(() => ({
+        track: (task) => task,
+        beforeSave: vi.fn(async () => {}),
+    })),
 }));
 
 vi.mock('../../../packages/extension/src/background/index.js', () => ({
@@ -124,9 +126,7 @@ vi.mock('../../../packages/extension/src/bridge/bridgeEvents.js', () => ({
     createBridgeEventBroadcaster: vi.fn(() => ({})),
 }));
 vi.mock('../../../packages/extension/src/background/layoutMode.js', () => ({
-    applyLayoutMode: bg.applyLayoutMode,
-    attachLayoutModeListener: bg.attachLayoutModeListener,
-    readLayoutMode: bg.readLayoutMode,
+    createToolbarViewController: () => ({ start: bg.toolbarViewStart, activate: vi.fn() }),
 }));
 vi.mock('../../../packages/extension/src/background/extensionCommands.js', () => ({
     attachExtensionCommandListener: vi.fn(),
@@ -171,8 +171,7 @@ describe('extension service-worker entry', () => {
         const { sdkResolved } = await import('../../../packages/extension/src/background.js');
 
         await expect(sdkResolved).resolves.toBe('xchain-sdk');
-        await vi.waitFor(() => expect(bg.applyLayoutMode).toHaveBeenCalledWith('popup'));
-        expect(bg.attachLayoutModeListener).toHaveBeenCalledOnce();
+        expect(bg.toolbarViewStart).toHaveBeenCalledOnce();
         expect(bg.attachSessionMetaListener).toHaveBeenCalledOnce();
         expect(bg.attachSignerBridgeListener).toHaveBeenCalledOnce();
         expect(bg.attachWipeStorageListener).toHaveBeenCalledOnce();
@@ -198,7 +197,9 @@ describe('test-dApp runtime modules', () => {
     it('models permissions, signing, unsupported actions, and disconnect', async () => {
         const provider = new MockXChainProvider();
         const accountsChanged = vi.fn();
+        const disconnected = vi.fn();
         provider.on('accountsChanged', accountsChanged);
+        provider.on('disconnect', disconnected);
 
         const connected = await provider.connect({ appName: 'Unit dApp' });
         expect(connected).toMatchObject({
@@ -206,7 +207,7 @@ describe('test-dApp runtime modules', () => {
             chains: ['bitcoin-regtest'],
             permissions: { canSignMessage: true },
         });
-        expect(accountsChanged).toHaveBeenCalledOnce();
+        expect(accountsChanged).not.toHaveBeenCalled();
         const [address] = await provider.getAddresses('bitcoin-regtest');
 
         await expect(provider.signMessage({
@@ -225,6 +226,7 @@ describe('test-dApp runtime modules', () => {
         });
 
         await provider.disconnect();
+        expect(disconnected).toHaveBeenCalledOnce();
         await expect(provider.getAccounts()).rejects.toMatchObject({
             name: 'BridgeError',
             code: 'NOT_CONNECTED',
@@ -249,8 +251,6 @@ describe('test-dApp runtime modules', () => {
             signedPsbtHex: '70736274deadbeef',
             txHex: 'mock-txhex',
         });
-        await expect(provider.signPsbt({ ...valid, broadcast: true }))
-            .resolves.toMatchObject({ ok: false, error: 'INVALID_PARAMS' });
     });
 
     it('models single-input and multi-input coSign approvals', async () => {

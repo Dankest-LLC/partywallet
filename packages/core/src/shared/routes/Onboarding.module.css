@@ -171,11 +171,11 @@ div.carouselForm > [data-form-stack] {
 .licenseGate {
     display: flex;
     flex-direction: column;
-    /* On phone and popup widths the gate takes all the height the form body
-       has, so the terms box gets every spare pixel; the tablet block below
-       returns it to its content height. */
-    flex: 1 1 auto;
+    /* Wrap the content at every width. The gate may shrink on a short screen,
+       but never grows into spare height and pushes the controls away. */
+    flex: 0 1 auto;
     min-height: 0;
+    overflow: hidden;
     gap: var(--xc-space-2);
     width: 100%;
     margin: 0 auto;
@@ -189,8 +189,9 @@ form.licenseForm {
 }
 
 form.licenseForm > [data-form-stack] {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-height: 0;
+    overflow: hidden;
 }
 
 .licenseScroll {
@@ -202,7 +203,7 @@ form.licenseForm > [data-form-stack] {
        screen too short for the whole text the panel shrinks to the height
        left (FormPage fill) and keeps its own scroll: reaching its end
        unlocks the acknowledgement. */
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     /* Retain enough initial license text to identify the scroll region. */
     min-height: 160px;
     overflow-y: auto;
@@ -219,6 +220,12 @@ form.licenseForm > [data-form-stack] {
 .licenseScroll:focus-visible {
     outline: 2px solid var(--xc-focus-ring);
     outline-offset: calc(var(--xc-space-1) / 2);
+}
+
+/* The heading takes programmatic focus for screen readers. Pointer and first
+   load focus stay visually quiet; forced colours can still paint this outline. */
+form.licenseForm h1[data-quiet-focus]:focus {
+    outline: 2px solid transparent;
 }
 
 /* The license terms are the shared warning lines (WarningCard), so every
@@ -243,10 +250,12 @@ form.licenseForm > [data-form-stack] {
     margin: var(--xc-space-2) 0;
 }
 
-/* The kit Checkbox owns its grid (box and native input share one cell), so
-   this rule only places it; a display override split the box from its input. */
-.licenseAck {
+/* The kit Checkbox owns its grid (box and native input share one cell). Keep
+   its complete row in normal flow so the flex gaps above and below are exactly
+   8px. The element prefix outranks the kit in either bundle order. */
+label.licenseAck {
     flex: 0 1 auto;
+    min-height: var(--xc-tap-min);
     margin: 0;
     width: auto;
     min-width: 0;
@@ -256,9 +265,10 @@ form.licenseForm > [data-form-stack] {
     white-space: nowrap;
 }
 
-/* The controls follow the terms as one group: acknowledgement left, Accept
-   and continue right, one line at every width. The row wraps only when both
-   cannot fit, which is below the smallest phone width. */
+/* The controls follow the terms as one group. Below 834px the
+   acknowledgement takes its own line and Accept and continue spans the full
+   width under it as the page's main action (G50, U68); from 834px both share
+   one line at opposite card edges. */
 .licenseControls {
     display: flex;
     flex: 0 0 auto;
@@ -275,14 +285,13 @@ form.licenseForm > [data-form-stack] {
    it must keep its one-pixel box, or it widens the page sideways. */
 .licenseActions {
     display: flex;
-    flex: 0 0 auto;
+    flex: 1 1 100%;
     justify-content: flex-end;
-    width: auto;
     margin: 0;
 }
 
 .licenseActions > button {
-    width: auto;
+    width: 100%;
 }
 
 /* From 834px the terms read as a centred card two-thirds of the available
@@ -300,18 +309,19 @@ form.licenseForm > [data-form-stack] {
         max-height: 100%;
     }
 
-    /* The filled form body stops at its content instead of taking the free
-       height, so the controls follow the terms directly; the body still
-       shrinks and scrolls when the terms are taller than the window. The
-       element prefix outranks FormPage's fill rule in either bundle order. */
-    form.licenseForm > [data-form-stack] {
-        flex: 0 1 auto;
+    .licenseActions {
+        flex: 0 0 auto;
     }
+
+    .licenseActions > button {
+        width: auto;
+    }
+
 }
 
 /* Short landscape screens retain every onboarding action while trimming
    decorative height around the brand and license gate. */
-@media (orientation: landscape) and (max-height: 480px) and (min-aspect-ratio: 3/2) {
+@media (orientation: landscape) and (max-height: 480px) and (min-aspect-ratio: 7/5) {
     .logoPopup,
     .logoFull {
         /* Preserve the compact landscape artwork width, which has no size token. */

@@ -139,6 +139,19 @@ for (const viewport of VIEWPORTS) {
         expect(acknowledgement.text.height)
             .toBeLessThanOrEqual(acknowledgement.lineHeight + PIXEL_TOLERANCE);
 
+        if (viewport.width < 834) {
+            const termsBounds = await terms.boundingBox();
+            const acceptBounds = await accept.boundingBox();
+            expect(termsBounds).not.toBeNull();
+            expect(acceptBounds).not.toBeNull();
+            expect(Math.abs((acknowledgement.row.top - (termsBounds.y + termsBounds.height)) - 8))
+                .toBeLessThanOrEqual(PIXEL_TOLERANCE);
+            expect(Math.abs((acceptBounds.y - acknowledgement.row.bottom) - 8))
+                .toBeLessThanOrEqual(PIXEL_TOLERANCE);
+            expect(Math.abs(acceptBounds.width - termsBounds.width))
+                .toBeLessThanOrEqual(PIXEL_TOLERANCE);
+        }
+
         await checkbox.check();
         await expect(accept).toBeEnabled();
     });

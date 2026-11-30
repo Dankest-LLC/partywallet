@@ -37,7 +37,7 @@
 // reason a send cannot be composed.
 
 import { createAddress } from '../schemas/address.js';
-import { addressSourceForSignerKind } from '../schemas/constants.js';
+import { addressSourceForSignerKind, isDeviceAddressSource } from '../schemas/constants.js';
 import { tickerForCoin } from '../registry/coinTicker.js';
 import { indexSpaceSharedForAccount } from './_addressIndexSpace.js';
 
@@ -45,7 +45,27 @@ import { indexSpaceSharedForAccount } from './_addressIndexSpace.js';
 export const CHANGE_BRANCH = 1;
 
 /** HD-derived sources: these share one index space per branch per account. */
-const HD_SOURCES = new Set(['hd', 'trezor', 'ledger']);
+const isHdSource = (source) => source === 'hd' || isDeviceAddressSource(source);
+
+/**
+ * Does the signer in hand own the key material behind the spending address?
+ * The seed signer the host pools cannot derive a hardware account's
+ * independent keys (walletAddressDiscovery guards discovery the same way), so
+ * deriving change with it would move device-custody value to a hot key. A
+ * device record without a signer id cannot be tied to a device and fails the
+ * check.
+ */
+function signerOwnsSource(signer, sourceRecord) {
+    let source;
+    try {
+        source = addressSourceForSignerKind(signer.kind);
+    } catch {
+        return false;
+    }
+    if (source !== sourceRecord.source) return false;
+    if (!isDeviceAddressSource(source)) return true;
+    return typeof sourceRecord.signerId === 'string' && signer.id === sourceRecord.signerId;
+}
 
 /**
  * Is change-address rotation switched on in this Settings record?
@@ -107,7 +127,7 @@ export function nextChangeIndex(addresses, {
         if (a.chain !== coin) continue;
         if (a.network !== network) continue;
         if (!sharedIndexSpace && a.addressType !== addressType) continue;
-        if (!HD_SOURCES.has(a.source)) continue;
+        if (!isHdSource(a.source)) continue;
         const parsed = branchOf(a.derivationPath);
         if (!parsed || parsed.branch !== String(CHANGE_BRANCH)) continue;
         changeCount += 1;
@@ -177,7 +197,8 @@ export async function deriveChangeAddress({
     });
     // No record, no account, or a non-HD source: nothing to rotate onto.
     if (!sourceRecord) return null;
-    if (!HD_SOURCES.has(sourceRecord.source)) return null;
+    if (!isHdSource(sourceRecord.source)) return null;
+    if (!signerOwnsSource(signer, sourceRecord)) return null;
     if (typeof sourceRecord.accountId !== 'string' || !sourceRecord.accountId) return null;
 
     const account = await vault.accounts.get(sourceRecord.accountId);

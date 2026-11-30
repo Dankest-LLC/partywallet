@@ -49,6 +49,7 @@ import { MessagingProvider } from '@xchain-wallet/core/shared/MessagingProvider.
 import { Loading } from '@xchain-wallet/core/shared/routes/Loading.jsx';
 import { VaultUnavailable } from '@xchain-wallet/core/shared/routes/VaultUnavailable.jsx';
 import { RouteNotFound } from '@xchain-wallet/core/shared/routes/RouteNotFound.jsx';
+import { NewerWalletNeeded } from '@xchain-wallet/core/shared/routes/NewerWalletNeeded.jsx';
 import { storage as coreStorageLib } from '@xchain-wallet/core';
 import { t } from '../../core/src/i18n/index.js';
 import { Onboarding } from '@xchain-wallet/core/shared/routes/Onboarding.jsx';
@@ -150,6 +151,7 @@ import { getSessionStatus, listWallets, lockWallet, listAccounts } from './messa
 import { LeftNav, FullLayoutWithNav } from '@xchain-wallet/core/shared/components/LeftNav.jsx';
 import { CommandPalette } from '@xchain-wallet/core/shared/commandPalette/CommandPalette.jsx';
 import { useCommandPalette } from '@xchain-wallet/core/shared/commandPalette/useCommandPalette.js';
+import { createRootViewOpener } from '@xchain-wallet/core/shared/rootViewOpener.js';
 import { buildCommands, contactsToCommands, parseFreeformCommands, balancesToCommands, sitesToCommands, settingsSectionsToCommands, helpToCommands, hiddenSettingsSectionIds } from '@xchain-wallet/core/shared/commandPalette/commandRegistry.js';
 import { buildBalanceRows } from '@xchain-wallet/core/shared/components/BalanceList.jsx';
 import { loadDisplayBalances } from '@xchain-wallet/core/shared/utils/displayBalances.js';
@@ -171,9 +173,10 @@ import {
     trackHardwareFactories, useHardwareReconnect, useHardwareSessionReset,
 } from '@xchain-wallet/core/shared/hooks/useHardwareSessionReset.js';
 import { openHardwareSigner } from '@xchain-wallet/core/signers/hardwareReconnect.js';
+import { userFacingMessage } from '@xchain-wallet/core/shared/utils/userFacingMessage.js';
 import { registry as registryLib } from '@xchain-wallet/core';
 import { isDemoWallet } from '@xchain-wallet/core/flows';
-import { useDeepLinks } from './deepLinkRoute.js';
+import { INVALID_DEEP_LINK_MESSAGE, useDeepLinks } from './deepLinkRoute.js';
 import { withResolvedIssuer } from '@xchain-wallet/core/shared/utils/tokenDetailIssuer.js';
 
 const lazyRoute = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })));
@@ -299,6 +302,7 @@ function AppInner() {
         /** @returns {'welcome' | 'create' | 'import' | 'import-freewallet' | 'pair-partner' | 'pair-signer'} */
         () => takePostDemoIntent() || 'welcome',
     );
+    const [licenseGateVisible, setLicenseGateVisible] = useState(false);
     // One navigation history: opening a page pushes it, Back pops it. Each
     // entry keeps the item its page showed (see navContext below), so Back
     // reopens the same token, account or list the user left.
@@ -314,7 +318,12 @@ function AppInner() {
     const setUnlockedView = nav.navigate;
     // A page opened from the sidebar, bottom bar, menu or palette is a root:
     // the history starts over on it and it shows no Back.
-    const openRootView = nav.navigateRoot;
+    // Every root open clears the form's source token, so no shell entry point
+    // (menu, bottom bar, palette, go-to shortcut) can leak one into another form.
+    const openRootView = createRootViewOpener(nav.navigateRoot, () => {
+        setFormSource(null);
+        setTokenAdminInitialPicker(null);
+    });
     const goBack = nav.back;
     const resetNav = nav.reset;
     useDocumentTitle({
@@ -398,6 +407,9 @@ function AppInner() {
     );
     const [executePrefill, setExecutePrefill] = useState(
         /** @type {{ method?: string, paramsText?: string } | null} */ (null),
+    );
+    const [siteRequestRoute, setSiteRequestRoute] = useState(
+        /** @type {{ view?: string, request?: Record<string, unknown> } | null} */ (null),
     );
     // The transaction a scan just produced, handed to the Sign panel so
     // the scan delivers its payload rather than only its destination. Mirrors
@@ -696,6 +708,12 @@ function AppInner() {
         refresh();
     }, [refresh]);
     useDemoAutoWipe(activeWalletId, refresh);
+    // An unlock that finds the encrypted vault gone lands on the screen a
+    // start-up read shows for the same state, and outranks any read in flight.
+    const showVaultUnavailable = useCallback((next) => {
+        statusRequest.current += 1;
+        setStatus({ state: 'error', ...next });
+    }, []);
 
     function clearTransientActionState() {
         resetNav('home');
@@ -715,6 +733,7 @@ function AppInner() {
         setSendPrefill(null);
         setScannedPsbt(null);
         setExecutePrefill(null);
+        setSiteRequestRoute(null);
         setMultisigInitialLink(null);
     }
 
@@ -757,6 +776,17 @@ function AppInner() {
     shownWalletId.current = activeWalletId;
     const shownView = useRef(/** @type {string} */ ('home'));
     shownView.current = unlockedView;
+    // The sync is built once so its latest-call-wins guard spans events. A
+    // chain that left remounts the open screens unless a review is showing.
+    const customChainSync = useRef(/** @type {(() => Promise<unknown>) | null} */ (null));
+    if (!customChainSync.current) {
+        customChainSync.current = registryLib.createCustomChainSync({
+            registry: APP_CHAIN_REGISTRY,
+            getSettings: messaging.getSettings,
+            onSettings: (next) => window.dispatchEvent(new CustomEvent('xc:settings-changed', { detail: next })),
+            onChainsDropped: () => { if (!isConfirmActive()) setNetworkRevision((value) => value + 1); },
+        });
+    }
 
     useEffect(() => {
         const bridge = globalThis.xchainWalletWindow;
@@ -768,6 +798,12 @@ function AppInner() {
             }
             if (change?.kind === 'wallets' && change.change === 'added') {
                 if (statusStateRef.current === 'unlocked') setWalletsRevision((value) => value + 1);
+                return;
+            }
+            // A custom network added or removed in a sibling window: read the saved
+            // settings and make this realm's registry match.
+            if (change?.kind === 'custom-chains') {
+                if (statusStateRef.current === 'unlocked') void customChainSync.current?.();
                 return;
             }
             // A sibling's settings write reaches this window's useSettings the way its own does.
@@ -1036,12 +1072,17 @@ function AppInner() {
     // Manage, Reconnect: open the device inside the click and hand it to the bridge.
     const handleHardwareReconnect = (wallet, signer) => {
         if (!signer?.id) return;
-        openHardwareSigner(signer)
+        // The outcome goes back to the card, whose badge follows it.
+        return openHardwareSigner(signer)
             .then((live) => {
                 registerLocalSigner(signer.id, live);
                 showToast({ message: `${wallet?.name || 'Hardware wallet'} is connected.`, variant: 'success' });
+                return true;
             })
-            .catch((err) => showToast({ message: err?.message || 'Could not connect the hardware wallet.', variant: 'error' }));
+            .catch((err) => {
+                showToast({ message: userFacingMessage(err, 'Could not connect the hardware wallet.'), variant: 'error' });
+                return false;
+            });
     };
 
     // A hardware wallet's Accounts row opens the shared My Accounts page (G131),
@@ -1185,6 +1226,10 @@ function AppInner() {
         walletId: activeWalletId,
         held: sendLinksHeld,
         apply: (route) => {
+            if (route.view === 'site-request-approval') {
+                setDeepLinkNotice(INVALID_DEEP_LINK_MESSAGE);
+                return;
+            }
             if (route.view === 'deep-link-error') {
                 setDeepLinkNotice(route.message);
                 return;
@@ -1195,6 +1240,9 @@ function AppInner() {
             }
             if (route.contractRef) setContractRef(route.contractRef);
             if (route.executePrefill) setExecutePrefill(route.executePrefill);
+            if (route.view === 'newer-wallet-needed') {
+                setSiteRequestRoute(route);
+            }
             if (route.view === 'multisig-sign') setMultisigInitialLink(route.initialLink || null);
             setUnlockedView(route.view);
         },
@@ -1279,6 +1327,7 @@ function AppInner() {
                 <Locked
                     lockReason={lockReason}
                     onUnlocked={() => { setLockReason(null); refresh(); }}
+                    onVaultUnavailable={showVaultUnavailable}
                 />
             );
         case 'unlocked': {
@@ -1292,6 +1341,13 @@ function AppInner() {
                 onMigrateToBip39: () => setUnlockedView('migrate-bip39'),
             });
             const routeNode = (() => {
+            if (siteRequestRoute?.view === 'newer-wallet-needed') {
+                return (
+                    <NewerWalletNeeded
+                        onBack={() => { setSiteRequestRoute(null); goBack(); }}
+                    />
+                );
+            }
             if (unlockedView === 'send' && activeWalletId) {
                 return (
                     <Send
@@ -3473,6 +3529,7 @@ function AppInner() {
                         onImportFromFreeWallet={() => setOnboardingStep('import-freewallet')}
                         onConnectHardware={() => setOnboardingStep('pair-signer')}
                         hardwareFactories={HARDWARE_PAIR_FACTORIES}
+                        onLicenseGateVisibleChange={setLicenseGateVisible}
                         onBack={() => {
                             setOnboardingStep('welcome');
                             goBack();
@@ -3553,10 +3610,6 @@ function AppInner() {
                     // A fresh payment, as the All actions row opens it.
                     setResumeCoinpay(null);
                 }
-                // A menu row opens its form free-entry: no token carried over
-                // from a Manage token or token page form (Back restores it).
-                setFormSource(null);
-                setTokenAdminInitialPicker(null);
                 // Every nav and menu row opens its page as a root: the history
                 // starts over on it, so it shows no Back (G06).
                 palette.navigate(view);
@@ -3629,6 +3682,7 @@ function AppInner() {
             // pending-COINPAY scan.
             const unlockedTree = (
                 <FullLayoutWithNav
+                    chromeHidden={licenseGateVisible}
                     routeKey={`${unlockedView}:${palette.navigationKey}`}
                     nav={
                         <LeftNav

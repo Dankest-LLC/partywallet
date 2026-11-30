@@ -9,11 +9,37 @@
 // contact legal@dankest.llc.
 
 // English headlines for the pre-flight checks the wallet could not confirm,
-// one per SDK check code (shared/utils/preflightFindingCopy.js maps the codes).
+// one per SDK check code (shared/utils/preflightFindingCopy.js maps the codes,
+// and a parity test fails on any code the installed SDK emits without one).
 
 import { addEnglish } from '../../store.js';
 
 const messages = {
+    'preflightCopy.error.fallback': 'The checks found a problem with this action.',
+    'preflightCopy.error.tooLong': 'The {field} is too long for the network.',
+    'preflightCopy.error.prefixedNumber': 'The {field} must use decimal digits.',
+    'preflightCopy.error.required': 'The {field} is required.',
+    'preflightCopy.error.invalidReference': "The {field} isn't a valid action number.",
+    'preflightCopy.fieldName.value': 'value in this action',
+    'preflightCopy.fieldName.decimals': 'number of decimal places',
+    'preflightCopy.fieldName.callbackBlock': 'callback block',
+    'preflightCopy.fieldName.mintStartBlock': 'mint start block',
+    'preflightCopy.fieldName.mintStopBlock': 'mint stop block',
+    'preflightCopy.fieldName.bridgeChains': 'bridge chain list',
+    'preflightCopy.fieldName.bridgeLock': 'bridge lock setting',
+    'preflightCopy.fieldName.minimumDepth': 'minimum bridge depth',
+    'preflightCopy.fieldName.dispenserAction': 'dispenser action number',
+    'preflightCopy.fieldName.orderAction': 'order action number',
+    'preflightCopy.fieldName.swapAction': 'swap action number',
+    'preflightCopy.fieldName.feedAction': 'feed action number',
+    'preflightCopy.fieldName.signingKey': 'signing public key',
+    'preflightCopy.fieldName.expiration': 'expiration block',
+    'preflightCopy.fieldName.deadline': 'deadline block',
+    'preflightCopy.fieldName.refundWindow': 'refund window',
+    'preflightCopy.fieldName.outcome': 'outcome number',
+    'preflightCopy.fieldName.firstLinkedAction': 'first action number',
+    'preflightCopy.fieldName.secondLinkedAction': 'second action number',
+    'preflightCopy.fieldName.targetContract': 'target contract number',
     // Said for a check code with no line of its own.
     'preflightCopy.unverified.fallback': 'Other conditions the network checks when this transaction arrives',
     // A read the explorer did not answer.
@@ -24,7 +50,10 @@ const messages = {
     'preflightCopy.unverified.stakeState': "Whether the stake target accepts this stake",
     'preflightCopy.unverified.unstakeState': "Whether you have an active stake to withdraw and its waiting period has passed",
     'preflightCopy.unverified.delegateState': "Whether you have an active stake to delegate",
+    'preflightCopy.unverified.voteCreateState': "Whether you can create this poll and how its rules are applied",
     'preflightCopy.unverified.voteState': "Whether the poll is open, your ballot is valid, and how much your vote counts",
+    'preflightCopy.unverified.voteFinalizeState': "Whether the poll can be closed and how its result is counted",
+    'preflightCopy.unverified.voteDelegationState': "Whether this token can be used for voting and how much voting power your delegation moves",
     'preflightCopy.unverified.collectState': "Your unclaimed rewards, and whether the pool can pay them",
     'preflightCopy.unverified.deployState': "Whether the contract code is complete and valid, and the gas its setup needs",
     'preflightCopy.unverified.executeState': "The contract's state and the gas this call needs. A call that fails still charges its fee.",
@@ -71,6 +100,15 @@ const messages = {
     'preflightCopy.unverified.dispenseSettlementMatch': "Whether your payment exactly matches what the dispenser expects",
     'preflightCopy.unverified.gatedHandoffRef': "How the key to locked content reaches the recipient, when this token unlocks any",
     'preflightCopy.unverified.dispenserRestrictions': "Pause, allow and block rules on the dispenser's token and addresses",
+    'preflightCopy.unverified.listLookup': "The list this action names, which couldn't be read",
+    'preflightCopy.unverified.dispenserLookup': "The dispenser's details, which couldn't be read",
+    'preflightCopy.unverified.durationFee': "The fee for how long this stays open. Extending how long it stays open is charged for the added days.",
+    'preflightCopy.unverified.dispenserOriginStanding': "Whether the network accepts the address and coins funding this new dispenser",
+    'preflightCopy.unverified.issueCaretTickNoCreate': "Whether the token this numbered name points to already exists, which couldn't be read",
+    'preflightCopy.unverified.validatorSemantics': "Whether the tokens this action names meet the network's rules for it",
+    'preflightCopy.nativeFee.oraclePriceInactive': 'This oracle has no price in effect right now. A published price starts pricing 24 hours after its block and stops 24 hours after it took effect, so wait for a pending price or publish a new one. Nothing was signed or sent.',
+    'preflightCopy.nativeFee.oraclePricePairMissing': "This dispenser oracle price can't be paired with a current network price for {coin}. Nothing was signed or sent; try again when both prices are current.",
+    'preflightCopy.nativeFee.validatorPriceMissing': "The oracle usage fee can't be priced right now because the network has no current {coin} rate to value it against. Nothing was signed or sent; try again in a moment.",
 };
 
 addEnglish(messages);

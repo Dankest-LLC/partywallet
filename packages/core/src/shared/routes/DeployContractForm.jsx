@@ -8,11 +8,12 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
+import { isDeviceAddressSource } from '../../schemas/constants.js';
 import { t } from '../../i18n/index.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // Network, From and the fee selector render inside the standard
 // FromSection and FeeSection.
-import { Button, ChainBadge, FieldIconButton, FieldNote, FormNotice, FormPage, Icon, InfoTip, Input, ListPage, PageHeader, Screen, StatusMessage, Textarea } from '@xchain-wallet/core/ui';
+import { Button, ChainBadge, FieldIconButton, FieldNote, FormNotice, FormPage, Icon, InfoTip, Input, ListPage, NoticeList, PageHeader, Screen, StatusMessage, Textarea } from '@xchain-wallet/core/ui';
 import { registry as registryLib } from '@xchain-wallet/core';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/components.js';
@@ -430,7 +431,7 @@ export function DeployContractForm({ walletId, onBack }) {
         return deployChainIds.filter((cid) => Array.isArray(addressesByChain[cid]) && addressesByChain[cid].length > 0);
     }, [deployChainIds, addressesByChain]);
 
-    const isHwSource = fromAddress?.source === 'trezor' || fromAddress?.source === 'ledger';
+    const isHwSource = isDeviceAddressSource(fromAddress?.source);
     const [hwStatus, setHwStatus] = useState('idle');
     const onHwStatusChange = useCallback(({ status }) => setHwStatus(status), []);
 
@@ -579,6 +580,10 @@ export function DeployContractForm({ walletId, onBack }) {
             code,
             gasLimit: effectiveGasLimit,
             constructorParams: constructorParams.trim() || undefined,
+            ...(actionParams.COOLDOWN_BLOCKS ? {
+                cooldownBlocks: actionParams.COOLDOWN_BLOCKS,
+                slashDestination: actionParams.SLASH_DESTINATION,
+            } : {}),
         })
             .then((p) => { if (!cancelled) setPlan(p); })
             // The planner reports an over-budget contract as
@@ -586,7 +591,7 @@ export function DeployContractForm({ walletId, onBack }) {
             // SDK constant as a limit the author can act on.
             .catch((e) => { if (!cancelled) setPlanError(humanizeDeployDiagnostic(e).message || 'Could not size this contract.'); });
         return () => { cancelled = true; };
-    }, [messaging, chainId, code, effectiveGasLimit, constructorParams]);
+    }, [messaging, chainId, code, effectiveGasLimit, constructorParams, actionParams]);
 
     // Re-read the contract's identity whenever the source changes. Static and
     // host-side (an acorn walk, no network), so it rides the same edit cadence
@@ -756,8 +761,9 @@ export function DeployContractForm({ walletId, onBack }) {
     // share one error box instead of stacking two.
     function renderDiagnosticList(entries, kind) {
         return (
-            <ul aria-label={`Validation ${kind}s`}>
-                {entries.map((entry, index) => {
+            <NoticeList
+                label={`Validation ${kind}s`}
+                items={entries.map((entry, index) => {
                     const meta = [
                         entry.line ? `Line ${entry.line}` : null,
                         entry.column !== null ? `Column ${entry.column}` : null,
@@ -769,24 +775,24 @@ export function DeployContractForm({ walletId, onBack }) {
                             {meta ? <span className={styles.validationMeta}>{meta}</span> : null}
                         </>
                     );
-                    return (
-                        <li key={`${entry.message}-${index}`} className={styles.validationItem}>
-                            {entry.line ? (
-                                <Button
-                                    type="button"
-                                    className={styles.validationLink}
-                                    icon={<Icon.ArrowRightIcon />}
-                                    onClick={() => moveToCodeLine(entry.line)}
-                                >
-                                    {content}
-                                </Button>
-                            ) : (
-                                <div className={styles.validationText}>{content}</div>
-                            )}
-                        </li>
-                    );
+                    return {
+                        key: `${entry.message}-${index}`,
+                        className: styles.validationItem,
+                        content: entry.line ? (
+                            <Button
+                                type="button"
+                                className={styles.validationLink}
+                                icon={<Icon.ArrowRightIcon />}
+                                onClick={() => moveToCodeLine(entry.line)}
+                            >
+                                {content}
+                            </Button>
+                        ) : (
+                            <div className={styles.validationText}>{content}</div>
+                        ),
+                    };
                 })}
-            </ul>
+            />
         );
     }
 
@@ -1685,7 +1691,7 @@ export function DeployContractForm({ walletId, onBack }) {
 
             <Input
                 label="Gas limit"
-                help="Maximum computation allowed when deploying or calling the contract."
+                help={t('components.deployContractForm.gasLimitHelp')}
                 hint={assembleLocked ? RESUME_FIELD_HINT : undefined}
                 disabled={assembleLocked}
                 inputMode="numeric"

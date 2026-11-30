@@ -54,6 +54,7 @@ import {
     storage as storageLib,
     flows as flowsLib,
     notifications as notificationsLib,
+    registry as registryLib,
     signers as signersLib,
 } from '@xchain-wallet/core';
 import {
@@ -76,7 +77,7 @@ import { startLabelSyncRestoreTask } from '@xchain-wallet/extension/src/backgrou
 import { createVaultKeyring } from '@xchain-wallet/extension/src/background/vaultKeyring.js';
 
 import { createDesktopMessageHost } from './messageHost.js';
-import { applyAutoLockReport, hasEnforceableWindow, stampAutoLockActivity } from './autoLockState.js';
+import { applyAutoLockReport, armProvisionalAutoLock, hasEnforceableWindow, stampAutoLockActivity } from './autoLockState.js';
 import { handlePanicStateMessage, PANIC_STATE_MESSAGE_TYPES } from './panicModeState.js';
 
 /**
@@ -131,6 +132,7 @@ export const AUTO_LOCK_REPORT_TYPE = 'session.autolock';
  *   signerPool: import('@xchain-wallet/core').signers.SignerPool,
  *   idleLockInFlight: Promise<{ locked: boolean, reason: string }> | null,
  *   autoLockCleanupPending: boolean,
+ *   autoLockStoreLane: Promise<unknown>,
  *   systemLockInFlight: Promise<{ locked: boolean, reason: string }> | null,
  *   hostEpoch: number,
  *   hostBuildInFlight: Promise<ReturnType<typeof createDesktopMessageHost> | null> | null,
@@ -202,8 +204,11 @@ export function createRuntime(deps) {
         // The windowless idle check in flight, shared by concurrent callers.
         idleLockInFlight: null,
         // Fail closed if an auto-lock cannot remove the persisted session key.
-        // The durable auto-lock record drives a later cleanup retry.
+        // The in-memory pending flag drives a later cleanup retry.
         autoLockCleanupPending: false,
+        // Record loads and writes are ordered so a late activity stamp cannot
+        // recreate a record after a lock clears it.
+        autoLockStoreLane: Promise.resolve(),
         // OS lock and suspend can arrive together, so they share one lock.
         systemLockInFlight: null,
         // A teardown invalidates an asynchronous host build. Overlapping
@@ -222,6 +227,23 @@ export function createRuntime(deps) {
             deps.broadcastQueuePrunedLedger,
         ),
     };
+}
+
+/** Serialize auto-lock record reads and writes for one runtime. */
+function withAutoLockStoreLane(runtime, task) {
+    const run = runtime.autoLockStoreLane.then(task);
+    runtime.autoLockStoreLane = run.catch(() => {});
+    return run;
+}
+
+/** Clear the record in order, logging but never surfacing storage faults. */
+async function clearAutoLockRecord(runtime, store) {
+    if (!store) return;
+    try {
+        await withAutoLockStoreLane(runtime, () => store.clear());
+    } catch (err) {
+        console.error('[xchain] auto-lock record could not be cleared:', err);
+    }
 }
 
 /**
@@ -273,16 +295,27 @@ function newBroadcastQueueStore(storage, prunedLedger) {
 export async function enforceLaunchAutoLock(runtime, now = Date.now()) {
     const store = runtime?.autoLockStore;
     if (!store) return { locked: false, reason: 'no-store' };
-    // Nothing persisted means nothing to enforce: a shell with no cached
-    // key already lands on the unlock screen, and clearing an empty
-    // session backend would only churn the disk.
+    // Only a provably absent key skips the gate. A key that is present but
+    // unreadable, or a probe that throws, still has an auto-lock deadline to
+    // enforce and therefore follows the record checks below.
     let hasPersistedKey = false;
+    let sessionProbeFailed = false;
     try {
         hasPersistedKey = await hasSessionKey(runtime.sessionBackend);
     } catch {
-        hasPersistedKey = false;
+        sessionProbeFailed = true;
     }
-    if (!hasPersistedKey) return { locked: false, reason: 'no-session' };
+    if (!hasPersistedKey && !sessionProbeFailed) {
+        const presenceProbe = runtime.sessionBackend?.hasPersistedCiphertext;
+        if (typeof presenceProbe !== 'function') {
+            return { locked: false, reason: 'no-session' };
+        }
+        try {
+            if (!await presenceProbe.call(runtime.sessionBackend)) {
+                return { locked: false, reason: 'no-session' };
+            }
+        } catch { /* unknown presence follows the fail-closed record path */ }
+    }
 
     let state = null;
     try { state = await store.load(); } catch { state = null; }
@@ -355,6 +388,7 @@ export function enforceIdleAutoLock(runtime, now = Date.now()) {
 // The body of enforceIdleAutoLock, without the single-flight wrapper.
 async function runIdleAutoLock(runtime, now) {
     const store = runtime.autoLockStore;
+    if (runtime.autoLockCleanupPending) return lockRuntimeForAutoLock(runtime, store, 'cleanup-retry');
     if (!store) return { locked: false, reason: 'no-store' };
     let state = null;
     try { state = await store.load(); } catch { state = null; }
@@ -389,6 +423,7 @@ export function enforceSystemAutoLock(runtime) {
 
 async function runSystemAutoLock(runtime) {
     const store = runtime.autoLockStore;
+    if (runtime.autoLockCleanupPending) return lockRuntimeForAutoLock(runtime, store, 'cleanup-retry');
     if (!store) return { locked: false, reason: 'no-store' };
     let state = null;
     try { state = await store.load(); } catch { state = null; }
@@ -410,11 +445,12 @@ async function lockRuntimeForAutoLock(runtime, store, reason) {
         runtime.autoLockCleanupPending = false;
     } catch (err) {
         console.error('[xchain] auto-lock could not clear the cached session key:', err);
-        // Keep the expired record so the next windowless check retries the
-        // clear. Vault-backed IPC remains closed while this flag is set.
+        // Drop the record so a relaunch fails closed. The pending flag drives
+        // the in-process retry while vault-backed IPC remains closed.
+        await clearAutoLockRecord(runtime, store);
         return { locked: true, reason: 'session-clear-failed' };
     }
-    try { await store.clear(); } catch { /* best-effort */ }
+    await clearAutoLockRecord(runtime, store);
     return { locked: true, reason };
 }
 
@@ -507,6 +543,9 @@ async function buildHost(runtime) {
             // Re-applies routing on any settings.update touching `privacy`,
             // so the toggle takes effect on the next request.
             onPrivacySettingsChanged: runtime.onPrivacySettingsChanged,
+            // A saved endpoint override drops the chain's SDK instance; the
+            // watcher rebinds its socket to the new one.
+            onSdkEndpointsChanged: async () => { await runtime.notificationService?.refresh(); },
             surfaceStateEvents: {
                 async publish(kind) {
                     if (kind !== 'network') return;
@@ -857,6 +896,7 @@ export async function wipeRuntimeStores(runtime) {
     // The vault being erased is the one locked auto pay holds.
     try { await runtime.lockedAutopay?.end('wallet-wipe'); } catch { /* the wipe goes on */ }
     tearDownHost(runtime);
+    clearErasedWalletRuntimeState(runtime);
     // The session key outlives the teardown until its turn below, so no host
     // may be built from it while the wipe runs.
     runtime.hostClosedHolds += 1;
@@ -864,6 +904,25 @@ export async function wipeRuntimeStores(runtime) {
         return await clearRuntimeStores(runtime);
     } finally {
         runtime.hostClosedHolds -= 1;
+    }
+}
+
+function clearErasedWalletRuntimeState(runtime) {
+    let removed = [];
+    try {
+        ({ removed } = registryLib.clearUserAddedChains(runtime.chainRegistry));
+    } catch (err) {
+        console.error('[xchain] custom-chain reset failed:', err);
+    }
+    try {
+        if (typeof runtime.sdkRegistry?.applyEndpointOverridesFromSettings === 'function') {
+            runtime.sdkRegistry.applyEndpointOverridesFromSettings({});
+        }
+    } catch (err) {
+        console.error('[xchain] endpoint reset failed:', err);
+    }
+    for (const id of removed) {
+        try { runtime.sdkRegistry?.invalidate?.(id); } catch (_err) { /* wipe continues */ }
     }
 }
 
@@ -958,22 +1017,20 @@ export async function handleIpcMessage(runtime, message) {
             // Drop every report while an undeletable cached key is on disk: a
             // disarm or activity stamp written now would let the next launch
             // reopen that key with no password. A password unlock ends this.
-            if (runtime.autoLockCleanupPending) {
-                return { ok: true, result: { armed: false } };
-            }
             try {
-                await applyAutoLockReport(runtime.autoLockStore, message.request, Date.now());
+                const applied = await withAutoLockStoreLane(runtime, async () => {
+                    if (runtime.autoLockCleanupPending) return false;
+                    await applyAutoLockReport(runtime.autoLockStore, message.request, Date.now());
+                    return true;
+                });
+                if (!applied) return { ok: true, result: { armed: false } };
             } catch (err) {
                 const refusedArm = message.request?.armed === true
                     && message.request?.activity !== true;
                 if (!refusedArm) throw err;
                 console.error('[xchain] auto-lock arm could not be saved:', err);
                 await lockRuntimeForAutoLock(runtime, runtime.autoLockStore, 'arm-refused');
-                try {
-                    await runtime.autoLockStore?.clear();
-                } catch (clearErr) {
-                    console.error('[xchain] refused auto-lock arm record could not be cleared:', clearErr);
-                }
+                await clearAutoLockRecord(runtime, runtime.autoLockStore);
                 return { ok: true, result: { ok: false, reason: AUTO_LOCK_UNSAVED } };
             }
             return { ok: true, result: { armed: message.request?.armed === true } };
@@ -999,10 +1056,10 @@ export async function handleIpcMessage(runtime, message) {
         // Every other message is renderer activity, and the idle clock has
         // to advance from it or a user who is actively using the app would
         // come back to a locked wallet. Throttled inside the helper.
-        if (!runtime.autoLockCleanupPending) {
-            stampAutoLockActivity(runtime.autoLockStore, Date.now())
-                .catch(() => { /* best-effort; never blocks the message */ });
-        }
+        withAutoLockStoreLane(runtime, async () => {
+            if (runtime.autoLockCleanupPending) return;
+            await stampAutoLockActivity(runtime.autoLockStore, Date.now());
+        }).catch(() => { /* best-effort; never blocks the message */ });
 
         if (preHostMessage) {
             const result = await dispatchPreHost(message.type, message.request, {
@@ -1019,13 +1076,22 @@ export async function handleIpcMessage(runtime, message) {
                     // A fresh password-authenticated unlock supersedes a
                     // failed cleanup attempt and starts a new idle window.
                     runtime.autoLockCleanupPending = false;
-                    try { await runtime.autoLockStore?.clear(); } catch { /* best-effort */ }
+                    await clearAutoLockRecord(runtime, runtime.autoLockStore);
                     try { await ensureHost(runtime); } catch (err) {
                         // Logged but not thrown: the unlock itself
                         // succeeded; the host-build failure will
                         // resurface on the next message if it's real.
                         console.error('[xchain] ensureHost after unlock failed:', err);
                     }
+                    // Until the renderer reports, the session carries the
+                    // vault's own window instead of no deadline.
+                    await withAutoLockStoreLane(runtime, () => armProvisionalAutoLock(
+                        runtime.autoLockStore,
+                        () => runtime.vault?.settings.get() ?? null,
+                        Date.now(),
+                    )).catch((err) => {
+                        console.error('[xchain] provisional auto-lock record could not be saved:', err);
+                    });
                 },
                 startLabelSyncRestore: (opts) => startLabelSyncRestoreTask({
                     walletId: opts.walletId,
@@ -1038,9 +1104,7 @@ export async function handleIpcMessage(runtime, message) {
                     await captureLockedAutopay(runtime);
                     tearDownHost(runtime);
                     // An explicit lock ends the window the stamp described.
-                    if (!runtime.autoLockCleanupPending) {
-                        runtime.autoLockStore?.clear().catch(() => { /* best-effort */ });
-                    }
+                    await clearAutoLockRecord(runtime, runtime.autoLockStore);
                 },
                 // The Locked screen's auto pay line and Stop, and the end of
                 // locked auto pay before any unlock, create or import.

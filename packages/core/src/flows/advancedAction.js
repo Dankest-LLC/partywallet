@@ -20,14 +20,16 @@
 // than silently broadcasting bad data.
 //
 // The SDK validator has no notion of the chain, so the actions the indexer
-// accepts per chain (CHAIN_GATED_ACTIONS) are checked here first, at the
-// version the SDK will really encode: a missing VERSION resolves through the
-// same format selector createAction runs at sign time.
+// accepts per chain (CHAIN_GATED_ACTIONS), and the legs of a raw BATCH, are
+// checked here first, at the version the SDK will really encode: a missing
+// VERSION resolves through the same format selector createAction runs at sign
+// time.
 
 import { submitAction } from './submitAction.js';
-import { CHAIN_GATED_ACTIONS, assertActionAllowedOnChain } from '../registry/actions.js';
+import { assertActionDataAllowedOnChain } from '../registry/actions.js';
 import { normalizeSource } from './sendToken.js';
 import { actionDisplayLabel } from '../shared/utils/actionDisplayLabel.js';
+import { assertDestroyAllowedOnChain } from '../registry/destroyPolicy.js';
 
 /**
  * @typedef {Object} AdvancedActionOpts
@@ -48,6 +50,9 @@ import { actionDisplayLabel } from '../shared/utils/actionDisplayLabel.js';
  * @property {(txid: string, opts?: object) => Promise<unknown>} [waitForTxid]
  * @property {object} [waitOpts]
  * @property {(phase: string, data: object) => void} [onProgress]
+ * @property {(transactions: { signed: object, revealSigned: object | null, psbtHex?: string, finalPsbtHex?: string }) => void | Promise<void>} [beforeBroadcast] awaited after signing and before any broadcast
+ * @property {() => void | Promise<void>} [assertBroadcastAllowed] side-effect-free final check after the durable broadcast checkpoint
+ * @property {boolean} [adsPayout]                    false when the approving screen cannot name an automatic donation
  * @property {boolean} [trackPendingTx]
  * @property {string} [actionSummary]                    PendingTx label in place of the action's plain-language name (a controller bind is an ADDRESS or ISSUE on the wire)
  */
@@ -66,11 +71,16 @@ export async function advancedAction(opts) {
     }
     const source = normalizeSource(opts.from, 'advancedAction');
     const actionName = String(opts.action).toUpperCase();
-    if (CHAIN_GATED_ACTIONS.includes(actionName)) {
-        const sdk = opts.sdkRegistry.get(opts.chainId);
-        const { version } = sdk.actions.composeActionString({ action: actionName, params: opts.params }, { validate: false });
-        assertActionAllowedOnChain(opts.chainRegistry, opts.chainId, actionName, Number(version), 'advancedAction');
+    if (actionName === 'DESTROY') {
+        assertDestroyAllowedOnChain(opts.chainRegistry, opts.chainId, opts.params.TICK, 'advancedAction');
     }
+    assertActionDataAllowedOnChain({
+        chainRegistry: opts.chainRegistry,
+        sdkRegistry: opts.sdkRegistry,
+        chainId: opts.chainId,
+        actionData: { action: actionName, params: opts.params },
+        who: 'advancedAction',
+    });
     // Name the pending record in plain language; the wire name stays in actionData.
     const summary = typeof opts.actionSummary === 'string' && opts.actionSummary.trim()
         ? opts.actionSummary.trim()
@@ -118,5 +128,9 @@ export async function advancedAction(opts) {
         waitOpts: opts.waitOpts,
         onProgress: opts.onProgress,
         onBroadcastFailure: opts.onBroadcastFailure,
+        ...(typeof opts.beforeBroadcast === 'function' && { beforeBroadcast: opts.beforeBroadcast }),
+        ...(typeof opts.assertBroadcastAllowed === 'function' && { assertBroadcastAllowed: opts.assertBroadcastAllowed }),
+        ...(opts.adsPayout !== undefined && { adsPayout: opts.adsPayout }),
+        verifyBuiltTx: true,
     });
 }

@@ -124,18 +124,33 @@ function scanStatus(page) {
 async function classifyPaste(page, text) {
     const box = page.getByRole('textbox', { name: 'Or paste it here', exact: true });
     await box.fill(text);
-    await page.getByRole('button', { name: 'Use pasted text' }).click();
+    await page.getByRole('button', { name: 'Use Pasted Text', exact: true }).click();
 
     // 'Routed' = the scan route handed off and unmounted. Anchored on the route
     // itself rather than on any one destination, so this works for send, receive
     // and psbt alike - and the transient "Scanned, routing…" text is never
     // observable, because the parent switches views in the same state update.
     const routed = page.getByTestId('scan-route');
+    // A browser with no camera grant shows QrScanner's camera notice
+    // (cameraErrorText: "Camera access is turned off...") before anything is
+    // pasted, and FormPage merges it with ScanRoute's own status into one
+    // notice box, a line each. The camera line is about the camera, not the
+    // paste, so it is dropped from the verdict; ScanRoute's own refusals never
+    // mention the camera.
     const failed = scanStatus(page);
+    const verdictText = (raw) => raw.split('\n').map((line) => line.trim())
+        .filter((line) => line && !/\bcamera\b/i.test(line)).join('\n');
+    // allInnerTexts reads without waiting: the route can unmount between the
+    // count and the read, and a waiting innerText would then spend the whole
+    // action timeout on a node that is gone, starving the poll.
     let outcome = null;
     await expect.poll(async () => {
-        if (await routed.count() === 0) outcome = 'routed';
-        else if (await failed.count() > 0) outcome = (await failed.first().innerText()).trim();
+        if (await routed.count() === 0) {
+            outcome = 'routed';
+        } else {
+            const [notice] = await failed.allInnerTexts();
+            outcome = notice === undefined ? null : verdictText(notice) || null;
+        }
         return outcome;
     }, {
         timeout: 30_000,

@@ -82,7 +82,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** Two FILE publishes; FILE carries no protocol fee, so this is miner fees only. */
-const FUNDING = 2;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
 
 /**
  * High-entropy canaries. A hit cannot be coincidence and a miss cannot be a

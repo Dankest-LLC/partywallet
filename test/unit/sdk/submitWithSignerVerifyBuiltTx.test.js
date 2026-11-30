@@ -52,7 +52,10 @@ function harness({ actionData, outputs, decoded, verifyBuiltTx = true, customOut
         actions: { createAction: vi.fn(() => ({ actionString, action: actionData.action, version: 0 })) },
         wallet: { decomposePsbt: vi.fn(() => ({ inputs: [{}], outputs })) },
         decoder: {
-            decodeActionStringFromPsbt: vi.fn(() => ({ ok: true, actionString: decoded ?? actionString })),
+            decodeActionStringFromPsbt: vi.fn(() => ({
+                ok: true, actionString: decoded ?? actionString, pushes: ['action'],
+            })),
+            rawDataMatches: vi.fn(() => true),
         },
     };
     const signer = {

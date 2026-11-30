@@ -118,6 +118,7 @@ const ROUTES_RENDERED_BY_AXE = [
     'MyOrdersView',
     'MySwapsView',
     'MyTokens',
+    'NewerWalletNeeded',
     'ObligationsView',
     'Onboarding',
     'OnboardingCarousel',
@@ -211,7 +212,9 @@ describe('a11y route coverage inventory', () => {
     });
 
     it('renders every M-Z route in the runtime axe suite', () => {
-        const mToZRoutes = registeredRouteNames().filter((name) => /^[M-Z]/.test(name));
+        const mToZRoutes = registeredRouteNames()
+            .filter((name) => /^[M-Z]/.test(name))
+            .filter((name) => !ROUTES_NOT_RENDERED_BY_AXE.includes(name));
         expect(ROUTES_RENDERED_BY_AXE).toEqual(expect.arrayContaining(mToZRoutes));
     });
 });

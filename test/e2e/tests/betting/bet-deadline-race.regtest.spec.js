@@ -75,7 +75,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 1;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 1;
 const MINT_XCHAIN = 1000;
 const STAKE = '100';
 
@@ -539,17 +539,26 @@ test.describe('BET deadline race', () => {
         await test.step('the preflight override still stops before signing and reports the refusal', async () => {
             const ack = page.locator('[data-testid^="ack-"]').first();
             await ack.check();
-            await approveWhenReady(page);
 
             // The earlier acknowledgement belongs only to the preflight report.
             // The form's fresh market read is a final safety gate and cannot be
             // overridden. It leaves the review visible and says exactly whether
-            // anything was sent.
+            // anything was sent. The copy is BetFeedDetail closedMarketRefusal:
+            // "This market no longer accepts purchases (<status>). Nothing was
+            // sent.", the same text the closedSincePageOpen unit test pins.
             const refusal = page.getByRole('alert').filter({
-                hasText: /market no longer takes bets.*Nothing was sent/i,
+                hasText: /market no longer accepts purchases.*Nothing was sent/i,
             });
-            await expect(refusal, 'the final market re-check reports no outcome')
-                .toBeVisible({ timeout: 120_000 });
+            // Not approveWhenReady: it reads a tap that ends in a signing error
+            // as a failure, and that error IS what this step asserts. A tap in
+            // the review's short settle is dropped without a word, so the tap
+            // repeats until the refusal shows; a tap while the re-check is in
+            // flight is ignored by the confirm screen.
+            await expect(page.getByTestId('confirm-checking')).toHaveCount(0, { timeout: 120_000 });
+            await expect(async () => {
+                await page.getByTestId('confirm-approve').click();
+                await expect(refusal).toBeVisible({ timeout: 15_000 });
+            }, 'the final market re-check reports no outcome').toPass({ timeout: 120_000 });
             await expect(page.getByTestId('confirm-modal')).toBeVisible();
             await expect(page.getByTestId('bet-result')).toHaveCount(0);
 

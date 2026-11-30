@@ -25,12 +25,14 @@ import {
 import { isDemoWallet } from '../../flows/demoMode.js';
 import { useMessaging } from '../useMessaging.js';
 import { classifyObligation, extractObligationRows, isPendingForPayer } from '../../market/obligationStatus.js';
+import { NOTIFICATIONS_CHANGED_EVENT } from '../alertInbox.js';
 
 // Home and the app shell mount this hook, so the error-copy tables load only
 // when a sweep actually fails instead of riding in the startup bundle.
 const loadSubmitFailureMessage = () => import('../utils/submitFailureMessage.js');
 
-const DEFAULT_POLL_MS = 60_000;
+// 5 min: BTC blocks are 10 min apart, so obligations change at most once per block.
+const DEFAULT_POLL_MS = 5 * 60_000;
 // Exported under its own name so the release profiler
 // (tools/release/cold-open-profile.mjs) reads the badge's cadence from the
 // hook rather than restating it.
@@ -40,6 +42,31 @@ export const COINPAY_BADGE_POLL_MS = DEFAULT_POLL_MS;
 // completed result also hydrates later mounts without another explorer sweep
 // inside their documented poll interval.
 const readsByMessaging = new WeakMap();
+
+async function readCoinpayAttentionIds(messaging, walletId) {
+    if (typeof messaging?.listAlertInbox !== 'function') return null;
+    try {
+        const alerts = await messaging.listAlertInbox({ walletId });
+        return new Set((Array.isArray(alerts) ? alerts : [])
+            .filter((alert) => alert?.attention === 'autopay-cannot-sign')
+            .map((alert) => alert.id));
+    } catch {
+        return null;
+    }
+}
+
+async function refreshCachedAttention({ messaging, walletId, result }) {
+    const attentionIds = await readCoinpayAttentionIds(messaging, walletId);
+    if (!attentionIds || !result) return result;
+    return {
+        ...result,
+        obligations: result.obligations.map((row) => (
+            attentionIds.has(`payment-due:${row.chainId}:${row.orderMatchActionIndex}`)
+                ? { ...row, attention: 'autopay-cannot-sign' }
+                : row
+        )),
+    };
+}
 
 function sharedCoinpayRead({ messaging, walletId, accountId, pollMs, force = false }) {
     if ((typeof messaging !== 'object' || messaging === null) && typeof messaging !== 'function') {
@@ -59,7 +86,9 @@ function sharedCoinpayRead({ messaging, walletId, accountId, pollMs, force = fal
     if (read.inFlight) return read.inFlight;
     const now = Date.now();
     const age = read.lastStartedAt === null ? Infinity : now - read.lastStartedAt;
-    if (!force && age >= 0 && age < pollMs) return Promise.resolve(read.result);
+    if (!force && age >= 0 && age < pollMs) {
+        return refreshCachedAttention({ messaging, walletId, result: read.result });
+    }
 
     read.lastStartedAt = now;
     const inFlight = scanCoinpayObligations({ messaging, walletId, accountId })
@@ -91,6 +120,7 @@ function sharedCoinpayRead({ messaging, walletId, accountId, pollMs, force = fal
  *   payeeAddress: string,
  *   coinAmount: unknown,
  *   expiration: unknown,
+ *   attention?: 'autopay-cannot-sign',
  * }} PendingObligation
  */
 
@@ -102,12 +132,12 @@ function sharedCoinpayRead({ messaging, walletId, accountId, pollMs, force = fal
  * the whole queue), matching the CoinpayForm scan it mirrors.
  *
  * @param {{ messaging: any, walletId: string, accountId?: string }} params
- * @returns {Promise<PendingObligation[]>}
+ * @returns {Promise<{ obligations: PendingObligation[], incomplete: boolean }>}
  */
 export async function scanCoinpayObligations({ messaging, walletId, accountId }) {
     if (typeof messaging?.getCoinpayObligationsForAddress !== 'function'
         || typeof messaging?.getAddressesByChain !== 'function') {
-        return [];
+        return { obligations: [], incomplete: false };
     }
     const byChain = await messaging.getAddressesByChain(walletId, accountId);
     const pairs = [];
@@ -116,11 +146,18 @@ export async function scanCoinpayObligations({ messaging, walletId, accountId })
     }
     const results = await Promise.all(pairs.map((p) =>
         messaging.getCoinpayObligationsForAddress({ chainId: p.chainId, address: p.address })
-            .then((resp) => ({ ...p, rows: extractObligationRows(resp), failed: false }))
+            .then((resp) => ({
+                ...p,
+                rows: extractObligationRows(resp),
+                failed: false,
+                truncated: resp?.truncated === true,
+            }))
             .catch((error) => ({ ...p, rows: [], failed: true, error }))));
     if (results.length > 0 && results.every((result) => result.failed)) {
         throw results[0].error || new Error('Failed to scan for payments due.');
     }
+    // A failed emphasis read must not hide payments that are still owed.
+    const attentionIds = await readCoinpayAttentionIds(messaging, walletId) ?? new Set();
     const found = [];
     // An explorer page that overlaps, or one address held twice, lists a match
     // twice; the queue shows each match once.
@@ -138,13 +175,19 @@ export async function scanCoinpayObligations({ messaging, walletId, accountId })
                 payeeAddress: row.payee_address || row.payeeAddress || '',
                 coinAmount: row.coin_amount ?? row.coinAmount,
                 expiration: row.expiration,
+                ...(attentionIds.has(`payment-due:${r.chainId}:${row.action_index ?? row.actionIndex}`)
+                    ? { attention: 'autopay-cannot-sign' }
+                    : {}),
             });
         }
     }
     // Soonest deadline first; rows with no usable expiration sink to
     // the bottom (they have no countdown urgency to sort by).
     found.sort((a, b) => sortKey(a.expiration) - sortKey(b.expiration));
-    return found;
+    return {
+        obligations: found,
+        incomplete: results.some((result) => !result.failed && result.truncated),
+    };
 }
 
 function sortKey(expiration) {
@@ -167,7 +210,7 @@ function sortKey(expiration) {
  *        `offline` holds the scan: no reads start while the network is
  *        unreachable, rows already found stay, and the scan runs again by
  *        itself when `offline` clears.
- * @returns {{ obligations: PendingObligation[], scanning: boolean, error: string | null, refresh: () => void, payableCount: number }}
+ * @returns {{ obligations: PendingObligation[], incomplete: boolean, scanning: boolean, error: string | null, refresh: () => void, payableCount: number }}
  */
 export function useCoinpayObligations(walletId, accountId, opts = {}) {
     const pollMs = opts.pollMs ?? DEFAULT_POLL_MS;
@@ -175,6 +218,7 @@ export function useCoinpayObligations(walletId, accountId, opts = {}) {
     const identity = `${walletId || ''}::${accountId || ''}`;
     const { messaging } = useMessaging();
     const [obligations, setObligations] = useState(/** @type {PendingObligation[]} */ ([]));
+    const [incomplete, setIncomplete] = useState(false);
     const [scanning, setScanning] = useState(false);
     const [error, setError] = useState(/** @type {string | null} */ (null));
     const runRef = useRef(/** @type {null | ((force?: boolean) => Promise<void>)} */ (null));
@@ -190,12 +234,14 @@ export function useCoinpayObligations(walletId, accountId, opts = {}) {
         if (identityRef.current !== identity) {
             identityRef.current = identity;
             setObligations([]);
+            setIncomplete(false);
             setError(null);
         }
         // No wallet, or the demo wallet: nothing to owe, and the demo
         // wallet's fabricated addresses must not spam the explorer.
         if (!walletId || isDemoWallet(walletId)) {
             setObligations([]);
+            setIncomplete(false);
             setScanning(false);
             runRef.current = null;
             return undefined;
@@ -219,7 +265,8 @@ export function useCoinpayObligations(walletId, accountId, opts = {}) {
             })
                 .then((found) => {
                     if (!cancelled && found) {
-                        setObligations(found);
+                        setObligations(found.obligations);
+                        setIncomplete(found.incomplete);
                         setError(null);
                     }
                 })
@@ -252,6 +299,10 @@ export function useCoinpayObligations(walletId, accountId, opts = {}) {
         if (typeof document !== 'undefined') {
             document.addEventListener('visibilitychange', onVisible);
         }
+        const onNotificationsChanged = (event) => {
+            if (event?.detail?.refreshCoinpayObligations === true) run();
+        };
+        globalThis.addEventListener?.(NOTIFICATIONS_CHANGED_EVENT, onNotificationsChanged);
         return () => {
             cancelled = true;
             if (runRef.current === run) runRef.current = null;
@@ -259,10 +310,12 @@ export function useCoinpayObligations(walletId, accountId, opts = {}) {
             if (typeof document !== 'undefined') {
                 document.removeEventListener('visibilitychange', onVisible);
             }
+            globalThis.removeEventListener?.(NOTIFICATIONS_CHANGED_EVENT, onNotificationsChanged);
         };
     }, [walletId, accountId, identity, messaging, pollMs, offline]);
 
     const visibleObligations = identityRef.current === identity ? obligations : [];
+    const visibleIncomplete = identityRef.current === identity ? incomplete : false;
     const visibleError = identityRef.current === identity ? error : null;
     const payableCount = visibleObligations.filter(
         (o) => classifyObligation(o.expiration).state !== 'expired',
@@ -270,6 +323,7 @@ export function useCoinpayObligations(walletId, accountId, opts = {}) {
 
     return {
         obligations: visibleObligations,
+        incomplete: visibleIncomplete,
         scanning,
         error: visibleError,
         refresh,

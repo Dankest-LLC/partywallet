@@ -186,6 +186,13 @@ describe('validatePendingTx', () => {
         }
     });
 
+    it('accepts a boolean reveal-retired marker and rejects other types', () => {
+        const tx = createPendingTx(BASE_INPUT);
+        expect(validatePendingTx({ ...tx, revealRetired: true }).ok).toBe(true);
+        expect(validatePendingTx({ ...tx, revealRetired: false }).ok).toBe(true);
+        expect(validatePendingTx({ ...tx, revealRetired: 'yes' }).ok).toBe(false);
+    });
+
     it('rejects invalid broadcastAt', () => {
         const tx = createPendingTx(BASE_INPUT);
         expect(validatePendingTx({ ...tx, broadcastAt: 'bad' }).ok).toBe(false);
@@ -236,5 +243,44 @@ describe('validatePendingTx', () => {
         // error is validated via isNullableString; non-string-non-null should fail
         const r = validatePendingTx({ ...tx, error: 42 });
         expect(r.ok).toBe(false);
+    });
+
+    it('accepts a valid donation booking stamp and rejects malformed stamps', () => {
+        const tx = createPendingTx(BASE_INPUT);
+        const adsBooking = {
+            id: tx.id, fiat: '25.50', currency: 'USD', paid: true, booked: true,
+        };
+        expect(validatePendingTx({ ...tx, adsBooking }).ok).toBe(true);
+        expect(validatePendingTx({ ...tx, adsBooking: null }).ok).toBe(true);
+        for (const invalid of [
+            { ...adsBooking, id: '' },
+            { ...adsBooking, fiat: '-1' },
+            { ...adsBooking, currency: '' },
+            { ...adsBooking, paid: 'yes' },
+            { ...adsBooking, booked: 'yes' },
+        ]) {
+            expect(validatePendingTx({ ...tx, adsBooking: invalid }).ok).toBe(false);
+        }
+    });
+
+    it('accepts a queued donation verdict and rejects malformed verdicts', () => {
+        const tx = createPendingTx(BASE_INPUT);
+        const adsCommit = {
+            chainId: 'bitcoin-mainnet', donationIncluded: true, donatedFiat: '25.50',
+            currency: 'USD', mainnet: true, reservationId: tx.id,
+        };
+        expect(validatePendingTx({ ...tx, adsCommit }).ok).toBe(true);
+        expect(validatePendingTx({ ...tx, adsCommit: null }).ok).toBe(true);
+        expect(validatePendingTx(tx).ok).toBe(true);
+        for (const invalid of [
+            { ...adsCommit, chainId: '' },
+            { ...adsCommit, donationIncluded: 'yes' },
+            { ...adsCommit, donatedFiat: '-1' },
+            { ...adsCommit, currency: '' },
+            { ...adsCommit, mainnet: 'yes' },
+            { ...adsCommit, reservationId: '' },
+        ]) {
+            expect(validatePendingTx({ ...tx, adsCommit: invalid }).ok).toBe(false);
+        }
     });
 });

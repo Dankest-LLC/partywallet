@@ -35,7 +35,10 @@ function makeHarness({ outputs, decoded, inputs } = {}) {
             })),
         },
         decoder: {
-            decodeActionStringFromPsbt: vi.fn(() => decoded || { ok: true, actionString: 'SEND|0|JDOG|1|addr' }),
+            decodeActionStringFromPsbt: vi.fn(() => decoded || {
+                ok: true, actionString: 'SEND|0|JDOG|1|addr', pushes: ['action'],
+            }),
+            rawDataMatches: vi.fn((_, rawData) => rawData === null),
             // The intent is described by the SDK, so the double is the
             // SDK's describer. Deliberately NOT a copy of the real wording -
             // a stub that imitates product copy invites assertions that pass on
@@ -432,6 +435,7 @@ describe('composeActionForConfirm', () => {
             h.sdk.decoder.decodeActionStringFromPsbt.mockReturnValue({
                 ok: true,
                 actionString: 'ISSUE|1|EXISTING|Updated description',
+                pushes: ['action'],
             });
             const composed = await composeActionForConfirm({ ...ARGS(h), actionData });
             expect(composed.xchainFee).toBe(null);
@@ -686,6 +690,7 @@ describe('composeActionForConfirm host envelope shape', () => {
     const DROPPED = [
         'encoderOpts',          // ADS-folded build opts; host-side only
         'carrierScripts',       // consumed by the host tamper check
+        'approvedActionString', // consumed by the host envelope reveal check
     ];
 
     function composedActionKeys() {

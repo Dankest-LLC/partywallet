@@ -42,6 +42,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import React from 'react';
+import { useFakeTimeouts } from '../../helpers/fakeTimeouts.js';
 import { MessagingProvider } from '../../../packages/core/src/shared/MessagingProvider.jsx';
 import { AirdropForm } from '../../../packages/core/src/shared/routes/AirdropForm.jsx';
 import { selectOption } from '../../helpers/selectOption.js';
@@ -158,7 +159,7 @@ async function listOneTick() {
 const preview = () => screen.queryByText(/1 token ·/);
 
 beforeEach(() => {
-    vi.useFakeTimers();
+    useFakeTimeouts();
 });
 
 afterEach(() => {
@@ -305,6 +306,44 @@ describe('the Airdrop holder-count preview survives one refusal and names any it
 
         expect(preview()?.textContent).toMatch(/~2 holders right now/);
         expect(holders).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts overlapping holders once across several listed tokens', async () => {
+        const holders = mountAirdrop(async ({ tick }) => ({
+            tick,
+            total: 2,
+            data: tick === LISTED
+                ? [{ address: 'a' }, { address: 'shared' }]
+                : [{ address: 'shared' }, { address: 'c' }],
+        }));
+        await flushTimers();
+        selectOption(screen.getByRole('combobox', { name: /^Airdrop to/ }), 'holders');
+        fireEvent.change(screen.getByLabelText('Tokens (one per line)'), {
+            target: { value: `${LISTED}\n${OTHER}` },
+        });
+        await flushTimers();
+
+        expect(screen.getByText(/2 tokens ·/).textContent).toMatch(/~3 holders right now/);
+        expect(holders).toHaveBeenCalledWith({ chainId: CHAIN, tick: LISTED, all: true });
+        expect(holders).toHaveBeenCalledWith({ chainId: CHAIN, tick: OTHER, all: true });
+    });
+
+    it('keeps the summed upper bound when a full holder set is unavailable', async () => {
+        mountAirdrop(async ({ tick }) => ({
+            tick,
+            total: 3,
+            data: tick === LISTED
+                ? [{ address: 'a' }, { address: 'b' }, { address: 'c' }]
+                : [{ address: 'only-one-of-three' }],
+        }));
+        await flushTimers();
+        selectOption(screen.getByRole('combobox', { name: /^Airdrop to/ }), 'holders');
+        fireEvent.change(screen.getByLabelText('Tokens (one per line)'), {
+            target: { value: `${LISTED}\n${OTHER}` },
+        });
+        await flushTimers();
+
+        expect(screen.getByText(/2 tokens ·/).textContent).toMatch(/~6 holders right now/);
     });
 
     it('uses shared grammar for symbol tickers and malformed dotted names', async () => {

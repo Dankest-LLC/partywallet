@@ -41,7 +41,11 @@
 
 import { tickerForCoin } from '../registry/coinTicker.js';
 import { formatWithThousands } from '../shared/utils/amountFormat.js';
-import { getGatedGroupsForSend } from './gatedSendGuard.js';
+import {
+    GatedSendTickUnresolvedError,
+    getGatedGroupsForSend,
+    resolveGateTicker,
+} from './gatedSendGuard.js';
 
 /*
  * Recipient cap. Not a protocol limit (the indexer parses any leg count) and
@@ -70,11 +74,35 @@ export class MultiSendUnsupportedError extends Error {
     }
 }
 
+function significantDigits(value) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+    const mantissa = String(value).split(/[eE]/)[0].replace('-', '').replace('.', '');
+    return mantissa.replace(/^0+/, '').replace(/0+$/, '').length;
+}
+
+/** Whether a JavaScript number may already have lost decimal precision. */
+export function unsafeNumericAmount(value) {
+    return typeof value === 'number'
+        && (!Number.isFinite(value)
+            || (Number.isInteger(value) && !Number.isSafeInteger(value))
+            || significantDigits(value) > 15);
+}
+
+function assertSafeNumericAmount(value, fnName) {
+    if (!unsafeNumericAmount(value)) return;
+    const error = new Error(
+        `${fnName}: amount was supplied as a JS number too large or precise to hold exactly; `
+        + 'send it as a decimal string',
+    );
+    error.code = 'UNSAFE_JS_NUMBER';
+    throw error;
+}
+
 /**
  * @typedef {Object} SendLeg
  * @property {string} to        DESTINATION
  * @property {string} tick      TICK (or `^<id>`)
- * @property {string} amount    AMOUNT, plain decimal string
+ * @property {string} amount    AMOUNT, normalized to a plain decimal string
  * @property {string} [memo]    per-leg MEMO (v3); omitted when the leg has none
  */
 
@@ -144,6 +172,7 @@ function singleLeg(leg, fnName) {
     if (leg.amount === undefined || leg.amount === null || String(leg.amount).trim() === '') {
         throw new Error(`${fnName}: amount is required`);
     }
+    assertSafeNumericAmount(leg.amount, fnName);
     /** @type {SendLeg} */
     const out = {
         to: String(leg.to).trim(),
@@ -233,12 +262,11 @@ export function assertMultiSendSupported({ legs, descriptor }) {
 /**
  * Refuse a multi-recipient send of a token that has active gated content.
  *
- * Detection mirrors prepareGatedSend (same TTL-memoized group lookup, same
- * native / `^id` skips), so a tick that would compose as BATCH(SEND, MESSAGE)
- * on the single path is exactly the tick refused here. A detection failure
- * degrades to allowing the send, matching the guard's own policy: the indexer
- * rejects an unpaired gated send, so the failure mode is a rejected action
- * rather than stranded funds.
+ * Detection mirrors prepareGatedSend (same ticker resolution and TTL-memoized
+ * group lookup), so a tick that would compose as BATCH(SEND, MESSAGE)
+ * on the single path is exactly the tick refused here. A group-detection
+ * failure after ticker resolution degrades to allowing the send, matching the
+ * guard's own policy for named pack rows.
  *
  * @param {{
  *   sdkRegistry: object,
@@ -254,9 +282,15 @@ export async function assertNoGatedLegs({ sdkRegistry, chainRegistry, chainId, l
     const descriptor = chainRegistry?.get?.(chainId);
     const nativeTicker = descriptor?.coin ? tickerForCoin(descriptor.coin) : null;
 
-    const ticks = [...new Set(legs.map((leg) => String(leg.tick).trim().toUpperCase()))]
-        .filter((t) => t && t !== nativeTicker && !t.startsWith('^'));
-    for (const tick of ticks) {
+    const requestedTicks = [...new Set(legs.map((leg) => String(leg.tick).trim().toUpperCase()))]
+        .filter((tick) => tick && tick !== nativeTicker);
+    const resolvedTicks = [];
+    for (const requestedTick of requestedTicks) {
+        const tick = await resolveGateTicker({ sdk, chainId, tick: requestedTick });
+        if (!tick) throw new GatedSendTickUnresolvedError(requestedTick);
+        if (!resolvedTicks.includes(tick)) resolvedTicks.push(tick);
+    }
+    for (const tick of resolvedTicks) {
         let groups = [];
         try {
             groups = await getGatedGroupsForSend({ sdk, chainId, tick });

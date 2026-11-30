@@ -36,7 +36,7 @@ export const BROADCAST_QUEUE_STORAGE_VERSION = 1;
  * `pendingTxId`, `resumedClaim` and `adsCommit` tie a stored entry to its vault
  * record and ADS verdict. `siblingPendingTxIds` is a live-only link rebuilt
  * from owned PendingTx records and is never authoritative storage data.
- * @typedef {{ id: string, chainId: string, signedTxHex: string, summary: string, signedAt: number, txid?: string, pendingTxId?: string, siblingPendingTxIds?: string[], soldNames?: string[], resumedClaim?: boolean, rbfReplacesPendingTxId?: string, commitLanded?: true, commitTxid?: string, revealTxHex?: string, revealTxid?: string, retryAttempt?: number, nextRetryAt?: number, adsCommit?: { chainId: string, donationIncluded: boolean, donatedFiat?: string, currency?: string, mainnet?: boolean, reservationId?: string } }} QueueEntry
+ * @typedef {{ id: string, chainId: string, signedTxHex: string, summary: string, signedAt: number, txid?: string, pendingTxId?: string, siblingPendingTxIds?: string[], soldNames?: string[], resumedClaim?: boolean, rbfReplacesPendingTxId?: string, commitLanded?: true, commitTxid?: string, revealTxHex?: string, revealTxid?: string, retryAttempt?: number, nextRetryAt?: number, adsCommit?: { chainId: string, donationIncluded: boolean, donatedFiat?: string, currency?: string, mainnet?: boolean, reservationId?: string, bookingKey?: string, encoding?: string } }} QueueEntry
  */
 
 /**
@@ -78,6 +78,7 @@ export const BROADCAST_QUEUE_STORAGE_VERSION = 1;
  * @property {(snapshot: QueueSnapshot) => Promise<void>} save
  * @property {() => Promise<OwedSettlement[]>} loadSettlements
  * @property {(owed: OwedSettlement[]) => Promise<void>} saveSettlements
+ * @property {(snapshot: QueueSnapshot, owed: OwedSettlement[]) => Promise<void>} [savePair]
  * @property {() => Promise<void>} clear
  */
 
@@ -163,6 +164,11 @@ export function createBroadcastQueueStorageAdapter(io) {
             await persist();
         },
         async saveSettlements(owed) {
+            cached.settlements = Array.isArray(owed) ? owed : [];
+            await persist();
+        },
+        async savePair(snapshot, owed) {
+            cached.queues = snapshot;
             cached.settlements = Array.isArray(owed) ? owed : [];
             await persist();
         },

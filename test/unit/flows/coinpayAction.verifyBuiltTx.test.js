@@ -46,7 +46,10 @@ function harness({ outputs, decoded }) {
         },
         wallet: { decomposePsbt: vi.fn(() => ({ inputs: [{}], outputs })) },
         decoder: {
-            decodeActionStringFromPsbt: vi.fn(() => ({ ok: true, actionString: decoded ?? ACTION_STRING })),
+            decodeActionStringFromPsbt: vi.fn(() => ({
+                ok: true, actionString: decoded ?? ACTION_STRING, pushes: ['action'],
+            })),
+            rawDataMatches: vi.fn(() => true),
         },
     };
     const signer = {

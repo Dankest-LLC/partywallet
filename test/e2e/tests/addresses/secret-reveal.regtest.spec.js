@@ -46,8 +46,8 @@
 //       --config=playwright.regtest.config.js tests/addresses/secret-reveal.regtest.spec.js
 
 import bitcoin from 'bitcoinjs-lib';
-import wifCodec from 'wif';
-import * as ecc from 'tiny-secp256k1';
+import { decode as decodeWif } from 'wif';
+import { secp256k1 } from '@noble/curves/secp256k1';
 
 import { createWallet, expect, openPaletteCommand, test } from '../../fixtures/wallet.js';
 import {
@@ -73,14 +73,18 @@ const PASSWORD = 'regtestpassword123';
 function wifControlsAddress(wif, address) {
     let decoded;
     try {
-        decoded = wifCodec.decode(wif);
+        decoded = decodeWif(wif);
     } catch {
         return false;
     }
     // bitcoinjs-lib v6 dropped ECPair, so the pubkey comes off the curve
     // directly rather than through another dependency.
-    const point = ecc.pointFromScalar(decoded.privateKey, decoded.compressed);
-    if (!point) return false;
+    let point;
+    try {
+        point = secp256k1.getPublicKey(decoded.privateKey, decoded.compressed);
+    } catch {
+        return false;
+    }
     const pub = Buffer.from(point);
 
     const testnet = bitcoin.networks.testnet;

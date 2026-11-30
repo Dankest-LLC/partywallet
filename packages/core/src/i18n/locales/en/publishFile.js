@@ -27,8 +27,12 @@ const messages = {
     'publishFile.fileTooLarge': 'That file is {size}; with this metadata the on-chain ceiling is {cap}.',
     'publishFile.metadataTooLarge': 'With this title/memo the on-chain ceiling is {cap} and the file is {size}. Shorten the title or memo.',
     'publishFile.pickFile': 'Pick a file first.',
+    'publishFile.quote.wait': 'Wait for the wallet to work out the parts and the fee.',
+    'publishFile.quote.failed': "The wallet couldn't work out the parts and the fee. Choose the file again.",
     'publishFile.noSigner': 'No signing address available on this network.',
-    'publishFile.badCharacters': "File name, title, and memo can't contain | or ; characters.",
+    'publishFile.fileNameBadCharacters': "File name can't contain | or ;",
+    'publishFile.titleBadCharacters': "Title can't contain | or ;",
+    'publishFile.memoBadCharacters': "Memo can't contain | or ;",
     'publishFile.signOnConfirm': 'Publishing is signed on the confirm screen. Go back and select Publish File again.',
     'publishFile.failed': 'Publish failed.',
     'publishFile.publishAs.legend': 'Publish as',
@@ -47,6 +51,7 @@ const messages = {
     'publishFile.review.from': 'Publishing from',
     'publishFile.review.permanent': "Permanent: the published bytes live on-chain forever and can't be deleted or edited later.",
     'publishFile.previewAlt': 'Preview of {name}',
+    'publishFile.previewAltFile': 'Preview of file',
     'publishFile.from.networkHelp': "The chain the file is published on. Your From address and the fee are on this network, and the file's bytes are stored in transactions on it.",
     'publishFile.from.addressHelp': "The wallet address that pays the network fee and is recorded as the file's publisher.",
     'publishFile.titleField.help': 'A short label stored on-chain with the published file.',
@@ -57,6 +62,8 @@ const messages = {
     'publishFile.details.type': 'Type',
     'publishFile.details.size': 'Size',
     'publishFile.details.bytes': '{bytes}',
+    'publishFile.multipartFallback': "The multi-part upload couldn't continue. Try again or use Unfinished uploads.",
+    'publishFile.multipartStopped': "The multi-part upload couldn't continue.",
 };
 
 addEnglish(messages);

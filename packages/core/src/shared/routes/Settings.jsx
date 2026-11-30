@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ListFilterMenu } from '../components/ListFilterMenu.jsx';
-import { Button, EmptyState, Icon, ListPage, ListRow, PageHeader, PageNoticeHostContext, Screen, SectionHeader } from '@xchain-wallet/core/ui';
+import { Button, EmptyState, Icon, ListPage, ListRow, Notice, PageHeader, PageNoticeHostContext, Screen, SectionHeader } from '@xchain-wallet/core/ui';
 // The standard list card for the grouped landing.
 import groupListStyles from './CoSignerAccountList.module.css';
 import { useBackHandler } from '../../ui/backStack.js';
@@ -64,8 +64,13 @@ import { readBalanceCache } from '../utils/balanceCache.js';
 import '../../i18n/locales/en/importWallet.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/settings.js';
+import '../../i18n/locales/en/watch.js';
+import '../../i18n/locales/en/pwaInstall.js';
 
 import { NotificationsSection, soundPickerSectionFor } from '../components/settings/NotificationsSection.jsx';
+import { WatchSection } from '../components/settings/WatchSection.jsx';
+import * as WatchAlertsRowsModule from '../components/settings/WatchAlertsRows.jsx';
+import * as WatchStatusRowsModule from '../components/settings/WatchStatusRows.jsx';
 import { PrivacySection } from '../components/settings/PrivacySection.jsx';
 import { ResetPrivacyPage } from '../components/settings/ResetPrivacyPage.jsx';
 import { SettingsInlineRow, SettingsLoadError } from '../components/settings/SettingsInlineRow.jsx';
@@ -89,6 +94,7 @@ import { autoSignOptions } from '../components/settings/DeveloperModeSection.jsx
 import { AUTO_SIGN_LOCALHOST_OPTIONS } from '../../schemas/settings.js';
 import { AUTOLOCK_OPTIONS, autolockOptionLabel } from '../components/settings/SafetySection.jsx';
 import { isNativeShell } from '../nativeShell.js';
+import { useWatchAvailable } from '../hooks/useWatchAvailable.js';
 import { SafetySection } from '../components/settings/SafetySection.jsx';
 import { ThisWalletSection } from '../components/settings/ThisWalletSection.jsx';
 import {
@@ -115,6 +121,19 @@ import cardStyles from '../../ui/Card.module.css';
 const row = (title, terms = '', target = title) => ({ title, terms, target });
 // Sizes the icon in each settings group row; CSS, not user-facing copy.
 const GROUP_ICON_CSS = '[data-settings-group-icon] svg { width: 24px; height: 24px; }';
+
+const WatchAlertsRows = WatchAlertsRowsModule.WatchAlertsRows;
+const WatchStatusRows = WatchStatusRowsModule.WatchStatusRows;
+
+function WatchSettingsPage() {
+    return (
+        <>
+            <WatchSection />
+            {WatchAlertsRows ? <WatchAlertsRows /> : null}
+            {WatchStatusRows ? <WatchStatusRows /> : null}
+        </>
+    );
+}
 
 // Each time Settings opens it takes a fresh list scroll key, so the shell has
 // no saved offset for it and the list starts at its first row. Closing a
@@ -419,6 +438,7 @@ function searchRowPage(sectionId, title) {
  * @param {() => void} [props.onNavigateToActionQueue]
  * @param {() => void} [props.onOpenBackupInTab]
  * @param {() => void} [props.onPairAnotherPhone]   Advanced's "Use another phone as a signer" row: opens the two-phone pairing page
+ * @param {{ standalone?: boolean, install?: () => void | Promise<void>, iosBrowser?: 'safari'|'chrome'|null }} [props.pwaInstall]
  * @param {() => void} [props.reload]
  */
 export function Settings({
@@ -437,6 +457,7 @@ export function Settings({
     onNavigateToActionQueue,
     onOpenBackupInTab,
     onPairAnotherPhone,
+    pwaInstall,
     reload = reloadPage,
 }) {
     const { messaging, shell } = useMessaging();
@@ -459,6 +480,7 @@ export function Settings({
     const pendingFocusRestore = useRef(/** @type {string | null} */ (null));
 
     const { settings } = useSettings();
+    const watchAvailable = useWatchAvailable();
     const balancesFetchedAt = readBalanceCache(
         activeWallet?.id,
         activeAccount?.id,
@@ -704,6 +726,14 @@ export function Settings({
             },
         },
         {
+            id: 'watch',
+            title: t('watch.title'),
+            keywords: 'watch wearable alerts status sync',
+            kind: 'internal-drill',
+            Component: WatchSettingsPage,
+            visible: watchAvailable,
+        },
+        {
             id: 'connected-sites',
             title: t('settings.connectedSites.connectedSites'),
             description: t('settings.page.reviewDappConnectionsAndControl'),
@@ -760,9 +790,9 @@ export function Settings({
             props: { balancesFetchedAt },
             summary: WALLET_VERSION,
         },
-    ]), [openChildPage, openLogsPage, walletLabel, onOpenWalletPicker, onOpenAccountPicker, onActiveNetworkChange, activeWallet, activeAccount, settings, balancesFetchedAt, siteCount, siteSearchTerms, onNavigateToMint, onNavigateToAdvanced, onNavigateToActionQueue, handleWalletRemoved, reload, variant, getLocale()]);
+    ]), [openChildPage, openLogsPage, walletLabel, onOpenWalletPicker, onOpenAccountPicker, onActiveNetworkChange, activeWallet, activeAccount, settings, balancesFetchedAt, siteCount, siteSearchTerms, onNavigateToMint, onNavigateToAdvanced, onNavigateToActionQueue, handleWalletRemoved, reload, variant, watchAvailable, getLocale()]);
 
-    // The eight Settings groups under two headings (2026-11-13), each a page
+    // The Settings groups under two headings (2026-11-13), each a page
     // built from one or more sections: Connected Sites joined Privacy, and
     // Donations joined Network and Fees.
     const settingsGroups = useMemo(() => {
@@ -789,6 +819,7 @@ export function Settings({
             { label: 'Preferences', items: [
                 g('g-appearance', 'Appearance', Icon.PaletteIcon, 'Theme, language, currency, balances', ['appearance', 'display', 'language-region']),
                 g('g-notifications', 'Notifications', Icon.BellIcon, 'Events, sounds, quiet hours, price alerts', ['notifications']),
+                g('g-watch', t('watch.title'), Icon.ClockIcon, 'Settings, alerts, and connection status', ['watch']),
                 g('g-network', 'Network and Fees', Icon.BroadcastIcon, 'Network, fee strategy, donations', ['network', 'network-endpoints', 'fees', 'ads']),
                 g('g-advanced', 'Advanced', Icon.GearIcon, 'Developer mode and tools', ['developer', 'keyboard']),
             ] },
@@ -814,10 +845,11 @@ export function Settings({
             onClosePage: closeSubpage,
             onReturnTo: returnToPage,
             onOpenToken,
+            pwaInstall,
             // Hide Small Balances previews this wallet and account's balances.
             balancesScope: { walletId: activeWallet?.id || null, accountId: activeAccount?.id || null },
         });
-    }, [sections, activeWallet, activeAccount, reload, onOpenBackupInTab, onNavigateToAdvanced, onNavigateToActionQueue, onPairAnotherPhone, siteCount, blockedCount, shell, messaging, openChildPage, closeSubpage, returnToPage, onOpenToken]);
+    }, [sections, activeWallet, activeAccount, reload, onOpenBackupInTab, onNavigateToAdvanced, onNavigateToActionQueue, onPairAnotherPhone, siteCount, blockedCount, shell, messaging, openChildPage, closeSubpage, returnToPage, onOpenToken, pwaInstall]);
     // Every row anywhere on a group page, including the rows of a page a row
     // opens (Developer options).
     const allRows = useMemo(() => {
@@ -1750,7 +1782,7 @@ const safeRead = (read) => { try { return read(); } catch { return null; } };
  * page renders, and a summary read from settings when the list renders. A row
  * with `navigate` opens a page outside Settings instead of a Settings page.
  */
-function settingsRowGroups({ password, backup, sections = new Map(), onNavigateToAdvanced, onNavigateToActionQueue, onPairAnotherPhone, sitesSummary = '-', shell = 'web', holdAvailable = false, onOpen = () => {}, onClosePage = () => {}, onReturnTo = () => {}, onOpenToken, balancesScope = null }) {
+function settingsRowGroups({ password, backup, sections = new Map(), onNavigateToAdvanced, onNavigateToActionQueue, onPairAnotherPhone, pwaInstall, sitesSummary = '-', shell = 'web', holdAvailable = false, onOpen = () => {}, onClosePage = () => {}, onReturnTo = () => {}, onOpenToken, balancesScope = null }) {
     const row = (id, title, icon, Component, props, summary) => ({ id, title, icon, Component, props, summary });
     const navRow = (id, title, icon, navigate, summary) => ({ id, title, icon, navigate, summary: () => summary });
     const sectionProps = (id) => sections.get(id)?.props || {};
@@ -1816,6 +1848,24 @@ function settingsRowGroups({ password, backup, sections = new Map(), onNavigateT
                 ...(typeof onNavigateToActionQueue === 'function' ? [navRow('advanced-queue', t('settings.developer.actionQueue'), Icon.ListIcon, onNavigateToActionQueue, 'Compose actions across networks')] : []),
             ] },
             { label: 'App', rows: [
+                ...(pwaInstall && pwaInstall.standalone !== true ? [(
+                    typeof pwaInstall.install === 'function'
+                        ? navRow(
+                            'app-install',
+                            t('pwaInstall.addToHomeScreen'),
+                            Icon.DownloadIcon,
+                            pwaInstall.install,
+                            t('pwaInstall.addToHomeScreenSummary'),
+                        )
+                        : row(
+                            'app-install',
+                            t('pwaInstall.addToHomeScreen'),
+                            Icon.DownloadIcon,
+                            AddToHomeScreenInstructions,
+                            { browser: pwaInstall.iosBrowser },
+                            () => t('pwaInstall.manualStepsSummary'),
+                        )
+                )] : []),
                 ...(sections.has('keyboard') ? [row('keyboard', 'Keyboard shortcuts', Icon.GridIcon, KeyboardSection, {}, keyboardSummary)] : []),
             ] },
         ].filter((grp) => grp.rows.length > 0),
@@ -1823,6 +1873,17 @@ function settingsRowGroups({ password, backup, sections = new Map(), onNavigateT
         'g-backup': backupRowGroups({ backup, row }),
         'g-privacy': privacyRowGroups({ sections, sitesSummary, onClosePage }),
     };
+}
+
+function AddToHomeScreenInstructions({ browser }) {
+    let stepsKey = 'pwaInstall.otherBrowserSteps';
+    if (browser === 'chrome') stepsKey = 'pwaInstall.iosChromeSteps';
+    if (browser === 'safari') stepsKey = 'pwaInstall.iosSafariSteps';
+    return (
+        <Notice tone="info" title={t('pwaInstall.iosTitle')}>
+            {t(stepsKey)}
+        </Notice>
+    );
 }
 
 // The nine wallet-event switches, each with its short line and icon; the

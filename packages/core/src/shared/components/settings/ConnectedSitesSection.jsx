@@ -55,6 +55,7 @@ import { normalizeBlocklistEntry, parseWildcardPattern } from '../../../flows/bl
 import { SignThrottlePanel } from './SignThrottlePanel.jsx';
 import local from './ConnectedSitesSection.module.css';
 import { neutralizeControlText } from '../../utils/textHardening.js';
+import { userFacingMessage } from '../../utils/userFacingMessage.js';
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/accountPicker.js';
 import '../../../i18n/locales/en/extension.js';
@@ -72,6 +73,23 @@ const SITE_ORIGIN_STYLE = { overflowWrap: 'anywhere', unicodeBidi: 'isolate' };
 const blockedEntryText = (entry) => neutralizeControlText(entry, { maxLength: 2048 });
 
 const VIEWS = ['allowed', 'blocked', 'options'];
+
+// Keep a plain literal so the key-coverage extractor can resolve the key.
+const SAVE_CHANGE_FAILED_KEY = 'settings.connectedSites.saveChangeFailed';
+
+/**
+ * The copy for a failed Connected Sites read or action. Handler text such as
+ * "sites.load: ..." names internals, so a load shows it only when it is already
+ * user-facing, and a refused local action names the shared save failure.
+ *
+ * @param {unknown} err
+ * @param {'load' | 'disconnect' | 'block' | 'unblock'} action
+ * @returns {string}
+ */
+export function connectedSiteErrorMessage(err, action) {
+    if (action === 'load') return userFacingMessage(err, t('settings.connectedSites.loadFailed'));
+    return t(SAVE_CHANGE_FAILED_KEY);
+}
 
 // A Settings search lands on the part of the page that holds its match:
 // the throttle rows on Options, the blocked-site rows on Blocked. Only
@@ -130,6 +148,9 @@ export function ConnectedSitesSection({
     const [blocked, setBlocked] = useState(/** @type {string[]} */ ([]));
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(/** @type {string | null} */ (null));
+    // A refused action on an otherwise usable page: shown above the content,
+    // never in place of it, and cleared when the visitor moves to another view.
+    const [actionError, setActionError] = useState(/** @type {string | null} */ (null));
     const [view, setView] = useState(() => viewForSearchTarget(searchTarget));
     // The drill-in shown over the list: a site, a blocked entry, or the
     // Block Site form. Null is the list itself.
@@ -140,6 +161,15 @@ export function ConnectedSitesSection({
     const [pendingAction, setPendingAction] = useState(/** @type {string | null} */ (null));
     const loadSequence = useRef(0);
     const loadedFrom = useRef(null);
+
+    const navigateToPage = useCallback((nextPage) => {
+        setActionError(null);
+        setPage(nextPage);
+    }, []);
+    const navigateToView = useCallback((nextView) => {
+        setActionError(null);
+        setView(nextView);
+    }, []);
 
     const blocklistWired = typeof messaging?.listBlockedOrigins === 'function'
         && typeof messaging?.blockOrigin === 'function'
@@ -167,7 +197,7 @@ export function ConnectedSitesSection({
         } catch (err) {
             if (sequence !== loadSequence.current) return;
             loadedFrom.current = messaging;
-            setError(err instanceof Error ? err.message : String(err));
+            setError(connectedSiteErrorMessage(err, 'load'));
         } finally {
             if (sequence === loadSequence.current) setLoading(false);
         }
@@ -193,6 +223,7 @@ export function ConnectedSitesSection({
             danger: true,
         });
         if (!confirmed) return;
+        setActionError(null);
         setPendingAction(`disconnect:${id}`);
         try {
             await messaging.deleteConnectedSite({ id });
@@ -206,13 +237,21 @@ export function ConnectedSitesSection({
                             await messaging.restoreConnectedSite({ site: snapshot });
                             await reload();
                         } catch (err) {
-                            setError(err instanceof Error ? err.message : String(err));
+                            // Keep the loaded list usable after a failed reconnect;
+                            // the notice belongs above the page instead of replacing
+                            // content that still reflects the saved wallet state.
+                            setActionError(t(err?.code === 'BLOCKED_BY_USER'
+                                ? 'settings.connectedSites.undoBlocked'
+                                : SAVE_CHANGE_FAILED_KEY));
                         }
                     },
                 });
             }
-        } catch (err) {
-            setError(err instanceof Error ? err.message : String(err));
+        } catch {
+            // Keep the loaded list usable after a failed disconnect;
+            // the notice belongs above the page instead of replacing
+            // content that still reflects the saved wallet state.
+            setActionError(connectedSiteErrorMessage(null, 'disconnect'));
         } finally {
             setPendingAction(null);
         }
@@ -227,13 +266,14 @@ export function ConnectedSitesSection({
             danger: true,
         });
         if (!confirmed) return false;
+        setActionError(null);
         setPendingAction(pendingKey);
         try {
             await messaging.blockOrigin({ origin });
             await reload();
             return true;
-        } catch (err) {
-            setError(err instanceof Error ? err.message : String(err));
+        } catch {
+            setActionError(connectedSiteErrorMessage(null, 'block'));
             return false;
         } finally {
             setPendingAction(null);
@@ -242,12 +282,13 @@ export function ConnectedSitesSection({
 
     const onUnblock = async (origin) => {
         if (pendingAction) return;
+        setActionError(null);
         setPendingAction(`unblock:${origin}`);
         try {
             await messaging.unblockOrigin({ origin });
             await reload();
-        } catch (err) {
-            setError(err instanceof Error ? err.message : String(err));
+        } catch {
+            setActionError(connectedSiteErrorMessage(null, 'unblock'));
         } finally {
             setPendingAction(null);
         }
@@ -270,8 +311,8 @@ export function ConnectedSitesSection({
         if (blockedOrigin) {
             setManualBlock('');
             blockFormErrors.reset();
-            setPage(null);
-            setView('blocked');
+            navigateToPage(null);
+            navigateToView('blocked');
         }
     };
 
@@ -288,7 +329,7 @@ export function ConnectedSitesSection({
     }, [ready, page, openSite, openEntry]);
 
     // System Back and Escape close a drill-in before they leave the page.
-    useBackHandler(page ? () => setPage(null) : undefined, pendingAction !== null, 'screen');
+    useBackHandler(page ? () => navigateToPage(null) : undefined, pendingAction !== null, 'screen');
 
     const filterText = query.trim().toLowerCase();
     const shownSites = useMemo(() => (sites || []).filter((site) => !filterText
@@ -308,7 +349,7 @@ export function ConnectedSitesSection({
     const header = (
         <PageHeader
             nested={page ? true : nested}
-            onBack={page ? () => setPage(null) : onBack}
+            onBack={page ? () => navigateToPage(null) : onBack}
             backLabel={page ? undefined : backLabel}
             backDisabled={Boolean(page) && pendingAction !== null}
             title={title}
@@ -331,7 +372,7 @@ export function ConnectedSitesSection({
                             onClick={() => {
                                 setManualBlock('');
                                 blockFormErrors.reset();
-                                setPage({ kind: 'block' });
+                                navigateToPage({ kind: 'block' });
                             }}
                         >
                             {null}
@@ -383,7 +424,7 @@ export function ConnectedSitesSection({
                 <SegmentedControl
                     aria-label={t('settings.connectedSites.viewToggle')}
                     value={shownView}
-                    onChange={setView}
+                    onChange={navigateToView}
                     items={[
                         { id: 'allowed', label: <><Icon.LinkIcon aria-hidden="true" /><span>{t('send.advanced.allowed')}</span></> },
                         ...(blocklistWired
@@ -396,14 +437,14 @@ export function ConnectedSitesSection({
                     <AllowedList
                         sites={sites || []}
                         shown={shownSites}
-                        onOpen={(id) => setPage({ kind: 'site', id })}
+                        onOpen={(id) => navigateToPage({ kind: 'site', id })}
                     />
                 ) : null}
                 {shownView === 'blocked' ? (
                     <BlockedList
                         blocked={blocked}
                         shown={shownBlocked}
-                        onOpen={(entry) => setPage({ kind: 'blocked', entry })}
+                        onOpen={(entry) => navigateToPage({ kind: 'blocked', entry })}
                     />
                 ) : null}
                 {shownView === 'options' ? <SignThrottlePanel /> : null}
@@ -420,6 +461,7 @@ export function ConnectedSitesSection({
             scrollKey={page ? page.kind : `list-${view}`}
             restoreScroll={!page}
         >
+            {actionError ? <Status text={actionError} tone="error" /> : null}
             {body}
             {confirmDialog.request ? (
                 <ConfirmModal
@@ -545,7 +587,6 @@ function SiteDetail({ site, blocklistWired, pendingAction, onDisconnect, onBlock
     const chains = permissions?.chains || [];
     const accounts = permissions?.accounts || [];
     const actions = permissions?.canSignAction || {};
-    const none = t('send.advanced.none');
     return (
         <ListPage>
             <section className={local.identityCard} aria-label={t('settings.connectedSites.siteIdentity')}>
@@ -558,8 +599,12 @@ function SiteDetail({ site, blocklistWired, pendingAction, onDisconnect, onBlock
             <SectionHeader as="h3" title={t('settings.connectedSites.permissions')} />
             {permissions ? (
                 <ul className={local.list} aria-label={t('settings.connectedSites.permissions')}>
-                    <FactRow label={t('extension.connect.chains')}>{chains.length ? chains.join(', ') : none}</FactRow>
-                    <FactRow label={t('accountPicker.title')}>{accounts.length ? accounts.join(', ') : none}</FactRow>
+                    <FactRow label={t('extension.connect.chains')}>
+                        {chains.length ? chains.join(', ') : t('common.allNetworks')}
+                    </FactRow>
+                    <FactRow label={t('accountPicker.title')}>
+                        {accounts.length ? accounts.join(', ') : t('settings.connectedSites.allAccounts')}
+                    </FactRow>
                     <FactRow label={t('settings.connectedSites.signMessages')}>
                         {permissions.canSignMessage ? t('settings.connectedSites.alwaysAllow') : t('settings.connectedSites.askEveryTime')}
                     </FactRow>

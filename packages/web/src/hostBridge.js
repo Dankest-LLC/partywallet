@@ -43,7 +43,6 @@ import { devMockSigningError } from '../../core/src/sdk/devMockErrors.js';
 import { SignerPool } from '../../core/src/signers/SignerPool.js';
 import { Vault } from '../../core/src/storage/Vault.js';
 import { VaultConflictError, VaultEvictedError, VaultIncompleteError } from '../../core/src/storage/backend.js';
-import { configureFiatRateSource } from '../../core/src/flows/priceLookup.js';
 import { legacySettingsMigrationCtx } from '../../core/src/flows/legacyRates.js';
 import { VAULT_SESSION_LOCK_NAME } from '../../core/src/flows/eraseSchedule.js';
 import { createFileRefResolver } from '../../core/src/flows/fileRefSource.js';
@@ -56,8 +55,15 @@ import { GovernancePollWatcher } from '../../core/src/notifications/GovernancePo
 import { DeadlineWatcher } from '../../core/src/notifications/DeadlineWatcher.js';
 import { DispenserEscrowWatcher } from '../../core/src/notifications/DispenserEscrowWatcher.js';
 import { CoinpayAutopayWatcher } from '../../core/src/notifications/CoinpayAutopayWatcher.js';
+import { syncDeadlineSchedule } from '../../core/src/notifications/scheduledDeadlines.js';
+import {
+    HOME_BALANCES_PUBLISHED_EVENT,
+    startActivityCheckSync,
+} from '../../core/src/notifications/activityCheckConfig.js';
 import { createLockedAutopay } from '../../core/src/market/autopaySession.js';
 import { getActiveAddresses } from '../../core/src/notifications/getActiveAddresses.js';
+import { isNativeShell } from '../../core/src/shared/nativeShell.js';
+import { createWatchBridge } from '../../core/src/watch/watchBridge.js';
 import {
     SOUND_PREVIEW_EVENT,
     withNotificationSound,
@@ -68,6 +74,8 @@ import {
     markPendingTxMempoolSeen,
 } from '../../core/src/notifications/pendingTxBridge.js';
 import { createWebNotifyAdapter } from './notifications/webNotifyAdapter.js';
+import { chooseNotifyAdapter } from './notifications/chooseNotifyAdapter.js';
+import { installSampleFiatSource } from './devFiatSource.js';
 // Cross-package relative path rather than `@xchain-wallet/extension` so
 // this module resolves under Node without the pnpm workspace symlink
 // (needed for smoke tests) while still bundling cleanly through Vite
@@ -123,6 +131,7 @@ import {
     installDevMockConsole,
 } from './devMockEvents.js';
 import { buildDevMockActionString } from './devMockActionString.js';
+import { createDevMockDecoder, encodeDevMockRawData } from './devMockDecoder.js';
 
 // The page holds the open vault itself and caches no session key or signing
 // password, so a password change only needs the meta slot kdfParams the vault
@@ -183,8 +192,12 @@ import { installNativeGuardPersistence } from './storage/nativeGuards.js';
 import { installDirectUpdateProvider } from './update/directUpdateProvider.js';
 import { resolveSdkFactory } from './sdkFactory.js';
 import { deferNonCriticalWork } from './deferNonCriticalWork.js';
+import { createInAppApprovals } from '../../core/src/site_request/inAppApprovals.js';
+import { createSiteRequestRunner } from './approvalAdapter.js';
+import { nativeLinksPlugin, nativeSiteHooks } from './deeplinks/nativeSiteDelivery.js';
 
 const chainRegistry = defaultRegistry();
+const inAppApprovals = createInAppApprovals();
 
 /**
  * Token-ticker price source for the price-alert watcher, or null when the
@@ -232,33 +245,9 @@ function buildTokenPriceSource(vault) {
 // was referenced from live code paths and shipped in every build. The
 // `?.` keeps the module importable under raw Node (smoke harness),
 // where import.meta.env is undefined and the mock stays available.
-// Dev-shell fiat rates: the real §45 price sources (mainnet explorer
-// oracle, CoinGecko) aren't reachable from the dev mock environment, so
-// seed priceLookup with a fake fetch that serves the devFakeBalances
-// rates via the CoinGecko response shape (oracle URLs 404 to force the
-// fallback). Same PROD gate as the mock SDK: dead-code-eliminated from
-// production builds.
+// Dev-shell fiat rates use the same isolated source as the style guide.
 if (!import.meta.env?.PROD) {
-    const rates = fakeNativeFiatRates();
-    configureFiatRateSource({
-        fetch: async (url) => {
-            const u = String(url);
-            if (u.includes('simple/price')) {
-                return {
-                    ok: true,
-                    json: async () => ({
-                        bitcoin: { usd: rates.bitcoin },
-                        litecoin: { usd: rates.litecoin },
-                        dogecoin: { usd: rates.dogecoin },
-                    }),
-                };
-            }
-            // Oracle price_snapshots (and anything else): report
-            // unreachable so refreshFiatRates falls back to the fake
-            // CoinGecko branch above.
-            return { ok: false, status: 404, json: async () => ({}) };
-        },
-    });
+    installSampleFiatSource(fakeNativeFiatRates());
 }
 
 // M1.3: one shared event bus across every per-chain mock SDK instance (the
@@ -398,12 +387,7 @@ const createDevMockSdk = import.meta.env?.PROD ? null : (constructorOpts) => {
         }
         return { inputs: [], outputs: [] };
     };
-    const decodeMockAction = (psbtHex) => {
-        const decoded = decodeMockPsbt(psbtHex);
-        return decoded?.actionString
-            ? { ok: true, actionString: decoded.actionString }
-            : { ok: false, reason: 'decode-failed' };
-    };
+    const devMockDecoder = createDevMockDecoder(decodeMockPsbt);
 
     // Read-side stub. Any `get*` method the wallet calls before the
     // real SDK has finished loading (or when the real SDK isn't
@@ -596,7 +580,7 @@ const createDevMockSdk = import.meta.env?.PROD ? null : (constructorOpts) => {
             },
         },
         encoder: {
-            async createTx({ data, pubkey, customOutputs, change }) {
+            async createTx({ data, rawData, pubkey, customOutputs, change }) {
                 const changeAddr = change
                     || mockDeriveAddress(chainId, undefined, pubkey);
                 const outputs = [
@@ -618,18 +602,19 @@ const createDevMockSdk = import.meta.env?.PROD ? null : (constructorOpts) => {
                     // Change back to the wallet's own (source) address.
                     { address: changeAddr, scriptPubKeyHex: '0014', scriptType: 'p2wpkh', value: 1000 },
                 ];
-                return { psbt: encodeMockPsbt({ actionString: data, outputs, inputs: [{ index: 0 }] }), encoding: 'OP_RETURN' };
+                return {
+                    psbt: encodeMockPsbt({
+                        actionString: data,
+                        rawData: encodeDevMockRawData(rawData),
+                        outputs,
+                        inputs: [{ index: 0 }],
+                    }),
+                    encoding: 'OP_RETURN',
+                };
             },
             broadcastTx() { return Promise.reject(new Error('Dev SDK stub: broadcast requires the real xchain-sdk')); },
         },
-        decoder: {
-            decodeActionFromPsbt(psbtHex) {
-                return decodeMockAction(psbtHex);
-            },
-            decodeActionStringFromPsbt(psbtHex) {
-                return decodeMockAction(psbtHex);
-            },
-        },
+        decoder: devMockDecoder,
         // Best-effort dev pre-flight: parses a SEND string and flags an
         // insufficient balance against the dev balance dataset so the
         // excess-amount fail->fix flow is exercisable; otherwise passes.
@@ -832,7 +817,8 @@ class WebBroadcastClaims extends Set {
 // Signing routes hand their flow a hook that queues the signed bytes when the
 // broadcast fails, so the lease has to outlive that network call the way the
 // queue routes' own claims make it outlive theirs.
-const QUEUE_WRITING_ROUTE = /^(action\.|wallet\.publishLabels$|broadcast\.queue\.enqueue$|broadcast\.signedTx$|messaging\.handshake$|tx\.replace$|multisigSign\.finalize$)/;
+const QUEUE_WRITING_ROUTE = /^(action\.|wallet\.publishLabels$|broadcast\.queue\.enqueue$|broadcast\.signedTx$|messaging\.handshake(\.hw)?$|tx\.replace$|multisigSign\.finalize$|bridge\.(signAction|parallel)$)/;
+export const __queueWritingRouteForTests = QUEUE_WRITING_ROUTE;
 let routeClaimSeq = 0;
 
 async function runRouteHoldingLease(store, type, run) {
@@ -898,6 +884,11 @@ function installPageWipeSeal() {
     return true;
 }
 let notificationService = null;
+// A saved endpoint override drops the chain's SDK instance; the watcher
+// rebinds its socket to the new one.
+async function refreshNotificationSockets() {
+    await notificationService?.refresh();
+}
 let priceAlertWatcher = null;
 let governancePollWatcher = null;
 let coinpayAutopayWatcher = null;
@@ -916,6 +907,37 @@ function rememberDesktopNotificationsSetting(settings) {
     return settings;
 }
 
+const createShellNotifyAdapter = () => chooseNotifyAdapter({
+    createWeb: () => createWebNotifyAdapter({
+        getDesktopSetting: getDesktopNotificationsSetting,
+    }),
+});
+
+let nativeHomeState = {};
+if (isNativeShell(globalThis)) {
+    const bridge = createWatchBridge();
+    globalThis.addEventListener?.(HOME_BALANCES_PUBLISHED_EVENT, (event) => {
+        nativeHomeState = event?.detail || {};
+    });
+    void Promise.all([
+        import('../../core/src/watch/watchHost.js'),
+        import('../../core/src/watch/watchIntents.js'),
+    ]).then(([{ startWatchHost }, { createWatchIntents }]) => {
+        void startWatchHost({ bridge });
+        const intents = createWatchIntents({
+            getRows: () => nativeHomeState.rows || [],
+            getDetailOptions: () => nativeHomeState,
+            getTokenInfo: ({ chainId, tick }) => sdkRegistry.get(chainId)?.getTokenInfo(tick),
+            sendDetail: (detail) => bridge.sendDetail(detail),
+            refresh: () => globalThis.dispatchEvent?.(new CustomEvent(HOME_BALANCES_PUBLISHED_EVENT, { detail: nativeHomeState })),
+            markRead: (id) => sendMessage('alertInbox.markRead', { id }),
+            openOnPhone: (route) => globalThis.dispatchEvent?.(new CustomEvent('xc:watch-open-on-phone', { detail: { route } })),
+        });
+        bridge.onIntent(intents.handle);
+    });
+    startActivityCheckSync({ target: globalThis, readState: () => nativeHomeState });
+}
+
 // PC-16 Phase B: auto pay keeps paying armed orders after a lock, for as long
 // as this tab stays open. The session lives in this page's memory only and is
 // reachable through nothing but the status and Stop exports below. While it
@@ -923,7 +945,7 @@ function rememberDesktopNotificationsSetting(settings) {
 // race its writes); every end except an unlock gives the lease back.
 const lockedAutopay = createLockedAutopay({
     shellKind: 'web',
-    notify: createWebNotifyAdapter({ getDesktopSetting: getDesktopNotificationsSetting }),
+    notify: createShellNotifyAdapter(),
     logger: console,
     onEnded: (reason) => {
         if (reason !== 'unlock' && !vault) void releaseWebVaultLease();
@@ -1111,13 +1133,18 @@ function startNotificationsNow() {
     // One sound-aware adapter for every producer below (§6 M4.1): core
     // resolves the sound per delivery from settings.sounds, the adapter plays
     // it on the in-app path. The adapter is stateless, so sharing one is safe.
-    const notify = withNotificationSound(
-        createWebNotifyAdapter({ getDesktopSetting: getDesktopNotificationsSetting }),
+    const delivery = createShellNotifyAdapter();
+    const notify = Object.assign(withNotificationSound(
+        delivery,
         async () => {
             const flowsNs = await getFlows();
             return rememberDesktopNotificationsSetting(await flowsNs.getSettings(vault));
         },
-    );
+    ), {
+        cancel: delivery.cancel,
+        onAction: delivery.onAction,
+        schedule: delivery.schedule,
+    });
     notificationService = new NotificationService({
         getActiveAddresses: async () => {
             const flowsNs = await getFlows();
@@ -1202,6 +1229,23 @@ function startNotificationsNow() {
     // PC-45: deadline watcher. COINPAY obligations (PC-15) and unstake
     // cooldowns (PC-47) own their own timers; this deep-links to them.
     if (!deadlineWatcher) {
+        const deadlineIds = (seen) => new Set(Object.entries(seen || {}).flatMap(
+            ([chainId, keys]) => (Array.isArray(keys)
+                ? keys.map((key) => `deadline:${chainId}:${key}`)
+                : []),
+        ));
+        let knownDeadlineIds = new Set();
+        const deadlineNotify = async (payload) => {
+            const data = payload?.data || {};
+            if (!isNativeShell(globalThis) || payload?.kind !== 'deadline') return notify(payload);
+            const expirationMs = Number(data.expiration) * 1000;
+            await syncDeadlineSchedule([{
+                ...payload,
+                key: `${data.chainId}:${data.kind}:${data.actionIndex}`,
+                deadlineMs: Number.isFinite(expirationMs) ? expirationMs : Date.now() + 60_000,
+            }], { notify });
+            return true;
+        };
         deadlineWatcher = new DeadlineWatcher({
             getActiveAddresses: async () => {
                 const flowsNs = await getFlows();
@@ -1216,12 +1260,23 @@ function startNotificationsNow() {
                 return flowsNs.getSettings(vault);
             },
             coinForChain: (chainId) => chainRegistry.get(chainId)?.coin || null,
-            notify,
+            notify: deadlineNotify,
             loadSeen: () => {
-                try { return JSON.parse(globalThis.localStorage?.getItem(DEADLINE_SEEN_KEY) || 'null'); }
+                try {
+                    const seen = JSON.parse(globalThis.localStorage?.getItem(DEADLINE_SEEN_KEY) || 'null');
+                    knownDeadlineIds = deadlineIds(seen);
+                    return seen;
+                }
                 catch (_err) { return null; }
             },
-            saveSeen: (seen) => {
+            saveSeen: async (seen) => {
+                const nextIds = deadlineIds(seen);
+                if (isNativeShell(globalThis) && typeof notify.cancel === 'function') {
+                    await Promise.all(Array.from(knownDeadlineIds)
+                        .filter((id) => !nextIds.has(id))
+                        .map((id) => notify.cancel(id)));
+                }
+                knownDeadlineIds = nextIds;
                 try { globalThis.localStorage?.setItem(DEADLINE_SEEN_KEY, JSON.stringify(seen)); }
                 catch (_err) { /* quota/private-mode: fall back to in-session only */ }
             },
@@ -1557,6 +1612,10 @@ export function __createWebVaultMultiTabHarnessForTests() {
             dispatch: (type, run) => runRouteHoldingLease(store, type, run),
             whenReleased: () => coordinator.whenReleased(),
             state: coordinator.state,
+            bootedAt: () => store.bootedAt,
+            restoreFromVault: (vaultArg, chainRegistryArg, walletId) => (
+                queue.restoreQueueFromVault(vaultArg, chainRegistryArg, walletId)
+            ),
         };
     }
 
@@ -1700,12 +1759,14 @@ export async function createWalletLocal(req) {
             chainRegistry,
             sdkRegistry,
             signerPool,
+            approvals: inAppApprovals,
             fileBlobs: null,
             resolveFileRef: createFileRefResolver(),
             getDiagnosticContext: webDiagnosticContext,
             broadcastQueueStore: sharedBroadcastQueueStore(),
             vaultKeyring: webVaultKeyring(),
             loadAmountRules: loadWebAmountRules,
+            onSdkEndpointsChanged: refreshNotificationSockets,
         });
         ownHost = host;
         startNotifications();
@@ -1854,12 +1915,14 @@ export async function importMnemonicLocal(req) {
             chainRegistry,
             sdkRegistry,
             signerPool,
+            approvals: inAppApprovals,
             fileBlobs: null,
             resolveFileRef: createFileRefResolver(),
             getDiagnosticContext: webDiagnosticContext,
             broadcastQueueStore: sharedBroadcastQueueStore(),
             vaultKeyring: webVaultKeyring(),
             loadAmountRules: loadWebAmountRules,
+            onSdkEndpointsChanged: refreshNotificationSockets,
         });
         ownHost = host;
         startNotifications();
@@ -2059,12 +2122,14 @@ export async function importBackupLocal(req) {
             chainRegistry,
             sdkRegistry,
             signerPool,
+            approvals: inAppApprovals,
             fileBlobs: null,
             resolveFileRef: createFileRefResolver(),
             getDiagnosticContext: webDiagnosticContext,
             broadcastQueueStore: sharedBroadcastQueueStore(),
             vaultKeyring: webVaultKeyring(),
             loadAmountRules: loadWebAmountRules,
+            onSdkEndpointsChanged: refreshNotificationSockets,
         });
         ownHost = host;
         startNotifications();
@@ -2146,10 +2211,12 @@ export async function createHardwareWalletLocal(req) {
             chainRegistry,
             sdkRegistry,
             signerPool,
+            approvals: inAppApprovals,
             getDiagnosticContext: webDiagnosticContext,
             broadcastQueueStore: sharedBroadcastQueueStore(),
             vaultKeyring: webVaultKeyring(),
             loadAmountRules: loadWebAmountRules,
+            onSdkEndpointsChanged: refreshNotificationSockets,
         });
         ownHost = host;
         startNotifications();
@@ -2200,6 +2267,12 @@ async function getFlows() {
     return _flowsCache;
 }
 
+// Meta with no blob, named the way getSessionStatus names it: evicted by the
+// browser on the web lane, an incomplete install on a native shell.
+function missingBlobError() {
+    return usingNativeVault() ? new VaultIncompleteError() : new VaultEvictedError();
+}
+
 /**
  * Derive the master key from `password`, open the encrypted vault,
  * and build the MessageHost in-page.
@@ -2224,6 +2297,10 @@ export async function unlockWalletLocal(req) {
     if (!meta || !meta.kdfParams) {
         throw new NoVaultError();
     }
+    // Meta with no blob opens with nothing to decrypt, so any password would
+    // pass. Refused before locked auto pay ends or the lease is taken, with
+    // the error the status reader gives the same state.
+    if (!(await createStorageBackend().load())) throw missingBlobError();
 
     // NO host-side pre-KDF throttle on this lane, by omission of a store
     // rather than by an in-page equivalent. The extension and desktop pass
@@ -2250,9 +2327,11 @@ export async function unlockWalletLocal(req) {
         const storage = createStorageBackend();
         const v = new Vault({ backend: storage, masterKey, settingsMigrationCtx: legacySettingsMigrationCtx() });
         try {
-            await v.open();
+            // Required again here: the blob can go during the derive.
+            await v.open({ requireExisting: true });
         } catch (err) {
             if (isAeadAuthFailure(err)) throw new InvalidPasswordError();
+            if (/** @type {any} */ (err)?.name === 'VaultIncompleteError') throw missingBlobError();
             throw err;
         }
         vault = v;
@@ -2312,12 +2391,14 @@ export async function unlockWalletLocal(req) {
             chainRegistry,
             sdkRegistry,
             signerPool,
+            approvals: inAppApprovals,
             fileBlobs: null,
             resolveFileRef: createFileRefResolver(),
             getDiagnosticContext: webDiagnosticContext,
             broadcastQueueStore: sharedBroadcastQueueStore(),
             vaultKeyring: webVaultKeyring(),
             loadAmountRules: loadWebAmountRules,
+            onSdkEndpointsChanged: refreshNotificationSockets,
         });
         ownHost = host;
         startNotifications();
@@ -2528,6 +2609,19 @@ export async function sendMessage(type, request) {
     // Keeps `code` and the THROTTLED hints the envelope now carries; rebuilding
     // with name+message alone dropped them.
     throw hydrateEnvelopeError(response.error);
+}
+
+/**
+ * @param {Record<string, unknown>} request
+ * @param {object} [hooks]
+ */
+export function runSiteRequest(request, hooks) {
+    return createSiteRequestRunner({
+        send: sendMessage,
+        approvals: inAppApprovals,
+        chainRegistry,
+        ...nativeSiteHooks(nativeLinksPlugin(), request),
+    }).run(request, hooks);
 }
 
 // Settings preview for event sounds (§6 M4.1): the shared section dispatches

@@ -97,7 +97,7 @@ import {
 import { fieldByLabel, searchTokenPicker } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING_BTC = 1;
+const FUNDING_BTC = 0.01;
 
 /** Seller's XCHAIN float: covers the ISSUE and DISPENSER protocol fees. */
 const SELLER_XCHAIN = 5000;
@@ -264,7 +264,7 @@ async function waitForDispenser(source, giveTick, timeoutMs = 420_000) {
  */
 async function withBuyForm(page, sellerAddress, index, check) {
     return openDispenserForBuy(page, { seller: sellerAddress, tick: GIVE_TICK, index }, async (main) => {
-        await expect(main.getByText('Buy from this dispenser')).toBeVisible({ timeout: 60_000 });
+        await expect(main.getByRole('heading', { name: 'Buy from this dispenser' })).toBeVisible({ timeout: 60_000 });
         return check(main.getByTestId('dispenser-buy-form'));
     });
 }

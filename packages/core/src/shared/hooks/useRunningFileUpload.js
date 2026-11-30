@@ -87,6 +87,7 @@ export function useRunningFileUpload({ messaging, walletId, pollMs = 2000 }) {
             if (activeSession(session, sessionRef, mountedRef)) setResult(reply);
             return reply;
         } catch (cause) {
+            console.error('Multipart file upload failed:', cause); // eslint-disable-line no-console
             if (activeSession(session, sessionRef, mountedRef)) setError(cause);
             throw cause;
         } finally {

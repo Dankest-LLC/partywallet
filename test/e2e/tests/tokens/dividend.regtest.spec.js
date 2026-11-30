@@ -31,6 +31,7 @@ import {
     readReceiveAddress,
     REGTEST_CHAIN_ID,
     REGTEST_CHAIN_LABEL,
+    REGTEST_COIN,
     selectVenueChain,
     selectVenueSendAsset,
     switchToRegtest,
@@ -43,7 +44,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 1;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 1;
 const XCHAIN_MINT = 100;
 const STAMP = Date.now().toString().slice(-6);
 const HOLDER_TICK = `DVD${STAMP}`;

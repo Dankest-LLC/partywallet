@@ -308,6 +308,7 @@ const ARTIFACTS = [
     // preserve the shape of a release cut before any lane had shipped.
     // The next lane to flip adds its artifacts here in the same commit.
     'xchain-wallet-android-v9.9.9.aab',
+    'xchain-wallet-wear-v9.9.9.aab',
     'xchain-wallet-v9.9.9.apk',
     // android-full shipped in v0.341.3.
     'xchain-wallet-v9.9.9-full.apk',
@@ -386,7 +387,7 @@ try {
     // probe's own branches are driven in release-launch-probe.smoke.js.
     for (const f of ['lib.sh', 'sign.sh', 'verify.sh', 'expected-artifacts.txt',
         'shipped-lanes.txt', 'update-info.mjs', 'verify-signatures.mjs',
-        'launch-probe.mjs', 'store-profile-status.txt']) {
+        'launch-probe.mjs', 'is-invoked-directly.mjs', 'releases-json.mjs', 'store-profile-status.txt']) {
         cpSync(join(root, 'tools/release', f), join(repo, 'tools/release', f));
     }
     cpSync(join(root, 'tools/build-reproduce/check-no-dev-mock.sh'),

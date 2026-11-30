@@ -76,7 +76,7 @@ import {
     displayRateToSettingsCustom,
 } from '../../flows/feeEstimate.js';
 import { customFeeReviewStop } from '../../flows/feeEstimate.js';
-import { extractHolderCount } from '../utils/holderRows.js';
+import { completeHolderAddresses, extractHolderCount } from '../utils/holderRows.js';
 import { extractActionIndex } from '../utils/actionIndexFromTx.js';
 import styles from './IssueTokenForm.module.css';
 import { preferredSourceId } from '../addressSelection.js';
@@ -101,7 +101,8 @@ import { maxListItemsThatFit, splitListItems } from '../../airdrop/listSizeLimit
 
 const chainRegistry = registryLib.defaultRegistry();
 const NO_ACKNOWLEDGMENTS = new Set();
-const POLL_INTERVAL_MS = 10_000;
+// 30 s: BTC blocks are 10 min apart, so an index check changes at most once per block.
+const POLL_INTERVAL_MS = 30_000;
 // How long step 2 waits for the stored-list read-back before it treats the
 // read as failed, so a hung read cannot lock a paid-for airdrop.
 const RECONCILE_READ_CAP_MS = 15_000;
@@ -531,15 +532,40 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
         return () => { cancelled = true; };
     }, [sourceMode, listActionIndex, chainId, messaging]);
 
+    // The picked address list's members that this chain's coin and network can't
+    // receive. Large lists are classified in bounded chunks.
+    const [existingChainCheck, setExistingChainCheck] = useState(
+        /** @type {{ items: string[], coin: string, network: string, invalid: string[] } | null} */
+        (null),
+    );
+    useEffect(() => {
+        const detail = existingListDetail;
+        if (sourceMode !== 'existing' || detail?.kind !== 'address' || detail.loading
+            || !recipientCoin || !recipientNetwork) {
+            setExistingChainCheck(null);
+            return undefined;
+        }
+        const items = detail.items;
+        let cancelled = false;
+        classifyRecipientEntriesAsync(
+            items.map((value, index) => ({ value, line: index + 1 })),
+            { coin: recipientCoin, network: recipientNetwork },
+            { shouldCancel: () => cancelled },
+        ).then((next) => {
+            if (!cancelled && next) {
+                setExistingChainCheck({ items, coin: recipientCoin, network: recipientNetwork, invalid: next.invalid });
+            }
+        });
+        return () => { cancelled = true; };
+    }, [sourceMode, existingListDetail, recipientCoin, recipientNetwork]);
+
     // Best-effort holder-count preview for whichever tick set is in
     // play right now: typed directly in 'holders' mode, or read off an
     // 'existing' TYPE=1 list's current members. Debounced like
     // DividendForm's holder fetch so fast typing doesn't hammer the
-    // explorer. AIRDROP pays every holder of EACH listed tick
-    // separately (AIRDROP.md: "sends AMOUNT of TICK to holders of each
-    // TICK on the list"), so a wallet holding more than one listed
-    // token can be paid more than once; the total below sums per-tick
-    // holder counts rather than de-duping across tokens.
+    // explorer. AIRDROP collects every listed tick's holders into one set,
+    // so each distinct address is paid once. Multi-token previews therefore
+    // read complete holder lists and count their union.
     const previewTicks = sourceMode === 'holders'
         ? memberTicks
         : (sourceMode === 'existing' && existingListDetail?.kind === 'tick')
@@ -565,11 +591,18 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                         if (cancelled) return { tick: t, count: null, error: null };
                     }
                     try {
-                        const resp = await messaging.getHoldersForToken({ chainId, tick: t });
+                        const resp = await messaging.getHoldersForToken({
+                            chainId,
+                            tick: t,
+                            ...(previewTicks.length > 1 ? { all: true } : {}),
+                        });
                         const count = extractHolderCount(resp);
                         // An unreadable reply is a failed read, so it retries and is named.
                         if (count === null) throw new Error('The explorer reply carries no holder count.');
-                        return { tick: t, count, error: null };
+                        const addresses = previewTicks.length > 1
+                            ? completeHolderAddresses(resp)
+                            : null;
+                        return { tick: t, count, addresses, error: null };
                     } catch (err) {
                         lastErr = err;
                     }
@@ -580,7 +613,12 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                     error: readFailureMessage(lastErr, `count holders of ${t}`),
                 };
             };
-            Promise.all(previewTicks.map(countHolders))
+            const readCounts = async () => {
+                const results = [];
+                for (const tick of previewTicks) results.push(await countHolders(tick));
+                return results;
+            };
+            readCounts()
                 .then((results) => {
                     if (cancelled) return;
                     const valid = results.filter((r) => r.count !== null);
@@ -596,7 +634,12 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                         });
                         return;
                     }
-                    const total = valid.reduce((sum, r) => sum + BigInt(r.count), 0n).toString();
+                    let total = valid.reduce((sum, r) => sum + BigInt(r.count), 0n).toString();
+                    if (previewTicks.length > 1 && valid.every((r) => r.addresses !== null)) {
+                        const addresses = new Set();
+                        valid.forEach((result) => result.addresses.forEach((address) => addresses.add(address)));
+                        total = String(addresses.size);
+                    }
                     setHolderPreview({
                         loading: false,
                         // Any missing token makes the overall payout unknown.
@@ -634,6 +677,14 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
     const reconcilePending = sourceMode === 'paste' && !!listActionIndex && !!chainId
         && submittedKey !== '' && typeof messaging.getListByActionIndex === 'function'
         && reconcileSettledFor !== reconcileKey;
+    // A stored member nobody submitted would be paid without ever being
+    // reviewed, so step 2 stays unsignable; the way out is a new list.
+    const reconcileForeign = sourceMode === 'paste' && Array.isArray(listReconcile?.unexpected)
+        ? listReconcile.unexpected : [];
+    const reconcileBlocked = reconcileForeign.length > 0;
+    const reconcileBlockedMessage = reconcileBlocked
+        ? `The published list holds ${reconcileForeign.length === 1 ? '1 address' : `${reconcileForeign.length} addresses`} you did not submit: ${reconcileForeign.join(', ')}. This airdrop would pay ${reconcileForeign.length === 1 ? 'it' : 'them'}, so signing is blocked. Start a new airdrop to publish a corrected list, or pick a list you checked under Existing list.`
+        : null;
     useEffect(() => {
         if (sourceMode !== 'paste' || !listActionIndex || !chainId) return undefined;
         if (typeof messaging.getListByActionIndex !== 'function') return undefined;
@@ -986,6 +1037,32 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                         + `${excludedRecipients.length === 1 ? 'address' : 'addresses'}: ${excludedRecipients.join(', ')}.`
                     : null;
 
+    // Count the picked list's members this chain can't receive. The confirm page
+    // states the result once as a neutral notice. Do not enter review before this
+    // settles: otherwise Confirm can briefly omit the notice and allow approval.
+    const existingChainCheckPending = sourceMode === 'existing'
+        && existingListDetail?.kind === 'address'
+        && !existingListDetail.loading
+        && (!recipientCoin
+            || !recipientNetwork
+            || !existingChainCheck
+            || existingChainCheck.items !== existingListDetail.items
+            || existingChainCheck.coin !== recipientCoin
+            || existingChainCheck.network !== recipientNetwork);
+    // Only a well-formed list index ever loads, so a malformed one must not hold
+    // Review busy: the tap has to reach its "invalid action index" refusal.
+    const existingReviewPending = sourceMode === 'existing'
+        && /^[1-9]\d*$/.test(String(listActionIndex || ''))
+        && (!existingListDetail || existingListDetail.loading || existingChainCheckPending);
+    const otherChainNotice = useMemo(() => {
+        const check = existingChainCheck;
+        if (sourceMode !== 'existing' || !check || check.items !== existingListDetail?.items
+            || check.coin !== recipientCoin || check.network !== recipientNetwork) return null;
+        return check.invalid.length > 0
+            ? t('airdrop.otherChain.notice', { count: check.invalid.length })
+            : null;
+    }, [sourceMode, existingChainCheck, existingListDetail, recipientCoin, recipientNetwork]);
+
     const listReviewDecoded = useMemo(() => {
         if (!listDecoded) return null;
         return {
@@ -1007,7 +1084,7 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
         const reconcileWarning = listReconcile && listReconcile.missing.length > 0
             // Names each rejected address so the sender can see which recipient
             // the network dropped (most often one from another network).
-            ? `The published list holds ${listReconcile.storedCount} of the ${listReconcile.expectedCount} addresses you submitted. The network rejected ${listReconcile.missing.length}, so this airdrop pays ${recipientPreview.count ?? listReconcile.storedCount}. Rejected: ${listReconcile.missing.join(', ')}.`
+            ? `The published list holds ${listReconcile.expectedCount - listReconcile.missing.length} of the ${listReconcile.expectedCount} addresses you submitted. The network rejected ${listReconcile.missing.length}, so this airdrop pays ${recipientPreview.count ?? listReconcile.storedCount}. Rejected: ${listReconcile.missing.join(', ')}.`
             : null;
         const volatileWarning = recipientPreview.volatile
             ? 'This airdrop pays current token holders. The holder set is fixed only when the transaction confirms, so the count and final cost can change.'
@@ -1021,12 +1098,13 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
             warnings: [
                 ...(airdropDecoded.warnings || []),
                 ...(reconcilePendingNotice ? [reconcilePendingNotice] : []),
+                ...(reconcileBlockedMessage ? [reconcileBlockedMessage] : []),
                 ...(reconcileWarning ? [reconcileWarning] : []),
                 ...(accessListNotice ? [accessListNotice] : []),
                 ...(volatileWarning ? [volatileWarning] : []),
             ],
         };
-    }, [accessListNotice, airdropDecoded, listReconcile, reconcilePending, recipientPreview.count, recipientPreview.volatile]);
+    }, [accessListNotice, airdropDecoded, listReconcile, reconcileBlockedMessage, reconcilePending, recipientPreview.count, recipientPreview.volatile]);
     const airdropLegacyComposed = useMemo(() => (airdropReviewDecoded ? {
         action: 'AIRDROP', chainId, decoded: airdropReviewDecoded,
     } : null), [airdropReviewDecoded, chainId]);
@@ -1235,6 +1313,10 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
             }
             if (existingListDetail.unsupported) {
                 setFormError(existingListDetail.error);
+                return;
+            }
+            if (existingChainCheckPending) {
+                setFormError('Still checking the selected list addresses. Try again in a moment.');
                 return;
             }
             setFormError(null);
@@ -1524,6 +1606,7 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
             return;
         }
         if (reconcilePending) return;
+        if (reconcileBlocked) { setSubmitError(reconcileBlockedMessage); return; }
         if (singleEncode) { openAirdropConfirm(); return; }
         if (submitting) return;
         if (!hw && (!signerReady && password.length === 0)) return;
@@ -1674,6 +1757,7 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
             direction: listLeg ? 'none' : 'out',
             chainId,
             address: fromAddress?.address,
+            ...(!listLeg && otherChainNotice ? { notice: otherChainNotice } : {}),
         };
         return (
             <ActionConfirmScreen
@@ -1823,7 +1907,8 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                 reportLoading={false}
                 acknowledged={NO_ACKNOWLEDGMENTS}
                 onAcknowledge={() => {}}
-                canApprove={Boolean(listActionIndex) && !reconcilePending && !submitting && !actionConfirm.composing
+                canApprove={Boolean(listActionIndex) && !existingReviewPending
+                    && !reconcilePending && !reconcileBlocked && !submitting && !actionConfirm.composing
                     && !(sourceMode === 'existing' && existingListDetail?.unsupported)}
                 onApprove={() => handleSignAirdrop({ preventDefault() {} })}
                 onReject={headerBack}
@@ -1841,6 +1926,7 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                     direction: 'out',
                     chainId,
                     address: fromAddress?.address,
+                    ...(otherChainNotice ? { notice: otherChainNotice } : {}),
                     facts: [
                         {
                             label: recipientPreview.kind === 'tick' ? 'Holders (current, not final)' : 'Recipients',
@@ -1941,6 +2027,7 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                 onSelect={(row) => {
                     setListActionIndex(String(row.action_index));
                     setSelectedListRow(row);
+                    setExistingListDetail(null);
                     setListPickerOpen(false);
                 }}
                 onBack={() => setListPickerOpen(false)}
@@ -1974,6 +2061,7 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
             action={(
                 <FormAction
                     icon={<Icon.UsersIcon />}
+                    loading={existingReviewPending}
                 >
                     {sourceMode === 'existing' ? t('airdrop.reviewAirdrop') : t('airdrop.action.reviewRecipients')}
                 </FormAction>
@@ -2269,7 +2357,7 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                     <Textarea
                         id="airdrop-holder-ticks"
                         label="Tokens (one per line)"
-                        help="Enter one token ticker per line. A new token list is published first, then the airdrop is sent to every current holder of those tokens. A wallet holding more than one listed token can receive more than one payout. The holder set is fixed only when the airdrop confirms, so the count is a preview."
+                        help="Enter one token ticker per line. A new token list is published first, then the airdrop is sent to every current holder of those tokens. A wallet holding several listed tokens is paid once. The holder set is fixed only when the airdrop confirms, so the count is a preview."
                         value={ticksText}
                         onChange={(e) => {
                             setTicksText(e.target.value);

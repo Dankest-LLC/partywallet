@@ -54,6 +54,8 @@ assert.match(flowSrc, /export async function listCustomChains/,
     'listCustomChains exported');
 assert.match(flowSrc, /export async function addCustomChain/,
     'addCustomChain exported');
+assert.match(flowSrc, /export async function replaceCustomChain/,
+    'replaceCustomChain exported');
 assert.match(flowSrc, /export async function removeCustomChain/,
     'removeCustomChain exported');
 
@@ -62,8 +64,8 @@ const flowsIndex = readFileSync(
     join(wsRoot, 'packages/core/src/flows/index.js'),
     'utf8',
 );
-assert.match(flowsIndex, /listCustomChains[\s\S]+?addCustomChain[\s\S]+?removeCustomChain[\s\S]+?from '\.\/customChains\.js'/,
-    'flows/index.js re-exports the three');
+assert.match(flowsIndex, /listCustomChains[\s\S]+?addCustomChain[\s\S]+?replaceCustomChain[\s\S]+?removeCustomChain[\s\S]+?from '\.\/customChains\.js'/,
+    'flows/index.js re-exports every custom-chain mutation');
 
 // ─── 2. Behavioral round-trip via in-memory vault stub ──────────────────
 
@@ -248,6 +250,8 @@ assert.match(hostSrc, /host\.register\('chainRegistry\.listCustomChains'/,
     'listCustomChains route registered');
 assert.match(hostSrc, /host\.register\('chainRegistry\.addCustomChain'/,
     'addCustomChain route registered');
+assert.match(hostSrc, /host\.register\('chainRegistry\.replaceCustomChain'/,
+    'replaceCustomChain route registered');
 assert.match(hostSrc, /host\.register\('chainRegistry\.removeCustomChain'/,
     'removeCustomChain route registered');
 assert.match(hostSrc, /seedCustomChainsFromVault/,
@@ -270,6 +274,7 @@ for (const shellPath of shells) {
     const src = readFileSync(join(wsRoot, shellPath), 'utf8');
     assert.match(src, /export function listCustomChains/, `${shellPath}: listCustomChains shim`);
     assert.match(src, /export function addCustomChain/, `${shellPath}: addCustomChain shim`);
+    assert.match(src, /export function replaceCustomChain/, `${shellPath}: replaceCustomChain shim`);
     assert.match(src, /export function removeCustomChain/, `${shellPath}: removeCustomChain shim`);
     assert.match(src, /chainRegistry\.listCustomChains/, `${shellPath}: routes to chainRegistry.listCustomChains`);
     assert.match(src, /chainRegistry\.addCustomChain/, `${shellPath}: routes to chainRegistry.addCustomChain`);
@@ -296,6 +301,7 @@ assert.match(sectionSrc, /export function TestNetworksPage\(/, 'TestNetworksPage
 assert.match(sectionSrc, /export function CustomNetworkFormPage\(/, 'TestNetworksPages exports Add Custom Network');
 assert.match(sectionSrc, /messaging\.listCustomChains/, 'the list calls messaging.listCustomChains');
 assert.match(sectionSrc, /messaging\.addCustomChain/, 'Add Custom Network calls messaging.addCustomChain');
+assert.match(sectionSrc, /messaging\.replaceCustomChain/, 'Edit Custom Network calls messaging.replaceCustomChain');
 assert.match(sectionSrc, /messaging\.removeCustomChain/, 'Remove network calls messaging.removeCustomChain');
 
 // ─── 7. Every UI realm hydrates its OWN registry from settings ──────────
@@ -331,7 +337,7 @@ const approvalMainSrc = readFileSync(join(wsRoot, 'packages/extension/src/approv
 assert.match(approvalMainSrc, /hydrateCustomChainsFromSettings\(registry\.defaultRegistry\(\)/,
     'approval entry hydrates its realm registry at boot');
 const signApprovalSrc = readFileSync(
-    join(wsRoot, 'packages/extension/src/approval/kinds/SignApproval.jsx'),
+    join(wsRoot, 'packages/core/src/shared/approval/SignApproval.jsx'),
     'utf8',
 );
 assert.match(signApprovalSrc, /hydrateCustomChainsFromSettings\(chainRegistry, s\)/,
@@ -340,7 +346,7 @@ assert.match(signApprovalSrc, /hydrateCustomChainsFromSettings\(chainRegistry, s
 // the list through the live hook: behaviour lives in
 // test/unit/approval/connectApprovalChains.test.jsx.
 const connectApprovalSrc = readFileSync(
-    join(wsRoot, 'packages/extension/src/approval/kinds/ConnectApproval.jsx'),
+    join(wsRoot, 'packages/core/src/shared/approval/ConnectApproval.jsx'),
     'utf8',
 );
 assert.match(connectApprovalSrc, /hydrateCustomChainsFromSettings\(chainRegistry, s\)/,
@@ -353,5 +359,25 @@ assert.match(sectionSrc, /chainRegistry\(\)\.addCustom\(accepted\)/,
     'Add Custom Network installs an accepted descriptor into the local registry');
 assert.match(sectionSrc, /chainRegistry\(\)\.removeCustom\((?:chainId|descriptor\.id)\)/,
     'Remove network mirrors a removal into the local registry');
+
+// Sibling windows and surfaces hear a custom-network change as a payload-free
+// event and reconcile their own registry from a fresh settings read. Behaviour
+// lives in test/unit/extension/customChainsSurfaceEvent.test.js and
+// test/unit/registry/hydrateCustomChains.test.js; this pins the wiring.
+assert.match(hostSrc, /host\.register\('chainRegistry\.addCustomChain'[\s\S]+?publishSurfaceState\('custom-chains', \{\}\)/,
+    'the add route announces custom-chains');
+assert.match(hostSrc, /host\.register\('chainRegistry\.removeCustomChain'[\s\S]+?publishSurfaceState\('custom-chains', \{\}\)/,
+    'the remove route announces custom-chains');
+assert.match(hostSrc, /if \(r\.writes\?\.settings\) await rehydrateAfterSettingsRestore\(vault, chainRegistry, sdkRegistry\);/,
+    'a settings-writing restore re-hydrates the running registry');
+const multiWindowSrc = readFileSync(join(wsRoot, 'packages/desktop/main/multiWindowState.js'), 'utf8');
+assert.match(multiWindowSrc, /chainRegistry\.addCustomChain[\s\S]+?kind: 'custom-chains'/,
+    'desktop main broadcasts custom-chains for an add');
+assert.match(multiWindowSrc, /chainRegistry\.replaceCustomChain[\s\S]+?kind: 'custom-chains'/,
+    'desktop main broadcasts custom-chains for a replacement');
+for (const shellApp of ['packages/extension/src/popup/App.jsx', 'packages/desktop/renderer/App.jsx']) {
+    assert.match(readFileSync(join(wsRoot, shellApp), 'utf8'), /createCustomChainSync\(/,
+        `${shellApp}: reconciles its registry on a custom-chains event`);
+}
 
 console.log('OK: custom chain registry flow + schema + host + shells + UI + per-realm hydration');

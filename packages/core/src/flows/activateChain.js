@@ -19,7 +19,9 @@
 //   2. For every existing account in the wallet, derive the first address
 //      on the new chain and persist it. Mirrors the address loop inside
 //      `_persistHdWallet` / `createAccount`. Skipped for accounts that
-//      already have an address on this chain (re-running is a no-op).
+//      already have an address on this chain (re-running is a no-op), and
+//      for accounts whose addresses another signer holds (see
+//      ./addressCustody/accountCustody.js).
 //
 // Callers: Settings → Developer options → Test Networks (Add Network, and a
 // custom network's page), and a hardware wallet's Accounts tab and Add
@@ -44,10 +46,11 @@ import { tickerForCoin } from '../registry/coinTicker.js';
 import { unlockWalletRecord, WalletNotFoundError } from './unlockWallet.js';
 import { seedSettingsForChains } from './seedSettings.js';
 import { serializeSettingsWrites } from './settings.js';
-import { defaultAddressTypeForFormat } from './_defaultAddressType.js';
+import { defaultAddressTypeForAccount } from './_addressIndexSpace.js';
 import { hardwareNetworkSupport, hardwareWalletRecord, isHardwareWallet } from './hardwareWallet.js';
 import { recordLedgerIdentities } from './registerSigner.js';
 import { isWrongAppError } from '../signers/hardwareSession.js';
+import { accountCustody, signerOwnsCustody } from './addressCustody/accountCustody.js';
 
 /**
  * @typedef {Object} ActivateChainOpts
@@ -68,6 +71,7 @@ import { isWrongAppError } from '../signers/hardwareSession.js';
  * @property {Array<{ accountId: string, address: import('../schemas/address.js').Address }>} addresses   newly persisted addresses (skipped accounts are absent)
  * @property {number} skippedAccounts                              count of accounts that already had an address on chainId
  * @property {Array<{ accountId: string, name: string }>} skippedAccountDetails   accounts that already had an address on chainId
+ * @property {Array<{ accountId: string, name: string }>} [custodySkippedAccountDetails]   accounts held on another signer (a device account under the seed, the seed's accounts under a device, another device), left without an address
  * @property {'no-device' | 'unsupported-network' | 'wrong-app'} [hardwareSkipped]   set only for a hardware wallet whose address step was skipped: no device signer was supplied, the device cannot sign this chain, or (a Ledger) another app is open than the chain needs, so the network waits for that app and Try again
  */
 
@@ -166,7 +170,6 @@ export async function activateChain({
     // to their SignerRecord by signerId. For hardware the device must be
     // connected so signer.getAddresses can derive the new chain's address.
     const descriptor = chainRegistry.get(chainId);
-    const addressType = defaultAddressTypeForFormat(descriptor, wallet?.format);
     const allAddresses = await vault.addresses.list();
     // A Ledger answers only the coin of the app that is open. Another app is
     // a wait for that app (the connect step's line and Try again), never a
@@ -179,6 +182,7 @@ export async function activateChain({
         const created = [];
         let skipped = 0;
         const skippedAccountDetails = [];
+        const custodySkippedAccountDetails = [];
         for (const account of accounts) {
             const accountAddrs = allAddresses.filter((a) => a.accountId === account.id);
             const alreadyHasOnChain = accountAddrs.some(
@@ -189,6 +193,15 @@ export async function activateChain({
                 skippedAccountDetails.push({ accountId: account.id, name: account.name || '' });
                 continue;
             }
+            // One signer serves every account, but a seed wallet may also hold
+            // device accounts; derive only where this signer holds the keys.
+            if (!signerOwnsCustody(signer, accountCustody(account.id, allAddresses))) {
+                custodySkippedAccountDetails.push({ accountId: account.id, name: account.name || '' });
+                continue;
+            }
+            const addressType = defaultAddressTypeForAccount(descriptor, wallet?.format, {
+                account, addresses: allAddresses, signerKind: signer.kind,
+            });
             let derived;
             try {
                 [derived] = await signer.getAddresses({
@@ -234,6 +247,7 @@ export async function activateChain({
             addresses: created,
             skippedAccounts: skipped,
             skippedAccountDetails,
+            custodySkippedAccountDetails,
             ...(waitingForApp ? { hardwareSkipped: 'wrong-app' } : {}),
         };
     } finally {

@@ -59,6 +59,13 @@ function vaultOver(rows, { wallets = [W] } = {}) {
         pendingTxs: {
             get: async (id) => { assertOpen(); return rows.has(id) ? { ...rows.get(id) } : null; },
             put: async (rec) => { assertOpen(); rows.set(rec.id, { ...rec }); },
+            update: async (id, decide) => {
+                assertOpen();
+                const next = decide(rows.has(id) ? { ...rows.get(id) } : null);
+                if (next == null) return false;
+                rows.set(id, { ...next });
+                return true;
+            },
             findBy: async (k, v) => { assertOpen(); return [...rows.values()].filter((r) => r[k] === v); },
             list: async () => { assertOpen(); return [...rows.values()]; },
             delete: async (id) => { assertOpen(); rows.delete(id); },
@@ -97,6 +104,8 @@ const RECORD = {
     status: 'broadcasting',
     txid: 'aa'.repeat(32),
     txHex: 'beef',
+    revealTxHex: 'feed',
+    revealTxid: 'reveal-txid',
     fromAddress: 'bcrt1qsource',
     actionSummary: 'Send 0.0003 BTC to bcrt1qdest',
 };
@@ -129,6 +138,22 @@ describe('finishPatchFor', () => {
             });
         expect(finishPatchFor({ kind: 'queued', at: 1, txid: 'single-txid' }, { status: 'broadcasting' }))
             .toEqual({ status: 'queued', txid: 'single-txid' });
+    });
+
+    it('promotes stored reveal bytes on a commit-landed queued failure', () => {
+        const patch = finishPatchFor(
+            { ...entry, kind: 'queued', txid: 'reveal-txid' },
+            { status: 'broadcasting', txHex: 'commit-hex', revealTxHex: 'reveal-hex' },
+        );
+        expect(patch).toMatchObject({ commitLanded: true, txHex: 'reveal-hex' });
+    });
+
+    it('does not overwrite txHex when an older record has no reveal bytes', () => {
+        const patch = finishPatchFor(
+            { ...entry, kind: 'queued', txid: 'reveal-txid' },
+            { status: 'broadcasting', txHex: 'commit-hex' },
+        );
+        expect(patch).not.toHaveProperty('txHex');
     });
 });
 
@@ -194,6 +219,24 @@ describe('a send that settles after another surface locks the wallet', () => {
         expect(rows.get(RECORD.id).commitLanded).toBeUndefined();
     });
 
+    it('finishes a late policy refusal as failed after unlock', async () => {
+        const failure = Object.assign(new Error('network changed'), {
+            name: 'ActiveNetworkChangedError',
+            pendingTxId: RECORD.id,
+            pendingTxWriteError: 'Vault is closed (masterKey cleared)',
+        });
+        const { rows, area, outcome } = await sendAcrossLock({ settle: () => { throw failure; } });
+
+        expect(outcome.ok).toBe(false);
+        expect(outcome.error.name).toBe('ActiveNetworkChangedError');
+        expect((await createLockedSendOutcomeStore({ area }).list())[0])
+            .toMatchObject({ kind: 'failed', pendingTxId: RECORD.id });
+
+        await makeHost(vaultOver(rows), area)('send.lockedOutcomes.list', { walletId: W });
+
+        expect(rows.get(RECORD.id)).toMatchObject({ status: 'failed' });
+    });
+
     it('keeps a commit-landed permanent failure broadcast after unlock', async () => {
         const failure = Object.assign(new Error('reveal refused'), {
             name: flows.BROADCAST_FAILED_PERMANENT_NAME,
@@ -226,7 +269,8 @@ describe('a send that settles after another surface locks the wallet', () => {
         await makeHost(vaultOver(rows), area)('send.lockedOutcomes.list', { walletId: W });
 
         expect(rows.get(RECORD.id)).toMatchObject({
-            status: 'queued', txid: 'reveal-txid', commitLanded: true, commitTxid: RECORD.txid,
+            status: 'queued', txid: 'reveal-txid', txHex: RECORD.revealTxHex,
+            commitLanded: true, commitTxid: RECORD.txid,
         });
     });
 

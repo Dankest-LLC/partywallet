@@ -57,7 +57,7 @@ import { rateLimitDelayMs } from '../../fixtures/venueHealth.js';
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 1;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 1;
 const MINT_XCHAIN = 100;
 /** Ten times what the wallet holds: unmistakably unaffordable, not a rounding case. */
 const OVER_STAKE = '1000';
@@ -360,7 +360,11 @@ test.describe('BET unhappy stakes', () => {
             // proof that it never reaches compose is the refusal plus no confirm
             // screen.
             await main.locator('button[type="submit"]').click();
-            await expect(page.getByRole('alert').filter({ hasText: /positive bet amount/ }),
+            // BetFeedDetail's stake check: "Enter a positive position amount ...".
+            // The words show twice, each with role alert: in the "Fix 1 thing
+            // to continue" summary at the top and under the Amount field, so
+            // one match is read rather than a strict single element.
+            await expect(page.getByRole('alert').filter({ hasText: /positive position amount/ }).first(),
                 'a blank stake was not refused in words')
                 .toBeVisible({ timeout: 30_000 });
             await expect(page.getByTestId('confirm-modal'),
@@ -385,7 +389,8 @@ test.describe('BET unhappy stakes', () => {
             await review.click();
 
             const alert = page.getByRole('alert');
-            await expect(alert, 'a zero stake produced no visible refusal at all')
+            // The summary and the Amount field each carry role alert.
+            await expect(alert.first(), 'a zero stake produced no visible refusal at all')
                 .toBeVisible({ timeout: 60_000 });
             const text = (await alert.first().innerText()) || '';
             expect(text,

@@ -30,7 +30,6 @@ import { planMultipartStream, readPlannedParts } from './multipartStreamPlan.js'
 import { bytesPartSource } from './filePartSource.js';
 import { multipartQuoteLanes } from './multipartQuoteLanes.js';
 import { MULTIPART_WAVE_PIECES, multipartWaveCount } from './multipartWaves.js';
-import { multipartFileActionString } from './multipartFileAction.js';
 import { confirmResumePick } from './multipartResumeMatch.js';
 import { advanceUploadStage, withFunding } from './multipartUploadRecord.js';
 import { createPendingFileUpload } from '../schemas/pendingFileUpload.js';
@@ -39,9 +38,23 @@ import { utxoListOf } from './txInclusionProbe.js';
 import { isAlreadyOnNetworkRejection } from './broadcastPermanence.js';
 import { gatedManifestActionData } from './gatedMultipartManifest.js';
 import { recordGateOf, resumeGateOf } from './gatedUploadGate.js';
+import {
+    commitAdsStep,
+    isAdsCountedSend,
+    releaseAdsBookingScopes,
+} from './ads.js';
+import { assertSignerCanRevealLane } from './signerCapability.js';
+import { assertSigningAllowed } from './panicMode.js';
 
 const TXID = /^[0-9a-f]{64}$/i;
 const PROTOCOL_COIN_TICKER = { bitcoin: 'BTC', litecoin: 'LTC', dogecoin: 'DOGE' };
+const FILE_FORMAT_FIELDS = Object.freeze({
+    1: Object.freeze([
+        'FILE_HASH', 'TOTAL_PARTS', 'TOTAL_BYTES', 'NAME', 'TYPE', 'TITLE', 'MEMO',
+        'GATE_TICKER', 'ENCRYPTION_METHOD', 'KEY_HASH', 'GATE_MIN_AMOUNT', 'COMPRESSION',
+    ]),
+    2: Object.freeze(['FILE_HASH', 'PART_INDEX']),
+});
 const defaultSleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 // A just-broadcast funding transaction reaches the tracker's UTXO view seconds
 // later, and a plain funding transaction never shows in the explorer's mempool
@@ -88,6 +101,35 @@ async function broadcast(encoder, signed) {
     }
 }
 
+function uploadAdsScope(ctx) {
+    const wave = ctx.record.wave?.index ?? 0;
+    return `fileUpload:${ctx.record.id}:w${wave}:transactions`;
+}
+
+async function bookUploadTx(ctx, txid) {
+    if (!ctx.adsCounts || typeof txid !== 'string' || !TXID.test(txid)) return;
+    try {
+        await commitAdsStep({
+            vault: ctx.adsVault,
+            mainnet: true,
+            bookingScope: uploadAdsScope(ctx),
+            bookingKey: txid.toLowerCase(),
+        });
+    } catch (error) {
+        ctx.adsBookingFailed = true;
+        progress(ctx.opts, 'ads-commit-failed', {
+            chainId: ctx.chainId,
+            error: error && error.message ? String(error.message) : String(error),
+        });
+    }
+}
+
+async function bookPieceTxids(ctx, index) {
+    const pieces = ctx.record.wave?.pieces ?? ctx.record.pieces;
+    const piece = pieces.find((item) => item.index === index);
+    for (const txid of piece?.signedTxids ?? []) await bookUploadTx(ctx, txid);
+}
+
 function manifestParams(plan) {
     const value = plan.manifestParams;
     return {
@@ -117,9 +159,33 @@ function pieceAction(plan, index, opts) {
     return { action: 'FILE', params };
 }
 
+function invalidMultipartField(field) {
+    const error = new Error(`Invalid multi-part FILE field: ${field}`);
+    error.code = 'FILE_MULTIPART_FIELD_INVALID';
+    return error;
+}
+
+function fileFieldValue(params, field) {
+    const value = params[field];
+    const text = value === undefined || value === null ? '' : String(value);
+    if (text.includes('|')) throw invalidMultipartField(field);
+    return text;
+}
+
+function fileActionString(actionData) {
+    if (actionData?.action !== 'FILE') return null;
+    const params = actionData.params || {};
+    const version = String(params.VERSION ?? '');
+    const fields = FILE_FORMAT_FIELDS[version];
+    if (!fields) return null;
+    const parts = ['FILE', version, ...fields.map((field) => fileFieldValue(params, field))];
+    while (parts.length > 2 && parts[parts.length - 1] === '') parts.pop();
+    return parts.join('|');
+}
+
 function pieceInput(plan, index, ctx) {
     const actionData = pieceAction(plan, index, ctx.opts);
-    const data = multipartFileActionString(actionData)
+    const data = fileActionString(actionData)
         ?? ctx.sdk.actions.createAction(actionData).actionString;
     return {
         kind: index === -1 ? 'manifest' : 'part',
@@ -203,6 +269,8 @@ function replacePiece(record, index, fields) {
 }
 
 async function signAndBroadcastPiece(ctx, index) {
+    assertSigningAllowed();
+    const before = replacePiece(ctx.record, index, { signedTxids: [], txid: null });
     const input = pieceInput(ctx.plan, index, ctx);
     const pair = ctx.lane === 'envelope'
         ? await envelopeSignedPair(ctx, input)
@@ -219,8 +287,18 @@ async function signAndBroadcastPiece(ctx, index) {
     });
     ctx.record = replacePiece(ctx.record, index, { txid: pair.reveal.txid });
     await ctx.save(ctx.record);
+    try {
+        assertSigningAllowed();
+    } catch (error) {
+        ctx.record = before;
+        await ctx.save(before);
+        throw error;
+    }
+    // Send both halves once the pair starts so a committed funding output is never stranded.
     await broadcast(ctx.sdk.encoder, pair.commit);
+    await bookUploadTx(ctx, pair.commit.txid);
     await broadcast(ctx.sdk.encoder, pair.reveal);
+    await bookUploadTx(ctx, pair.reveal.txid);
     progress(ctx.opts, 'piece-broadcast', { index, txid: pair.reveal.txid });
 }
 
@@ -269,7 +347,7 @@ function normalizeOutput(output, index) {
     return {
         vout: Number(output.vout ?? output.index ?? output.n ?? index),
         address: output.address ?? output.scriptPubKey?.address,
-        value: Number(output.value),
+        value: output.value,
         scriptPubKey: typeof output.scriptPubKey === 'string'
             ? output.scriptPubKey
             : (output.scriptPubKey?.hex ?? output.scriptPubKeyHex ?? output.script),
@@ -285,9 +363,12 @@ function fundingOutputs(sdk, encoded, signed) {
 
 async function feeRate(opts, sdk) {
     if (Number.isFinite(opts.rate) && opts.rate > 0) return Number(opts.rate);
-    const estimate = sdk.encoder.estimateFee ?? sdk.encoder.estimate_fee;
+    // The encoder's `estimateFee` builds a transaction; the fee tiers are read
+    // through `getFeeTiers` (the JSON-RPC `estimate_fee` call underneath).
+    const owner = typeof sdk.getFeeTiers === 'function' ? sdk : sdk.encoder;
+    const estimate = owner?.getFeeTiers ?? owner?.estimate_fee;
     if (typeof estimate !== 'function') throw new Error('publishMultipartFile: fee rate is required');
-    const result = await estimate.call(sdk.encoder);
+    const result = await estimate.call(owner);
     const high = result?.high?.rate ?? result?.high;
     if (!Number.isFinite(high) || high <= 0) throw new Error('publishMultipartFile: invalid high fee rate');
     return Number(high);
@@ -325,16 +406,27 @@ async function fundUpload(ctx, pieceValues) {
         source: ctx.source, pieceValues, rate: ctx.rate,
     });
     const encoded = await ctx.sdk.encoder.createTx(opts);
+    assertSigningAllowed();
     const signed = await signPsbt({ ...ctx, psbt: encoded.psbt });
     const expected = opts.customOutputs;
     const outputs = matchFundingOutputs(expected, fundingOutputs(ctx.sdk, encoded, signed), signed.txid);
+    const before = ctx.record;
     ctx.record = withFunding(ctx.record, { fundingTxid: signed.txid, fundingOutputs: outputs });
     await ctx.save(ctx.record);
+    try {
+        assertSigningAllowed();
+    } catch (error) {
+        ctx.record = before;
+        await ctx.save(before);
+        throw error;
+    }
     await broadcast(ctx.sdk.encoder, signed);
+    await bookUploadTx(ctx, signed.txid);
     progress(ctx.opts, 'funding-broadcast', {
         wave: ctx.record.wave?.index ?? 0, txid: signed.txid,
     });
     await waitForFunding(ctx, signed.txid);
+    await bookUploadTx(ctx, signed.txid);
     if (ctx.record.stage === 'funding') {
         ctx.record = advanceUploadStage(ctx.record, 'sending');
         await ctx.save(ctx.record);
@@ -367,6 +459,15 @@ async function chainStatesFor(ctx) {
 async function resumePlan(ctx) {
     const chainStates = await chainStatesFor(ctx);
     const resend = planResend({ record: ctx.record, chainStates });
+    const wave = ctx.record.wave ?? ctx.record;
+    if (['confirmed', 'mempool'].includes(chainStates[wave.fundingTxid])) {
+        await bookUploadTx(ctx, wave.fundingTxid);
+    }
+    for (const piece of wave.pieces) {
+        for (const txid of piece.signedTxids) {
+            if (['confirmed', 'mempool'].includes(chainStates[txid])) await bookUploadTx(ctx, txid);
+        }
+    }
     if (resend.funding !== 'done') {
         await waitForFunding(ctx, ctx.record.wave?.fundingTxid ?? ctx.record.fundingTxid);
     }
@@ -445,6 +546,7 @@ async function sendAndIndex(ctx, plan) {
     const indexes = [...new Set([...plan.wait, ...plan.send])];
     const results = await Promise.all(indexes.map((index) => waitForPiece(ctx, index)));
     for (const result of results) {
+        await bookPieceTxids(ctx, result.index);
         ctx.record = replacePiece(ctx.record, result.index, { actionIndex: result.actionIndex });
         if (result.index === -1) {
             const manifest = ctx.record.wave.pieces.find((piece) => piece.index === -1);
@@ -609,6 +711,7 @@ function runConfig(opts, record) {
 async function prepareRun(opts, source, sdk) {
     const savedRecord = await resumeRecord(opts);
     const config = runConfig(opts, savedRecord);
+    assertSignerCanRevealLane(opts.signer, config.lane);
     const effectiveOpts = withManifestActionData({ ...opts, ...config }, sdk, source);
     const gate = planningGate(effectiveOpts, savedRecord);
     const partSource = partSourceFor(opts);
@@ -676,6 +779,7 @@ function withManifestActionData(opts, sdk, source) {
 
 export async function publishMultipartFile(opts) {
     assertInputs(opts);
+    assertSigningAllowed();
     const sourceInput = opts.from || opts.source || {
         address: opts.sourceAddress,
         publicKey: opts.publicKey,
@@ -698,10 +802,19 @@ export async function publishMultipartFile(opts) {
     const save = async (next) => opts.vault.pendingFileUploads.put(next);
     const waitForTxid = opts.waitForTxid
         || ((txid, waitOpts) => sdk.waitForAction(txid, waitOpts));
+    const adsVault = opts.adsVault ?? opts.vault;
+    let adsCounts = false;
+    try {
+        adsCounts = isAdsCountedSend({
+            settings: await adsVault.settings.get(),
+            descriptor: opts.chainRegistry?.get?.(opts.chainId),
+        });
+    } catch { /* ADS cannot block an upload */ }
     const ctx = {
         opts: run.effectiveOpts, sdk, source, lane: config.lane, buildMode: config.buildMode,
         partSource, plan, rate, record, save, waitForTxid,
         signer: opts.signer, chainId: opts.chainId,
+        adsVault, adsCounts, adsBookingFailed: false,
     };
     const totalWaves = multipartWaveCount(plan.totalParts);
     while (ctx.record.wavesDone < totalWaves) {
@@ -725,6 +838,14 @@ export async function publishMultipartFile(opts) {
         ctx.record = { ...ctx.record, wavesDone: waveIndex + 1 };
         progress(ctx.opts, 'wave-confirmed', { wave: waveIndex, waves: totalWaves });
         await ctx.save(ctx.record);
+        if (!ctx.adsBookingFailed) {
+            try {
+                await releaseAdsBookingScopes({
+                    vault: ctx.adsVault,
+                    prefix: `fileUpload:${ctx.record.id}:w${waveIndex}:`,
+                });
+            } catch { /* stale keys are harmless and keep retries idempotent */ }
+        }
         if (ctx.record.wavesDone < totalWaves) {
             ctx.record = {
                 ...ctx.record,

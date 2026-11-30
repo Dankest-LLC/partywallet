@@ -18,7 +18,8 @@
 //
 // Unlock sequence:
 //   1. Read kdfParams from the meta slot. Missing ⇒ no wallet to unlock.
-//   2. Derive a 32-byte master key via Argon2id.
+//   2. Derive a 32-byte master key via Argon2id. A missing blob is refused
+//      first: with nothing to decrypt, no password could be told wrong.
 //   3. Open a Vault against the encrypted blob with that key. A bad
 //      password auth-fails inside AES-GCM; `Vault.open()` throws. We
 //      translate that into `InvalidPasswordError` for the popup.
@@ -35,7 +36,8 @@
 // backends are the only place they live outside the service worker.
 
 import { crypto as cryptoLib, storage as storageLib, flows as flowsLib } from '@xchain-wallet/core';
-import { saveSigningSecret } from './signingSecretSession.js';
+import { VaultIncompleteError } from '@xchain-wallet/core/storage/backend.js';
+import { clearSigningSecret, saveSigningSecret } from './signingSecretSession.js';
 import { startPhraseRecoveryReconcile } from './walletCreate.js';
 import { checkUnlockAllowed, recordFailure } from './unlockThrottle.js';
 
@@ -154,6 +156,13 @@ async function performWalletUnlock(request, deps) {
         }
     }
 
+    // Meta with no blob is the incomplete install the status reader reports.
+    // Opening it would decrypt nothing, so any password would pass, and the
+    // first autosave would seal a new vault under whatever was typed.
+    if (!(await deps.storageBackend.load())) {
+        throw new VaultIncompleteError();
+    }
+
     /** @type {Array<{ id: string, name: string }>} */
     let passphraseCaptureNeeded = [];
     let poolUnavailable = false;
@@ -172,7 +181,8 @@ async function performWalletUnlock(request, deps) {
             // message quotes user-chosen wallet names) or any populate fault
             // as a wrong password and charges it to the throttle.
             try {
-                await vault.open();
+                // Required again here: the blob can go during the derive.
+                await vault.open({ requireExisting: true });
             } catch (err) {
                 if (isAeadAuthFailure(err)) {
                     // Wrong password: count it against the throttle so repeated
@@ -240,14 +250,22 @@ async function performWalletUnlock(request, deps) {
         // Password was correct. Clear the throttle so the next lock/unlock
         // cycle starts fresh, then persist the master key to the session
         // backend (that's what `ensureHost()` reads to build the host).
-        if (throttle) await throttle.clear().catch(() => { /* best-effort */ });
-        await deps.sessionBackend.save(masterKey);
-        // Cache the password so the SignerPool can be rebuilt after a
-        // service-worker restart; the master key can't decrypt seeds. The
-        // password is now the whole secret: a passphrase wallet carries its
-        // own encrypted 25th word on the record, so a typed one has nothing
-        // left to unlock and is deliberately NOT written to the slot.
-        await saveSigningSecret(deps.signingSecretBackend, password);
+        try {
+            if (throttle) await throttle.clear().catch(() => { /* best-effort */ });
+            await deps.sessionBackend.save(masterKey);
+            // Cache the password so the SignerPool can be rebuilt after a
+            // service-worker restart; the master key can't decrypt seeds. The
+            // password is now the whole secret: a passphrase wallet carries its
+            // own encrypted 25th word on the record, so a typed one has nothing
+            // left to unlock and is deliberately NOT written to the slot.
+            await saveSigningSecret(deps.signingSecretBackend, password);
+        } catch (err) {
+            // A failed commit opens no session, so no pooled signer or cached
+            // secret may survive it. Each rollback step is independent so the
+            // original storage error remains the result.
+            await rollbackUnlockCommit(deps);
+            throw err;
+        }
         // Backfill or refresh the recovery-phrase reset record off the reply
         // path (operator ruling 2026-11-16); it never fails or slows the unlock.
         startPhraseRecoveryReconcile(deps, masterKey, password);
@@ -261,6 +279,18 @@ async function performWalletUnlock(request, deps) {
     return poolUnavailable
         ? { unlocked: true, passphraseCaptureNeeded, poolUnavailable: true }
         : { unlocked: true, passphraseCaptureNeeded };
+}
+
+async function rollbackUnlockCommit(deps) {
+    try { deps.signerPool?.lockAll(); } catch (err) {
+        console.error('[xchain] wallet.unlock rollback: signerPool.lockAll failed:', err);
+    }
+    try { await deps.sessionBackend.clear(); } catch (err) {
+        console.error('[xchain] wallet.unlock rollback: sessionBackend.clear failed:', err);
+    }
+    try { await clearSigningSecret(deps.signingSecretBackend); } catch (err) {
+        console.error('[xchain] wallet.unlock rollback: clearSigningSecret failed:', err);
+    }
 }
 
 // Only a GCM tag mismatch is a wrong password. The old heuristic matched

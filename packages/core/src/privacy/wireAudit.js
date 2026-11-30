@@ -58,9 +58,9 @@ export const WIRE_AUDIT = Object.freeze([
     {
         host: 'explorer.xchain.io',
         party: 'first',
-        why: 'balances, transaction history, token rows, fee quotes',
+        why: 'balances, transaction history, token rows, fee quotes, background activity check',
         carries: 'the addresses being queried, and the requesting IP',
-        control: 'Settings › Networks (the endpoint is user-configurable)',
+        control: 'Settings › Networks (the endpoint is user-configurable); Settings › Watch › Background activity check (mobile background reads)',
         shells: ['web', 'desktop', 'extension', 'mobile'],
         source: 'packages/core/src/registry/descriptors/',
     },
@@ -227,6 +227,15 @@ export const WIRE_AUDIT = Object.freeze([
         control: 'user-initiated only; https links only',
         shells: ['web', 'desktop', 'extension', 'mobile'],
         source: 'restore-from-link flow',
+    },
+    {
+        host: '*',
+        party: 'third',
+        why: 'delivers a site request result to the callback URL the site supplied',
+        carries: 'the requesting IP plus the approved or rejected result, including any signed payload',
+        control: 'user-initiated only; destination shown before approval; no delivery before Approve or Reject',
+        shells: ['desktop', 'mobile'],
+        source: 'native site-request callback sender',
     },
 ].map((entry) => Object.freeze({
     ...entry,

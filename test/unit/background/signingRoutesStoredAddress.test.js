@@ -63,6 +63,8 @@ const signer = (id, walletId, kind = 'ledger') => ({
 const ADDRESSES = [
     row({ id: 'hd-1', address: 'bcrt1qhd' }),
     row({ id: 'led-1', source: 'ledger', signerId: 'dev-1', address: 'bcrt1qled' }),
+    row({ id: 'led-unlinked', source: 'ledger', signerId: null, address: 'bcrt1qunlinked' }),
+    row({ id: 'led-on-trezor', source: 'ledger', signerId: 'dev-t', address: 'bcrt1qledontrezor' }),
     row({ id: 'wo-1', source: 'watch-only', accountId: null, derivationPath: null, address: 'bcrt1qwo' }),
     row({ id: 'other-led', source: 'ledger', signerId: 'dev-2', accountId: 'acct-2', address: 'bcrt1qother' }),
     row({ id: 'shared-w1', source: 'ledger', signerId: 'dev-1', address: SHARED }),
@@ -72,17 +74,25 @@ const ADDRESSES = [
     row({ id: 'solo-w2', source: 'ledger', signerId: 'dev-2', accountId: 'acct-2', address: 'bcrt1qsolo' }),
     row({ id: 'dup-a', source: 'ledger', signerId: 'dev-1', address: 'bcrt1qdup' }),
     row({ id: 'dup-b', source: 'ledger', signerId: 'dev-1', address: 'bcrt1qdup' }),
+    row({ id: 'wo-in-wallet', source: 'watch-only', derivationPath: "m/84'/1'/0'/0/7", address: 'bcrt1qwatched' }),
+    row({ id: 'mixed-hd', source: 'hd', address: 'bcrt1qmixed' }),
+    row({ id: 'mixed-led', source: 'ledger', signerId: 'dev-1', address: 'bcrt1qmixed' }),
+    row({ id: 'imp-1', source: 'imported-wif', accountId: null, derivationPath: null, address: 'bcrt1qimported' }),
 ];
 
 function makeHost() {
     const vault = {
-        wallets: memCollection([{ id: 'w1', schemaVersion: 1, name: 'W', format: 'bip39', importedKeys: [] }]),
+        wallets: memCollection([{ id: 'w1', schemaVersion: 1, name: 'W', format: 'bip39', importedKeys: [{ addressId: 'imp-1' }] }]),
         accounts: memCollection([
             { schemaVersion: 2, id: 'acct-1', walletId: 'w1', index: 0, name: 'One', activeAddressByChainId: {}, createdAt: '2026-01-01T00:00:00.000Z' },
             { schemaVersion: 2, id: 'acct-2', walletId: 'w2', index: 0, name: 'Two', activeAddressByChainId: {}, createdAt: '2026-01-01T00:00:00.000Z' },
         ]),
         addresses: memCollection(ADDRESSES),
-        signers: memCollection([signer('dev-1', 'w1'), signer('dev-2', 'w2')]),
+        signers: memCollection([
+            signer('dev-1', 'w1'),
+            signer('dev-2', 'w2'),
+            signer('dev-t', 'w1', 'trezor'),
+        ]),
         settings: {
             _rec: { schemaVersion: 2, activeNetwork: 'regtest', fees: {}, ads: { enabled: false, perChain: {} }, privacy: {} },
             async get() { return JSON.parse(JSON.stringify(this._rec)); },
@@ -101,7 +111,16 @@ function makeHost() {
 }
 
 const base = { walletId: 'w1', chainId: 'bitcoin-regtest', params: {} };
-const from = (id, extra = {}) => ({ addressId: id, address: 'x', publicKey: 'pub', derivationPath: null, ...extra });
+const from = (id, extra = {}) => {
+    const stored = ADDRESSES.find((entry) => entry.id === id);
+    return {
+        addressId: id,
+        address: stored?.address ?? 'x',
+        publicKey: stored?.publicKey ?? 'pub',
+        derivationPath: stored?.derivationPath ?? null,
+        ...extra,
+    };
+};
 
 async function send(host, request, type = 'action.send') {
     return host.handle({ type, request: { ...base, ...request } });
@@ -128,6 +147,33 @@ describe('a software route signs only with the signer the stored address calls f
         const res = await send(makeHost(), { from: from('led-1'), signerId: 'dev-2' });
         expect(res.ok).toBe(false);
         expect(res.error.message).toMatch(/own device/);
+        expect(sendTokenMock).not.toHaveBeenCalled();
+    });
+
+    it('refuses an unlinked hardware address on action and message signing routes', async () => {
+        sendTokenMock.mockReset();
+        const action = await send(makeHost(), {
+            from: from('led-unlinked', { source: 'hd' }), password: 'pw',
+        });
+        const message = await send(makeHost(), {
+            addressId: 'led-unlinked', message: 'hi', password: 'pw',
+        }, 'auth.signMessage');
+
+        expect(action.ok).toBe(false);
+        expect(action.error.message).toMatch(/no signerId/);
+        expect(message.ok).toBe(false);
+        expect(message.error.message).toMatch(/no signerId/);
+        expect(sendTokenMock).not.toHaveBeenCalled();
+    });
+
+    it('refuses a linked signer whose kind contradicts the stored address source', async () => {
+        sendTokenMock.mockReset();
+        const res = await send(makeHost(), {
+            from: from('led-on-trezor'), signerId: 'dev-t',
+        });
+
+        expect(res.ok).toBe(false);
+        expect(res.error.message).toMatch(/doesn't match signer kind/);
         expect(sendTokenMock).not.toHaveBeenCalled();
     });
 
@@ -164,6 +210,103 @@ describe('a software route signs only with the signer the stored address calls f
         const res = await send(makeHost(), { from: from('missing', { source: 'hd' }) });
         expect(res.ok, JSON.stringify(res.error)).toBe(true);
     });
+
+    it('refuses an id paired with another stored address fields', async () => {
+        sendTokenMock.mockReset();
+        const other = from('led-1');
+        const res = await send(makeHost(), { from: { ...other, addressId: 'hd-1', source: 'hd' } });
+        expect(res.ok).toBe(false);
+        expect(res.error.message).toMatch(/from\.address does not match stored address/);
+        expect(sendTokenMock).not.toHaveBeenCalled();
+    });
+
+    it('refuses a software signing id from another wallet', async () => {
+        sendTokenMock.mockReset();
+        const res = await send(makeHost(), { from: from('other-led'), signerId: 'dev-2' });
+        expect(res.ok).toBe(false);
+        expect(res.error.message).toMatch(/not in this wallet/);
+        expect(sendTokenMock).not.toHaveBeenCalled();
+    });
+});
+
+const idless = (address, extra = {}) => {
+    const stored = ADDRESSES.find((entry) => entry.address === address);
+    return { from: { address, publicKey: stored?.publicKey ?? 'pub', derivationPath: stored?.derivationPath ?? null, ...extra } };
+};
+
+describe('a software route resolves a request with no usable address id by its address string', () => {
+    it('refuses a stored device address named only by string, whatever source the request claims', async () => {
+        sendTokenMock.mockReset();
+        const res = await send(makeHost(), idless('bcrt1qled', { source: 'hd' }));
+        expect(res.ok).toBe(false);
+        expect(res.error.message).toMatch(/ledger address; sign it with its own device/);
+        expect(sendTokenMock).not.toHaveBeenCalled();
+    });
+
+    it('refuses a stored device address when the request names a stale id', async () => {
+        sendTokenMock.mockReset();
+        const res = await send(makeHost(), { from: from('led-1', { addressId: 'gone', source: 'hd' }) });
+        expect(res.ok).toBe(false);
+        expect(res.error.message).toMatch(/own device/);
+        expect(sendTokenMock).not.toHaveBeenCalled();
+    });
+
+    it('refuses a stored watch-only address named only by string', async () => {
+        sendTokenMock.mockReset();
+        const res = await send(makeHost(), idless('bcrt1qwatched', { source: 'hd' }));
+        expect(res.ok).toBe(false);
+        expect(res.error.message).toMatch(/watch-only/);
+        expect(sendTokenMock).not.toHaveBeenCalled();
+    });
+
+    it('signs a stored software address named only by string', async () => {
+        sendTokenMock.mockReset().mockResolvedValue({ txid: 't' });
+        const res = await send(makeHost(), idless('bcrt1qhd', { source: 'hd' }));
+        expect(res.ok, JSON.stringify(res.error)).toBe(true);
+        expect(sendTokenMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not resolve a string that only another wallet holds', async () => {
+        sendTokenMock.mockReset().mockResolvedValue({ txid: 't' });
+        const res = await send(makeHost(), idless('bcrt1qother', { source: 'hd' }));
+        expect(res.ok, JSON.stringify(res.error)).toBe(true);
+        expect(sendTokenMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses a string whose stored copies disagree on source', async () => {
+        sendTokenMock.mockReset();
+        const res = await send(makeHost(), idless('bcrt1qmixed', { source: 'hd' }));
+        expect(res.ok).toBe(false);
+        expect(res.error.message).toMatch(/different kinds/);
+        expect(sendTokenMock).not.toHaveBeenCalled();
+    });
+});
+
+describe('an address named only by string follows the same ownership rule as one named by id', () => {
+    it('refuses an ownerless watch-only address named only by string', async () => {
+        sendTokenMock.mockReset();
+        const bare = await send(makeHost(), idless('bcrt1qwo', { source: 'hd' }));
+        const withPath = await send(makeHost(), idless('bcrt1qwo', { source: 'hd', derivationPath: "m/84'/1'/0'/0/0" }));
+        expect(bare.ok).toBe(false);
+        expect(bare.error.message).toMatch(/watch-only/);
+        expect(withPath.ok).toBe(false);
+        expect(sendTokenMock).not.toHaveBeenCalled();
+    });
+
+    it('checks an imported key named only by string against its stored record', async () => {
+        sendTokenMock.mockReset();
+        const res = await send(makeHost(), idless('bcrt1qimported', { source: 'hd', derivationPath: "m/84'/1'/0'/0/0" }));
+        expect(res.ok).toBe(false);
+        expect(res.error.message).toMatch(/derivationPath does not match stored address "imp-1"/);
+        expect(sendTokenMock).not.toHaveBeenCalled();
+    });
+
+    it('signs an imported key named only by string with its stored null path', async () => {
+        sendTokenMock.mockReset().mockResolvedValue({ txid: 't' });
+        const res = await send(makeHost(), idless('bcrt1qimported', { source: 'imported-wif' }));
+        expect(res.ok, JSON.stringify(res.error)).toBe(true);
+        expect(sendTokenMock).toHaveBeenCalledTimes(1);
+    });
 });
 
 const NOT_CONNECTED = /Hardware wallet is not connected/;
@@ -172,6 +315,15 @@ describe('the hardware lane resolves the address inside the request wallet', () 
     it('accepts an address of this wallet by id', async () => {
         const res = await send(makeHost(), { from: from('led-1'), signerId: 'dev-1' }, 'action.send.hw');
         expect(res.error?.message).toMatch(NOT_CONNECTED);
+    });
+
+    it('refuses an id paired with another stored address fields', async () => {
+        const hd = from('hd-1');
+        const res = await send(makeHost(), {
+            from: { ...hd, addressId: 'led-1' }, signerId: 'dev-1',
+        }, 'action.send.hw');
+        expect(res.ok).toBe(false);
+        expect(res.error.message).toMatch(/from\.address does not match stored address/);
     });
 
     it('refuses an address id that belongs to another wallet', async () => {

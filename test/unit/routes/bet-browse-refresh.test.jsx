@@ -35,6 +35,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, act as domAct } from '@testing-library/react';
 import React from 'react';
+import { useFakeTimeouts } from '../../helpers/fakeTimeouts.js';
 import { MessagingProvider } from '../../../packages/core/src/shared/MessagingProvider.jsx';
 import { BetFeedsList } from '../../../packages/core/src/shared/routes/BetFeedsList.jsx';
 
@@ -115,7 +116,7 @@ async function tick(ms) {
 }
 
 describe('BetFeedsList refresh', () => {
-    beforeEach(() => { vi.useFakeTimers(); });
+    beforeEach(() => { useFakeTimeouts(); });
     afterEach(() => { vi.useRealTimers(); cleanup(); vi.restoreAllMocks(); });
 
     it('re-reads the chain while it is on screen, so a market that closes leaves the list', async () => {
@@ -127,7 +128,7 @@ describe('BetFeedsList refresh', () => {
         expect(container.textContent).toContain('Market 1252');
         const before = calls.length;
 
-        await tick(30_000);
+        await tick(120_000);
 
         expect(calls.length,
             'the list never re-read the chain: a market that closes stays under "Taking bets"')
@@ -154,7 +155,7 @@ describe('BetFeedsList refresh', () => {
         const { container } = await renderList(messaging);
         expect(container.textContent).not.toContain('Loading markets');
 
-        await tick(30_000);   // the refresh is now in flight and unresolved
+        await tick(120_000);   // the refresh is now in flight and unresolved
         expect(container.textContent,
             'the whole list flashes "Loading markets…" on every refresh')
             .not.toContain('Loading markets');
@@ -175,7 +176,7 @@ describe('BetFeedsList refresh', () => {
         const { container } = await renderList(messaging);
         expect(container.textContent).toContain('Market 1248');
 
-        await tick(30_000);
+        await tick(120_000);
 
         expect(container.textContent,
             'a failed refresh threw away markets that were still the best thing known')
@@ -196,8 +197,8 @@ describe('BetFeedsList refresh', () => {
         const { container } = await renderList(messaging);
         expect(container.textContent).toContain('Market 1248');
 
-        await tick(30_000);
-        await tick(30_000);
+        await tick(120_000);
+        await tick(120_000);
         expect(container.textContent).toContain('Market 1300');
 
         releaseOlder({ data: [market(1252, 'open')] });
@@ -263,7 +264,7 @@ describe('BetFeedsList refresh', () => {
         const before = calls.length;
 
         unmount();
-        await tick(90_000);
+        await tick(360_000);
 
         expect(calls.length, 'the timer outlived the route and kept polling the explorer')
             .toBe(before);

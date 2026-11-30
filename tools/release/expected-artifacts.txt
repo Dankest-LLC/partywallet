@@ -264,6 +264,9 @@ required  *.deb                             default  x64,arm64 none
 #          publicly. Hashed into the manifest anyway: the manifest is the
 #          record of what was submitted, since Play re-signs and serves
 #          device-split APKs that cannot be verified against it at all.
+#   wear   store-bound, signed by the same K9 key as the phone AAB because
+#          the Data Layer requires both apps to have the same signature.
+#          Uploaded to Play with the phone app and NEVER hosted publicly.
 #   .apk   the DIRECT download, signed by K10, hosted on
 #          downloads.xchain.io. This is the only verifiable Android
 #          artifact, and the one users check by hand
@@ -282,6 +285,7 @@ required  *.deb                             default  x64,arm64 none
 # Store version carries exactly one build, so a per-arch pair is two
 # candidates for one slot rather than something the store can serve.
 optional  xchain-wallet-android-v*.aab      store    -         deferred-android
+optional  xchain-wallet-wear-v*.aab         store    -         deferred-android
 optional  xchain-wallet-v*[0-9].apk         store    -         deferred-android
 #
 # THE SECOND DIRECT APK: same tag, `default` profile, K10 signature, and it
@@ -318,7 +322,9 @@ optional  xchain-wallet-v*[0-9].apk         store    -         deferred-android
 # XCHAIN_BUILD_ANDROID_FULL=1.
 optional  xchain-wallet-v*-full.apk         default  -         deferred-android
 optional  xchain-wallet-ios-v*.ipa          store    -         store
-optional  *-mas.pkg                         store    universal store
+# Keep the MAS lane on `default` because it packages the same desktop build
+# as the dmg and zip. Change it only with a distinct desktop profile.
+optional  *-mas.pkg                         default  universal store
 #
 # The Microsoft Store package (§15). Optional for the same reason
 # as `-mas.pkg`: the channel is a goal, the Partner Center identity does

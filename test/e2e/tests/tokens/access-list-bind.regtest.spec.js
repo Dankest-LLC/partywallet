@@ -100,7 +100,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** ISSUE, LIST and the ISSUE v5 edit each pay a real coin fee on this chain. */
-const FUNDING = 2;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
 const STAMP = Date.now().toString().slice(-6);
 const TICK_ALLOW = `ALW${STAMP}`;
 const TICK_BLOCK = `BLK${STAMP}`;

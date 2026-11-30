@@ -28,6 +28,7 @@ import {
     retireBiometricAfterPasswordChange,
 } from '../../flows/biometricUnlock.js';
 import { tripDuressIfMatch } from '../../flows/duressPassphrase.js';
+import { vaultErrorKind } from '../../storage/backend.js';
 import {
     cancelEraseSchedule,
     eraseRemainingMs,
@@ -36,6 +37,7 @@ import {
     runDueErase,
 } from '../../flows/eraseSchedule.js';
 import {
+    DEMO_WALLET_PASSWORD,
     getDemoWalletId,
     getDemoWalletPassword,
     isDemoWalletExpired,
@@ -48,6 +50,7 @@ import { clearLastView } from '../utils/lastViewMemory.js';
 import { sweepMsgMemoryForWallet } from '../utils/msgReadMemory.js';
 import { wipeWalletStorage } from '../utils/wipeWalletStorage.js';
 import { setForgotPasswordRestoreIntent } from '../utils/forgotPasswordRecovery.js';
+import { restoreLostDemoMarker } from '../utils/demoGraduation.js';
 import { nextPaint } from '../utils/nextPaint.js';
 import {
     readActiveWallet,
@@ -87,8 +90,11 @@ const ForgotPassword = onDemandComponent(
  * @param {() => void} [props.onUnlocked]
  * @param {'auto-lock-unsaved' | null} [props.lockReason] why the shell locked
  *   the wallet, when the reason is one the user should be told
+ * @param {(status: { error: string, errorKind: 'evicted' | 'incomplete' }) => void} [props.onVaultUnavailable]
+ *   called when the unlock finds the encrypted vault gone, so the shell shows
+ *   the screen its own start-up read shows for the same state
  */
-export function Locked({ onUnlocked, lockReason = null }) {
+export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
     // S4: The unlock screen: a recording of it is a recording of the password
     // being typed.
     // No-op on every shell that installs no screen guard (web, extension,
@@ -164,11 +170,9 @@ export function Locked({ onUnlocked, lockReason = null }) {
         }
     }, []);
 
-    // Demo wallets use a randomly-generated 64-char hex password held in
-    // the session cache. If the cache evaporates (auto-lock, tab close
-    // followed by reopen, etc.) the user has no recoverable password.
-    // Surface an explicit exit-and-wipe confirmation so they can return
-    // to onboarding without being permanently stuck.
+    // Demo wallets open with DEMO_WALLET_PASSWORD, which this screen shows
+    // under the field. The exit-and-wipe confirmation stays for a user who
+    // would rather return to onboarding than unlock.
     const demoWalletId = getDemoWalletId();
 
     async function handleExitDemo() {
@@ -322,11 +326,11 @@ export function Locked({ onUnlocked, lockReason = null }) {
         return () => window.clearInterval(handle);
     }, [lockout, remainingMs]);
 
-    // Demo wallets persist their auto-generated password (a throwaway
-    // wallet holding only synthetic data), so a reload can silently
-    // re-unlock instead of stranding the user on a password screen for a
-    // key they never typed. Try it once on mount, unless the user locked it; on any failure fall
-    // through to the normal unlock UI.
+    // Demo wallets persist their password (a throwaway wallet holding only
+    // synthetic data), so a reload can silently re-unlock instead of stopping
+    // on the password screen. A demo marked without a stored password tries
+    // the fixed one. Try it once on mount, unless the user locked it; on any
+    // failure fall through to the normal unlock UI.
     const demoAutoUnlockTriedRef = useRef(false);
     useEffect(() => {
         if (demoAutoUnlockTriedRef.current) return undefined;
@@ -334,8 +338,7 @@ export function Locked({ onUnlocked, lockReason = null }) {
         // The user pressed Lock: stay on this screen instead of undoing it.
         if (isDemoLockHeld()) return undefined;
         if (typeof messaging?.unlockWallet !== 'function') return undefined;
-        const pw = getDemoWalletPassword();
-        if (!pw) return undefined;
+        const pw = getDemoWalletPassword() || DEMO_WALLET_PASSWORD;
         demoAutoUnlockTriedRef.current = true;
         let cancelled = false;
         setBusy(true);
@@ -481,6 +484,10 @@ export function Locked({ onUnlocked, lockReason = null }) {
         setLockout({ failedAttempts: 0, lockedUntilMs: 0 });
         setRemainingMs(0);
         haptic.success();
+        // A vault the demo password opened while no demo marker exists is a
+        // demo whose marker was lost; marking it again restores the demo
+        // banner, its synthetic data and its graduation on Add Wallet.
+        await restoreLostDemoMarker(messaging, opened);
         // Any successful unlock proves the owner is here, so it cancels a
         // scheduled erase and says so. The cancel is awaited: one the store
         // refused would otherwise read as done and still fire at a later start.
@@ -564,6 +571,19 @@ export function Locked({ onUnlocked, lockReason = null }) {
                 // the freeze, which every open context's signer reads, and the
                 // message below is the one any password gets here.
                 tripDuressIfMatch(password);
+                // The vault meta is here and the encrypted vault is not, so no
+                // password can open it and closing the app will not bring it
+                // back. Hand the shell the screen its start-up read shows for
+                // this state; only the two missing-vault kinds route, so a
+                // password attempt never reaches the corrupt or keystore screens.
+                const vaultKind = vaultErrorKind(err);
+                if ((vaultKind === 'evicted' || vaultKind === 'incomplete')
+                    && typeof onVaultUnavailable === 'function') {
+                    haptic.error();
+                    finishFailedUnlock({ clearPassword: true });
+                    onVaultUnavailable({ error: String(err?.message || err), errorKind: vaultKind });
+                    return;
+                }
                 // Two failures carry a sentence that says what to do: another
                 // tab holding the vault, and a browser that cannot coordinate
                 // tabs. "Close and reopen the app" would send the user the wrong way.
@@ -865,6 +885,9 @@ export function Locked({ onUnlocked, lockReason = null }) {
                         if (error) setError(null);
                     }}
                     autoComplete="current-password"
+                    hint={demoWalletId
+                        ? t('locked.demoPasswordHint', { password: DEMO_WALLET_PASSWORD })
+                        : undefined}
                     disabled={busy || isLockedOut}
                     error={error || undefined}
                 />

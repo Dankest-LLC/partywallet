@@ -19,6 +19,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { MessageHost } from '../../../packages/extension/src/background/MessageHost.js';
 import { registerBridgeHandlers } from '../../../packages/extension/src/bridge/handlers.js';
 import handlersSource from '../../../packages/extension/src/bridge/handlers.js?raw';
+import { SIGN_ACTION_ENABLED } from '../../../packages/extension/src/bridge/signActionEnabled.js';
 
 const ORIGIN = 'https://composer.example';
 
@@ -51,6 +52,12 @@ function fakeVault(site) {
         connectedSites: {
             findBy: async (field, value) => [...sites.values()].filter((s) => s[field] === value),
             put: async (s) => { sites.set(s.id, s); return s; },
+            update: async (id, decide) => {
+                const next = decide(sites.get(id) ?? null);
+                if (next == null) return false;
+                sites.set(next.id, next);
+                return true;
+            },
         },
         accounts: { list: async () => [] },
         addresses: { list: async () => [] },
@@ -102,7 +109,7 @@ describe('bridge.parallel: per-action results carry their own ok flag', () => {
     it('folds unsupported / unpermitted / rejected actions into ordered ok:false entries', async () => {
         const { approvals, calls } = fakeApprovals({ signAction: { approved: false } });
         const resp = await runParallel(vault, approvals, [
-            { chainId: 'bitcoin-regtest', action: 'ISSUE', params: {} },          // unsupported kind
+            { chainId: 'bitcoin-regtest', action: 'STAKE', params: {} },          // unsupported kind
             { chainId: 'litecoin-regtest', action: 'SEND', params: { from: 'x' } }, // chain not permitted
             { chainId: 'bitcoin-regtest', action: 'SEND', params: { from: 'x' } },  // user rejects
         ]);
@@ -115,7 +122,7 @@ describe('bridge.parallel: per-action results carry their own ok flag', () => {
         // Order preserved, each entry self-describes success/failure.
         expect(results[0].ok).toBe(false);
         expect(results[0].error).toBe('UNSUPPORTED_ACTION');
-        expect(results[0].supportedActions).toEqual(['SEND', 'SWEEP']);
+        expect(results[0].supportedActions).toEqual(SIGN_ACTION_ENABLED.slice());
 
         expect(results[1].ok).toBe(false);
         // The published code, not the wallet's internal CHAIN_NOT_PERMITTED: a
@@ -141,7 +148,7 @@ describe('bridge.parallel: per-action results carry their own ok flag', () => {
         };
         const { approvals, calls } = fakeApprovals({ signAction: { approved: true, password: 'pw' } });
         const resp = await runParallel(offNetwork, approvals, [
-            { chainId: 'bitcoin-regtest', action: 'ISSUE', params: {} },
+            { chainId: 'bitcoin-regtest', action: 'STAKE', params: {} },
             { chainId: 'bitcoin-regtest', action: 'SEND', params: { from: 'x' } },
         ]);
 
@@ -166,6 +173,43 @@ describe('bridge.parallel: per-action results carry their own ok flag', () => {
 
         expect(resp.result[0].ok).toBe(false);
         expect(resp.result[0].message).toMatch(/ACTION_REJECTED_BY_POLICY/);
+        expect(calls.signAction).toHaveLength(0);
+    });
+
+    it('refuses a grouped BATCH slot containing a nested refused action', async () => {
+        const { approvals, calls } = fakeApprovals({
+            parallel: { approved: true, password: 'pw' },
+        });
+        const resp = await runParallel(vault, approvals, [
+            {
+                chainId: 'bitcoin-regtest',
+                action: 'BATCH',
+                params: { COMMAND: [['STAKE|1|x']] },
+            },
+        ]);
+
+        expect(resp.ok).toBe(true);
+        expect(resp.result[0]).toMatchObject({
+            ok: false,
+            error: 'UNSUPPORTED_ACTION',
+            message: 'this wallet does not sign STAKE inside BATCH',
+        });
+        expect(calls.parallel).toHaveLength(1);
+        expect(calls.signAction).toHaveLength(0);
+    });
+
+    it('refuses a generic slot without top-level from before the grouped prompt', async () => {
+        const { approvals, calls } = fakeApprovals({
+            parallel: { approved: true, password: 'pw' },
+        });
+        const resp = await runParallel(vault, approvals, [
+            { chainId: 'bitcoin-regtest', action: 'ISSUE', params: { TICK: 'NEW' } },
+        ]);
+
+        expect(resp.ok).toBe(true);
+        expect(resp.result[0]).toMatchObject({ ok: false, error: 'INVALID_PARAMS' });
+        expect(resp.result[0].message).toContain('top-level "from"');
+        expect(calls.parallel).toHaveLength(0);
         expect(calls.signAction).toHaveLength(0);
     });
 
@@ -235,7 +279,7 @@ describe('bridge.parallel: grouped approval modal', () => {
             parallel: { approved: true, password: 'pw' },
         });
         const resp = await runParallel(vault, approvals, [
-            { chainId: 'bitcoin-regtest', action: 'ISSUE', params: {} },            // unsupported
+            { chainId: 'bitcoin-regtest', action: 'STAKE', params: {} },            // unsupported
             { chainId: 'litecoin-regtest', action: 'SEND', params: { from: 'x' } },  // chain not permitted
         ]);
         expect(resp.ok).toBe(true);

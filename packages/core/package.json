@@ -1,6 +1,6 @@
 {
     "name": "@xchain-wallet/core",
-    "version": "0.343.1",
+    "version": "0.344.0",
     "license": "AGPL-3.0-or-later",
     "private": true,
     "description": "Platform-agnostic components, state, SDK integration, and signer implementations for XChain Wallet",
@@ -28,6 +28,7 @@
     },
     "scripts": {},
     "dependencies": {
+        "@dankest-llc/xchain-connect": "workspace:*",
         "@noble/ciphers": "^1.0.0",
         "@noble/curves": "^1.9.0",
         "@noble/hashes": "^1.8.0",

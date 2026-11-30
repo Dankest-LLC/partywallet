@@ -79,7 +79,6 @@ import { userFacingMessage } from '../../utils/userFacingMessage.js';
 import { submitFailureMessage } from '../../utils/submitFailureMessage.js';
 import { useLongOperationStatus } from '../../hooks/useLongOperationStatus.js';
 import { ADDRESS_TYPE_LABEL } from '../../utils/addressTypeLabel.js';
-import { RECOVERY_PHRASE_WARNING } from '../../utils/securityMomentCopy.js';
 import { blurNumberInputOnWheel } from '../../utils/formInput.js';
 import { useProtectedScreen } from '../../utils/screenGuard.js';
 import {
@@ -689,7 +688,9 @@ export function BackupSection({ activeWallet, onExportInTab, only = null, direct
                 <UnlockPrompt
                     direct={phraseDirect}
                     label={t('settings.backup.revealRecoveryPhrase')}
-                    hint={t('settings.backup.enterYourWalletPasswordMake', { RECOVERY_PHRASE_WARNING })}
+                    hint={t('settings.backup.enterYourWalletPasswordMake', {
+                        warning: t('common.recoveryPhraseWarning'),
+                    })}
                     busy={revealing}
                     onCancel={phraseDirect ? undefined : handleHideMnemonic}
                     onSubmit={(pw) => onReveal(pw)}
@@ -699,7 +700,7 @@ export function BackupSection({ activeWallet, onExportInTab, only = null, direct
                 <RevealedMnemonic
                     mnemonic={mnemonic}
                     hidden={mnemonicHidden}
-                    walletName={activeWallet?.name || activeWallet?.id || 'Wallet'}
+                    walletName={activeWallet?.name || activeWallet?.id || t('settings.backup.walletFallback')}
                     passphraseEnabled={revealPassphraseEnabled}
                     passphrase={revealPassphrase}
                     onToggle={() => setMnemonicHidden((h) => !h)}
@@ -889,7 +890,7 @@ function UnlockPrompt({ label, hint, busy, error, onCancel, onSubmit, direct = f
                     and the page's note, then the field, then the button. */}
                 {direct ? (
                     <Notice tone="danger" role="note" testId="reveal-phrase-note">
-                        <p>{RECOVERY_PHRASE_WARNING}</p>
+                        <p>{t('common.recoveryPhraseWarning')}</p>
                         <p>{t('settings.backup.directPhraseNote')}</p>
                     </Notice>
                 ) : null}
@@ -961,7 +962,9 @@ function RevealedMnemonic({
     return (
         <FormSection
             title={t('settings.backup.yourRecoveryPhrase')}
-            description={t('settings.backup.writeItOnPaperOr', { RECOVERY_PHRASE_WARNING })}
+            description={t('settings.backup.writeItOnPaperOr', {
+                warning: t('common.recoveryPhraseWarning'),
+            })}
             className={`${cardStyles.card} ${styles.recoverySheet}`}
         >
             <div className={styles.sheetMeta} data-xc-recovery-sheet>{t('settings.backup.wallet')} {walletName}</div>
@@ -1102,12 +1105,12 @@ function DryRunForm({ busy, error, walletFormat, onCancel, onSubmit, direct = fa
                     the top of the form column (G120, U15). */}
                 {direct ? (
                     <Notice tone="info" role="note" testId="test-backup-note">
-                        {t('settings.backup.enterTheRecoveryPhraseFrom', { value: gapLimitValid ? gapLimitNumber : 'selected' })}
+                        {t('settings.backup.enterTheRecoveryPhraseFrom', { countState: gapLimitValid ? 'number' : 'selected', value: gapLimitNumber })}
                     </Notice>
                 ) : null}
                 <FormSection
                     title={direct ? undefined : t('settings.backup.testBackup')}
-                    description={direct ? undefined : t('settings.backup.enterTheRecoveryPhraseFrom', { value: gapLimitValid ? gapLimitNumber : 'selected' })}
+                    description={direct ? undefined : t('settings.backup.enterTheRecoveryPhraseFrom', { countState: gapLimitValid ? 'number' : 'selected', value: gapLimitNumber })}
                 >
                     <Textarea
                         id="backup-test-phrase"
@@ -1840,6 +1843,9 @@ function restoreLabelsMessage(result) {
     if (!result) return '';
     if (result.skipped === 'wif-only') {
         return 'This wallet was imported from a private key only. There is no seed to check on-chain backups with.';
+    }
+    if (result.skipped === 'passphrase-required') {
+        return t('settings.backup.restorePassphraseRequired');
     }
     const chainLabel = chainDisplayName(result.chainId || result.requestedChainId) || 'this network';
     if (result.restored === true) {

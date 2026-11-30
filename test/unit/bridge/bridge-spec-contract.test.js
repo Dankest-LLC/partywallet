@@ -50,7 +50,7 @@ const ORIGIN = 'https://dapp.example';
 const CHAIN = 'bitcoin-regtest';
 const FROM = 'bcrt1qfromaddress';
 const TO = 'bcrt1qtoaddress';
-const SPEC_SOURCE = readFileSync('packages/bridge-spec/src/index.ts', 'utf8');
+const SPEC_SOURCE = readFileSync('packages/connect/src/index.ts', 'utf8');
 
 function interfaceBody(name) {
     return SPEC_SOURCE.match(new RegExp(`export interface ${name} \\{([\\s\\S]*?)\\n\\}`))?.[1] ?? '';
@@ -107,6 +107,12 @@ function makeVault({ sites = [] } = {}) {
             list: async () => [...stored.values()],
             findBy: async (field, value) => [...stored.values()].filter((s) => s[field] === value),
             put: async (s) => { stored.set(s.id, s); return s; },
+            update: async (id, decide) => {
+                const next = decide(stored.get(id) ?? null);
+                if (next == null) return false;
+                stored.set(next.id, next);
+                return true;
+            },
             delete: async (id) => { stored.delete(id); },
         },
     };

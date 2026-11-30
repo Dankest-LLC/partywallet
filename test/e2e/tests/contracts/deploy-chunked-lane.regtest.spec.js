@@ -61,7 +61,7 @@ import { pickOption } from '../../fixtures/pickOption.js';
 
 const PASSWORD = 'regtestpassword123';
 const GAS_LIMIT = '50000';
-const FUNDING = 1;
+const FUNDING = 0.01;
 // Sized from the venue's own quotes rather than guessed: each DEPLOY v4 carrier
 // quotes 0.4 XCHAIN, the assembling DEPLOY 1.0, plus GAS_LIMIT * gasPrice
 // (50000 * 0.00001 = 0.5) on the assembler. Under 5 XCHAIN for the whole run;
@@ -233,7 +233,7 @@ test.describe('§11.3: the chunked deploy lane', () => {
             main = await openDeployForm(page);
             const from = await (await openFromAddress(main)).inputValue();
             expect(from, 'the deploy form has no Bitcoin address').toMatch(REGTEST_ADDRESS_RE);
-            await fundAddress(from, 1);
+            await fundAddress(from, FUNDING);
             await page.reload();
             await unlockAfterReload(page, PASSWORD);
             main = await openDeployForm(page);
@@ -857,6 +857,13 @@ test.describe('§11.3: the chunked deploy lane', () => {
             // which is what a closed tab or a crash does to a real user.
             await page.reload();
             await unlockAfterReload(page, PASSWORD);
+
+            // A second coin for the resume, funded after the reload so its block
+            // cannot let the dead run finish chunk 1. The cut lands mid-build of
+            // chunk 1, and the encoder reserves an unsigned build's inputs for
+            // five minutes, so with one coin the resume reads "1 candidate
+            // input(s) are reserved". A user retries once that lapses.
+            await fundAddress(payer, FUNDING);
         });
 
         let resumedGas = null;

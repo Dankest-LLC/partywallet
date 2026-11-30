@@ -54,6 +54,12 @@ for (const rel of [
     'App/App.xcodeproj/project.pbxproj',
     'App/App/Info.plist',
     'App/App/App.entitlements',
+    'App/App/watch/WatchSessionHost.swift',
+    'App/App/notify/XChainNotifyPlugin.swift',
+    'App/App/activity/ActivityCheckStore.swift',
+    'App/App/fold/FoldPublisher.swift',
+    'App/AppTests/Native/NativeSmokeTests.swift',
+    'App/AppUITests/Native/NativeUISmokeTests.swift',
     'App/CapApp-SPM/Package.swift',
     '.gitignore',
 ]) {
@@ -65,6 +71,25 @@ const infoPlist = readFileSync(join(appDir, 'Info.plist'), 'utf8');
 const entitlements = readFileSync(join(appDir, 'App.entitlements'), 'utf8');
 const packageSwift = readFileSync(join(ios, 'App', 'CapApp-SPM', 'Package.swift'), 'utf8');
 const capConfig = JSON.parse(readFileSync(join(mobile, 'capacitor.config.json'), 'utf8'));
+const watchScheme = readFileSync(
+    join(ios, 'App', 'App.xcodeproj', 'xcshareddata', 'xcschemes', 'WatchApp.xcscheme'),
+    'utf8',
+);
+const watchAppSource = readFileSync(join(ios, 'App', 'WatchApp', 'XChainWatchApp.swift'), 'utf8');
+const watchRootSource = readFileSync(
+    join(ios, 'App', 'WatchApp', 'Screens', 'RootView.swift'),
+    'utf8',
+);
+const watchTestsSource = readFileSync(join(ios, 'App', 'WatchAppTests', 'SmokeTests.swift'), 'utf8');
+const nativeTestsSource = readFileSync(join(ios, 'App', 'AppTests', 'Native', 'NativeSmokeTests.swift'), 'utf8');
+const watchSharedSource = readFileSync(join(ios, 'App', 'WatchShared', 'WatchShared.swift'), 'utf8');
+const watchWidgetsSource = readFileSync(join(ios, 'App', 'WatchWidgets', 'WatchWidgetsBundle.swift'), 'utf8');
+const watchAppEntitlements = readFileSync(join(ios, 'App', 'WatchApp', 'WatchApp.entitlements'), 'utf8');
+const watchWidgetsEntitlements = readFileSync(
+    join(ios, 'App', 'WatchWidgets', 'WatchWidgets.entitlements'),
+    'utf8',
+);
+const watchTestScript = readFileSync(join(mobile, 'scripts', 'watch-test.sh'), 'utf8');
 
 /* A deliberately small plist reader. Hand-rolled rather than pulled from npm
  * for the same reason the release-config guards are: a file that checks the
@@ -85,6 +110,59 @@ function plistValue(text, key) {
     return null; // present, but a shape this reader does not model (e.g. a dict)
 }
 
+// --- 1a. watchOS shell -----------------------------------------------
+
+assert.match(pbxproj, /objectVersion = 77;/, 'synchronized groups require object version 77');
+assert.match(pbxproj, /preferredProjectObjectVersion = 77;/);
+assert.match(pbxproj, /path = WatchApp;/, 'missing synchronized WatchApp source group');
+assert.match(pbxproj, /path = WatchAppTests;/, 'missing synchronized WatchAppTests source group');
+assert.match(pbxproj, /path = WatchShared;/, 'missing synchronized shared watch source group');
+assert.match(pbxproj, /path = WatchWidgets;/, 'missing synchronized widget source group');
+assert.match(pbxproj, /path = App\/watch;/, 'missing synchronized phone watch source group');
+assert.match(pbxproj, /path = App\/notify;/, 'missing synchronized phone notify source group');
+assert.match(pbxproj, /path = App\/activity;/, 'missing synchronized phone activity source group');
+assert.match(pbxproj, /path = App\/fold;/, 'missing synchronized phone fold source group');
+assert.match(pbxproj, /path = AppTests\/Native;/, 'missing synchronized native unit-test source group');
+assert.match(pbxproj, /path = AppUITests\/Native;/, 'missing synchronized native UI-test source group');
+assert.match(pbxproj, /PRODUCT_BUNDLE_IDENTIFIER = io\.xchain\.wallet\.ios\.watch;/);
+assert.match(pbxproj, /PRODUCT_BUNDLE_IDENTIFIER = io\.xchain\.wallet\.ios\.watch\.tests;/);
+assert.match(pbxproj, /PRODUCT_BUNDLE_IDENTIFIER = io\.xchain\.wallet\.ios\.watch\.widgets;/);
+assert.match(pbxproj, /INFOPLIST_FILE = "\$\(DERIVED_FILE_DIR\)\/WatchWidgets-Info\.plist";/);
+assert.match(pbxproj, /NSExtensionPointIdentifier.*com\.apple\.widgetkit-extension/);
+assert.doesNotMatch(pbxproj, /INFOPLIST_KEY_NSExtensionPointIdentifier/);
+assert.match(pbxproj, /INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io\.xchain\.wallet\.ios;/);
+assert.match(pbxproj, /INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;/);
+assert.match(pbxproj, /CODE_SIGN_ENTITLEMENTS = WatchApp\/WatchApp\.entitlements;/);
+assert.match(pbxproj, /CODE_SIGN_ENTITLEMENTS = WatchWidgets\/WatchWidgets\.entitlements;/);
+assert.match(pbxproj, /Embed App Extensions[\s\S]*?dstSubfolderSpec = 13;/);
+assert.match(
+    pbxproj,
+    /Embed Watch Content[\s\S]*?dstPath = "\$\(CONTENTS_FOLDER_PATH\)\/Watch";[\s\S]*?dstSubfolderSpec = 16;/,
+);
+assert.match(watchScheme, /BlueprintName = "WatchApp"/);
+assert.match(watchScheme, /BlueprintName = "WatchAppTests"/);
+assert.match(watchAppSource, /WindowGroup\s*\{\s*RootView\(\)/);
+assert.match(watchRootSource, /NotSetUpScreen\([\s\S]*state\.openWalletOnPhone/);
+assert.match(watchTestsSource, /final class SmokeTests: XCTestCase/);
+assert.match(nativeTestsSource, /final class NativeSmokeTests: XCTestCase/);
+assert.match(watchSharedSource, /enum WatchShared/);
+assert.match(watchWidgetsSource, /@main[\s\S]*struct WatchWidgetsBundle: WidgetBundle/);
+for (const watchEntitlements of [watchAppEntitlements, watchWidgetsEntitlements]) {
+    assert.deepEqual(
+        plistValue(watchEntitlements, 'com.apple.security.application-groups'),
+        ['group.io.xchain.wallet.ios.watch'],
+    );
+}
+assert.equal(
+    plistValue(entitlements, 'com.apple.security.application-groups'),
+    undefined,
+    'the watch app group must never be granted to the phone app',
+);
+assert.match(watchTestScript, /simctl list pairs -j/);
+assert.match(watchTestScript, /simctl list devices -j/);
+assert.match(watchTestScript, /-destination "id=\$destination"/);
+assert.doesNotMatch(watchTestScript, /-destination [^\n]*name=/);
+
 // --- 2. Bundle id, and the seam it can slip through -------------------
 
 // The screenshot harness's UI-test bundle legitimately carries its
@@ -93,10 +171,15 @@ function plistValue(text, key) {
 // of this assertion is that exactly one shipping id exists and it never moves.
 // A UI test bundle is never uploaded, so it cannot collide with D1. The same
 // holds for the AppTests unit-test bundle (native Argon2id golden vectors).
-const TEST_BUNDLE_IDS = new Set(['io.xchain.wallet.ios.uitests', 'io.xchain.wallet.ios.tests']);
+const TEST_BUNDLE_IDS = new Set([
+    'io.xchain.wallet.ios.uitests',
+    'io.xchain.wallet.ios.tests',
+    'io.xchain.wallet.ios.watch.tests',
+]);
+const WATCH_BUNDLE_IDS = new Set(['io.xchain.wallet.ios.watch', 'io.xchain.wallet.ios.watch.widgets']);
 const bundleIds = [...pbxproj.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)]
     .map((m) => m[1].trim())
-    .filter((id) => !TEST_BUNDLE_IDS.has(id));
+    .filter((id) => !TEST_BUNDLE_IDS.has(id) && !WATCH_BUNDLE_IDS.has(id));
 assert.ok(bundleIds.length >= 2, 'expected a bundle id in both the Debug and Release configurations');
 for (const id of bundleIds) {
     assert.equal(id, 'io.xchain.wallet.ios', 'D1: immutable after the first App Store upload');
@@ -127,7 +210,11 @@ for (const f of families) assert.equal(f, '1,2', 'D6: universal, so iPad is a sh
 
 assert.match(pbxproj, /CODE_SIGN_ENTITLEMENTS = App\/App\.entitlements;/, 'entitlements not wired into the build');
 const domains = plistValue(entitlements, 'com.apple.developer.associated-domains');
-assert.deepEqual(domains, ['applinks:xchain.io'], 'one domain, applinks only');
+assert.deepEqual(
+    domains,
+    ['applinks:xchain.io', 'applinks:wallet.xchain.io'],
+    'both Universal Link domains, applinks only, with xchain.io first',
+);
 assert.ok(
     !entitlements.includes('webcredentials:'),
     'webcredentials offers password autofill for an account the wallet does not have',
@@ -1157,10 +1244,67 @@ if (composeIsRemote) {
     );
 }
 
+// --- 19. Handoff activity type and single-scene vault session ----------
+
+assert.deepEqual(
+    plistValue(infoPlist, 'NSUserActivityTypes'),
+    ['io.xchain.wallet.view'],
+    'the app must declare exactly the Handoff type advertised by the watch',
+);
+assert.equal(
+    plistValue(infoPlist, 'UIApplicationSupportsMultipleScenes'),
+    false,
+    'the app must keep one WebView and one vault session',
+);
+
+// --- 20. App-local watch and notification plugins reach the bridge -----
+
+assert.match(
+    didLoadBody[1],
+    /bridge\?\.registerPluginInstance\(XChainWatchPlugin\(\)\)/,
+    'capacitorDidLoad must register XChainWatchPlugin',
+);
+assert.match(
+    didLoadBody[1],
+    /bridge\?\.registerPluginInstance\(XChainNotifyPlugin\(\)\)/,
+    'capacitorDidLoad must register XChainNotifyPlugin',
+);
+
+// --- 21. The activity-check setting reaches its native store -----------
+
+assert.match(
+    didLoadBody[1],
+    /bridge\?\.registerPluginInstance\(XChainActivityPlugin\(\)\)/,
+    'capacitorDidLoad must register XChainActivityPlugin or the activity-check setting is silently never stored',
+);
+const activityPluginSrc = readFileSync(
+    join(ios, 'App', 'App', 'activity', 'XChainActivityPlugin.swift'),
+    'utf8',
+);
+assert.match(
+    activityPluginSrc,
+    /public let jsName = "XChainActivity"/,
+    'XChainActivityPlugin must answer to the name requested by the shared activity-check configuration',
+);
+
+// --- 22. Fold updates reach the WebView -------------------------------
+
+assert.match(
+    didLoadBody[1],
+    /FoldPublisher\(webView: webView\)/,
+    'capacitorDidLoad must construct FoldPublisher on the bridge WebView',
+);
+assert.match(
+    didLoadBody[1],
+    /let publisher = FoldPublisher\(webView: webView\)[\s\S]*?publisher\.start\(\)/,
+    'capacitorDidLoad must start FoldPublisher so the WebView receives fold updates',
+);
+
 console.log(
     'OK: iOS shell smoke (S1: bundle id io.xchain.wallet.ios in both configs and NOT the Android id'
     + ' that cap add seeds from capacitor.config.json; deployment target 16.0 in the project and Package.swift;'
-    + ' universal device family; associated domains applinks:xchain.io only, entitlements wired into the build;'
+    + ' universal device family; associated domains applinks:xchain.io then applinks:wallet.xchain.io only,'
+    + ' entitlements wired into the build;'
     + ' default ATS asserted by absence; camera + Face ID usage strings present and honest about what biometrics'
     + ' do; inbound xchain and payment schemes; export-compliance flag set; armv7 leftover'
     + ' removed; generated web copy and config git-ignored. S4: no literal version anywhere in the project,'
@@ -1175,5 +1319,9 @@ console.log(
     + " 2026-08-06. §17: while a new wallet opens on the main networks, the reviewer's scripted walkthrough"
     + ' switches the network before it claims a test-network balance, so the airplane-mode signing demo has'
     + ' something to spend. §18: while composing routes through the remote encoder, that same demo reaches the'
-    + ' confirmation screen before it cuts the network, and never claims the device BUILDS the transaction)',
+    + ' confirmation screen before it cuts the network, and never claims the device BUILDS the transaction.'
+    + ' §19: NSUserActivityTypes contains only io.xchain.wallet.view and multiple scenes remain disabled.'
+    + ' §20: capacitorDidLoad registers XChainWatchPlugin and XChainNotifyPlugin.'
+    + ' §21: capacitorDidLoad registers XChainActivityPlugin, which answers to XChainActivity.'
+    + ' §22: capacitorDidLoad constructs and starts FoldPublisher on the bridge WebView)',
 );

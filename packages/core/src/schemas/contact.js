@@ -24,6 +24,25 @@ import { randomUUID } from '../util/uuid.js';
 import { BIDI_CONTROLS, CONTROLS, HIDDEN_MARKS } from '../shared/utils/textHardening.js';
 
 export const CURRENT_VERSION = 1;
+export const PROFILE_VERSION = 2;
+export const LEGACY_VERSION = CURRENT_VERSION;
+export const VCARD_VERSION = '4.0';
+export const WEB_CONTACT_PICKER_PROPERTIES = Object.freeze([
+    'name', 'tel', 'email', 'address',
+]);
+export const NATIVE_CONTACT_PICKER_FIELDS = Object.freeze([
+    'id',
+    'displayName',
+    'givenName',
+    'middleName',
+    'familyName',
+    'phoneNumbers',
+    'emailAddresses',
+    'postalAddresses',
+    'urlAddresses',
+    'birthday',
+    'note',
+]);
 
 // Characters that change how a name reads without being visible: control
 // characters, zero-width characters, and the bidirectional embeddings,
@@ -60,7 +79,7 @@ export function cleanContactName(name) {
 
 /**
  * @typedef {Object} Contact
- * @property {1} schemaVersion
+ * @property {1 | 2} schemaVersion
  * @property {string} id
  * @property {string} name
  * @property {string} notes
@@ -71,6 +90,27 @@ export function cleanContactName(name) {
  *   avatarSeed, circle)
  * @property {string} createdAt
  * @property {string} updatedAt
+ * @property {ContactPostalAddress} [postalAddress]
+ * @property {ContactPoint[]} [phones]
+ * @property {ContactPoint[]} [emails]
+ * @property {string} [website]
+ * @property {string} [birthday]
+ */
+
+/**
+ * @typedef {Object} ContactPostalAddress
+ * @property {string} [label]
+ * @property {string} [street]
+ * @property {string} [city]
+ * @property {string} [region]
+ * @property {string} [postalCode]
+ * @property {string} [country]
+ */
+
+/**
+ * @typedef {Object} ContactPoint
+ * @property {string} value
+ * @property {string} [label]
  */
 
 /**
@@ -118,13 +158,18 @@ export function isContactLook(look) {
  * @param {ContactEntry[]} input.entries  at least one entry required
  * @param {string} [input.notes]
  * @param {string} [input.avatarSeed]     defaults to first entry's address
+ * @param {ContactPostalAddress} [input.postalAddress]
+ * @param {ContactPoint[]} [input.phones]
+ * @param {ContactPoint[]} [input.emails]
+ * @param {string} [input.website]
+ * @param {string} [input.birthday]
  * @returns {Contact}
  */
 export function createContact(input) {
     const now = new Date().toISOString();
     const avatarSeed = input.avatarSeed ?? input.entries[0]?.address ?? '';
     return {
-        schemaVersion: CURRENT_VERSION,
+        schemaVersion: hasFullProfile(input) ? PROFILE_VERSION : CURRENT_VERSION,
         id: randomUUID(),
         name: input.name,
         notes: input.notes ?? '',
@@ -132,6 +177,11 @@ export function createContact(input) {
         avatarSeed,
         createdAt: now,
         updatedAt: now,
+        ...(input.postalAddress !== undefined ? { postalAddress: input.postalAddress } : {}),
+        ...(input.phones !== undefined ? { phones: input.phones } : {}),
+        ...(input.emails !== undefined ? { emails: input.emails } : {}),
+        ...(input.website !== undefined ? { website: input.website } : {}),
+        ...(input.birthday !== undefined ? { birthday: input.birthday } : {}),
     };
 }
 
@@ -141,12 +191,57 @@ const isContactEntry = (v) =>
     isNonEmptyString(v.address) &&
     isString(v.label);
 
+const POSTAL_ADDRESS_FIELDS = new Set([
+    'label', 'street', 'city', 'region', 'postalCode', 'country',
+]);
+const FULL_PROFILE_FIELDS = [
+    'postalAddress', 'phones', 'emails', 'website', 'birthday',
+];
+const BIRTHDAY = /^(?:\d{4}-\d{2}-\d{2}|--\d{2}-\d{2})$/;
+
+function hasFullProfile(value) {
+    return FULL_PROFILE_FIELDS.some((field) => value?.[field] !== undefined);
+}
+
+const isContactPoint = (value) => (
+    isPlainObject(value)
+    && Object.keys(value).every((key) => key === 'value' || key === 'label')
+    && isNonEmptyString(value.value)
+    && (value.label === undefined || isString(value.label))
+);
+
+function isContactPostalAddress(value) {
+    if (!isPlainObject(value)) return false;
+    const keys = Object.keys(value);
+    return keys.length > 0
+        && keys.every((key) => POSTAL_ADDRESS_FIELDS.has(key) && isString(value[key]))
+        && keys.some((key) => key !== 'label' && value[key].trim().length > 0);
+}
+
+function isBirthday(value) {
+    if (!isString(value) || !BIRTHDAY.test(value)) return false;
+    const date = value.startsWith('--') ? `2000-${value.slice(2)}` : value;
+    const parsed = new Date(`${date}T00:00:00.000Z`);
+    return !Number.isNaN(parsed.valueOf())
+        && parsed.toISOString().slice(0, 10) === date;
+}
+
+export function upgradeContactRecord(record) {
+    if (!isPlainObject(record) || record.schemaVersion !== LEGACY_VERSION) return record;
+    return { ...record, schemaVersion: PROFILE_VERSION };
+}
+
 export function validateContact(record) {
     const errors = [];
     if (!check(errors, 'contact', isPlainObject(record), 'must be an object'))
         return result(errors);
     const r = /** @type {Contact} */ (record);
-    check(errors, 'schemaVersion', r.schemaVersion === CURRENT_VERSION, `must be ${CURRENT_VERSION}`);
+    check(
+        errors,
+        'schemaVersion',
+        r.schemaVersion === LEGACY_VERSION || r.schemaVersion === PROFILE_VERSION,
+        `must be ${LEGACY_VERSION} or ${PROFILE_VERSION}`,
+    );
     check(errors, 'id', isNonEmptyString(r.id), 'must be a non-empty string');
     check(errors, 'name', isNonEmptyString(r.name), 'must be a non-empty string');
     check(errors, 'notes', isString(r.notes), 'must be a string');
@@ -155,5 +250,474 @@ export function validateContact(record) {
     check(errors, 'look', isContactLook(r.look), 'must be { colour, shape, image } with a #RRGGBB colour, circle or rounded, and an inline image');
     check(errors, 'createdAt', isIsoTimestamp(r.createdAt), 'must be an ISO timestamp');
     check(errors, 'updatedAt', isIsoTimestamp(r.updatedAt), 'must be an ISO timestamp');
+    if (r.schemaVersion === LEGACY_VERSION && hasFullProfile(r)) {
+        check(errors, 'schemaVersion', false, `must be ${PROFILE_VERSION} for a full profile`);
+    }
+    if (r.schemaVersion === PROFILE_VERSION) {
+        if (r.postalAddress !== undefined) {
+            check(errors, 'postalAddress', isContactPostalAddress(r.postalAddress), 'must be a postal address');
+        }
+        if (r.phones !== undefined) {
+            checkEach(errors, 'phones', r.phones, isContactPoint, 'malformed');
+        }
+        if (r.emails !== undefined) {
+            checkEach(errors, 'emails', r.emails, isContactPoint, 'malformed');
+        }
+        if (r.website !== undefined) {
+            check(errors, 'website', isNonEmptyString(r.website), 'must be a non-empty string');
+        }
+        if (r.birthday !== undefined) {
+            check(errors, 'birthday', isBirthday(r.birthday), 'must be YYYY-MM-DD or --MM-DD');
+        }
+    }
     return result(errors);
 }
+
+function vCardEscape(value) {
+    return String(value ?? '')
+        .replace(/\\/g, '\\\\')
+        .replace(/\r\n?|\n/g, '\\n')
+        .replace(/,/g, '\\,')
+        .replace(/;/g, '\\;');
+}
+
+function vCardUnescape(value) {
+    return String(value ?? '').replace(/\\([nN,;\\])/g, (_, escaped) => (
+        escaped.toLowerCase() === 'n' ? '\n' : escaped
+    ));
+}
+
+function vCardParam(value) {
+    return `"${String(value ?? '').replace(/\^/g, '^^').replace(/"/g, "^'").replace(/\r\n?|\n/g, '^n')}"`;
+}
+
+function vCardLine(name, value, params = []) {
+    const prefix = params.length > 0 ? `${name};${params.join(';')}` : name;
+    const line = `${prefix}:${value}`;
+    const chunks = [];
+    let rest = line;
+    while (new TextEncoder().encode(rest).length > 75) {
+        let cut = Math.min(73, rest.length);
+        while (cut > 1 && new TextEncoder().encode(rest.slice(0, cut)).length > 73) cut -= 1;
+        if (cut > 1 && /[\uD800-\uDBFF]/.test(rest[cut - 1])) cut -= 1;
+        chunks.push(rest.slice(0, cut));
+        rest = ` ${rest.slice(cut)}`;
+    }
+    chunks.push(rest);
+    return chunks.join('\r\n');
+}
+
+export function contactToVCard(contact) {
+    const validation = validateContact(contact);
+    if (!validation.ok) throw new Error(`contactToVCard: ${validation.errors.join('; ')}`);
+    const lines = [
+        'BEGIN:VCARD',
+        `VERSION:${VCARD_VERSION}`,
+        vCardLine('FN', vCardEscape(contact.name)),
+        vCardLine('UID', vCardEscape(contact.id)),
+    ];
+    if (contact.notes) lines.push(vCardLine('NOTE', vCardEscape(contact.notes)));
+    if (contact.postalAddress) {
+        const address = contact.postalAddress;
+        const params = address.label ? [`TYPE=${vCardParam(address.label)}`] : [];
+        lines.push(vCardLine('ADR', [
+            '', '', address.street, address.city, address.region, address.postalCode, address.country,
+        ].map(vCardEscape).join(';'), params));
+    }
+    for (const phone of contact.phones ?? []) {
+        const params = phone.label ? [`TYPE=${vCardParam(phone.label)}`] : [];
+        lines.push(vCardLine('TEL', vCardEscape(phone.value), params));
+    }
+    for (const email of contact.emails ?? []) {
+        const params = email.label ? [`TYPE=${vCardParam(email.label)}`] : [];
+        lines.push(vCardLine('EMAIL', vCardEscape(email.value), params));
+    }
+    if (contact.website) lines.push(vCardLine('URL', vCardEscape(contact.website)));
+    if (contact.birthday) lines.push(vCardLine('BDAY', contact.birthday));
+    for (const entry of contact.entries) {
+        lines.push(vCardLine('X-XCHAIN-ADDRESS', vCardEscape(entry.address), [
+            `CHAIN=${vCardParam(entry.chain)}`,
+            `LABEL=${vCardParam(entry.label)}`,
+        ]));
+    }
+    lines.push(vCardLine('REV', contact.updatedAt));
+    lines.push(vCardLine('X-XCHAIN-CREATED', contact.createdAt));
+    lines.push('END:VCARD');
+    return `${lines.join('\r\n')}\r\n`;
+}
+
+export function contactsToVCard(contacts) {
+    if (!Array.isArray(contacts)) throw new Error('contactsToVCard: contacts must be an array');
+    return contacts.map(contactToVCard).join('');
+}
+
+function unfoldVCard(text) {
+    const lines = String(text ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+    const unfolded = [];
+    for (const line of lines) {
+        if (/^[ \t]/.test(line) && unfolded.length > 0) unfolded[unfolded.length - 1] += line.slice(1);
+        else unfolded.push(line);
+    }
+    return unfolded;
+}
+
+function splitVCardValue(value, separator) {
+    const parts = [];
+    let current = '';
+    let escaped = false;
+    for (const char of value) {
+        if (!escaped && char === separator) {
+            parts.push(current);
+            current = '';
+        } else {
+            current += char;
+        }
+        if (char === '\\' && !escaped) escaped = true;
+        else escaped = false;
+    }
+    parts.push(current);
+    return parts;
+}
+
+function splitVCardHeader(value, separator) {
+    const parts = [];
+    let current = '';
+    let quoted = false;
+    for (const char of value) {
+        if (char === '"') quoted = !quoted;
+        if (char === separator && !quoted) {
+            parts.push(current);
+            current = '';
+        } else {
+            current += char;
+        }
+    }
+    parts.push(current);
+    return parts;
+}
+
+function parseVCardProperty(line) {
+    const headerAndValue = splitVCardHeader(line, ':');
+    if (headerAndValue.length < 2 || !headerAndValue[0]) return null;
+    const header = headerAndValue.shift();
+    const [rawName, ...rawParams] = splitVCardHeader(header, ';');
+    const params = {};
+    for (const rawParam of rawParams) {
+        const equals = rawParam.indexOf('=');
+        if (equals < 1) continue;
+        const key = rawParam.slice(0, equals).toUpperCase();
+        let value = rawParam.slice(equals + 1);
+        if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1);
+        params[key] = value.replace(/\^n/gi, '\n').replace(/\^'/g, '"').replace(/\^\^/g, '^');
+    }
+    return { name: rawName.split('.').at(-1).toUpperCase(), params, value: headerAndValue.join(':') };
+}
+
+function isoTimestamp(value, fallback) {
+    return isIsoTimestamp(value) ? value : fallback;
+}
+
+function vCardBirthday(value) {
+    const birthday = String(value ?? '').trim();
+    if (/^\d{8}$/.test(birthday)) {
+        return `${birthday.slice(0, 4)}-${birthday.slice(4, 6)}-${birthday.slice(6)}`;
+    }
+    if (/^--\d{4}$/.test(birthday)) {
+        return `--${birthday.slice(2, 4)}-${birthday.slice(4)}`;
+    }
+    return birthday;
+}
+
+export function contactsFromVCard(text, options = {}) {
+    const lines = unfoldVCard(text);
+    const cards = [];
+    let current = null;
+    for (const rawLine of lines) {
+        const marker = rawLine.trim().toUpperCase();
+        if (marker === 'BEGIN:VCARD') {
+            if (current) throw new Error('contactsFromVCard: nested VCARD');
+            current = [];
+        } else if (marker === 'END:VCARD') {
+            if (!current) throw new Error('contactsFromVCard: END without BEGIN');
+            cards.push(current);
+            current = null;
+        } else if (current && rawLine) {
+            current.push(rawLine);
+        }
+    }
+    if (current) throw new Error('contactsFromVCard: VCARD is not closed');
+    if (cards.length === 0) throw new Error('contactsFromVCard: no VCARD records found');
+
+    const now = options.now ?? new Date().toISOString();
+    const makeId = options.makeId ?? randomUUID;
+    return cards.map((linesInCard, cardIndex) => {
+        const values = linesInCard.map(parseVCardProperty).filter(Boolean);
+        const first = (name) => values.find((property) => property.name === name);
+        const structuredName = splitVCardValue(first('N')?.value ?? '', ';').map(vCardUnescape);
+        const name = cleanContactName(
+            vCardUnescape(first('FN')?.value ?? '')
+            || [structuredName[1], structuredName[2], structuredName[0]].filter(Boolean).join(' '),
+        );
+        if (!name) throw new Error(`contactsFromVCard: card ${cardIndex + 1} has no FN`);
+        const entries = values.filter((property) => property.name === 'X-XCHAIN-ADDRESS').map((property) => ({
+            chain: property.params.CHAIN ?? '',
+            address: vCardUnescape(property.value),
+            label: property.params.LABEL ?? '',
+        })).filter((entry) => entry.chain && entry.address);
+        const addressProperty = first('ADR');
+        const addressParts = addressProperty ? splitVCardValue(addressProperty.value, ';').map(vCardUnescape) : [];
+        const street = addressParts.slice(0, 3).filter(Boolean).join('\n');
+        const postalAddress = addressProperty ? {
+            ...(addressProperty.params.TYPE ? { label: addressProperty.params.TYPE } : {}),
+            ...(street ? { street } : {}),
+            ...(addressParts[3] ? { city: addressParts[3] } : {}),
+            ...(addressParts[4] ? { region: addressParts[4] } : {}),
+            ...(addressParts[5] ? { postalCode: addressParts[5] } : {}),
+            ...(addressParts[6] ? { country: addressParts[6] } : {}),
+        } : undefined;
+        const points = (propertyName) => values.filter((property) => property.name === propertyName).map((property) => ({
+            value: vCardUnescape(property.value),
+            ...(property.params.TYPE ? { label: property.params.TYPE } : {}),
+        }));
+        const createdAt = isoTimestamp(first('X-XCHAIN-CREATED')?.value, now);
+        const updatedAt = isoTimestamp(first('REV')?.value, createdAt);
+        const phones = points('TEL');
+        const emails = points('EMAIL');
+        const website = vCardUnescape(first('URL')?.value ?? '').trim();
+        const birthday = vCardBirthday(first('BDAY')?.value);
+        const record = {
+            schemaVersion: PROFILE_VERSION,
+            id: vCardUnescape(first('UID')?.value ?? '') || makeId(),
+            name,
+            notes: vCardUnescape(first('NOTE')?.value ?? ''),
+            entries,
+            avatarSeed: entries[0]?.address ?? name,
+            createdAt,
+            updatedAt,
+            ...(postalAddress && Object.keys(postalAddress).some((key) => key !== 'label') ? { postalAddress } : {}),
+            ...(phones.length ? { phones } : {}),
+            ...(emails.length ? { emails } : {}),
+            ...(website ? { website } : {}),
+            ...(birthday ? { birthday } : {}),
+        };
+        const validation = validateContact(record);
+        if (!validation.ok) throw new Error(`contactsFromVCard: card ${cardIndex + 1}: ${validation.errors.join('; ')}`);
+        return record;
+    });
+}
+
+function nativeValues(source, keys) {
+    for (const key of keys) {
+        if (source?.[key] !== undefined && source[key] !== null) {
+            return Array.isArray(source[key]) ? source[key] : [source[key]];
+        }
+    }
+    return [];
+}
+
+function nativePoint(item, valueKeys) {
+    if (isString(item)) return item.trim() ? { value: item.trim() } : null;
+    if (!isPlainObject(item)) return null;
+    const rawValue = valueKeys.map((key) => item[key]).find(isNonEmptyString);
+    if (!rawValue) return null;
+    const rawLabel = [item.label, item.type].find(isString);
+    return { value: rawValue.trim(), ...(rawLabel?.trim() ? { label: rawLabel.trim() } : {}) };
+}
+
+function nativePostalAddress(item) {
+    if (!isPlainObject(item)) return undefined;
+    const address = {
+        label: String(item.label ?? item.type ?? ''),
+        street: String(
+            item.street
+            ?? item.streetAddress
+            ?? item.addressLine?.join?.('\n')
+            ?? item.addressLines?.join?.('\n')
+            ?? '',
+        ),
+        city: String(item.city ?? item.locality ?? ''),
+        region: String(item.region ?? item.state ?? item.administrativeArea ?? ''),
+        postalCode: String(item.postalCode ?? item.zip ?? ''),
+        country: String(item.country ?? item.countryName ?? ''),
+    };
+    for (const key of Object.keys(address)) if (!address[key]) delete address[key];
+    return Object.keys(address).some((key) => key !== 'label') ? address : undefined;
+}
+
+function nativeBirthday(value) {
+    if (isString(value)) return value.trim();
+    if (typeof value === 'number' && Number.isFinite(value)) {
+        const date = new Date(value);
+        return Number.isNaN(date.valueOf()) ? '' : date.toISOString().slice(0, 10);
+    }
+    if (!isPlainObject(value)) return '';
+    const month = Number(value.month);
+    const day = Number(value.day);
+    if (!Number.isInteger(month) || !Number.isInteger(day)) return '';
+    const suffix = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return Number.isInteger(Number(value.year)) && Number(value.year) > 0
+        ? `${String(value.year).padStart(4, '0')}-${suffix}`
+        : `--${suffix}`;
+}
+
+export function contactFromNativePicker(nativeContact, options = {}) {
+    if (!isPlainObject(nativeContact)) throw new Error('contactFromNativePicker: contact must be an object');
+    const names = nativeValues(nativeContact, ['name']);
+    const structuredName = isPlainObject(nativeContact.name) ? nativeContact.name : {};
+    const name = cleanContactName(
+        (isString(names[0]) ? names[0] : '')
+        || nativeContact.displayName
+        || nativeContact.fullName
+        || structuredName.display
+        || structuredName.formatted
+        || [
+            nativeContact.givenName ?? structuredName.givenName ?? structuredName.given,
+            nativeContact.middleName ?? structuredName.middleName ?? structuredName.middle,
+            nativeContact.familyName ?? structuredName.familyName ?? structuredName.family,
+        ]
+            .filter(isNonEmptyString).join(' '),
+    );
+    if (!name) throw new Error('contactFromNativePicker: contact has no name');
+    const phones = nativeValues(nativeContact, ['phones', 'phoneNumbers', 'tel'])
+        .map((item) => nativePoint(item, ['value', 'number', 'phoneNumber'])).filter(Boolean);
+    const emails = nativeValues(nativeContact, ['emails', 'emailAddresses', 'email'])
+        .map((item) => nativePoint(item, ['value', 'address', 'email'])).filter(Boolean);
+    const rawAddress = nativeValues(nativeContact, ['postalAddresses', 'addresses', 'address'])[0];
+    const postalAddress = nativePostalAddress(rawAddress);
+    const websites = nativeValues(nativeContact, ['websites', 'urlAddresses', 'urls', 'url', 'website']);
+    const websitePoint = websites.map((item) => nativePoint(item, ['value', 'url', 'address'])).find(Boolean);
+    const website = websitePoint?.value ?? (isString(websites[0]) ? websites[0].trim() : '');
+    const birthday = nativeBirthday(nativeContact.birthday ?? nativeContact.birthdate);
+    const now = options.now ?? new Date().toISOString();
+    const record = {
+        schemaVersion: PROFILE_VERSION,
+        id: options.id ?? nativeContact.id ?? nativeContact.contactId ?? randomUUID(),
+        name,
+        notes: String(nativeContact.notes ?? nativeContact.note ?? ''),
+        entries: Array.isArray(options.entries) ? options.entries : [],
+        avatarSeed: options.avatarSeed ?? options.entries?.[0]?.address ?? name,
+        createdAt: now,
+        updatedAt: now,
+        ...(postalAddress ? { postalAddress } : {}),
+        ...(phones.length ? { phones } : {}),
+        ...(emails.length ? { emails } : {}),
+        ...(website ? { website } : {}),
+        ...(birthday ? { birthday } : {}),
+    };
+    const validation = validateContact(record);
+    if (!validation.ok) throw new Error(`contactFromNativePicker: ${validation.errors.join('; ')}`);
+    return record;
+}
+
+export function contactsFromNativePicker(selection, options = {}) {
+    const contacts = Array.isArray(selection) ? selection : [selection];
+    return contacts.map((contact) => contactFromNativePicker(contact, options));
+}
+
+function nativePickerPlugin(plugin) {
+    if (typeof plugin?.pickContacts === 'function' || typeof plugin?.pickContact === 'function') {
+        return plugin;
+    }
+    return null;
+}
+
+function webPicker(env) {
+    const picker = env?.navigator?.contacts;
+    return typeof picker?.select === 'function' ? picker : null;
+}
+
+/**
+ * Whether this runtime can open an OS-owned contact picker.
+ *
+ * @param {any} [env]
+ * @param {Record<string, Function> | null} [nativePlugin]
+ * @returns {boolean}
+ */
+export function hasNativeContactPicker(env = globalThis, nativePlugin = null) {
+    return nativePickerPlugin(nativePlugin) !== null || webPicker(env) !== null;
+}
+
+function pickedContacts(result) {
+    if (Array.isArray(result)) return result;
+    if (Array.isArray(result?.contacts)) return result.contacts;
+    if (result?.contact !== undefined) return result.contact ? [result.contact] : [];
+    return result ? [result] : [];
+}
+
+async function selectNativeContacts({ env, nativePlugin, multiple, fields, properties }) {
+    const plugin = nativePickerPlugin(nativePlugin);
+    if (plugin) {
+        if (multiple && typeof plugin.pickContacts === 'function') {
+            return pickedContacts(await plugin.pickContacts({ fields, multiple: true }));
+        }
+        if (typeof plugin.pickContact === 'function') {
+            return pickedContacts(await plugin.pickContact());
+        }
+        return pickedContacts(await plugin.pickContacts({ fields, multiple: false }));
+    }
+
+    const picker = webPicker(env);
+    if (picker) {
+        let supported = properties;
+        if (typeof picker.getProperties === 'function') {
+            const available = await picker.getProperties();
+            if (Array.isArray(available)) {
+                supported = properties.filter((property) => available.includes(property));
+            }
+        }
+        if (!supported.includes('name')) {
+            throw new Error('pickNativeContacts: the contact picker does not expose names');
+        }
+        return pickedContacts(await picker.select(supported, { multiple }));
+    }
+
+    throw new Error('pickNativeContacts: no native contact picker is available');
+}
+
+/**
+ * Open the platform contact picker and convert every selection into a contact.
+ * The function must be called directly from a user action on web platforms.
+ *
+ * @param {Object} [options]
+ * @param {any} [options.env]
+ * @param {Record<string, Function> | null} [options.nativePlugin]
+ * @param {boolean} [options.multiple]
+ * @param {string[]} [options.fields]
+ * @param {string[]} [options.properties]
+ * @param {ContactEntry[]} [options.entries]
+ * @param {string} [options.avatarSeed]
+ * @param {string} [options.now]
+ * @returns {Promise<Contact[]>}
+ */
+export async function pickNativeContacts(options = {}) {
+    const {
+        env = globalThis,
+        nativePlugin = null,
+        multiple = true,
+        fields = NATIVE_CONTACT_PICKER_FIELDS,
+        properties = WEB_CONTACT_PICKER_PROPERTIES,
+        ...contactOptions
+    } = options;
+    const selection = await selectNativeContacts({
+        env,
+        nativePlugin,
+        multiple: Boolean(multiple),
+        fields: [...fields],
+        properties: [...properties],
+    });
+    return contactsFromNativePicker(selection, contactOptions);
+}
+
+/**
+ * Open a single-selection platform contact picker.
+ *
+ * @param {Object} [options]
+ * @returns {Promise<Contact | null>}
+ */
+export async function pickNativeContact(options = {}) {
+    const contacts = await pickNativeContacts({ ...options, multiple: false });
+    return contacts[0] ?? null;
+}
+
+export const contactFromNativeContact = contactFromNativePicker;
+export const contactsFromNativeContacts = contactsFromNativePicker;

@@ -27,10 +27,10 @@ const SETTINGS = {
     },
 };
 
-function renderModal(messaging) {
+function renderModal(messaging, props = {}) {
     return render(
         <MessagingProvider shell="web" messaging={messaging}>
-            <AddAddressModal walletId="w1" accountId="acct-1" chainIds={[]} onClose={() => {}} />
+            <AddAddressModal walletId="w1" accountId="acct-1" chainIds={[]} onClose={() => {}} {...props} />
         </MessagingProvider>,
     );
 }
@@ -75,5 +75,48 @@ describe('Add address and an SDK that cannot build p2tr', () => {
         expect(generateReceiveAddress.mock.calls[0][0].addressType).toBe('p2wpkh');
         const text = await screen.findByText(/address type is not available/i);
         expect(text.textContent).not.toMatch(/unlocked/i);
+    });
+
+    it('uses the chain default for a hardware account inside a legacy wallet', async () => {
+        const generateReceiveAddress = vi.fn(async () => ({ address: 'bcrt1qnext' }));
+        const getNewestAddress = vi.fn(async () => ({
+            source: 'ledger',
+            addressType: 'p2pkh',
+        }));
+        renderModal({
+            getSettings: async () => SETTINGS,
+            listWallets: async () => [{ id: 'w1', format: 'counterwallet-legacy' }],
+            getNewestAddress,
+            getSupportedAddressTypes: async () => ({ supported: ['p2pkh', 'p2wpkh'] }),
+            generateReceiveAddress,
+        }, { chainIds: ['bitcoin-regtest'] });
+
+        await waitFor(() => expect(getNewestAddress).toHaveBeenCalledWith(
+            'w1', 'bitcoin-regtest', 'acct-1',
+        ));
+        await waitFor(() => expect(screen.getByRole('combobox', { name: 'Type' }))
+            .toHaveTextContent(/^P2WPKH/));
+        fireEvent.click(screen.getByRole('button', { name: 'Add Address' }));
+
+        await waitFor(() => expect(generateReceiveAddress).toHaveBeenCalledTimes(1));
+        expect(generateReceiveAddress.mock.calls[0][0].addressType).toBe('p2wpkh');
+    });
+
+    it('keeps p2pkh for the seed account inside a legacy wallet', async () => {
+        const generateReceiveAddress = vi.fn(async () => ({ address: 'mlegacy' }));
+        renderModal({
+            getSettings: async () => SETTINGS,
+            listWallets: async () => [{ id: 'w1', format: 'counterwallet-legacy' }],
+            getNewestAddress: async () => ({ source: 'hd', addressType: 'p2pkh' }),
+            getSupportedAddressTypes: async () => ({ supported: ['p2pkh', 'p2wpkh'] }),
+            generateReceiveAddress,
+        }, { chainIds: ['bitcoin-regtest'] });
+
+        await waitFor(() => expect(screen.getByRole('combobox', { name: 'Type' }))
+            .toHaveTextContent(/^P2PKH/));
+        fireEvent.click(screen.getByRole('button', { name: 'Add Address' }));
+
+        await waitFor(() => expect(generateReceiveAddress).toHaveBeenCalledTimes(1));
+        expect(generateReceiveAddress.mock.calls[0][0].addressType).toBe('p2pkh');
     });
 });

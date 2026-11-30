@@ -53,8 +53,10 @@ import {
  * @property {Set<string>} removedWallets  walletIds removed while this store is live, in memory only;
  *   every host built over the store reads it, so a torn-down host's late
  *   failure hook cannot queue a wallet a later host removed. Cleared by a seal
- * @property {number} bootedAt  wall-clock ms this store was built; the vault restore
- *   reads a 'broadcasting' PendingTx created after it as this process's own live call
+ * @property {number} bootedAt  wall-clock ms this store was built or last took a writer lease; the
+ *   vault restore reads a 'broadcasting' PendingTx created after it as this process's own live call.
+ *   A lease handoff restamps it, because a record another page wrote under an earlier lease
+ *   predates the new one and belongs to a call that page can no longer finish
  */
 
 /**
@@ -73,6 +75,21 @@ const PRUNED_PREFIX = BROADCAST_QUEUE_PRUNED_PREFIX;
 
 /** Journal length cap, shared by the engine and the lease reload. */
 export const OWED_SETTLEMENT_LIMIT = 50;
+
+/** Keep the newest ordinary records without ever trimming a reveal repair. */
+export function capOwedSettlementRecords(records) {
+    const kept = Array.isArray(records) ? records.slice() : [];
+    const revealCount = kept.filter((entry) => entry?.op === 'reveal').length;
+    let remove = kept.length - Math.max(OWED_SETTLEMENT_LIMIT, revealCount);
+    if (remove <= 0) return kept;
+    return kept.filter((entry) => {
+        if (remove > 0 && entry?.op !== 'reveal') {
+            remove -= 1;
+            return false;
+        }
+        return true;
+    });
+}
 
 /**
  * The key a journal record is known by in a `PersistedRecord`.
@@ -209,6 +226,17 @@ function withPersistedRecord(storage, persisted) {
             const queues = pair.queues;
             pair.owed = owed;
             await storage.saveSettlements(records);
+            commit(ticket, queues, owed);
+        };
+    }
+    if (typeof storage.savePair === 'function') {
+        wrapped.savePair = async (snapshot, records) => {
+            const ticket = ++issued;
+            const queues = queueKeysOf(snapshot);
+            const owed = owedKeysOf(records);
+            pair.queues = queues;
+            pair.owed = owed;
+            await storage.savePair(snapshot, records);
             commit(ticket, queues, owed);
         };
     }
@@ -366,6 +394,16 @@ function withLedger(storage, pruned) {
             // A stale entry only skips a wallet the blob no longer holds.
         }
     };
+    if (typeof storage.savePair === 'function') {
+        wrapped.savePair = async (snapshot, owed) => {
+            await storage.savePair(snapshot, owed);
+            try {
+                await pruned.queue(() => pruned.forget(snapshot));
+            } catch (_e) {
+                // A stale entry only skips a wallet the blob no longer holds.
+            }
+        };
+    }
     return wrapped;
 }
 
@@ -403,6 +441,26 @@ export function createBroadcastQueueStore({ storage = null, prunedLedger } = {})
 // Fold stored state into live collections without trusting stored sibling links.
 // Preserve live array and journal record identity for active routes and flushes.
 
+// Leave out stored rows this store removed while their save was refused: the
+// key held them at the last known write (`named`) and the live array no longer
+// does. A row whose transaction a live entry still carries is not a removal.
+// Returns `rows` itself when nothing was left out.
+function withoutLocalRemovals(rows, live, named) {
+    if (!Array.isArray(rows) || !live || !named) return rows;
+    const liveIds = new Set(live.map((entry) => entry?.id));
+    const liveTxs = new Set(live.flatMap((entry) => pendingTxIdsOfEntry(entry)));
+    const kept = rows.filter((row) => !(row && typeof row === 'object'
+        && named.has(row.id)
+        && !liveIds.has(row.id)
+        && !(row.pendingTxId && liveTxs.has(row.pendingTxId))));
+    return kept.length === rows.length ? rows : kept;
+}
+
+function pendingTxIdsOfEntry(entry) {
+    const ids = [entry?.pendingTxId, ...(Array.isArray(entry?.siblingPendingTxIds) ? entry.siblingPendingTxIds : [])];
+    return ids.filter((id) => typeof id === 'string' && id);
+}
+
 // Report whether anything was carried over that the stored key now lacks.
 function adoptStoredState(store, snapshot, settlements, known) {
     const pruned = store.prunedWallets;
@@ -414,7 +472,9 @@ function adoptStoredState(store, snapshot, settlements, known) {
             continue;
         }
         const live = store.queues.get(walletId);
-        const stored = adoptStoredQueueEntries(snapshot[walletId], live);
+        const rows = withoutLocalRemovals(snapshot[walletId], live, known.queues?.get(walletId));
+        if (rows !== snapshot[walletId]) carried = true;
+        const stored = adoptStoredQueueEntries(rows, live);
         const storedIds = new Set(stored.map((entry) => entry.id));
         const storedTxs = new Set(stored.map((entry) => entry.pendingTxId).filter(Boolean));
         const kept = (live ?? []).filter((entry) => isMemoryOnlyEntry(known.queues, walletId, entry)
@@ -454,12 +514,12 @@ function adoptStoredState(store, snapshot, settlements, known) {
             foldedCarried.set(later, folded);
         }
     }
-    store.owed = [
+    store.owed = capOwedSettlementRecords([
         ...keptStored,
         ...carriedOwed
             .filter((entry) => foldedCarried.get(entry) !== null)
             .map((entry) => foldedCarried.get(entry) ?? entry),
-    ].slice(-OWED_SETTLEMENT_LIMIT);
+    ]);
     return carried;
 }
 
@@ -477,6 +537,9 @@ function adoptStoredState(store, snapshot, settlements, known) {
  */
 export async function refreshBroadcastQueueStore(store) {
     if (!store || store.sealed) return false;
+    // The lease is exclusive and its release waits for every claimed call, so
+    // no 'broadcasting' record written before this point is still being sent.
+    store.bootedAt = Date.now();
     if (!store.storage) {
         store.dormant = false;
         return false;
@@ -514,10 +577,15 @@ export async function refreshBroadcastQueueStore(store) {
 
         if (carried || pruned?.size > 0) {
             const queues = toStoredQueueSnapshot(store.queues);
+            const owed = store.owed.map((entry) => ({ ...entry }));
             try {
-                await store.storage.save(queues);
-                if (typeof store.storage.saveSettlements === 'function') {
-                    await store.storage.saveSettlements(store.owed.map((entry) => ({ ...entry })));
+                if (typeof store.storage.savePair === 'function') {
+                    await store.storage.savePair(queues, owed);
+                } else {
+                    if (typeof store.storage.saveSettlements === 'function') {
+                        await store.storage.saveSettlements(owed);
+                    }
+                    await store.storage.save(queues);
                 }
                 pruned?.clear();
             } catch (_err) {

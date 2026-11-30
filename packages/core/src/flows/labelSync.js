@@ -52,12 +52,14 @@ import {
 import { decryptWalletSeed, decryptWalletPassphrase } from '../crypto/walletBlob.js';
 import { bip39MnemonicToSeed } from '../crypto/mnemonic.js';
 import { counterwalletMnemonicToSeedBytes } from '../crypto/counterwallet.js';
-import { WalletNotFoundError } from './unlockWallet.js';
+import { PassphraseRequiredError, WalletNotFoundError } from './unlockWallet.js';
 import { hardwareWalletRecord, isHardwareWallet, refuseHardwareWallet } from './hardwareWallet.js';
 import { submitAction } from './submitAction.js';
 import { ENVELOPE_MAX_PAYLOAD } from './fileSizeLimits.js';
 import { readRawFile } from './rawFileRead.js';
 import { activeSourceId } from '../shared/addressSelection.js';
+import { importedAddressIdsFor, importedAddressIdsOfWallet } from './_importedAddressIds.js';
+import { bip39PassphraseRefusal } from '../schemas/wallet.js';
 
 export const LABEL_SYNC_PAYLOAD_VERSION = 1;
 
@@ -103,8 +105,10 @@ export async function buildLabelSyncPayload({ vault, walletId, seed }) {
     const accountIds = new Set(
         allAccounts.filter((a) => a.walletId === walletId).map((a) => a.id),
     );
-    const importedIds = new Set(wallet.importedKeys.map((k) => k.addressId));
-
+    // Ids come off the record loaded above, so the payload never mixes two
+    // reads of the wallet: a record that vanished between them would
+    // otherwise publish a payload missing every imported-key label.
+    const importedIds = importedAddressIdsOfWallet(wallet);
     // Only carry addresses WITH a user-set label. Un-labeled HD
     // addresses are re-derivable; shipping their default labels would
     // just bloat the payload.
@@ -553,7 +557,7 @@ export async function publishLabelsNow(opts) {
  * way there (plaintext mnemonic, stored passphrase, master key) is zeroed
  * before this returns; the seed itself is the caller's to zero.
  *
- * The stored passphrase always wins. A non-null encryptedPassphrase means
+ * The stored passphrase always wins. A non-empty encryptedPassphrase means
  * the 25th word was captured once at setup; deriving from a caller-supplied
  * bip39Passphrase instead (the old typed-at-unlock path) would silently
  * compute the WRONG commitment key and publish labels under the wrong name,
@@ -561,6 +565,9 @@ export async function publishLabelsNow(opts) {
  * the caller passed. retainMasterKey hands back a fresh copy of the derived
  * master key (ours to zero, unlike a signer's) so that passphrase can be
  * opened without a second Argon2id round.
+ * An awaiting-capture BIP39 wallet is refused before decryption, legacy
+ * wallets reject a supplied passphrase, and unknown formats never fall
+ * through to BIP39 derivation.
  *
  * `masterKey`, when given, is a key already derived from `password` under
  * this wallet's own kdfParams; decryptWalletSeed copies it, and the caller
@@ -572,6 +579,23 @@ export async function publishLabelsNow(opts) {
 async function deriveLabelSyncSeed({ wallet, password, bip39Passphrase = '', masterKey }) {
     refuseHardwareWallet(wallet, 'label sync');
     const format = wallet.format ?? 'bip39';
+    const hasStoredPassphrase = typeof wallet.encryptedPassphrase === 'string'
+        && wallet.encryptedPassphrase.length > 0;
+    const passphraseRefusal = bip39PassphraseRefusal({
+        format,
+        passphraseEnabled: wallet.passphraseEnabled,
+        hasStoredPassphrase,
+        bip39Passphrase,
+    });
+    if (passphraseRefusal === 'passphrase-required') {
+        throw new PassphraseRequiredError(wallet.name);
+    }
+    if (passphraseRefusal === 'legacy-passphrase') {
+        throw new Error('deriveLabelSyncSeed: counterwallet-legacy wallets do not support a BIP39 passphrase');
+    }
+    if (passphraseRefusal === 'wif-only-passphrase') {
+        throw new Error('deriveLabelSyncSeed: wif-only wallets do not accept a BIP39 passphrase');
+    }
     let sessionMasterKey = null;
     const plaintext = await decryptWalletSeed({
         password,
@@ -584,16 +608,16 @@ async function deriveLabelSyncSeed({ wallet, password, bip39Passphrase = '', mas
     try {
         const mnemonic = new TextDecoder().decode(plaintext);
         let effectivePassphrase = bip39Passphrase;
-        if (wallet.encryptedPassphrase != null) {
+        if (format === 'bip39' && hasStoredPassphrase) {
             passphraseBytes = await decryptWalletPassphrase({
                 masterKey: sessionMasterKey,
                 encryptedPassphrase: wallet.encryptedPassphrase,
             });
             effectivePassphrase = new TextDecoder().decode(passphraseBytes);
         }
-        return format === 'counterwallet-legacy'
-            ? counterwalletMnemonicToSeedBytes(mnemonic)
-            : await bip39MnemonicToSeed(mnemonic, effectivePassphrase);
+        if (format === 'bip39') return await bip39MnemonicToSeed(mnemonic, effectivePassphrase);
+        if (format === 'counterwallet-legacy') return counterwalletMnemonicToSeedBytes(mnemonic);
+        throw new Error(`deriveLabelSyncSeed: unsupported wallet format "${format}"`);
     } finally {
         plaintext.fill(0);
         if (passphraseBytes) passphraseBytes.fill(0);
@@ -654,7 +678,7 @@ export function labelSyncSearchChainIds(chainRegistry, activeChainIds = []) {
 /**
  * @typedef {Object} RestoreLabelSyncResult
  * @property {boolean} restored               a payload authenticated and was applied
- * @property {'wif-only' | 'created' | 'no-chains' | null} skipped   why no search ran, when none did
+ * @property {'wif-only' | 'hardware' | 'created' | 'demo' | 'no-chains' | 'passphrase-required' | null} skipped   why no search ran, when none did
  * @property {string | null} chainId          chain the applied payload came from
  * @property {string | null} updatedAt        the applied payload's own timestamp
  * @property {string[]} searchedChainIds      chains the search actually reached
@@ -740,7 +764,7 @@ export async function restoreLabelSyncAfterImport({
 
     const base = {
         restored: false,
-        skipped: /** @type {'wif-only' | 'hardware' | 'created' | 'demo' | 'no-chains' | null} */ (null),
+        skipped: /** @type {'wif-only' | 'hardware' | 'created' | 'demo' | 'no-chains' | 'passphrase-required' | null} */ (null),
         chainId: /** @type {string | null} */ (null),
         updatedAt: /** @type {string | null} */ (null),
         searchedChainIds: /** @type {string[]} */ ([]),
@@ -762,6 +786,16 @@ export async function restoreLabelSyncAfterImport({
     }
     if (wallet.origin === 'demo') {
         return { ...base, skipped: 'demo' };
+    }
+    const hasStoredPassphrase = typeof wallet.encryptedPassphrase === 'string'
+        && wallet.encryptedPassphrase.length > 0;
+    if (bip39PassphraseRefusal({
+        format: wallet.format ?? 'bip39',
+        passphraseEnabled: wallet.passphraseEnabled,
+        hasStoredPassphrase,
+        bip39Passphrase,
+    }) === 'passphrase-required') {
+        return { ...base, skipped: 'passphrase-required' };
     }
     const uniqueChainIds = [...new Set(chainIds.filter((id) => typeof id === 'string' && id.length > 0))];
     if (uniqueChainIds.length === 0) {
@@ -877,7 +911,7 @@ function withTimeout(promise, ms, message) {
 
 /**
  * Default source-address picker: the chain's active (operating) address
- * when `activeEntry` resolves to one of this wallet's eligible addresses,
+ * when `activeEntry` resolves to an account or imported address in this wallet,
  * otherwise the newest external HD address on the chain across any account
  * in the wallet.
  *
@@ -889,12 +923,15 @@ function withTimeout(promise, ms, message) {
  * lines this up with the chain balance Send and Home show.
  */
 async function defaultPickFromAddress({ vault, walletId, descriptor, activeEntry }) {
-    const accounts = await vault.accounts.findBy('walletId', walletId);
+    const [accounts, importedIds] = await Promise.all([
+        vault.accounts.findBy('walletId', walletId),
+        importedAddressIdsFor(vault, walletId),
+    ]);
     const accountIds = new Set(accounts.map((a) => a.id));
-    if (accountIds.size === 0) return null;
+    if (accountIds.size === 0 && importedIds.size === 0) return null;
     const all = await vault.addresses.list();
     const eligible = all.filter(
-        (a) => accountIds.has(a.accountId)
+        (a) => (a.accountId ? accountIds.has(a.accountId) : importedIds.has(a.id))
             && a.chain === descriptor.coin
             && a.network === descriptor.networkKind,
     );

@@ -21,8 +21,9 @@
 //    so there is no pre-extension history left there to protect. When a
 //    mainnet height is finally pinned, update this assertion IN THE SAME
 //    CHANGE.
-// 2. The wallet leg is fully wired behind the gate: publish flow
-//    emission + form field, send-guard below-threshold plain-SEND lane,
+// 2. The publish leg is wired behind the deployment interlock, while the
+//    send guard follows thresholds the indexer has already recorded:
+//    publish flow emission + form field, below-threshold plain-SEND lane,
 //    readiness mirroring, and the TokenDetail display leg.
 
 import { strict as assert } from 'node:assert';
@@ -71,15 +72,21 @@ assert.match(limits, /gateMinAmount != null && String\(gateMinAmount\)\.length >
 const guard = read('packages', 'core', 'src', 'flows', 'gatedSendGuard.js');
 assert.match(guard, /export function gatedGroupThreshold/, 'pack-minimum threshold helper exported');
 assert.match(guard, /export async function splitGroupsByThreshold/, 'threshold split helper exported');
-assert.match(guard, /splitGroupsByThreshold\(\{\s*\n?\s*sdkRegistry, chainId, sdk, to/,
+assert.match(guard, /splitGroupsByThreshold\(\{\s*\n?\s*sdk, to/,
     'prepareGatedSend routes groups through the threshold lane');
+assert.doesNotMatch(guard, /resolveGateMinAmountActive/,
+    'send-side threshold decisions follow indexer records, not the publish interlock');
 assert.ok(guard.split('splitGroupsByThreshold({').length >= 3,
     'gatedSendReadiness mirrors the same lane');
 assert.match(guard, /if \(groups\.length === 0\) return null;/,
     'all-below-threshold composes a plain SEND');
 assert.match(guard, /GATED_SEND_BELOW_THRESHOLD/, 'dropped packs surface as a warning, not silence');
-assert.match(guard, /return allRequired;\s*\n\s*\}\s*\n\n\s*const requiredGroups/,
-    'unreadable destination balance degrades to all-required (valid-send direction)');
+// 18909: all-required on a failed read attached every key to a recipient
+// who may sit below the threshold; the split now refuses the send instead.
+assert.doesNotMatch(guard, /return allRequired;\s*\n\s*\}\s*\n\n\s*const requiredGroups/,
+    'unreadable destination balance must not degrade to all-required');
+assert.match(guard, /if \(amountScaled === null\) throw new Error\(/,
+    'an unreadable send amount refuses the send');
 
 // ---- 2d. Readiness plumbing: Send.jsx -> messaging -> host -------------
 const send = read('packages', 'core', 'src', 'shared', 'routes', 'Send.jsx');

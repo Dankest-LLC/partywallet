@@ -30,7 +30,11 @@ const POLICY = { allowedActions: ['SEND'], maxPerWindow: { hours: 24 } };
 const REQUEST = { psbt: 'aabbccdd', agentPublicNonce: '03' + 'c'.repeat(130), inputIndex: 0 };
 const NOW = 5_000_000_000_000;
 const HOUR = 60 * 60 * 1000;
-const FUTURE_STATE = { version: 1, entries: [{ t: NOW + HOUR, amount: '1' }] };
+const FUTURE_STATE = {
+    version: 1,
+    entries: [{ t: NOW + HOUR, amount: '1' }],
+    coverageStart: NOW - 24 * HOUR,
+};
 
 function mockSdk(verdict) {
     return {

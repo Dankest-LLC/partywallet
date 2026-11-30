@@ -34,14 +34,17 @@
 // tag and default label.
 
 import { createAddress } from '../schemas/address.js';
-import { addressSourceForSignerKind } from '../schemas/constants.js';
+import { addressSourceForSignerKind, isDeviceAddressSource } from '../schemas/constants.js';
 import { NoMatchingAccountError } from './receiveAddress.js';
 import { unlockWallet } from './unlockWallet.js';
 import { hardwareWalletRecord, refuseHardwareWallet } from './hardwareWallet.js';
 import { tickerForCoin } from '../registry/coinTicker.js';
-import { defaultAddressTypeForWallet } from './_defaultAddressType.js';
-import { indexSpaceSharedForAccount } from './_addressIndexSpace.js';
+import {
+    defaultAddressTypeForAccount,
+    indexSpaceSharedForAccount,
+} from './_addressIndexSpace.js';
 import { sdkSupportedAddressTypes } from './sdkAddressTypes.js';
+import { assertSignerOwnsAccount } from './addressCustody/accountCustody.js';
 
 const MAX_DERIVATION_INDEX = 0x7fffffff;
 
@@ -100,8 +103,8 @@ async function probeIndexFunding({
  * @property {string} chainId
  * @property {string} [accountId]               preferred, pick the Account by id
  * @property {number} [accountIndex]            fallback, pick by BIP44 index (default 0). Ignored when `accountId` is supplied.
- * @property {string} [addressType]             defaults by wallet format via
- *                                              defaultAddressTypeForWallet (p2pkh for counterwallet-legacy)
+ * @property {string} [addressType]             defaults by account derivation source
+ *                                              (p2pkh only for the legacy seed account)
  * @property {string} [label]                   defaults to "<TICKER> Dispenser #N+1" (e.g. "BTC Dispenser #2")
  */
 
@@ -142,12 +145,11 @@ export async function dispenserAddress({
     if (!descriptor) {
         throw new Error(`dispenserAddress: unknown chain "${chainId}"`);
     }
-    const type = addressType
-        ?? await defaultAddressTypeForWallet(vault, walletId, descriptor);
-    if (!descriptor.addressTypes.includes(type)) {
-        throw new Error(
-            `dispenserAddress: addressType "${type}" not supported on ${chainId}`,
-        );
+    let walletRecord;
+    try {
+        walletRecord = await vault.wallets?.get(walletId);
+    } catch {
+        walletRecord = undefined;
     }
 
     // Find the matching Account. Prefer `accountId` when supplied; fall
@@ -180,6 +182,14 @@ export async function dispenserAddress({
     // dispenser the key already in use as a personal receive address -
     // the exact collision the "never collides" note above rules out.
     const allAddresses = await vault.addresses.list();
+    const type = addressType ?? defaultAddressTypeForAccount(descriptor, walletRecord?.format, {
+        account, addresses: allAddresses, signerKind: providedSigner?.kind,
+    });
+    if (!descriptor.addressTypes.includes(type)) {
+        throw new Error(
+            `dispenserAddress: addressType "${type}" not supported on ${chainId}`,
+        );
+    }
     const sharedIndexSpace = await indexSpaceSharedForAccount(vault, walletId, {
         account, addresses: allAddresses, signerKind: providedSigner?.kind,
     });
@@ -196,7 +206,7 @@ export async function dispenserAddress({
         // external index space per account, so a Trezor account keeps
         // allocating index+1 instead of colliding at 0. imported-wif /
         // watch-only have a null derivationPath and drop out below.
-        if (a.source !== 'hd' && a.source !== 'trezor' && a.source !== 'ledger') continue;
+        if (a.source !== 'hd' && !isDeviceAddressSource(a.source)) continue;
         if (typeof a.derivationPath !== 'string') continue;
         const parts = a.derivationPath.split('/');
         // BIP44-style path: m / purpose' / coin' / account' / change / index
@@ -225,6 +235,8 @@ export async function dispenserAddress({
     const signerKind = signer.kind;
 
     try {
+        // Inside the try so an unlocked seed is locked again on refusal.
+        assertSignerOwnsAccount(signer, account.id, allAddresses, 'dispenserAddress');
         const addressSource = addressSourceForSignerKind(signerKind);
         // Fill the lowest gap below `highest` whose address the chain has
         // never funded; a gap the chain shows was actually used stays
@@ -237,10 +249,7 @@ export async function dispenserAddress({
         // to a public mainnet explorer. Without the probe every gap counts
         // as used, the answer a failed probe already gives, and the range
         // grows past them.
-        let probeGaps = true;
-        try {
-            probeGaps = (await vault.wallets?.get(walletId))?.origin !== 'demo';
-        } catch { /* unreadable record: probe as before */ }
+        const probeGaps = walletRecord?.origin !== 'demo';
         const supportedTypes = sdkSupportedAddressTypes(sdk, descriptor.addressTypes)
             ?? descriptor.addressTypes;
         const fundingTypes = sharedIndexSpace

@@ -74,9 +74,17 @@ export function assertBuiltActionMatchesIntent({
     // phase-1 expected set drops them all, exactly as composeForConfirm drops
     // its deferred outputs.
     const chunk = !bareNativePayment && isChunkEncoding(encoded.encoding);
-    const envelopePair = Boolean(encoded.revealPsbt || encoded.envelope);
+    // The TAPROOT label alone makes a pair: the lane check admits TAPROOT only
+    // because its reveal is checked below, so a label with no reveal is refused.
+    const envelopePair = Boolean(encoded.revealPsbt || encoded.envelope || encoded.encoding === 'TAPROOT');
     if (envelopePair && !(encoded.revealPsbt && encoded.envelope)) {
         throw new TamperDetectedError(MISMATCH, { reason: 'envelope-incomplete' });
+    }
+    // A reveal pair under any label but TAPROOT is an answer this lane cannot
+    // verify: the content checks follow the label, so the pair would go out
+    // checked as a carrier it is not.
+    if (!bareNativePayment && envelopePair && encoded.encoding !== 'TAPROOT') {
+        throw new TamperDetectedError(MISMATCH, { reason: 'envelope-label-mismatch' });
     }
     const envelope = envelopePair ? encoded.envelope : null;
     const expectedCustom = [
@@ -106,6 +114,7 @@ export function assertBuiltActionMatchesIntent({
         rawDataCompressed: false,
         network: sdk.config && sdk.config.network,
         verifyCarrierScripts: sdk.decoder?.verifyCarrierScripts,
+        rawDataMatches: sdk.decoder?.rawDataMatches,
     });
 
     if (envelope) {
@@ -115,6 +124,7 @@ export function assertBuiltActionMatchesIntent({
             envelope,
             ownAddresses: own,
             actionString,
+            rawData: rawData ?? null,
             decodeRevealAction: () => sdk.decoder.decodeActionFromPsbt(encoded.revealPsbt),
             revealPsbt: encoded.revealPsbt,
             network: sdk.config && sdk.config.network,

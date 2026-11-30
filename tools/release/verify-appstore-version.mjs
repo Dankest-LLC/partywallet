@@ -88,6 +88,7 @@ import { createSign, createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isInvokedDirectly } from './is-invoked-directly.mjs';
 
 import {
     storeVersionFromTag, marketingVersionFromTag, MAX_LANE_N,
@@ -214,7 +215,9 @@ export function bundleIdFromProject(wsRoot = WS_ROOT) {
     const text = readFileSync(pbx, 'utf8');
     const ids = [...text.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)]
         .map((m) => m[1].trim().replace(/^"|"$/g, ''))
-        .filter((id) => !id.endsWith('.uitests') && !id.endsWith('.tests'));
+        .filter((id) => !id.endsWith('.uitests') && !id.endsWith('.tests')
+            && id !== 'io.xchain.wallet.ios.watch'
+            && id !== 'io.xchain.wallet.ios.watch.widgets');
     const unique = [...new Set(ids)];
     if (unique.length !== 1) {
         throw new Error(
@@ -996,6 +999,6 @@ async function main() {
     return outcome.exit;
 }
 
-if (process.argv[1] && process.argv[1].endsWith('verify-appstore-version.mjs')) {
+if (isInvokedDirectly(import.meta.url)) {
     process.exitCode = await main();
 }

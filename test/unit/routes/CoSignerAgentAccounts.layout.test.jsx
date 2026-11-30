@@ -207,12 +207,17 @@ describe('Agent account page', () => {
         expect(messaging.listCoSignRequests).toHaveBeenCalledWith({ accountId: 'acct-1' });
     });
 
-    it('says why an out-of-rules request waits and keeps Approve off', async () => {
-        mountDetail({
+    it('keeps Approve enabled and explains an out-of-rules refusal without messaging', async () => {
+        const messaging = mountDetail({
             pending: [{ id: 'req-2', action: 'SWAP', amount: '500', tick: 'PEPECASH', policyOk: false, policyReason: 'POLICY_TOKEN_NOT_ALLOWED' }],
         });
-        expect(await screen.findByText("Outside the rules: the token is not on this account's list of allowed tokens")).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+        const reason = "Outside the rules: the token is not on this account's list of allowed tokens";
+        expect(await screen.findByText(reason)).toBeInTheDocument();
+        const approve = screen.getByRole('button', { name: 'Approve' });
+        expect(approve).toBeEnabled();
+        fireEvent.click(approve);
+        expect(await screen.findByTestId('cosign-approve-refusal')).toHaveTextContent(reason);
+        expect(messaging.focusCoSignRequest).not.toHaveBeenCalled();
     });
 
     it('starts at the identity card when nothing waits, with name, status and balance only (G16)', async () => {

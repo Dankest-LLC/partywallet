@@ -335,39 +335,75 @@ export async function classifyRecipientEntriesAsync(entries, chain, options = {}
  *
  * Stored items arrive either as bare strings or as `{ address }` /
  * `{ item }` rows depending on the read; both are accepted. Matching is
- * exact first, then case-insensitive, since bech32 is case-folding while
- * base58 is not.
+ * exact first. A valid submitted address also matches an invalid stored
+ * spelling with the same indexer identity. A different valid stored address
+ * never folds onto it because base58 case variants can name different keys.
+ *
+ * The check runs both ways. A LIST item can travel as a `^id` reference the
+ * indexer resolves at index time, so the stored list can also hold an address
+ * nobody submitted; `unexpected` names those, in stored order, because the
+ * airdrop would pay them. A stored spelling that equals a valid submitted
+ * address under that guarded rule is never unexpected.
  *
  * @param {string[]} expected  addresses the wallet submitted
  * @param {Array<string|{address?: string, item?: string}>} stored  list read back from the chain
- * @returns {{ expectedCount: number, storedCount: number, missing: string[], ok: boolean }}
+ * @returns {{ expectedCount: number, storedCount: number, missing: string[], unexpected: string[], ok: boolean }}
  */
 export function reconcileStoredList(expected, stored) {
     const want = Array.isArray(expected) ? expected.map((a) => String(a ?? '').trim()) : [];
     const got = Array.isArray(stored) ? stored : [];
     const gotExact = new Set();
-    const gotBech32 = new Set();
     for (const row of got) {
         const s = String(
             (row && typeof row === 'object' ? (row.address ?? row.item ?? '') : row) ?? '',
         ).trim();
         if (!s) continue;
         gotExact.add(s);
-        if (isValidBech32Address(s)) gotBech32.add(s.toLowerCase());
     }
-    const missing = want.filter((a) => a
-        && !gotExact.has(a)
-        && !(isValidBech32Address(a) && gotBech32.has(a.toLowerCase())));
+    const gotByIdentity = valuesByIdentity(gotExact);
+    const wantByIdentity = valuesByIdentity(want);
+    const missing = want.filter((a) => a && !storedMemberMatches(a, gotByIdentity));
+    const unexpected = [...gotExact].filter((s) => !storedSpellingMatches(s, wantByIdentity));
     return {
         expectedCount: want.length,
         storedCount: gotExact.size,
         missing,
-        ok: missing.length === 0,
+        unexpected,
+        ok: missing.length === 0 && unexpected.length === 0,
     };
 }
 
-function isValidBech32Address(address) {
-    return BECH32_PREFIX.test(address) && isValidAddressAnyNetwork(address);
+function valuesByIdentity(values) {
+    const byIdentity = new Map();
+    for (const value of values) {
+        const identity = indexAddressIdentity(value);
+        const atIdentity = byIdentity.get(identity) || [];
+        atIdentity.push(value);
+        byIdentity.set(identity, atIdentity);
+    }
+    return byIdentity;
+}
+
+function sameStoredMember(submitted, stored) {
+    if (submitted === stored) return true;
+    if (!isValidAddressAnyNetwork(submitted)) return false;
+    if (indexAddressIdentity(submitted) !== indexAddressIdentity(stored)) return false;
+    return !isValidAddressAnyNetwork(stored)
+        || bech32IdentityKey(stored) === bech32IdentityKey(submitted);
+}
+
+function storedMemberMatches(submitted, gotByIdentity) {
+    const candidates = gotByIdentity.get(indexAddressIdentity(submitted)) || [];
+    return candidates.some((stored) => sameStoredMember(submitted, stored));
+}
+
+function storedSpellingMatches(stored, wantByIdentity) {
+    const candidates = wantByIdentity.get(indexAddressIdentity(stored)) || [];
+    return candidates.some((submitted) => sameStoredMember(submitted, stored));
+}
+
+function indexAddressIdentity(address) {
+    return address.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
 /**

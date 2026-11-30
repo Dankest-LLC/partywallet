@@ -11,7 +11,7 @@
 import { parse } from '@babel/parser';
 import _traverse from '@babel/traverse';
 import { IntlMessageFormat } from 'intl-messageformat';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     formatOrList,
@@ -27,16 +27,40 @@ import { en } from '../../packages/core/src/i18n/locales/en/index.js';
 const traverse = _traverse.default || _traverse;
 const TEST_LOCALE = 'unit-partial';
 const TRANSLATION_KEY = /^[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+$/;
+const TRANSLATION_LITERAL = /['"`][a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+['"`]/;
 const URL_HOST = /^(?:[a-z0-9-]+\.)+(?:com|io|org)$/i;
-const sharedSources = import.meta.glob(
-    '../../packages/core/src/shared/**/*.{js,jsx}',
-    { query: '?raw', import: 'default', eager: true },
-);
-const uriSources = import.meta.glob(
-    '../../packages/core/src/uri/**/*.{js,jsx}',
-    { query: '?raw', import: 'default', eager: true },
-);
-const packageSources = { ...sharedSources, ...uriSources };
+const pendingWatchKeys = new Map([
+    ['watch.title', 'WD-067'],
+    ['watch.showWallet', 'WD-064'],
+    ['watch.tokens', 'WD-064'],
+    ['watch.tokens.followHome', 'WD-064'],
+    ['watch.tokens.pinnedOnly', 'WD-064'],
+    ['watch.startIn', 'WD-064'],
+    ['watch.startIn.fiat', 'WD-064'],
+    ['watch.startIn.units', 'WD-064'],
+    ['watch.showTotal', 'WD-064'],
+    ['watch.backgroundActivityCheck', 'WD-065'],
+    ['watch.value.on', 'WD-064'],
+    ['watch.value.off', 'WD-064'],
+    ['watch.status.title', 'WD-066'],
+    ['watch.status.paired', 'WD-066'],
+    ['watch.status.installed', 'WD-066'],
+    ['watch.status.reachable', 'WD-066'],
+    ['watch.status.lastSync', 'WD-066'],
+    ['watch.status.hint.pairApple', 'WD-066'],
+    ['watch.status.hint.installApple', 'WD-066'],
+    ['watch.status.hint.installWear', 'WD-066'],
+    ['watch.status.hint.unreachable', 'WD-066'],
+    ['watch.sendTestAlert', 'WD-066'],
+    ['watch.testAlert.title', 'WD-066'],
+    ['watch.testAlert.body', 'WD-066'],
+    ['watch.removeData', 'WD-066'],
+    ['watch.newActivity.title', 'WD-075'],
+    ['watch.newActivity.body', 'WD-075'],
+    ['watch.torUnavailable', 'WD-065'],
+    ['watch.openOnPhone', 'WD-075'],
+    ['watch.mobileAutopayNotice', 'WD-077'],
+]);
 const packageKeySources = import.meta.glob(
     [
         '../../packages/**/*.{js,jsx}',
@@ -52,28 +76,51 @@ const packageKeySources = import.meta.glob(
     ],
     { query: '?raw', import: 'default', eager: true },
 );
+const SHARED_SOURCE_PREFIX = '../../packages/core/src/shared/';
+const URI_SOURCE_PREFIX = '../../packages/core/src/uri/';
+const packageSources = Object.fromEntries(Object.entries(packageKeySources).filter(([file]) => (
+    file.startsWith(SHARED_SOURCE_PREFIX) || file.startsWith(URI_SOURCE_PREFIX)
+)));
+const sharedSourceFiles = new Set(Object.keys(packageKeySources).filter(
+    (file) => file.startsWith(SHARED_SOURCE_PREFIX),
+));
 
 function translationUsage(source, acceptsInjectedTranslator = false) {
+    // Most package files cannot contain a translation key or import t. Avoid
+    // paying for a Babel parse until the raw source can contribute to either.
+    if (!TRANSLATION_LITERAL.test(source) && !source.includes('/i18n/index.js')) {
+        return { importsT: false, keys: new Set() };
+    }
     const ast = parse(source, { sourceType: 'module', plugins: ['jsx'] });
     let importsT = false;
     const keys = new Set();
 
-    traverse(ast, {
-        ImportDeclaration(path) {
-            if (!path.node.source.value.endsWith('/i18n/index.js')) return;
-            importsT = path.node.specifiers.some((specifier) => (
+    // A scoped Babel traversal is needed by the placeholder audit below, but
+    // this scan only visits imports and literals. Walking child nodes directly
+    // avoids constructing bindings for every package file.
+    const pending = [ast.program];
+    while (pending.length > 0) {
+        const node = pending.pop();
+        if (node.type === 'ImportDeclaration' && node.source.value.endsWith('/i18n/index.js')) {
+            importsT ||= node.specifiers.some((specifier) => (
                 specifier.type === 'ImportSpecifier' && specifier.imported.name === 't'
             ));
-        },
-        StringLiteral(path) {
-            if (TRANSLATION_KEY.test(path.node.value) && !URL_HOST.test(path.node.value)) keys.add(path.node.value);
-        },
-        TemplateLiteral(path) {
-            if (path.node.expressions.length !== 0) return;
-            const value = path.node.quasis[0]?.value.cooked;
+        } else if (node.type === 'StringLiteral') {
+            if (TRANSLATION_KEY.test(node.value) && !URL_HOST.test(node.value)) keys.add(node.value);
+        } else if (node.type === 'TemplateLiteral' && node.expressions.length === 0) {
+            const value = node.quasis[0]?.value.cooked;
             if (value && TRANSLATION_KEY.test(value) && !URL_HOST.test(value)) keys.add(value);
-        },
-    });
+        }
+        for (const value of Object.values(node)) {
+            if (Array.isArray(value)) {
+                for (const child of value) {
+                    if (child && typeof child.type === 'string') pending.push(child);
+                }
+            } else if (value && typeof value.type === 'string') {
+                pending.push(value);
+            }
+        }
+    }
 
     return {
         importsT,
@@ -83,6 +130,10 @@ function translationUsage(source, acceptsInjectedTranslator = false) {
 
 function missingTranslationKeys(keys, dictionary) {
     return [...keys].filter((key) => typeof dictionary[key] !== 'string').sort();
+}
+
+function unreferencedTranslationKeys(keys, referencedKeys, pendingKeys = new Map()) {
+    return keys.filter((key) => !referencedKeys.has(key) && !pendingKeys.has(key));
 }
 
 function messageVariables(message) {
@@ -225,6 +276,14 @@ function unbalancedBrace(message) {
     }
     return depth === 0 ? null : message.length;
 }
+
+let packageTranslationUsage;
+
+beforeAll(() => {
+    packageTranslationUsage = new Map(Object.entries(packageKeySources).map(([file, source]) => (
+        [file, translationUsage(source, true)]
+    )));
+});
 
 beforeEach(async () => {
     if (getLocale() !== 'en') await setLocale('en');
@@ -569,8 +628,8 @@ describe('translations', () => {
             ['components.leftNav.governance', 'walletMenu.group.governance'],
             // The side menu, command palette and menu model share the Trade group label.
             ['components.leftNav.groupTrade', 'palette.category.trade', 'walletMenu.group.trade'],
-            // The side menu, Settings and menu model share the Wallet group label.
-            ['components.leftNav.groupWallet', 'settings.thisWallet.wallet', 'walletMenu.group.wallet'],
+            // The side menu, backup fallback, Settings and menu model share the Wallet group label.
+            ['components.leftNav.groupWallet', 'settings.backup.walletFallback', 'settings.thisWallet.wallet', 'walletMenu.group.wallet'],
             // The order book's size column and its size field label, and the Publish File review's size row.
             ['components.orderbookPanel.size', 'components.orderbookPanel.sizeLabel', 'publishFile.details.size'],
             // The order panel's Market label and the token page's Market section.
@@ -581,6 +640,9 @@ describe('translations', () => {
             ['components.placeOrderPanel.swap', 'palette.tradeSwap.title'],
             // The signing screen's title and the wallet menu row that opens Sign transaction.
             ['components.psbtConfirmScreen.signTransaction', 'walletMenu.row.signTransaction'],
+            // Re-sending an interrupted queued send, retrying a desktop update
+            // download and retrying a balance load.
+            ['components.queuedBroadcastBanner.trySendingAgain', 'desktopUpdate.retry', 'home.retryBalances'],
             // (The queued banner's Send Now is a Title Case button now, so it no
             // longer shares the multisig pill's "Send now" text.)
             // The token list editor's field label and the Home Tokens tab.
@@ -609,13 +671,11 @@ describe('translations', () => {
             ['coSigner.detail.turnOn', 'settings.toggle.turnOn'],
             // A token count on an agent account and the Project Tokens section's closed summary.
             ['coSigner.tokenCount', 'projectRoster.tokenCount'],
-            // The Extra Passphrase section's closed summary reads Off or On, as the Settings switch states do;
+            // The Extra Passphrase section's closed summary reads Off or On, as the Watch and Settings switch states do;
             // Off is also the localhost password timeout's off choice (its help says Off asks every time),
             // the form-draft dropdown's off choice and the Settings row status for a feature that is off.
-            ['createWallet.extraPassphraseOff', 'settings.developer.offAlwaysPrompt', 'settings.privacy.off'],
-            ['createWallet.extraPassphraseOn', 'settings.page.on'],
-            // Retrying a desktop update download and retrying a balance load.
-            ['desktopUpdate.retry', 'home.retryBalances'],
+            ['createWallet.extraPassphraseOff', 'settings.developer.offAlwaysPrompt', 'settings.privacy.off', 'watch.value.off'],
+            ['createWallet.extraPassphraseOn', 'settings.page.on', 'watch.value.on'],
             // Every action form's From field: Execute contract, Send and Unbind controller.
             ['execute.caller', 'send.fields.from', 'unbindForm.from'],
             // Loading addresses on Execute contract and on the unbind form.
@@ -636,8 +696,8 @@ describe('translations', () => {
             ['governance.statusFilter.all', 'history.filters.allStatuses'],
             // Closed is the same status on a poll and a swap.
             ['governance.statusFilter.closed', 'mySwaps.status.closed'],
-            // The filter heading and action-status prefix use the same noun.
-            ['governance.statusFilter.label', 'history.filters.statusHeader', 'parallelComposer.statusPrefix'],
+            // The filter heading, action-status prefix and Watch status section use the same noun.
+            ['governance.statusFilter.label', 'history.filters.statusHeader', 'parallelComposer.statusPrefix', 'watch.status.title'],
             // Open is the status label and the developer folder action.
             ['governance.statusFilter.open', 'settings.developer.open'],
             // A governance proposal that has not opened and a transaction timeline stage not reached yet.
@@ -791,12 +851,20 @@ describe('translations', () => {
             .toEqual(['status.failed']);
     });
 
+    it('limits pending Watch claims to their exact keys', () => {
+        expect(unreferencedTranslationKeys(
+            ['watch.title', 'watch.unclaimed'],
+            new Set(),
+            new Map([['watch.title', 'WD-067']]),
+        )).toEqual(['watch.unclaimed']);
+    });
+
     it('keeps English keys synchronized with package source', () => {
         const translatedFiles = [];
         const usedKeys = new Set();
 
-        for (const [file, source] of Object.entries(sharedSources)) {
-            const usage = translationUsage(source);
+        for (const [file, usage] of packageTranslationUsage) {
+            if (!sharedSourceFiles.has(file)) continue;
             if (!usage.importsT) continue;
             translatedFiles.push(file);
             for (const key of usage.keys) usedKeys.add(key);
@@ -811,11 +879,12 @@ describe('translations', () => {
         expect(missingTranslationKeys(usedKeys, en)).toEqual([]);
 
         const referencedKeys = new Set(usedKeys);
-        for (const source of Object.values(packageKeySources)) {
-            const usage = translationUsage(source, true);
+        for (const usage of packageTranslationUsage.values()) {
             for (const key of usage.keys) referencedKeys.add(key);
         }
 
-        expect(Object.keys(en).filter((key) => !referencedKeys.has(key))).toEqual([]);
+        expect(unreferencedTranslationKeys(Object.keys(en), referencedKeys, pendingWatchKeys))
+            .toEqual([]);
+        expect([...pendingWatchKeys].filter(([key]) => typeof en[key] !== 'string')).toEqual([]);
     });
 });
