@@ -122,12 +122,11 @@ describe('onboarding and Home layout guards', () => {
         expect(licenseBranch).not.toContain('<PageHeader');
         for (const shellSource of shellSources) {
             expect(shellSource).toContain('onLicenseGateVisibleChange={setLicenseGateVisible}');
-            expect(shellSource).toContain("const hideChromeForLicense = unlockedView === 'add-wallet' && licenseGateVisible;");
-            expect(shellSource).toContain('chromeHidden={hideChromeForLicense}');
+            expect(shellSource).toContain('chromeHidden={licenseGateVisible}');
         }
         // The layout withholds every chrome slot while the licence shows.
         for (const slot of ['nav', 'bottomBar', 'header', 'notices']) {
-            expect(layoutSource).toContain(`const ${slot} = chromeHidden ? null : ${slot}Slot;`);
+            expect(layoutSource).toMatch(new RegExp(`if \\(chromeHidden\\) \\{[^}]*\\b${slot} = null;`));
         }
         expect(onboardingSource).toContain('data-onboarding-welcome-header=""');
         expect(onboardingCss).toMatch(/\.welcomeHeader\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/s);

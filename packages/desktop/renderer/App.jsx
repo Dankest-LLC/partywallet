@@ -316,7 +316,6 @@ function AppInner() {
     });
     const unlockedView = nav.view;
     const setUnlockedView = nav.navigate;
-    const hideChromeForLicense = unlockedView === 'add-wallet' && licenseGateVisible;
     // A page opened from the sidebar, bottom bar, menu or palette is a root:
     // the history starts over on it and it shows no Back.
     // Every root open clears the form's source token, so no shell entry point
@@ -3683,9 +3682,9 @@ function AppInner() {
             // pending-COINPAY scan.
             const unlockedTree = (
                 <FullLayoutWithNav
-                    chromeHidden={hideChromeForLicense}
+                    chromeHidden={licenseGateVisible}
                     routeKey={`${unlockedView}:${palette.navigationKey}`}
-                    nav={(
+                    nav={
                         <LeftNav
                             currentView={unlockedView}
                             onSelect={handleShellSelect}
@@ -3699,16 +3698,16 @@ function AppInner() {
                             hasDexSurface
                             isSignerMode={isSignerMode}
                         />
-                    )}
-                    bottomBar={(
+                    }
+                    bottomBar={
                         <BottomTabBar
                             currentView={unlockedView}
                             onSelect={handleShellSelect}
                             onOpenSettings={handleOpenSettings}
                             isSignerMode={isSignerMode}
                         />
-                    )}
-                    header={(
+                    }
+                    header={
                         <ShellAppHeader
                             walletId={activeWalletId}
                             accountId={activeAccountId}
@@ -3722,8 +3721,8 @@ function AppInner() {
                             isWatcherMode={isWatcherMode}
                             activeWallet={activeWalletId ? { id: activeWalletId, name: activeWalletName } : null}
                         />
-                    )}
-                    notices={(
+                    }
+                    notices={
                         activeWalletId ? (
                             <>
                                 {/* An erase scheduled from a lock screen (another window) shows first. */}
@@ -3735,7 +3734,7 @@ function AppInner() {
                                 {isDemoWallet(activeWalletId) ? null : <ReachabilityBanner />}
                             </>
                         ) : null
-                    )}
+                    }
                 >
                     <ShellRouteOutlet
                         routeKey={unlockedView}

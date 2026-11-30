@@ -488,14 +488,14 @@ function SideMenuEdge({
  *   shows, the app bar, menu, notices and tab bar are all withheld.
  * @param {import('react').ReactNode} props.children
  */
-export function FullLayoutWithNav({
-    nav: navSlot, bottomBar: bottomBarSlot, header: headerSlot, notices: noticesSlot, chromeHidden = false, children,
-}) {
-    const { routeKey } = arguments[0];
-    const nav = chromeHidden ? null : navSlot;
-    const bottomBar = chromeHidden ? null : bottomBarSlot;
-    const header = chromeHidden ? null : headerSlot;
-    const notices = chromeHidden ? null : noticesSlot;
+export function FullLayoutWithNav({ nav, bottomBar, header, notices, children }) {
+    const { routeKey, chromeHidden = false } = arguments[0];
+    if (chromeHidden) {
+        nav = null;
+        bottomBar = null;
+        header = null;
+        notices = null;
+    }
     const [layoutRef, tier] = useLayoutTier();
     const previousRouteKeyRef = useRef(routeKey);
     const sidebar = showsSidebar(tier) ? nav : null;

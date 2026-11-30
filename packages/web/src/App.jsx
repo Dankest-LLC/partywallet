@@ -447,7 +447,6 @@ function AppInner({ pwaInstall }) {
     });
     const unlockedView = nav.view;
     const setUnlockedView = nav.navigate;
-    const hideChromeForLicense = unlockedView === 'add-wallet' && licenseGateVisible;
     // A page opened from the sidebar, bottom bar, menu or palette is a root:
     // the history starts over on it and it shows no Back.
     // Every root open clears the form's source token, so no shell entry point
@@ -3636,9 +3635,9 @@ function AppInner({ pwaInstall }) {
                 // that used to disagree with the CSS and leave 640-899px with
                 // no navigation at all.
                 <FullLayoutWithNav
-                    chromeHidden={hideChromeForLicense}
+                    chromeHidden={licenseGateVisible}
                     routeKey={`${unlockedView}:${palette.navigationKey}`}
-                    nav={(
+                    nav={
                         <LeftNav
                             currentView={unlockedView}
                             onSelect={handleMenuSelect}
@@ -3650,16 +3649,16 @@ function AppInner({ pwaInstall }) {
                             hasDexSurface={DEX_SURFACE_ENABLED}
                             isSignerMode={isSignerMode}
                         />
-                    )}
-                    bottomBar={(
+                    }
+                    bottomBar={
                         <BottomTabBar
                             currentView={unlockedView}
                             onSelect={handleMenuSelect}
                             onOpenSettings={handleOpenSettings}
                             isSignerMode={isSignerMode}
                         />
-                    )}
-                    header={(
+                    }
+                    header={
                         activeWalletId ? (
                             <>
                                 {/* Persistent global header: brand + menu /
@@ -3683,8 +3682,8 @@ function AppInner({ pwaInstall }) {
                                 />
                             </>
                         ) : null
-                    )}
-                    notices={(
+                    }
+                    notices={
                         activeWalletId ? (
                             <>
                                 {/* A second tab's lock screen can schedule the erase; it shows first. */}
@@ -3703,7 +3702,7 @@ function AppInner({ pwaInstall }) {
                                 <UpdateNoticeBanner />
                             </>
                         ) : null
-                    )}
+                    }
                 >
                     <ShellRouteOutlet
                         routeKey={unlockedView}

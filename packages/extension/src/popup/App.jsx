@@ -387,7 +387,6 @@ function AppInner({ canOpenInTab, titleEnabled }) {
     });
     const unlockedView = nav.view;
     const setUnlockedView = nav.navigate;
-    const hideChromeForLicense = unlockedView === 'add-wallet' && licenseGateVisible;
     // A page opened from the bottom bar, menu or palette is a root: the
     // history starts over on it and it shows no Back.
     // Every root open clears the form's source token, so no shell entry point
@@ -3824,7 +3823,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                     and keep the bottom tab bar; a full-screen tab gets the
                     icon rail from 640px and the labelled side menu from 900px. */}
                 <FullLayoutWithNav
-                    chromeHidden={hideChromeForLicense}
+                    chromeHidden={licenseGateVisible}
                     routeKey={`${unlockedView}:${palette.navigationKey}`}
                     nav={(
                         <LeftNav
