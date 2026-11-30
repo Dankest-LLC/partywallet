@@ -58,7 +58,12 @@ function makeFixture() {
     put(join(root, 'packages/mobile/scripts/ui-dump.js'), readFileSync(UI_DUMP_SOURCE));
     put(join(root, 'package.json'), '{"type":"module"}\n');
     put(join(root, 'test/fixtures/watch/expected/balances.json'), JSON.stringify({
-        'snapshot-rows50': { rows: ['Balances'] },
+        'snapshot-rows50': {
+            fiat: {
+                header: { text: 'Balances' },
+                lines: [],
+            },
+        },
     }));
     put(log, '');
     put(
