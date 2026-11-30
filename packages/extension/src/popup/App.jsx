@@ -365,6 +365,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                 ? (extensionHandoff.variant === 'freewallet' ? 'import-freewallet' : 'import')
                 : 'welcome'),
     );
+    const [licenseGateVisible, setLicenseGateVisible] = useState(false);
     // One navigation history: opening a page pushes it, Back pops it, and each
     // entry keeps its page's item (navContext below). A hand-off tab starts on
     // the page the popup sent it to.
@@ -386,6 +387,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
     });
     const unlockedView = nav.view;
     const setUnlockedView = nav.navigate;
+    const hideChromeForLicense = unlockedView === 'add-wallet' && licenseGateVisible;
     // A page opened from the bottom bar, menu or palette is a root: the
     // history starts over on it and it shows no Back.
     // Every root open clears the form's source token, so no shell entry point
@@ -3751,6 +3753,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                         onImportFromFreeWallet={() => setOnboardingStep('import-freewallet')}
                         onConnectHardware={() => setOnboardingStep('pair-signer')}
                         hardwareFactories={HARDWARE_PAIR_FACTORIES}
+                        onLicenseGateVisibleChange={setLicenseGateVisible}
                         onBack={() => {
                             setOnboardingStep('welcome');
                             goBack();
@@ -3821,6 +3824,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                     and keep the bottom tab bar; a full-screen tab gets the
                     icon rail from 640px and the labelled side menu from 900px. */}
                 <FullLayoutWithNav
+                    chromeHidden={hideChromeForLicense}
                     routeKey={`${unlockedView}:${palette.navigationKey}`}
                     nav={(
                         <LeftNav

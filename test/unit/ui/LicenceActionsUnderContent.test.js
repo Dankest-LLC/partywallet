@@ -57,18 +57,16 @@ afterEach(() => {
 });
 
 describe('Licence gate actions sit under the terms', () => {
-    it('lets the terms box and its gate fill the spare height on phone and popup widths, and stop at content height from 834px', () => {
+    it('keeps the terms box, gate, and form stack at content height at every width', () => {
         for (const selector of ['.licenseScroll', '.licenseGate']) {
-            // Only the rules that set flex: the short-landscape rule after the
-            // 834px block sets just a min-height and leaves the growth alone.
             const bodies = ruleBodies(onboardingCss, selector).filter((body) => flexGrow(body) !== null);
-            expect(flexGrow(bodies[0]), `${selector} base flex-grow`).toBe(1);
+            expect(flexGrow(bodies[0]), `${selector} base flex-grow`).toBe(0);
             expect(flexGrow(bodies[bodies.length - 1]), `${selector} 834px flex-grow`).toBe(0);
         }
         const stack = ruleBodies(onboardingCss, 'form.licenseForm > [data-form-stack]');
-        expect(flexGrow(stack[0])).toBe(1);
+        expect(flexGrow(stack[0])).toBe(0);
         expect(stack[0]).toMatch(/min-height\s*:\s*0\s*;/);
-        expect(flexGrow(stack[stack.length - 1])).toBe(0);
+        expect(stack[0]).toMatch(/overflow\s*:\s*hidden\s*;/);
     });
 
     it('keeps every gap between the header, terms, acknowledgement row and button at 8px', () => {
@@ -81,6 +79,8 @@ describe('Licence gate actions sit under the terms', () => {
         expect(body).toMatch(/gap\s*:\s*var\(--xc-form-gap\)\s*;/);
         const [controls] = ruleBodies(onboardingCss, '.licenseControls');
         expect(controls).toMatch(/gap\s*:\s*var\(--xc-space-2\)\s*;/);
+        const [acknowledgement] = ruleBodies(onboardingCss, 'label.licenseAck');
+        expect(acknowledgement).toMatch(/margin\s*:\s*0\s*;/);
         // No margin or padding on the licence parts may exceed the 8px token.
         for (const selector of ['.licenseGate', '.licenseControls', 'label.licenseAck', '.licenseActions']) {
             for (const body of ruleBodies(onboardingCss, selector)) {
@@ -106,7 +106,7 @@ describe('Licence gate actions sit under the terms', () => {
 
     it('lets the terms box shrink with its own scroll and keep a readable floor on a short screen', () => {
         const [base] = ruleBodies(onboardingCss, '.licenseScroll');
-        expect(base).toMatch(/(?:^|[;\s])flex\s*:\s*1 1 auto\s*;/);
+        expect(base).toMatch(/(?:^|[;\s])flex\s*:\s*0 1 auto\s*;/);
         expect(base).toMatch(/min-height\s*:\s*160px\s*;/);
         expect(base).toMatch(/overflow-y\s*:\s*auto\s*;/);
         const [gate] = ruleBodies(onboardingCss, '.licenseGate');
