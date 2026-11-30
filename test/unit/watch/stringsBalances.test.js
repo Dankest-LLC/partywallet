@@ -31,6 +31,7 @@ const expectedStrings = {
     'w2.creator': 'Creator',
     'w2.description': 'Description',
     'w2.priceSource': 'Price source',
+    'w2.priceLine': '7-day price line',
     'w2.openOnPhone': 'Open on phone',
     'w2.moreDetails': 'More details when your phone is near',
     'w2.detailsUnavailable': 'Details unavailable',
