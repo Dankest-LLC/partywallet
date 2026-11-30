@@ -8,7 +8,7 @@ import { expect, test } from '../../fixtures/wallet.js';
 test.use({ acceptLicense: false });
 
 const VIEWPORTS = [
-    { width: 390, height: 844 },
+    { width: 360, height: 600 },
     { width: 834, height: 1194 },
     { width: 1280, height: 800 },
     { width: 1920, height: 1080 },
@@ -37,6 +37,8 @@ async function measureGate(form) {
         // terms followed by the shared controls wrapper.
         const gate = terms.parentElement;
         const hero = element.querySelector('header');
+        const logo = hero.querySelector('img');
+        const title = hero.querySelector('h1');
         const button = [...element.querySelectorAll('button')].find((b) => /Accept and continue/i.test(b.textContent));
         const rect = (node) => {
             const box = node.getBoundingClientRect();
@@ -53,6 +55,8 @@ async function measureGate(form) {
         return {
             form: rect(element),
             hero: rect(hero),
+            logo: rect(logo),
+            title: rect(title),
             terms: rect(terms),
             controls: rect(controls),
             acknowledgement: rect(acknowledgement),
@@ -102,6 +106,10 @@ for (const viewport of VIEWPORTS) {
         const acknowledgement = page.getByRole('checkbox');
         const accept = page.getByRole('button', { name: /Accept and continue/i });
         await expect(form).toBeVisible();
+        await expect(page.getByRole('region', { name: 'App header' })).toHaveCount(0);
+        // U106: no top bar of any kind above the logo.
+        await expect(page.getByRole('banner')).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: 'License Agreement' })).toHaveCount(1);
         await expect(terms).toBeVisible();
         await expect(accept).toBeVisible();
         await settleGate(form);
@@ -111,6 +119,7 @@ for (const viewport of VIEWPORTS) {
         expect(bottomGap).toBeGreaterThanOrEqual(-PIXEL_TOLERANCE);
         expect(layout.terms.top - layout.hero.bottom)
             .toBeCloseTo(layout.formGap + layout.heroMarginBottom, 0);
+        expect(layout.title.top).toBeGreaterThanOrEqual(layout.logo.bottom - PIXEL_TOLERANCE);
         // The shared controls wrapper sits directly under the card.
         expect(layout.controls.top - layout.terms.bottom)
             .toBeCloseTo(layout.gap, 0);
@@ -132,10 +141,17 @@ for (const viewport of VIEWPORTS) {
             expect(layout.controls.top - layout.terms.bottom)
                 .toBeLessThanOrEqual(24);
         } else {
-            // Below 834px the existing stacked order remains unchanged.
+            // Below 834px the row is exactly 8px from the card and button,
+            // and Accept spans the same full width as the card.
             expect(layout.button.top).toBeGreaterThan(layout.acknowledgement.bottom);
-            expect(layout.button.top - layout.acknowledgement.bottom)
-                .toBeLessThanOrEqual(layout.formGap + PIXEL_TOLERANCE);
+            expect(Math.abs((layout.acknowledgement.top - layout.terms.bottom) - 8))
+                .toBeLessThanOrEqual(PIXEL_TOLERANCE);
+            expect(Math.abs((layout.button.top - layout.acknowledgement.bottom) - 8))
+                .toBeLessThanOrEqual(PIXEL_TOLERANCE);
+            expect(Math.abs(layout.button.left - layout.terms.left))
+                .toBeLessThanOrEqual(PIXEL_TOLERANCE);
+            expect(Math.abs(layout.button.right - layout.terms.right))
+                .toBeLessThanOrEqual(PIXEL_TOLERANCE);
         }
 
         await expectScrollGate(terms, acknowledgement);

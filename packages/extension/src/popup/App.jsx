@@ -365,6 +365,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                 ? (extensionHandoff.variant === 'freewallet' ? 'import-freewallet' : 'import')
                 : 'welcome'),
     );
+    const [licenseGateVisible, setLicenseGateVisible] = useState(false);
     // One navigation history: opening a page pushes it, Back pops it, and each
     // entry keeps its page's item (navContext below). A hand-off tab starts on
     // the page the popup sent it to.
@@ -386,6 +387,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
     });
     const unlockedView = nav.view;
     const setUnlockedView = nav.navigate;
+    const hideChromeForLicense = unlockedView === 'add-wallet' && licenseGateVisible;
     // A page opened from the bottom bar, menu or palette is a root: the
     // history starts over on it and it shows no Back.
     // Every root open clears the form's source token, so no shell entry point
@@ -3751,6 +3753,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                         onImportFromFreeWallet={() => setOnboardingStep('import-freewallet')}
                         onConnectHardware={() => setOnboardingStep('pair-signer')}
                         hardwareFactories={HARDWARE_PAIR_FACTORIES}
+                        onLicenseGateVisibleChange={setLicenseGateVisible}
                         onBack={() => {
                             setOnboardingStep('welcome');
                             goBack();
@@ -3822,7 +3825,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                     icon rail from 640px and the labelled side menu from 900px. */}
                 <FullLayoutWithNav
                     routeKey={`${unlockedView}:${palette.navigationKey}`}
-                    nav={(
+                    nav={hideChromeForLicense ? null : (
                         <LeftNav
                             currentView={unlockedView}
                             onSelect={handleWalletMenuSelect}
@@ -3835,7 +3838,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                             isSignerMode={isSignerMode}
                         />
                     )}
-                    header={(
+                    header={hideChromeForLicense ? null : (
                         <ShellAppHeader
                             walletId={activeWalletId}
                             accountId={activeAccountId}
@@ -3854,7 +3857,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                         />
                     )}
                     // Demo data is fixture data and never stale, so no reachability notice.
-                    notices={(
+                    notices={hideChromeForLicense ? null : (
                         <>
                             {/* An erase scheduled from a lock screen (another extension page) shows first. */}
                             <EraseScheduledNotice />
@@ -3862,7 +3865,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                             {isDemoWallet(activeWalletId) ? null : <ReachabilityBanner />}
                         </>
                     )}
-                    bottomBar={(
+                    bottomBar={hideChromeForLicense ? null : (
                         <BottomTabBar
                             currentView={unlockedView}
                             onSelect={handleWalletMenuSelect}

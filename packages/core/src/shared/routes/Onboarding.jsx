@@ -8,7 +8,7 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Checkbox, FormPage, Icon, PageHeader, Screen, StatusMessage, useFormErrors } from '@xchain-wallet/core/ui';
 import * as branding from '@xchain-wallet/core/branding/branding.js';
 import { BootHeader } from '../components/BootHeader.jsx';
@@ -28,6 +28,7 @@ import { getHardwareFactories, workingHardwareVendors } from '../../signers/hard
 import { OnboardingCarousel } from './OnboardingCarousel.jsx';
 import styles from './Onboarding.module.css';
 import { t } from '../../i18n/index.js';
+import { lastInputWasKeyboard } from '../../ui/inputModality.js';
 
 const LICENSE_STORAGE_KEY = 'xc:licenseAcceptedAt';
 const LICENSE_VERSION_KEY = 'xc:licenseAcceptedVersion';
@@ -163,9 +164,10 @@ function markAccepted() {
  * @param {() => void} [props.onDemoEntered]          fires after the demo wallet persists; caller refreshes App state into the unlocked tree
  * @param {() => void} [props.onWalletFound]          re-reads App state when this tab finds a wallet another tab created, which opens the lock screen; without it the page reloads
  * @param {() => void} [props.onBack]                 rendered as a Cancel button when present (used by the unlocked-state "Add Wallet" entry point)
+ * @param {(visible: boolean) => void} [props.onLicenseGateVisibleChange] lets an unlocked shell withhold its persistent chrome only while a new licence version is awaiting acceptance
  * @param {'fresh' | 'add'} [props.mode]              'fresh' = no wallet on the device; 'add' = adds to an already-open vault. Defaults to 'fresh'.
  */
-export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFactories, onDemoEntered, onWalletFound, onBack, mode = 'fresh' }) {
+export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFactories, onDemoEntered, onWalletFound, onBack, onLicenseGateVisibleChange, mode = 'fresh' }) {
     const { messaging, shell } = useMessaging();
     const variant = screenVariantFor(shell);
     const isFull = variant === 'full';
@@ -205,6 +207,7 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
     // lane, where `onBack` is supplied and the user is plainly a returner).
     const [explainerSeenAt, setExplainerSeenAt] = useState(() => readExplainerSeen());
     const licenseScrollRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+    const licenseTitleRef = useRef(/** @type {HTMLHeadingElement | null} */ (null));
     const licenseSatisfied = !!licenseAcceptedAt && licenseAcceptedVersion === LICENSE_VERSION;
     const licenseDisabledReason = !scrolledToEnd
         ? 'Review all license terms to continue.'
@@ -215,6 +218,27 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
     useEffect(() => {
         if (scrolledToEnd) licenseErrors.clear(licenseAckId);
     }, [scrolledToEnd, licenseErrors.clear]);
+
+    // A version bump can show the gate inside the unlocked Add Wallet route.
+    // Tell that shell to withhold all persistent chrome while this page is up.
+    useLayoutEffect(() => {
+        onLicenseGateVisibleChange?.(!licenseSatisfied);
+        return () => onLicenseGateVisibleChange?.(false);
+    }, [licenseSatisfied, onLicenseGateVisibleChange]);
+
+    // The title moved from PageHeader into the headerless licence form. Keep
+    // PageHeader's focus contract: announce the new screen to assistive
+    // technology, but draw a focus box only for keyboard navigation.
+    useEffect(() => {
+        if (licenseSatisfied) return;
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
+        const heading = licenseTitleRef.current;
+        if (!heading) return;
+        if (lastInputWasKeyboard()) delete heading.dataset.quietFocus;
+        else heading.dataset.quietFocus = '';
+        heading.focus({ preventScroll: true });
+    }, [licenseSatisfied]);
 
     useEffect(() => {
         const el = licenseScrollRef.current;
@@ -435,8 +459,8 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
             title={titleCase(t('walletPicker.add'))}
         />
     ) : null;
-    // The first-run pages have no shell around them, so each gets the logo
-    // header and a page header; the Add-Wallet shortcut keeps the shell's own.
+    // Other first-run pages have no shell around them, so each gets the logo
+    // header and a page header. The licence gate above is the headerless exception.
     const firstRunFrame = (title) => (onBack ? null : <BootHeader title={title} />);
 
     // First-launch + version-bump gate. The Add-Wallet shortcut (when
@@ -445,7 +469,7 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
     // re-acceptance through every entry path.
     if (!licenseSatisfied) {
         return (
-            <Screen variant={variant} header={firstRunFrame(t('onboarding.licenseAgreement'))}>
+            <Screen variant={variant} header={null}>
                 <FormPage
                     label={t('onboarding.licenseAgreement')}
                     fill
@@ -453,10 +477,8 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
                     className={styles.licenseForm}
                     errors={licenseErrors}
                     headingAs="h1"
-                    // First run shows the title once, in the boot page
-                    // header (G109); the Add Wallet path has no page
-                    // header, so the card carries it (operator 2026-11-22).
-                    title={onBack ? t('onboarding.licenseAgreement') : undefined}
+                    title={t('onboarding.licenseAgreement')}
+                    titleRef={licenseTitleRef}
                     visual={(
                         <img
                             src={branding.logoUrl()}

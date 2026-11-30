@@ -171,11 +171,11 @@ div.carouselForm > [data-form-stack] {
 .licenseGate {
     display: flex;
     flex-direction: column;
-    /* On phone and popup widths the gate takes all the height the form body
-       has, so the terms box gets every spare pixel; the tablet block below
-       returns it to its content height. */
-    flex: 1 1 auto;
+    /* Wrap the content at every width. The gate may shrink on a short screen,
+       but never grows into spare height and pushes the controls away. */
+    flex: 0 1 auto;
     min-height: 0;
+    overflow: hidden;
     gap: var(--xc-space-2);
     width: 100%;
     margin: 0 auto;
@@ -189,8 +189,9 @@ form.licenseForm {
 }
 
 form.licenseForm > [data-form-stack] {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-height: 0;
+    overflow: hidden;
 }
 
 .licenseScroll {
@@ -202,7 +203,7 @@ form.licenseForm > [data-form-stack] {
        screen too short for the whole text the panel shrinks to the height
        left (FormPage fill) and keeps its own scroll: reaching its end
        unlocks the acknowledgement. */
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     /* Retain enough initial license text to identify the scroll region. */
     min-height: 160px;
     overflow-y: auto;
@@ -219,6 +220,12 @@ form.licenseForm > [data-form-stack] {
 .licenseScroll:focus-visible {
     outline: 2px solid var(--xc-focus-ring);
     outline-offset: calc(var(--xc-space-1) / 2);
+}
+
+/* The heading takes programmatic focus for screen readers. Pointer and first
+   load focus stay visually quiet; forced colours can still paint this outline. */
+form.licenseForm h1[data-quiet-focus]:focus {
+    outline: 2px solid transparent;
 }
 
 /* The license terms are the shared warning lines (WarningCard), so every
@@ -243,36 +250,19 @@ form.licenseForm > [data-form-stack] {
     margin: var(--xc-space-2) 0;
 }
 
-/* The kit Checkbox owns its grid (box and native input share one cell), so
-   this rule only places it; a display override split the box from its input.
-   The row is the help dot's 24px target, not the kit's 44px floor, and pulls
-   into the 8px gaps by half the difference to the 20px box, so the painted box
-   sits 8px under the terms and 8px over Accept (G80). The element prefix
-   outranks the kit's single-class min-height in either bundle order. */
+/* The kit Checkbox owns its grid (box and native input share one cell). Keep
+   its complete row in normal flow so the flex gaps above and below are exactly
+   8px. The element prefix outranks the kit in either bundle order. */
 label.licenseAck {
-    position: relative;
     flex: 0 1 auto;
     min-height: var(--xc-tap-min);
-    margin: calc((var(--xc-control-icon-md) - var(--xc-tap-min)) / 2) 0;
+    margin: 0;
     width: auto;
     min-width: 0;
     font-size: var(--xc-text-sm);
     color: var(--xc-text);
     line-height: 1.4;
     white-space: nowrap;
-}
-
-/* On a touch screen a transparent layer restores the 44px tap height,
-   centred on the row; Accept is positioned and later, so it keeps its own
-   area where the layer reaches over its top edge. */
-@media (pointer: coarse), (hover: none) {
-    label.licenseAck::before {
-        content: '';
-        position: absolute;
-        inset-inline: 0;
-        inset-block-start: calc(50% - var(--xc-control-hit-min) / 2);
-        height: max(100%, var(--xc-control-hit-min));
-    }
 }
 
 /* The controls follow the terms as one group. Below 834px the
@@ -327,13 +317,6 @@ label.licenseAck {
         width: auto;
     }
 
-    /* The filled form body stops at its content instead of taking the free
-       height, so the controls follow the terms directly; the body still
-       shrinks and scrolls when the terms are taller than the window. The
-       element prefix outranks FormPage's fill rule in either bundle order. */
-    form.licenseForm > [data-form-stack] {
-        flex: 0 1 auto;
-    }
 }
 
 /* Short landscape screens retain every onboarding action while trimming

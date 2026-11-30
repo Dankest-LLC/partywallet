@@ -302,6 +302,7 @@ function AppInner() {
         /** @returns {'welcome' | 'create' | 'import' | 'import-freewallet' | 'pair-partner' | 'pair-signer'} */
         () => takePostDemoIntent() || 'welcome',
     );
+    const [licenseGateVisible, setLicenseGateVisible] = useState(false);
     // One navigation history: opening a page pushes it, Back pops it. Each
     // entry keeps the item its page showed (see navContext below), so Back
     // reopens the same token, account or list the user left.
@@ -315,6 +316,7 @@ function AppInner() {
     });
     const unlockedView = nav.view;
     const setUnlockedView = nav.navigate;
+    const hideChromeForLicense = unlockedView === 'add-wallet' && licenseGateVisible;
     // A page opened from the sidebar, bottom bar, menu or palette is a root:
     // the history starts over on it and it shows no Back.
     // Every root open clears the form's source token, so no shell entry point
@@ -3528,6 +3530,7 @@ function AppInner() {
                         onImportFromFreeWallet={() => setOnboardingStep('import-freewallet')}
                         onConnectHardware={() => setOnboardingStep('pair-signer')}
                         hardwareFactories={HARDWARE_PAIR_FACTORIES}
+                        onLicenseGateVisibleChange={setLicenseGateVisible}
                         onBack={() => {
                             setOnboardingStep('welcome');
                             goBack();
@@ -3681,7 +3684,7 @@ function AppInner() {
             const unlockedTree = (
                 <FullLayoutWithNav
                     routeKey={`${unlockedView}:${palette.navigationKey}`}
-                    nav={
+                    nav={hideChromeForLicense ? null : (
                         <LeftNav
                             currentView={unlockedView}
                             onSelect={handleShellSelect}
@@ -3695,16 +3698,16 @@ function AppInner() {
                             hasDexSurface
                             isSignerMode={isSignerMode}
                         />
-                    }
-                    bottomBar={
+                    )}
+                    bottomBar={hideChromeForLicense ? null : (
                         <BottomTabBar
                             currentView={unlockedView}
                             onSelect={handleShellSelect}
                             onOpenSettings={handleOpenSettings}
                             isSignerMode={isSignerMode}
                         />
-                    }
-                    header={
+                    )}
+                    header={hideChromeForLicense ? null : (
                         <ShellAppHeader
                             walletId={activeWalletId}
                             accountId={activeAccountId}
@@ -3718,8 +3721,8 @@ function AppInner() {
                             isWatcherMode={isWatcherMode}
                             activeWallet={activeWalletId ? { id: activeWalletId, name: activeWalletName } : null}
                         />
-                    }
-                    notices={
+                    )}
+                    notices={hideChromeForLicense ? null : (
                         activeWalletId ? (
                             <>
                                 {/* An erase scheduled from a lock screen (another window) shows first. */}
@@ -3731,7 +3734,7 @@ function AppInner() {
                                 {isDemoWallet(activeWalletId) ? null : <ReachabilityBanner />}
                             </>
                         ) : null
-                    }
+                    )}
                 >
                     <ShellRouteOutlet
                         routeKey={unlockedView}

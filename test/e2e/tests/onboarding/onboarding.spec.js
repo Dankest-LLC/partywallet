@@ -141,3 +141,21 @@ test.describe('onboarding', () => {
             .toBeVisible();
     });
 });
+
+test.describe('onboarding licence page', () => {
+    test.use({ acceptLicense: false });
+
+    test('starts with the logo and one title, without either header bar', async ({ page }) => {
+        await page.goto('/');
+
+        const logo = page.getByRole('img', { name: 'XChain Wallet' });
+        const title = page.getByRole('heading', { name: 'License Agreement' });
+        await expect(page.getByRole('region', { name: 'App header' })).toHaveCount(0);
+        // U106: no top bar of any kind above the logo.
+        await expect(page.getByRole('banner')).toHaveCount(0);
+        await expect(title).toHaveCount(1);
+        expect(await logo.evaluate((node, heading) => Boolean(
+            node.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING
+        ), await title.elementHandle())).toBe(true);
+    });
+});
