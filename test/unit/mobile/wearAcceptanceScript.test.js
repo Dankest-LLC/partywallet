@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const SOURCE = resolve('packages/mobile/scripts/wear-acceptance.sh');
 const NOTIFY_SOURCE = resolve('packages/mobile/scripts/dumpsys-notify.js');
+const UI_DUMP_SOURCE = resolve('packages/mobile/scripts/ui-dump.js');
 const fixtureRoot = resolve('tmp');
 const fixtures = [];
 
@@ -93,6 +94,7 @@ function makeFixture() {
     const log = join(root, 'commands.log');
     put(join(root, 'packages/mobile/scripts/wear-acceptance.sh'), readFileSync(SOURCE), 0o755);
     put(join(root, 'packages/mobile/scripts/dumpsys-notify.js'), readFileSync(NOTIFY_SOURCE));
+    put(join(root, 'packages/mobile/scripts/ui-dump.js'), readFileSync(UI_DUMP_SOURCE));
     put(join(root, 'package.json'), '{"type":"module"}\n');
     put(join(root, 'test/fixtures/watch/expected/balances.json'), JSON.stringify({
         'snapshot-rows50': {
@@ -142,7 +144,7 @@ elif [ "$3 $4" = 'shell cat' ]; then
     [ "\${FAKE_MISSING_LINE:-}" = "$last" ] && last=''
     price_line='7-day price line'
     [ -n "\${FAKE_MISSING_W2_NODE:-}" ] && price_line=''
-    printf '<hierarchy><node text="%s"/><node text="%s"/><node text="%s"/><node text="detail-native price line context"/><node content-desc="%s"/><node text="xch1acceptanceaddress123 complication text 1 alert Tile text 1 alert •••• Show wallet on watch is off on your phone Watch acceptance alert"/></hierarchy>\\n' "$header" "$first" "$last" "$price_line"
+    printf '<hierarchy><node text="%s" bounds="[0,0][100,20]"/><node text="%s" bounds="[0,20][100,40]"/><node text="%s" bounds="[0,40][100,60]"/><node text="detail-native price line context" bounds="[0,60][100,80]"/><node content-desc="%s" bounds="[0,80][100,100]"/><node text="Alerts" bounds="[150,40][300,90]"/><node text="xch1acceptanceaddress123 complication text 1 alert Tile text 1 alert •••• Show wallet on watch is off on your phone Watch acceptance alert" bounds="[0,100][400,140]"/></hierarchy>\\n' "$header" "$first" "$last" "$price_line"
 elif [ "$3 $4 $5" = 'shell dumpsys notification' ]; then
     printf '%s\\n' 'NotificationRecord(1: pkg=io.xchain.wallet.android.debug user=u: Notification(channel=alert))'
     printf '%s\\n' '  extras={' '    android.title=String (Watch acceptance alert)' '  }'

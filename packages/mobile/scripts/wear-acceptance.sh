@@ -88,12 +88,15 @@ NODE
     adb_for "$watch" shell input tap 330 80
     require_dump "W6 address" '(xch|txch|bc1|0x)[[:alnum:]]{12,}'
 elif [ "$case_name" = alerts ]; then
-    notifications="$(adb_for "$watch" shell dumpsys notification)"
+    notifications="$(adb_for "$watch" shell dumpsys notification --noredact)"
     printf '%s' "$notifications" | node packages/mobile/scripts/dumpsys-notify.js find \
         --title 'Watch acceptance alert' || die "bridged alert"
     printf '%s' "$notifications" | node packages/mobile/scripts/dumpsys-notify.js find \
         --title 'Payment due' --action 'Open on phone' || die "payment due with Open on phone"
-    adb_for "$watch" shell input tap 370 80
+    alerts_point="$(dump_ui | node packages/mobile/scripts/ui-dump.js tap --text 'Alerts')" \
+        || die "W3 Alerts button"
+    read -r alerts_x alerts_y <<< "$alerts_point"
+    adb_for "$watch" shell input tap "$alerts_x" "$alerts_y"
     require_dump "W3 Watch acceptance alert" 'Watch acceptance alert'
     adb_for "$watch" shell am broadcast -a io.xchain.wallet.android.wear.DEBUG_SURFACE --es surface complication >/dev/null
     require_dump "complication text" 'complication.{0,40}(text|alert|\$|[0-9])'
