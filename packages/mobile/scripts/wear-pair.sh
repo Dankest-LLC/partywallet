@@ -55,9 +55,10 @@ if [ "${1:-}" = --stop ]; then stop_started; exit 0; fi
 mkdir -p "$pid_dir"
 
 boot_avd() {
-    local avd="$1" serial="$2" port="$3" pid_file="$pid_dir/wear-pair-$1.pid"
+    local avd="$1" serial="$2" port="$3" pid_file="$pid_dir/wear-pair-$1.pid" avd_name
     shift 3
-    if adb_for "$serial" emu avd name 2>/dev/null | tr -d '\r' | grep -Fqx "$avd"; then return; fi
+    if avd_name="$(adb_for "$serial" emu avd name 2>/dev/null | tr -d '\r')" \
+        && grep -Fx "$avd" <<< "$avd_name" >/dev/null; then return; fi
     "$emulator" -avd "$avd" -port "$port" -no-window -no-audio "$@" >"$pid_dir/wear-pair-$avd.log" 2>&1 &
     printf '%s\n' "$!" > "$pid_file"
     "$adb" -s "$serial" wait-for-device
@@ -75,7 +76,8 @@ if [ "${1:-}" = --device ]; then
 else
     export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@21}"
     printf 'y\n' | "$sdkmanager" --install "$image" >/dev/null
-    if ! "$avdmanager" list avd 2>/dev/null | grep -q "Name: $phone_avd\$"; then
+    avd_list="$("$avdmanager" list avd 2>/dev/null)" || avd_list=
+    if ! grep "Name: $phone_avd\$" <<< "$avd_list" >/dev/null; then
         printf 'no\n' | "$avdmanager" create avd -n "$phone_avd" -k "$image" -d pixel_6 >/dev/null
     fi
     boot_avd "$phone_avd" "$phone_serial" 5560
@@ -176,9 +178,12 @@ install_apk "$phone_serial" io.xchain.wallet.android.debug.test \
     packages/mobile/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 install_apk "$watch_serial" io.xchain.wallet.android.debug \
     packages/mobile/android/wear/build/outputs/apk/debug/wear-debug.apk
-if ! adb_for "$phone_serial" shell am instrument -w -e class \
-    io.xchain.wallet.android.watch.WatchPairedTest \
-    io.xchain.wallet.android.debug.test/androidx.test.runner.AndroidJUnitRunner \
-    | tr -d '\r' | tee "$pid_dir/watch-paired-test.log" | grep -Eq '^OK \(1 test\)$'; then
+if ! instrument_output="$(adb_for "$phone_serial" shell am instrument -w -e class \
+        io.xchain.wallet.android.watch.WatchPairedTest \
+        io.xchain.wallet.android.debug.test/androidx.test.runner.AndroidJUnitRunner \
+        | tr -d '\r' | tee "$pid_dir/watch-paired-test.log")"; then
+    die "pairing verification failed from $pairing_screen screen"
+fi
+if ! grep -E '^OK \(1 test\)$' <<< "$instrument_output" >/dev/null; then
     die "pairing verification failed from $pairing_screen screen"
 fi
