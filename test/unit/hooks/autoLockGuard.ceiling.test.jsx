@@ -15,10 +15,8 @@ import { AUTO_LOCK_REQUEST_CEILING_MS as WORKER_CEILING_MS } from '../../../pack
 
 const MINUTE = 60 * 1000;
 
-async function advance(ms, step = MINUTE) {
-    for (let elapsed = 0; elapsed < ms; elapsed += step) {
-        await act(async () => { await vi.advanceTimersByTimeAsync(step); });
-    }
+async function advance(ms) {
+    await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 }
 
 describe('auto-lock hold ceiling', () => {
