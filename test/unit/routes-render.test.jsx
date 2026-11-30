@@ -235,6 +235,7 @@ const props = {
     // its first line and the probe never reaches the code it exists to test.
     entries: [],
     addresses: [],
+    chainIds: [],
     listRef: { chainId: 'bitcoin-mainnet', actionIndex: '1', type: '1', items: [] },
 };
 

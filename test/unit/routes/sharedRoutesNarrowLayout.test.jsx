@@ -65,6 +65,7 @@ const props = {
     tick1: 'BTC',
     tick2: 'XCHAIN',
     entries: [],
+    chainIds: [],
     listRef: {
         chainId: 'bitcoin-mainnet',
         actionIndex: '1',

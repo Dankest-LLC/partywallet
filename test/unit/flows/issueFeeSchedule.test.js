@@ -21,6 +21,23 @@ describe('issueFeeFromSchedule', () => {
         });
     });
 
+    it.each([
+        ['CI boundary', '0.10000068', '2694.70978173', 3711, 1856],
+        ['exact odd full fee', '0.00003711', '1', 3711, 1856],
+        ['exact even full fee', '0.00003712', '1', 3712, 1856],
+        ['ordinary market prices', '0.25', '98000', 255, 128],
+    ])('matches venue half-up conversion at %s', (_label, xchainUsd, coinUsd, fullSats, subtokenSats) => {
+        const priced = {
+            ...schedule,
+            prices: { available: true, xchainUsd, coinUsd },
+        };
+        expect(issueFeeFromSchedule(priced, 'PARENT')).toMatchObject({ requiredFeeSats: fullSats });
+        expect(issueFeeFromSchedule(priced, 'PARENT.CHILD')).toMatchObject({
+            xchainFee: '0.50000000',
+            requiredFeeSats: subtokenSats,
+        });
+    });
+
     it('leaves the native figure out when the oracle prices are unavailable', () => {
         const quote = issueFeeFromSchedule({ ...schedule, prices: { available: false } }, 'A');
         expect(quote).toEqual({ xchainFee: '1.00000000', scheduleEstimate: true });

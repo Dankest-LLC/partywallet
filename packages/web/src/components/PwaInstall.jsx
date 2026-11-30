@@ -29,7 +29,6 @@ export function iosInstallBrowser(browserWindow = globalThis.window) {
     const iosDevice = /iPad|iPhone|iPod/i.test(userAgent)
         || (/Macintosh/i.test(userAgent) && navigator.maxTouchPoints > 1);
     if (!iosDevice) return null;
-    if (/CriOS\//i.test(userAgent)) return 'chrome';
     if (/Version\/[\d.]+.*Safari\//i.test(userAgent)) return 'safari';
     return null;
 }
