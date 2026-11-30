@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 
 import { MessagingProvider } from '../../../packages/core/src/shared/MessagingProvider.jsx';
@@ -115,7 +115,8 @@ describe('AirdropForm existing address list with another coin\'s members', () =>
         fireEvent.change(amount, { target: { value: '2' } });
         fireEvent.click(await readyReviewButton());
 
-        expect(await screen.findByTestId('confirm-summary-notice')).toHaveTextContent(
+        const confirm = await screen.findByTestId('confirm-modal');
+        expect(within(confirm).getByTestId('confirm-summary-notice')).toHaveTextContent(
             '1 address on this list belongs to another coin network',
         );
         getSpy.mockRestore();
@@ -129,7 +130,8 @@ describe('AirdropForm existing address list with another coin\'s members', () =>
         fireEvent.change(screen.getByLabelText(/^Per-recipient amount/), { target: { value: '1' } });
         fireEvent.click(await readyReviewButton());
 
-        const notice = await screen.findByTestId('confirm-summary-notice');
+        const confirm = await screen.findByTestId('confirm-modal');
+        const notice = within(confirm).getByTestId('confirm-summary-notice');
         expect(notice).toHaveTextContent("Before you approve: 1 address on this list belongs to another coin network, so the airdrop can't deliver to it.");
         expect(notice).toHaveAttribute('role', 'note');
         expect(notice).toHaveAttribute('data-tone', 'info');
