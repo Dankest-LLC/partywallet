@@ -44,6 +44,7 @@ import io.xchain.wallet.android.wear.data.MarkReadIntent
 import io.xchain.wallet.android.wear.data.OpenOnPhoneIntent
 import io.xchain.wallet.android.wear.data.Snapshot
 import io.xchain.wallet.android.wear.data.SnapshotStore
+import io.xchain.wallet.android.wear.data.StoredDetails
 import io.xchain.wallet.android.wear.data.WatchDisplayRules.UnitsMode
 import io.xchain.wallet.android.wear.data.WatchPrefs
 import io.xchain.wallet.android.wear.nav.WatchScreenGraph.Screen
@@ -93,6 +94,8 @@ fun WatchNav() {
         WatchPrefs(context),
         appVersion,
         phoneReachable = reachable,
+        details = remember(context) { StoredDetails.read(context.filesDir) },
+        artwork = remember(context) { StoredDetails.artwork(context.filesDir) },
         onRequestDetail = { send(DetailRequestIntent(it)) },
         onMarkRead = { send(MarkReadIntent(it)) },
         onOpenOnPhone = { send(OpenOnPhoneIntent(it)) },
