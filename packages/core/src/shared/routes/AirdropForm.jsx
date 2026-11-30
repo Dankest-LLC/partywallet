@@ -1043,9 +1043,9 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
     const existingChainCheckPending = sourceMode === 'existing'
         && existingListDetail?.kind === 'address'
         && !existingListDetail.loading
-        && Boolean(recipientCoin)
-        && Boolean(recipientNetwork)
-        && (!existingChainCheck
+        && (!recipientCoin
+            || !recipientNetwork
+            || !existingChainCheck
             || existingChainCheck.items !== existingListDetail.items
             || existingChainCheck.coin !== recipientCoin
             || existingChainCheck.network !== recipientNetwork);

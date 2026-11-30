@@ -17,6 +17,7 @@ import { AirdropForm } from '../../../packages/core/src/shared/routes/AirdropFor
 import { selectOption } from '../../helpers/selectOption.js';
 import { existingListRowText } from '../../../packages/core/src/shared/utils/existingListRowText.js';
 import { __clearTokenInfoCache } from '../../../packages/core/src/shared/hooks/useTokenInfo.js';
+import { registry as registryLib } from '@xchain-wallet/core';
 
 const CHAIN = 'bitcoin-mainnet';
 const SOURCE = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
@@ -66,17 +67,52 @@ async function reviewAirdrop(list) {
 
 async function readyReviewButton() {
     const button = await screen.findByRole('button', { name: 'Review Airdrop' });
-    await waitFor(() => expect(button).toBeEnabled());
+    await waitFor(() => {
+        expect(button).toBeEnabled();
+        expect(button).toHaveAttribute('aria-busy', 'false');
+    });
     return button;
 }
 
 afterEach(() => {
     cleanup();
     __clearTokenInfoCache();
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
 });
 
 describe('AirdropForm existing address list with another coin\'s members', () => {
+    it('holds Review while the recipient chain descriptor resolves late', async () => {
+        const registry = registryLib.defaultRegistry();
+        const getDescriptor = registry.get.bind(registry);
+        const descriptor = getDescriptor(CHAIN);
+        let descriptorReady = false;
+        const getSpy = vi.spyOn(registry, 'get').mockImplementation((chainId) => (
+            chainId === CHAIN && !descriptorReady
+                ? { ...descriptor, coin: null, networkKind: null }
+                : getDescriptor(chainId)
+        ));
+
+        await pickExisting([SOURCE, LITECOIN]);
+        await screen.findByText(/2 addresses on this list/);
+        const amount = screen.getByLabelText(/^Per-recipient amount/);
+        fireEvent.change(amount, { target: { value: '1' } });
+        const review = await screen.findByRole('button', { name: 'Review Airdrop' });
+
+        expect(review).toBeDisabled();
+        expect(review).toHaveAttribute('aria-busy', 'true');
+        fireEvent.click(review);
+        expect(screen.queryByTestId('confirm-modal')).toBeNull();
+
+        descriptorReady = true;
+        fireEvent.change(amount, { target: { value: '2' } });
+        fireEvent.click(await readyReviewButton());
+
+        expect(await screen.findByTestId('confirm-summary-notice')).toHaveTextContent(
+            '1 address on this list belongs to another coin network',
+        );
+        getSpy.mockRestore();
+    });
+
     it('shows one calm singular line on Confirm, not on the form', async () => {
         await pickExisting([SOURCE, LITECOIN]);
         await screen.findByText(/2 addresses on this list/);
