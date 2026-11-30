@@ -50,10 +50,15 @@ bash packages/mobile/scripts/watch-test.sh gradle :app:assembleDebug :app:assemb
 adb_for "$phone" install -r packages/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 adb_for "$phone" install -r packages/mobile/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb_for "$watch" install -r packages/mobile/android/wear/build/outputs/apk/debug/wear-debug.apk
+if [ "$case_name" = alerts ]; then
+    adb_for "$phone" shell am force-stop io.xchain.wallet.android.debug
+fi
 adb_for "$phone" shell am instrument -w -e class \
     "io.xchain.wallet.android.watch.WatchAcceptanceDriverTest#$case_name" \
     io.xchain.wallet.android.debug.test/androidx.test.runner.AndroidJUnitRunner
-launch_watch_app
+if [ "$case_name" != alerts ]; then
+    launch_watch_app
+fi
 
 if [ "$case_name" = balances ]; then
     screen_size="$(adb_for "$watch" shell wm size)"
@@ -154,11 +159,38 @@ NODE
     printf '%s' "$dump" | node packages/mobile/scripts/ui-dump.js tap --text "$address" >/dev/null \
         || die "$address"
 elif [ "$case_name" = alerts ]; then
-    notifications="$(adb_for "$watch" shell dumpsys notification --noredact)"
-    printf '%s' "$notifications" | node packages/mobile/scripts/dumpsys-notify.js find \
-        --title 'Watch acceptance alert' || die "bridged alert"
-    printf '%s' "$notifications" | node packages/mobile/scripts/dumpsys-notify.js find \
-        --title 'Payment due' --action 'Open on phone' || die "payment due with Open on phone"
+    adb_for "$watch" shell input keyevent KEYCODE_HOME
+    deadline=$((SECONDS + ${WEAR_ACCEPTANCE_TIMEOUT_SECONDS:-180}))
+    while :; do
+        dump="$(dump_ui)"
+        printf '%s' "$dump" | grep -Eiq '<node[^>]+content-desc="Watch face' && break
+        [ "$SECONDS" -ge "$deadline" ] && die "Watch face"
+    done
+    screen_size="$(adb_for "$watch" shell wm size)"
+    screen_size="${screen_size##*$'\n'}"
+    [[ "$screen_size" =~ ([0-9]+)x([0-9]+) ]] || die "watch screen size"
+    swipe_x=$((BASH_REMATCH[1] / 2))
+    screen_height="${BASH_REMATCH[2]}"
+    swipe_top=$((screen_height * 10 / 100))
+    swipe_bottom=$((screen_height - 1))
+    deadline=$((SECONDS + ${WEAR_ACCEPTANCE_TIMEOUT_SECONDS:-180}))
+    while :; do
+        dump="$(dump_ui)"
+        if printf '%s' "$dump" \
+            | grep -Eiq '<hierarchy[^>]*>[[:space:]]*<node[^>]+content-desc="Notifications"'; then
+            break
+        fi
+        [ "$SECONDS" -ge "$deadline" ] && die "Notifications"
+        adb_for "$watch" shell input swipe "$swipe_x" "$swipe_bottom" "$swipe_x" "$swipe_top" 1000
+    done
+    printf '%s' "$dump" | grep -Fq 'Watch acceptance alert' || die "Watch acceptance alert"
+    printf '%s' "$dump" | grep -Fq 'Payment due' || die "Payment due"
+    payment_point="$(printf '%s' "$dump" | node packages/mobile/scripts/ui-dump.js tap --text 'Payment due')" \
+        || die "Payment due"
+    read -r payment_x payment_y <<< "$payment_point"
+    adb_for "$watch" shell input tap "$payment_x" "$payment_y"
+    require_dump "Open on phone" 'Open on phone'
+    launch_watch_app
     alerts_point="$(dump_ui | node packages/mobile/scripts/ui-dump.js tap --text 'Alerts')" \
         || die "W3 Alerts button"
     read -r alerts_x alerts_y <<< "$alerts_point"
