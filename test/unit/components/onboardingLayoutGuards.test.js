@@ -55,6 +55,11 @@ const carouselCss = readFileSync(
     'packages/core/src/shared/routes/OnboardingCarousel.module.css',
     'utf8',
 );
+const shellSources = [
+    'packages/extension/src/popup/App.jsx',
+    'packages/desktop/renderer/App.jsx',
+    'packages/web/src/App.jsx',
+].map((file) => readFileSync(file, 'utf8'));
 
 describe('onboarding and Home layout guards', () => {
     it('contains long balance values inside narrow rows', () => {
@@ -97,20 +102,28 @@ describe('onboarding and Home layout guards', () => {
         const wideLicense = onboardingCss.match(/@media \(min-width: 834px\) \{\n((?: {4}.*\n|\n)*)\}/)?.[1] ?? '';
         expect(wideLicense).toMatch(/\.licenseGate\s*\{[^}]*width:\s*calc\(100% \* 2 \/ 3\);/s);
         expect(wideLicense).toMatch(/\.licenseScroll\s*\{[^}]*flex:\s*0 1 auto;/s);
-        // The filled form body stops at its content, so Accept and continue
-        // follows the card instead of the bottom of a tall window.
-        expect(wideLicense).toMatch(/form\.licenseForm > \[data-form-stack\]\s*\{[^}]*flex:\s*0 1 auto;/s);
         expect(onboardingSource).toMatch(/label="License Agreement"\s+fill\s+fullWidth\s+className=\{styles\.licenseForm\}/);
-        // On phone and popup widths the terms panel takes all the remaining
-        // height (operator ruling, supersedes U48); from 834px it stops at its
-        // content height, as asserted above.
+        // At every width the terms panel wraps its content and only shrinks
+        // when the screen is too short. It never grows into spare height.
         const licenseScrollBase = onboardingCss.match(/(?:^|\n)\.licenseScroll\s*\{[^}]*\}/)?.[0] ?? '';
-        expect(licenseScrollBase).toMatch(/flex:\s*1 1 auto/);
+        expect(licenseScrollBase).toMatch(/flex:\s*0 1 auto/);
         expect(wideLicense).not.toMatch(/flex:\s*1 1 auto/);
         expect(onboardingSource).toContain('label="Wallet Setup"');
-        // First run titles the licence once, in the boot page header; only
-        // the Add Wallet path (no page header) titles the card.
-        expect(onboardingSource).toContain("title={onBack ? 'License Agreement' : undefined}");
+        // Every licence path is headerless and titles the body once, under the logo.
+        expect(onboardingSource).toContain("<Screen variant={variant} header={null}>");
+        expect(onboardingSource).toContain('title="License Agreement"');
+        expect(onboardingSource).toContain('titleRef={licenseTitleRef}');
+        const licenseBranch = onboardingSource.slice(
+            onboardingSource.indexOf('if (!licenseSatisfied)'),
+            onboardingSource.indexOf('if (mustGraduate)'),
+        );
+        expect(licenseBranch).not.toContain('BootHeader');
+        expect(licenseBranch).not.toContain('<PageHeader');
+        for (const shellSource of shellSources) {
+            expect(shellSource).toContain('onLicenseGateVisibleChange={setLicenseGateVisible}');
+            expect(shellSource).toContain("const hideChromeForLicense = unlockedView === 'add-wallet' && licenseGateVisible;");
+            expect(shellSource).toContain('header={hideChromeForLicense ? null : (');
+        }
         expect(onboardingSource).toContain('data-onboarding-welcome-header=""');
         expect(onboardingCss).toMatch(/\.welcomeHeader\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/s);
         const cardBreakpoint = onboardingCss.match(/@media \(min-width: 600px\) \{[\s\S]*?\n\}/)?.[0] ?? '';
@@ -166,6 +179,7 @@ describe('onboarding and Home layout guards', () => {
         expect(onboardingCss).toMatch(
             /\.licenseControls\s*\{[^}]*flex-direction:\s*row;[^}]*align-items:\s*center;[^}]*justify-content:\s*space-between;/s,
         );
+        expect(onboardingCss).toMatch(/label\.licenseAck\s*\{[^}]*margin:\s*0;/s);
     });
 
     it('uses theme tokens for assigned badges and icon overlays', () => {

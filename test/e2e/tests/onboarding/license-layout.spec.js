@@ -85,6 +85,8 @@ for (const viewport of VIEWPORTS) {
         await page.goto('/');
         await expect(page.getByRole('form', { name: 'License agreement' })).toBeVisible();
         await expect(page.getByLabel('License terms')).toBeVisible();
+        await expect(page.getByRole('region', { name: 'App header' })).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: 'License Agreement' })).toHaveCount(1);
         await page.evaluate(() => document.fonts.ready);
         const m = await measure(page);
 
@@ -104,10 +106,13 @@ for (const viewport of VIEWPORTS) {
 
         if (!viewport.twoThirds) {
             expect(m.accept.top, 'Accept sits below the checkbox').toBeGreaterThan(m.ack.bottom);
-            expect(m.accept.top - m.ack.bottom, 'Accept sits directly under the checkbox').toBeLessThanOrEqual(m.formGap + 1);
+            expect(Math.abs((m.ack.top - m.terms.bottom) - 8), 'checkbox row is 8px below the terms').toBeLessThanOrEqual(1);
+            expect(Math.abs((m.accept.top - m.ack.bottom) - 8), 'Accept is 8px below the checkbox row').toBeLessThanOrEqual(1);
             // Below 834px the terms span the content lane.
             expect(Math.abs(m.terms.left - m.lane.left), 'terms left edge on the content lane').toBeLessThanOrEqual(1);
             expect(Math.abs(m.lane.right - m.terms.right), 'terms right edge on the content lane').toBeLessThanOrEqual(1);
+            expect(Math.abs(m.accept.left - m.terms.left), 'Accept starts on the terms edge').toBeLessThanOrEqual(1);
+            expect(Math.abs(m.accept.right - m.terms.right), 'Accept ends on the terms edge').toBeLessThanOrEqual(1);
             return;
         }
         // U32: two-thirds of the content lane, centred on it.

@@ -362,22 +362,28 @@ describe('Onboarding: explainer gating', () => {
         globalThis.localStorage.setItem('xc:licenseAcceptedVersion', LICENSE_VERSION);
     }
 
-    it('keeps only the intro carousel free of app and page headers', () => {
+    it('keeps the licence and intro carousel free of app and page headers', () => {
         stubMatchMedia(false);
+        fireEvent.pointerDown(document.body);
 
         const license = mountOnboarding();
-        const licenseBanner = screen.getAllByRole('banner')
-            .find((banner) => within(banner).queryByRole('region', { name: 'App header' }));
-        expect(licenseBanner).toBeDefined();
-        expect(within(licenseBanner).getByRole('region', { name: 'App header' }))
-            .toBeInTheDocument();
-        expect(within(licenseBanner).getByRole('heading', { name: 'License Agreement' }))
-            .toBeInTheDocument();
-        // The page header carries the title, so the card under the logo does
-        // not repeat it (operator 2026-11-22).
+        expect(screen.queryByRole('region', { name: 'App header' })).not.toBeInTheDocument();
+        const title = screen.getByRole('heading', { name: 'License Agreement' });
+        const logo = screen.getByRole('img', { name: 'XChain Wallet' });
+        const bodyHeader = screen.getByRole('banner');
+        expect(bodyHeader).toContainElement(logo);
+        expect(bodyHeader).toContainElement(title);
         expect(screen.getAllByRole('heading', { name: 'License Agreement' })).toHaveLength(1);
+        expect(logo.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(title).toHaveFocus();
+        expect(title).toHaveAttribute('data-quiet-focus');
 
         license.unmount();
+        const addWalletLicense = mountOnboarding({ onBack() {} });
+        expect(screen.getAllByRole('banner')).toHaveLength(1);
+        expect(screen.getAllByRole('heading', { name: 'License Agreement' })).toHaveLength(1);
+        addWalletLicense.unmount();
+
         acceptLicense();
         const carousel = mountOnboarding();
 

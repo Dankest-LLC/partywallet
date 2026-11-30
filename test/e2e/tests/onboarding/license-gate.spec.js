@@ -50,6 +50,16 @@ test.describe('license gate', () => {
     test('blocks onboarding until the terms are acknowledged', async ({ page }) => {
         await page.goto('/');
 
+        const title = page.getByRole('heading', { name: 'License Agreement' });
+        const logo = page.getByRole('img', { name: 'XChain Wallet' });
+        await expect(page.getByRole('region', { name: 'App header' })).toHaveCount(0);
+        // U106: no top bar of any kind above the logo.
+        await expect(page.getByRole('banner')).toHaveCount(0);
+        await expect(title).toHaveCount(1);
+        expect(await logo.evaluate((node, heading) => Boolean(
+            node.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING
+        ), await title.elementHandle())).toBe(true);
+
         // The gate stands in front of the Welcome screen. Accept stays tappable
         // and refuses an unacknowledged gate, so tapping it must go nowhere.
         await page.getByRole('button', { name: ACCEPT }).click();
