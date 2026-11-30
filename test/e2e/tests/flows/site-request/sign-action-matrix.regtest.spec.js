@@ -40,6 +40,7 @@ import { generateBip39Mnemonic } from '../../../../../packages/core/src/crypto/m
 import { SoftwareSigner } from '../../../../../packages/core/src/signers/SoftwareSigner.js';
 import { createSignThrottle } from '../../../../../packages/core/src/flows/signThrottle.js';
 import { encoderRpc, minerRpc, waitForConfirmedUtxo } from '../../../fixtures/regtest.js';
+import { fundingAmountForCoin } from '../../../fixtures/fundingAmount.js';
 
 const requireFromWeb = createRequire(
     new URL('../../../../../packages/web/package.json', import.meta.url),
@@ -51,7 +52,7 @@ const ORIGIN = 'https://matrix.example';
 const WALLET_PASSWORD = 'matrix-wallet-password';
 const STEP_BUDGET_MS = 90_000;
 const TAMPER_REFUSAL = /did not approve|does not match what you approved/i;
-const COIN_SIZE_BTC = 0.05;
+const COIN_SIZE_BTC = 0.001;
 const COINS_PER_ACTION = 3;
 
 const sdk = new xchainSdk.XChainSDK({ network: CHAIN_ID, preflight: false });
@@ -261,7 +262,8 @@ function bridgeSignAction(venue, action, params) {
 // included, so each build in the matrix needs its own confirmed coin.
 async function fundSeparateCoins(address, count) {
     for (let i = 0; i < count; i += 1) {
-        await minerRpc('send_funds', { address, amount: COIN_SIZE_BTC });
+        const amount = fundingAmountForCoin(COIN_SIZE_BTC, 'RBTC');
+        await minerRpc('send_funds', { address, amount });
     }
     await minerRpc('generate_blocks', { count: 1 });
     const deadline = Date.now() + STEP_BUDGET_MS;

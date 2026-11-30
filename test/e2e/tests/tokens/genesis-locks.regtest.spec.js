@@ -74,7 +74,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 3;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 3;
 /**
  * XCHAIN held for protocol fees on Bitcoin, where every ISSUE (genesis and each
  * later edit) charges its fee in XCHAIN rather than in the coin, and the review
@@ -496,7 +496,7 @@ test.describe(`genesis lock flags on ${REGTEST_CHAIN_LABEL}`, () => {
             // The action is "Lock settings" under Supply; each flag is a switch.
             await openTokenAdmin(page, 'Lock settings', MINTABLE_TICK);
             const form = page.getByRole('main');
-            const submit = form.getByRole('button', { name: 'Lock token' });
+            const submit = form.getByRole('button', { name: 'Lock Token', exact: true });
             await expect(submit).toBeVisible({ timeout: 30_000 });
 
             const descriptionLock = form.getByRole('switch', { name: /^Description/ });
@@ -605,7 +605,7 @@ test.describe(`genesis lock flags on ${REGTEST_CHAIN_LABEL}`, () => {
         await test.step('lock MINTING, which is the one flag that forbids it', async () => {
             await openTokenAdmin(page, 'Lock settings', LOCKMINT_TICK);
             const form = page.getByRole('main');
-            const submit = form.getByRole('button', { name: 'Lock token' });
+            const submit = form.getByRole('button', { name: 'Lock Token', exact: true });
             await expect(submit).toBeVisible({ timeout: 30_000 });
 
             // D-165's gate again, on a different flag: the typed word is

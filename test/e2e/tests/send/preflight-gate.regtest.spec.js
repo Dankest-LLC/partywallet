@@ -51,7 +51,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING_BTC = 1;
+const FUNDING_BTC = 0.0002;
 const EXPECTED_XCHAIN_BALANCE = 0;
 const ISSUE_SUPPLY = '100';
 const ISSUE_TICK = `PFG${Date.now().toString().slice(-6)}`;

@@ -101,7 +101,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** One leg here pays a real protocol fee on top of the miner fees. */
-const FUNDING = 4;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 4;
 const SUPPLY = 1000;
 const STAMP = Date.now().toString().slice(-6);
 

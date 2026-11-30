@@ -60,7 +60,7 @@ function messaging() {
         // empty answer that lands after the Create Swap press reads as 0 ALPHA, which
         // refuses the 2 ALPHA give and leaves Approve a silent no-op.
         getWalletBalances: vi.fn().mockResolvedValue({
-            [CHAIN]: [{ address: ADDRESS.address, balances: { tokens: [{ tick: 'ALPHA', quantity: '100.0', divisibility: 8 }] } }],
+            [CHAIN]: [{ address: ADDRESS.address, balances: { tokens: [{ tick: 'ALPHA', quantity: '10000000000', divisibility: 8 }] } }],
         }),
         getTokenInfo: vi.fn().mockResolvedValue({ divisibility: 8 }),
         buildActionPsbtRequest: vi.fn().mockResolvedValue({ txid: 'swap-txid' }),

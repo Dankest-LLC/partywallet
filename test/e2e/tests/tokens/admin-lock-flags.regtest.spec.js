@@ -34,6 +34,7 @@ import {
     readReceiveAddress,
     REGTEST_ADDRESS_RE,
     REGTEST_CHAIN_LABEL,
+    REGTEST_COIN,
     seedPrices,
     selectVenueChain,
     switchToRegtest,
@@ -45,7 +46,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 2;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 2;
 const XCHAIN_MINT = 40;
 const STAMP = Date.now().toString().slice(-6);
 const TICK = `ALF${STAMP}`;

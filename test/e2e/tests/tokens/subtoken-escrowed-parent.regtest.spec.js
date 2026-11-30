@@ -79,7 +79,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** A parent ISSUE, a child ISSUE and an ORDER, each paying a real coin fee. */
-const FUNDING = 4;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 4;
 /**
  * XCHAIN held for protocol fees on Bitcoin, where ISSUE and the other paid
  * actions here charge theirs in XCHAIN rather than in the coin, and the review

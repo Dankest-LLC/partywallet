@@ -119,9 +119,27 @@ beforeEach(() => {
 afterEach(() => {
     cleanup();
     globalThis.FileReader = OriginalFileReader;
+    vi.restoreAllMocks();
 });
 
 describe('new multipart artwork upload', () => {
+    it.each([
+        ['FILE_RAW_DATA_TOO_LARGE', 'This file is too large to send in one transaction.'],
+        ['UNKNOWN_MULTIPART_FAILURE', "The multi-part upload couldn't continue."],
+    ])('shows safe upload copy when the route catches %s', async (code, message) => {
+        const failure = Object.assign(new Error('private route detail'), { code });
+        const client = clientFor({ fileMultipart: vi.fn().mockRejectedValue(failure) });
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        mount(client);
+        await pickMultipartFile();
+        fireEvent.click(screen.getByRole('button', { name: 'Attach Artwork' }));
+        await screen.findByRole('form', { name: 'Review artwork upload' });
+        fireEvent.click(screen.getByRole('button', { name: 'Upload File' }));
+
+        expect(await screen.findByText(message)).toBeInTheDocument();
+        expect(screen.queryByText('private route detail')).toBeNull();
+    });
+
     it('shows and clears each reserved-character field error before blocking review', async () => {
         const client = clientFor();
         mount(client);

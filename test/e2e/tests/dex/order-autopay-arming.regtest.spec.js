@@ -54,7 +54,9 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 2;
+// The order form checks the 0.5 native GIVE against the balance even though
+// nothing matches, so funding covers it plus setup fees.
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.6 : 2;
 const SUPPLY = '1000';
 /** XCHAIN minted for the ISSUE protocol fee. */
 const GAS_XCHAIN = 10;

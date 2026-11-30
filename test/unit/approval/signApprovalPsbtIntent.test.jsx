@@ -288,10 +288,11 @@ describe('SignApproval signPsbt intent', () => {
         ]);
         expect(status).not.toHaveTextContent('The action would exceed the available balance.');
         expect(status).not.toHaveTextContent("Approve won't send this while it fails.");
+        // G130: Approve stays enabled; the tap is answered with the failing check.
         const approve = screen.getByRole('button', { name: /Approve/i });
-        expect(approve.disabled).toBe(true);
+        expect(approve.disabled).toBe(false);
         fireEvent.click(approve);
-        expect(screen.queryByTestId('confirm-blocked')).toBeNull();
+        expect(await screen.findByTestId('confirm-blocked')).toHaveAttribute('data-reason', 'fails');
         expect(messaging.resolveApproval).not.toHaveBeenCalled();
     });
 

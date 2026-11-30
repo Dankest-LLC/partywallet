@@ -57,6 +57,7 @@ import {
     readReceiveAddress,
     REGTEST_ADDRESS_RE,
     REGTEST_CHAIN_LABEL,
+    REGTEST_COIN,
     REGTEST_DESTINATION,
     selectVenueChain,
     selectVenueSendAsset,
@@ -69,8 +70,11 @@ import { LICENSE_VERSION } from '../../../../packages/core/src/buildInfo.js';
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-/** One FILE publish (miner fees only) plus one native send that never broadcasts. */
-const FUNDING = 2;
+/**
+ * One FILE publish (miner fees only) plus one 0.01 native send that must pass
+ * the form's balance check to reach the broadcast it is meant to fail.
+ */
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.04 : 2;
 const SEND_AMOUNT = '0.01';
 const BASE_URL = `http://localhost:${Number(process.env.XC_PREVIEW_PORT) || 4183}`;
 

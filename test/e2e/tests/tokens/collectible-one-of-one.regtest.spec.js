@@ -85,7 +85,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** One ISSUE, paying a real coin fee. */
-const FUNDING = 3;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 3;
 /**
  * XCHAIN held for the protocol fee on Bitcoin, where ISSUE charges it in
  * XCHAIN rather than in the coin and the review refuses a wallet holding none.

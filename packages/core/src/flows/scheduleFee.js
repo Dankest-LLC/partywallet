@@ -11,8 +11,8 @@
 // A protocol fee priced off the chain's published fee schedule (GET
 // /{COIN}/api/feeschedule, sdk.getFeeSchedule), for an action whose fee is
 // gas-schedule constants times counts the form already holds. Under
-// UNIFIED_FEES the indexer charges gas x GAS_PRICE XCHAIN, truncated to 8
-// places (utility/fees.js bcmul(gasCost, GAS_PRICE, 8)); the gas table and
+// UNIFIED_FEES the indexer charges gas x GAS_PRICE XCHAIN, rounded half-up to
+// 8 places (utility/fees.js bcmul(gasCost, GAS_PRICE, 8)); the gas table and
 // the gas price come from the venue, never from a copy in the wallet. When
 // the schedule carries usable oracle prices, the native-coin figure is the
 // band midpoint the live quote uses (fee x XCHAIN/USD / COIN/USD). Display
@@ -50,7 +50,7 @@ export function feeForGas(schedule, gas) {
     const gasPrice = toScaled(schedule.gasPrice);
     if (gasPrice === null) return null;
 
-    const fee = truncate(gas * gasPrice, 8n);
+    const fee = roundScaled(gas * gasPrice, 8n);
     const quote = { xchainFee: formatScaled(fee, 8), scheduleEstimate: /** @type {true} */ (true) };
 
     const prices = schedule.prices;
@@ -58,8 +58,14 @@ export function feeForGas(schedule, gas) {
         const xchainUsd = toScaled(prices.xchainUsd);
         const coinUsd = toScaled(prices.coinUsd);
         if (xchainUsd !== null && coinUsd !== null && coinUsd > 0n) {
-            const native = (fee * xchainUsd) / coinUsd; // 18 dp
-            const sats = (native * 100000000n + ONE / 2n) / ONE;
+            // Match computeNativeFeeBand exactly: bcmul(..., 18), then
+            // bcdiv(..., 18), then bcformat(..., 8), all half-up. Flooring the
+            // 18-dp division can move an exact half-satoshi boundary down by
+            // one sat, most visibly on ISSUE_SUBTOKEN's half-rate fee.
+            const feeUsd = divideHalfUp(fee * xchainUsd, ONE);
+            const native = divideHalfUp(feeUsd * ONE, coinUsd);
+            const nativeAtSats = roundScaled(native, 8n);
+            const sats = nativeAtSats / (ONE / 100000000n);
             quote.requiredFeeSats = Number(sats);
         }
     }
@@ -101,9 +107,13 @@ function toScaled(value) {
     return BigInt(match[1]) * ONE + BigInt(frac || '0');
 }
 
-function truncate(scaled, places) {
+function roundScaled(scaled, places) {
     const step = 10n ** (SCALE - places);
-    return (scaled / step) * step;
+    return ((scaled + step / 2n) / step) * step;
+}
+
+function divideHalfUp(numerator, denominator) {
+    return (numerator + denominator / 2n) / denominator;
 }
 
 function formatScaled(scaled, places) {

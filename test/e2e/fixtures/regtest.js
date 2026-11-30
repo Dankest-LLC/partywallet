@@ -66,6 +66,7 @@ import {
 export { openFromAddress, FROM_ADDRESS_LABEL };
 import { kdfStepTimeout } from '../timeout-budget.js';
 import { rateLimitDelayMs, venueStartDecision } from './venueHealth.js';
+import { fundingAmountForCoin } from './fundingAmount.js';
 import { pickOption } from './pickOption.js';
 import { fieldByLabel, searchTokenPicker } from './fields.js';
 import { selectNamedToken } from './crossChain.js';
@@ -750,8 +751,9 @@ export async function seedPrices({ attempts = 4 } = {}) {
  * kind of e2e flake, because it looks like a wallet bug.
  */
 export async function fundAddress(address, amountBtc = 1) {
+    const fundingAmount = fundingAmountForCoin(amountBtc, REGTEST_COIN);
     const before = await countUtxos(address);
-    await minerRpc('send_funds', { address, amount: amountBtc });
+    await minerRpc('send_funds', { address, amount: fundingAmount });
     await minerRpc('generate_blocks', { count: 1 });
 
     const deadline = Date.now() + 60_000;
@@ -759,7 +761,7 @@ export async function fundAddress(address, amountBtc = 1) {
         if ((await countUtxos(address)) > before) return;
         await new Promise((r) => setTimeout(r, 1_000));
     }
-    throw new Error(`Funding ${address} with ${amountBtc} BTC never appeared in the utxo-tracker view`);
+    throw new Error(`Funding ${address} with ${fundingAmount} BTC never appeared in the utxo-tracker view`);
 }
 
 async function countUtxos(address) {

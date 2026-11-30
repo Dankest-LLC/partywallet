@@ -62,6 +62,7 @@
 import { createWallet, expect, openPaletteCommand, test } from '../../fixtures/wallet.js';
 import {
     REGTEST_ADDRESS_RE,
+    REGTEST_COIN,
     approveConfirm,
     fundAddress,
     issuePlainToken,
@@ -72,7 +73,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 1;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 1;
 const SUPPLY = '1000';
 
 /**

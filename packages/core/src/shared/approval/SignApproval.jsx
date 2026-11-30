@@ -896,9 +896,9 @@ export function SignApproval({ id, kind, payload, onReject }) {
     const signingUnavailable = watcherMode || watchOnlyBlocked || panicFrozen;
     const modeApprovalBlocked = walletMode === null || signingUnavailable;
 
-    // Why Approve cannot go ahead yet, or null. A blocking pre-flight finding
-    // disables Approve; other incomplete steps say why at the top of the
-    // window (G129), and a missing password also marks the password field.
+    // Why Approve cannot go ahead yet, or null. Approve stays enabled (G130),
+    // and incomplete steps say why at the top of the window (G129). A missing
+    // password also marks the password field.
     function approveBlockReason() {
         if (linkMode && !answerOrigin) return { key: 'linkTargets', text: t('extension.approval.invalidLinkTargets') };
         if (psbtRefusal) return { key: 'refusal', text: String(psbtRefusal) };
@@ -1225,7 +1225,6 @@ export function SignApproval({ id, kind, payload, onReject }) {
                             onReject={onReject}
                             onApprove={handleApprove}
                             rejectDisabled={busy}
-                            approveDisabled={confirmationStatus?.state === 'fail' && preflightBlocked}
                             approveLoading={busy}
                             approveLabel={approveLabel}
                         />

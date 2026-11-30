@@ -9,6 +9,7 @@
 // contact legal@dankest.llc.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
     copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
 } from 'node:fs';
@@ -26,6 +27,7 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GATE = join(HERE, 'verify-validated-commit.mjs');
 const BUMP = join(HERE, 'bump-version.mjs');
+const VERIFY = join(HERE, 'verify.sh');
 const EXTENSION_VERSION = join(HERE, '..', '..', 'packages', 'core', 'scripts', 'derive-extension-version.js');
 const SHA = 'a'.repeat(40);
 const REPO = 'XChain-Platform/xchain-wallet';
@@ -41,6 +43,30 @@ function runGate(args, env = {}) {
         },
     });
 }
+
+test('verify reports an unattended signature recorded in the manifest header', (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'release-verify-unattended-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const artifact = 'signed artifact\n';
+    const digest = createHash('sha256').update(artifact).digest('hex');
+    writeFileSync(join(root, 'artifact.txt'), artifact);
+    writeFileSync(join(root, 'RELEASE_HASHES.txt'), `# XChain Wallet release manifest
+# manifest-version: 2
+# tag: v1.2.3
+# tag-commit: ${SHA}
+# dev-mock-gate: enforced
+# artifacts: 1
+# signing: unattended
+# profile default: ./artifact.txt
+${digest}  ./artifact.txt
+`);
+
+    const result = spawnSync('bash', [VERIFY, '--input', root, '--tag', 'v1.2.3', '--no-sig'], {
+        encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /WARNING - this release was signed UNATTENDED/);
+});
 
 test('derives the store integer with stable in the middle build band', () => {
     const formula = (major, minor, patch, build) => (

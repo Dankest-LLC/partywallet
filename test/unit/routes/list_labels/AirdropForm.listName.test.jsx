@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 import { MessagingProvider } from '../../../../packages/core/src/shared/MessagingProvider.jsx';
@@ -127,7 +127,10 @@ describe('AirdropForm existing-list name', () => {
         expect(screen.queryByText(/address list/)).toBeNull();
 
         fireEvent.change(screen.getByLabelText(/^Per-recipient amount/), { target: { value: '5' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Review Airdrop' }));
+        // Review waits for the list member check to settle.
+        const review = await screen.findByRole('button', { name: 'Review Airdrop' });
+        await waitFor(() => expect(review).toBeEnabled());
+        fireEvent.click(review);
 
         expect(screen.getByRole('alert')).toHaveTextContent(UNION_COPY);
         expect(screen.getByRole('form', { name: 'Token airdrop' })).toBeTruthy();
@@ -162,7 +165,10 @@ describe('AirdropForm existing-list name', () => {
         await chooseExistingList(listRow({ name: 'Treasury wallets' }));
         const amount = screen.getByLabelText(/^Per-recipient amount/);
         fireEvent.change(amount, { target: { value: '5' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Review Airdrop' }));
+        // Review waits for the list member check to settle.
+        const review = await screen.findByRole('button', { name: 'Review Airdrop' });
+        await waitFor(() => expect(review).toBeEnabled());
+        fireEvent.click(review);
 
         // The sentence states the built amount and asset (no Total block,
         // G127 revised 2026-11-16).

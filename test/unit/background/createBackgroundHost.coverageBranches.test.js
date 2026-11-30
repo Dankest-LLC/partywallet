@@ -3,12 +3,15 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { decoder } from '@xchain-wallet/core';
+import { networks } from 'bitcoinjs-lib';
 import {
     changeWalletPassword,
     createBackgroundHost,
     PasswordChangeConflictError,
     PasswordChangeUnavailableError,
 } from '../../../packages/extension/src/background/createBackgroundHost.js';
+import { createDefaultSettings } from '../../../packages/core/src/schemas/settings.js';
+import { signedTxFor, trackerFor } from '../../helpers/signedTx.js';
 
 const VALID_REQUEST = {
     walletId: 'wallet-1',
@@ -134,5 +137,132 @@ describe('action.describe contract call details', () => {
             { label: 'Argument 1', value: 'a, b' },
             { label: 'Argument 2', value: 'x[U+200B]y' },
         ]);
+    });
+});
+
+describe('broadcast queue landed commit settlement', () => {
+    it('settles the claim after commit-time accounting is refused and the reveal fails permanently', async () => {
+        const commit = signedTxFor({ inputs: [{ type: 'p2wpkh' }] });
+        const reveal = signedTxFor({
+            inputs: [{ type: 'p2wpkh', txid: '0002'.repeat(16), vout: 1 }],
+            outputs: [{ script: `0014${'dd'.repeat(20)}`, value: 89_000 }],
+        });
+        const adsCommit = {
+            chainId: 'bitcoin-mainnet',
+            donationIncluded: true,
+            donatedFiat: '30',
+            currency: 'USD',
+            mainnet: true,
+            reservationId: 'pending-1',
+            encoding: 'TAPROOT',
+        };
+        const queueEntry = {
+            id: 'queue-1',
+            chainId: 'bitcoin-mainnet',
+            signedTxHex: commit.txHex,
+            txid: 'commit-id',
+            revealTxHex: reveal.txHex,
+            revealTxid: 'reveal-id',
+            pendingTxId: 'pending-1',
+            summary: 'Issue',
+            signedAt: 1,
+            adsCommit,
+        };
+        const rows = new Map();
+        const pendingTxs = {
+            get: async (id) => structuredClone(rows.get(id) ?? null),
+            put: async (row) => { rows.set(row.id, structuredClone(row)); },
+            update: async (id, decide) => {
+                const next = decide(structuredClone(rows.get(id) ?? null));
+                if (next == null) return false;
+                rows.set(id, structuredClone(next));
+                return true;
+            },
+            list: async () => [...rows.values()].map((row) => structuredClone(row)),
+            findBy: async (key, value) => [...rows.values()]
+                .filter((row) => row[key] === value).map((row) => structuredClone(row)),
+        };
+        await pendingTxs.put({
+            id: 'pending-1', chain: 'bitcoin', network: 'mainnet', fromAddress: 'bc1qsource',
+            status: 'queued', txHex: commit.txHex, txid: 'commit-id',
+            revealTxHex: reveal.txHex, revealTxid: 'reveal-id', adsCommit,
+        });
+        const defaults = createDefaultSettings();
+        let settings = {
+            ...defaults,
+            ads: {
+                ...defaults.ads,
+                queued: '30',
+                sendAt: '25',
+                reserved: {
+                    id: 'pending-1', fiat: '30', currency: 'USD', chainId: 'bitcoin-mainnet',
+                    pendingTxId: 'pending-1', at: 1,
+                },
+            },
+        };
+        let settingsWrites = 0;
+        const vault = {
+            pendingTxs,
+            wallets: {
+                get: async () => ({ id: 'wallet-1', name: 'Main', importedAddressIds: [] }),
+                list: async () => [{ id: 'wallet-1', name: 'Main', importedAddressIds: [] }],
+            },
+            settings: {
+                get: async () => structuredClone(settings),
+                put: async (next) => {
+                    settingsWrites += 1;
+                    if (settingsWrites <= 2) throw new Error('refused commit settlement');
+                    settings = structuredClone(next);
+                },
+            },
+        };
+        const storage = {
+            load: async () => ({ 'wallet-1': [structuredClone(queueEntry)] }),
+            save: async () => {},
+            clear: async () => {},
+        };
+        const tracker = trackerFor(commit.prevouts, networks.regtest);
+        const broadcastTx = vi.fn(async (hex) => {
+            if (hex === reveal.txHex) throw new Error('bad-txns-inputs-missingorspent');
+            return { txid: 'commit-id' };
+        });
+        const sdk = {
+            encoder: { broadcastTx, getUTXOs: tracker.getUTXOs },
+            wallet: { getBitcoinNetwork: () => networks.regtest },
+        };
+        const host = createBackgroundHost({
+            vault,
+            chainRegistry: {
+                get: () => ({ id: 'bitcoin-mainnet', coin: 'bitcoin', networkKind: 'mainnet' }),
+                list: () => [],
+                chainIdFor: () => 'bitcoin-mainnet',
+            },
+            sdkRegistry: { get: () => sdk, for: () => sdk },
+            signerPool: { get: () => null, has: () => false },
+            approvals: { request: async () => ({ approved: true }) },
+            bridgeEvents: { emit() {} },
+            getDiagnosticContext: () => ({}),
+            broadcastQueueStorage: storage,
+            signThrottleStorage: null,
+            logConsoleStorage: null,
+        });
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        let response;
+        try {
+            response = await host.handle({
+                type: 'broadcast.queue.broadcast', request: { walletId: 'wallet-1', id: 'queue-1' },
+            });
+        } finally {
+            warn.mockRestore();
+        }
+
+        expect(response.ok).toBe(false);
+        expect(broadcastTx).toHaveBeenCalledTimes(2);
+        expect(await pendingTxs.get('pending-1')).toMatchObject({
+            status: 'broadcast', txid: 'commit-id', commitLanded: true, revealRetired: true,
+        });
+        expect(settingsWrites).toBe(3);
+        expect(settings.ads).toMatchObject({ queued: '0', donated: '30', donationCount: 1 });
+        expect(settings.ads.reserved).toBeUndefined();
     });
 });

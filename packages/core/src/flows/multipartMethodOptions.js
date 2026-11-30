@@ -11,6 +11,10 @@ function invalidQuote(method) {
 }
 
 export function multipartReviewFee(quote) {
+    if (Array.isArray(quote?.outputs)) {
+        if (quote.outputs.length !== quote.parts + 1) return NaN;
+        return quote.outputs.reduce((total, value) => total + value, 0);
+    }
     return quote?.fundingTotal;
 }
 

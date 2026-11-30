@@ -142,7 +142,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** Native coin, to pay miner fees for the mint and the send. */
-const FUNDING = 1;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 1;
 /** XCHAIN minted, then the slice of it the SEND actually moves. */
 const MINT_AMOUNT = 500;
 const SEND_AMOUNT = '25';

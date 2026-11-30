@@ -11,8 +11,8 @@
     "scriptRef": "851021fe256eb4b57f8cfa0bd97b9334a32ef615",
     "repoRef": "3e550d05e913e29e5c3cf24527bf504f1a4fe942",
     "scriptPath": {
-        "tools/release/sign.sh": "ccf7f7975666f750a628dce072e0d98a42d754dedc0ecd53cf3a45292ae52a51",
-        "tools/release/verify.sh": "212f3965897bfb6e6978647fbba373edd8cd6c185c1915adb2464927814175bc",
+        "tools/release/sign.sh": "6987c0238c44ef9d531efd2eb94e6eed91fb08066a88cd4a036c167ab17b67b1",
+        "tools/release/verify.sh": "589a3717b027ab4939bca04c1af584a7df31c2b130f45334d94268ccc6d1efe7",
         "tools/release/lib.sh": "8d95dfa3ed3ac5267af35850027314e2eacd6a139b175facdf171721bf1cdfcf",
         "tools/release/update-info.mjs": "3e8c08ad2fe7dbc4f12a94ce68a682bc2094200040e2e75fdea61bcb0513c73f",
         "tools/release/store-profile-status.txt": "93b13279e4c068394889b9fbe1862d4491dd91d17fbe9d840dbe0598f18f8c59"

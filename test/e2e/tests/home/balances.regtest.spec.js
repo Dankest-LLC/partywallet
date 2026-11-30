@@ -74,8 +74,9 @@ import { kdfStepTimeout } from '../../timeout-budget.js';
 const PASSWORD = 'regtestpassword123';
 
 // Satoshi-precise, and large enough to clear Dogecoin's 0.01 dust floor by
-// three orders of magnitude so no dust rule can collapse the row.
-const FUNDING_DOGE = 12.34567891;
+// an order of magnitude so no dust rule can collapse the row. Keeping it below
+// one coin also preserves the exact-value assertion on Bitcoin's finite supply.
+const FUNDING_DOGE = 0.12345678;
 
 /**
  * The three regtest chains a wallet switched to this network holds an address

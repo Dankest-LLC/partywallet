@@ -39,12 +39,21 @@ describe('scheduleFee', () => {
         expect(scheduleGas(null, 'X')).toBeNull();
     });
 
-    it('prices gas at GAS_PRICE, truncated to 8 places, with the native figure when priced', () => {
+    it('prices gas at GAS_PRICE, rounded half-up to 8 places, with the native figure when priced', () => {
         expect(feeForGas(schedule, 100000n)).toEqual({
             xchainFee: '1.00000000', requiredFeeSats: 255, scheduleEstimate: true,
         });
         expect(feeForGas({ ...schedule, gasPrice: '0.000000001' }, 1n).xchainFee).toBe('0.00000000');
         expect(feeForGas({ gasSchedule: {} }, 1n)).toBeNull();
+    });
+
+    it('uses the venue half-up rule at XCHAIN and native conversion boundaries', () => {
+        expect(feeForGas({ ...schedule, gasPrice: '0.000000005' }, 1n).xchainFee)
+            .toBe('0.00000001');
+        expect(feeForGas({
+            gasPrice: '0.00001',
+            prices: { available: true, xchainUsd: '0.10000068', coinUsd: '2694.70978173' },
+        }, 50000n)).toMatchObject({ requiredFeeSats: 1856 });
     });
 
     it('sums a base-plus-per-item fee over each transaction', () => {

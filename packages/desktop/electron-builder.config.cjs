@@ -36,7 +36,7 @@
 
 'use strict';
 
-const { readFileSync } = require('node:fs');
+const { existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const { SUBJECT_VAR, assertWindowsSigningMaterial } = require('./scripts/windows-signing.cjs');
@@ -44,6 +44,64 @@ const { assertMacosSigningMaterial, macosSigningStatus } = require('./scripts/ma
 const {
     installSnapcraftDesktopCompatibility,
 } = require('./scripts/snapcraft-desktop.cjs');
+
+const SNAPCRAFT_DESKTOP_NORMALIZATIONS = new WeakMap();
+
+function installSnapcraftDesktopNormalization(context) {
+    const snapTarget = (context.targets || []).find((target) => target.name === 'snap');
+    if (!snapTarget) return;
+
+    installSnapcraftDesktopCompatibility(context);
+
+    const options = context.packager.packagerOptions;
+    let state = SNAPCRAFT_DESKTOP_NORMALIZATIONS.get(options);
+    if (!state) {
+        state = {
+            normalizedDirs: new Set(),
+            previous: options.effectiveOptionComputed,
+            stageDirs: [],
+        };
+        SNAPCRAFT_DESKTOP_NORMALIZATIONS.set(options, state);
+        options.effectiveOptionComputed = async (computed) => {
+            if (state.previous && await state.previous(computed)) return true;
+
+            const apps = computed?.snap?.base === 'core24'
+                ? Object.values(computed.snap.apps || {})
+                : [];
+            const desktopPaths = apps.map((app) => app?.desktop).filter(Boolean);
+            if (desktopPaths.length === 0) return false;
+
+            let generated = 0;
+            for (const stageDir of state.stageDirs) {
+                if (state.normalizedDirs.has(stageDir)) continue;
+                const yamlPath = join(stageDir, 'snap', 'snapcraft.yaml');
+                if (!existsSync(yamlPath)) continue;
+                generated += 1;
+                const lines = readFileSync(yamlPath, 'utf8').split('\n');
+                const filtered = lines.filter((line) => !desktopPaths.some(
+                    (desktopPath) => line.trim() === `desktop: ${desktopPath}`,
+                ));
+                if (filtered.length === lines.length) {
+                    throw new Error(`Core 24 desktop key was not generated in ${yamlPath}`);
+                }
+                writeFileSync(yamlPath, filtered.join('\n'));
+                state.normalizedDirs.add(stageDir);
+            }
+            if (generated === 0) {
+                throw new Error(`Core 24 snapcraft.yaml was not generated in ${state.stageDirs.join(', ')}`);
+            }
+            for (const app of apps) delete app.desktop;
+            return false;
+        };
+    }
+
+    const stageDir = context.packager.info.stageDirPathCustomizer(
+        snapTarget,
+        context.packager,
+        context.arch,
+    );
+    if (!state.stageDirs.includes(stageDir)) state.stageDirs.push(stageDir);
+}
 
 const here = __dirname;
 const rootPkg = JSON.parse(
@@ -579,9 +637,7 @@ const config = {
         if (context.electronPlatformName !== 'linux') {
             return;
         }
-        // Duplicate the Core 24 desktop entry because Snapcraft 9 resolves it
-        // from the project root while Snapcraft 8 still consumes snap/gui.
-        installSnapcraftDesktopCompatibility(context);
+        installSnapcraftDesktopNormalization(context);
         const { normalizeTreeModes } = require('./scripts/deterministic-modes.cjs');
         normalizeTreeModes(context.appOutDir);
         const {

@@ -146,7 +146,7 @@ test.describe(`SLEEP (tick pause/resume and address lock) on ${REGTEST_CHAIN_LAB
             await page.reload();
             await unlockAfterReload(page, PASSWORD);
             // ISSUE and SLEEP charge an XCHAIN protocol fee, and the preflight
-            // disables Approve on a wallet that holds none.
+            // refuses Approve on a wallet that holds none.
             await mintXchain(page, MINT_XCHAIN);
             await waitForTokenBalance(source, 'XCHAIN', MINT_XCHAIN);
             await page.reload();

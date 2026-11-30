@@ -112,7 +112,10 @@ export default defineConfig({
         // ceilings that bound real CPU work.
         env: { XCHAIN_TEST_INSTRUMENTED: INSTRUMENTED ? '1' : '0' },
         environment: 'jsdom',
-        include: ['test/unit/**/*.test.{js,jsx}'],
+        include: [
+            'test/unit/**/*.test.{js,jsx}',
+            'test/e2e/fixtures/fundingAmount.test.js',
+        ],
         exclude: [
             'test/**/*.smoke.js',
             'node_modules/**',

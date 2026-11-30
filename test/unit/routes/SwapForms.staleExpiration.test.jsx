@@ -43,7 +43,7 @@ describe('swap form expiration at review time', () => {
             getAddressesByChain: vi.fn().mockResolvedValue({ [BTC]: [ADDRESS] }),
             getActiveAddresses: vi.fn().mockResolvedValue({}),
             getWalletBalances: vi.fn().mockResolvedValue({
-                [BTC]: [{ address: ADDRESS.address, balances: { tokens: [{ tick: 'ALPHA', quantity: '100.0', divisibility: 8 }] } }],
+                [BTC]: [{ address: ADDRESS.address, balances: { tokens: [{ tick: 'ALPHA', quantity: '10000000000', divisibility: 8 }] } }],
             }),
             getSettings: vi.fn().mockResolvedValue({ walletMode: 'full' }),
             signerReady: vi.fn().mockResolvedValue({ ready: true }),

@@ -79,7 +79,7 @@ import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
 /** The ISSUE pays a real coin fee; the MINTs pay only miner fees. */
-const FUNDING = 3;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.01 : 3;
 /**
  * XCHAIN held for protocol fees on Bitcoin, where every ISSUE (genesis and each
  * later edit) charges its fee in XCHAIN rather than in the coin, and the review

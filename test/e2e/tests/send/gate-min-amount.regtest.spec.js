@@ -51,6 +51,7 @@ import {
     readIssueSource,
     mintXchain,
     readReceiveAddress,
+    REGTEST_COIN,
     selectPickerAsset,
     selectVenueSendAsset,
     switchToRegtest,
@@ -64,7 +65,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING_BTC = 1;
+const FUNDING_BTC = REGTEST_COIN === 'RBTC' ? 0.01 : 1;
 const STAMP = Date.now().toString().slice(-6);
 const TICK = `GMA${STAMP}`;
 const SUPPLY = '1000';
@@ -148,7 +149,7 @@ test.describe('the PC-29 unlock threshold stays inert on regtest', () => {
             await issuer.reload();
             await unlockAfterReload(issuer, PASSWORD);
             // ISSUE, FILE and the guarded SEND each charge an XCHAIN protocol
-            // fee, and the preflight disables Approve on a wallet that holds none.
+            // fee, and the preflight refuses Approve on a wallet that holds none.
             await mintXchain(issuer, MINT_XCHAIN);
             await waitForTokenBalance(issuerAddr, 'XCHAIN', MINT_XCHAIN);
             await issuer.reload();

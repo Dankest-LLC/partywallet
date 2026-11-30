@@ -76,7 +76,7 @@ import {
 import { fieldByLabel } from '../../fixtures/fields.js';
 
 const PASSWORD = 'regtestpassword123';
-const FUNDING = 100;
+const FUNDING = REGTEST_COIN === 'RBTC' ? 0.001 : 100;
 const STAMP = Date.now().toString().slice(-7);
 const ISSUE_TICK = `FEE${STAMP}`;
 const SEND_TICK = `SND${STAMP}`;
@@ -335,7 +335,7 @@ test.describe(`the native-fee flag on each submit lane on ${REGTEST_CHAIN_LABEL}
             // one input, and two equal-shape P2WPKH inputs keep the length
             // differential below exact; that differential is what proves the
             // flag reached the wire.
-            await fundAddress(source, 1);
+            await fundAddress(source, FUNDING);
             const off = await build(`${ISSUE_TICK}A`, false);
             // BACK VIA THE SCREEN'S OWN CONTROL, not the palette: re-selecting
             // "Issue token" while the route is already mounted changes no state,
