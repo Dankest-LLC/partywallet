@@ -119,6 +119,11 @@ public final class WatchAcceptanceDriverTest {
         XChainWatchPlugin plugin = watchPlugin();
         assertTrue(plugin.sendSnapshotJson(fixture("snapshot-hidden.json")));
         settle();
+    }
+
+    @Test
+    public void privacyDisabled() throws Exception {
+        XChainWatchPlugin plugin = watchPlugin();
         assertTrue(plugin.sendSnapshotJson(fixture("snapshot-disabled.json")));
         settle();
     }
