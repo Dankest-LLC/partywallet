@@ -1049,8 +1049,10 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
             || existingChainCheck.items !== existingListDetail.items
             || existingChainCheck.coin !== recipientCoin
             || existingChainCheck.network !== recipientNetwork);
+    // Only a well-formed list index ever loads, so a malformed one must not hold
+    // Review busy: the tap has to reach its "invalid action index" refusal.
     const existingReviewPending = sourceMode === 'existing'
-        && Boolean(listActionIndex)
+        && /^[1-9]\d*$/.test(String(listActionIndex || ''))
         && (!existingListDetail || existingListDetail.loading || existingChainCheckPending);
     const otherChainNotice = useMemo(() => {
         const check = existingChainCheck;
