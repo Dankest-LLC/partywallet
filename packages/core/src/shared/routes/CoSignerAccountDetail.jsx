@@ -34,6 +34,7 @@ import {
     StatusMessage,
     ListPage,
     Tabs,
+    useFormErrors,
 } from '@xchain-wallet/core/ui';
 import { registry as registryLib } from '@xchain-wallet/core';
 import { ActionList, ActionListItem } from '../components/ActionList.jsx';
@@ -154,6 +155,7 @@ export function CoSignerAccountDetail({ accountId, walletId, onBack, embedded = 
     const [balances, setBalances] = useState(/** @type {Record<string, any> | null} */ (null));
     // Co-sign requests for this account waiting on the owner; empty where the shell has none.
     const [pending, setPending] = useState(/** @type {any[]} */ ([]));
+    const [approveRefusals, setApproveRefusals] = useState(/** @type {Record<string, string>} */ ({}));
     const walletIdOfAccount = account?.walletId ?? null;
 
     useEffect(() => {
@@ -209,6 +211,23 @@ export function CoSignerAccountDetail({ accountId, walletId, onBack, embedded = 
         }
     }
 
+    function tryApproveRequest(request) {
+        if (!request.policyOk) {
+            const reason = t('coSigner.detail.pendingOutside', {
+                reason: describePolicyReason(request.policyReason) || request.policyReason || '',
+            });
+            setApproveRefusals((current) => ({ ...current, [request.id]: reason }));
+            return;
+        }
+        setApproveRefusals((current) => {
+            if (!current[request.id]) return current;
+            const next = { ...current };
+            delete next[request.id];
+            return next;
+        });
+        approveRequest(request.id);
+    }
+
     async function copyAddress() {
         if (!account?.aggregateAddress) return;
         try {
@@ -252,6 +271,7 @@ export function CoSignerAccountDetail({ accountId, walletId, onBack, embedded = 
         setName('');
         setPolicyDraft(null);
         setEditError(null);
+        setApproveRefusals({});
         editBaselineRef.current = '';
         confirmDialog.onCancel();
         Promise.resolve()
@@ -521,11 +541,17 @@ export function CoSignerAccountDetail({ accountId, walletId, onBack, embedded = 
                             ? t('coSigner.detail.pendingWhy')
                             : t('coSigner.detail.pendingOutside', { reason: describePolicyReason(request.policyReason) || request.policyReason || '' })}
                     </p>
+                    {approveRefusals[request.id] ? (
+                        <Notice tone="danger" role="alert" testId="cosign-approve-refusal" flush>
+                            {approveRefusals[request.id]}
+                        </Notice>
+                    ) : null}
                     <div className={local.pendingActions}>
-                        <Button type="button" variant="secondary" icon={<Icon.XIcon />} onClick={() => refuseRequest(request.id)}>
+                        {/* Green to approve, red to refuse, as on the confirm screen (operator 2026-11-29). */}
+                        <Button type="button" variant="danger" icon={<Icon.XIcon />} onClick={() => refuseRequest(request.id)}>
                             {t('coSigner.detail.refuse')}
                         </Button>
-                        <Button type="button" variant="primary" icon={<Icon.CheckIcon />} onClick={() => approveRequest(request.id)} disabled={!request.policyOk}>
+                        <Button type="button" variant="success" icon={<Icon.CheckIcon />} onClick={() => tryApproveRequest(request)}>
                             {t('extension.connect.approve')}
                         </Button>
                     </div>
@@ -751,8 +777,9 @@ function AgentLookPage({ account, walletId, onBack, onSaved }) {
     const [colour, setColour] = useState(saved.colour || TILE_COLOURS[0]);
     const [image, setImage] = useState(/** @type {string | null} */ (saved.image || null));
     const [shape, setShape] = useState(saved.shape === 'rounded' ? 'rounded' : 'circle');
-    const [error, setError] = useState(/** @type {string | null} */ (null));
     const [busy, setBusy] = useState(false);
+    const formErrors = useFormErrors();
+    const nameFieldId = useId();
     // The name section starts open, the Look section closed, as on Edit Account.
 
     const tooLong = (text) => nameLength(text.trim()) > NAME_MAX_LENGTH;
@@ -761,9 +788,11 @@ function AgentLookPage({ account, walletId, onBack, onSaved }) {
         if (event && typeof event.preventDefault === 'function') event.preventDefault();
         if (busy) return;
         const trimmed = name.trim();
-        if (!hasVisibleText(trimmed)) { setError(t('coSigner.look.nameRequired')); return; }
-        if (tooLong(trimmed)) { setError(t('coSigner.look.nameTooLong', { max: NAME_MAX_LENGTH })); return; }
-        setError(null);
+        if (!formErrors.validate({
+            [nameFieldId]: !hasVisibleText(trimmed)
+                ? t('coSigner.look.nameRequired')
+                : tooLong(trimmed) ? t('coSigner.look.nameTooLong', { max: NAME_MAX_LENGTH }) : null,
+        })) return;
         setBusy(true);
         // The tile's look is saved with the name, as Edit Account does.
         writeWalletTile(account.id, { colour, image, shape });
@@ -778,20 +807,19 @@ function AgentLookPage({ account, walletId, onBack, onSaved }) {
             }
             onSaved(updated);
         } catch (err) {
-            setError(userFacingMessage(err, t('coSigner.look.saveFailed')));
+            formErrors.fail(userFacingMessage(err, t('coSigner.look.saveFailed')));
             setBusy(false);
         }
     }
-
-    const saveDisabled = busy || !hasVisibleText(name) || tooLong(name);
 
     return (
         <Screen variant={variant} header={<PageHeader onBack={onBack} backDisabled={busy} title={t('coSigner.look.title')} />}>
             <FormFrame
                 label={t('coSigner.look.title')}
                 onSubmit={handleSubmit}
+                errors={formErrors}
                 action={(
-                    <FormAction icon={<Icon.SaveIcon />} disabled={saveDisabled}>
+                    <FormAction icon={<Icon.SaveIcon />} loading={busy} disabled={busy}>
                         {t('renameAccount.saveChanges')}
                     </FormAction>
                 )}
@@ -805,18 +833,16 @@ function AgentLookPage({ account, walletId, onBack, onSaved }) {
                         </span>
                     </div>
                     <Input
+                        id={nameFieldId}
                         label={t('renameAccount.name')}
                         help={t('coSigner.look.nameHelp')}
                         maxLength={NAME_MAX_LENGTH}
                         value={name}
                         onChange={(e) => {
-                            const next = e.target.value;
-                            setName(next);
-                            setError(tooLong(next) ? t('coSigner.look.nameTooLong', { max: NAME_MAX_LENGTH }) : null);
+                            setName(e.target.value);
                         }}
                         autoComplete="off"
                         disabled={busy}
-                        error={error || undefined}
                     />
                     <TileLookFields kind="account" colour={colour} onColour={setColour} shape={shape} onShape={setShape} image={image} onImage={setImage} />
                 </div>
