@@ -22,7 +22,6 @@ import {
 } from './validate.js';
 import { randomUUID } from '../util/uuid.js';
 import { BIDI_CONTROLS, CONTROLS, HIDDEN_MARKS } from '../shared/utils/textHardening.js';
-import { getNativePlugin } from '../shared/nativeShell.js';
 
 export const CURRENT_VERSION = 1;
 export const PROFILE_VERSION = 2;
@@ -615,8 +614,7 @@ export function contactsFromNativePicker(selection, options = {}) {
     return contacts.map((contact) => contactFromNativePicker(contact, options));
 }
 
-function nativePickerPlugin(env) {
-    const plugin = getNativePlugin('Contacts', { env });
+function nativePickerPlugin(plugin) {
     if (typeof plugin?.pickContacts === 'function' || typeof plugin?.pickContact === 'function') {
         return plugin;
     }
@@ -632,10 +630,11 @@ function webPicker(env) {
  * Whether this runtime can open an OS-owned contact picker.
  *
  * @param {any} [env]
+ * @param {Record<string, Function> | null} [nativePlugin]
  * @returns {boolean}
  */
-export function hasNativeContactPicker(env = globalThis) {
-    return nativePickerPlugin(env) !== null || webPicker(env) !== null;
+export function hasNativeContactPicker(env = globalThis, nativePlugin = null) {
+    return nativePickerPlugin(nativePlugin) !== null || webPicker(env) !== null;
 }
 
 function pickedContacts(result) {
@@ -645,8 +644,8 @@ function pickedContacts(result) {
     return result ? [result] : [];
 }
 
-async function selectNativeContacts({ env, multiple, fields, properties }) {
-    const plugin = nativePickerPlugin(env);
+async function selectNativeContacts({ env, nativePlugin, multiple, fields, properties }) {
+    const plugin = nativePickerPlugin(nativePlugin);
     if (plugin) {
         if (multiple && typeof plugin.pickContacts === 'function') {
             return pickedContacts(await plugin.pickContacts({ fields, multiple: true }));
@@ -681,6 +680,7 @@ async function selectNativeContacts({ env, multiple, fields, properties }) {
  *
  * @param {Object} [options]
  * @param {any} [options.env]
+ * @param {Record<string, Function> | null} [options.nativePlugin]
  * @param {boolean} [options.multiple]
  * @param {string[]} [options.fields]
  * @param {string[]} [options.properties]
@@ -692,6 +692,7 @@ async function selectNativeContacts({ env, multiple, fields, properties }) {
 export async function pickNativeContacts(options = {}) {
     const {
         env = globalThis,
+        nativePlugin = null,
         multiple = true,
         fields = NATIVE_CONTACT_PICKER_FIELDS,
         properties = WEB_CONTACT_PICKER_PROPERTIES,
@@ -699,6 +700,7 @@ export async function pickNativeContacts(options = {}) {
     } = options;
     const selection = await selectNativeContacts({
         env,
+        nativePlugin,
         multiple: Boolean(multiple),
         fields: [...fields],
         properties: [...properties],
