@@ -101,6 +101,9 @@ elif [ "$case_name" = alerts ]; then
     require_dump "Tile text" 'tile.{0,40}(text|alert|\$|[0-9])'
 else
     require_dump "hidden dots" '••••|&#8226;&#8226;&#8226;&#8226;'
-    adb_for "$watch" shell input tap 225 225
+    adb_for "$phone" shell am instrument -w -e class \
+        "io.xchain.wallet.android.watch.WatchAcceptanceDriverTest#privacyDisabled" \
+        io.xchain.wallet.android.debug.test/androidx.test.runner.AndroidJUnitRunner
+    launch_watch_app
     require_dump 'Show wallet on watch is off on your phone' 'Show wallet on watch is off on your phone'
 fi
