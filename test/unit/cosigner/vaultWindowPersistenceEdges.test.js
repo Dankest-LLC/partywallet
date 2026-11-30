@@ -136,7 +136,7 @@ describe('buildAccountWindowStore edge cases', () => {
         })).rejects.toThrow(/does not span/);
     });
 
-    it('migrates a 0.343.1 window under an unchanged policy and rejects a later widening', async () => {
+    it('migrates a window saved before coverage tracking under an unchanged policy and rejects a later widening', async () => {
         const now = 72 * 3600 * 1000;
         const hour = 3600 * 1000;
         let current = account({
