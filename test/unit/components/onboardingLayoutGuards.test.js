@@ -12,6 +12,7 @@ import lockedSource from '../../../packages/core/src/shared/routes/Locked.jsx?ra
 import createWalletRawSource from '../../../packages/core/src/shared/routes/CreateWallet.jsx?raw';
 import importWalletSource from '../../../packages/core/src/shared/routes/ImportWallet.jsx?raw';
 import onboardingRawSource from '../../../packages/core/src/shared/routes/Onboarding.jsx?raw';
+import layoutSource from '../../../packages/core/src/shared/components/LeftNav.jsx?raw';
 import { withEnglishCopy } from '../../helpers/englishSource.js';
 import adsNoticeSource from '../../../packages/core/src/shared/components/AdsNotice.jsx?raw';
 import carouselSource from '../../../packages/core/src/shared/routes/OnboardingCarousel.jsx?raw';
@@ -122,7 +123,11 @@ describe('onboarding and Home layout guards', () => {
         for (const shellSource of shellSources) {
             expect(shellSource).toContain('onLicenseGateVisibleChange={setLicenseGateVisible}');
             expect(shellSource).toContain("const hideChromeForLicense = unlockedView === 'add-wallet' && licenseGateVisible;");
-            expect(shellSource).toContain('header={hideChromeForLicense ? null : (');
+            expect(shellSource).toContain('chromeHidden={hideChromeForLicense}');
+        }
+        // The layout withholds every chrome slot while the licence shows.
+        for (const slot of ['nav', 'bottomBar', 'header', 'notices']) {
+            expect(layoutSource).toContain(`const ${slot} = chromeHidden ? null : ${slot}Slot;`);
         }
         expect(onboardingSource).toContain('data-onboarding-welcome-header=""');
         expect(onboardingCss).toMatch(/\.welcomeHeader\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/s);

@@ -3824,8 +3824,9 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                     and keep the bottom tab bar; a full-screen tab gets the
                     icon rail from 640px and the labelled side menu from 900px. */}
                 <FullLayoutWithNav
+                    chromeHidden={hideChromeForLicense}
                     routeKey={`${unlockedView}:${palette.navigationKey}`}
-                    nav={hideChromeForLicense ? null : (
+                    nav={(
                         <LeftNav
                             currentView={unlockedView}
                             onSelect={handleWalletMenuSelect}
@@ -3838,7 +3839,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                             isSignerMode={isSignerMode}
                         />
                     )}
-                    header={hideChromeForLicense ? null : (
+                    header={(
                         <ShellAppHeader
                             walletId={activeWalletId}
                             accountId={activeAccountId}
@@ -3857,7 +3858,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                         />
                     )}
                     // Demo data is fixture data and never stale, so no reachability notice.
-                    notices={hideChromeForLicense ? null : (
+                    notices={(
                         <>
                             {/* An erase scheduled from a lock screen (another extension page) shows first. */}
                             <EraseScheduledNotice />
@@ -3865,7 +3866,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                             {isDemoWallet(activeWalletId) ? null : <ReachabilityBanner />}
                         </>
                     )}
-                    bottomBar={hideChromeForLicense ? null : (
+                    bottomBar={(
                         <BottomTabBar
                             currentView={unlockedView}
                             onSelect={handleWalletMenuSelect}
