@@ -2,81 +2,161 @@
 // Copyright (c) 2025-2026 Dankest, LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// SDK releases before 0.28 know only FILE format 0, so the wallet serializes
-// the multi-part manifest and part action formats. The real pinned SDK is used
-// here to keep that compatibility behavior aligned across SDK releases.
+import { describe, expect, it, vi } from 'vitest';
+import { publishMultipartFile } from '../../../packages/core/src/flows/publishMultipartFile.js';
 
-import { createRequire } from 'node:module';
-import { describe, expect, it } from 'vitest';
-import { multipartFileActionString } from '../../../packages/core/src/flows/multipartFileAction.js';
+const SOURCE = {
+    address: 'bcrt1qsource',
+    publicKey: `02${'ab'.repeat(32)}`,
+    derivationPath: "m/84'/1'/0'/0/0",
+};
+const HASH = 'cd'.repeat(32);
+const BYTES = Uint8Array.of(7, 8, 9);
 
-const HASH = 'ab'.repeat(32);
-const require = createRequire(import.meta.url);
-const { XChainSDK } = require('xchain-sdk');
-const sdk = new XChainSDK({ network: 'bitcoin-regtest', preflight: false });
+function plan(overrides = {}) {
+    const manifestParams = {
+        fileHash: HASH,
+        totalParts: 1,
+        totalBytes: 3,
+        name: 'art.png',
+        type: 'image/png',
+        title: '',
+        memo: 'm',
+        gateTicker: '',
+        encryptionMethod: '',
+        keyHash: '',
+        gateMinAmount: '',
+        compression: '',
+        ...overrides.manifestParams,
+    };
+    return {
+        parts: [{ partIndex: 0, rawData: BYTES, digest: '11'.repeat(32) }],
+        fileHash: HASH,
+        totalParts: 1,
+        totalBytes: 3,
+        compression: '',
+        ...overrides,
+        manifestParams,
+    };
+}
 
-describe('the pinned SDK and multi-part FILE formats', () => {
-    it('agrees with the pinned SDK on multi-part FILE actions', () => {
-        const part = {
-            action: 'FILE', params: { VERSION: '2', FILE_HASH: HASH, PART_INDEX: '25' },
-        };
-        let sdkPart;
-        try {
-            sdkPart = sdk.actions.createAction(part);
-        } catch (error) {
-            expect(error).toEqual(expect.objectContaining({
-                message: expect.stringMatching(/FILE requires field: TYPE/),
-            }));
-            return;
-        }
+function txid(number) {
+    return number.toString(16).padStart(2, '0').repeat(32);
+}
 
-        expect(sdkPart.actionString).toBe(multipartFileActionString(part));
+function harness(planOverrides = {}) {
+    const pieceRequests = [];
+    let signed = 0;
+    let actionIndex = 40;
+    const encoder = {
+        createTx: vi.fn(async (request) => {
+            if (request.customOutputs) {
+                return {
+                    psbt: 'funding',
+                    outputs: request.customOutputs.map((output, vout) => ({
+                        ...output,
+                        vout,
+                        scriptPubKey: `script-${vout}`,
+                    })),
+                };
+            }
+            pieceRequests.push(request);
+            return { psbt: 'commit', revealPsbt: 'reveal' };
+        }),
+        broadcastTx: vi.fn(async () => {}),
+        getTxBlock: vi.fn(async () => ({ block_height: 12 })),
+        getUTXOs: vi.fn(async () => ({ utxos: [] })),
+    };
+    const sdk = {
+        encoder,
+        actions: {
+            createAction: vi.fn((actionData) => ({
+                actionString: `SDK:${actionData.action}:${actionData.params.VERSION}`,
+            })),
+        },
+        wallet: { decomposePsbt: vi.fn(() => ({ inputs: [{}], outputs: [] })) },
+        waitForAction: vi.fn(async () => ({
+            actions: [{ action: 'FILE', action_index: actionIndex++ }],
+        })),
+        getAction: vi.fn(async () => ({ data: [{ multipart: {
+            file_hash: HASH,
+            total_parts: 1,
+            parts_received: 1,
+            total_bytes: 3,
+            status: 'complete',
+        } }] })),
+    };
+    const signer = {
+        kind: 'software',
+        signPsbt: vi.fn(async () => {
+            signed += 1;
+            return { txid: txid(signed), txHex: `${signed.toString(16).padStart(2, '0')}aa` };
+        }),
+    };
+    const records = new Map();
+    const vault = {
+        pendingFileUploads: {
+            put: vi.fn(async (record) => records.set(record.id, structuredClone(record))),
+            get: vi.fn(async (id) => records.get(id)),
+        },
+    };
+    return {
+        pieceRequests,
+        sdk,
+        opts: {
+            vault,
+            walletId: 'wallet-1',
+            chainId: 'bitcoin-regtest',
+            from: SOURCE,
+            bytes: BYTES,
+            meta: { name: 'art.png', type: 'image/png' },
+            signer,
+            sdkRegistry: { get: () => sdk },
+            lane: 'envelope',
+            buildMode: 'one_call',
+            rate: 1,
+            outputFloor: 100,
+            sizes: { envelopePairVbytes: () => 8, standardPairBytes: () => 8 },
+            planMultipartFile: vi.fn(async () => plan(planOverrides)),
+            waitForFunding: vi.fn(async () => ({ block_height: 12 })),
+            sleep: vi.fn(async () => {}),
+        },
+    };
+}
 
-        const manifest = {
-            action: 'FILE',
-            params: {
-                VERSION: '1', FILE_HASH: HASH, TOTAL_PARTS: '26', TOTAL_BYTES: '10000000',
-                NAME: 'art.png', TYPE: 'image/png', TITLE: '', MEMO: 'm',
-                GATE_TICKER: '', ENCRYPTION_METHOD: '', KEY_HASH: '', GATE_MIN_AMOUNT: '', COMPRESSION: '',
-            },
-        };
-        expect(sdk.actions.createAction(manifest).actionString)
-            .toBe(multipartFileActionString(manifest));
+describe('multipart FILE wire strings in the publishing flow', () => {
+    it('serializes format 2 parts and ordered format 1 manifests with trailing fields trimmed', async () => {
+        const run = harness();
+
+        await publishMultipartFile(run.opts);
+
+        expect(run.pieceRequests.map(({ data }) => data)).toEqual([
+            `FILE|2|${HASH}|0`,
+            `FILE|1|${HASH}|1|3|art.png|image/png||m`,
+        ]);
+        expect(run.sdk.actions.createAction).not.toHaveBeenCalled();
     });
-});
 
-describe('multi-part FILE action strings', () => {
-    it('serializes a part as FILE|2|hash|index', () => {
-        expect(multipartFileActionString({
-            action: 'FILE', params: { VERSION: '2', FILE_HASH: HASH, PART_INDEX: '25' },
-        })).toBe(`FILE|2|${HASH}|25`);
+    it('rejects a field that would shift later wire fields', async () => {
+        const run = harness({ manifestParams: { name: 'art|work.png' } });
+
+        await expect(publishMultipartFile(run.opts)).rejects.toMatchObject({
+            code: 'FILE_MULTIPART_FIELD_INVALID',
+            message: 'Invalid multi-part FILE field: NAME',
+        });
     });
 
-    it('serializes a manifest in format order and trims trailing empty fields', () => {
-        expect(multipartFileActionString({
-            action: 'FILE',
-            params: {
-                VERSION: '1', FILE_HASH: HASH, TOTAL_PARTS: '26', TOTAL_BYTES: '10000000',
-                NAME: 'art.png', TYPE: 'image/png', TITLE: '', MEMO: 'm',
-                GATE_TICKER: '', ENCRYPTION_METHOD: '', KEY_HASH: '', GATE_MIN_AMOUNT: '', COMPRESSION: '',
-            },
-        })).toBe(`FILE|1|${HASH}|26|10000000|art.png|image/png||m`);
-    });
+    it.each([
+        ['an older FILE format', { action: 'FILE', params: { VERSION: '0' } }, 'SDK:FILE:0'],
+        ['a different action', { action: 'BATCH', params: { VERSION: '1' } }, 'SDK:BATCH:1'],
+    ])('delegates %s to the SDK', async (_label, actionData, expected) => {
+        const run = harness();
+        run.opts.manifestActionData = vi.fn(() => actionData);
 
-    it('refuses a field carrying the field separator', () => {
-        expect(() => multipartFileActionString({
-            action: 'FILE', params: { VERSION: '1', FILE_HASH: HASH, NAME: 'a|b' },
-        })).toThrow(expect.objectContaining({ code: 'FILE_MULTIPART_FIELD_INVALID' }));
-    });
+        await publishMultipartFile(run.opts);
 
-    it('leaves every other action to the SDK', () => {
-        expect(multipartFileActionString({ action: 'FILE', params: { VERSION: '0', TYPE: 'x' } })).toBeNull();
-        expect(multipartFileActionString({ action: 'BATCH', params: { VERSION: '0' } })).toBeNull();
-    });
-
-    it('matches the SDK serialization rule on the format it does know', () => {
-        const params = { NAME: 'art.png', TYPE: 'image/png', TITLE: '', MEMO: 'm' };
-        expect(sdk.actions.createAction({ action: 'FILE', params }).actionString)
-            .toBe('FILE|0|art.png|image/png||m');
+        expect(run.sdk.actions.createAction).toHaveBeenCalledOnce();
+        expect(run.sdk.actions.createAction).toHaveBeenCalledWith(actionData);
+        expect(run.pieceRequests.at(-1).data).toBe(expected);
     });
 });

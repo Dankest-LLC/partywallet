@@ -30,7 +30,6 @@ import { planMultipartStream, readPlannedParts } from './multipartStreamPlan.js'
 import { bytesPartSource } from './filePartSource.js';
 import { multipartQuoteLanes } from './multipartQuoteLanes.js';
 import { MULTIPART_WAVE_PIECES, multipartWaveCount } from './multipartWaves.js';
-import { multipartFileActionString } from './multipartFileAction.js';
 import { confirmResumePick } from './multipartResumeMatch.js';
 import { advanceUploadStage, withFunding } from './multipartUploadRecord.js';
 import { createPendingFileUpload } from '../schemas/pendingFileUpload.js';
@@ -49,6 +48,13 @@ import { assertSigningAllowed } from './panicMode.js';
 
 const TXID = /^[0-9a-f]{64}$/i;
 const PROTOCOL_COIN_TICKER = { bitcoin: 'BTC', litecoin: 'LTC', dogecoin: 'DOGE' };
+const FILE_FORMAT_FIELDS = Object.freeze({
+    1: Object.freeze([
+        'FILE_HASH', 'TOTAL_PARTS', 'TOTAL_BYTES', 'NAME', 'TYPE', 'TITLE', 'MEMO',
+        'GATE_TICKER', 'ENCRYPTION_METHOD', 'KEY_HASH', 'GATE_MIN_AMOUNT', 'COMPRESSION',
+    ]),
+    2: Object.freeze(['FILE_HASH', 'PART_INDEX']),
+});
 const defaultSleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 // A just-broadcast funding transaction reaches the tracker's UTXO view seconds
 // later, and a plain funding transaction never shows in the explorer's mempool
@@ -153,9 +159,33 @@ function pieceAction(plan, index, opts) {
     return { action: 'FILE', params };
 }
 
+function invalidMultipartField(field) {
+    const error = new Error(`Invalid multi-part FILE field: ${field}`);
+    error.code = 'FILE_MULTIPART_FIELD_INVALID';
+    return error;
+}
+
+function fileFieldValue(params, field) {
+    const value = params[field];
+    const text = value === undefined || value === null ? '' : String(value);
+    if (text.includes('|')) throw invalidMultipartField(field);
+    return text;
+}
+
+function fileActionString(actionData) {
+    if (actionData?.action !== 'FILE') return null;
+    const params = actionData.params || {};
+    const version = String(params.VERSION ?? '');
+    const fields = FILE_FORMAT_FIELDS[version];
+    if (!fields) return null;
+    const parts = ['FILE', version, ...fields.map((field) => fileFieldValue(params, field))];
+    while (parts.length > 2 && parts[parts.length - 1] === '') parts.pop();
+    return parts.join('|');
+}
+
 function pieceInput(plan, index, ctx) {
     const actionData = pieceAction(plan, index, ctx.opts);
-    const data = multipartFileActionString(actionData)
+    const data = fileActionString(actionData)
         ?? ctx.sdk.actions.createAction(actionData).actionString;
     return {
         kind: index === -1 ? 'manifest' : 'part',
