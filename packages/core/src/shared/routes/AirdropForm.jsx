@@ -1038,7 +1038,20 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                     : null;
 
     // Count the picked list's members this chain can't receive. The confirm page
-    // states the result once as a neutral notice.
+    // states the result once as a neutral notice. Do not enter review before this
+    // settles: otherwise Confirm can briefly omit the notice and allow approval.
+    const existingChainCheckPending = sourceMode === 'existing'
+        && existingListDetail?.kind === 'address'
+        && !existingListDetail.loading
+        && Boolean(recipientCoin)
+        && Boolean(recipientNetwork)
+        && (!existingChainCheck
+            || existingChainCheck.items !== existingListDetail.items
+            || existingChainCheck.coin !== recipientCoin
+            || existingChainCheck.network !== recipientNetwork);
+    const existingReviewPending = sourceMode === 'existing'
+        && Boolean(listActionIndex)
+        && (!existingListDetail || existingListDetail.loading || existingChainCheckPending);
     const otherChainNotice = useMemo(() => {
         const check = existingChainCheck;
         if (sourceMode !== 'existing' || !check || check.items !== existingListDetail?.items
@@ -1298,6 +1311,10 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
             }
             if (existingListDetail.unsupported) {
                 setFormError(existingListDetail.error);
+                return;
+            }
+            if (existingChainCheckPending) {
+                setFormError('Still checking the selected list addresses. Try again in a moment.');
                 return;
             }
             setFormError(null);
@@ -1888,7 +1905,8 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                 reportLoading={false}
                 acknowledged={NO_ACKNOWLEDGMENTS}
                 onAcknowledge={() => {}}
-                canApprove={Boolean(listActionIndex) && !reconcilePending && !reconcileBlocked && !submitting && !actionConfirm.composing
+                canApprove={Boolean(listActionIndex) && !existingReviewPending
+                    && !reconcilePending && !reconcileBlocked && !submitting && !actionConfirm.composing
                     && !(sourceMode === 'existing' && existingListDetail?.unsupported)}
                 onApprove={() => handleSignAirdrop({ preventDefault() {} })}
                 onReject={headerBack}
@@ -2007,6 +2025,7 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                 onSelect={(row) => {
                     setListActionIndex(String(row.action_index));
                     setSelectedListRow(row);
+                    setExistingListDetail(null);
                     setListPickerOpen(false);
                 }}
                 onBack={() => setListPickerOpen(false)}
@@ -2040,6 +2059,7 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
             action={(
                 <FormAction
                     icon={<Icon.UsersIcon />}
+                    loading={existingReviewPending}
                 >
                     {sourceMode === 'existing' ? t('airdrop.reviewAirdrop') : t('airdrop.action.reviewRecipients')}
                 </FormAction>

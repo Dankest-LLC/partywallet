@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 import { MessagingProvider } from '../../../packages/core/src/shared/MessagingProvider.jsx';
@@ -60,8 +60,14 @@ async function pickExisting(list) {
 async function reviewAirdrop(list) {
     await pickExisting(list);
     fireEvent.change(await screen.findByLabelText(/^Per-recipient amount/), { target: { value: '1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Review Airdrop' }));
+    fireEvent.click(await readyReviewButton());
     return screen.findByTestId('confirm-modal');
+}
+
+async function readyReviewButton() {
+    const button = await screen.findByRole('button', { name: 'Review Airdrop' });
+    await waitFor(() => expect(button).toBeEnabled());
+    return button;
 }
 
 afterEach(() => {
@@ -77,7 +83,7 @@ describe('AirdropForm existing address list with another coin\'s members', () =>
         expect(screen.queryByText(/another coin(?: or)? network/)).toBeNull();
 
         fireEvent.change(screen.getByLabelText(/^Per-recipient amount/), { target: { value: '1' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Review Airdrop' }));
+        fireEvent.click(await readyReviewButton());
 
         const notice = await screen.findByTestId('confirm-summary-notice');
         expect(notice).toHaveTextContent("Before you approve: 1 address on this list belongs to another coin network, so the airdrop can't deliver to it.");
@@ -99,7 +105,7 @@ describe('AirdropForm existing address list with another coin\'s members', () =>
     it('stays silent when every member is for the active chain', async () => {
         await pickExisting([SOURCE]);
         await screen.findByText(/1 address on this list/);
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        await readyReviewButton();
         expect(screen.queryByText(/another coin(?: or)? network/)).toBeNull();
     });
 });
