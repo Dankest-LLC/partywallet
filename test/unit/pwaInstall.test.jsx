@@ -147,16 +147,20 @@ describe('iPhone Home hints', () => {
         expect(await screen.findByRole('button', { name: /^Add to Home Screen/ })).toBeVisible();
     });
 
-    it('shows the Chrome Home hint on iPhone and hides every hint in standalone mode', () => {
+    it('never shows the Home hint in another iOS browser', () => {
         mockDisplayMode(false);
         mockUserAgent(IOS_CHROME_USER_AGENT);
-        const chrome = render(<InstallHarness />);
-        expect(screen.getByText('Tap Share in the address bar, then Add to Home Screen.')).toBeVisible();
-        chrome.unmount();
+        render(<InstallHarness />);
 
+        expect(screen.queryByText('Tap Share, then Add to Home Screen.')).toBeNull();
+        expect(document.querySelector('[data-ios-install-hint]')).toBeNull();
+    });
+
+    it('never shows the Safari Home hint in standalone mode', () => {
         mockDisplayMode(true);
         mockUserAgent(IOS_SAFARI_USER_AGENT);
         render(<InstallHarness />);
+
         expect(screen.queryByText('Tap Share, then Add to Home Screen.')).toBeNull();
     });
 });
@@ -186,18 +190,15 @@ describe('Settings installation', () => {
         expect(screen.queryByText('Open your browser menu, then choose Install App or Add to Home Screen.')).toBeNull();
     });
 
-    it.each([
-        [IOS_SAFARI_USER_AGENT, 'Tap Share, then Add to Home Screen.'],
-        [IOS_CHROME_USER_AGENT, 'Tap Share in the address bar, then Add to Home Screen.'],
-    ])('opens the matching iPhone steps from Settings', async (userAgent, steps) => {
+    it('opens the Safari iPhone steps from Settings', async () => {
         mockDisplayMode(false);
-        mockUserAgent(userAgent);
+        mockUserAgent(IOS_SAFARI_USER_AGENT);
         render(<SettingsInstallHarness />);
 
         fireEvent.click(await screen.findByRole('button', { name: /^Add to Home Screen/ }));
 
-        expect(await screen.findAllByText(steps)).toHaveLength(1);
-        expect(screen.getByText(steps)).toBeVisible();
+        expect(await screen.findAllByText('Tap Share, then Add to Home Screen.')).toHaveLength(1);
+        expect(screen.getByText('Tap Share, then Add to Home Screen.')).toBeVisible();
         expect(document.querySelector('[data-ios-install-hint]')).toBeNull();
         expect(screen.getByRole('heading', { level: 1, name: 'Add to Home Screen' })).toBeVisible();
     });
@@ -264,6 +265,7 @@ describe('web app metadata', () => {
         expect(document.querySelector('link[rel="manifest"]')?.getAttribute('href')).toBe('/manifest.webmanifest');
         expect(document.querySelector('meta[name="apple-mobile-web-app-capable"]')?.getAttribute('content')).toBe('yes');
         expect(document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute('content')).toBe('default');
+        expect(document.querySelector('meta[name="apple-mobile-web-app-title"]')?.getAttribute('content')).toBe('XChain');
         expect(touchIcon?.getAttribute('sizes')).toBe('180x180');
         expect(touchIcon?.getAttribute('href')).toBe('/icons/apple-touch-icon-180.png');
         expect(icon).toMatchObject({ width: 180, height: 180 });

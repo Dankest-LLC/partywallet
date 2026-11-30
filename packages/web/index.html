@@ -39,23 +39,10 @@
             .xc-boot .xc-boot-bar > span { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 40%; border-radius: 4px; background: #0089D0; animation: xc-boot-slide 1.2s ease-in-out infinite; }
             @keyframes xc-boot-slide { from { inset-inline-start: -40%; } to { inset-inline-start: 100%; } }
             @media (prefers-reduced-motion: reduce) { .xc-boot .xc-boot-bar > span { animation: none; inline-size: 100%; } }
-            .xc-install-button { position: fixed; z-index: 2147483647; inset-block-start: calc(env(safe-area-inset-top) + 16px); inset-inline-end: 16px; min-block-size: 44px; padding: 0 18px; border: 0; border-radius: 999px; color: #FFFFFF; background: #0078B8; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22); font: 600 14px/1 Inter, system-ui, sans-serif; cursor: pointer; }
-            .xc-install-button:hover { background: #00689F; }
-            .xc-install-button:focus-visible, .xc-ios-install-hint button:focus-visible { outline: 3px solid #00A9FF; outline-offset: 3px; }
-            .xc-ios-install-hint { position: fixed; z-index: 2147483647; inset-inline: 16px; inset-block-end: calc(env(safe-area-inset-bottom) + 16px); box-sizing: border-box; max-inline-size: 420px; margin-inline: auto; padding: 16px 48px 16px 18px; border: 1px solid rgba(11, 15, 23, 0.14); border-radius: 14px; color: #0B0F17; background: #FFFFFF; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.24); font: 14px/1.4 Inter, system-ui, sans-serif; }
-            .xc-ios-install-hint strong, .xc-ios-install-hint span { display: block; }
-            .xc-ios-install-hint strong { margin-block-end: 4px; font-size: 16px; }
-            .xc-ios-install-hint button { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; inline-size: 36px; block-size: 36px; padding: 0; border: 0; border-radius: 50%; color: inherit; background: transparent; font: 24px/1 system-ui, sans-serif; cursor: pointer; }
-            .xc-install-button[hidden], .xc-ios-install-hint[hidden] { display: none; }
-            @media (prefers-color-scheme: dark) {
-                html:not([data-xc-theme="light"]) .xc-ios-install-hint { border-color: rgba(255, 255, 255, 0.18); color: #FFFFFF; background: #151B26; }
-            }
-            html[data-xc-theme="dark"] .xc-ios-install-hint { border-color: rgba(255, 255, 255, 0.18); color: #FFFFFF; background: #151B26; }
-            html[data-xc-theme="light"] .xc-ios-install-hint { border-color: rgba(11, 15, 23, 0.14); color: #0B0F17; background: #FFFFFF; }
         </style>
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="icon" type="image/png" href="/favicon.png" />
-        <link rel="apple-touch-icon" sizes="180x180" type="image/png" href="/icons/apple-touch-icon-180.png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180.png" />
         <title>XChain Wallet</title>
         <!--
           The pre-bundle capability floor (§3). Classic ES5 script, in
@@ -69,60 +56,6 @@
     </head>
     <body>
         <div id="xchain-web-root"><div class="xc-boot" role="status" aria-label="Opening your wallet"><img alt="" width="152" height="94" src="data:image/png;base64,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" /><div class="xc-boot-bar" role="progressbar" aria-label="Opening your wallet"><span></span></div></div></div>
-        <button id="xc-install-button" class="xc-install-button" type="button" hidden>Install app</button>
-        <div id="xc-ios-install-hint" class="xc-ios-install-hint" role="dialog" aria-labelledby="xc-ios-install-title" hidden>
-            <button id="xc-ios-install-close" type="button" aria-label="Close Add to Home Screen hint">&#215;</button>
-            <strong id="xc-ios-install-title">Install XChain Wallet</strong>
-            <span>Tap Share, then Add to Home Screen.</span>
-        </div>
         <script type="module" src="/src/main.jsx"></script>
-        <script>
-            (function () {
-                var installButton = document.getElementById("xc-install-button");
-                var iosHint = document.getElementById("xc-ios-install-hint");
-                var iosHintClose = document.getElementById("xc-ios-install-close");
-                var deferredInstallPrompt = null;
-                var userAgent = navigator.userAgent;
-                var isIos = /iPad|iPhone|iPod/.test(userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-                var isSafari = /Version\/[\d.]+.*Safari/.test(userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(userAgent);
-                var isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-
-                window.addEventListener("beforeinstallprompt", function (event) {
-                    if (isStandalone) return;
-                    event.preventDefault();
-                    event.stopImmediatePropagation();
-                    deferredInstallPrompt = event;
-                    installButton.hidden = false;
-                });
-
-                installButton.addEventListener("click", function () {
-                    if (!deferredInstallPrompt) return;
-                    var prompt = deferredInstallPrompt;
-                    deferredInstallPrompt = null;
-                    installButton.hidden = true;
-                    prompt.prompt();
-                });
-
-                window.addEventListener("appinstalled", function () {
-                    deferredInstallPrompt = null;
-                    installButton.hidden = true;
-                });
-
-                iosHintClose.addEventListener("click", function () {
-                    iosHint.hidden = true;
-                });
-
-                if (isIos && isSafari && !isStandalone) {
-                    try {
-                        if (localStorage.getItem("xc:pwa:ios-install-hint-dismissed") !== "1") {
-                            localStorage.setItem("xc:pwa:ios-install-hint-dismissed", "1");
-                            iosHint.hidden = false;
-                        }
-                    } catch (error) {
-                        iosHint.hidden = false;
-                    }
-                }
-            }());
-        </script>
     </body>
 </html>
