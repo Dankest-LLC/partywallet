@@ -56,6 +56,32 @@ adb_for "$phone" shell am instrument -w -e class \
 launch_watch_app
 
 if [ "$case_name" = balances ]; then
+    screen_size="$(adb_for "$watch" shell wm size)"
+    inset_top=''
+    inset_bottom=''
+    if [ -z "$screen_size" ]; then
+        screen_size='450x400'
+        inset_top=0
+        inset_bottom=400
+    fi
+    screen_size="${screen_size##*$'\n'}"
+    [[ "$screen_size" =~ ([0-9]+)x([0-9]+) ]] || die "watch screen size"
+    screen_width="${BASH_REMATCH[1]}"
+    screen_height="${BASH_REMATCH[2]}"
+    drag_x=$((screen_width / 2))
+    drag_top=$((screen_height * 10 / 100))
+    drag_bottom=$((screen_height * 88 / 100))
+    inset_top="${inset_top:-$drag_top}"
+    inset_bottom="${inset_bottom:-$drag_bottom}"
+    slow_drag_up() {
+        adb_for "$watch" shell input swipe "$drag_x" "$drag_bottom" "$drag_x" "$drag_top" 1000
+    }
+    slow_drag_down() {
+        adb_for "$watch" shell input swipe "$drag_x" "$drag_top" "$drag_x" "$drag_bottom" 1000
+    }
+    fling_to_top() {
+        adb_for "$watch" shell input swipe "$drag_x" "$drag_top" "$drag_x" "$drag_bottom" 100
+    }
     expected="tmp/wear-acceptance-expected.$$"
     seen="tmp/wear-acceptance-seen.$$"
     trap 'rm -f "$expected" "$seen"' EXIT
@@ -75,37 +101,47 @@ const lines = [
 process.stdout.write(`${[...new Set(lines)].join('\n')}\n`);
 NODE
     : > "$seen"
-    deadline=$((SECONDS + ${WEAR_ACCEPTANCE_TIMEOUT_SECONDS:-60}))
+    deadline=$((SECONDS + ${WEAR_ACCEPTANCE_TIMEOUT_SECONDS:-180}))
     while :; do
         dump_ui >> "$seen"
         missing="$(while IFS= read -r line; do grep -Fq -- "$line" "$seen" || { printf '%s' "$line"; break; }; done < "$expected")"
         [ -z "$missing" ] && break
         [ "$SECONDS" -ge "$deadline" ] && die "$missing"
-        adb_for "$watch" shell input swipe 225 360 225 100 100
+        slow_drag_up
     done
-    deadline=$((SECONDS + ${WEAR_ACCEPTANCE_TIMEOUT_SECONDS:-60}))
+    fling_to_top
+    deadline=$((SECONDS + ${WEAR_ACCEPTANCE_TIMEOUT_SECONDS:-180}))
     while :; do
         dump="$(dump_ui)"
-        if point="$(printf '%s' "$dump" | node packages/mobile/scripts/ui-dump.js tap --text 'Token 01')"; then
+        if point="$(printf '%s' "$dump" | node packages/mobile/scripts/ui-dump.js tap \
+            --text 'Token 01' --inset "$inset_top" "$inset_bottom")"; then
             read -r tap_x tap_y <<< "$point"
             adb_for "$watch" shell input tap "$tap_x" "$tap_y"
             break
         fi
         [ "$SECONDS" -ge "$deadline" ] && die "Token 01"
-        adb_for "$watch" shell input swipe 225 100 225 360 100
+        slow_drag_down
     done
-    require_dump "detail-native W2 price line node" '<node[^>]+(text|content-desc)="7-day price line"'
-    adb_for "$watch" shell input keyevent KEYCODE_BACK
-    deadline=$((SECONDS + ${WEAR_ACCEPTANCE_TIMEOUT_SECONDS:-60}))
+    deadline=$((SECONDS + ${WEAR_ACCEPTANCE_TIMEOUT_SECONDS:-180}))
     while :; do
         dump="$(dump_ui)"
-        if point="$(printf '%s' "$dump" | node packages/mobile/scripts/ui-dump.js tap --text 'Receive')"; then
+        printf '%s' "$dump" | grep -Eiq '<node[^>]+(text|content-desc)="7-day price line"' && break
+        [ "$SECONDS" -ge "$deadline" ] && die "detail-native W2 price line node"
+        slow_drag_up
+    done
+    adb_for "$watch" shell input keyevent KEYCODE_BACK
+    fling_to_top
+    deadline=$((SECONDS + ${WEAR_ACCEPTANCE_TIMEOUT_SECONDS:-180}))
+    while :; do
+        dump="$(dump_ui)"
+        if point="$(printf '%s' "$dump" | node packages/mobile/scripts/ui-dump.js tap \
+            --text 'Receive' --inset "$inset_top" "$inset_bottom")"; then
             read -r tap_x tap_y <<< "$point"
             adb_for "$watch" shell input tap "$tap_x" "$tap_y"
             break
         fi
         [ "$SECONDS" -ge "$deadline" ] && die "Receive"
-        adb_for "$watch" shell input swipe 225 100 225 360 100
+        slow_drag_down
     done
     address="$(node --input-type=module - test/fixtures/watch/receive-chains.json <<'NODE'
 import { readFileSync } from 'node:fs';
