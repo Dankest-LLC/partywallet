@@ -22,6 +22,19 @@ die() { echo "wear-pair: $*" >&2; exit 1; }
 usage() { echo 'usage: packages/mobile/scripts/wear-pair.sh [--device|--stop]' >&2; exit 2; }
 adb_for() { "$adb" -s "$1" "${@:2}"; }
 
+install_apk() {
+    local serial="$1" package="$2" apk="$3" output
+    if output="$(adb_for "$serial" install -r "$apk" 2>&1)"; then return; fi
+    printf '%s\n' "$output" >&2
+    [[ "$output" == *INSTALL_FAILED_UPDATE_INCOMPATIBLE* ]] \
+        || die "failed to install $package"
+    adb_for "$serial" uninstall "$package" >/dev/null \
+        || die "failed to uninstall $package before install retry"
+    if output="$(adb_for "$serial" install -r "$apk" 2>&1)"; then return; fi
+    printf '%s\n' "$output" >&2
+    die "failed to install $package after uninstall retry"
+}
+
 stop_started() {
     local file pid avd command
     for avd in "$phone_avd" "$watch_avd"; do
@@ -157,9 +170,12 @@ else
     pairing_screen='Pair with emulator'
 fi
 bash packages/mobile/scripts/watch-test.sh gradle :app:assembleDebug :app:assembleDebugAndroidTest :wear:assembleDebug
-adb_for "$phone_serial" install -r packages/mobile/android/app/build/outputs/apk/debug/app-debug.apk >/dev/null
-adb_for "$phone_serial" install -r packages/mobile/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
-adb_for "$watch_serial" install -r packages/mobile/android/wear/build/outputs/apk/debug/wear-debug.apk >/dev/null
+install_apk "$phone_serial" io.xchain.wallet.android.debug \
+    packages/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+install_apk "$phone_serial" io.xchain.wallet.android.debug.test \
+    packages/mobile/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+install_apk "$watch_serial" io.xchain.wallet.android.debug \
+    packages/mobile/android/wear/build/outputs/apk/debug/wear-debug.apk
 if ! adb_for "$phone_serial" shell am instrument -w -e class \
     io.xchain.wallet.android.watch.WatchPairedTest \
     io.xchain.wallet.android.debug.test/androidx.test.runner.AndroidJUnitRunner \
