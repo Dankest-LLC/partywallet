@@ -37,7 +37,15 @@ function mount(row) {
         signerReady: vi.fn().mockResolvedValue({ ready: true }),
         getSignerStatus: vi.fn().mockResolvedValue({ status: 'unlocked' }),
         getTokenInfo: vi.fn().mockResolvedValue({ chainId: CHAIN, tick: TOKEN, divisibility: 0, locks: {} }),
-        getWalletBalances: vi.fn().mockResolvedValue({ [CHAIN]: [] }),
+        getWalletBalances: vi.fn().mockResolvedValue({
+            [CHAIN]: [{
+                address: SOURCE,
+                balances: {
+                    native: { tick: 'BTC', quantity: '100000000', divisibility: 8 },
+                    tokens: [{ tick: TOKEN, quantity: '100', divisibility: 0 }],
+                },
+            }],
+        }),
         searchTokens: vi.fn().mockResolvedValue([]),
         getListsForSource: vi.fn().mockResolvedValue([row]),
         getListByActionIndex: vi.fn().mockResolvedValue(row),
