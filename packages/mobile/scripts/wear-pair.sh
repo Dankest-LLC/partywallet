@@ -91,7 +91,7 @@ adb_for "$phone_serial" shell dumpsys account 2>/dev/null | awk '
     accounts { exit !found }
     END { exit !found }
 ' || die "missing Google sign-in on $phone_serial"
-adb_for "$phone_serial" shell monkey -p "$companion_package" -c android.intent.category.LAUNCHER 1 >/dev/null
+adb_for "$phone_serial" shell monkey -p "$companion_package" --pct-syskeys 0 -c android.intent.category.LAUNCHER 1 >/dev/null
 
 tap_text() {
     local point
