@@ -63,22 +63,28 @@ export function createVaultWindowPersistence(vault, accountId, expectedScope = {
     const readNow = typeof now === 'function' ? now : Date.now;
     const coverageStart = () => Math.max(0, readNow() - hours * 3600 * 1000);
 
+    function legacyCoverageStart(state, policyHours) {
+        const earliestEntry = Array.isArray(state?.entries) ? state.entries.reduce((earliest, entry) => (
+            Number.isFinite(entry?.t) ? Math.min(earliest, entry.t) : earliest
+        ), Number.POSITIVE_INFINITY) : Number.POSITIVE_INFINITY;
+        const observedAt = Number.isFinite(earliestEntry) ? earliestEntry
+            : (Number.isFinite(state?.lastSeen) ? state.lastSeen : readNow());
+        return Math.max(0, observedAt - policyHours * 3600 * 1000);
+    }
+
     function writtenCoverageStart(acct, state) {
         if (tracksCoverage) {
             return Math.max(coverageStart(), Number.isFinite(acct.window?.coverageStart)
                 ? acct.window.coverageStart : 0);
         }
-        if (acct.window !== null && acct.window !== undefined) {
-            return Object.prototype.hasOwnProperty.call(acct.window, 'coverageStart')
-                ? acct.window.coverageStart : undefined;
+        if (acct.window !== null && acct.window !== undefined
+            && Object.prototype.hasOwnProperty.call(acct.window, 'coverageStart')) {
+            return acct.window.coverageStart;
         }
         if (Object.prototype.hasOwnProperty.call(state, 'coverageStart')) return state.coverageStart;
         const policyHours = acct.policy?.maxPerWindow?.hours;
         if (!Number.isFinite(policyHours) || policyHours <= 0) return undefined;
-        const observedAt = state.entries?.reduce((earliest, entry) => (
-            Number.isFinite(entry.t) ? Math.min(earliest, entry.t) : earliest
-        ), Number.isFinite(state.lastSeen) ? state.lastSeen : readNow()) ?? readNow();
-        return Math.max(0, observedAt - policyHours * 3600 * 1000);
+        return legacyCoverageStart(state, policyHours);
     }
 
     async function read() {
@@ -86,12 +92,17 @@ export function createVaultWindowPersistence(vault, accountId, expectedScope = {
         const state = acct.window ?? null;
         if (!tracksCoverage || state === null) return state;
         if (!Object.prototype.hasOwnProperty.call(state, 'coverageStart')) {
+            const start = legacyCoverageStart(state, hours);
+            if (!Number.isFinite(start) || start < 0) {
+                throw new Error('window coverage boundary is invalid');
+            }
+            const migrated = { ...state, coverageStart: start };
             await vault.coSignerAccounts.put({
                 ...acct,
-                window: { ...state, coverageStart: null },
+                window: migrated,
                 updatedAt: new Date().toISOString(),
             });
-            throw new Error('window coverage boundary is unknown');
+            return migrated;
         }
         if (state.coverageStart === null) throw new Error('window coverage boundary is unknown');
         if (!Number.isFinite(state.coverageStart) || state.coverageStart < 0) {
