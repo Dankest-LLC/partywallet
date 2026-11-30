@@ -69,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Replacing a custom network keeps its other saved settings.
 - Signed messages use the address type of the chosen address.
 - The web wallet no longer shows duplicate install controls.
+- The license agreement page shows only the XChain logo, its title, the terms and Accept and continue, with no bars above it.
 
 ### Security
 - Taproot envelope publishes verify both the approved action and the exact payload before any reveal is signed.
