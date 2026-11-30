@@ -24,4 +24,4 @@ assert.match(script, /shell monkey -p "\$companion_package" --pct-syskeys 0/);
 assert.match(script, /if \[ "\$\{1:-\}" = --stop ]; then stop_started; exit 0; fi/);
 assert.match(script, /if \[ "\$\{1:-\}" = --device ]; then/);
 
-console.log('wear-pair: 9 checks passed');
+console.log('wear-pair: 8 checks passed');
