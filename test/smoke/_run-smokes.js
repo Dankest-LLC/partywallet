@@ -26,6 +26,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { noteDocsTreeState } from './_docs-repo.js';
 import { noteWorkspaceLinkage } from './_workspace-linkage.js';
 import { smokeEnv, smokeNodeArgs } from './_smoke-launch.js';
+// PartyWallet fork seam: report deliberate fork-only smoke differences from one reviewed list.
+import { PARTY_FORK_SMOKES } from './party-fork-smokes.js';
 
 // Smokes start through _smoke-launch.js, which the push gate's changed-test tier
 // shares, so a smoke reads source the same way under both.
@@ -180,8 +182,15 @@ export function runSmokes() {
 
     let failures = 0;
     const skipped = [];
+    const partyForkSkips = new Map(PARTY_FORK_SMOKES.map(({ file, reason }) => [file, reason]));
     for (const fullPath of smokes) {
         const display = fullPath.slice(here.length + 1);
+        const partyForkReason = partyForkSkips.get(display);
+        if (partyForkReason) {
+            console.log(`SKIP ${display}: ${partyForkReason}`);
+            skipped.push(display);
+            continue;
+        }
         const start = Date.now();
         const result = spawnSync(process.execPath, smokeNodeArgs(fullPath), {
             stdio: ['inherit', 'pipe', 'pipe'],
