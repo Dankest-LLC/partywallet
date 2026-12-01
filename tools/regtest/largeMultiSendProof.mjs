@@ -23,6 +23,8 @@ const STORE_KIND = LARGE_MULTI_SEND_JOB_KIND;
 const WALLET_ID = 'large-multisend-proof';
 const BATCH_READ_SIZE = 1_000;
 const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const REGTEST_UTXO_INTERVAL_MS = 5_000;
+const REGTEST_UTXO_TIMEOUT_MS = 180_000;
 const execFileAsync = promisify(execFile);
 
 function sha256(value) {
@@ -314,10 +316,46 @@ async function guardedTestnetTopUp(address, amount) {
     });
 }
 
-async function liveRuntime({ network, storedJob = null }) {
-    const { XChainSDK } = await sdkModule();
+export async function waitForEncoderUtxo({
+    sdk,
+    address,
+    expectedTxid,
+    label,
+    intervalMs = REGTEST_UTXO_INTERVAL_MS,
+    timeoutMs = REGTEST_UTXO_TIMEOUT_MS,
+    now = Date.now,
+    sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
+}) {
+    const deadline = now() + timeoutMs;
+    const wanted = String(expectedTxid ?? '').toLowerCase();
+    while (true) {
+        const response = await sdk.getUTXOs(address);
+        const utxos = Array.isArray(response) ? response : [];
+        const visible = expectedTxid
+            ? utxos.some((utxo) => String(utxo.txid ?? utxo.txId ?? '').toLowerCase() === wanted)
+            : utxos.length > 0;
+        if (visible) return utxos;
+        const remaining = deadline - now();
+        if (remaining <= 0) {
+            throw new Error(`${label} did not reach the encoder UTXO tracker before timeout`);
+        }
+        await sleep(Math.min(intervalMs, remaining));
+    }
+}
+
+export async function liveRuntime({ network, storedJob = null }, dependencies = {}) {
+    const XChainSDK = dependencies.XChainSDK ?? (await sdkModule()).XChainSDK;
+    const env = dependencies.env ?? process.env;
     const id = chainId(network, 'BTC');
-    const sdk = new XChainSDK({ network: id, preflight: false });
+    const sdkOptions = { network: id, preflight: false };
+    if (network === 'regtest') {
+        Object.assign(sdkOptions, {
+            explorerUrl: 'localhost', explorerPort: Number(env.XCHAIN_REGTEST_EXPLORER_PORT || 18080),
+            encoderUrl: 'localhost', encoderPort: Number(env.XCHAIN_REGTEST_ENCODER_PORT || 3023),
+            hubUrl: 'localhost', hubPort: Number(env.XCHAIN_REGTEST_HUB_PORT || 10000),
+        });
+    }
+    const sdk = new XChainSDK(sdkOptions);
     let key;
     if (network === 'testnet') {
         const phrase = (await readFile(path.join(homedir(), '.xchain-release/k51-test-wallet.seed'), 'utf8')).trim();
@@ -346,8 +384,18 @@ async function liveRuntime({ network, storedJob = null }) {
         { wif: key.wif, waitForIndexer: true, requireValid: true, timeout: 240_000 },
     );
     const regtestRemote = {
-        host: process.env.XCHAIN_REGTEST_SSH || 'localhost',
-        container: process.env.XCHAIN_REGTEST_NODE || 'xchain-node-bitcoin-regtest-node',
+        host: env.XCHAIN_REGTEST_SSH || 'localhost',
+        container: env.XCHAIN_REGTEST_NODE || 'xchain-node-bitcoin-regtest-node',
+    };
+    const callRemoteBitcoin = dependencies.remoteBitcoin ?? remoteBitcoin;
+    const waitOptions = dependencies.waitForUtxoOptions ?? {};
+    const mineRegtest = async ({ blocks, expectedTxid, label }) => {
+        for (let block = 1; block <= blocks; block += 1) {
+            await callRemoteBitcoin(['-generate', '1'], regtestRemote);
+            await waitForEncoderUtxo({
+                sdk, address, expectedTxid, label: `${label} block ${block}`, ...waitOptions,
+            });
+        }
     };
     return {
         tick,
@@ -362,8 +410,8 @@ async function liveRuntime({ network, storedJob = null }) {
         }),
         async prepare({ total, plan }) {
             if (network === 'regtest') {
-                await remoteBitcoin(['sendtoaddress', address, '10'], regtestRemote);
-                await remoteBitcoin(['-generate', '3'], regtestRemote);
+                const fundingTxid = await callRemoteBitcoin(['sendtoaddress', address, '10'], regtestRemote);
+                await mineRegtest({ blocks: 3, expectedTxid: fundingTxid, label: 'regtest funding output' });
                 await submit('MINT', { VERSION: '0', TICK: 'XCHAIN', AMOUNT: '1000000' });
             } else {
                 const quote = estimateJobFee(plan, 2);
@@ -403,7 +451,9 @@ async function liveRuntime({ network, storedJob = null }) {
             throw new Error(`issued ${tick} did not reach the sender balance before timeout`);
         },
         async finish() {
-            if (network === 'regtest') await remoteBitcoin(['-generate', '3'], regtestRemote);
+            if (network === 'regtest') {
+                await mineRegtest({ blocks: 3, label: 'regtest mined output' });
+            }
         },
     };
 }
