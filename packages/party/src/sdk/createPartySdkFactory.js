@@ -509,12 +509,24 @@ function createPartySdk(XChainSDKClass, options, config) {
         return healthRead.then(() => true);
     };
 
+    // Report the chain clock in block heights: protocol orders expire at a block, not a time.
+    const chainClock = async () => {
+        const info = await query.getNetworkInfo();
+        const explorerNetwork = info?.network_info?.[config.networkKind === 'mainnet' ? 'mainnet' : 'testnet'];
+        const height = Number(info?.block_height ?? info?.tipHeight ?? explorerNetwork?.block_height);
+        if (!Number.isSafeInteger(height)) return {};
+        const tip = Number(info?.backend_height ?? info?.tipHeight ?? height);
+        const coin = config.coin;
+        return {
+            last_block: { [coin]: height },
+            chain_tip: { [coin]: Number.isSafeInteger(tip) ? tip : height },
+            last_block_time: { [coin]: height },
+        };
+    };
+
     const explorerGet = async (path) => {
         const pathname = String(path).split(/[?#]/, 1)[0];
-        if (pathname === '/status') {
-            await query.getNetworkInfo();
-            return {};
-        }
+        if (pathname === '/status') return chainClock();
         const action = /^\/action\/([^/]+)$/.exec(pathname);
         if (action) return markets.getAction(decodeURIComponent(action[1]));
         throw new PartyUnsupportedError(`explorer.get(${pathname})`, network);

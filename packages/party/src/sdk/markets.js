@@ -210,11 +210,18 @@ export function createPartyMarketMethods(query, config) {
                 ...(raw.state && typeof raw.state === 'object' ? raw.state : {}),
                 status: lifecycle,
                 give_remaining: giveRemaining,
-                expiration: Number(raw.expiration) >= 1_000_000_000 ? raw.expiration : null,
+                expiration: orderExpiryBlock(raw),
             },
+            expiration: orderExpiryBlock(raw),
         };
         remember('order', raw, row);
         return row;
+    }
+
+    // Give an order's expiry as the absolute block the chain clock (createPartySdkFactory chainClock) is measured in.
+    function orderExpiryBlock(raw) {
+        const block = Number(raw.expire_index);
+        return Number.isSafeInteger(block) && block > 0 ? block : null;
     }
 
     async function dispenserRow(raw, reference) {
