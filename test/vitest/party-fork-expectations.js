@@ -7,7 +7,8 @@ const HIDDEN_VIEW = 'PartyWallet intentionally hides this XChain-only navigation
 const LITECOIN = 'PartyWallet intentionally omits Litecoin from visible chain choices.';
 const CSP = 'PartyWallet intentionally replaces XChain service origins with protocol adapter origins.';
 const HUB_SYNC = 'PartyWallet intentionally disables implicit remote registry sync.';
-const UPSTREAM = 'Fails identically on upstream develop 09327d67 (the test hardcodes the current release number); fix belongs upstream.';
+const PARTY_VERSION = 'PartyWallet numbers its own releases from 0.2.0, which matches unrelated version literals in upstream fixtures.';
+const UPDATE_HOSTS = 'PartyWallet intentionally takes updates only from PartyWallet hosts.';
 const FORK_E2E = 'PartyWallet adds a fork-only live-balance E2E flow with an explicit startup opt-out.';
 
 function pins(file, reason, tests, { wholeFile = false } = {}) {
@@ -511,7 +512,23 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
     ...pins('test/unit/web/demoRequestHosts.test.jsx', HUB_SYNC, [
         'contacts only configured explorer, hub, encoder, or price-source hosts',
     ], { wholeFile: true }),
-    ...pins('test/unit/versionLockstep.test.js', UPSTREAM, [
+    ...pins('test/unit/components/AboutSection.updateCheck.test.jsx', UPDATE_HOSTS, [
+        'falls back to latest and the web wallet for an unknown channel',
+        'reports a release still waiting for the detected store',
+        'uses the android-direct channel target',
+        'uses the android-play channel target',
+        'uses the chrome channel target',
+        'uses the desktop-direct channel target',
+        'uses the edge channel target',
+        'uses the firefox channel target',
+        'uses the ios channel target',
+        'uses the macos-appstore channel target',
+        'uses the release feed with no credentials or referrer for the web shell',
+        'uses the snap channel target',
+        'uses the web channel target',
+        'uses the windows-store channel target',
+    ]),
+    ...pins('test/unit/versionLockstep.test.js', PARTY_VERSION, [
         'keeps the current release number out of unit-test fixtures',
     ]),
     ...pins('test/unit/e2e/testnet_ui_names.test.js', FORK_E2E, [
