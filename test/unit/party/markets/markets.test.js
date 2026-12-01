@@ -17,7 +17,7 @@ import {
     dispenserStockLeft,
     dispenserStockTotal,
 } from '../../../../packages/core/src/shared/components/DispenserExplorerCard.jsx';
-import { fillStateOf, orderTerms } from '../../../../packages/core/src/shared/utils/orderView.js';
+import { deriveStatus, fillStateOf, orderTerms } from '../../../../packages/core/src/shared/utils/orderView.js';
 
 const BTC_CONFIG = Object.freeze({
     protocol: 'counterparty',
@@ -324,9 +324,119 @@ describe('PartyWallet market adapter', () => {
             get_amount: '3',
             price: '1.5',
             amount: '2',
-            type: 'sell',
+            type: 'buy',
             timestamp: 1_800_000_200,
         })]);
+    });
+
+    it('fills Dogeparty history times with one cached bulk block read', async () => {
+        const matches = [
+            { block_index: 177, forward_quantity_normalized: '10', backward_quantity_normalized: '10' },
+            { block_index: 177, forward_quantity_normalized: '5', backward_quantity_normalized: '5' },
+            { block_index: 178, forward_quantity_normalized: '2', backward_quantity_normalized: '4' },
+        ].map((row, index) => ({
+            id: `${String(index + 1).padStart(2, '0').repeat(32)}_${String(index + 4).padStart(2, '0').repeat(32)}`,
+            tx0_hash: String(index + 1).padStart(2, '0').repeat(32),
+            tx1_hash: String(index + 4).padStart(2, '0').repeat(32),
+            forward_asset: 'PWXDPSVN',
+            backward_asset: 'DOGE',
+            status: 'completed',
+            ...row,
+        }));
+        const query = {
+            getOrderMatches: vi.fn(async () => matches),
+            getBlocks: vi.fn(async () => [
+                { block_index: 177, block_time: 1_800_000_177 },
+                { block_index: 178, block_time: 1_800_000_178 },
+            ]),
+            getAssetInfo: vi.fn(async () => ({ divisible: true })),
+        };
+        const markets = createPartyMarketMethods(query, DOGE_CONFIG);
+
+        const first = await markets.getMarketHistory('PWXDPSVN', 'DOGE');
+        const second = await markets.getMarketHistory('PWXDPSVN', 'DOGE');
+
+        expect(query.getBlocks).toHaveBeenCalledTimes(1);
+        expect(query.getBlocks).toHaveBeenCalledWith({ blockIndexes: [177, 178] });
+        expect(first.data.map((row) => row.timestamp)).toEqual([
+            1_800_000_177, 1_800_000_177, 1_800_000_178,
+        ]);
+        expect(second.data).toHaveLength(3);
+    });
+
+    it('projects trade and owned-order sides from the shown pair orientation', async () => {
+        const buyMatch = {
+            id: MATCH_ID,
+            tx0_hash: '12'.repeat(32),
+            tx1_hash: '34'.repeat(32),
+            forward_asset: 'CARD',
+            forward_quantity_normalized: '2',
+            backward_asset: 'XCP',
+            backward_quantity_normalized: '3',
+            block_time: 1_800_000_200,
+            status: 'completed',
+        };
+        const query = {
+            getOrders: vi.fn(async () => ({ result: [
+                counterpartyOrder({
+                    give_asset: 'XCP',
+                    give_quantity_normalized: '3',
+                    give_remaining_normalized: '3',
+                    get_asset: 'CARD',
+                    get_quantity_normalized: '2',
+                    get_remaining_normalized: '2',
+                }),
+            ], result_count: 1 })),
+            getOrderMatches: vi.fn(async () => ({ result: [buyMatch], result_count: 1 })),
+        };
+        const markets = createPartyMarketMethods(query, BTC_CONFIG);
+
+        await expect(markets.getMarketHistory('CARD', 'XCP')).resolves.toMatchObject({
+            data: [{ type: 'buy', price: '1.5', amount: '2' }],
+        });
+        await expect(markets.getMarketHistory('XCP', 'CARD')).resolves.toMatchObject({
+            data: [{ type: 'sell', price: '0.666666666666666666', amount: '3' }],
+        });
+        await expect(markets.getMarketOrders('CARD', 'XCP')).resolves.toMatchObject({
+            data: [{ type: 'buy', price: '1.5', amount: '2' }],
+        });
+    });
+
+    it('keeps a fully matched order open while its coin payment is pending', async () => {
+        const pending = {
+            tx0_hash: ORDER_HASH,
+            tx1_hash: '34'.repeat(32),
+            status: 'pending',
+        };
+        const query = {
+            getOrders: vi.fn(async () => ({ result: [counterpartyOrder({
+                status: 'filled',
+                give_remaining: 0,
+                give_remaining_normalized: '0',
+                get_remaining: 0,
+                get_remaining_normalized: '0',
+            })], result_count: 1 })),
+            getOrderMatches: vi.fn(async () => ({ result: [pending], result_count: 1 })),
+        };
+        const markets = createPartyMarketMethods(query, BTC_CONFIG);
+
+        const response = await markets.getMarketOrders('XCP', 'BTC', OWNER);
+
+        expect(query.getOrders).toHaveBeenCalledWith(expect.not.objectContaining({ status: 'open' }));
+        expect(query.getOrderMatches).toHaveBeenCalledWith(expect.objectContaining({
+            address: OWNER,
+            status: 'pending',
+        }));
+        expect(response.data).toEqual([expect.objectContaining({
+            current_status: 'open',
+            coinpay_status: 'pending_coinpay',
+            give_remaining: null,
+            get_remaining: null,
+            type: 'sell',
+        })]);
+        const row = response.data[0];
+        expect(deriveStatus({ key: 'pending-order', row, fill: fillStateOf(row) }, new Set(), 1_800_000_000))
+            .toBe('open');
     });
 
     it('returns an empty history instead of refusing a protocol without pair matches', async () => {
@@ -537,6 +647,34 @@ describe('protocol order and dispenser detail endpoints', () => {
         expect(filters).toContainEqual({ field: 'tx_hash', op: '==', value: ORDER_HASH });
         expect(filters).toContainEqual({ field: 'asset', op: '==', value: 'PWFIXTURE' });
         expect(filters).toContainEqual({ field: 'tx_hash', op: '==', value: DISPENSER_HASH });
+    });
+
+    it('uses one Dogeparty get_blocks RPC for a page of block indexes', async () => {
+        const fetch = vi.fn(async (_url, init) => {
+            const request = JSON.parse(String(init.body));
+            return Response.json({
+                jsonrpc: '2.0',
+                id: request.id,
+                result: request.params.block_indexes.map((block_index) => ({ block_index })),
+            });
+        });
+        const client = new DogepartyQueryClient({
+            nodeUrls: ['https://dogeparty.example/rpc/'],
+            explorerUrls: [],
+            nativeBalanceSources: [],
+            fetch,
+        });
+
+        await expect(client.getBlocks({ blockIndexes: [177, 178, 177] })).resolves.toEqual([
+            { block_index: 177 },
+            { block_index: 178 },
+        ]);
+
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(JSON.parse(String(fetch.mock.calls[0][1].body))).toMatchObject({
+            method: 'get_blocks',
+            params: { block_indexes: [177, 178] },
+        });
     });
 
     it('converts Core regtest owner filters to Dogeparty aliases', async () => {

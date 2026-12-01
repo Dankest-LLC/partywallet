@@ -936,6 +936,20 @@ export class DogepartyQueryClient implements QueryClient {
     return rows[0] ?? null;
   }
 
+  async getBlocks(params: ProtocolParams): Promise<unknown[]> {
+    const value = params.blockIndexes ?? params.block_indexes;
+    if (!Array.isArray(value) || value.length === 0) {
+      throw new TypeError("blockIndexes must be a non-empty array");
+    }
+    const blockIndexes = [...new Set(value.map((blockIndex) => Number(blockIndex)))];
+    if (blockIndexes.some((blockIndex) => !Number.isSafeInteger(blockIndex) || blockIndex <= 0)) {
+      throw new TypeError("blockIndexes must contain positive integers");
+    }
+    const result = await this.#rpc("get_blocks", { block_indexes: blockIndexes });
+    if (!Array.isArray(result)) throw new DogepartyQueryError("get_blocks returned an invalid result");
+    return result;
+  }
+
   async getOrderMatches(params: ProtocolParams = {}): Promise<unknown[]> {
     const address = optionalString(params, "address");
     const protocolAddress = address

@@ -80,8 +80,9 @@ function actionValidity(value) {
     return status.startsWith('invalid') ? status : 'valid';
 }
 
-function orderLifecycle(row, giveRemaining) {
+function orderLifecycle(row, giveRemaining, waitingForPayment = false) {
     const status = protocolStatus(row?.current_status ?? row?.order_status ?? row?.status);
+    if (waitingForPayment || status === 'pending' || status === 'pending_coinpay') return 'open';
     if (status === 'open' && giveRemaining === '0') return 'filled';
     if (status === 'complete') return 'filled';
     return status || 'open';
@@ -126,6 +127,26 @@ function orderMatchId(row) {
     return null;
 }
 
+function pendingOrderHashes(response) {
+    const hashes = new Set();
+    for (const row of rowsOf(response)) {
+        const status = protocolStatus(row?.status ?? row?.coinpay_status);
+        if (status !== 'pending' && status !== 'pending_coinpay') continue;
+        for (const hash of [row?.tx0_hash, row?.tx1_hash, row?.order0_hash, row?.order1_hash]) {
+            if (typeof hash === 'string' && /^[0-9a-f]{64}$/i.test(hash)) hashes.add(hash);
+        }
+    }
+    return hashes;
+}
+
+function blockRowsOf(response) {
+    const rows = rowsOf(response);
+    if (rows.length > 0) return rows;
+    const result = response?.result;
+    if (result && typeof result === 'object' && !Array.isArray(result)) return Object.values(result);
+    return [];
+}
+
 function decimalParts(value) {
     const match = /^(\d+)(?:\.(\d+))?$/.exec(String(value ?? '').trim());
     if (!match) return null;
@@ -165,7 +186,34 @@ export function createPartyMarketMethods(query, config) {
     const divisibleByAsset = new Map([[nativeAsset, true], [config.protocolAsset, true]]);
     const references = new Map();
     const matchReferences = new Map();
+    const blockTimes = new Map();
+    let blockTimeReadInFlight = null;
     let deadlineClockInFlight = null;
+
+    async function cacheBlockTimes(rawRows) {
+        if (config.protocol !== 'dogeparty' || typeof query.getBlocks !== 'function') return;
+        if (blockTimeReadInFlight) await blockTimeReadInFlight;
+        const blockIndexes = [...new Set(rawRows
+            .filter((row) => row?.timestamp == null && row?.block_time == null)
+            .map((row) => Number(row?.block_index))
+            .filter((blockIndex) => Number.isSafeInteger(blockIndex) && blockIndex > 0
+                && !blockTimes.has(blockIndex)))];
+        if (blockIndexes.length === 0) return;
+        blockTimeReadInFlight = Promise.resolve(query.getBlocks({ blockIndexes })).then((response) => {
+            const found = new Set();
+            for (const block of blockRowsOf(response)) {
+                const blockIndex = Number(block?.block_index ?? block?.blockIndex);
+                if (!Number.isSafeInteger(blockIndex) || !blockIndexes.includes(blockIndex)) continue;
+                const blockTime = block?.block_time ?? block?.blockTime ?? block?.time ?? null;
+                blockTimes.set(blockIndex, blockTime);
+                found.add(blockIndex);
+            }
+            for (const blockIndex of blockIndexes) {
+                if (!found.has(blockIndex)) blockTimes.set(blockIndex, null);
+            }
+        }).finally(() => { blockTimeReadInFlight = null; });
+        await blockTimeReadInFlight;
+    }
 
     async function deadlineTipHeight() {
         if (typeof query.getNetworkInfo !== 'function') return null;
@@ -213,7 +261,7 @@ export function createPartyMarketMethods(query, config) {
         references.set(hash, entry);
     }
 
-    async function orderRow(raw, reference) {
+    async function orderRow(raw, reference, waitingOrderHashes = null) {
         if (!raw || typeof raw !== 'object') return null;
         raw = walletAddressFields(raw, config);
         const giveAsset = String(raw.give_asset ?? raw.give_tick ?? '');
@@ -230,7 +278,11 @@ export function createPartyMarketMethods(query, config) {
             ?? giveAmount;
         const getRemaining = normalizedField(raw, 'get_remaining_normalized', 'get_remaining', getDivisible)
             ?? getAmount;
-        const lifecycle = orderLifecycle(raw, giveRemaining);
+        const orderHash = raw.tx_hash ?? raw.order_hash;
+        const waitingForPayment = waitingOrderHashes?.has(orderHash) === true;
+        const lifecycle = orderLifecycle(raw, giveRemaining, waitingForPayment);
+        const lifecycleGiveRemaining = waitingForPayment ? null : giveRemaining;
+        const lifecycleGetRemaining = waitingForPayment ? null : getRemaining;
         const give = pairSide(giveAsset, nativeAsset);
         const get = pairSide(getAsset, nativeAsset);
         const actionIndex = reference ?? raw.action_index ?? raw.tx_index ?? raw.tx_hash;
@@ -243,16 +295,17 @@ export function createPartyMarketMethods(query, config) {
             get_coin: get.coin,
             give_amount: giveAmount,
             get_amount: getAmount,
-            give_remaining: giveRemaining,
-            get_remaining: getRemaining,
+            give_remaining: lifecycleGiveRemaining,
+            get_remaining: lifecycleGetRemaining,
             status: actionValidity(raw.status),
             current_status: lifecycle,
             state: {
                 ...(raw.state && typeof raw.state === 'object' ? raw.state : {}),
                 status: lifecycle,
-                give_remaining: giveRemaining,
+                give_remaining: lifecycleGiveRemaining,
                 expiration: orderExpiryBlock(raw),
             },
+            ...(waitingForPayment ? { coinpay_status: 'pending_coinpay' } : {}),
             expiration: orderExpiryBlock(raw),
         };
         remember('order', raw, row);
@@ -399,18 +452,46 @@ export function createPartyMarketMethods(query, config) {
     async function getOrders(value, type, opts = {}) {
         if (!value) throw new TypeError('getOrders: query is required');
         const params = type === 'address' ? { address: value } : { asset: value };
-        const response = await query.getOrders({ ...params, ...pageOptions(opts) });
-        return listEnvelope(response, await mapRows(response, orderRow), opts);
+        const [response, pendingMatches] = await Promise.all([
+            query.getOrders({ ...params, ...pageOptions(opts) }),
+            type === 'address' && typeof query.getOrderMatches === 'function'
+                ? query.getOrderMatches({ address: value, status: 'pending', ...pageOptions(opts) })
+                : null,
+        ]);
+        const waitingOrderHashes = pendingOrderHashes(pendingMatches);
+        return listEnvelope(
+            response,
+            await mapRows(response, (row) => orderRow(row, undefined, waitingOrderHashes)),
+            opts,
+        );
     }
 
     async function getMarketOrders(tick1, tick2, address, opts = {}) {
         const params = address ? { address } : { asset1: tick1, asset2: tick2 };
-        const response = await query.getOrders({ ...params, status: 'open', ...pageOptions(opts) });
-        const rows = await mapRows(response, orderRow);
+        const [response, pendingMatches] = await Promise.all([
+            query.getOrders({ ...params, ...(!address ? { status: 'open' } : {}), ...pageOptions(opts) }),
+            address && typeof query.getOrderMatches === 'function'
+                ? query.getOrderMatches({ address, status: 'pending', ...pageOptions(opts) })
+                : null,
+        ]);
+        const waitingOrderHashes = pendingOrderHashes(pendingMatches);
+        const rows = await mapRows(response, (row) => orderRow(row, undefined, waitingOrderHashes));
         const pair = rows.filter((row) => {
             const give = row.give_tick || row.give_coin;
             const get = row.get_tick || row.get_coin;
             return (give === tick1 && get === tick2) || (give === tick2 && get === tick1);
+        }).map((row) => {
+            const give = row.give_tick || row.give_coin;
+            const sellingBase = give === tick1;
+            const price = sellingBase
+                ? decimalRatio(row.get_amount, row.give_amount)
+                : decimalRatio(row.give_amount, row.get_amount);
+            return price ? {
+                ...row,
+                price,
+                amount: sellingBase ? row.give_amount : row.get_amount,
+                type: sellingBase ? 'sell' : 'buy',
+            } : row;
         });
         return listEnvelope(response, pair.filter(isOpen), opts);
     }
@@ -433,8 +514,8 @@ export function createPartyMarketMethods(query, config) {
             raw, 'backward_quantity_normalized', 'backward_quantity', getDivisible,
         ) ?? normalizedField(raw, 'get_quantity_normalized', 'get_quantity', getDivisible);
         if (giveAmount == null || getAmount == null) return null;
-        const sellingBase = giveAsset === tick1;
-        const price = sellingBase
+        const restingOrderSellsBase = giveAsset === tick1;
+        const price = restingOrderSellsBase
             ? decimalRatio(getAmount, giveAmount)
             : decimalRatio(giveAmount, getAmount);
         if (!price) return null;
@@ -448,9 +529,9 @@ export function createPartyMarketMethods(query, config) {
             give_amount: giveAmount,
             get_amount: getAmount,
             price,
-            amount: sellingBase ? giveAmount : getAmount,
-            type: sellingBase ? 'sell' : 'buy',
-            timestamp: raw.timestamp ?? raw.block_time ?? null,
+            amount: restingOrderSellsBase ? giveAmount : getAmount,
+            type: restingOrderSellsBase ? 'buy' : 'sell',
+            timestamp: raw.timestamp ?? raw.block_time ?? blockTimes.get(Number(raw.block_index)) ?? null,
         };
     }
 
@@ -463,6 +544,7 @@ export function createPartyMarketMethods(query, config) {
             ...(address ? { address } : {}),
             ...pageOptions(opts),
         });
+        await cacheBlockTimes(rowsOf(response));
         let rows = await mapRows(response, (row) => marketMatchRow(row, tick1, tick2));
         if (address) rows = rows.filter((row) => row.tx0_address === address || row.tx1_address === address);
         return listEnvelope(response, rows, opts);
