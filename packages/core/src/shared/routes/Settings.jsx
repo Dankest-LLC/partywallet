@@ -57,6 +57,8 @@ import { FeesSection, feesNetworkSectionFor } from '../components/settings/FeesS
 import { LanguageRegionSection } from '../components/settings/LanguageRegionSection.jsx';
 import { WantReachabilityNotice } from '../components/hideReachabilityNotice.js';
 import { NetworkEndpointsSection, endpointsNetworkSectionFor } from '../components/settings/NetworkEndpointsSection.jsx';
+// PartyWallet fork seam: the Servers page name.
+import { PARTY_SERVERS_PAGE } from '../../../../party/src/sdk/serverSettings.js';
 import { NetworkSection } from '../components/settings/NetworkSection.jsx';
 import { activeNetworkLabel, normalizeActiveNetwork } from '../utils/activeNetworkSwitch.js';
 import { titleCase } from '../utils/titleCase.js';
@@ -711,13 +713,14 @@ export function Settings({
         },
         {
             id: 'network-endpoints',
-            title: t('settings.page.networkEndpoints'),
-            description: t('settings.page.setExplorerEncoderAndHub'),
+            // PartyWallet fork seam: a Servers page every user can reach, not a Developer Mode tool.
+            title: PARTY_SERVERS_PAGE.title,
+            description: PARTY_SERVERS_PAGE.description,
             keywords: 'network endpoints explorer encoder hub url chain registry reset default save',
             kind: 'internal-drill',
             Component: NetworkEndpointsSection,
             props: { onOpen: openChildPage },
-            visible: settings?.developerMode !== false,
+            visible: true,
             summary: endpointsSummary(settings),
         },
         {
@@ -1807,7 +1810,7 @@ function settingsRowGroups({ password, backup, sections = new Map(), onNavigateT
                 // confirm and comes back here (operator ruling 2026-11-14).
                 ...(sections.has('network') ? [row('network-active', 'Network', Icon.BroadcastIcon, NetworkEnvironmentPage, { ...sectionProps('network'), onDone: onClosePage }, networkSummary)] : []),
                 // With Developer mode on, as before.
-                ...(sections.has('network-endpoints') ? [row('network-endpoints', 'Network endpoints', Icon.LinkIcon, NetworkEndpointsSection, sectionProps('network-endpoints'), endpointsSummary)] : []),
+                ...(sections.has('network-endpoints') ? [row('network-endpoints', PARTY_SERVERS_PAGE.title, Icon.LinkIcon, NetworkEndpointsSection, sectionProps('network-endpoints'), endpointsSummary)] : []),
                 row('fees', 'Fee strategy', Icon.ClockIcon, FeesSection, {}, feesSummary),
                 // The Donations group folded in here; the row reuses the ads
                 // section id, so it opens that section's page.

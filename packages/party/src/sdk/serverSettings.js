@@ -75,3 +75,9 @@ export function customPartyServerFromOptions(chainId, options = {}) {
     }
     return candidate.replace(/\/+$/, '');
 }
+
+// Name the server settings page for PartyWallet users, who reach it without Developer Mode.
+export const PARTY_SERVERS_PAGE = Object.freeze({
+    title: 'Servers',
+    description: 'Choose the Counterparty and Dogeparty servers this wallet reads from',
+});

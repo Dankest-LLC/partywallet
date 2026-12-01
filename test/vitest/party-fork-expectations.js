@@ -636,6 +636,9 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
     ...pins('test/unit/routes/Settings.mobile.test.jsx', SERVERS, [
         "opens a network page from the Network endpoints list, keeps its controls in 320px, and Back returns",
     ]),
+    ...pins('test/unit/routes/Settings.mobile.test.jsx', SERVERS, [
+        'renders the network-endpoints section without a fixed-width overflow',
+    ]),
     ...pins('test/unit/versionLockstep.test.js', PARTY_VERSION, [
         'keeps the current release number out of unit-test fixtures',
     ]),
