@@ -16,6 +16,8 @@
 
 import { userFacingMessage } from '@xchain-wallet/core/shared/utils/userFacingMessage.js';
 import { useCallback, useEffect, useState } from 'react';
+// PartyWallet fork seam: PartyWallet's provider identifiers.
+import { PARTY_PROVIDER } from '../../party/src/provider.js';
 import {
     connectExtensionWallet,
     disableExtensionWallet,
@@ -85,8 +87,9 @@ export function useExtensionWallet() {
             }
         };
         detect();
-        window.addEventListener('xchain#initialized', detect);
-        return () => window.removeEventListener('xchain#initialized', detect);
+        // PartyWallet fork seam: listen for PartyWallet's ready event only.
+        window.addEventListener(PARTY_PROVIDER.readyEvent, detect);
+        return () => window.removeEventListener(PARTY_PROVIDER.readyEvent, detect);
     }, []);
 
     const enable = useCallback(async () => {

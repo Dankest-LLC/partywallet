@@ -52,9 +52,10 @@
 
     if (!isInjectablePage()) return;
 
-    const SOURCE = 'xchain-inject';
-    const RESPONSE_SOURCE = 'xchain-inject-response';
-    const EVENT_SOURCE = 'xchain-inject-event';
+    // PartyWallet fork seam: its own message channel, apart from XChain Wallet's content script.
+    const SOURCE = 'partywallet-inject';
+    const RESPONSE_SOURCE = 'partywallet-inject-response';
+    const EVENT_SOURCE = 'partywallet-inject-event';
     const INJECT_PATH = 'inject/xchainProvider.js';
     const PUBLIC_TYPES = new Set([
         'bridge.connect',

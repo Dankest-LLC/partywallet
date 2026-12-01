@@ -40,6 +40,8 @@
  * preference. `'1'` means enabled; absent / anything else means the web
  * app runs its own in-page wallet.
  */
+// PartyWallet fork seam: PartyWallet's provider identifiers.
+import { PARTY_PROVIDER } from '../../party/src/provider.js';
 export const EXT_WALLET_PREF_KEY = 'xc:use-extension-wallet';
 
 /** Thrown when a forward helper runs but no provider is present. */
@@ -62,7 +64,8 @@ export class ExtensionUnavailableError extends Error {
  */
 export function getExtensionProvider() {
     if (typeof window === 'undefined') return undefined;
-    return /** @type {any} */ (window).xchain;
+    // PartyWallet fork seam: read PartyWallet's own provider, never XChain Wallet's window.xchain.
+    return /** @type {any} */ (window)[PARTY_PROVIDER.global];
 }
 
 /**
@@ -74,7 +77,7 @@ export function getExtensionProvider() {
  */
 export function hasExtensionProvider() {
     const provider = getExtensionProvider();
-    return Boolean(provider && provider.isXChainWallet);
+    return Boolean(provider && provider[PARTY_PROVIDER.brand] === true);
 }
 
 /**

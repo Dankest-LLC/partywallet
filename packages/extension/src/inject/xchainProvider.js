@@ -69,13 +69,14 @@
     } catch {
         return;
     }
-    if (window.xchain && window.xchain.isXChainWallet) return;
+    // PartyWallet fork seam: inject as window.partywallet so XChain Wallet's window.xchain never collides.
+    if (window.partywallet && window.partywallet.isPartyWallet) return;
 
     const PROVIDER_VERSION = '0.2.0';
-    const SOURCE = 'xchain-inject';
-    const RESPONSE_SOURCE = 'xchain-inject-response';
-    const READY_EVENT = 'xchain#initialized';
-    const EVENT_SOURCE = 'xchain-inject-event';
+    const SOURCE = 'partywallet-inject';
+    const RESPONSE_SOURCE = 'partywallet-inject-response';
+    const READY_EVENT = 'partywallet#initialized';
+    const EVENT_SOURCE = 'partywallet-inject-event';
     const EVENT_NAMES = new Set(['accountsChanged', 'chainChanged', 'disconnect']);
 
     /** @type {Map<string, { resolve: Function, reject: Function }>} */
@@ -223,7 +224,7 @@
 
     const provider = {
         version: PROVIDER_VERSION,
-        isXChainWallet: true,
+        isPartyWallet: true,
 
         // Result-union methods (sendResult): a refusal resolves as
         // BridgeErrorResult. Bare-array + void methods (send): a refusal
@@ -272,7 +273,7 @@
         },
     };
 
-    Object.defineProperty(window, 'xchain', {
+    Object.defineProperty(window, 'partywallet', {
         value: provider,
         configurable: false,
         writable: false,

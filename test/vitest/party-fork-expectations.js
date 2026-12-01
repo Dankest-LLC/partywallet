@@ -9,6 +9,7 @@ const CSP = 'PartyWallet intentionally replaces XChain service origins with prot
 const HUB_SYNC = 'PartyWallet intentionally disables implicit remote registry sync.';
 const PARTY_VERSION = 'PartyWallet numbers its own releases from 0.2.0, which matches unrelated version literals in upstream fixtures.';
 const UPDATE_HOSTS = 'PartyWallet intentionally takes updates only from PartyWallet hosts.';
+const PROVIDER = 'PartyWallet injects its own window.partywallet provider and message channel so XChain Wallet is never mistaken for it.';
 const FORK_E2E = 'PartyWallet adds a fork-only live-balance E2E flow with an explicit startup opt-out.';
 
 function pins(file, reason, tests, { wholeFile = false } = {}) {
@@ -527,6 +528,83 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
         'uses the snap channel target',
         'uses the web channel target',
         'uses the windows-store channel target',
+    ]),
+    ...pins('test/unit/approval/connectApprovalProviderEdges.test.jsx', PROVIDER, [
+        "stamps the document origin on a connect whatever origin the page names",
+        "keeps the wallet provider when the page tries to replace it",
+        "settles a connect on a frozen provider exactly once",
+        "ignores a forged response from another origin",
+    ]),
+    ...pins('test/unit/bridge/bridge-page-shim-envelope.test.js', PROVIDER, [
+        "adds only the documented provider global with the documented surface",
+        "rejects malformed response envelopes as an internal bridge failure",
+        "rejects a successful response envelope with no result field",
+        "routes login to its dedicated request type and keeps signIn as an alias",
+        "accepts responses only from the current window origin",
+        "accepts responses only from the current window source",
+        "dispatches only documented events with valid payloads from this origin",
+        "isolates rejected async event listeners",
+        "connect resolves an ok:true ConnectSuccess the example can branch on",
+        "signAction resolves an ok:true SignActionSuccess carrying the txid",
+        "an unsupported action resolves the UnsupportedActionResult, listing what is supported",
+        "a throttled signAction resolves THROTTLED with the retry window attached",
+        "a refusal on a result-union method resolves ok:false rather than throwing",
+        "the bare-array reads still REJECT, as their published types require",
+        "codes local parallel input refusals as INVALID_PARAMS",
+    ]),
+    ...pins('test/unit/bridge/content-script-relay.test.js', PROVIDER, [
+        "answers when the background answers",
+        "answers when sendMessage throws synchronously on an invalidated context",
+        "answers a worker restart mid-request in plain words, never Chrome's channel text",
+        "answers a privileged type with the FORBIDDEN refusal, never a relay",
+        "refuses malformed requests and unknown bridge names without relaying them",
+        "stamps the document origin after the page request fields",
+        "turns malformed background reply 0 into one internal-error envelope",
+        "turns malformed background reply 1 into one internal-error envelope",
+        "forwards only known, correctly shaped events for this document origin",
+    ]),
+    ...pins('test/unit/bridge/site-icon-capture.test.js', PROVIDER, [
+        "picks the smallest declared icon at or above 128 px and draws it at 128",
+        "prefers the dApp-declared appIcon and asks for CORS when it is off-origin",
+        "never loads an SVG or a non-raster icon",
+        "stores no icon when the canvas is tainted",
+        "steps down in size to meet the byte cap and gives up past it",
+        "skips an image under 32 px or far from square and tries the next",
+        "tries /favicon.ico only when the page already loaded it",
+        "drops a page-supplied siteIcon on every request type",
+        "captures only on connect",
+        "relays the connect without an icon when the image never loads",
+    ]),
+    ...pins('test/unit/bridge/conformance/provider-spec-conformance.test.jsx', PROVIDER, [
+        "matches mock sign-in filters to the published parameters",
+        "pins inject literals to the published bridge constants",
+    ]),
+    ...pins('test/unit/web/ExtensionBanner.test.jsx', PROVIDER, [
+        "renders when accessing sessionStorage throws",
+        "detects an extension injected after mount via the init event",
+        "connects, persists the preference, and flips to the active state on accept",
+        "shows an error and stays on the web app when the connect is rejected",
+        "shows an error and stays on the web app when the connect RESOLVES ok:false",
+        "hides the offer after \"Not Now\" and records it in sessionStorage",
+        "starts in the active state when the preference was already persisted",
+        "switches back to the web app, clearing the preference",
+    ]),
+    ...pins('test/unit/web/extension-wallet.test.js', PROVIDER, [
+        "detects a branded provider",
+        "is true only when both the preference and the provider are present",
+        "runs the provider connect and persists the preference on success",
+        "does NOT persist the preference when the user rejects the connect",
+        "does NOT persist the preference on a resolved USER_REJECTED result",
+        "does NOT persist the preference on a resolved BLOCKED_BY_USER result",
+        "does NOT persist the preference on a resolved BRIDGE_VERSION_MISMATCH result",
+        "does NOT persist the preference on a resolved THROTTLED result",
+        "forwards to the provider with the bridge-native argument shapes",
+    ]),
+    ...pins('test/unit/web/extensionWallet.storageFailures.test.js', PROVIDER, [
+        "returns a successful connect result even when persistence is denied",
+    ]),
+    ...pins('test/unit/web/useExtensionWallet.test.jsx', PROVIDER, [
+        "detects a provider injected after mount and restores the preference",
     ]),
     ...pins('test/unit/versionLockstep.test.js', PARTY_VERSION, [
         'keeps the current release number out of unit-test fixtures',
