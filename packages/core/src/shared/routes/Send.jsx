@@ -2080,6 +2080,8 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         /** @type {{ chainId: string | null, status: 'loading' | 'funded' | 'empty' | 'unknown' }} */
         ({ chainId: null, status: 'loading' }),
     );
+    // PartyWallet fork seam: Remember whether any chain completed its balance read.
+    const [hasReadableBalanceChain, setHasReadableBalanceChain] = useState(false);
     useEffect(() => {
         // Until the address map and chain are known the status stays at its
         // loading default, so the form never flashes before the check runs.
@@ -2089,10 +2091,12 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         // when the connection returns.
         if (isWatcherMode || isSignerMode || isDemo || networkOffline) {
             setChainBalanceState({ chainId, status: 'unknown' });
+            setHasReadableBalanceChain(false);
             return undefined;
         }
         if (typeof messaging.getWalletBalances !== 'function') {
             setChainBalanceState({ chainId, status: 'unknown' });
+            setHasReadableBalanceChain(false);
             return undefined;
         }
         let cancelled = false;
@@ -2105,12 +2109,21 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             .then((byChain) => {
                 if (cancelled) return;
                 const entries = byChain?.[chainId];
-                const addressCount = (addressesByChain[chainId] || []).length;
+                const chainReadFailed = (candidateChainId) => {
+                    const candidateEntries = byChain?.[candidateChainId];
+                    const candidateAddressCount = (addressesByChain[candidateChainId] || []).length;
+                    return candidateAddressCount === 0 || !Array.isArray(candidateEntries)
+                        || candidateEntries.length < candidateAddressCount
+                        || candidateEntries.some((entry) => entry?.error || !entry?.balances
+                            || (Array.isArray(entry.balances.unavailable)
+                                && entry.balances.unavailable.includes('native')));
+                };
+                const hasReadableChain = Object.keys(addressesByChain)
+                    .some((candidateChainId) => !chainReadFailed(candidateChainId));
+                setHasReadableBalanceChain(hasReadableChain);
                 // An incomplete or failed aggregate, or one whose coin balance could not be
                 // read, cannot prove the chain is empty.
-                if (!Array.isArray(entries) || entries.length < addressCount
-                    || entries.some((entry) => entry?.error || !entry?.balances
-                        || (Array.isArray(entry.balances.unavailable) && entry.balances.unavailable.includes('native')))) {
+                if (chainReadFailed(chainId)) {
                     setChainBalanceState({ chainId, status: 'unknown' });
                     return;
                 }
@@ -2123,7 +2136,10 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 setChainBalanceState({ chainId, status: funded ? 'funded' : 'empty' });
             })
             .catch(() => {
-                if (!cancelled) setChainBalanceState({ chainId, status: 'unknown' });
+                if (!cancelled) {
+                    setChainBalanceState({ chainId, status: 'unknown' });
+                    setHasReadableBalanceChain(false);
+                }
             });
         return () => { cancelled = true; };
     }, [walletId, accountId, chainId, addressesByChain, messaging, isWatcherMode, isSignerMode, isDemo, balanceRecheck, networkOffline]);
@@ -3791,16 +3807,19 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         && !balanceGateSettledRef.current && !balanceGateWaived) {
         return wrap(<ListPage><p className={styles.hint}>{t('common.loading')}</p></ListPage>);
     }
-    // PartyWallet fork seam: Trust a complete empty read and gate only on a failed selected-chain read.
-    if (!isWatcherMode && selectedChainBalanceStatus === 'unknown' && previewBalances.error) {
+    const selectedChainBalancesFailed = !isWatcherMode
+        && selectedChainBalanceStatus === 'unknown' && previewBalances.error;
+    const retrySelectedChainBalances = () => {
+        recheckReachability();
+        setBalanceRecheck((n) => n + 1);
+        setBalanceReread((n) => n + 1);
+    };
+    // PartyWallet fork seam: Keep the chain chooser when another chain has readable balances.
+    if (selectedChainBalancesFailed && !hasReadableBalanceChain) {
         return wrap(
             <ListPage>
                 <BalancesUncheckedState
-                    onRetry={() => {
-                        recheckReachability();
-                        setBalanceRecheck((n) => n + 1);
-                        setBalanceReread((n) => n + 1);
-                    }}
+                    onRetry={retrySelectedChainBalances}
                     onReceive={onReceive}
                 />
             </ListPage>,
@@ -4696,7 +4715,13 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     {formLead}
                 </>
             ) : null}
-            status={[isDemo ? (demoRefused ? (
+            status={[selectedChainBalancesFailed ? (
+                <BalancesUncheckedState
+                    plain={false}
+                    onRetry={retrySelectedChainBalances}
+                    onReceive={onReceive}
+                />
+            ) : isDemo ? (demoRefused ? (
                 <StatusMessage
                     variant="error"
                     testId="demo-guard-refusal"
@@ -4725,7 +4750,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     </span>
                 </StatusMessage>
             ) : null]}
-            action={(
+            action={selectedChainBalancesFailed ? null : (
                 <FormAction
                     icon={<Icon.SendIcon />}
                     loading={confirmAction.composing}
@@ -4784,7 +4809,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     ) : null}
                 />
             )}
-            fee={(
+            fee={selectedChainBalancesFailed ? null : (
                 <FeeSection
                     {...formSections.bind('fee')}
                     chainId={chainId}
@@ -4802,6 +4827,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 />
             )}
         >
+            {selectedChainBalancesFailed ? null : (<>
             <FormSection
                 id="payment"
                 title={t('send.section.payment')}
@@ -5066,6 +5092,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     error={memoTooLong || (/[|;]/.test(memo) ? t('send.memoForbiddenChars') : undefined)}
                 />
             )}
+            </>)}
             {/* Advanced (fee bumping, coin control, change address) is the
                 shared section FeeSection draws directly above Speed and Fees. */}
         </FormFrame>,
