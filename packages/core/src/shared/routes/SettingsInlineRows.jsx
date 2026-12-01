@@ -52,6 +52,7 @@ import {
     isBiometricRegistered,
 } from '../../flows/biometricUnlock.js';
 import { t } from '../../i18n/index.js';
+import { getNativePlugin, nativePlatformName } from '../nativeShell.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/ui.js';
 
@@ -229,6 +230,7 @@ export function NotificationsPermissionInlineRow({ row = EMPTY_ROW, leading, set
     const permission = useSharedPermission();
     const access = useNotificationPermissionAccess(permission, publishPermission);
     const [saveError, setSaveError] = useState(/** @type {string | null} */ (null));
+    const nativePhone = nativePlatformName() !== null;
     useEffect(() => () => { permissionStore.value = null; }, []);
 
     const saved = settings?.notifications?.desktop;
@@ -250,6 +252,11 @@ export function NotificationsPermissionInlineRow({ row = EMPTY_ROW, leading, set
             return;
         }
         if (permission !== 'granted') {
+            if (nativePhone && permission === 'denied') {
+                const nativeNotify = getNativePlugin('XChainNotify', { method: 'openSettings' });
+                await nativeNotify?.openSettings();
+                return;
+            }
             const result = await access.request();
             if (result !== 'granted') return;
         }
@@ -257,8 +264,8 @@ export function NotificationsPermissionInlineRow({ row = EMPTY_ROW, leading, set
     };
 
     const line = permission === 'denied'
-        ? t('settings.notifications.blockedHint')
-        : t('settings.notifications.desktopLine');
+        ? t(nativePhone ? 'settings.notifications.deviceBlockedHint' : 'settings.notifications.blockedHint')
+        : nativePhone ? row.line : t('settings.notifications.desktopLine');
     const error = access.requestError || saveError;
     return (
         <InlineSwitchFrame

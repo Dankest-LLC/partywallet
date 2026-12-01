@@ -730,6 +730,7 @@ const messages = {
     'settings.connectedSites.invalidBlockEntry': 'Enter an origin such as https://example.com, or a wildcard such as *.example.com.',
     'settings.endpoints.noRefreshYet': 'No refresh yet; the networks bundled with this wallet are active.',
     'settings.notifications.blockedHint': 'Notifications are blocked. Open your browser or system settings, find XChain Wallet, and allow notifications.',
+    'settings.notifications.deviceBlockedHint': 'Off in your phone settings. Turn this on to open them.',
     'settings.endpoints.errorFullUrl': 'Enter a full URL, for example http://localhost:18080',
     'settings.endpoints.errorScheme': 'Only http:// and https:// URLs are supported.',
     'settings.endpoints.errorNoHost': 'That URL has no host.',
