@@ -2,6 +2,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import SwiftUI
+import WatchConnectivity
+
+protocol PhoneRefreshing {
+    func refresh()
+}
+
+extension PhoneLink: PhoneRefreshing {}
+
+struct LivePhoneRefresh: PhoneRefreshing {
+    func refresh() {
+        guard let message = PhoneIntentMessage.message(
+            kind: "refresh",
+            value: RefreshIntent()
+        ) else {
+            return
+        }
+        WCSession.default.send(message)
+    }
+}
 
 struct WatchAmountFit: ViewModifier {
     func body(content: Content) -> some View {
@@ -34,6 +53,7 @@ struct BalancesScreen: View {
     let setMode: (WatchUnitsMode) -> Void
     let open: (WatchScreen) -> Void
     var onShown: () -> Void = { WatchEventLog.screenShown(.balances) }
+    var phoneLink: any PhoneRefreshing = LivePhoneRefresh()
 
     @State private var crownDetent = 0
     @State private var scrollTarget: Int?
@@ -73,6 +93,16 @@ struct BalancesScreen: View {
         return AlertsPresenter.request(snapshot.request, now: now ?? snapshot.builtAt)
     }
 
+    var relativeAgeText: String? {
+        guard let snapshot else { return nil }
+        return StateBannerRules.ageText(
+            hasSnapshot: true,
+            balancesAt: snapshot.balancesAt,
+            now: now ?? snapshot.builtAt,
+            text: localized
+        )
+    }
+
     func toggleUnits() {
         guard let target = BalancesToolbarRules.headerTap(
             mode: resolvedMode,
@@ -85,8 +115,16 @@ struct BalancesScreen: View {
         onShown()
     }
 
+    func refresh() {
+        phoneLink.refresh()
+    }
+
     var body: some View {
         List {
+            Button(action: refresh) {
+                Label("w1.refresh", systemImage: "arrow.clockwise")
+            }
+            .accessibilityLabel(Text(LocalizedStringKey("w1.refresh")))
             ForEach(display.banners, id: \.self) {
                 banner($0)
             }
@@ -99,7 +137,7 @@ struct BalancesScreen: View {
                     statusLine(key, index: rows.count + offset)
                 }
             }
-            if let age = display.ageLine {
+            if let age = relativeAgeText {
                 ageLine(age)
             }
         }
@@ -178,10 +216,12 @@ struct BalancesScreen: View {
             .accessibilityLabel(Text(verbatim: rowLabel(index)))
     }
 
-    func ageLine(_ key: String) -> some View {
-        Text(LocalizedStringKey(key))
+    func ageLine(_ text: String) -> some View {
+        let amber = Color(red: 232.0 / 255.0, green: 161.0 / 255.0, blue: 0)
+        return Text(verbatim: text)
             .font(.caption2)
-            .accessibilityLabel(Text(verbatim: controlLabel(key)))
+            .foregroundStyle(display.ageSeverity == .amber ? amber : Color.primary)
+            .accessibilityLabel(Text(verbatim: text))
     }
 
     func rowLink(_ item: BalancesScreenRow) -> some View {
