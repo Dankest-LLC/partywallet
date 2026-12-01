@@ -12,6 +12,8 @@ const PARTY_CONFIRM_KINDS = Object.freeze({
     ATTACH: 'tokenSettings',
     DETACH: 'review',
     MOVETOUTXO: 'review',
+    BTCPAY: 'orderPayment',
+    COINPAY: 'orderPayment',
 });
 
 const PROTOCOL_TYPES = Object.freeze({
@@ -20,6 +22,8 @@ const PROTOCOL_TYPES = Object.freeze({
     ATTACH: 'attach',
     DETACH: 'detach',
     MOVETOUTXO: 'movetoutxo',
+    BTCPAY: 'btcpay',
+    COINPAY: 'btcpay',
 });
 
 function text(value) {
@@ -31,6 +35,33 @@ function comparable(value) {
     if (typeof value === 'boolean') return value ? '1' : '0';
     if (typeof value === 'number' && Number.isFinite(value)) return String(value);
     return text(value);
+}
+
+function decimalFromAtomic(value, divisible) {
+    const raw = comparable(value);
+    if (!/^\d+$/.test(raw) || !divisible) return raw;
+    const padded = raw.padStart(9, '0');
+    const whole = padded.slice(0, -8);
+    const fraction = padded.slice(-8).replace(/0+$/, '');
+    return fraction ? `${whole}.${fraction}` : whole;
+}
+
+function rowAmount(row, field, divisible) {
+    const normalized = text(row?.[`${field}_normalized`]);
+    return normalized || decimalFromAtomic(row?.[field], divisible);
+}
+
+function fairminterIsFree(fairminter) {
+    return /^0+$/.test(text(fairminter?.price ?? fairminter?.lot_price));
+}
+
+function fairmintQuantity(fairminter) {
+    if (!fairminter) return '';
+    const divisible = fairminter?.asset_info?.divisible === true
+        || fairminter?.divisible === true
+        || fairminter?.divisible === 1;
+    const field = fairminterIsFree(fairminter) ? 'max_mint_per_tx' : 'quantity_by_price';
+    return rowAmount(fairminter, field, divisible);
 }
 
 function requireMatch(actual, expected, field) {
@@ -110,9 +141,17 @@ function validateMoveToUtxo(decoded, request, transaction, network) {
     requireOptionalMatch(output.value, request.utxo_value, 'Destination output value');
 }
 
+function validateCoinpay(decoded, request) {
+    const decodedId = text(decoded.orderMatchId).replace('_', '');
+    const requestedId = text(request.order_match_id).replace('_', '');
+    requireMatch(decodedId, requestedId, 'Order match');
+}
+
 function fairminterDescription(actionData, decoded) {
     const params = actionData.params || {};
     const asset = text(params.TICK) || decoded.asset;
+    const divisible = decoded.divisible === true;
+    const free = comparable(decoded.price) === '0';
     const locks = [
         decoded.lockDescription ? 'Description' : '',
         decoded.lockQuantity ? 'Quantity' : '',
@@ -121,12 +160,18 @@ function fairminterDescription(actionData, decoded) {
         summary: `Create fair minter for ${asset}`,
         details: [
             { label: 'Token', value: asset },
-            { label: 'Price', value: text(params.PRICE ?? params.LOT_PRICE) || comparable(decoded.price) },
+            { label: 'Price', value: `${decimalFromAtomic(decoded.price, true)} XCP` },
             {
                 label: 'Quantity per mint',
-                value: text(params.QUANTITY_BY_PRICE ?? params.LOT_SIZE) || comparable(decoded.quantityByPrice),
+                value: `${decimalFromAtomic(
+                    free ? decoded.maxMintPerTx : decoded.quantityByPrice,
+                    divisible,
+                )} ${asset}`,
             },
-            { label: 'Hard cap', value: text(params.HARD_CAP) || comparable(decoded.hardCap) },
+            { label: 'Hard cap', value: `${decimalFromAtomic(decoded.hardCap, divisible)} ${asset}` },
+            ...(decoded.softCap > 0n
+                ? [{ label: 'Soft cap', value: `${decimalFromAtomic(decoded.softCap, divisible)} ${asset}` }]
+                : []),
             { label: 'Start block', value: text(params.START_BLOCK) || comparable(decoded.startBlock) },
             { label: 'End block', value: text(params.END_BLOCK) || comparable(decoded.endBlock) },
             { label: 'Lock options', value: locks.length > 0 ? locks.join(', ') : 'None' },
@@ -134,13 +179,28 @@ function fairminterDescription(actionData, decoded) {
     };
 }
 
-function descriptionFor(actionData, decoded, request) {
+function detachBalances(confirmationData) {
+    return (confirmationData?.balances || []).flatMap((row) => {
+        const asset = text(row?.asset ?? row?.asset_info?.asset);
+        const divisible = row?.asset_info?.divisible === true
+            || row?.divisible === true
+            || row?.divisible === 1;
+        const quantity = rowAmount(row, 'quantity', divisible);
+        return asset && quantity ? [`${quantity} ${asset}`] : [];
+    });
+}
+
+function descriptionFor(actionData, decoded, request, confirmationData, expectedOutputs, nativeAsset) {
     const action = text(actionData?.action).toUpperCase();
     const params = actionData?.params || {};
     if (action === 'FAIRMINTER') return fairminterDescription(actionData, decoded);
     if (action === 'FAIRMINT') {
         const asset = text(params.TICK) || decoded.asset;
-        const quantity = text(params.AMOUNT) || comparable(decoded.quantity);
+        const minter = confirmationData?.fairminter;
+        const minterQuantity = fairmintQuantity(minter);
+        const quantity = (fairminterIsFree(minter) ? minterQuantity : text(params.AMOUNT))
+            || minterQuantity
+            || comparable(decoded.quantity);
         return {
             summary: `Fair mint ${asset}`,
             details: [
@@ -162,11 +222,28 @@ function descriptionFor(actionData, decoded, request) {
         };
     }
     if (action === 'DETACH') {
+        const balances = detachBalances(confirmationData);
         return {
-            summary: 'Detach assets from a UTXO',
+            summary: balances.length === 1
+                ? `Detach ${balances[0]} from a UTXO`
+                : 'Detach assets from a UTXO',
             details: [
+                ...(balances.length > 0 ? [{ label: 'Assets', value: balances.join(', ') }] : []),
                 { label: 'Outpoint', value: request.utxo },
                 { label: 'Destination address', value: request.destination || 'Signing address' },
+            ],
+        };
+    }
+    if (action === 'BTCPAY' || action === 'COINPAY') {
+        const output = expectedOutputs?.[0];
+        const amount = decimalFromAtomic(output?.value, true);
+        const payee = text(output?.address);
+        const payment = amount && nativeAsset ? `${amount} ${nativeAsset}` : amount;
+        return {
+            summary: payment && payee ? `Pay ${payment} to ${payee}` : 'Pay an order match',
+            details: [
+                ...(payment ? [{ label: 'Amount', value: payment }] : []),
+                ...(payee ? [{ label: 'Payee', value: payee }] : []),
             ],
         };
     }
@@ -192,6 +269,9 @@ export function inspectPartyConfirmAction({
     transaction,
     network = 'mainnet',
     decodedAction,
+    confirmationData,
+    expectedOutputs,
+    nativeAsset = 'BTC',
 }) {
     const action = text(actionData?.action).toUpperCase();
     const expectedType = PROTOCOL_TYPES[action];
@@ -208,11 +288,19 @@ export function inspectPartyConfirmAction({
             requireOptionalMatch(decoded.quantity, request.quantity, 'Quantity');
         } else if (action === 'ATTACH') validateAttach(decoded, request, transaction);
         else if (action === 'DETACH') validateDetach(decoded, request, transaction);
+        else if (action === 'BTCPAY' || action === 'COINPAY') validateCoinpay(decoded, request);
         else validateMoveToUtxo(decoded, request, transaction, network);
         return {
             ok: true,
             decoded: {
-                ...descriptionFor(actionData, decoded, request),
+                ...descriptionFor(
+                    actionData,
+                    decoded,
+                    request,
+                    confirmationData,
+                    expectedOutputs,
+                    nativeAsset,
+                ),
                 partyComposeValidated: true,
             },
         };

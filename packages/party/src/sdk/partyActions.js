@@ -544,19 +544,28 @@ function fairminterRequest({ actionData }) {
     return { method: 'fairminter', params: request };
 }
 
-async function fairmintRequest({ actionData, query, config }) {
+function isZeroInteger(value) {
+    return /^0+$/.test(String(value ?? '').trim());
+}
+
+async function fairmintRequest({ actionData, query, config, loadFairminter }) {
     assertVersionZero(actionData);
     const params = actionData.params ?? {};
     assertOnly(params, ['TICK', 'AMOUNT'], actionData.action);
     const asset = requireText(params.TICK, 'Fairmint token');
+    const fairminter = typeof loadFairminter === 'function'
+        ? await loadFairminter(asset)
+        : null;
+    const free = fairminter && isZeroInteger(fairminter.price ?? fairminter.lot_price);
     return {
         method: 'fairmint',
         params: {
             asset,
-            ...(params.AMOUNT !== undefined && params.AMOUNT !== ''
+            ...(params.AMOUNT !== undefined && params.AMOUNT !== '' && !free
                 ? { quantity: await atomicAsset(query, config, asset, params.AMOUNT, 'Fairmint amount') }
                 : {}),
         },
+        confirmation: { fairminter },
     };
 }
 
@@ -581,18 +590,23 @@ async function attachRequest({ actionData, query, config }) {
     };
 }
 
-function detachRequest({ actionData, normalizeAddress }) {
+async function detachRequest({ actionData, normalizeAddress, loadUtxoBalances }) {
     assertVersionZero(actionData);
     const params = actionData.params ?? {};
     assertOnly(params, ['UTXO', 'DESTINATION'], actionData.action);
+    const utxo = requireOutpoint(params.UTXO);
+    const balances = typeof loadUtxoBalances === 'function'
+        ? rowsOf(await loadUtxoBalances(utxo))
+        : [];
     return {
         method: 'detach',
         params: {
-            utxo: requireOutpoint(params.UTXO),
+            utxo,
             ...(params.DESTINATION
                 ? { destination: normalizedAddress(params.DESTINATION, normalizeAddress) }
                 : {}),
         },
+        confirmation: { balances },
     };
 }
 
@@ -736,8 +750,19 @@ export async function mapPartyActionRequest({
     source,
     normalizeAddress = (value) => value,
     now = Date.now(),
+    loadFairminter,
+    loadUtxoBalances,
 }) {
-    const common = { actionData, query, config, source, normalizeAddress, now };
+    const common = {
+        actionData,
+        query,
+        config,
+        source,
+        normalizeAddress,
+        now,
+        loadFairminter,
+        loadUtxoBalances,
+    };
     switch (String(actionData?.action ?? '').toUpperCase()) {
     case 'SEND':
     case 'MPMA': return mpmaRequest(common);

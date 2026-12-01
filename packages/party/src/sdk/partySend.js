@@ -282,9 +282,56 @@ function assertSupported(descriptor, action) {
     }
 }
 
+function resultRows(value) {
+    if (Array.isArray(value)) return value;
+    if (Array.isArray(value?.result)) return value.result;
+    if (Array.isArray(value?.data)) return value.data;
+    const result = value?.result ?? value;
+    return result && typeof result === 'object' ? [result] : [];
+}
+
+function composeRefusal(error) {
+    const status = Number(error?.status);
+    if (error?.name !== 'CounterpartyComposeError'
+        || !Number.isInteger(status) || status < 400 || status >= 500) return error;
+    const refusal = new Error(String(error.message || 'Counterparty refused this action').trim(), {
+        cause: error,
+    });
+    refusal.name = 'ApproveRefusalError';
+    return refusal;
+}
+
 export function createPartySendService({ config, query, customServer, broadcastServer, timeout, fetch }) {
     const servers = customServer ? [customServer] : config.defaultServers;
     const intents = new Map();
+    const requestFetch = fetch ?? globalThis.fetch?.bind(globalThis);
+
+    const counterpartyRead = async (path, label) => {
+        let lastError;
+        for (const server of servers) {
+            try {
+                const response = await requestFetch(`${server.replace(/\/+$/, '')}${path}`, {
+                    headers: { accept: 'application/json' },
+                    signal: AbortSignal.timeout(timeout ?? 15_000),
+                });
+                const payload = await response.json();
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                return payload;
+            } catch (error) {
+                lastError = error;
+            }
+        }
+        throw new Error(`PartyWallet could not read ${label}: ${lastError?.message ?? 'unavailable'}`);
+    };
+
+    const loadFairminter = async (asset) => resultRows(await counterpartyRead(
+        `/v2/fairminters/${encodeURIComponent(asset)}?verbose=true`,
+        `fair minter ${asset}`,
+    ))[0] ?? null;
+    const loadUtxoBalances = (outpoint) => counterpartyRead(
+        `/v2/utxos/${encodeURIComponent(outpoint)}/balances?verbose=true`,
+        `balances attached to ${outpoint}`,
+    );
 
     const composeAction = async (action, options = {}) => {
         assertSupported(config.descriptor, action);
@@ -298,6 +345,7 @@ export function createPartySendService({ config, query, customServer, broadcastS
         const protocolSource = dogepartyAddress(source, config);
         let method = route.method;
         let actionParams;
+        let confirmationData = null;
         let expectedOutputs = Array.isArray(options.customOutputs) ? options.customOutputs : [];
         if (action === 'send') {
             const destination = params.DESTINATION;
@@ -338,9 +386,11 @@ export function createPartySendService({ config, query, customServer, broadcastS
                 config,
                 source: protocolSource,
                 normalizeAddress: (value) => dogepartyAddress(value, config),
+                ...(config.protocol === 'counterparty' ? { loadFairminter, loadUtxoBalances } : {}),
             });
             method = mapped.method;
             actionParams = mapped.params;
+            confirmationData = mapped.confirmation ?? null;
             expectedOutputs = mapped.expectedOutputs ?? expectedOutputs;
         }
         const utxoScoped = config.protocol === 'counterparty'
@@ -365,10 +415,14 @@ export function createPartySendService({ config, query, customServer, broadcastS
                 ...(fetch ? { fetch } : {}),
                 ...(timeout ? { timeoutMs: timeout } : {}),
             });
-            composed = await client[method]({
-                ...request,
-                source: undefined,
-            });
+            try {
+                composed = await client[method]({
+                    ...request,
+                    source: undefined,
+                });
+            } catch (error) {
+                throw composeRefusal(error);
+            }
         } else {
             const client = new DogepartyComposeClient({
                 network: config.network,
@@ -390,15 +444,28 @@ export function createPartySendService({ config, query, customServer, broadcastS
         );
         const actionString = carrier?.actionString ?? null;
         if (actionString) {
-            const confirmation = config.protocol === 'counterparty'
+            let confirmation = config.protocol === 'counterparty'
                 ? inspectPartyConfirmAction({
                     actionData: options.actionData,
                     request,
                     rawtransaction: composed.rawtransaction,
                     transaction: parsedTransaction(composed.rawtransaction),
                     network: config.networkKind === 'regtest' ? 'regtest' : config.network,
+                    confirmationData,
+                    expectedOutputs,
+                    nativeAsset: config.nativeAsset,
                 })
                 : null;
+            if (config.protocol === 'dogeparty' && method === 'btcpay') {
+                confirmation = inspectPartyConfirmAction({
+                    actionData: options.actionData,
+                    request,
+                    decodedAction: { type: 'btcpay', orderMatchId: request.order_match_id },
+                    confirmationData,
+                    expectedOutputs,
+                    nativeAsset: config.nativeAsset,
+                });
+            }
             intents.set(actionString, { actionData: options.actionData, confirmation });
         }
         return {

@@ -14,6 +14,7 @@ import { adaptXChainSDK } from '../../../../packages/core/src/sdk/defaultFactory
 import { SDKRegistry } from '../../../../packages/core/src/sdk/SDKRegistry.js';
 import { SoftwareSigner } from '../../../../packages/core/src/signers/SoftwareSigner.js';
 import { encodeWif } from '../../../../packages/core/src/crypto/wif.js';
+import { submitFailureMessage } from '../../../../packages/core/src/shared/utils/submitFailureMessage.js';
 import { createPartySdkFactory } from '../../../../packages/party/src/sdk/createPartySdkFactory.js';
 import { createPartySendService } from '../../../../packages/party/src/sdk/partySend.js';
 import { dogepartyDescriptor } from '../../../../packages/protocol-dogeparty/src/descriptor.ts';
@@ -84,11 +85,24 @@ function composeOptions(actionData, source) {
     };
 }
 
-function counterpartySdk(calls) {
+function counterpartySdk(calls, options = {}) {
     vi.stubGlobal('fetch', vi.fn(async (input) => {
         const url = new URL(String(input));
         calls.push(url);
         if (url.pathname.includes('/v2/bitcoin/transactions/')) return json(previous);
+        if (url.pathname.startsWith('/v2/fairminters/')) {
+            return json({ result: options.fairminter ?? {
+                asset: 'PWFIXTURE', price: 100_000_000, quantity_by_price: 100_000_000,
+                max_mint_per_tx: 20_000_000_000, divisible: true,
+                asset_info: { divisible: true },
+            } });
+        }
+        if (url.pathname.startsWith('/v2/utxos/') && url.pathname.endsWith('/balances')) {
+            return json({ result: [{
+                asset: 'PWFIXTURE', quantity: 500_000_000,
+                quantity_normalized: '5', asset_info: { divisible: true },
+            }] });
+        }
         if (url.pathname.endsWith('/orders')) {
             return json({ result: [{ action_index: '9', tx_hash: OFFER_HASH }] });
         }
@@ -107,6 +121,7 @@ function counterpartySdk(calls) {
             return json({ result: { asset: 'PWFIXTURE', divisible: true } });
         }
         const match = /\/compose\/([^/]+)$/.exec(url.pathname);
+        if (match && options.composeError) return json({ error: options.composeError }, 400);
         if (!match || !cpFixtures[match[1]]) return json({ error: 'unexpected request' }, 400);
         return json(cpFixtures[match[1]]);
     }));
@@ -470,6 +485,11 @@ describe('PartyWallet action routing and capability gates', () => {
 
         const expectedOutput = { address: expectedPayee, value: 50_000_000 };
         expect(composed.expectedOutputs).toEqual([expectedOutput]);
+        if (protocol === 'Dogeparty') {
+            const description = sdk.decoder.describe(sdk.decoder.parse(composed.actionString));
+            expect(description.summary).toContain('Pay 0.5 DOGE');
+            expect(description.details).toContainEqual({ label: 'Payee', value: expectedPayee });
+        }
         expect(checkOutputSet({
             psbtHex: composed.psbt,
             expected: buildExpectedOutputs({ customOutputs: composed.expectedOutputs }),
@@ -524,6 +544,42 @@ describe('PartyWallet action routing and capability gates', () => {
             : `/v2/addresses/${CP_SOURCE}`;
         expect(request.pathname).toBe(`${scope}/compose/${action}`);
         expect(Object.fromEntries(request.searchParams)).toMatchObject(expected);
+    });
+
+    it('omits an entered quantity for a free fair minter', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls, { fairminter: {
+            asset: 'PWFIXTURE', price: 0, max_mint_per_tx: 2_000_000_000,
+            max_mint_per_tx_normalized: '20', divisible: true,
+            asset_info: { divisible: true },
+        } });
+
+        await sdk.party.composeAction('fairmint', composeOptions({
+            action: 'FAIRMINT', params: { VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '10' },
+        }, CP_SOURCE));
+
+        const minterRead = calls.find((url) => url.pathname.startsWith('/v2/fairminters/'));
+        const compose = calls.find((url) => url.pathname.endsWith('/compose/fairmint'));
+        expect(minterRead.pathname).toBe('/v2/fairminters/PWFIXTURE');
+        expect(compose.searchParams.has('quantity')).toBe(false);
+    });
+
+    it('preserves a Counterparty compose 4xx refusal for the form', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls, {
+            fairminter: { asset: 'PWFIXTURE', price: 100_000_000, asset_info: { divisible: true } },
+            composeError: 'quantity is not a multiple of lot_size',
+        });
+
+        const error = await sdk.party.composeAction('fairmint', composeOptions({
+            action: 'FAIRMINT', params: { VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '10' },
+        }, CP_SOURCE)).catch((caught) => caught);
+
+        expect(error).toMatchObject({
+            name: 'ApproveRefusalError',
+            message: 'quantity is not a multiple of lot_size',
+        });
+        expect(submitFailureMessage(error)).toContain('quantity is not a multiple of lot_size');
     });
 
     it.each([
