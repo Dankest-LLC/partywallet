@@ -51,7 +51,7 @@ describe('WatchStatusRows test alert notification permission', () => {
         expect(plugin.permissionState).toHaveBeenCalledOnce();
         expect(plugin.requestPermission).not.toHaveBeenCalled();
         expect(plugin.schedule).toHaveBeenCalledOnce();
-        expect(screen.queryByText(/phone notification could not be posted/i)).toBeNull();
+        expect(screen.queryByText(/Notifications are off for XChain Wallet/i)).toBeNull();
     });
 
     it('requests undecided permission before scheduling', async () => {
@@ -80,7 +80,7 @@ describe('WatchStatusRows test alert notification permission', () => {
         expect(plugin.schedule).not.toHaveBeenCalled();
         expect(sendTestAlert).toHaveBeenCalledOnce();
         expect(screen.getByText(
-            'The phone notification could not be posted. Open Settings, Preferences, Notifications and allow notifications.',
+            'Notifications are off for XChain Wallet. Open Settings, Preferences, Notifications and allow them to send the test alert.',
         )).toBeTruthy();
     });
 });
