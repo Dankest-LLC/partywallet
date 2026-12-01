@@ -89,4 +89,67 @@ describe('contactsFromVcard', () => {
         expect(b.dropped).toBe(3);
         expect(b.kept).toBe(10);
     });
+
+    it('reads grouped Apple postal fields and every birthday spelling', () => {
+        const { candidates } = contactsFromVcard([
+            card(
+                'FN:Ada Lovelace',
+                'item1.ADR;TYPE=HOME:box 5;Floor 2;123 Main St;Boston;MA;02110;United States',
+                'item1.X-ABLabel:_$!<Shipping>!$_',
+                'item1.X-XCHAIN-RECIPIENT:Augusta Ada King',
+                'BDAY;X-APPLE-OMIT-YEAR=1604:1604-04-12',
+            ),
+            card('FN:Basic full', 'BDAY:19850412T000000Z'),
+            card('FN:Basic partial', 'BDAY:--0412'),
+            card('FN:Extended full', 'BDAY:1985-04-12'),
+        ].join('\r\n'));
+        expect(candidates[0]).toMatchObject({
+            birthday: '--04-12',
+            postalAddresses: [{
+                label: 'shipping', recipient: 'Augusta Ada King', street: '123 Main St',
+                extended: 'Floor 2', locality: 'Boston', region: 'MA', postalCode: '02110',
+                country: 'United States', countryCode: 'US',
+            }],
+            kept: 2,
+            dropped: 1,
+        });
+        expect(candidates.slice(1).map(({ birthday }) => birthday)).toEqual([
+            '1985-04-12', '--04-12', '1985-04-12',
+        ]);
+    });
+
+    it('keeps safe inline photos and drops URL and over-dimension photos', () => {
+        const good = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+        const huge = 'iVBORw0KGgoAAAANSUhEUgAAdTAAAAAB';
+        const { candidates } = contactsFromVcard(card(
+            'FN:Ada Lovelace',
+            'PHOTO:https://example.com/ada.jpg',
+            `PHOTO;ENCODING=b;TYPE=PNG:${huge}`,
+            `PHOTO:data:image/png;base64,${good}`,
+        ));
+        expect(candidates[0]).toMatchObject({
+            photo: { type: 'image/png', base64: good },
+            kept: 1,
+            dropped: 2,
+        });
+    });
+
+    it('validates crypto type, cleans bidi labels, and counts an overlong label', () => {
+        const bitcoin = '1BoatSLRHtKNngkdXEeobR76b53LETtpyT';
+        const litecoin = 'LM2WMpR1Rp6j3Sa59cMXMs1SPzj9eXpGc1';
+        const { candidates } = contactsFromVcard(card(
+            'FN:Ada Lovelace',
+            `X-XCHAIN-ADDRESS;TYPE=bitcoin:${litecoin};wrong coin`,
+            `X-XCHAIN-ADDRESS;TYPE=bitcoin:${bitcoin};\u202EHome\u202C`,
+            `X-XCHAIN-ADDRESS;TYPE=bitcoin:${bitcoin};${'x'.repeat(101)}`,
+        ));
+        expect(candidates[0]).toMatchObject({
+            entries: [
+                { chain: 'bitcoin', address: bitcoin, label: 'Home' },
+                { chain: 'bitcoin', address: bitcoin, label: '' },
+            ],
+            kept: 2,
+            dropped: 2,
+        });
+    });
 });
