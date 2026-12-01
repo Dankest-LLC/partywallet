@@ -5,9 +5,11 @@
 // Prove a production build brands Welcome and keeps demo mode off real APIs.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 
-const OUT = path.resolve(process.env.PW_OUT || 'tmp/party-e2e/evidence');
+// Write evidence under the repo's tmp/, whatever directory Playwright runs from.
+const OUT = path.resolve(process.env.PW_OUT || fileURLToPath(new URL('../../../../tmp/party-e2e/evidence', import.meta.url)));
 const COUNTERPARTY_API_HOSTS = new Set([
     'api.counterparty.io',
     'cp20-api.tokenscan.io',
