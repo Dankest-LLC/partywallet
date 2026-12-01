@@ -12,7 +12,7 @@ const messages = {
     'scan.scannerAlt': 'قم بمسح الرمز QR',
     'scan.routing': 'الممسوحة ضوئيا، التوجيه…',
     'scan.pasteLabel': 'أو لصقه هنا',
-    'scan.pastePlaceholder': 'xchain:… / بيتكوين:… / العنوان / رمز المعاملة',
+    'scan.pastePlaceholder': 'إكس تشين:… / بيتكوين:… / العنوان / رمز المعاملة',
     'scan.classifyPaste': 'استخدم النص الملصق',
     'scan.error.pasteEmpty': 'الصق شيئًا أولاً.',
     'scan.error.unknownXchainIntent': 'هذا الرابط XChain غير مدعوم. تحقق من الرابط وحاول مرة أخرى.',

@@ -25,7 +25,7 @@ const messages = {
     'walletMenu.row.publishContract': 'نشر العقد',
     'walletMenu.row.governancePolls': 'استطلاعات الحكم',
     'walletMenu.row.myDelegations': 'وفود بلدي',
-    'walletMenu.row.multisigSigning': 'جلسات Multisig',
+    'walletMenu.row.multisigSigning': 'جلسات التوقيع المتعدد',
     'walletMenu.row.agentAccounts': 'وكلائي',
     'walletMenu.row.pairHardware': 'إقران الأجهزة',
     'walletMenu.row.verifySignature': 'التحقق من التوقيع',

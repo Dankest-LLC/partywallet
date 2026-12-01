@@ -10,8 +10,8 @@
 
 const messages = {
     'uploadMethod.label': 'طريقة التحميل',
-    'uploadMethod.help': 'كيف يصل الملف إلى السلسلة. يقوم تحميل Taproot بكتابة الملف بأكمله في إدخال Taproot واحد، مع الالتزام ومعاملة الكشف، وبتكلفة أقل. المعيار هو المسار الأصلي: الملفات الصغيرة تعتمد على مخرج بيانات واحد، ويتم تقسيم الملفات الأكبر حجمًا إلى مخرجات البرنامج النصي التي تكشفها المعاملة الثانية.',
-    'uploadMethod.taproot': 'تحميل Taproot',
+    'uploadMethod.help': 'كيف يصل الملف إلى السلسلة. يكتب تحميل تابروت الملف بأكمله في إدخال تابروت واحد، مع الالتزام ومعاملة الكشف، وبتكلفة أقل. المعيار هو المسار الأصلي: تعتمد الملفات الصغيرة على مخرج بيانات واحد، وتُقسم الملفات الأكبر إلى مخرجات نصية تكشفها المعاملة الثانية.',
+    'uploadMethod.taproot': 'تحميل تابروت',
     'uploadMethod.taprootDescription': 'التزام واحد، ثم كشف يحمل الملف بأكمله.',
     'uploadMethod.standard': 'قياسي',
     'uploadMethod.standardDescription': 'المسار الأصلي: تقسيم الملف إلى مخرجات نصية صغيرة.',
@@ -22,9 +22,9 @@ const messages = {
     'uploadMethod.reason.watcher': 'غير متاح عند قيام هاتف آخر بالتوقيع: لا يمكنه التوقيع على الكشف.',
     'uploadMethod.reason.watchOnly': 'لا يمكن لعنوان المراقبة فقط التوقيع على معاملة الكشف.',
     'uploadMethod.reason.signer': 'لا يمكن لهذا العنوان التوقيع على معاملة الكشف.',
-    'uploadMethod.reason.litecoinPending': 'ليس في وضع التشغيل Litecoin حتى تقوم المحفظة بتشغيل عناوين Taproot.',
-    'uploadMethod.reason.noTaproot': 'لا تدعم Dogecoin بروتوكول Taproot.',
-    'uploadMethod.reason.chain': 'لا تحتوي هذه الشبكة على Taproot.',
+    'uploadMethod.reason.litecoinPending': 'ليس قيد التشغيل على لايتكوين حتى تفعّل المحفظة عناوين تابروت.',
+    'uploadMethod.reason.noTaproot': 'لا تدعم دوجكوين بروتوكول تابروت.',
+    'uploadMethod.reason.chain': 'لا تحتوي هذه الشبكة على تابروت.',
     'uploadMethod.reason.tooLarge': 'هذا الملف كبير جدًا بالنسبة له: قياسي يحمل ما يصل إلى {cap}.',
     'uploadMethod.reason.tooLargeFor': 'كبير جدًا بالنسبة لهذه الطريقة: فهو يحمل ما يصل إلى {cap}.',
     'uploadMethod.review.fee': 'رسوم التحميل المقدرة',

@@ -72,7 +72,7 @@ const messages = {
     'issue.subtokenNetworkHelp': 'السلسلة التي تم إنشاء الرمز الفرعي عليها. يجب أن تكون السلسلة التي يعيش فيها الرمز الأصلي الخاص بها.',
     'issue.subtokenFromHelp': 'لا يمكن إصدار الرمز الفرعي إلا من خلال العنوان الذي يملكه الأصل.',
     'issue.imageUrl': 'الصورة URL',
-    'issue.imageUrlHelp': 'المكان الذي يوجد فيه العمل الفني (https أو http أو ipfs أو ar). يتم تخزينه كوصف للرمز المميز.',
+    'issue.imageUrlHelp': 'المكان الذي يوجد فيه العمل الفني (HTTPS أو HTTP أو IPFS أو AR). يتم تخزينه كوصف للرمز المميز.',
     'issue.chooseAllowListTitle': 'حدد قائمة السماح',
     'issue.chooseBlockListTitle': 'حدد قائمة الحظر',
     'issue.listNoneSet': 'لم يتم ضبط أي شيء',
@@ -92,7 +92,7 @@ const messages = {
     'issue.callbackBlockEstimate': 'مؤسسة. {estimate}.',
     'issue.callbackCurrentBlock': 'الكتلة الحالية: {height}.',
     'issue.descriptionHelp': 'ملاحظة عامة مخزنة مع الرمز المميز في السلسلة، مثل غرضها أو الرابط.',
-    'issue.divisibleHelp': 'يتيح للمالكين امتلاك وإرسال أجزاء من الرمز المميز؛ off يبقي كل مبلغ عددًا صحيحًا.',
+    'issue.divisibleHelp': 'يتيح للمالكين امتلاك وإرسال أجزاء من الرمز المميز؛ أما الإيقاف فيبقي كل مبلغ عددًا صحيحًا.',
 };
 
 export default messages;

@@ -14,15 +14,15 @@ const messages = {
     'hardwareSign.heading': 'قم بالتأكيد على {vendor} الخاص بك',
     'hardwareSign.checkSend': 'تحقق من المبلغ والعنوان على شاشته',
     'hardwareSign.checkMessage': 'تحقق من الرسالة التي تظهر على شاشتها',
-    'hardwareSign.ledgerRegtestPrefix': 'يعرض Ledger هذا العنوان بدءًا من tb1.',
+    'hardwareSign.ledgerRegtestPrefix': 'يعرض ليدجر هذا العنوان بدءًا من TB1.',
     'hardwareSign.statusLabel': 'تقدم التوقيع',
     'hardwareSign.step.device': 'الجهاز',
     'hardwareSign.failed.unplugged': '{vendor} الخاص بك غير متصل. قم بتوصيله وفتحه.',
     'hardwareSign.failed.rejected': 'تم رفض التوقيع على {vendor} الخاص بك. لم يتم التوقيع على أي شيء.',
     'hardwareSign.failed.timeout': '{vendor} الخاص بك لم يجيب في الوقت المناسب. لم يتم التوقيع على أي شيء.',
     'hardwareSign.failed.other': 'تعذر على {vendor} التوقيع. لم يتم التوقيع على أي شيء.',
-    'hardwareSign.failed.wrongApp': 'افتح التطبيق {app} على جهازك Ledger، ثم حاول مرة أخرى.',
-    'hardwareSign.failed.wrongAppAny': 'افتح التطبيق الخاص بهذه الشبكة على جهازك، Ledger، ثم حاول مرة أخرى.',
+    'hardwareSign.failed.wrongApp': 'افتح التطبيق {app} على جهاز ليدجر، ثم حاول مرة أخرى.',
+    'hardwareSign.failed.wrongAppAny': 'افتح التطبيق الخاص بهذه الشبكة على جهاز ليدجر، ثم حاول مرة أخرى.',
     'hardwareSign.notConnected': '{vendor} الخاص بك غير متصل بعد. قم بتوصيله وفتحه، ثم حدد موافقة لتوصيله.',
 };
 
