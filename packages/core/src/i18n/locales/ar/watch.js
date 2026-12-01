@@ -36,6 +36,7 @@ const messages = {
     'watch.sendTestAlert': 'إرسال تنبيه الاختبار',
     'watch.testAlert.title': 'تنبيه الاختبار',
     'watch.testAlert.body': 'تتلقى ساعتك تنبيهات.',
+    'watch.testAlert.notificationError': 'الإشعارات متوقفة لـ XChain Wallet. افتح «الإعدادات»، ثم «التفضيلات»، ثم «الإشعارات»، واسمح لها بإرسال تنبيه الاختبار.',
     'watch.removeData': 'إزالة بيانات المشاهدة',
     'watch.newActivity.title': 'نشاط جديد',
     'watch.newActivity.body': 'افتح XChain Wallet لترى ما الذي تغير.',
