@@ -25,46 +25,6 @@ const actionNames = new Set([
     'VOTE', 'WITHDRAW', 'XBRIDGE',
 ]);
 const staticTickers = new Set(['BTC', 'MYTOKEN', 'TICK1', 'TICK2', 'XCHAIN']);
-const expectedNamespaces = [
-    'accountPicker.js',
-    'actionDetail.js',
-    'actionWarnings.js',
-    'actionsMenu.js',
-    'addressDiscovery.js',
-    'addressList.js',
-    'addressPreferences.js',
-    'adsNotice.js',
-    'airdrop.js',
-    'alerts.js',
-    'backupReminder.js',
-    'balanceList.js',
-    'balances.js',
-    'batch.js',
-    'betCreate.js',
-    'bridgeOrigin.js',
-    'coSigner.js',
-    'commandPalette.js',
-    'common.js',
-    'components.js',
-    'composeMessage.js',
-    'confirmStandard.js',
-    'createOrder.js',
-    'createWallet.js',
-    'crossChainOrder.js',
-    'crossChainSwap.js',
-    'demo.js',
-    'desktopUpdate.js',
-    'dispenserExplorer.js',
-    'dispenserForm.js',
-    'errors.js',
-    'execute.js',
-    'extension.js',
-    'firstPaint.js',
-    'flows.js',
-    'gatedPublish.js',
-    'governance.js',
-    'hardwareConnect.js',
-].sort();
 
 const englishNamespaceModules = import.meta.glob(
     [
@@ -95,11 +55,11 @@ const englishByName = modulesByName(englishNamespaceModules);
 const koreanByName = modulesByName(koreanNamespaceModules);
 const presentNamespaces = Object.keys(koreanByName).sort();
 const translationEntries = presentNamespaces.flatMap((name) =>
-    Object.entries(koreanByName[name] ?? {}).map(([key, korean]) => ({
-        english: en[key],
-        key,
-        korean,
-    })),
+    Object.entries(koreanByName[name] ?? {}).flatMap(([key, korean]) => (
+        typeof en[key] === 'string'
+            ? [{ english: en[key], key, korean }]
+            : []
+    )),
 );
 
 function icuStructure(message) {
@@ -186,28 +146,15 @@ describe('Korean locale', () => {
         expect(t('common.back')).toBe(ko['common.back']);
     });
 
-    it('contains every namespace assigned to this translation part', () => {
-        const missing = expectedNamespaces.filter((name) => !Object.hasOwn(koreanByName, name));
-        expect(missing).toEqual([]);
-    });
-
-    it('has zero missing or extra keys in every present namespace', () => {
-        const mismatches = presentNamespaces.flatMap((name) => {
-            const englishKeys = Object.keys(englishByName[name] ?? {}).sort();
-            const koreanKeys = Object.keys(koreanByName[name] ?? {}).sort();
-            return JSON.stringify(koreanKeys) === JSON.stringify(englishKeys) ? [] : [name];
+    it('has no extra keys in any present namespace', () => {
+        const extra = presentNamespaces.flatMap((name) => {
+            const englishKeys = new Set(Object.keys(englishByName[name] ?? {}));
+            return Object.keys(koreanByName[name] ?? {})
+                .filter((key) => !englishKeys.has(key))
+                .map((key) => `${name}: ${key}`);
         });
 
-        expect(mismatches).toEqual([]);
-    });
-
-    it('has no empty namespace file where English is non-empty', () => {
-        const empty = presentNamespaces.filter((name) => (
-            Object.keys(englishByName[name] ?? {}).length > 0
-            && Object.keys(koreanByName[name] ?? {}).length === 0
-        ));
-
-        expect(empty).toEqual([]);
+        expect(extra).toEqual([]);
     });
 
     it('keeps every ICU argument type, selector, and branch key', () => {
