@@ -195,6 +195,7 @@ import { deferNonCriticalWork } from './deferNonCriticalWork.js';
 import { createInAppApprovals } from '../../core/src/site_request/inAppApprovals.js';
 import { createSiteRequestRunner } from './approvalAdapter.js';
 import { nativeLinksPlugin, nativeSiteHooks } from './deeplinks/nativeSiteDelivery.js';
+import { saveBootCspSettings } from './bootCsp.js';
 
 const chainRegistry = defaultRegistry();
 const inAppApprovals = createInAppApprovals();
@@ -2604,6 +2605,14 @@ export async function sendMessage(type, request) {
     if (response.ok) {
         // A broadcast or an address write changed this wallet's reads; saved ones are stale.
         if (isWalletDataWriteType(type)) markWalletDataStale();
+        const patch = request && typeof request === 'object' ? request.patch : null;
+        if (type === 'settings.update'
+            && patch && Object.prototype.hasOwnProperty.call(patch, 'sdkEndpoints')
+            && !usingNativeVault()
+            && saveBootCspSettings(response.result)
+            && typeof globalThis.location?.reload === 'function') {
+            globalThis.location.reload();
+        }
         return response.result;
     }
     // Keeps `code` and the THROTTLED hints the envelope now carries; rebuilding

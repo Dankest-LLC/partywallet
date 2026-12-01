@@ -30,7 +30,11 @@ import { colorMixFallback } from './cssFallbacks.js';
 import { deterministicCssModuleOrderPlugin } from './cssDeterminism.js';
 import react from '@vitejs/plugin-react';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
-import { metaContentSecurityPolicyFor, profileAllowsTrezorConnect } from './src/csp.js';
+import {
+    buildMetaContentSecurityPolicyFor,
+    metaContentSecurityPolicyFor,
+    profileAllowsTrezorConnect,
+} from './src/csp.js';
 // Which feature set this build carries. Resolved once,
 // here, so the CSP and the stamp written into the dist cannot disagree.
 import {
@@ -217,7 +221,9 @@ const cspPlugin = {
                     // Trezor origins, which no WebView can reach anyway, rather
                     // than shipping a permanently-allowed remote script origin
                     // for a feature it does not have.
-                    content: metaContentSecurityPolicyFor(BUILD_PROFILE),
+                    content: STYLE_GUIDE_PASS
+                        ? metaContentSecurityPolicyFor(BUILD_PROFILE)
+                        : buildMetaContentSecurityPolicyFor(BUILD_PROFILE),
                 },
                 injectTo: 'head-prepend',
             },
