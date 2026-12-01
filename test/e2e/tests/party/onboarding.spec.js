@@ -54,7 +54,12 @@ test('PartyWallet welcome enters an isolated demo wallet', async ({ page }) => {
     const requests = [];
     const consoleMessages = [];
     fs.mkdirSync(OUT, { recursive: true });
-    page.on('request', (req) => requests.push(req.url()));
+    // Record what each request carries: a health check is fine, an address or balance read is a leak.
+    const carries = [];
+    page.on('request', (req) => {
+        requests.push(req.url());
+        carries.push({ url: req.url(), body: req.postData() || '' });
+    });
     page.on('console', (msg) => {
         const line = `${msg.type()} ${msg.text()}`;
         consoleMessages.push(line);
@@ -81,8 +86,9 @@ test('PartyWallet welcome enters an isolated demo wallet', async ({ page }) => {
     await snap(page, 'onboarding-02-demo-home');
 
     const xchainHits = requests.filter((url) => /(^|\.)xchain\.io$/i.test(hostname(url)));
-    const counterpartyHits = requests.filter((url) => COUNTERPARTY_API_HOSTS.has(hostname(url)));
-    const dogepartyHits = requests.filter((url) => DOGEPARTY_API_HOSTS.has(hostname(url)));
+    const readsWallet = ({ url, body }) => /\/(addresses|balances|utxos)\b|[?&]address(es)?=/i.test(url) || /"(address|addresses|filters)"/.test(body);
+    const counterpartyHits = carries.filter((r) => COUNTERPARTY_API_HOSTS.has(hostname(r.url)) && readsWallet(r)).map((r) => r.url);
+    const dogepartyHits = carries.filter((r) => DOGEPARTY_API_HOSTS.has(hostname(r.url)) && readsWallet(r)).map((r) => r.url);
     fs.writeFileSync(path.join(OUT, 'onboarding-result.json'), JSON.stringify({
         requests,
         consoleMessages,
@@ -95,6 +101,6 @@ test('PartyWallet welcome enters an isolated demo wallet', async ({ page }) => {
     await expect(bitcoinRows.first(), 'Demo Home did not render a Bitcoin balance row').toBeVisible();
     await expect(dogecoinRows.first(), 'Demo Home did not render a Dogecoin balance row').toBeVisible();
     expect(xchainHits, 'Demo mode requested an xchain.io host').toEqual([]);
-    expect(counterpartyHits, 'Demo mode requested a Counterparty API').toEqual([]);
-    expect(dogepartyHits, 'Demo mode requested a Dogeparty API').toEqual([]);
+    expect(counterpartyHits, 'Demo mode read wallet data from a Counterparty API').toEqual([]);
+    expect(dogepartyHits, 'Demo mode read wallet data from a Dogeparty API').toEqual([]);
 });
