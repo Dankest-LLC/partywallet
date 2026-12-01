@@ -35,6 +35,11 @@ const SERVER_SETTINGS = Object.freeze({
         defaultUrl: counterpartyDescriptor.networks.testnet4.defaultServers[0],
         registryDefaultUrl: 'https://explorer.xchain.io',
     }),
+    'bitcoin-regtest': Object.freeze({
+        protocol: 'counterparty',
+        defaultUrl: 'http://127.0.0.1:24000',
+        registryDefaultUrl: 'http://localhost:18080',
+    }),
     'dogecoin-mainnet': Object.freeze({
         protocol: 'dogeparty',
         defaultUrl: dogepartyDescriptor.networks.mainnet.defaultServers[0],
@@ -44,6 +49,11 @@ const SERVER_SETTINGS = Object.freeze({
         protocol: 'dogeparty',
         defaultUrl: dogepartyDescriptor.networks.testnet.defaultServers[0],
         registryDefaultUrl: 'https://explorer.xchain.io',
+    }),
+    'dogecoin-regtest': Object.freeze({
+        protocol: 'dogeparty',
+        defaultUrl: 'http://127.0.0.1:24005/rpc/',
+        registryDefaultUrl: 'http://localhost:18080',
     }),
 });
 

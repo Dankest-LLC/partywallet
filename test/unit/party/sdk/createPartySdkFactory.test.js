@@ -9,6 +9,7 @@ import {
     createPartySdkFactory,
     PartyUnsupportedError,
 } from '../../../../packages/party/src/sdk/createPartySdkFactory.js';
+import { partyServerSettings } from '../../../../packages/party/src/sdk/serverSettings.js';
 import { PARTY_CONNECT_SOURCES } from '../../../../packages/party/src/sdk/connectSources.js';
 import { directivesFor } from '../../../../packages/web/src/csp.js';
 
@@ -30,10 +31,12 @@ class LocalXChainSDK {
         this.options = options;
         this.wallet = {
             deriveAddress: vi.fn(() => 'local-address'),
+            importWIF: vi.fn((wif) => ({ wif, publicKeyHex: '02fixture', compressed: true })),
             signPsbt: vi.fn(() => ({ txHex: '00', txid: '11', psbtHex: '22' })),
             decomposePsbt: vi.fn(() => ({ inputs: [], outputs: [] })),
             txidOf: vi.fn(() => 'local-txid'),
             validateAddress: vi.fn(() => ({ valid: true, type: 'p2pkh', network: options.network, error: null })),
+            getBitcoinNetwork: vi.fn(() => ({ name: options.network, dustThreshold: 546 })),
             broadcastTx: vi.fn(() => Promise.reject(new Error('must not run'))),
         };
         this.auth = {
@@ -176,6 +179,27 @@ describe('createPartySdkFactory balance source', () => {
         expect(requested.every((url) => !new URL(url).hostname.endsWith('xchain.io'))).toBe(true);
     });
 
+    it('accepts Counterparty status.confirmed UTXOs without weakening malformed-row checks', async () => {
+        let utxos = {
+            result: [
+                { txid: 'aa'.repeat(32), vout: 0, value: 90000, status: { confirmed: true } },
+                { txid: 'bb'.repeat(32), vout: 1, value: 1000, status: { confirmed: false } },
+            ],
+        };
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            const url = new URL(String(input));
+            if (url.pathname.includes('/utxos')) return response(utxos);
+            return response({ error: 'fixture miss' }, 404);
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'bitcoin-mainnet' });
+
+        await expect(sdk.getAddress('bc1qwallet1')).resolves.toMatchObject({
+            balances: { confirmed: '0.0009', pending: '0.00001' },
+        });
+        utxos = { result: [{ value: 1, status: { confirmed: 'yes' } }] };
+        await expect(sdk.getAddress('bc1qwallet1')).rejects.toThrow('invalid balance row');
+    });
+
     it('marks a malformed BTC read unavailable instead of manufacturing zero', async () => {
         vi.stubGlobal('fetch', vi.fn(async (input) => {
             const url = new URL(String(input));
@@ -239,6 +263,53 @@ describe('createPartySdkFactory balance source', () => {
         expect(requested.every((url) => !new URL(url).hostname.endsWith('xchain.io'))).toBe(true);
     });
 
+    it('maps a Dogecoin Core regtest address before reading its native balance', async () => {
+        const calls = [];
+        vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+            const body = JSON.parse(String(init?.body));
+            calls.push({ url: String(input), body });
+            return response({ jsonrpc: '2.0', id: body.id, result: [] });
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'dogecoin-regtest',
+            explorerUrl: 'http://127.0.0.1:24005/rpc/',
+        });
+
+        await expect(sdk.getAddress('mjmjYeG61VRQcnTeWTcA1ehMTNeWVp2DQp')).resolves.toMatchObject({
+            balances: { confirmed: '0', pending: '0' },
+        });
+        expect(calls).toHaveLength(1);
+        expect(calls[0].body).toMatchObject({
+            method: 'get_unspent_txouts',
+            params: { address: 'nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1', unconfirmed: true },
+        });
+    });
+
+    it('uses only regtest RPC servers and exposes them in server settings', async () => {
+        const calls = [];
+        vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+            const body = JSON.parse(String(init?.body));
+            calls.push({ url: String(input), body });
+            return response({ jsonrpc: '2.0', id: body.id, result: [] });
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'dogecoin-regtest' });
+
+        await expect(sdk.getBalances('nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1')).resolves.toMatchObject({ data: [] });
+        expect(calls).toHaveLength(1);
+        expect(calls[0]).toMatchObject({
+            url: 'http://127.0.0.1:24005/rpc/',
+            body: { method: 'get_balances' },
+        });
+        expect(partyServerSettings('bitcoin-regtest')).toMatchObject({
+            protocol: 'counterparty',
+            defaultUrl: 'http://127.0.0.1:24000',
+        });
+        expect(partyServerSettings('dogecoin-regtest')).toMatchObject({
+            protocol: 'dogeparty',
+            defaultUrl: 'http://127.0.0.1:24005/rpc/',
+        });
+    });
+
     it('answers reachability probes from one protocol server read', async () => {
         const fetch = vi.fn(async () => new Response(JSON.stringify({ result: { network: 'mainnet' } }), {
             status: 200,
@@ -265,8 +336,41 @@ describe('createPartySdkFactory balance source', () => {
             network: 'litecoin-mainnet',
         });
         await expect(sdk.getAddress('ltc1qexample')).rejects.toMatchObject({ code: 'PARTY_UNSUPPORTED' });
-        await expect(sdk.wallet.broadcastTx('00')).rejects.toMatchObject({ code: 'PARTY_UNSUPPORTED' });
+        expect(sdk.wallet.broadcastTx).toBeUndefined();
         expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('routes WIF import and Bitcoin network reads to local wallet helpers', () => {
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'bitcoin-mainnet' });
+
+        expect(sdk.wallet.importWIF('fixture-wif')).toEqual({
+            wif: 'fixture-wif',
+            publicKeyHex: '02fixture',
+            compressed: true,
+        });
+        expect(sdk.wallet.getBitcoinNetwork()).toEqual({
+            name: 'bitcoin-mainnet',
+            dustThreshold: 546,
+        });
+    });
+
+    it('keeps unknown wallet methods absent and known missing helpers fail closed', async () => {
+        class MissingLocalHelperSDK extends LocalXChainSDK {
+            constructor(options) {
+                super(options);
+                delete this.wallet.validateAddress;
+            }
+        }
+        const sdk = createPartySdkFactory(MissingLocalHelperSDK)({ network: 'bitcoin-mainnet' });
+
+        expect(sdk.wallet.methodAddedUpstream).toBeUndefined();
+        expect('methodAddedUpstream' in sdk.wallet).toBe(false);
+        expect(sdk.wallet.broadcastTx).toBeUndefined();
+        expect('broadcastTx' in sdk.wallet).toBe(false);
+        await expect(sdk.wallet.validateAddress('bc1qexample')).rejects.toMatchObject({
+            code: 'PARTY_UNSUPPORTED',
+            method: 'wallet.validateAddress',
+        });
     });
 
     it('refuses an unknown method without touching the network', async () => {
@@ -278,10 +382,7 @@ describe('createPartySdkFactory balance source', () => {
             code: 'PARTY_UNSUPPORTED',
             method: 'methodAddedUpstream',
         });
-        await expect(sdk.wallet.broadcastTx('00')).rejects.toMatchObject({
-            code: 'PARTY_UNSUPPORTED',
-            method: 'wallet.broadcastTx',
-        });
+        expect(sdk.wallet.broadcastTx).toBeUndefined();
         expect(fetch).not.toHaveBeenCalled();
     });
 });

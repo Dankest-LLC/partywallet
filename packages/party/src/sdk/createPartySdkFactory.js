@@ -19,10 +19,12 @@ import { createPartyHistoryMethods } from './history.js';
 
 const LOCAL_WALLET_METHODS = Object.freeze([
     'deriveAddress',
+    'importWIF',
     'signPsbt',
     'decomposePsbt',
     'txidOf',
     'validateAddress',
+    'getBitcoinNetwork',
 ]);
 
 const LOCAL_AUTH_METHODS = Object.freeze([
@@ -48,7 +50,7 @@ const CHAIN_CONFIG = Object.freeze({
         protocol: 'counterparty', network: 'testnet4', networkKind: 'regtest', coin: 'BTC',
         nativeAsset: 'BTC', protocolAsset: 'XCP', descriptor: counterpartyDescriptor,
         defaultServers: ['http://127.0.0.1:24000'],
-        explorer: 'http://127.0.0.1:24000',
+        explorer: null,
     }),
     'dogecoin-mainnet': Object.freeze({
         protocol: 'dogeparty', network: 'mainnet', networkKind: 'mainnet', coin: 'DOGE',
@@ -66,7 +68,7 @@ const CHAIN_CONFIG = Object.freeze({
         protocol: 'dogeparty', network: 'testnet', networkKind: 'regtest', coin: 'DOGE',
         nativeAsset: 'DOGE', protocolAsset: 'XDP', descriptor: dogepartyDescriptor,
         defaultServers: ['http://127.0.0.1:24005/rpc/'],
-        explorer: 'http://127.0.0.1:24005/rpc/',
+        explorer: null,
         regtestCoreUrl: 'http://127.0.0.1:28335',
     }),
 });
@@ -105,7 +107,10 @@ function localSurface(source, names, label, network) {
                 return Reflect.get(target, property, receiver);
             }
             if (Reflect.has(target, property)) return Reflect.get(target, property, receiver);
-            return refuse(`${label}.${String(property)}`, network);
+            return undefined;
+        },
+        has(target, property) {
+            return Reflect.has(target, property);
         },
     });
 }
@@ -229,7 +234,7 @@ function createProtocolClient(config, timeout, customServer) {
     if (config.protocol === 'counterparty') {
         return createCounterpartyQueryClient({
             servers: customServer ? [customServer] : config.defaultServers,
-            explorers: customServer ? [] : [config.explorer],
+            explorers: customServer || !config.explorer ? [] : [config.explorer],
             ...options,
         });
     }
@@ -237,7 +242,7 @@ function createProtocolClient(config, timeout, customServer) {
         network: config.network,
         nodeUrls: customServer ? [customServer] : config.defaultServers,
         // Read custom-server token balances through JSON-RPC, never Tokenscan.
-        explorerUrls: customServer ? [] : [config.explorer],
+        explorerUrls: customServer || !config.explorer ? [] : [config.explorer],
         nativeBalanceSources: config.network === 'mainnet'
             ? dogepartyDescriptor.nativeBalanceSources
             : [],
@@ -283,13 +288,23 @@ function createPartySdk(XChainSDKClass, options, config) {
             let confirmed = 0n;
             let pending = 0n;
             for (const utxo of requiredRows(response, 'Counterparty UTXO service')) {
-                if (!utxo || !/^\d+$/.test(String(utxo.value ?? ''))
-                    || typeof utxo.confirmations !== 'number'
-                    || !Number.isSafeInteger(utxo.confirmations)
-                    || utxo.confirmations < 0) {
+                if (!utxo || !/^\d+$/.test(String(utxo.value ?? ''))) {
                     throw new Error('Counterparty UTXO service returned an invalid balance row');
                 }
-                if (utxo.confirmations > 0) confirmed += BigInt(utxo.value);
+                let isConfirmed;
+                if (utxo.confirmations !== undefined) {
+                    if (typeof utxo.confirmations !== 'number'
+                        || !Number.isSafeInteger(utxo.confirmations)
+                        || utxo.confirmations < 0) {
+                        throw new Error('Counterparty UTXO service returned an invalid balance row');
+                    }
+                    isConfirmed = utxo.confirmations > 0;
+                } else if (typeof utxo.status?.confirmed === 'boolean') {
+                    isConfirmed = utxo.status.confirmed;
+                } else {
+                    throw new Error('Counterparty UTXO service returned an invalid balance row');
+                }
+                if (isConfirmed) confirmed += BigInt(utxo.value);
                 else pending += BigInt(utxo.value);
             }
             return nativeAddress(
@@ -298,7 +313,7 @@ function createPartySdk(XChainSDKClass, options, config) {
                 address,
             );
         }
-        const native = await query.getNativeBalance({ address });
+        const native = await query.getNativeBalance({ address: party.protocolAddress(address) });
         return nativeAddress(
             decimalFromSignedAtomic(native?.confirmedKoinu),
             decimalFromSignedAtomic(native?.unconfirmedKoinu),
