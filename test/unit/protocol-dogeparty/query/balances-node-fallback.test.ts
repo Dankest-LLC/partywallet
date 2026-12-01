@@ -100,11 +100,27 @@ describe("getBalances explorer precedence", () => {
     expect(nodeBodies(fetch).some((body) => body.method === "get_balances")).toBe(false);
   });
 
-  it("does not fall back on an explorer HTTP 404", async () => {
-    const fetch = makeFetch(async () => jsonResponse({}, 404));
-    await expect(makeClient(fetch).getBalances({ address: ADDRESS })).rejects.toThrow("HTTP 404");
-    expect(nodeBodies(fetch).some((body) => body.method === "get_balances")).toBe(false);
-  });
+  it.each([401, 403, 404, 405])(
+    "reads token balances from the node when the explorer answers HTTP %i",
+    async (status) => {
+      const fetch = makeFetch(async () => jsonResponse({}, status));
+      const result = await makeClient(fetch).getBalances({ address: ADDRESS });
+
+      expect(result.tokens).toMatchObject({ total: 2 });
+      expect(nodeBodies(fetch).some((body) => body.method === "get_balances")).toBe(true);
+    },
+  );
+
+  it.each([400, 422])(
+    "does not fall back on an explorer HTTP %i",
+    async (status) => {
+      const fetch = makeFetch(async () => jsonResponse({}, status));
+      await expect(makeClient(fetch).getBalances({ address: ADDRESS })).rejects.toThrow(
+        `HTTP ${status}`,
+      );
+      expect(nodeBodies(fetch).some((body) => body.method === "get_balances")).toBe(false);
+    },
+  );
 
 });
 

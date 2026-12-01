@@ -29,7 +29,7 @@ const fixture = JSON.parse(
 ) as ReplayFixture;
 
 const EXPLORERS = ["https://explorer-a.example", "https://explorer-b.example"];
-const NODES = ["https://node-a.example/rpc", "https://node-b.example/rpc"];
+const NODES = ["https://node-a.example/rpc/", "https://node-b.example/rpc/"];
 const NATIVE_SOURCES = [
   { id: "sochain" as const, baseUrl: "https://sochain.example/api/v3" },
 ];
@@ -193,6 +193,7 @@ describe("DogepartyQueryClient replay", () => {
       expect.objectContaining({ method: "get_running_info" }),
       expect.objectContaining({ method: "get_running_info" }),
       expect.objectContaining({ method: "fee_per_kb" }),
+      expect.objectContaining({ method: "fee_per_kb" }),
     ]);
   });
 
@@ -239,12 +240,12 @@ describe("DogepartyQueryClient replay", () => {
     });
   });
 
-  it("does not fail over deterministic HTTP 4xx or JSON-RPC errors", async () => {
-    const httpFetch = vi.fn(async () => jsonResponse({ error: "not found" }, 404));
+  it("does not fail over bad-request HTTP errors or JSON-RPC errors", async () => {
+    const httpFetch = vi.fn(async () => jsonResponse({ error: "bad request" }, 400));
     const httpClient = client(httpFetch).client;
 
     await expect(httpClient.getAssetInfo({ asset: fixture.asset })).rejects.toThrow(
-      "returned HTTP 404",
+      "returned HTTP 400",
     );
     expect(httpFetch).toHaveBeenCalledTimes(1);
 

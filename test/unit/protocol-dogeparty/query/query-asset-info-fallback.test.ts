@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DogepartyQueryClient } from "../../../../packages/protocol-dogeparty/src/query";
 import fixture from "../../../fixtures/dogeparty/get-asset-info.json";
 
-const NODE_URL = "https://node.example/rpc";
+const NODE_URL = "https://node.example/rpc/";
 const EXPLORER_URL = "https://explorer.example";
 const PWFIXTURE = fixture.response.result.find((row) => row.asset === "PWFIXTURE");
 
@@ -79,10 +79,10 @@ describe("getAssetInfo node fallback", () => {
     expect(nodeCalls(fetch)).toHaveLength(0);
   });
 
-  it("does not fall back on an explorer HTTP 404", async () => {
-    const fetch = makeFetch(async () => jsonResponse({ error: "not found" }, 404));
+  it("does not fall back on an explorer HTTP 422", async () => {
+    const fetch = makeFetch(async () => jsonResponse({ error: "bad request" }, 422));
     await expect(makeClient(fetch).getAssetInfo({ asset: "PWFIXTURE" })).rejects.toThrow(
-      "HTTP 404",
+      "HTTP 422",
     );
     expect(nodeCalls(fetch)).toHaveLength(0);
   });

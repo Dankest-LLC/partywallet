@@ -39,7 +39,7 @@ async function failsOverExplorerToBalances() {
     });
   });
   const client = new DogepartyQueryClient({
-    nodeUrls: ["https://node.example/rpc"],
+    nodeUrls: ["https://node.example/rpc/"],
     explorerUrls: ["https://explorer-a.example", "https://explorer-b.example"],
     nativeBalanceSources: [{ id: "sochain", baseUrl: "https://sochain.example/api/v3" }],
     fetch,
@@ -68,7 +68,7 @@ async function rejectsNetworkInfoOnNodeTimeout() {
     return jsonResponse({ network_info: {} });
   });
   const client = new DogepartyQueryClient({
-    nodeUrls: ["https://node.example/rpc"],
+    nodeUrls: ["https://node.example/rpc/"],
     explorerUrls: ["https://explorer.example"],
     fetch,
     timeoutMs: 50,
@@ -80,7 +80,7 @@ async function rejectsNetworkInfoOnNodeTimeout() {
   await assertion;
 
   const error = (await pending.catch((caught: unknown) => caught)) as DogepartyQueryError;
-  expect(error.attempts).toEqual(["https://node.example/rpc: timed out after 50 ms"]);
+  expect(error.attempts).toEqual(["https://node.example/rpc/: timed out after 50 ms"]);
 }
 
 async function failsOverNativeBalanceSource() {
@@ -94,7 +94,7 @@ async function failsOverNativeBalanceSource() {
     });
   });
   const client = new DogepartyQueryClient({
-    nodeUrls: ["https://node.example/rpc"],
+    nodeUrls: ["https://node.example/rpc/"],
     explorerUrls: ["https://explorer.example"],
     nativeBalanceSources: [
       { id: "trezor-blockbook", baseUrl: "https://blockbook.example" },
@@ -133,7 +133,7 @@ async function timesOutAndFailsOverAssetIconRequest() {
     return new Response(icon, { status: 200 });
   });
   const client = new DogepartyQueryClient({
-    nodeUrls: ["https://node.example/rpc"],
+    nodeUrls: ["https://node.example/rpc/"],
     explorerUrls: ["https://explorer-a.example", "https://explorer-b.example"],
     fetch,
   });

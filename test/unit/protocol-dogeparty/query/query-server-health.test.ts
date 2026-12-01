@@ -140,4 +140,35 @@ describe("DogepartyQueryClient server health", () => {
       "explorer-a.example",
     ]);
   });
+
+  it("cools a missing explorer for a configured five minutes", async () => {
+    let currentTime = 1_000;
+    const fetch = vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(typeof input === "string" ? input : input.url);
+      if (url.hostname === "explorer-a.example") {
+        return jsonResponse({ error: "missing" }, 404);
+      }
+      return jsonResponse({ asset: "XDP" });
+    });
+    const client = new DogepartyQueryClient({
+      nodeUrls: NODES,
+      explorerUrls: EXPLORERS,
+      fetch,
+      serverHealth: { cooldownMs: 300_000, now: () => currentTime },
+    });
+
+    await client.getAssetInfo({ asset: "XDP" });
+    currentTime += 299_999;
+    await client.getAssetInfo({ asset: "XDP" });
+    currentTime += 1;
+    await client.getAssetInfo({ asset: "XDP" });
+
+    expect(fetch.mock.calls.map(([input]) => new URL(String(input)).hostname)).toEqual([
+      "explorer-a.example",
+      "explorer-b.example",
+      "explorer-b.example",
+      "explorer-a.example",
+      "explorer-b.example",
+    ]);
+  });
 });

@@ -138,11 +138,11 @@ describe("getHistory node fallback", () => {
     expect(nodeMethods(fetch)).toEqual([]);
   });
 
-  it("does not fall back on an explorer HTTP 404", async () => {
-    const fetch = makeFetch(async () => jsonResponse({ error: "missing" }, 404));
+  it("does not fall back on an explorer HTTP 400", async () => {
+    const fetch = makeFetch(async () => jsonResponse({ error: "bad request" }, 400));
 
     await expect(makeClient(fetch, [EXPLORER_URL]).getHistory({ address: ADDRESS })).rejects.toThrow(
-      "returned HTTP 404",
+      "returned HTTP 400",
     );
     expect(nodeMethods(fetch)).toEqual([]);
   });

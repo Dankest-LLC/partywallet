@@ -92,6 +92,10 @@ function trimTrailingSlash(url: string): string {
   return url.replace(/\/+$/, "");
 }
 
+function normalizeRpcUrl(url: string): string {
+  return url.endsWith("/rpc") ? `${url}/` : url;
+}
+
 function requiredString(params: ProtocolParams, key: string): string {
   const value = params[key];
   if (typeof value !== "string" || value.trim() === "") {
@@ -180,7 +184,9 @@ function isMissingTransaction(error: unknown): boolean {
 }
 
 function shouldFailOver(error: unknown): boolean {
-  return !(error instanceof DogepartyQueryError) || error.message.includes("HTTP 5");
+  if (!(error instanceof DogepartyQueryError)) return true;
+  const status = / returned HTTP (\d{3})$/.exec(error.message)?.[1];
+  return status !== undefined && /^(?:401|403|404|405|5\d\d)$/.test(status);
 }
 
 function runningTipHeight(runningInfo: unknown): number {
@@ -279,7 +285,7 @@ export class DogepartyQueryClient implements QueryClient {
   constructor(options: DogepartyQueryClientOptions = {}) {
     this.network = options.network ?? "mainnet";
     this.nodeUrls = (options.nodeUrls ?? dogepartyDescriptor.defaultServers[this.network]).map(
-      trimTrailingSlash,
+      normalizeRpcUrl,
     );
     this.explorerUrls = (
       options.explorerUrls ?? [dogepartyDescriptor.explorer[this.network]]
@@ -342,11 +348,13 @@ export class DogepartyQueryClient implements QueryClient {
     } finally {
       signal?.removeEventListener("abort", abort);
     }
-    if (response.status >= 500) health?.markFailed(server);
-    else health?.markOk(server);
     if (!response.ok) {
-      throw new DogepartyQueryError(`${url} returned HTTP ${response.status}`);
+      const error = new DogepartyQueryError(`${url} returned HTTP ${response.status}`);
+      if (shouldFailOver(error)) health?.markFailed(server);
+      else health?.markOk(server);
+      throw error;
     }
+    health?.markOk(server);
     return response.json();
   }
 

@@ -52,7 +52,8 @@ export class DogepartyRpcError extends Error {
 }
 
 function serverUrl(server: string | ProtocolServer): string {
-  return (typeof server === "string" ? server : server.url).replace(/\/+$/, "");
+  const url = typeof server === "string" ? server : server.url;
+  return url.endsWith("/rpc") ? `${url}/` : url;
 }
 
 function errorMessage(error: unknown): string {
