@@ -1,0 +1,247 @@
+// Copyright © 2025–2026 Dankest, LLC
+// Based on XChain Platform by Dankest, LLC – https://dankest.llc
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { parse, TYPE } from '@formatjs/icu-messageformat-parser';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+    availableLocales,
+    getLocale,
+    setLocale,
+    t,
+} from '../../../packages/core/src/i18n/index.js';
+import en from '../../../packages/core/src/i18n/locales/en/index.js';
+import zhCN from '../../../packages/core/src/i18n/locales/zh-CN/index.js';
+
+const localeUnderTest = 'zh-CN';
+const latinFreeLocales = new Set(['ar', 'ja', 'ko', 'ru', 'zh-CN']);
+const sdkActionNames = new Set([
+    'ADDRESS', 'AIRDROP', 'BATCH', 'BET', 'BROADCAST', 'CALLBACK', 'COINPAY',
+    'COLLECT', 'DELEGATE', 'DEPLOY', 'DEPOSIT', 'DESTROY', 'DISPENSER',
+    'DIVIDEND', 'EXECUTE', 'FILE', 'ISSUE', 'LINK', 'LIST', 'MESSAGE', 'MINT',
+    'ORDER', 'PRICE', 'SEND', 'SLEEP', 'STAKE', 'SWAP', 'SWEEP', 'UNSTAKE',
+    'VOTE', 'WITHDRAW', 'XBRIDGE',
+]);
+const protectedNames = [
+    'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
+    'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
+    'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
+    'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'XChain Wallet',
+    'XChain Platform', 'BBQr',
+];
+const expectedNamespaces = [
+    'accountPicker.js', 'actionDetail.js', 'actionsMenu.js', 'actionWarnings.js',
+    'addressDiscovery.js', 'addressList.js', 'addressPreferences.js', 'adsNotice.js',
+    'airdrop.js', 'alerts.js', 'backupReminder.js', 'balanceList.js', 'balances.js',
+    'batch.js', 'betCreate.js', 'bridgeOrigin.js', 'commandPalette.js', 'common.js',
+    'components.js',
+];
+
+const englishNamespaceModules = import.meta.glob(
+    [
+        '../../../packages/core/src/i18n/locales/en/*.js',
+        '!../../../packages/core/src/i18n/locales/en/index.js',
+    ],
+    { eager: true },
+);
+const chineseNamespaceModules = import.meta.glob(
+    [
+        '../../../packages/core/src/i18n/locales/zh-CN/*.js',
+        '!../../../packages/core/src/i18n/locales/zh-CN/index.js',
+    ],
+    { eager: true },
+);
+
+function namespaceName(path) {
+    return path.split('/').at(-1);
+}
+
+function modulesByName(modules) {
+    return Object.fromEntries(
+        Object.entries(modules).map(([path, module]) => [namespaceName(path), module.default]),
+    );
+}
+
+const englishByName = modulesByName(englishNamespaceModules);
+const chineseByName = modulesByName(chineseNamespaceModules);
+const presentNamespaces = expectedNamespaces.filter((name) => name in chineseByName).sort();
+const translationEntries = presentNamespaces.flatMap((name) =>
+    Object.entries(chineseByName[name] ?? {}).flatMap(([key, chinese]) => (
+        typeof en[key] === 'string' ? [{ chinese, english: en[key], key }] : []
+    )),
+);
+
+function icuStructure(message) {
+    const canonicalize = (nodes) => nodes.flatMap((node) => {
+        if (node.type === TYPE.literal) return [];
+        if (node.type === TYPE.pound) return [{ type: node.type }];
+        if (node.type === TYPE.tag) {
+            return [{
+                children: canonicalize(node.children),
+                type: node.type,
+                value: node.value,
+            }];
+        }
+
+        const entry = { type: node.type, value: node.value };
+        if (node.type === TYPE.select || node.type === TYPE.plural) {
+            entry.branches = Object.fromEntries(
+                Object.keys(node.options).sort().map((branch) => [
+                    branch,
+                    canonicalize(node.options[branch].value),
+                ]),
+            );
+        }
+        if (node.type === TYPE.plural) {
+            entry.offset = node.offset;
+            entry.pluralType = node.pluralType;
+        }
+        return [entry];
+    }).sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+
+    return canonicalize(parse(message, { ignoreTag: true }));
+}
+
+function literalText(message) {
+    const literals = [];
+    const visit = (nodes) => {
+        for (const node of nodes) {
+            if (node.type === TYPE.literal) literals.push(node.value);
+            for (const option of Object.values(node.options ?? {})) visit(option.value);
+            if (node.children) visit(node.children);
+        }
+    };
+    visit(parse(message, { ignoreTag: true }));
+    return literals.join(' ');
+}
+
+function withoutUrlsAndNames(text) {
+    let result = text
+        .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s]*/giu, ' ')
+        .replace(/\bwww\.[^\s]+/giu, ' ')
+        .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?/giu, ' ');
+    for (const name of [...protectedNames].sort((a, b) => b.length - a.length)) {
+        result = result.replaceAll(name, ' ');
+    }
+    return result;
+}
+
+function allCapitalTokens(message) {
+    return literalText(message).match(/\b[A-Z][A-Z0-9]{1,}\b/gu) ?? [];
+}
+
+function sdkIdentifiers(message) {
+    return (literalText(message).match(/\b[A-Z][A-Z0-9]*\b/gu) ?? [])
+        .filter((word) => sdkActionNames.has(word))
+        .sort();
+}
+
+function latinWords(chinese, english) {
+    const englishCapitals = new Set(allCapitalTokens(english));
+    const text = withoutUrlsAndNames(literalText(chinese));
+    return (text.match(/\p{Script=Latin}+/gu) ?? []).filter((word) => {
+        if (word.length < 3) return false;
+        if (sdkActionNames.has(word) || englishCapitals.has(word)) return false;
+        return !/^[A-Z0-9]{2,6}$/u.test(word);
+    });
+}
+
+function isTranslationExempt(message) {
+    let rest = withoutUrlsAndNames(literalText(message));
+    rest = rest.replace(/\b[A-Z][A-Z0-9]*\b/gu, (word) => (
+        sdkActionNames.has(word) || /^[A-Z0-9]{2,}$/u.test(word) ? ' ' : word
+    ));
+    return !/\p{L}/u.test(rest);
+}
+
+describe('Chinese (Simplified) locale', () => {
+    afterEach(async () => {
+        await setLocale('en');
+    });
+
+    it('loads through locale discovery', async () => {
+        expect(availableLocales()).toContain(localeUnderTest);
+        await expect(setLocale(localeUnderTest)).resolves.toBe(localeUnderTest);
+        expect(getLocale()).toBe(localeUnderTest);
+        expect(t('common.back')).toBe(zhCN['common.back']);
+    });
+
+    it('has no extra keys in any present namespace', () => {
+        const extra = presentNamespaces.flatMap((name) => {
+            const englishKeys = new Set(Object.keys(englishByName[name] ?? {}));
+            return Object.keys(chineseByName[name] ?? {})
+                .filter((key) => !englishKeys.has(key))
+                .map((key) => `${name}: ${key}`);
+        });
+        expect(extra).toEqual([]);
+    });
+
+    it('has a non-empty file for every namespace in this part', () => {
+        expect(presentNamespaces).toEqual(expectedNamespaces.slice().sort());
+        const empty = presentNamespaces.filter((name) => (
+            Object.keys(englishByName[name] ?? {}).length > 0
+            && Object.keys(chineseByName[name] ?? {}).length === 0
+        ));
+        expect(empty).toEqual([]);
+    });
+
+    it('keeps every ICU argument type, selector, and branch key', () => {
+        const mismatches = translationEntries.flatMap(({ chinese, english, key }) => (
+            JSON.stringify(icuStructure(chinese)) === JSON.stringify(icuStructure(english))
+                ? []
+                : [key]
+        ));
+        expect(mismatches).toEqual([]);
+    });
+
+    it('keeps SDK action identifiers unchanged', () => {
+        const mismatches = translationEntries.flatMap(({ chinese, english, key }) => (
+            JSON.stringify(sdkIdentifiers(chinese)) === JSON.stringify(sdkIdentifiers(english))
+                ? []
+                : [key]
+        ));
+        expect(mismatches).toEqual([]);
+    });
+
+    it('has no empty translation for non-empty English copy', () => {
+        const empty = translationEntries.flatMap(({ chinese, english, key }) => (
+            english.trim() !== '' && (typeof chinese !== 'string' || chinese.trim() === '')
+                ? [key]
+                : []
+        ));
+        expect(empty).toEqual([]);
+    });
+
+    it('is translated rather than copied from English', () => {
+        const eligible = translationEntries.filter(({ english }) => !isTranslationExempt(english));
+        const unchanged = eligible.filter(({ chinese, english }) => chinese === english);
+        const ratio = unchanged.length / eligible.length;
+        expect(ratio, unchanged.map(({ key }) => key).join(', ')).toBeLessThan(0.05);
+    });
+
+    it('rejects non-exempt Latin-letter words', () => {
+        expect([...latinFreeLocales].sort()).toEqual(['ar', 'ja', 'ko', 'ru', 'zh-CN']);
+        const untranslated = translationEntries.flatMap(({ chinese, english, key }) => {
+            const words = latinWords(chinese, english);
+            return words.length === 0 ? [] : [`${key}: ${words.join(', ')}`];
+        });
+        expect(untranslated).toEqual([]);
+    });
+
+    it('preserves brands, services, products, chains, and hardware names', () => {
+        const changed = translationEntries.flatMap(({ chinese, english, key }) =>
+            protectedNames
+                .filter((name) => english.includes(name) && !chinese.includes(name))
+                .map((name) => `${key}: ${name}`));
+        expect(changed).toEqual([]);
+    });
+
+    it('preserves every all-capital Latin token found in English', () => {
+        const changed = translationEntries.flatMap(({ chinese, english, key }) =>
+            [...new Set(allCapitalTokens(english))]
+                .filter((token) => !literalText(chinese).includes(token))
+                .map((token) => `${key}: ${token}`));
+        expect(changed).toEqual([]);
+    });
+});
