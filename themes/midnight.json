@@ -1,0 +1,71 @@
+{
+  "id": "midnight",
+  "name": "Midnight",
+  "version": "1.0.0",
+  "author": "XChain Wallet contributors",
+  "license": "MIT",
+  "modes": {
+    "light": {
+      "tokens": {
+        "--xc-accent-primary": "#5B3FA3",
+        "--xc-accent-primary-hover": "#432D7A",
+        "--xc-accent-secondary": "#1D6F8A",
+        "--xc-accent-text": "#432D7A",
+        "--xc-danger-fg": "#B42318",
+        "--xc-bg": "#F4F1FF",
+        "--xc-bg-muted": "#EAE5FA",
+        "--xc-surface": "#FFFFFF",
+        "--xc-surface-raised": "#FFFFFF",
+        "--xc-skeleton": "#DDD6F2",
+        "--xc-border": "#756C8C",
+        "--xc-text": "#17122B",
+        "--xc-text-muted": "#5B5470",
+        "--xc-text-inverted": "#FFFFFF",
+        "--xc-on-accent": "#FFFFFF",
+        "--xc-on-danger": "#FFFFFF",
+        "--xc-on-success": "#FFFFFF",
+        "--xc-link": "#432D7A",
+        "--xc-danger": "#B42318",
+        "--xc-danger-text": "#7A271A",
+        "--xc-info": "#1D6F8A",
+        "--xc-info-text": "#155368",
+        "--xc-warning": "#8A4B08",
+        "--xc-warning-text": "#6C3A06",
+        "--xc-success": "#176B3A",
+        "--xc-success-fill": "#178447",
+        "--xc-focus-ring": "#17122B"
+      }
+    },
+    "dark": {
+      "tokens": {
+        "--xc-accent-primary": "#A78BFA",
+        "--xc-accent-primary-hover": "#C4B5FD",
+        "--xc-accent-secondary": "#67E8F9",
+        "--xc-accent-text": "#C4B5FD",
+        "--xc-danger-fg": "#FCA5A5",
+        "--xc-bg": "#080B18",
+        "--xc-bg-muted": "#11162B",
+        "--xc-surface": "#10162A",
+        "--xc-surface-raised": "#18203A",
+        "--xc-skeleton": "#232E4D",
+        "--xc-border": "#7180A8",
+        "--xc-text": "#F1F5FF",
+        "--xc-text-muted": "#AEB8D4",
+        "--xc-text-inverted": "#080B18",
+        "--xc-on-accent": "#160B2E",
+        "--xc-on-danger": "#210707",
+        "--xc-on-success": "#052E16",
+        "--xc-link": "#C4B5FD",
+        "--xc-danger": "#FCA5A5",
+        "--xc-danger-text": "#FECACA",
+        "--xc-info": "#67E8F9",
+        "--xc-info-text": "#A5F3FC",
+        "--xc-warning": "#FCD34D",
+        "--xc-warning-text": "#FDE68A",
+        "--xc-success": "#4ADE80",
+        "--xc-success-fill": "#4ADE80",
+        "--xc-focus-ring": "#FFFFFF"
+      }
+    }
+  }
+}

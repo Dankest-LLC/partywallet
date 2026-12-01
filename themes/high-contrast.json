@@ -1,0 +1,71 @@
+{
+  "id": "high-contrast",
+  "name": "High Contrast",
+  "version": "1.0.0",
+  "author": "XChain Wallet contributors",
+  "license": "MIT",
+  "modes": {
+    "light": {
+      "tokens": {
+        "--xc-accent-primary": "#134B6E",
+        "--xc-accent-primary-hover": "#0B304A",
+        "--xc-accent-secondary": "#59206A",
+        "--xc-accent-text": "#134B6E",
+        "--xc-danger-fg": "#991B1B",
+        "--xc-bg": "#FFFFFF",
+        "--xc-bg-muted": "#EEF1F5",
+        "--xc-surface": "#FFFFFF",
+        "--xc-surface-raised": "#FFFFFF",
+        "--xc-skeleton": "#D5DAE2",
+        "--xc-border": "#1F2937",
+        "--xc-text": "#000000",
+        "--xc-text-muted": "#1F2937",
+        "--xc-text-inverted": "#FFFFFF",
+        "--xc-on-accent": "#FFFFFF",
+        "--xc-on-danger": "#FFFFFF",
+        "--xc-on-success": "#FFFFFF",
+        "--xc-link": "#0B304A",
+        "--xc-danger": "#B91C1C",
+        "--xc-danger-text": "#7F1D1D",
+        "--xc-info": "#134B6E",
+        "--xc-info-text": "#134B6E",
+        "--xc-warning": "#92400E",
+        "--xc-warning-text": "#65310B",
+        "--xc-success": "#166534",
+        "--xc-success-fill": "#166534",
+        "--xc-focus-ring": "rgba(15, 23, 42, 0.85)"
+      }
+    },
+    "dark": {
+      "tokens": {
+        "--xc-accent-primary": "#93C5FD",
+        "--xc-accent-primary-hover": "#BFDBFE",
+        "--xc-accent-secondary": "#E9D5FF",
+        "--xc-accent-text": "#93C5FD",
+        "--xc-danger-fg": "#FCA5A5",
+        "--xc-bg": "#000000",
+        "--xc-bg-muted": "#0B0F17",
+        "--xc-surface": "#050810",
+        "--xc-surface-raised": "#0B0F17",
+        "--xc-skeleton": "#1F2937",
+        "--xc-border": "#E5EAF2",
+        "--xc-text": "#FFFFFF",
+        "--xc-text-muted": "#E5EAF2",
+        "--xc-text-inverted": "#000000",
+        "--xc-on-accent": "#000000",
+        "--xc-on-danger": "#000000",
+        "--xc-on-success": "#FFFFFF",
+        "--xc-link": "#BFDBFE",
+        "--xc-danger": "#FCA5A5",
+        "--xc-danger-text": "#FECACA",
+        "--xc-info": "#93C5FD",
+        "--xc-info-text": "#93C5FD",
+        "--xc-warning": "#FCD34D",
+        "--xc-warning-text": "#FDE68A",
+        "--xc-success": "#86EFAC",
+        "--xc-success-fill": "#166534",
+        "--xc-focus-ring": "rgba(255, 255, 255, 0.85)"
+      }
+    }
+  }
+}
