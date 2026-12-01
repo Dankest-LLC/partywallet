@@ -53,6 +53,8 @@ import { OrderActionPanel } from './OrderActionPanel.jsx';
 import { OrderDetailBody, OrderHeader, OrderMatches } from './OrderDetailBody.jsx';
 import { nativeTickFor } from './OrderRow.jsx';
 import D from './OrderDetail.module.css';
+// PartyWallet fork seam: Hide actions whose destination route is not enabled.
+import { isPartyViewVisible } from '../../../../party/src/visibility/index.js';
 
 const isActionIndex = (value) => /^[1-9]\d*$/.test(String(value ?? '').trim());
 
@@ -264,7 +266,7 @@ export function OrderDetail({
     // show only while the order is open and this wallet owns it; a closed or
     // foreign order leaves them out rather than showing them disabled.
     const actionRows = [
-        canAct ? (
+        canAct && isPartyViewVisible('edit-order') ? (
             <ActionListItem
                 key="edit"
                 icon={<Icon.PencilIcon />}

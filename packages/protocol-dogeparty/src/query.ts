@@ -883,24 +883,26 @@ export class DogepartyQueryClient implements QueryClient {
     const asset = optionalString(params, "asset");
     const asset1 = optionalString(params, "asset1");
     const asset2 = optionalString(params, "asset2");
+    const status = optionalString(params, "status");
+    const statusFilters = status ? [nodeFilter("status", status)] : [];
     const hash = optionalString(params, "hash") ?? optionalString(params, "tx_hash");
     if (hash) return this.#nodeRows("get_orders", [nodeFilter("tx_hash", hash)]);
-    if (protocolAddress) return this.#nodeRows("get_orders", [nodeFilter("source", protocolAddress)]);
+    if (protocolAddress) return this.#nodeRows("get_orders", [nodeFilter("source", protocolAddress), ...statusFilters]);
     if (asset1 && asset2) {
       const [forward, reverse] = await Promise.all([
-        this.#nodeRows("get_orders", [nodeFilter("give_asset", asset1), nodeFilter("get_asset", asset2)]),
-        this.#nodeRows("get_orders", [nodeFilter("give_asset", asset2), nodeFilter("get_asset", asset1)]),
+        this.#nodeRows("get_orders", [nodeFilter("give_asset", asset1), nodeFilter("get_asset", asset2), ...statusFilters]),
+        this.#nodeRows("get_orders", [nodeFilter("give_asset", asset2), nodeFilter("get_asset", asset1), ...statusFilters]),
       ]);
       return uniqueNodeRows([...forward, ...reverse]);
     }
     if (asset) {
       const [giving, getting] = await Promise.all([
-        this.#nodeRows("get_orders", [nodeFilter("give_asset", asset)]),
-        this.#nodeRows("get_orders", [nodeFilter("get_asset", asset)]),
+        this.#nodeRows("get_orders", [nodeFilter("give_asset", asset), ...statusFilters]),
+        this.#nodeRows("get_orders", [nodeFilter("get_asset", asset), ...statusFilters]),
       ]);
       return uniqueNodeRows([...giving, ...getting]);
     }
-    return this.#nodeRows("get_orders", []);
+    return this.#nodeRows("get_orders", statusFilters);
   }
 
   async getOrder(params: ProtocolParams): Promise<unknown> {
@@ -916,6 +918,28 @@ export class DogepartyQueryClient implements QueryClient {
       : undefined;
     const status = optionalString(params, "status");
     const statusFilters = status ? [nodeFilter("status", status)] : [];
+    const asset1 = optionalString(params, "asset1");
+    const asset2 = optionalString(params, "asset2");
+    if (asset1 && asset2) {
+      const [forward, reverse] = await Promise.all([
+        this.#nodeRows("get_order_matches", [
+          nodeFilter("forward_asset", asset1),
+          nodeFilter("backward_asset", asset2),
+          ...statusFilters,
+        ]),
+        this.#nodeRows("get_order_matches", [
+          nodeFilter("forward_asset", asset2),
+          nodeFilter("backward_asset", asset1),
+          ...statusFilters,
+        ]),
+      ]);
+      const pair = uniqueNodeRows([...forward, ...reverse]);
+      return protocolAddress
+        ? pair.filter((row) => row && typeof row === "object" && !Array.isArray(row)
+          && ((row as JsonObject).tx0_address === protocolAddress
+            || (row as JsonObject).tx1_address === protocolAddress))
+        : pair;
+    }
     if (!protocolAddress) return this.#nodeRows("get_order_matches", statusFilters);
     const [first, second] = await Promise.all([
       this.#nodeRows("get_order_matches", [

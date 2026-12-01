@@ -252,6 +252,93 @@ describe('PartyWallet market adapter', () => {
         expect(book.bids).toEqual([]);
     });
 
+    it('maps pair matches and keeps divisible and indivisible price math exact', async () => {
+        const query = {
+            getOrders: vi.fn(async () => ({ result: [
+                counterpartyOrder({
+                    give_asset: 'CARD',
+                    give_asset_info: { divisible: false },
+                    give_quantity: 2,
+                    give_quantity_normalized: undefined,
+                    give_remaining: 2,
+                    give_remaining_normalized: undefined,
+                    get_asset: 'XCP',
+                    get_asset_info: { divisible: true },
+                    get_quantity: 300_000_000,
+                    get_quantity_normalized: undefined,
+                    get_remaining: 300_000_000,
+                    get_remaining_normalized: undefined,
+                }),
+                counterpartyOrder({
+                    tx_index: 79,
+                    tx_hash: '98'.repeat(32),
+                    give_asset: 'XCP',
+                    give_asset_info: { divisible: true },
+                    give_quantity: 100_000_000,
+                    give_quantity_normalized: undefined,
+                    give_remaining: 100_000_000,
+                    give_remaining_normalized: undefined,
+                    get_asset: 'CARD',
+                    get_asset_info: { divisible: false },
+                    get_quantity: 4,
+                    get_quantity_normalized: undefined,
+                    get_remaining: 4,
+                    get_remaining_normalized: undefined,
+                }),
+            ], result_count: 2 })),
+            getOrderMatches: vi.fn(async () => ({ result: [{
+                id: MATCH_ID,
+                tx0_hash: '12'.repeat(32),
+                tx1_hash: '34'.repeat(32),
+                forward_asset: 'CARD',
+                forward_asset_info: { divisible: false },
+                forward_quantity: 2,
+                backward_asset: 'XCP',
+                backward_asset_info: { divisible: true },
+                backward_quantity: 300_000_000,
+                block_time: 1_800_000_200,
+                status: 'completed',
+            }], result_count: 1 })),
+        };
+        const markets = createPartyMarketMethods(query, BTC_CONFIG);
+
+        await expect(markets.getOrderbook('CARD', 'XCP')).resolves.toEqual({
+            asks: [['1.5', '2']],
+            bids: [['0.25', '4']],
+        });
+        const history = await markets.getMarketHistory('CARD', 'XCP');
+
+        expect(query.getOrderMatches).toHaveBeenCalledWith(expect.objectContaining({
+            asset1: 'CARD',
+            asset2: 'XCP',
+            status: 'completed',
+            limit: 100,
+            offset: 0,
+            verbose: true,
+        }));
+        expect(history.data).toEqual([expect.objectContaining({
+            action_index: MATCH_ID,
+            give_tick: 'CARD',
+            get_tick: 'XCP',
+            give_amount: '2',
+            get_amount: '3',
+            price: '1.5',
+            amount: '2',
+            type: 'sell',
+            timestamp: 1_800_000_200,
+        })]);
+    });
+
+    it('returns an empty history instead of refusing a protocol without pair matches', async () => {
+        const markets = createPartyMarketMethods({
+            getOrders: vi.fn(async () => ({ result: [], result_count: 0 })),
+        }, BTC_CONFIG);
+
+        await expect(markets.getMarketHistory('CARD', 'XCP')).resolves.toEqual({
+            data: [], total: 0, page: 1, limit: 100,
+        });
+    });
+
     it('maps open and closed dispensers through upstream pricing and stock builders', async () => {
         const query = {
             getDispensers: vi.fn(async () => ({ result: [counterpartyDispenser()], result_count: 1 })),
@@ -330,6 +417,26 @@ describe('PartyWallet market adapter', () => {
 });
 
 describe('protocol order and dispenser detail endpoints', () => {
+    it('uses Counterparty v2 pair routes for open orders and matches', async () => {
+        const fetch = vi.fn(async () => Response.json({ result: [], result_count: 0 }));
+        const client = new CounterpartyQueryClient({
+            servers: ['https://counterparty.example'],
+            explorers: [],
+            fetch,
+        });
+
+        await client.getOrders({ asset1: 'CARD', asset2: 'XCP', status: 'open' });
+        await client.getOrderMatches({ asset1: 'CARD', asset2: 'XCP', status: 'completed' });
+
+        const urls = fetch.mock.calls.map(([input]) => new URL(String(input)));
+        expect(urls.map((url) => url.pathname)).toEqual([
+            '/v2/orders/CARD/XCP',
+            '/v2/orders/CARD/XCP/matches',
+        ]);
+        expect(urls[0].searchParams.get('status')).toBe('open');
+        expect(urls[1].searchParams.get('status')).toBe('completed');
+    });
+
     it('uses the Counterparty v2 order hash route', async () => {
         const fetch = vi.fn(async () => Response.json({ result: counterpartyOrder() }));
         const client = new CounterpartyQueryClient({
@@ -387,24 +494,46 @@ describe('protocol order and dispenser detail endpoints', () => {
             fetch,
         });
 
-        await client.getOrders({ asset1: 'XDP', asset2: 'PWFIXTURE' });
+        await client.getOrders({ asset1: 'XDP', asset2: 'PWFIXTURE', status: 'open' });
+        await client.getOrderMatches({ asset1: 'XDP', asset2: 'PWFIXTURE', status: 'completed' });
         await client.getOrders({ asset: 'PWFIXTURE' });
         await client.getOrder({ hash: ORDER_HASH });
         await client.getDispensers({ asset: 'PWFIXTURE' });
         await client.getDispenser({ hash: DISPENSER_HASH });
 
         const calls = fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)));
-        const filters = calls.map((call) => call.params.filters);
-        expect(filters.slice(0, 2)).toEqual([
+        const pairOrderFilters = calls
+            .filter((call) => call.method === 'get_orders')
+            .slice(0, 2)
+            .map((call) => call.params.filters);
+        expect(pairOrderFilters).toEqual([
             [
                 { field: 'give_asset', op: '==', value: 'XDP' },
                 { field: 'get_asset', op: '==', value: 'PWFIXTURE' },
+                { field: 'status', op: '==', value: 'open' },
             ],
             [
                 { field: 'give_asset', op: '==', value: 'PWFIXTURE' },
                 { field: 'get_asset', op: '==', value: 'XDP' },
+                { field: 'status', op: '==', value: 'open' },
             ],
         ]);
+        const pairMatchFilters = calls
+            .filter((call) => call.method === 'get_order_matches')
+            .map((call) => call.params.filters);
+        expect(pairMatchFilters).toEqual([
+            [
+                { field: 'forward_asset', op: '==', value: 'XDP' },
+                { field: 'backward_asset', op: '==', value: 'PWFIXTURE' },
+                { field: 'status', op: '==', value: 'completed' },
+            ],
+            [
+                { field: 'forward_asset', op: '==', value: 'PWFIXTURE' },
+                { field: 'backward_asset', op: '==', value: 'XDP' },
+                { field: 'status', op: '==', value: 'completed' },
+            ],
+        ]);
+        const filters = calls.map((call) => call.params.filters);
         expect(filters).toContainEqual({ field: 'tx_hash', op: '==', value: ORDER_HASH });
         expect(filters).toContainEqual({ field: 'asset', op: '==', value: 'PWFIXTURE' });
         expect(filters).toContainEqual({ field: 'tx_hash', op: '==', value: DISPENSER_HASH });

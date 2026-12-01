@@ -126,11 +126,24 @@ function orderMatchId(row) {
     return null;
 }
 
-function decimalRatio(numerator, denominator) {
-    const top = Number(numerator);
-    const bottom = Number(denominator);
-    if (!Number.isFinite(top) || !Number.isFinite(bottom) || top <= 0 || bottom <= 0) return null;
-    return String(Number((top / bottom).toFixed(8)));
+function decimalParts(value) {
+    const match = /^(\d+)(?:\.(\d+))?$/.exec(String(value ?? '').trim());
+    if (!match) return null;
+    const fraction = match[2] ?? '';
+    return { integer: BigInt(`${match[1]}${fraction}`), scale: fraction.length };
+}
+
+function decimalRatio(numerator, denominator, places = 18) {
+    const top = decimalParts(numerator);
+    const bottom = decimalParts(denominator);
+    if (!top || !bottom || top.integer <= 0n || bottom.integer <= 0n) return null;
+    const scaledTop = top.integer * (10n ** BigInt(bottom.scale + places));
+    const scaledBottom = bottom.integer * (10n ** BigInt(top.scale));
+    const quotient = scaledTop / scaledBottom;
+    const digits = quotient.toString().padStart(places + 1, '0');
+    const whole = digits.slice(0, -places);
+    const fraction = digits.slice(-places).replace(/0+$/, '');
+    return fraction ? `${whole}.${fraction}` : whole;
 }
 
 function walletAddressFields(raw, config) {
@@ -369,6 +382,59 @@ export function createPartyMarketMethods(query, config) {
         return listEnvelope(response, pair.filter(isOpen), opts);
     }
 
+    async function marketMatchRow(raw, tick1, tick2) {
+        if (!raw || typeof raw !== 'object') return null;
+        raw = walletAddressFields(raw, config);
+        const giveAsset = String(raw.forward_asset ?? raw.give_asset ?? '');
+        const getAsset = String(raw.backward_asset ?? raw.get_asset ?? '');
+        if (!((giveAsset === tick1 && getAsset === tick2)
+            || (giveAsset === tick2 && getAsset === tick1))) return null;
+        const [giveDivisible, getDivisible] = await Promise.all([
+            assetDivisible(giveAsset, raw.forward_asset_info ?? raw.give_asset_info),
+            assetDivisible(getAsset, raw.backward_asset_info ?? raw.get_asset_info),
+        ]);
+        const giveAmount = normalizedField(
+            raw, 'forward_quantity_normalized', 'forward_quantity', giveDivisible,
+        ) ?? normalizedField(raw, 'give_quantity_normalized', 'give_quantity', giveDivisible);
+        const getAmount = normalizedField(
+            raw, 'backward_quantity_normalized', 'backward_quantity', getDivisible,
+        ) ?? normalizedField(raw, 'get_quantity_normalized', 'get_quantity', getDivisible);
+        if (giveAmount == null || getAmount == null) return null;
+        const sellingBase = giveAsset === tick1;
+        const price = sellingBase
+            ? decimalRatio(getAmount, giveAmount)
+            : decimalRatio(giveAmount, getAmount);
+        if (!price) return null;
+        const matchId = orderMatchId(raw);
+        return {
+            ...raw,
+            action_index: String(raw.action_index ?? matchId ?? raw.tx1_index ?? raw.tx0_index ?? ''),
+            tx_hash: raw.tx_hash ?? raw.tx1_hash ?? raw.tx0_hash ?? null,
+            give_tick: giveAsset,
+            get_tick: getAsset,
+            give_amount: giveAmount,
+            get_amount: getAmount,
+            price,
+            amount: sellingBase ? giveAmount : getAmount,
+            type: sellingBase ? 'sell' : 'buy',
+            timestamp: raw.timestamp ?? raw.block_time ?? null,
+        };
+    }
+
+    async function getMarketHistory(tick1, tick2, address, opts = {}) {
+        if (typeof query.getOrderMatches !== 'function') return listEnvelope(null, [], opts);
+        const response = await query.getOrderMatches({
+            asset1: tick1,
+            asset2: tick2,
+            status: 'completed',
+            ...(address ? { address } : {}),
+            ...pageOptions(opts),
+        });
+        let rows = await mapRows(response, (row) => marketMatchRow(row, tick1, tick2));
+        if (address) rows = rows.filter((row) => row.tx0_address === address || row.tx1_address === address);
+        return listEnvelope(response, rows, opts);
+    }
+
     async function getOrderCancels() {
         // Protocol order rows and details already carry their terminal status.
         return { data: [], total: 0, page: 1, limit: PAGE_LIMIT };
@@ -499,6 +565,7 @@ export function createPartyMarketMethods(query, config) {
         getCoinpayObligationsBatch,
         getDispensers,
         getMarket,
+        getMarketHistory,
         getMarketOrders,
         getMarkets,
         getOrderbook,

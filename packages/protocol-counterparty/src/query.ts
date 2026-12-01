@@ -390,19 +390,26 @@ export class CounterpartyQueryClient implements QueryClient {
     throw new Error("Counterparty order matches did not fit in 20 pages");
   }
 
-  getMatches(params: QueryParams = {}): Promise<unknown> {
+  async getMatches(params: QueryParams = {}): Promise<unknown> {
     const address = stringParam(params, "address");
-    if (address) return this.addressMatches(address, params);
     const orderHash = stringParam(params, "orderHash") ?? stringParam(params, "order_hash");
     const asset1 = stringParam(params, "asset1");
     const asset2 = stringParam(params, "asset2");
+    if (address && !(asset1 && asset2)) return this.addressMatches(address, params);
     let path = "/v2/order_matches";
     if (orderHash) path = `/v2/orders/${encodeURIComponent(orderHash)}/matches`;
     else if (asset1 && asset2) path = `/v2/orders/${encodeURIComponent(asset1)}/${encodeURIComponent(asset2)}/matches`;
     const url = new URL(path, "https://query.invalid");
     addQuery(url, params, ["status", "blockIndex", "block_index", "cursor", "limit", "offset", "sort"]);
     addVerbose(url, params);
-    return this.core(`${url.pathname}${url.search}`, params.signal);
+    const response = await this.core(`${url.pathname}${url.search}`, params.signal);
+    if (!address || !(asset1 && asset2) || !isRecord(response) || !Array.isArray(response.result)) {
+      return response;
+    }
+    const result = response.result.filter(
+      (row) => isRecord(row) && (row.tx0_address === address || row.tx1_address === address),
+    );
+    return { ...response, result, result_count: result.length };
   }
 
   getDispensers(params: QueryParams): Promise<unknown> {
