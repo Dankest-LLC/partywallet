@@ -49,6 +49,23 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' && github.ref != 'refs/heads/develop' }}
 
 jobs:
+  themes:
+    name: Validate themes
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate theme packages
+        run: |
+          if [ ! -f tools/themes/validate.mjs ]; then
+            echo "Theme validator is not present yet; skipping theme validation."
+            exit 0
+          fi
+          node tools/themes/validate.mjs themes/
+
   # Unit + security + smoke. `pnpm run ci` is the same gate bin/ci-all.sh and the
   # pre-push hook run, so local and CI cannot disagree about what "green" means.
   #
@@ -652,7 +669,7 @@ jobs:
   # named by the step that hung.
   verdict:
     runs-on: ubuntu-24.04
-    needs: [test-shard, test, drift-guards, build, coverage-shard, coverage-merge, coverage, e2e-shard, e2e, e2e-regtest, audit]
+    needs: [themes, test-shard, test, drift-guards, build, coverage-shard, coverage-merge, coverage, e2e-shard, e2e, e2e-regtest, audit]
     # Runs whatever the others did. Gating it on success would silence it in
     # exactly the case it exists for.
     if: ${{ always() }}

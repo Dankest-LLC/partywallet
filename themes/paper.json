@@ -1,0 +1,71 @@
+{
+  "id": "paper",
+  "name": "Paper",
+  "version": "1.0.0",
+  "author": "XChain Wallet contributors",
+  "license": "MIT",
+  "modes": {
+    "light": {
+      "tokens": {
+        "--xc-accent-primary": "#7A3E12",
+        "--xc-accent-primary-hover": "#5E2E0C",
+        "--xc-accent-secondary": "#5D4A8A",
+        "--xc-accent-text": "#6A340E",
+        "--xc-danger-fg": "#A8241A",
+        "--xc-bg": "#FBF6E8",
+        "--xc-bg-muted": "#F2E9D2",
+        "--xc-surface": "#FFFDF6",
+        "--xc-surface-raised": "#FFFFFF",
+        "--xc-skeleton": "#E4D9BC",
+        "--xc-border": "#75694E",
+        "--xc-text": "#292117",
+        "--xc-text-muted": "#665A46",
+        "--xc-text-inverted": "#FFFFFF",
+        "--xc-on-accent": "#FFFFFF",
+        "--xc-on-danger": "#FFFFFF",
+        "--xc-on-success": "#FFFFFF",
+        "--xc-link": "#6A340E",
+        "--xc-danger": "#B42318",
+        "--xc-danger-text": "#7A271A",
+        "--xc-info": "#27647A",
+        "--xc-info-text": "#194A5C",
+        "--xc-warning": "#8A4B08",
+        "--xc-warning-text": "#684006",
+        "--xc-success": "#24683A",
+        "--xc-success-fill": "#287D45",
+        "--xc-focus-ring": "#292117"
+      }
+    },
+    "dark": {
+      "tokens": {
+        "--xc-accent-primary": "#E6A15A",
+        "--xc-accent-primary-hover": "#F0B878",
+        "--xc-accent-secondary": "#C4A7E7",
+        "--xc-accent-text": "#F0B878",
+        "--xc-danger-fg": "#FCA5A5",
+        "--xc-bg": "#1C1812",
+        "--xc-bg-muted": "#272118",
+        "--xc-surface": "#241E16",
+        "--xc-surface-raised": "#2E261B",
+        "--xc-skeleton": "#3A3022",
+        "--xc-border": "#9B8765",
+        "--xc-text": "#FFF8E7",
+        "--xc-text-muted": "#C9B995",
+        "--xc-text-inverted": "#1C1812",
+        "--xc-on-accent": "#2B1605",
+        "--xc-on-danger": "#2B0909",
+        "--xc-on-success": "#082D17",
+        "--xc-link": "#F0B878",
+        "--xc-danger": "#FCA5A5",
+        "--xc-danger-text": "#FECACA",
+        "--xc-info": "#7DD3FC",
+        "--xc-info-text": "#BAE6FD",
+        "--xc-warning": "#FCD34D",
+        "--xc-warning-text": "#FDE68A",
+        "--xc-success": "#6EE7A0",
+        "--xc-success-fill": "#6EE7A0",
+        "--xc-focus-ring": "#FFF8E7"
+      }
+    }
+  }
+}
