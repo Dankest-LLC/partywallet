@@ -145,6 +145,13 @@ describe('VOTE binding-poll flag-days (PC-42)', () => {
         expect(isVoteBindingMinimumsActive({ chainId: 'bitcoin-testnet', blockTime: 1 })).toBe(true);
     });
 
+    it('keeps mainnet active across the former flag-day boundary', () => {
+        const formerFlagDay = 1786060800;
+        expect(isVoteCallbackTimelockActive({ chainId: 'bitcoin-mainnet', blockTime: formerFlagDay - 1 })).toBe(true);
+        expect(isVoteCallbackTimelockActive({ chainId: 'bitcoin-mainnet', blockTime: formerFlagDay })).toBe(true);
+        expect(isVoteCallbackTimelockActive({ chainId: 'bitcoin-mainnet', blockTime: formerFlagDay + 1 })).toBe(true);
+    });
+
     it('fails closed on an unusable block time or an unknown chain', () => {
         // A status outage must withhold the field, never emit one the chain drops.
         for (const blockTime of [null, undefined, NaN, 'soon']) {
