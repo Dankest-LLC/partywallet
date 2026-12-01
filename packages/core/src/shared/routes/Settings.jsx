@@ -93,7 +93,7 @@ import { NOTIFICATION_FLAGS } from '../components/settings/NotificationsSection.
 import { autoSignOptions } from '../components/settings/DeveloperModeSection.jsx';
 import { AUTO_SIGN_LOCALHOST_OPTIONS } from '../../schemas/settings.js';
 import { AUTOLOCK_OPTIONS, autolockOptionLabel } from '../components/settings/SafetySection.jsx';
-import { isNativeShell } from '../nativeShell.js';
+import { isNativeShell, nativePlatformName } from '../nativeShell.js';
 import { useWatchAvailable } from '../hooks/useWatchAvailable.js';
 import { resolveAppInfoVersion } from '../../watch/watchBridge.js';
 import { SafetySection } from '../components/settings/SafetySection.jsx';
@@ -120,6 +120,9 @@ import { getLocale, t } from '../../i18n/index.js';
 import cardStyles from '../../ui/Card.module.css';
 
 const row = (title, terms = '', target = title) => ({ title, terms, target });
+const notificationPermissionTitle = () => (
+    nativePlatformName() ? 'Notifications' : 'Desktop notifications'
+);
 // Sizes the icon in each settings group row; CSS, not user-facing copy.
 const GROUP_ICON_CSS = '[data-settings-group-icon] svg { width: 24px; height: 24px; }';
 
@@ -212,7 +215,7 @@ export const SETTINGS_SEARCH_ROWS = Object.freeze({
         row('Hub URL', 'endpoint node api'),
     ],
     notifications: [
-        row('Desktop notifications', 'browser os permission alerts'),
+        row(notificationPermissionTitle(), 'desktop notifications browser phone os permission alerts'),
         row('Transaction confirmations', 'confirmed sent transaction alert'),
         row('Incoming receipts', 'received payment alert'),
         row('Incoming pending payments', 'mempool unconfirmed payment alert'),
@@ -382,6 +385,7 @@ export const SEARCH_ROW_PAGES = Object.freeze({
     },
     notifications: {
         'Desktop notifications': 'notifications-permission',
+        Notifications: 'notifications-permission',
         'Transaction confirmations': 'notifications-txConfirmations',
         'Incoming receipts': 'notifications-incomingReceipts',
         'Incoming pending payments': 'notifications-incomingPending',
@@ -1920,13 +1924,16 @@ const EVENT_ROWS = [
  */
 function notificationRowGroups({ row, notificationProps, onOpen = () => {} }) {
     const flagLabel = (key) => NOTIFICATION_FLAGS.find((f) => f.key === key)?.label || key;
+    const nativePhone = nativePlatformName() !== null;
     return [
         ...(notificationPermissionAvailable() ? [{ label: '', rows: [{
             id: 'notifications-permission',
-            title: 'Desktop notifications',
+            title: notificationPermissionTitle(),
             icon: Icon.BellIcon,
-            line: 'Needed before any alert below',
-            help: 'The browser or system asks once whether XChain Wallet may show notifications; the alerts below need it.',
+            line: nativePhone ? 'Needed for alerts on this phone and on your watch.' : 'Needed before any alert below',
+            help: nativePhone
+                ? 'Notification access lets XChain Wallet show the alerts below on this phone and on your watch.'
+                : 'The browser or system asks once whether XChain Wallet may show notifications; the alerts below need it.',
             control: { kind: 'custom', Component: NotificationsPermissionInlineRow },
         }] }] : []),
         { label: 'Events', rows: EVENT_ROWS.map(([key, icon, line, help]) => ({
