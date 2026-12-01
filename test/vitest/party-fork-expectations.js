@@ -1467,6 +1467,10 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
         "both fields ride the same ISSUE with their own destinations",
         "refuses a supply destination on a fair-mint, where nothing is minted to send",
     ]),
+    // Record the Send flow's explorer link (PartyWallet links mempool.space, not an XChain explorer).
+    ...pins('test/unit/routes/Send.flow.test.jsx', EXPLORERS, [
+        "reviews every payment field, signs with the password, and shows the txid",
+    ]),
 ]);
 
 const expectationByTest = new Map(PARTY_FORK_EXPECTATIONS.map((expectation) => [

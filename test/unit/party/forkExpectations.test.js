@@ -14,7 +14,7 @@ describe('PartyWallet upstream expectation catalog', () => {
         )).map(([reason, entries]) => [reason, entries.length]));
 
         expect(new Set(keys).size).toBe(keys.length);
-        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(857);
+        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(858);
         expect(counts).toEqual({
             'PartyWallet intentionally replaces upstream product identity and association metadata.': 103,
             'PartyWallet intentionally hides this XChain-only navigation surface.': 247,
@@ -26,7 +26,7 @@ describe('PartyWallet upstream expectation catalog', () => {
             'PartyWallet injects its own window.partywallet provider and message channel so XChain Wallet is never mistaken for it.': 59,
             'PartyWallet replaces the explorer, encoder and hub fields with one Counterparty or Dogeparty server field.': 22,
             'PartyWallet numbers its own releases from 0.2.0, which matches unrelated version literals in upstream fixtures.': 1,
-            'PartyWallet intentionally routes public links through Tokenscan, mempool.space and dogechain.info instead of XChain Explorer, and gives regtest no explorer link.': 72,
+            'PartyWallet intentionally routes public links through Tokenscan, mempool.space and dogechain.info instead of XChain Explorer, and gives regtest no explorer link.': 73,
             'PartyWallet intentionally passes the source address to protocol broadcasters.': 1,
             'PartyWallet intentionally carries the source address through protocol broadcast calls.': 2,
             'PartyWallet intentionally disables polling services its protocol adapters do not support.': 1,
