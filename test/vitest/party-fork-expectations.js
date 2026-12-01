@@ -19,6 +19,7 @@ const DISABLED_WATCHERS = 'PartyWallet intentionally disables polling services i
 const PRICE_SOURCES = 'PartyWallet intentionally prices through CoinGecko with a Kraken fallback instead of XChain explorer price endpoints.';
 const DEMO_DATA = 'PartyWallet intentionally replaces upstream demo holdings and activity with Counterparty and Dogeparty fixtures.';
 const FORK_TEST = 'PartyWallet fork-only coverage resolves an SDK deep path outside the upstream inventory.';
+const WIZARD_CONTROLS = 'PartyWallet intentionally offers only Counterparty and Dogeparty issuance controls in the token wizard.';
 const DISPENSER_SOURCE = 'PartyWallet intentionally opens dispensers on the funding source address instead of deriving a separate address.';
 const BALANCE_SOURCE = 'PartyWallet distinguishes a failed protocol balance read from degraded reachability before declaring balances unchecked.';
 
@@ -1379,6 +1380,92 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
     ...pins('test/unit/web/bootCsp.test.js', CSP, [
         'lists exactly the fixed sources plus saved custom origins',
         'falls back to only the fixed sources when saved settings are unreadable',
+    ]),
+    // Record the token wizard pins (ca3cc6ad0 hides XChain-only issuance controls).
+    ...pins('test/unit/routes/IssueTokenForm.allowBlockFields.test.jsx', WIZARD_CONTROLS, [
+        "shows two picker fields that read None set, each with the list icon on its right",
+        "opens the list picker from each field and then reads the chosen name",
+        "changes a chosen list from the field and clears it back to None set",
+        "keeps the form state when the picker is left with Back",
+    ]),
+    ...pins('test/unit/routes/IssueTokenForm.composeRace.test.jsx', WIZARD_CONTROLS, [
+        "holds every field until the confirm page opens for the submitted values",
+        "opens the fields again when the confirm page is rejected",
+    ]),
+    ...pins('test/unit/routes/IssueTokenForm.demoParents.test.jsx', WIZARD_CONTROLS, [
+        "lists the demo wallet's own tokens without asking an explorer",
+    ]),
+    ...pins('test/unit/routes/IssueTokenForm.divisibleReformat.test.jsx', WIZARD_CONTROLS, [
+        "reformats Max supply in place and clears the whole-number error when Divisible turns back on",
+        "reformats Initial mint in place and clears the whole-number error when Divisible turns back on",
+        "reformats Max per transaction in place and clears the whole-number error when Divisible turns back on",
+        "reformats Max per address in place and clears the whole-number error when Divisible turns back on",
+        "keeps a fractional stored value when Divisible turns off, then clears its precision error when turned on",
+        "shows one as a whole number in each Divisible mode",
+        "shows a field error at once when Divisible turns off under a fractional Max supply and Initial mint",
+        "keeps the value and allows 8 places when Divisible turns on",
+        "fills the Max supply value from Max on Initial mint, Max per transaction and Max per address",
+        "shows a field error while typing a ninth decimal place and refuses to compose",
+        "composes DECIMALS and MINT_SUPPLY as entered (divisible false)",
+        "composes DECIMALS and MINT_SUPPLY as entered (divisible true)",
+    ]),
+    ...pins('test/unit/routes/IssueTokenForm.draftAfterIssue.test.jsx', WIZARD_CONTROLS, [
+        "drops the saved draft once the confirm page broadcasts the token",
+        "keeps the draft when the confirm page is rejected",
+    ]),
+    ...pins('test/unit/routes/IssueTokenForm.emptyDraft.test.jsx', WIZARD_CONTROLS, [
+        "saves what is typed after an untouched visit, so a lock cannot lose it",
+    ]),
+    ...pins('test/unit/routes/IssueTokenForm.initialMint.test.jsx', WIZARD_CONTROLS, [
+        "uses Confirm Standard for watcher review with a known network fee",
+        "refuses a hostile description before compose",
+        "ignores a stale taken-name result after the ticker changes",
+        "handles a rejected name lookup and still allows valid issuance",
+        "blocks a ticker that the current network already contains",
+        "treats the empty record the host returns for an unknown ticker as available",
+        "keeps a fractional Max supply intact when divisibility is turned off and refuses it",
+        "keeps a fractional Initial mint intact when divisibility is turned off and refuses it",
+        "keeps a fractional Max per transaction intact when divisibility is turned off and refuses it",
+        "tabs in field order and opens review from Enter only when valid",
+        "refuses malformed numeric text in Max supply before composing",
+        "refuses malformed numeric text in Initial mint before composing",
+        "refuses malformed numeric text in Max per transaction before composing",
+        "refuses an invalid New owner address address before composing",
+        "refuses an invalid Send initial mint to address before composing",
+        "leaves mint headroom when the initial mint is below the supply",
+        "mints the whole supply when the initial mint is left blank",
+        "mints an initial supply without declaring a cap",
+        "omits MINT_SUPPLY entirely for a fair-mint (initial mint 0)",
+        "refuses an initial mint above the supply instead of paying for a rejected ISSUE",
+        "refuses an initial mint one atomic unit above a large supply",
+        "composes the public and owner mint locks as separate flags",
+        "shows no lock footnote beneath the switches",
+        "shows one atomic unit of headroom at a large supply",
+    ]),
+    ...pins('test/unit/routes/IssueTokenForm.lookupTimeout.test.jsx', WIZARD_CONTROLS, [
+        "replays a held submit once a missing tick resolves",
+        "holds a submit for a lookup that never settles, then proceeds as unknown",
+        "shows the taken error for a held submit when the tick is found",
+    ]),
+    ...pins('test/unit/routes/IssueTokenForm.maxMint.test.jsx', WIZARD_CONTROLS, [
+        "omits MAX_MINT when left blank (indexer reads that as no per-tx cap)",
+        "sets MAX_MINT from the field when filled in",
+        "rejects a zero or negative max mint before it costs a fee",
+        "accepts the protocol supply maximum without numeric rounding",
+        "rejects one divisible unit above the protocol supply maximum",
+        "rejects a 10 KB description before composition",
+    ]),
+    ...pins('test/unit/routes/IssueTokenForm.sections.test.jsx', WIZARD_CONTROLS, [
+        "renders the approved section contract and composes a ticker-only reservation",
+        "provides field-specific help for the source, public minting limits, and transfer lists",
+        "maps public minting, lists, and every lock to ISSUE v0 fields",
+        "opens a closed section when one of its fields fails validation",
+    ]),
+    ...pins('test/unit/routes/IssueTokenForm.transferSupply.test.jsx', WIZARD_CONTROLS, [
+        "an ownership transfer alone never moves the minted supply",
+        "the supply field sets TRANSFER_SUPPLY without touching ownership",
+        "both fields ride the same ISSUE with their own destinations",
+        "refuses a supply destination on a fair-mint, where nothing is minted to send",
     ]),
 ]);
 

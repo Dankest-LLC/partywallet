@@ -14,7 +14,7 @@ describe('PartyWallet upstream expectation catalog', () => {
         )).map(([reason, entries]) => [reason, entries.length]));
 
         expect(new Set(keys).size).toBe(keys.length);
-        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(794);
+        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(857);
         expect(counts).toEqual({
             'PartyWallet intentionally replaces upstream product identity and association metadata.': 103,
             'PartyWallet intentionally hides this XChain-only navigation surface.': 247,
@@ -35,6 +35,7 @@ describe('PartyWallet upstream expectation catalog', () => {
             'PartyWallet fork-only coverage resolves an SDK deep path outside the upstream inventory.': 1,
             'PartyWallet intentionally opens dispensers on the funding source address instead of deriving a separate address.': 8,
             'PartyWallet distinguishes a failed protocol balance read from degraded reachability before declaring balances unchecked.': 2,
+            'PartyWallet intentionally offers only Counterparty and Dogeparty issuance controls in the token wizard.': 63,
         });
     });
 
