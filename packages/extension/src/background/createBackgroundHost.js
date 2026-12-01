@@ -42,6 +42,12 @@ import {
 } from '@xchain-wallet/core/flows/fileMultipartRoutes.js';
 import { publishMultipartFile } from '@xchain-wallet/core/flows/publishMultipartFile.js';
 import { multipartPairSizes } from '@xchain-wallet/core/flows/uploadMethod.js';
+import {
+    handleLargeMultiSendList,
+    handleLargeMultiSendResume,
+    handleLargeMultiSendStart,
+    handleLargeMultiSendStatus,
+} from '@xchain-wallet/core/flows/largeMultiSend/routes.js';
 import { createFileRefResolver } from '@xchain-wallet/core/flows/fileRefSource.js';
 import {
     buildEditFeedListsParams,
@@ -6218,6 +6224,28 @@ export function createBackgroundHost(deps) {
             fileBlobs,
             onBroadcastFailure: enqueueOnBroadcastFailure(req?.walletId),
         });
+    });
+
+    host.register('largeMultiSend.start', async (req, { vault, chainRegistry, sdkRegistry, signerPool }) => {
+        return handleLargeMultiSendStart(req, {
+            signer: await sessionSigner(req, vault, signerPool),
+            vault,
+            chainRegistry,
+            sdkRegistry,
+        });
+    });
+    host.register('largeMultiSend.status', async (req, { vault }) => {
+        return handleLargeMultiSendStatus(req, { vault });
+    });
+    host.register('largeMultiSend.resume', async (req, { vault, sdkRegistry, signerPool }) => {
+        return handleLargeMultiSendResume(req, {
+            signer: await sessionSigner(req, vault, signerPool),
+            vault,
+            sdkRegistry,
+        });
+    });
+    host.register('largeMultiSend.list', async (req, { vault }) => {
+        return handleLargeMultiSendList(req, { vault });
     });
 
     // Project registry: current roster lookup (ProjectRosterForm prefill).
