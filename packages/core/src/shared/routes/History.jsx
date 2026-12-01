@@ -391,6 +391,16 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
     // The inclusive endpoints cover exactly 30 local calendar days.
     const [dateFrom, setDateFrom] = useState(() => rememberedView?.dateFrom ?? isoDateDaysAgo(29));
     const [dateTo, setDateTo] = useState(() => rememberedView?.dateTo ?? isoDateDaysAgo(0));
+    const partyDefaultDateClearedRef = useRef(false);
+    useEffect(() => {
+        // PartyWallet fork seam: Show legacy protocol activity instead of retaining the upstream 30-day default.
+        if (!PARTY_HISTORY_FEATURES.allDatesByDefault || partyDefaultDateClearedRef.current) return;
+        if (!entries.some((entry) => entry?.raw?.party_protocol)) return;
+        partyDefaultDateClearedRef.current = true;
+        if (dateFrom !== isoDateDaysAgo(29) || dateTo !== isoDateDaysAgo(0)) return;
+        setDateFrom('');
+        setDateTo('');
+    }, [entries, dateFrom, dateTo]);
     const [dateError, setDateError] = useState('');
     // The filter panel no longer has a More filters toggle; the remembered
     // value is carried through so a saved view keeps it.

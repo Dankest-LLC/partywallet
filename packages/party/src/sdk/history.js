@@ -8,6 +8,7 @@ const COUNTERPARTY_PAGE_CACHE_MS = 10_000;
 const BOOKKEEPING_EVENTS = new Set(['NEW_TRANSACTION', 'CREDIT', 'DEBIT']);
 
 export const PARTY_HISTORY_FEATURES = Object.freeze({
+    allDatesByDefault: true,
     links: false,
     multisig: false,
     xchainExplorer: false,
