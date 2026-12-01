@@ -7472,7 +7472,8 @@ export function createBackgroundHost(deps) {
         const url = typeof req?.url === 'string' ? req.url : '';
         if (!isFiatRateSourceUrl(url)) return { ok: false, status: 0, error: 'not a fiat-rate source' };
         if (typeof globalThis.fetch !== 'function') return { ok: false, status: 0, error: 'fetch unavailable' };
-        if (new URL(url).hostname === 'api.coingecko.com') {
+        // PartyWallet fork seam: keep Kraken behind the same privacy switch as CoinGecko.
+        if (['api.coingecko.com', 'api.kraken.com'].includes(new URL(url).hostname)) {
             const settings = vault ? await vault.settings.get() : null;
             if (settings?.privacy?.priceDataEnabled === false) {
                 return { ok: false, status: 0, error: 'price data disabled' };

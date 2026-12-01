@@ -21,6 +21,8 @@ const KRAKEN_RESULT_BY_ID = Object.freeze({
     dogecoin: 'DOGE/USD',
 });
 
+const KRAKEN_PAIRS = Object.freeze(Object.values(KRAKEN_PAIR_BY_ID));
+
 /** @type {WeakMap<typeof fetch, PartyPriceState>} */
 let priceStates = new WeakMap();
 /** @type {WeakMap<typeof fetch, typeof fetch>} */
@@ -488,11 +490,21 @@ export function isPartyPriceSourceUrl(value) {
     } catch {
         return false;
     }
-    return url.protocol === 'https:'
-        && !url.username
-        && !url.password
-        && !url.port
-        && [KRAKEN_TICKER, KRAKEN_OHLC].includes(url.origin + url.pathname);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || url.hash) return false;
+    const endpoint = url.origin + url.pathname;
+    const params = [...url.searchParams];
+    if (endpoint === KRAKEN_TICKER) {
+        if (params.length !== 2 || url.searchParams.get('assetVersion') !== '1') return false;
+        const pairs = String(url.searchParams.get('pair') || '').split(',');
+        const builtPairs = KRAKEN_PAIRS.filter((pair) => pairs.includes(pair));
+        return pairs.length === builtPairs.length && pairs.every((pair, index) => pair === builtPairs[index]);
+    }
+    if (endpoint === KRAKEN_OHLC) {
+        return params.length === 2
+            && KRAKEN_PAIRS.includes(url.searchParams.get('pair'))
+            && ['60', '1440'].includes(url.searchParams.get('interval'));
+    }
+    return false;
 }
 
 export function sharedPartyPriceFetch(fetchImpl) {

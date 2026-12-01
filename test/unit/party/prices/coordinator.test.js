@@ -95,7 +95,7 @@ describe('PartyWallet price coordinator', () => {
     });
 
     it('admits only the exact Kraken fallback endpoint', () => {
-        expect(isPartyPriceSourceUrl('https://api.kraken.com/0/public/Ticker?pair=XBTUSD')).toBe(true);
+        expect(isPartyPriceSourceUrl('https://api.kraken.com/0/public/Ticker?pair=XBTUSD&assetVersion=1')).toBe(true);
         expect(isPartyPriceSourceUrl('https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=60')).toBe(true);
         expect(isPartyPriceSourceUrl('http://api.kraken.com/0/public/Ticker')).toBe(false);
         expect(isPartyPriceSourceUrl('https://api.kraken.com/0/private/Ticker')).toBe(false);

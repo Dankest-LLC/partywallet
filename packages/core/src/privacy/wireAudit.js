@@ -91,6 +91,16 @@ export const WIRE_AUDIT = Object.freeze([
         shells: ['web', 'desktop', 'extension', 'mobile'],
         source: 'packages/core/src/flows/priceOracle.js, packages/core/src/flows/priceLookup.js',
     },
+    // PartyWallet fork seam: disclose the BTC and DOGE fallback price source.
+    {
+        host: 'api.kraken.com',
+        party: 'third',
+        why: 'fallback USD price and chart for BTC and DOGE',
+        carries: 'the requesting IP, and the requested coin pair; no addresses, no amounts',
+        control: 'Settings › Privacy › coin statistics (ON by default; never requested on test networks)',
+        shells: ['web', 'desktop', 'extension', 'mobile'],
+        source: 'packages/party/src/prices/index.js',
+    },
     {
         host: 'ipfs.io',
         party: 'third',
