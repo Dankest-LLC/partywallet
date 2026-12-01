@@ -286,15 +286,20 @@ describe('contact profile plaintext proof', () => {
         );
         assertProfileEqual(restored[0], profile, 'encrypted backup');
 
-        const parsed = contactsFromVcard(contactsToVcard(restored));
+        const vcard = contactsToVcard(restored);
+        const parsed = contactsFromVcard(vcard);
         assertTrue(parsed.refused.length === 0 && parsed.candidates.length === 1, 'vCard did not parse');
-        const plan = planContactImport(reopened, parsed.candidates);
+        assertProfileEqual(parsed.candidates[0], profile, 'vCard serialization and parsing');
+        const plan = planContactImport([], parsed.candidates);
         assertTrue(plan.length === 1, 'vCard did not produce an import plan');
+        assertProfileEqual(plan[0].candidate, profile, 'vCard import planning');
         plan[0].include = true;
         const prepared = recordsForImport(plan, {
             now: AT,
             makeId: () => 'unused-import-id',
         });
+        assertTrue(prepared.records.length === 1, 'vCard import did not prepare a record');
+        assertProfileEqual(prepared.records[0], profile, 'vCard import preparation');
         const forced = await saveContacts({
             vault: sourceVault,
             ...prepared,
