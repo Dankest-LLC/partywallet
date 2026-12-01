@@ -1,0 +1,41 @@
+const messages = {
+    'watch.title': 'Relógio',
+    'watch.showWallet': 'Mostrar carteira no relógio',
+    'watch.tokens': 'Tokens no relógio',
+    'watch.tokens.followHome': 'Seguir a tela Início',
+    'watch.tokens.pinnedOnly': 'Somente fixados',
+    'watch.startIn': 'Iniciar em',
+    'watch.startIn.fiat': 'Moeda fiduciária',
+    'watch.startIn.units': 'Unidades',
+    'watch.showTotal': 'Mostrar total no mostrador e no bloco do relógio',
+    'watch.backgroundActivityCheck': 'Verificação de atividade em segundo plano',
+    'watch.backgroundActivityCheck.help':
+        'Verifica os endereços públicos desta carteira algumas vezes por dia e alerta você quando a atividade muda.',
+    'watch.backgroundActivityRuns': 'Últimas execuções ({count})',
+    'watch.backgroundActivityNeverRun': 'Ainda não houve nenhuma verificação em segundo plano.',
+    'watch.value.on': 'Ativado',
+    'watch.value.off': 'Desativado',
+    'watch.status.title': 'Status',
+    'watch.status.paired': 'Emparelhado',
+    'watch.status.installed': 'Instalado',
+    'watch.status.reachable': 'Acessível',
+    'watch.status.lastSync': 'Última sincronização',
+    'watch.status.hint.pairApple': 'Emparelhe um relógio no aplicativo Apple Watch',
+    'watch.status.hint.installApple': 'Ative a XChain no aplicativo Apple Watch',
+    'watch.status.hint.installWear': 'Instale a XChain pelo Google Play no relógio',
+    'watch.status.hint.unreachable': 'Aproxime o relógio',
+    'watch.sendTestAlert': 'Enviar alerta de teste',
+    'watch.testAlert.title': 'Alerta de teste',
+    'watch.testAlert.body': 'Seu relógio está recebendo alertas.',
+    'watch.testAlert.notificationError':
+        'As notificações estão desativadas para a XChain Wallet. Abra Configurações, Preferências, Notificações e permita o envio do alerta de teste.',
+    'watch.removeData': 'Remover dados do relógio',
+    'watch.newActivity.title': 'Nova atividade',
+    'watch.newActivity.body': 'Abra a XChain Wallet para ver o que mudou.',
+    'watch.torUnavailable': 'Indisponível enquanto o roteamento Tor estiver ativado.',
+    'watch.openOnPhone': 'Abrir no telefone',
+    'watch.mobileAutopayNotice':
+        'O pagamento automático funciona somente enquanto a XChain Wallet está aberta neste telefone. Para mantê-lo funcionando quando você estiver longe, deixe o aplicativo para computador ou a extensão de navegador da XChain Wallet em execução.',
+};
+
+export default messages;
