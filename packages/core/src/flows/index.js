@@ -59,7 +59,6 @@ export { submitAction } from './submitAction.js';
 export { sendToken, normalizeSource } from './sendToken.js';
 export { buildSendPsbt } from './buildSendPsbt.js';
 export {
-    MAX_SEND_LEGS,
     MultiSendUnsupportedError,
     normalizeSendLegs,
     buildSendParams,

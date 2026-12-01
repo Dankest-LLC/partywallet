@@ -1608,6 +1608,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                             goBack();
                         }}
                         onReceive={() => { setReceivePrefill(null); setUnlockedView('receive'); }}
+                        onOpenSendList={() => setUnlockedView('send-list')}
                         onDone={() => {
                             setSendPrefill(null);
                             setUnlockedView('home');
