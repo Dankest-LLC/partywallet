@@ -36,6 +36,8 @@ import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/tokenDetail.js';
 import '../../i18n/locales/en/ui.js';
 import '../../i18n/locales/en/walletDetails.js';
+// PartyWallet fork seam: hide issuer actions whose destination view is unavailable.
+import { filterPartyTokenOwnerActions } from '../../../../party/src/visibility/tokenDetail.js';
 
 // The seven independent ISSUE v3 lock flags mirror TokenAdminForm.
 export const LOCK_FLAG_KEYS = ['max_supply', 'max_mint', 'mint', 'mint_supply', 'description', 'sleep', 'callback'];
@@ -151,7 +153,7 @@ export function buildTokenOwnerGroups({ assetInfo, sleepState, handlers, owner, 
         disabled: typeof handler !== 'function',
         disabledReason: unavailableReason,
     });
-    const actions = [
+    const actions = filterPartyTokenOwnerActions([
         ...approvedManageActions({
             ...options,
             assetInfo,
@@ -163,7 +165,7 @@ export function buildTokenOwnerGroups({ assetInfo, sleepState, handlers, owner, 
             ownerAction,
         }),
         ...extraActions,
-    ];
+    ]);
     const rowReason = (action) => {
         if (!action.disabled) return undefined;
         return action.disabledReason;
