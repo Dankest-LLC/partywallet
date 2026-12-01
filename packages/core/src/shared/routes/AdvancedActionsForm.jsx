@@ -225,6 +225,8 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
     const [formError, setFormError] = useState(/** @type {string | null} */ (null));
     // The field named by the blank-form refusal, so its input carries the error too.
     const [blankField, setBlankField] = useState(/** @type {string | null} */ (null));
+    // PartyWallet fork seam: Hold a protocol refusal's text for its field, apart from the form status.
+    const [blankFieldMessage, setBlankFieldMessage] = useState(/** @type {string | null} */ (null));
     const [submitError, setSubmitError] = useState(/** @type {string | null} */ (null));
     const [result, setResult] = useState(/** @type {any | null} */ (null));
     const [password, setPassword] = useState('');
@@ -459,6 +461,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         setValues((prev) => ({ ...prev, [field]: rawValue }));
         setValidation(null);
         setBlankField(null);
+        setBlankFieldMessage(null);
     }, []);
 
     function handleActionChange(nextAction) {
@@ -470,6 +473,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         setValidation(null);
         setFormError(null);
         setBlankField(null);
+        setBlankFieldMessage(null);
     }
 
     function handleChainChange(nextChainId) {
@@ -497,6 +501,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         if (fields.length > 0 && Object.keys(actionParams).every((k) => k === 'VERSION')) {
             const first = baseFieldName(fields[0]);
             setBlankField(first);
+            setBlankFieldMessage(null);
             setFormError(`Enter a value for ${first}.`);
             markError('action');
             return;
@@ -588,6 +593,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
             const partyRefusal = partyActionFieldRefusal(err);
             if (partyRefusal) {
                 setBlankField(partyRefusal.field);
+                setBlankFieldMessage(partyRefusal.message);
                 setFormError(partyRefusal.message);
                 markError('action');
                 return;
@@ -1053,7 +1059,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                         label={fieldLabel(base)}
                         help={rawFieldHelp(fieldName)}
                         value={raw}
-                        error={blankField === base ? formError || `Enter a value for ${base}.` : undefined}
+                        error={blankField === base ? blankFieldMessage || `Enter a value for ${base}.` : undefined}
                         onChange={(e) => handleFieldChange(base, e.target.value)}
                         autoCapitalize="off"
                         autoComplete="off"

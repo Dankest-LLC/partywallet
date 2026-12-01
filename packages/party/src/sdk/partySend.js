@@ -315,10 +315,13 @@ export function createPartySendService({ config, query, customServer, broadcastS
         let lastError;
         for (const server of servers) {
             try {
+                // Time out with a controller (Chrome 102 has no AbortSignal.timeout).
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), timeout ?? 15_000);
                 const response = await requestFetch(`${server.replace(/\/+$/, '')}${path}`, {
                     headers: { accept: 'application/json' },
-                    signal: AbortSignal.timeout(timeout ?? 15_000),
-                });
+                    signal: controller.signal,
+                }).finally(() => clearTimeout(timer));
                 const payload = await response.json();
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 return payload;
