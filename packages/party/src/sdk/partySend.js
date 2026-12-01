@@ -7,11 +7,9 @@ import { CounterpartyComposeClient } from '../../../protocol-counterparty/src/co
 import { CounterpartyBroadcastClient } from '../../../protocol-counterparty/src/broadcast.ts';
 import { DogepartyComposeClient } from '../../../protocol-dogeparty/src/compose.ts';
 import { DogepartyBroadcastClient } from '../../../protocol-dogeparty/src/broadcast.ts';
-import { base58Check } from '../../../protocol-dogeparty/src/decoder/binary.ts';
 import { actionCapability } from '../capabilities/actionCapabilities.js';
+import { protocolToWalletAddress, walletToProtocolAddress } from './addressForms.js';
 import { mapPartyActionRequest, partyActionRoute } from './partyActions.js';
-
-const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
 function bytesHex(value) {
     return Array.from(value, (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -35,22 +33,16 @@ function concatBytes(...parts) {
 }
 
 function dogepartyAddress(value, config) {
-    if (config.protocol !== 'dogeparty' || config.networkKind !== 'regtest') return value;
-    let number = 0n;
-    for (const character of value) {
-        const digit = BASE58_ALPHABET.indexOf(character);
-        if (digit < 0) return value;
-        number = number * 58n + BigInt(digit);
-    }
-    let encoded = number.toString(16);
-    if (encoded.length % 2) encoded = `0${encoded}`;
-    const decoded = Array.from(hexBytes(encoded));
-    for (const character of value) {
-        if (character !== '1') break;
-        decoded.unshift(0);
-    }
-    if (decoded.length !== 25 || decoded[0] !== 0x6f) return value;
-    return base58Check(Uint8Array.from([0x71, ...decoded.slice(1, 21)]));
+    return walletToProtocolAddress(value, config);
+}
+
+function dogecoinCoreAddress(value, config) {
+    return protocolToWalletAddress(value, config);
+}
+
+function isDispenserBuySummary(value) {
+    const summary = typeof value === 'string' ? value.trim() : '';
+    return summary.startsWith('Buy ') && summary.includes(' from dispenser #');
 }
 
 function compactSizeBytes(value) {
@@ -329,17 +321,24 @@ export function createPartySendService({ config, query, customServer, broadcastS
             );
             const quantity = decimalToAtomic(params.AMOUNT, divisible);
             const protocolDestination = dogepartyAddress(destination, config);
-            actionParams = {
-                destination: protocolDestination,
-                asset,
-                quantity,
-                ...(params.MEMO ? { memo: params.MEMO, memo_is_hex: false } : {}),
-                ...(config.protocol === 'counterparty'
-                    ? { use_enhanced_send: true, no_dispense: true }
-                    : {}),
-            };
+            const counterpartyDispense = config.protocol === 'counterparty'
+                && options.dispenserBuy === true;
+            if (counterpartyDispense) {
+                method = 'dispense';
+                actionParams = { dispenser: protocolDestination, quantity };
+            } else {
+                actionParams = {
+                    destination: protocolDestination,
+                    asset,
+                    quantity,
+                    ...(params.MEMO ? { memo: params.MEMO, memo_is_hex: false } : {}),
+                    ...(config.protocol === 'counterparty'
+                        ? { use_enhanced_send: true, no_dispense: true }
+                        : {}),
+                };
+            }
             if (asset.toUpperCase() === config.nativeAsset) {
-                expectedOutputs = [{ address: destination, value: quantity }];
+                expectedOutputs = [{ address: dogecoinCoreAddress(destination, config), value: quantity }];
             }
         } else {
             const mapped = await mapPartyActionRequest({
@@ -454,7 +453,9 @@ export function createPartySendService({ config, query, customServer, broadcastS
     });
 }
 
-export async function composePartySendForConfirm({ sdk, actionData, encoderOpts, source }) {
+export async function composePartySendForConfirm({
+    sdk, actionData, encoderOpts, source, dispenserBuy = actionData?.dispenserBuy === true,
+}) {
     const composed = await sdk.party.composeSend({
         actionData,
         sourceAddress: source,
@@ -463,6 +464,7 @@ export async function composePartySendForConfirm({ sdk, actionData, encoderOpts,
         fee: encoderOpts.fee,
         feePerKb: encoderOpts.feePerKb,
         utxos: encoderOpts.utxos,
+        dispenserBuy,
     });
     return {
         actionString: composed.actionString,
@@ -508,7 +510,11 @@ export async function partyPrebuiltPsbtForSend({ opts, actionData, source, nativ
         ...(opts.rbf !== undefined && { rbf: opts.rbf }),
     };
     const composed = await composePartySendForConfirm({
-        sdk, actionData, encoderOpts, source: source.address,
+        sdk,
+        actionData,
+        encoderOpts,
+        source: source.address,
+        dispenserBuy: opts.dispenserBuy === true || isDispenserBuySummary(opts.actionSummary),
     });
     return {
         psbtHex: composed.psbt,

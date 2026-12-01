@@ -15,6 +15,7 @@ import { submitWithSigner } from '../../../../packages/core/src/sdk/submitWithSi
 import { SoftwareSigner } from '../../../../packages/core/src/signers/SoftwareSigner.js';
 import { encodeWif } from '../../../../packages/core/src/crypto/wif.js';
 import { createPartySdkFactory } from '../../../../packages/party/src/sdk/createPartySdkFactory.js';
+import { partyPrebuiltPsbtForSend } from '../../../../packages/party/src/sdk/partySend.js';
 
 const require = createRequire(import.meta.url);
 const { XChainSDK } = require('xchain-sdk');
@@ -152,6 +153,35 @@ describe('PartyWallet Send protocol compose requests', () => {
         });
     });
 
+    it('composes a Counterparty dispenser Buy payment through the dispense route', async () => {
+        const requests = [];
+        const sdk = counterpartySdk(requests);
+
+        await partyPrebuiltPsbtForSend({
+            opts: {
+                sdkRegistry: { get: () => sdk },
+                chainId: 'bitcoin-testnet',
+                feePerKb: 1000,
+                actionSummary: 'Buy 1 fill from dispenser #42: 0.001 BTC for 10 PWFIXTURE',
+            },
+            actionData: {
+                action: 'SEND',
+                params: { TICK: 'BTC', AMOUNT: '0.001', DESTINATION: CP_SOURCE },
+            },
+            source: { address: CP_SOURCE, publicKey: PUBLIC_KEY },
+            nativeOut: { address: CP_SOURCE, value: '100000' },
+        });
+
+        const url = new URL(requests[0]);
+        expect(url.pathname).toBe(`/v2/addresses/${CP_SOURCE}/compose/dispense`);
+        expect(Object.fromEntries(url.searchParams)).toMatchObject({
+            dispenser: CP_SOURCE,
+            quantity: '100000',
+        });
+        expect(url.searchParams.has('no_dispense')).toBe(false);
+        expect(url.searchParams.has('asset')).toBe(false);
+    });
+
     it('converts a divisible Counterparty asset amount to atomic quantity', async () => {
         const requests = [];
         const sdk = counterpartySdk(requests);
@@ -261,6 +291,47 @@ describe('PartyWallet Send protocol compose requests', () => {
         });
         const balances = calls.find(({ body }) => body.method === 'get_balances');
         expect(balances.body.params.filters.value).toBe(DOGE_SOURCE);
+    });
+
+    it('compares a Dogeparty dispenser alias output in Dogecoin Core regtest form', async () => {
+        const calls = [];
+        vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+            const body = JSON.parse(String(init?.body));
+            calls.push({ url: String(input), body });
+            if (body.method === 'getrawtransaction') return json(dogepartyPrevious.response);
+            return json(dogepartySend.response);
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'dogecoin-regtest',
+            explorerUrl: 'https://dogeparty.example/rpc',
+        });
+        const coreSource = bitcoin.address.toBase58Check(
+            bitcoin.address.fromBase58Check(DOGE_SOURCE).hash,
+            0x6f,
+        );
+        const coreDestination = bitcoin.address.toBase58Check(
+            bitcoin.address.fromBase58Check(DOGE_DESTINATION).hash,
+            0x6f,
+        );
+
+        const result = await sdk.party.composeSend({
+            ...composeOptions({
+                source: coreSource,
+                destination: DOGE_DESTINATION,
+                asset: 'DOGE',
+                amount: '1',
+            }),
+            dispenserBuy: true,
+        });
+
+        const create = calls.find(({ body }) => body.method === 'create_send');
+        expect(create.body.params).toMatchObject({
+            source: DOGE_SOURCE,
+            destination: DOGE_DESTINATION,
+            asset: 'DOGE',
+            quantity: 100000000,
+        });
+        expect(result.expectedOutputs).toEqual([{ address: coreDestination, value: '100000000' }]);
     });
 
     it('converts a divisible Dogeparty asset amount to atomic quantity', async () => {
