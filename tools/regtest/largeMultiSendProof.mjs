@@ -25,6 +25,10 @@ const BATCH_READ_SIZE = 1_000;
 const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const REGTEST_UTXO_INTERVAL_MS = 5_000;
 const REGTEST_UTXO_TIMEOUT_MS = 180_000;
+const REGTEST_INDEX_TIMEOUT_MS = 240_000;
+const TESTNET_INDEX_TIMEOUT_MS = 60 * 60_000;
+const MAX_UNCONFIRMED_CHAIN_TRANSACTIONS = 50;
+const DEFAULT_XCHAIN_MINT_AMOUNT = 1_000n;
 const execFileAsync = promisify(execFile);
 
 function sha256(value) {
@@ -287,30 +291,53 @@ function shellQuote(value) {
     return `'${text.replaceAll("'", `'"'"'`)}'`;
 }
 
-export function buildTestnetTopUpRemoteCommand({ address, amount, cli }) {
+function positiveNumber(value, label) {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number <= 0) throw new Error(`${label} must be a positive number`);
+    return number;
+}
+
+function positiveInteger(value, label) {
+    const number = Number(value);
+    if (!Number.isSafeInteger(number) || number <= 0) {
+        throw new Error(`${label} must be a positive integer`);
+    }
+    return number;
+}
+
+export function buildTestnetTopUpRemoteCommand({
+    address,
+    amount,
+    cli,
+    feeRate = process.env.XCHAIN_TESTNET_TOPUP_FEE_RATE || 3,
+}) {
+    const rate = String(positiveNumber(feeRate, 'XCHAIN_TESTNET_TOPUP_FEE_RATE'));
     const script = [
         'set -eu',
         'address="$1"',
         'amount="$2"',
         'cli="$3"',
+        'fee_rate="$4"',
         'chain="$($cli getblockchaininfo | node -e "let s=\'\';process.stdin.on(\'data\',c=>s+=c).on(\'end\',()=>process.stdout.write(JSON.parse(s).chain))")"',
         '[ "$chain" = testnet4 ] || [ "$chain" = test ]',
         'valid="$($cli validateaddress "$address" | node -e "let s=\'\';process.stdin.on(\'data\',c=>s+=c).on(\'end\',()=>process.stdout.write(String(JSON.parse(s).isvalid)))")"',
         '[ "$valid" = true ]',
-        '$cli -rpcwallet=testnet-distribution-stash sendtoaddress "$address" "$amount"',
+        '$cli -rpcwallet=testnet-distribution-stash sendtoaddress "$address" "$amount" "" "" false false null unset null "$fee_rate"',
     ].join('; ');
-    return ['sh', '-c', script, 'large-multisend-topup', address, amount, cli]
+    return ['sh', '-c', script, 'large-multisend-topup', address, amount, cli, rate]
         .map(shellQuote)
         .join(' ');
 }
 
-async function guardedTestnetTopUp(address, amount) {
-    const host = process.env.XCHAIN_TESTNET_SSH;
-    const cli = process.env.XCHAIN_TESTNET_BITCOIN_CLI;
+async function guardedTestnetTopUp(address, amount, env = process.env) {
+    const host = env.XCHAIN_TESTNET_SSH;
+    const cli = env.XCHAIN_TESTNET_BITCOIN_CLI;
     if (!host || !cli) {
         throw new Error('TBTC top-up needs XCHAIN_TESTNET_SSH and XCHAIN_TESTNET_BITCOIN_CLI');
     }
-    const command = buildTestnetTopUpRemoteCommand({ address, amount, cli });
+    const command = buildTestnetTopUpRemoteCommand({
+        address, amount, cli, feeRate: env.XCHAIN_TESTNET_TOPUP_FEE_RATE || 3,
+    });
     await execFileAsync('ssh', [host, command], {
         timeout: 120_000, encoding: 'utf8',
     });
@@ -341,6 +368,65 @@ export async function waitForEncoderUtxo({
         }
         await sleep(Math.min(intervalMs, remaining));
     }
+}
+
+export function xchainMintAmount(tokenInfo) {
+    const row = Array.isArray(tokenInfo) ? tokenInfo[0] : tokenInfo;
+    const value = row?.mints?.max ?? row?.mintMax ?? row?.MAX_MINT;
+    try {
+        const amount = BigInt(String(value ?? '').trim());
+        return amount > 0n ? amount.toString() : DEFAULT_XCHAIN_MINT_AMOUNT.toString();
+    } catch {
+        return DEFAULT_XCHAIN_MINT_AMOUNT.toString();
+    }
+}
+
+function transactionConfirmed(value) {
+    const row = value?.data && typeof value.data === 'object' ? value.data : value;
+    const height = Number(row?.block_height ?? row?.block_index ?? row?.blockIndex);
+    return Number.isSafeInteger(height) && height > 0;
+}
+
+async function waitForTransactionConfirmation({
+    sdk,
+    txid,
+    timeoutMs,
+    intervalMs = 15_000,
+    now = Date.now,
+    sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
+}) {
+    if (!txid) throw new Error('cannot keep the transaction chain within 50 without a prior txid');
+    const getTxBlock = sdk?.encoder?.getTxBlock;
+    const getTransaction = sdk?.getTransaction;
+    if (typeof getTxBlock !== 'function' && typeof getTransaction !== 'function') {
+        throw new Error('cannot wait for transaction confirmation: the SDK has no inclusion reader');
+    }
+    const deadline = now() + timeoutMs;
+    while (true) {
+        let confirmed = false;
+        if (typeof getTxBlock === 'function') {
+            try { confirmed = transactionConfirmed(await getTxBlock.call(sdk.encoder, txid)); } catch {}
+        }
+        if (!confirmed && typeof getTransaction === 'function') {
+            try { confirmed = transactionConfirmed(await getTransaction.call(sdk, txid, 'tx_hash')); } catch {}
+        }
+        if (confirmed) return;
+        const remaining = deadline - now();
+        if (remaining <= 0) throw new Error(`transaction ${txid} did not confirm before timeout`);
+        await sleep(Math.min(intervalMs, remaining));
+    }
+}
+
+function storedBroadcastTransactionCount(storedJob) {
+    if (!storedJob) return 0;
+    const txids = new Set();
+    for (const batch of storedJob.batches ?? []) {
+        if (batch.fundingState === 'broadcast' && batch.fundingTxid) txids.add(batch.fundingTxid);
+        if (batch.state === 'broadcast') {
+            for (const txid of batch.txids ?? [batch.txid]) if (txid) txids.add(txid);
+        }
+    }
+    return txids.size;
 }
 
 export async function liveRuntime({ network, storedJob = null }, dependencies = {}) {
@@ -376,12 +462,12 @@ export async function liveRuntime({ network, storedJob = null }, dependencies = 
         key = sdk.wallet.generateKeyPair();
     }
     const publicKey = key.publicKeyHex ?? key.publicKey;
-    const address = sdk.wallet.deriveAddress(publicKey, { type: 'p2pkh' });
+    const address = sdk.wallet.deriveAddress(publicKey, { type: 'p2wpkh' });
     const tick = `LMP${Date.now().toString(36).toUpperCase()}`;
-    const submit = async (action, params) => sdk.submitAction(
-        { action, params },
-        { pubkey: publicKey, change: address, utxos: await sdk.getUTXOs(address) },
-        { wif: key.wif, waitForIndexer: true, requireValid: true, timeout: 240_000 },
+    const indexTimeoutMs = positiveInteger(
+        env.XCHAIN_PROOF_INDEX_TIMEOUT_MS
+            || (network === 'regtest' ? REGTEST_INDEX_TIMEOUT_MS : TESTNET_INDEX_TIMEOUT_MS),
+        'XCHAIN_PROOF_INDEX_TIMEOUT_MS',
     );
     const regtestRemote = {
         host: env.XCHAIN_REGTEST_SSH || 'localhost',
@@ -389,6 +475,7 @@ export async function liveRuntime({ network, storedJob = null }, dependencies = 
     };
     const callRemoteBitcoin = dependencies.remoteBitcoin ?? remoteBitcoin;
     const waitOptions = dependencies.waitForUtxoOptions ?? {};
+    const confirmationOptions = dependencies.waitForConfirmationOptions ?? {};
     const mineRegtest = async ({ blocks, expectedTxid, label }) => {
         for (let block = 1; block <= blocks; block += 1) {
             await callRemoteBitcoin(['-generate', '1'], regtestRemote);
@@ -397,22 +484,96 @@ export async function liveRuntime({ network, storedJob = null }, dependencies = 
             });
         }
     };
+    const capacity = sendBatchCapacity({
+        chain: defaultRegistry().get(id), signerSupportsEnvelope: true,
+    });
+    const secret = {
+        ...(network === 'regtest' ? { regtestWif: key.wif } : {}),
+        unconfirmedTransactions: Number(storedJob?.proof?.unconfirmedTransactions ?? 0)
+            + storedBroadcastTransactionCount(storedJob),
+        lastUnconfirmedTxid: storedJob?.proof?.lastUnconfirmedTxid ?? null,
+    };
+    let pendingTransactions = secret.unconfirmedTransactions;
+    let lastUnconfirmedTxid = secret.lastUnconfirmedTxid;
+    const rememberLastTxid = (value) => {
+        const txid = value?.txid ?? value?.tx_hash ?? value?.hash
+            ?? value?.revealTxid ?? value?.revealTxHash;
+        if (txid) {
+            lastUnconfirmedTxid = String(txid);
+            secret.lastUnconfirmedTxid = lastUnconfirmedTxid;
+        }
+    };
+    const reserveBroadcasts = async (count, txid) => {
+        if (pendingTransactions + count > MAX_UNCONFIRMED_CHAIN_TRANSACTIONS) {
+            if (network === 'regtest') {
+                await mineRegtest({ blocks: 1, label: 'regtest cluster-limit confirmation' });
+            } else {
+                await waitForTransactionConfirmation({
+                    sdk, txid: lastUnconfirmedTxid, timeoutMs: indexTimeoutMs, ...confirmationOptions,
+                });
+            }
+            pendingTransactions = 0;
+        }
+        pendingTransactions += count;
+        secret.unconfirmedTransactions = pendingTransactions;
+        if (txid) rememberLastTxid({ txid });
+    };
+    const submit = async (action, params) => {
+        await reserveBroadcasts(2);
+        const result = await sdk.submitAction(
+            { action, params },
+            { pubkey: publicKey, change: address, utxos: await sdk.getUTXOs(address) },
+            { wif: key.wif, waitForIndexer: true, requireValid: true, timeout: indexTimeoutMs },
+        );
+        rememberLastTxid(result);
+        return result;
+    };
+    const batchTransactionCount = capacity.carrier === 'envelope' ? 2 : 1;
     return {
         tick,
         source: { address, publicKey, addressId: 'proof-source' },
-        secret: network === 'regtest' ? { regtestWif: key.wif } : {},
+        secret,
         sdk,
         signer: {
             async signPsbt({ psbtHex }) { return sdk.wallet.signPsbt(psbtHex, key.wif); },
         },
-        capacity: sendBatchCapacity({
-            chain: defaultRegistry().get(id), signerSupportsEnvelope: true,
-        }),
+        capacity,
+        async beforeRun() {
+            if (!storedJob) return;
+            const signedFunding = new Set((storedJob.batches ?? [])
+                .filter((batch) => batch.fundingState === 'signed' && batch.fundingTxid)
+                .map((batch) => batch.fundingTxid));
+            const signedBatches = (storedJob.batches ?? [])
+                .filter((batch) => batch.state === 'signed');
+            const count = signedFunding.size + signedBatches.reduce(
+                (sum, batch) => sum + Math.max(1, batch.txids?.length ?? batchTransactionCount),
+                0,
+            );
+            if (count > 0) {
+                const last = signedBatches.at(-1)?.txids?.at(-1) ?? [...signedFunding].at(-1);
+                await reserveBroadcasts(count, last);
+            }
+        },
+        async onProgress(phase, data) {
+            if (phase === 'funding-signed') await reserveBroadcasts(1, data?.txid);
+            if (phase === 'signed') await reserveBroadcasts(batchTransactionCount, data?.txid);
+            if (['funding-broadcast', 'funding-rebroadcast', 'broadcast', 'rebroadcast'].includes(phase)) {
+                rememberLastTxid(data);
+            }
+        },
         async prepare({ total, plan }) {
             if (network === 'regtest') {
                 const fundingTxid = await callRemoteBitcoin(['sendtoaddress', address, '10'], regtestRemote);
                 await mineRegtest({ blocks: 3, expectedTxid: fundingTxid, label: 'regtest funding output' });
-                await submit('MINT', { VERSION: '0', TICK: 'XCHAIN', AMOUNT: '1000000' });
+                pendingTransactions = 0;
+                secret.unconfirmedTransactions = 0;
+                let tokenInfo = null;
+                try {
+                    if (typeof sdk.getToken === 'function') tokenInfo = await sdk.getToken('XCHAIN');
+                } catch {}
+                await submit('MINT', {
+                    VERSION: '0', TICK: 'XCHAIN', AMOUNT: xchainMintAmount(tokenInfo),
+                });
             } else {
                 const quote = estimateJobFee(plan, 2);
                 const required = BigInt(quote.fundingTotal + quote.fee);
@@ -421,7 +582,9 @@ export async function liveRuntime({ network, storedJob = null }, dependencies = 
                 ), 0n);
                 if (available < required) {
                     const shortfall = Number(required - available) / 1e8;
-                    await guardedTestnetTopUp(address, Math.max(shortfall * 1.25, 0.001).toFixed(8));
+                    await guardedTestnetTopUp(
+                        address, Math.max(shortfall * 1.25, 0.001).toFixed(8), env,
+                    );
                     const fundingDeadline = Date.now() + 1_800_000;
                     let funded = false;
                     while (Date.now() < fundingDeadline) {
@@ -453,6 +616,8 @@ export async function liveRuntime({ network, storedJob = null }, dependencies = 
         async finish() {
             if (network === 'regtest') {
                 await mineRegtest({ blocks: 3, label: 'regtest mined output' });
+                pendingTransactions = 0;
+                secret.unconfirmedTransactions = 0;
             }
         },
     };
@@ -474,7 +639,10 @@ export async function generateRecipientRows(options = {}) {
             address = deterministicP2pkh(`large-proof-recipient-${index}`);
         } else {
             const key = runtime.sdk.wallet.generateKeyPair();
-            address = runtime.sdk.wallet.deriveAddress(key.publicKeyHex ?? key.publicKey, { type: 'p2pkh' });
+            address = runtime.sdk.wallet.deriveAddress(
+                key.publicKeyHex ?? key.publicKey,
+                { type: 'p2wpkh' },
+            );
         }
         rows.push({ address, amount: amountFor(index) });
     }
@@ -572,7 +740,8 @@ async function prepareWorker(options) {
         job: { ...plan, ...job }, store: snapshots, reconcile: jobReconciler(),
         estimateFee: (current, rate) => estimateJobFee(current, rate),
         signer: runtime.signer, sdk: runtime.sdk,
-        onProgress(phase) {
+        async onProgress(phase, data) {
+            await runtime.onProgress?.(phase, data);
             if (phase !== 'signed') return;
             signed += 1;
             if (options.interruptAfter !== null && signed === options.interruptAfter) process.exit(75);
@@ -588,10 +757,12 @@ async function resumeWorker(options) {
     const stored = await snapshots.get(listed[0].jobId);
     const signedAtResume = stored.batches.filter((batch) => batch.state === 'signed').length;
     const runtime = await runtimeFor({ network: options.network, storedJob: stored });
+    await runtime.beforeRun?.();
     const result = await runJob({
         job: stored, store: snapshots, reconcile: jobReconciler(),
         estimateFee: (current, rate) => estimateJobFee(current, rate),
         signer: runtime.signer, sdk: runtime.sdk,
+        onProgress: runtime.onProgress,
     });
     if (result.status !== 'complete') throw new Error(`resumed job ended ${result.status}`);
     await runtime.finish(result.job);
@@ -669,6 +840,10 @@ async function parent(options) {
     const stem = options.report.replace(/\.[^./]+$/, '');
     options.store ||= `${stem}.store.json`;
     options.csv ||= `${stem}.csv`;
+    const existing = await loadJson(options.store);
+    if (existing.length > 0) {
+        throw new Error(`refusing fresh run: --store ${options.store} already holds a job`);
+    }
     const first = await child(options, 'prepare');
     const wanted = options.interruptAfter === null ? 0 : 75;
     if (first.code !== wanted) {
