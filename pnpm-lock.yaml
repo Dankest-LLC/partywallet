@@ -14,7 +14,7 @@ overrides:
   xcode>uuid: ^11.1.1
   tar: ^7.5.7
   bitcoinjs-lib@5: ^5.2.1
-  ws: ^8.20.1
+  ws: ^8.23.0
   brace-expansion@5: ^5.0.12
   vite: '>=6.4.4 <7'
   protobufjs: ^7.5.8
@@ -257,7 +257,7 @@ importers:
         version: 18.3.1(react@18.3.1)
       xchain-sdk:
         specifier: npm:@dankest-llc/xchain-sdk@0.28.2
-        version: '@dankest-llc/xchain-sdk@0.28.2(@dankest-llc/xchain-connect@1.0.0)(typescript@5.9.3)'
+        version: '@dankest-llc/xchain-sdk@0.28.2(@dankest-llc/xchain-connect@1.0.1)(typescript@5.9.3)'
     devDependencies:
       '@vitejs/plugin-react':
         specifier: ^4.3.0
@@ -340,7 +340,7 @@ importers:
         version: 18.3.1(react@18.3.1)
       xchain-sdk:
         specifier: npm:@dankest-llc/xchain-sdk@0.28.2
-        version: '@dankest-llc/xchain-sdk@0.28.2(@dankest-llc/xchain-connect@1.0.0)(typescript@5.9.3)'
+        version: '@dankest-llc/xchain-sdk@0.28.2(@dankest-llc/xchain-connect@1.0.1)(typescript@5.9.3)'
     devDependencies:
       '@vitejs/plugin-basic-ssl':
         specifier: ^1.1.0
@@ -777,8 +777,8 @@ packages:
     resolution: {integrity: sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==}
     engines: {node: '>=18'}
 
-  '@dankest-llc/xchain-connect@1.0.0':
-    resolution: {integrity: sha512-Z7xxFf1N+hy1jiXfEvnfBTSAsNXlSdDuyJEhuMb6sGl9pPK1JF5Ofm46apcN4pzelbMKOqeS9cptwSyVYbPhiw==}
+  '@dankest-llc/xchain-connect@1.0.1':
+    resolution: {integrity: sha512-bngh3htSphJdfaQWLV4/XYS3bN0oJRQ4VUOlUsw1AkQySSF9nEshJq2ZO1sZpR0fqOmeBROxeVyTF/ruo4qybQ==}
 
   '@dankest-llc/xchain-sdk@0.28.2':
     resolution: {integrity: sha512-ks/y0V1EzKEQ8hbcLea5dizswKnk+O88els8ysTIXR1nOboda37iSRpQzprCSm4ap69Z7wHWVHsBNqQjVQuvtQ==}
@@ -4333,8 +4333,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@8.21.0:
-    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -4944,10 +4944,10 @@ snapshots:
 
   '@csstools/css-tokenizer@3.0.4': {}
 
-  '@dankest-llc/xchain-connect@1.0.0':
+  '@dankest-llc/xchain-connect@1.0.1':
     optional: true
 
-  '@dankest-llc/xchain-sdk@0.28.2(@dankest-llc/xchain-connect@1.0.0)(typescript@5.9.3)':
+  '@dankest-llc/xchain-sdk@0.28.2(@dankest-llc/xchain-connect@1.0.1)(typescript@5.9.3)':
     dependencies:
       '@bitcoinerlab/secp256k1': 2.0.0
       '@brandonblack/musig': 0.0.1-alpha.1
@@ -4969,10 +4969,10 @@ snapshots:
       mathjs: 15.2.0
       uint8array-tools: 0.0.10
       valibot: 1.5.0(typescript@5.9.3)
-      ws: 8.21.0
+      ws: 8.23.1
       zod: 4.6.7
     optionalDependencies:
-      '@dankest-llc/xchain-connect': 1.0.0
+      '@dankest-llc/xchain-connect': 1.0.1
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - bufferutil
@@ -5003,7 +5003,7 @@ snapshots:
       mathjs: 15.2.0
       uint8array-tools: 0.0.10
       valibot: 1.5.0(typescript@5.9.3)
-      ws: 8.21.0
+      ws: 8.23.1
       zod: 4.6.7
     optionalDependencies:
       '@dankest-llc/xchain-connect': link:packages/connect
@@ -7452,7 +7452,7 @@ snapshots:
       whatwg-encoding: 3.1.1
       whatwg-mimetype: 4.0.0
       whatwg-url: 14.2.0
-      ws: 8.21.0
+      ws: 8.23.1
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - bufferutil
@@ -8771,7 +8771,7 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@8.21.0: {}
+  ws@8.23.1: {}
 
   xcode@4.0.0:
     dependencies:
