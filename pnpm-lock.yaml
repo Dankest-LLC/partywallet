@@ -173,6 +173,18 @@ importers:
       '@ledgerhq/hw-transport-webhid':
         specifier: ^6.35.0
         version: 6.35.1
+      '@partywallet/party':
+        specifier: workspace:*
+        version: link:../party
+      '@partywallet/protocol-api':
+        specifier: workspace:*
+        version: link:../protocol-api
+      '@partywallet/protocol-counterparty':
+        specifier: workspace:*
+        version: link:../protocol-counterparty
+      '@partywallet/protocol-dogeparty':
+        specifier: workspace:*
+        version: link:../protocol-dogeparty
       '@xchain-wallet/core':
         specifier: workspace:*
         version: link:../core

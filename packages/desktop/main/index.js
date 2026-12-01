@@ -56,7 +56,7 @@ import * as sdkModule from 'xchain-sdk';
 import * as preflightNumeric from 'xchain-sdk/src/preflight/numeric.js';
 import * as preflightAmountFormat from 'xchain-sdk/src/preflight/checks/amount_format.js';
 // PartyWallet fork seam: replace adaptXChainSDK with protocol-backed PartyWallet reads.
-import { createPartySdkFactory } from '../../party/src/sdk/createPartySdkFactory.js';
+import { createPartySdkFactory } from '@partywallet/party/sdk/createPartySdkFactory.js';
 
 import { IPC_CHANNEL } from './messageHost.js';
 // Pre-host + runtime helpers live in the pure-JS runtime module so the
