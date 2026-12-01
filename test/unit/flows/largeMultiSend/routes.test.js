@@ -1,0 +1,214 @@
+// @vitest-environment node
+// Copyright © 2025–2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { describe, expect, it, vi } from 'vitest';
+import { defaultRegistry } from '../../../../packages/core/src/registry/index.js';
+import {
+    handleLargeMultiSendList,
+    handleLargeMultiSendResume,
+    handleLargeMultiSendStart,
+    handleLargeMultiSendStatus,
+} from '../../../../packages/core/src/flows/largeMultiSend/routes.js';
+import { createBackgroundHost } from '../../../../packages/extension/src/background/createBackgroundHost.js';
+
+const SOURCE = Object.freeze({
+    id: 'address-1',
+    accountId: 'account-1',
+    address: 'nZlargeMultiSendSource',
+    publicKey: `02${'11'.repeat(32)}`,
+    derivationPath: "m/44'/1'/0'/0/0",
+});
+
+function collection(initial = []) {
+    const records = new Map(initial.map((record) => [record.id, structuredClone(record)]));
+    return {
+        get: vi.fn(async (id) => structuredClone(records.get(id) ?? null)),
+        list: vi.fn(async () => [...records.values()].map((record) => structuredClone(record))),
+        put: vi.fn(async (record) => {
+            records.set(record.id, structuredClone(record));
+            return structuredClone(record);
+        }),
+    };
+}
+
+function fakeVault() {
+    return {
+        pendingTxs: collection(),
+        addresses: {
+            findBy: vi.fn(async (field, value) => (
+                field === 'address' && value === SOURCE.address ? [SOURCE] : []
+            )),
+        },
+        accounts: { get: vi.fn(async () => ({ id: 'account-1', walletId: 'wallet-1' })) },
+        wallets: collection(),
+        settings: { get: vi.fn(async () => ({})) },
+    };
+}
+
+function fakeRuntime() {
+    const composed = new Map();
+    const network = new Set();
+    const broadcasts = [];
+    const encoder = {
+        getFeeTiers: vi.fn(async () => ({ high: { rate: 99 } })),
+        createTx: vi.fn(async (request) => {
+            if (request.customOutputs) {
+                return {
+                    psbt: 'funding-psbt',
+                    outputs: request.customOutputs.map((output, vout) => ({
+                        ...output,
+                        vout,
+                        scriptPubKey: `funding-script-${vout}`,
+                    })),
+                };
+            }
+            const psbt = `action-psbt-${composed.size}`;
+            composed.set(psbt, request.data);
+            return { psbt, encoding: 'OP_RETURN' };
+        }),
+        broadcastTx: vi.fn(async (hex) => {
+            broadcasts.push(hex);
+            network.add(hex.replace('signed-', 'txid-'));
+        }),
+    };
+    const signer = {
+        kind: 'ledger',
+        signPsbt: vi.fn(async ({ psbtHex }) => ({
+            txHex: `signed-${psbtHex}`,
+            txid: `txid-${psbtHex}`,
+        })),
+    };
+    const sdk = {
+        encoder,
+        wallet: { decomposePsbt: vi.fn(() => ({ inputs: [{}], outputs: [] })) },
+        decoder: {
+            assertCarrierBinding: vi.fn(({ psbt, actionString }) => {
+                if (composed.get(psbt) !== actionString) throw new Error('carrier mismatch');
+            }),
+        },
+        transaction: vi.fn(async (txid) => (
+            network.has(txid) ? { block_index: 10 } : null
+        )),
+    };
+    return { broadcasts, sdk, signer };
+}
+
+function harness() {
+    const runtime = fakeRuntime();
+    const vault = fakeVault();
+    return {
+        ...runtime,
+        vault,
+        deps: {
+            vault,
+            chainRegistry: defaultRegistry(),
+            sdkRegistry: { get: () => runtime.sdk },
+            signer: runtime.signer,
+        },
+    };
+}
+
+function request() {
+    return {
+        walletId: 'wallet-1',
+        chainId: 'dogecoin-regtest',
+        from: SOURCE.address,
+        rows: [
+            { address: 'nZrecipientOne', tick: 'DANK', amount: '1' },
+            { address: 'nZrecipientTwo', tick: 'DANK', amount: '2' },
+        ],
+        feeRate: 2,
+    };
+}
+
+function backgroundHost(vault) {
+    return createBackgroundHost({
+        vault,
+        chainRegistry: defaultRegistry(),
+        sdkRegistry: { get: () => ({}), for: () => ({}) },
+        signerPool: { get: () => null, has: () => false },
+        approvals: { request: async () => ({ approved: true }) },
+        bridgeEvents: { emit() {} },
+        getDiagnosticContext: () => ({}),
+        broadcastQueueStorage: null,
+        signThrottleStorage: null,
+        logConsoleStorage: null,
+    });
+}
+
+describe('large multi-send host routes', () => {
+    it('plans, stores, signs and broadcasts a start through the real flow modules', async () => {
+        const h = harness();
+        const result = await handleLargeMultiSendStart(request(), h.deps);
+
+        expect(result).toEqual({ jobId: expect.stringMatching(/^[0-9a-f]{64}$/) });
+        expect(h.broadcasts).toEqual(['signed-funding-psbt', 'signed-action-psbt-0']);
+        expect(h.signer.signPsbt).toHaveBeenCalledTimes(2);
+        expect(h.vault.pendingTxs.put).toHaveBeenCalled();
+        expect(h.sdk.encoder.createTx.mock.calls.map(([input]) => input.feePerKb))
+            .toEqual([2000, 2000]);
+
+        await expect(handleLargeMultiSendStatus({
+            walletId: 'wallet-1', jobId: result.jobId,
+        }, h.deps)).resolves.toEqual({
+            state: 'complete',
+            batchIndex: 0,
+            batchCount: 1,
+            batches: [{ index: 0, state: 'broadcast', txids: ['txid-action-psbt-0'] }],
+            stoppedReason: null,
+        });
+    });
+
+    it('lists only unfinished jobs for the requested wallet', async () => {
+        const h = harness();
+        h.sdk.decoder.assertCarrierBinding.mockImplementation(() => {
+            throw new Error('changed carrier');
+        });
+        const { jobId } = await handleLargeMultiSendStart(request(), h.deps);
+
+        await expect(handleLargeMultiSendList({ walletId: 'wallet-1' }, h.deps))
+            .resolves.toEqual({
+                jobs: [{
+                    jobId,
+                    state: 'stopped',
+                    batchIndex: 0,
+                    batchCount: 1,
+                    batches: [{ index: 0, state: 'stopped', txids: [] }],
+                    stoppedReason: 'LARGE_MULTI_SEND_ACTION_MISMATCH',
+                }],
+            });
+        await expect(handleLargeMultiSendList({ walletId: 'another-wallet' }, h.deps))
+            .resolves.toEqual({ jobs: [] });
+    });
+
+    it('resumes from the stored plan and reconciles without signing a paid batch again', async () => {
+        const h = harness();
+        const { jobId } = await handleLargeMultiSendStart(request(), h.deps);
+        const signCount = h.signer.signPsbt.mock.calls.length;
+
+        await expect(handleLargeMultiSendResume({ walletId: 'wallet-1', jobId }, h.deps))
+            .resolves.toEqual({ jobId });
+        expect(h.signer.signPsbt).toHaveBeenCalledTimes(signCount);
+        expect(h.broadcasts).toEqual(['signed-funding-psbt', 'signed-action-psbt-0']);
+        const status = await handleLargeMultiSendStatus({ walletId: 'wallet-1', jobId }, h.deps);
+        expect(status.batches).toEqual([
+            { index: 0, state: 'confirmed', txids: ['txid-action-psbt-0'] },
+        ]);
+    });
+
+    it('dispatches largeMultiSend.list through the real background host', async () => {
+        const host = backgroundHost(fakeVault());
+        expect(host.types()).toEqual(expect.arrayContaining([
+            'largeMultiSend.start',
+            'largeMultiSend.status',
+            'largeMultiSend.resume',
+            'largeMultiSend.list',
+        ]));
+
+        await expect(host.handle({
+            type: 'largeMultiSend.list',
+            request: { walletId: 'wallet-1' },
+        })).resolves.toEqual({ ok: true, result: { jobs: [] } });
+    });
+});
