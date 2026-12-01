@@ -264,6 +264,8 @@ export function mempoolRowToEntry({ chainId, address, row, ownAddresses, observe
             source,
             destination: destinations[0] || '',
             data: String(row?.data || ''),
+            // PartyWallet fork seam: Preserve the protocol marker for detail capabilities.
+            ...(row?.party_protocol ? { party_protocol: String(row.party_protocol) } : {}),
         },
         link: null,
         pending: {

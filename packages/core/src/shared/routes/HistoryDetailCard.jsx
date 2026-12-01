@@ -69,6 +69,8 @@ import facts from './FactRows.module.css';
 import { NATIVE_TICKER_BY_COIN, OFFLINE_ACTION_REASON, PENDING_WARNING_STATES, chainRegistry, coinOfChainId, describePendingAction, formatTimestamp, historyAmountDirection, peerAddressOfEntry, pendingCopyFor, pendingStateOf } from './HistoryShared.jsx';
 
 import { ExplorerFavicon } from '../components/ExplorerFavicon.jsx';
+// PartyWallet fork seam: Apply protocol history capabilities at the detail boundary.
+import { PARTY_HISTORY_FEATURES } from '../../../../party/src/sdk/history.js';
 
 /**
  * Inline detail card. For LINK-threaded entries we render two
@@ -132,7 +134,8 @@ export function DetailCard({ entry, chainTip, walletId, showFiatInHistory, fiatC
     // shared MessageHost stays singleton across windows. Surfaces on
     // desktop only; extension popup + web SPA have no equivalent
     // multi-window primitive.
-    const isPending = !entry.blockIndex;
+    // PartyWallet fork seam: Confirm protocol rows even when their explorer omits block height.
+    const isPending = !entry.blockIndex && entry.raw?.confirmed !== true;
     const detachAvailable = shell === 'desktop'
         && isPending
         && typeof globalThis.xchainWalletWindow?.openDetached === 'function';
@@ -228,8 +231,9 @@ export function DetailCard({ entry, chainTip, walletId, showFiatInHistory, fiatC
         description: 'Send the public transaction facts through another app',
         icon: <Icon.UploadIcon />,
         onClick: async () => {
+            // PartyWallet fork seam: Brand the shared receipt title from the product identity.
             const outcome = await shareOrCopy({
-                title: 'XChain transaction receipt',
+                title: `${branding.PRODUCT_NAME} transaction receipt`,
                 text: receipt,
             }, receipt);
             if (outcome === ShareOutcome.COPIED) {
@@ -914,7 +918,10 @@ function fullDetailRows(entry, balancesHidden = false, chainTip = null, walletAd
     const timestamp = entry.timestamp ?? raw.timestamp ?? raw.block_time ?? raw.blockTime;
     const memo = firstPopulatedValue(raw, ['memo', 'MEMO']);
     const primaryExplorer = Array.isArray(explorerLinks) ? explorerLinks[0] : null;
-    const actionIndex = firstPopulatedValue(entry, ['actionIndex']);
+    // PartyWallet fork seam: Hide the synthetic index used only to stabilize Dogeparty rows.
+    const actionIndex = entry?.raw?.synthetic_action_index
+        ? null
+        : firstPopulatedValue(entry, ['actionIndex']);
     const txHash = firstPopulatedValue(entry, ['txHash', 'txid']);
     const entrySource = firstPopulatedValue(entry, ['source']);
     const walletAddress = firstPopulatedValue(entry, ['address']);
@@ -1178,7 +1185,9 @@ function explorerLinksFor(entry, settings) {
     // XChain actions have their own detail page. Plain transfers keep the
     // third-party transaction links below when that network has coverage.
     const hasActionIndex = actionIndex != null;
-    const xchainUrl = (hasActionIndex || txHash) ? explorerPageUrl({
+    // PartyWallet fork seam: Use native-chain explorers instead of the unavailable XChain explorer.
+    const xchainUrl = (!entry?.raw?.party_protocol || PARTY_HISTORY_FEATURES.xchainExplorer)
+        && (hasActionIndex || txHash) ? explorerPageUrl({
         chainId: entry.chainId,
         kind: hasActionIndex ? 'action' : 'transaction',
         value: hasActionIndex ? actionIndex : txHash,

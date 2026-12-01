@@ -90,6 +90,8 @@ import { chainRegistry, peerCacheKey, OFFLINE_ACTION_REASON, DoubleChevron, coin
 import filterPanel from './HistoryFilterPanel.module.css';
 import { EntryRow } from './HistoryEntryRow.jsx';
 import { ActionDetail } from './ActionDetail.jsx';
+// PartyWallet fork seam: Disable explorer features that its protocol reads cannot serve.
+import { PARTY_HISTORY_FEATURES } from '../../../../party/src/sdk/history.js';
 
 export { DetailCard, detailTransferDirection, detailActionLabel } from './HistoryDetailCard.jsx';
 export { isGeneratedAddressLabel, EntryRow } from './HistoryEntryRow.jsx';
@@ -361,7 +363,10 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
         /** @type {Record<string, number>} */ ({}),
     );
     const [enabledChains, setEnabledChains] = useState(/** @type {Set<string>} */ (new Set()));
-    const [crossChainOnly, setCrossChainOnly] = useState(Boolean(rememberedView?.crossChainOnly));
+    // PartyWallet fork seam: Ignore remembered LINK filters when LINK reads are unavailable.
+    const [crossChainOnly, setCrossChainOnly] = useState(Boolean(
+        PARTY_HISTORY_FEATURES.links && rememberedView?.crossChainOnly,
+    ));
     const [multisigOnly, setMultisigOnly] = useState(Boolean(rememberedView?.multisigOnly));
     const [multisigAddress, setMultisigAddress] = useState(/** @type {string | null} */ (null));
     const [groupingMode, setGroupingModeState] = useState(
@@ -574,6 +579,8 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
     // isn't in the registry.
     useEffect(() => {
         let cancelled = false;
+        // PartyWallet fork seam: Skip the XChain multisig probe on protocol-backed chains.
+        if (!PARTY_HISTORY_FEATURES.multisig) return undefined;
         if (!activeNetwork) return undefined;
         const btcChain = chainRegistry.byCoin('bitcoin')
             .find((descriptor) => descriptor.networkKind === activeNetwork)?.id;
@@ -771,14 +778,15 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
                                 opts ? { chainId: cid, address: a.address, opts } : { chainId: cid, address: a.address },
                             ),
                         ),
-                        optionalRows(readListPages(
+                        // PartyWallet fork seam: Do not poll the unavailable XChain LINK feed.
+                        PARTY_HISTORY_FEATURES.links ? optionalRows(readListPages(
                             'links',
                             cid,
                             a.address,
                             (opts) => messaging.getLinksForAddress(
                                 opts ? { chainId: cid, address: a.address, opts } : { chainId: cid, address: a.address },
                             ),
-                        )),
+                        )) : Promise.resolve([]),
                         // M2.1: both pending sources. Each degrades to [] on
                         // the initial load, so an explorer without the
                         // unconfirmed surface still shows confirmed history.
@@ -1759,22 +1767,25 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
                     summaryNoun={t('history.filters.status')}
                     menuHeader={t('history.filters.statusHeader')}
                 />
-                <CheckboxPicker
-                    options={[
-                        { id: 'crosschain', label: 'Cross-chain only' },
-                    ]}
-                    selected={new Set([
-                        ...(crossChainOnly ? ['crosschain'] : []),
-                    ])}
-                    onToggle={(id) => {
-                        if (id === 'crosschain') setCrossChainOnly((v) => !v);
-                    }}
-                    allLabel={t('history.filters.noSpecialFilters')}
-                    summaryNoun={t('history.filters.filter')}
-                    iconForId={specialFilterIcon}
-                    menuHeader={t('history.filters.special')}
-                />
-                {multisigAddress ? (
+                {/* PartyWallet fork seam: Hide filters for protocol features PartyWallet does not expose. */}
+                {PARTY_HISTORY_FEATURES.links ? (
+                    <CheckboxPicker
+                        options={[
+                            { id: 'crosschain', label: 'Cross-chain only' },
+                        ]}
+                        selected={new Set([
+                            ...(crossChainOnly ? ['crosschain'] : []),
+                        ])}
+                        onToggle={(id) => {
+                            if (id === 'crosschain') setCrossChainOnly((v) => !v);
+                        }}
+                        allLabel={t('history.filters.noSpecialFilters')}
+                        summaryNoun={t('history.filters.filter')}
+                        iconForId={specialFilterIcon}
+                        menuHeader={t('history.filters.special')}
+                    />
+                ) : null}
+                {PARTY_HISTORY_FEATURES.multisig && multisigAddress ? (
                     <Button
                         variant={multisigOnly ? 'primary' : 'ghost'}
                         size="sm"

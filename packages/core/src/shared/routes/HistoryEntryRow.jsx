@@ -261,7 +261,8 @@ export const EntryRow = memo(function EntryRow({ entry, selected, splitRow = fal
         >
             {balancesHidden ? '•••••' : formatHistoryAmount(settledAmount.amount, settledAmount.direction)} {settledAmount.tick}
         </span>
-    ) : entry.blockIndex ? (rowAmount ? (
+    // PartyWallet fork seam: Treat protocol-confirmed rows without a reported block as settled.
+    ) : entry.blockIndex || entry.raw?.confirmed === true ? (rowAmount ? (
         <span data-history-amount="unknown" dir="ltr">
             {balancesHidden ? '•••••' : rowAmount} {tick}{rowAmountQualifier ? ` ${rowAmountQualifier}` : ''}
         </span>

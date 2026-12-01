@@ -143,6 +143,8 @@ export function classifyEntryStatus(entry, nowMs = Date.now()) {
     const statusField = String(raw.status || raw.STATUS || '').toLowerCase();
     if (statusField === 'invalid' || statusField === 'failed') return 'failed';
     if (raw.valid === 0 || raw.valid === false) return 'failed';
+    // PartyWallet fork seam: Accept confirmed protocol rows whose explorer omits block height.
+    if (raw.confirmed === true) return 'confirmed';
     if (Number(entry.blockIndex) > 0) return 'confirmed';
     if (entry.pending?.chainConfirmed === true) return 'confirmed';
     if (entry.pending) {
@@ -220,7 +222,8 @@ export function applyHistoryFilters(entries, opts) {
             // filter by status (Pending) or by date. We don't try to
             // satisfy both. If the user constrained the date range, we
             // exclude unconfirmed rows from that window.
-            if (ts == null) return false;
+            // PartyWallet fork seam: Keep confirmed node rows when their API has no block time.
+            if (ts == null) return classifyEntryStatus(e) === 'confirmed';
             if (dateFromMs != null && ts < dateFromMs) return false;
             if (dateToMs != null && ts > dateToMs) return false;
         }
