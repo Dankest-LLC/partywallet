@@ -61,8 +61,8 @@ function icuContract(message) {
         for (const element of elements) {
             if (element.type >= TYPE.argument && element.type <= TYPE.plural) {
                 const argumentType = element.type === TYPE.plural
-                    ? element.pluralType
-                    : TYPE[element.type];
+                    ? `${element.type}:${element.pluralType}`
+                    : element.type;
                 argumentsAndTypes.push(`${element.value}:${argumentType}`);
             }
             if (element.type === TYPE.select || element.type === TYPE.plural) {
@@ -146,6 +146,14 @@ describe('Arabic locale', () => {
     });
 
     it('keeps the ICU argument types, selectors and branch keys', () => {
+        const ordinaryTypes = [
+            '{value}',
+            '{value, number}',
+            '{value, date}',
+            '{value, time}',
+        ].map((message) => JSON.stringify(icuContract(message).argumentsAndTypes));
+        expect(new Set(ordinaryTypes).size).toBe(ordinaryTypes.length);
+
         const mismatches = Object.keys(en).filter((key) => (
             JSON.stringify(icuContract(ar[key])) !== JSON.stringify(icuContract(en[key]))
         ));
