@@ -396,6 +396,7 @@ describe('NetworkEndpointsSection', () => {
                 },
             },
         }));
+        expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it('reports a successful manual registry refresh as complete', async () => {
