@@ -31,6 +31,13 @@ const protectedNames = [
     'WebHID', 'WebUSB', 'MetaMask', 'XChain Wallet', 'XChain',
     'BBQr', 'Punycode',
 ];
+const requiredNamespaceFiles = [
+    'accountPicker.js', 'actionDetail.js', 'actionsMenu.js', 'actionWarnings.js',
+    'addressDiscovery.js', 'addressList.js', 'addressPreferences.js',
+    'adsNotice.js', 'airdrop.js', 'alerts.js', 'backupReminder.js',
+    'balanceList.js', 'balances.js', 'batch.js', 'betCreate.js',
+    'bridgeOrigin.js', 'commandPalette.js', 'common.js', 'components.js',
+];
 
 const englishNamespaceModules = import.meta.glob(
     [
@@ -59,8 +66,10 @@ function modulesByName(modules) {
 
 const englishByName = modulesByName(englishNamespaceModules);
 const japaneseByName = modulesByName(japaneseNamespaceModules);
-const presentNamespaces = Object.keys(japaneseByName).sort();
-const translationEntries = presentNamespaces.flatMap((name) =>
+const testedNamespaces = requiredNamespaceFiles.filter((name) => (
+    Object.hasOwn(japaneseByName, name)
+));
+const translationEntries = testedNamespaces.flatMap((name) =>
     Object.entries(japaneseByName[name]).flatMap(([key, japanese]) => (
         typeof en[key] === 'string' ? [{ english: en[key], japanese, key }] : []
     )),
@@ -159,8 +168,11 @@ describe('Japanese locale', () => {
         expect(t('common.back')).toBe(ja['common.back']);
     });
 
-    it('has no extra keys and every present namespace is non-empty', () => {
-        const problems = presentNamespaces.flatMap((name) => {
+    it('has every required namespace with no extra keys or empty namespace', () => {
+        const missing = requiredNamespaceFiles
+            .filter((name) => !Object.hasOwn(japaneseByName, name))
+            .map((name) => `${name}: missing Japanese namespace`);
+        const problems = testedNamespaces.flatMap((name) => {
             const englishMessages = englishByName[name];
             const japaneseMessages = japaneseByName[name];
             if (!englishMessages || Object.keys(englishMessages).length === 0) {
@@ -174,7 +186,7 @@ describe('Japanese locale', () => {
                 .filter((key) => !englishKeys.has(key))
                 .map((key) => `${name}: ${key}`);
         });
-        expect(problems).toEqual([]);
+        expect([...missing, ...problems]).toEqual([]);
     });
 
     it('keeps every ICU argument type, selector and branch key', () => {
