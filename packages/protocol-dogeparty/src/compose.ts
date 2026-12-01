@@ -191,6 +191,13 @@ function mpmaQuantities(value: unknown): unknown {
       : safeInteger(list as DogepartyInteger, "quantity");
 }
 
+function sendQuantity(value: unknown): unknown {
+  if (value === undefined) return value;
+  return Array.isArray(value)
+    ? value.map((entry) => safeInteger(entry as DogepartyInteger, "quantity"))
+    : safeInteger(value as DogepartyInteger, "quantity");
+}
+
 function mpmaMemos(
   memos: unknown,
   memosAreHex: unknown,
@@ -384,6 +391,9 @@ export class DogepartyComposeClient implements ComposeMethods {
       "encoding",
       "extended_tx_info",
     ]);
+    const normalizedActionParams = rpcAction === "send"
+      ? { ...actionParams, quantity: sendQuantity(actionParams.quantity) }
+      : actionParams;
     const { perKilobyte, selectedFee, wireFee } = composeFeeDetails(
       params,
       this.#fee,
@@ -391,7 +401,7 @@ export class DogepartyComposeClient implements ComposeMethods {
     );
     const wireParams = dogepartyWireParams(rpcAction, rpcParams({
       source,
-      ...actionParams,
+      ...normalizedActionParams,
       ...(this.#pubkey === undefined ? {} : { pubkey: this.#pubkey }),
       allow_unconfirmed_inputs:
         params.allow_unconfirmed_inputs ?? this.#allowUnconfirmedInputs,

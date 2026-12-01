@@ -211,9 +211,14 @@ describe('PartyWallet Send protocol compose requests', () => {
             source: DOGE_SOURCE,
             destination: DOGE_DESTINATION,
             asset: 'DOGE',
-            quantity: '200000000',
+            quantity: 200000000,
             encoding: 'auto',
             extended_tx_info: true,
+        });
+        expect(create.body.params).toMatchObject({
+            fee_per_kb: 1000000,
+            multisig_dust_size: 1000000,
+            regular_dust_size: 1000000,
         });
     });
 
@@ -268,8 +273,21 @@ describe('PartyWallet Send protocol compose requests', () => {
         }));
 
         const create = calls.find(({ body }) => body.method === 'create_send');
-        expect(create.body.params.quantity).toBe('350000000');
+        expect(create.body.params.quantity).toBe(350000000);
         expect(result.psbt).toMatch(/^70736274ff/);
+    });
+
+    it('refuses a Dogeparty quantity above the JSON safe-integer limit', async () => {
+        const calls = [];
+        const sdk = dogepartySdk(calls);
+
+        await expect(sdk.party.composeSend(composeOptions({
+            source: DOGE_SOURCE,
+            destination: DOGE_DESTINATION,
+            asset: 'XDP',
+            amount: '90071992.54740993',
+        }))).rejects.toThrow('quantity must be a non-negative safe integer');
+        expect(calls).toEqual([]);
     });
 });
 
