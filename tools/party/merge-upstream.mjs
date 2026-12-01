@@ -6,7 +6,7 @@
 // Merge upstream/develop into the current branch and keep PartyWallet's own version lines.
 // (Every upstream release bumps the same version lines the fork owns, so each merge conflicts there.)
 //
-// Usage: node tools/party/merge-upstream.mjs [--ref upstream/develop] [--no-fetch]
+// Usage: node tools/party/merge-upstream.mjs [--ref upstream/develop] [--no-fetch] [--root <checkout>]
 // It never commits; after it runs, review `git diff --cached` and commit the merge yourself.
 
 import { execFileSync } from 'node:child_process';
@@ -14,8 +14,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2);
+const ROOT = args.includes('--root')
+    ? resolve(args[args.indexOf('--root') + 1])
+    : resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ref = args.includes('--ref') ? args[args.indexOf('--ref') + 1] : 'upstream/develop';
 const fetch = !args.includes('--no-fetch');
 
@@ -34,7 +36,10 @@ function gitStatus(...gitArgs) {
     }
 }
 
-/** Resolve conflict hunks made only of version lines to our side; report whether any hunk is left. */
+/**
+ * Take our side of a conflict hunk when upstream changed nothing in it but version lines.
+ * (Hunks carry a base section from merge.conflictStyle=diff3; a hunk without one counts only if it is all version lines.)
+ */
 export function keepOurVersionLines(text) {
     const lines = text.split('\n');
     const out = [];
@@ -46,16 +51,27 @@ export function keepOurVersionLines(text) {
         }
         const ours = [];
         const theirs = [];
+        let base = null;
+        let baseMarker = '';
         let j = i + 1;
-        while (j < lines.length && !lines[j].startsWith('=======')) ours.push(lines[j++]);
+        while (j < lines.length && !lines[j].startsWith('|||||||') && !lines[j].startsWith('=======')) ours.push(lines[j++]);
+        if (lines[j]?.startsWith('|||||||')) {
+            baseMarker = lines[j];
+            base = [];
+            j += 1;
+            while (j < lines.length && !lines[j].startsWith('=======')) base.push(lines[j++]);
+        }
         j += 1;
         while (j < lines.length && !lines[j].startsWith('>>>>>>> ')) theirs.push(lines[j++]);
-        const versionOnly = [...ours, ...theirs].every((line) => line.trim() === '' || VERSION_LINE.test(line));
-        if (versionOnly) {
+        const isVersion = (line) => line.trim() === '' || VERSION_LINE.test(line);
+        const upstreamOnlyBumped = base !== null && base.length === theirs.length
+            && theirs.every((line, k) => line === base[k] || (isVersion(line) && isVersion(base[k])));
+        const versionOnly = [...ours, ...theirs].every(isVersion);
+        if (upstreamOnlyBumped || versionOnly) {
             out.push(...ours);
         } else {
             unresolved += 1;
-            out.push(lines[i], ...ours, '=======', ...theirs, lines[j]);
+            out.push(lines[i], ...ours, ...(base ? [baseMarker, ...base] : []), '=======', ...theirs, lines[j]);
         }
         i = j;
     }
@@ -68,7 +84,7 @@ function main() {
         process.exit(2);
     }
     if (fetch) git('fetch', 'upstream');
-    const mergeCode = gitStatus('merge', '--no-ff', '--no-commit', ref);
+    const mergeCode = gitStatus('-c', 'merge.conflictStyle=diff3', 'merge', '--no-ff', '--no-commit', ref);
     const conflicted = git('diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean);
     const kept = [];
     const left = [];
