@@ -316,6 +316,27 @@ function uniqueOwnedTokenRows(response) {
     return [...byTick.values()];
 }
 
+// Merge holder rows by address (Counterparty lists balance, order escrow and dispenser escrow separately).
+function mergeHolderRows(rows) {
+    const byAddress = new Map();
+    for (const row of rows) {
+        const address = row?.address ?? row?.ADDRESS;
+        const atomic = /^\d+$/.test(String(row?.quantity ?? '')) ? BigInt(row.quantity) : null;
+        if (typeof address !== 'string' || atomic === null) return rows;
+        const seen = byAddress.get(address);
+        if (seen) seen.quantity += atomic;
+        else byAddress.set(address, { row, quantity: atomic });
+    }
+    return [...byAddress.values()].map(({ row, quantity }) => {
+        const { quantity_normalized: normalized, ...rest } = row;
+        // Keep divisibility once the per-row normalized amount no longer matches the sum.
+        const divisible = typeof row.divisible === 'boolean' || typeof row.divisible === 'number'
+            ? row.divisible
+            : (typeof normalized === 'string' ? normalized.includes('.') : undefined);
+        return { ...rest, ...(divisible === undefined ? {} : { divisible }), quantity: quantity.toString() };
+    });
+}
+
 function holderRow(raw, decimals, addressMapper = (value) => value) {
     if (!raw || typeof raw !== 'object') return null;
     const address = raw.address ?? raw.ADDRESS;
@@ -453,9 +474,9 @@ function createPartySdk(XChainSDKClass, options, config) {
 
     const getHolders = async (tick, opts = {}) => {
         const { limit, page, offset } = listPage(opts, 500);
-        const allRows = config.protocol === 'counterparty'
+        const allRows = mergeHolderRows(config.protocol === 'counterparty'
             ? await allCounterpartyHolders(query, tick)
-            : rowsOf(await query.getAssetHolders({ asset: tick }));
+            : rowsOf(await query.getAssetHolders({ asset: tick })));
         const selected = allRows.slice(offset, offset + limit);
         const data = selected
             .map((row) => holderRow(
