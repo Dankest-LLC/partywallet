@@ -587,7 +587,9 @@ final class ScreenshotTests: XCTestCase {
     /// `undefined` / `NaN` a broken render leaves behind. Labels cover static
     /// text and buttons; the address field carries its text as a value.
     private func assertListingSafe(scene: String) {
-        let banned = ["bcrt1", "tb1q", "tb1p", "tltc1", "rltc1", "regtest", "testnet", "undefined", "NaN"]
+        // PartyWallet fork seam: a PartyWallet listing never names the upstream product or Litecoin.
+        let banned = ["bcrt1", "tb1q", "tb1p", "tltc1", "rltc1", "regtest", "testnet", "undefined", "NaN",
+                      "XChain", "Litecoin"]
         var texts: [String] = []
         for element in app.staticTexts.allElementsBoundByIndex { texts.append(element.label) }
         for element in app.buttons.allElementsBoundByIndex { texts.append(element.label) }
@@ -607,6 +609,51 @@ final class ScreenshotTests: XCTestCase {
             missed.append("\(scene): listing-unsafe text: \(hits.joined(separator: ", "))")
             print("MISSED: \(scene) listing-unsafe text - \(hits.joined(separator: ", "))")
         }
+    }
+
+    /// PartyWallet fork seam: open a token's detail from Home and pick one of its actions.
+    /// Returns false, recording nothing, so the caller can fall back to the plain nav entry.
+    private func openTokenAction(token: String, action: String, scene: String) -> Bool {
+        if let home = button(anyOf: ["Home"]) { _ = tap(home, "\(scene): Home") }
+        _ = app.staticTexts.firstMatch.waitForExistence(timeout: 10)
+        Thread.sleep(forTimeInterval: 1)
+        let rowPredicate = NSPredicate(format: "label BEGINSWITH[c] %@", "Open \(token) details")
+        func row() -> XCUIElement? {
+            for query in [app.buttons, app.descendants(matching: .any)] {
+                let match = query.matching(rowPredicate).firstMatch
+                if match.exists && match.isHittable { return match }
+            }
+            return nil
+        }
+        var found = row()
+        var scrolls = 0
+        while found == nil && scrolls < 4 { app.swipeUp(); scrolls += 1; found = row() }
+        guard let found else {
+            print("TOKEN: \(scene) - no hittable '\(token)' row on Home; using the nav entry")
+            return false
+        }
+        found.tap()
+        let actionPredicate = NSPredicate(format: "label CONTAINS[c] %@", action)
+        func actionRow() -> XCUIElement? {
+            for query in [app.buttons, app.descendants(matching: .any)] {
+                let match = query.matching(actionPredicate).firstMatch
+                if match.exists && match.isHittable { return match }
+            }
+            return nil
+        }
+        _ = app.staticTexts.matching(actionPredicate).firstMatch.waitForExistence(timeout: 15)
+        var target = actionRow()
+        scrolls = 0
+        while target == nil && scrolls < 4 { app.swipeUp(); scrolls += 1; target = actionRow() }
+        guard let target else {
+            print("TOKEN: \(scene) - the \(token) detail has no hittable '\(action)' action; using the nav entry")
+            return false
+        }
+        target.tap()
+        _ = app.staticTexts.firstMatch.waitForExistence(timeout: 15)
+        Thread.sleep(forTimeInterval: 2)
+        print("TOKEN: \(scene) opened from the \(token) detail ('\(action)')")
+        return true
     }
 
     private func openFromNav(_ labels: [String], scene: String) -> Bool {
@@ -645,7 +692,9 @@ final class ScreenshotTests: XCTestCase {
         //    still image that this is a wallet and not a web page.
         //    The phone bottom bar carries Home, History, Send and Scan, and Receive
         //    sits in the More sheet, so a missing direct entry opens the sheet first.
-        if openReceive() {
+        // PartyWallet fork seam: Receive for Counterparty XCP, reached from its token detail.
+        if openTokenAction(token: "Counterparty", action: "Show an address that gets XCP", scene: "receive")
+            || openReceive() {
             _ = reach(app.staticTexts.firstMatch, "receive content", timeout: 20)
             capture("02-receive")
             assertListingSafe(scene: "02-receive")
@@ -655,7 +704,9 @@ final class ScreenshotTests: XCTestCase {
 
         // 3. Send. Captured at the FORM, deliberately not at a broadcast: the
         //    harness must never put a transaction on any network.
-        if openFromNav(["Send"], scene: "send") {
+        // PartyWallet fork seam: Send for Dogeparty XDP, reached from its token detail.
+        if openTokenAction(token: "Dogeparty", action: "Send XDP to an address or contact", scene: "send")
+            || openFromNav(["Send"], scene: "send") {
             _ = reach(app.staticTexts.firstMatch, "send content", timeout: 20)
             capture("03-send")
             assertListingSafe(scene: "03-send")

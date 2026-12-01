@@ -26,7 +26,8 @@ pkg="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 repo="$(cd "$pkg/../.." && pwd)"
 project="$pkg/ios/App/App.xcodeproj"
 outdir="$pkg/screenshots"
-bundle_id="io.xchain.wallet.ios"
+# PartyWallet fork seam: uninstall the fork's app id (project.pbxproj PRODUCT_BUNDLE_IDENTIFIER).
+bundle_id="io.partywallet.app"
 
 # Defaults chosen as the LARGEST current iPhone and iPad, because App Store
 # Connect derives smaller sizes from the largest set but never the reverse.
@@ -245,6 +246,8 @@ echo "Before these go in a listing: no real recovery phrase, no mainnet address 
 echo
 echo "screenshots: pinning the set to $(git -C "$repo" rev-parse --short HEAD)"
 node "$repo/tools/release/verify-listing-assets.mjs" --set ios --write --how capture
+# PartyWallet fork seam: hash watch images only when this run captured them (a named-device run skips watches).
+if [ "$capture_watches" = 1 ]; then
 node --input-type=module - "$repo" "$outdir" <<'NODE'
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -272,6 +275,7 @@ for (const [dir, width, height] of cases) {
 }
 writeFileSync(pinPath, `${JSON.stringify(pin, null, 4)}\n`);
 NODE
+fi
 
 # Put the tree back the way it was found.
 #
