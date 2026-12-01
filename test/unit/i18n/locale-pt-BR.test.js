@@ -42,7 +42,11 @@ const sdkActionNames = new Set([
     'ORDER', 'PRICE', 'SEND', 'SLEEP', 'STAKE', 'SWAP', 'SWEEP', 'UNSTAKE',
     'VOTE', 'WITHDRAW', 'XBRIDGE',
 ]);
-const translatedUiLabels = new Set(['BUY', 'MAX', 'NEW', 'SELL']);
+const translatedUiLabels = new Set([
+    'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
+    'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
+    'DUE', 'SENT', 'FAILED', 'PENDING',
+]);
 const protectedNames = [
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
