@@ -181,6 +181,40 @@ describe('createPartySdkFactory balance source', () => {
         expect(requested.every((url) => !new URL(url).hostname.endsWith('xchain.io'))).toBe(true);
     });
 
+    it('keeps a recorded Counterparty subasset long name and its stored case', async () => {
+        const asset = 'A95428959439794439';
+        const assetLongname = 'PWCPTHREE.kid';
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            const url = new URL(String(input));
+            if (url.pathname.includes('/balances')) return response({
+                result: [{
+                    address: 'bc1qwallet1',
+                    asset,
+                    quantity: 10_000_000_000,
+                    quantity_normalized: '100.00000000',
+                    asset_info: { asset_longname: assetLongname, divisible: true },
+                }],
+                result_count: 1,
+            });
+            if (url.pathname.includes(`/assets/${asset}`)) return response({
+                result: { asset, asset_longname: assetLongname, divisible: true },
+            });
+            return response({ error: 'fixture miss' }, 404);
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'bitcoin-regtest',
+            explorerUrl: 'http://127.0.0.1:24000',
+        });
+
+        await expect(sdk.getBalances('bc1qwallet1')).resolves.toMatchObject({
+            data: [{ tick: asset, displayName: assetLongname }],
+        });
+        const token = await sdk.getToken(asset);
+        expect(token.info.tick).toBe(assetLongname);
+        expect(normalizeTokenInfo('bitcoin-regtest', asset, token).canonicalTick)
+            .toBe(assetLongname);
+    });
+
     it('accepts Counterparty status.confirmed UTXOs without weakening malformed-row checks', async () => {
         let utxos = {
             result: [
@@ -263,6 +297,43 @@ describe('createPartySdkFactory balance source', () => {
         });
         expect(requested.some((url) => url.includes('/api/balances/'))).toBe(true);
         expect(requested.every((url) => !new URL(url).hostname.endsWith('xchain.io'))).toBe(true);
+    });
+
+    it('keeps a recorded Dogeparty subasset long name and its stored case', async () => {
+        const asset = 'A10222870309988518608';
+        const assetLongname = 'PWXDPTHREE.kid';
+        vi.stubGlobal('fetch', vi.fn(async (_input, init) => {
+            const request = JSON.parse(String(init?.body));
+            if (request.method === 'get_balances') return response({
+                jsonrpc: '2.0',
+                id: request.id,
+                result: [{
+                    address: dogepartyReplay.address,
+                    asset,
+                    asset_longname: assetLongname,
+                    quantity: '10000000000',
+                    divisible: true,
+                }],
+            });
+            if (request.method === 'get_asset_info') return response({
+                jsonrpc: '2.0',
+                id: request.id,
+                result: [{ asset, asset_longname: assetLongname, divisible: true }],
+            });
+            return response({ jsonrpc: '2.0', id: request.id, result: [] });
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'dogecoin-regtest',
+            explorerUrl: 'http://127.0.0.1:24005/rpc/',
+        });
+
+        await expect(sdk.getBalances(dogepartyReplay.address)).resolves.toMatchObject({
+            data: [{ tick: asset, displayName: assetLongname }],
+        });
+        const token = await sdk.getToken(asset);
+        expect(token.info.tick).toBe(assetLongname);
+        expect(normalizeTokenInfo('dogecoin-regtest', asset, token).canonicalTick)
+            .toBe(assetLongname);
     });
 
     it('maps a Dogecoin Core regtest address before reading its native balance', async () => {

@@ -81,6 +81,8 @@ import { MAX_MEMO_LENGTH, memoLengthError } from '../utils/memoLimit.js';
 import { listMembers } from '../../flows/allowListSelfCheck.js';
 import { useProtocolFeeQuote } from '../hooks/useProtocolFeeQuote.js';
 import { normalizeProtocolFee } from '../../flows/protocolFeeRow.js';
+// PartyWallet fork seam: Preserve subasset wire ids while displaying stored-case long names.
+import { partySubassetDisplayTick } from '../../../../party/src/subassetNames.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 const NO_ACKNOWLEDGMENTS = new Set();
@@ -133,6 +135,12 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
 
     const [tick, setTick] = useState(initialTick || '');
     const [dividendTick, setDividendTick] = useState('');
+    // PartyWallet fork seam: Keep composed asset ids separate from stored-case long names.
+    const [pickedTickLabels, setPickedTickLabels] = useState({ holder: null, dividend: null });
+    const holderDisplayTick = pickedTickLabels.holder?.tick === tick
+        ? pickedTickLabels.holder.label : tick;
+    const dividendDisplayTick = pickedTickLabels.dividend?.tick === dividendTick
+        ? pickedTickLabels.dividend.label : dividendTick;
     // PC-26: dividends carry no gated-key handoff; warn when the
     // distributed token has gated content.
     const gatedDividendNotice = useGatedTickNotice({ messaging, chainId, tick: dividendTick });
@@ -970,8 +978,8 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
     }
 
     if (stage === 'review' || stage === 'submitting') {
-        const payTick = String(actionParams.DIVIDEND_TICK || '').toUpperCase();
-        const holderTick = String(actionParams.TICK || '').toUpperCase();
+        const payTick = dividendDisplayTick || String(actionParams.DIVIDEND_TICK || '');
+        const holderTick = holderDisplayTick || String(actionParams.TICK || '');
         return (
             <ConfirmActionModal
                 phase={stage === 'submitting' ? 'signing' : 'ready'}
@@ -1019,8 +1027,8 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
     if (actionConfirm.open) {
         // The payout leaves in the dividend token, to the holders of the
         // other; its total shows when the holder preview knows it.
-        const payTick = String(actionParams.DIVIDEND_TICK || '').toUpperCase();
-        const holderTick = String(actionParams.TICK || '').toUpperCase();
+        const payTick = dividendDisplayTick || String(actionParams.DIVIDEND_TICK || '');
+        const holderTick = holderDisplayTick || String(actionParams.TICK || '');
         const dividendSummary = {
             verb: t('components.confirmSummary.verbPayDividend'),
             ...(payTick ? { ticker: payTick } : {}),
@@ -1091,7 +1099,12 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
                 title="Select Token"
                 networkFilter={coinFromChainId(chainId)}
                 onSelect={(sel) => {
-                    setTick(String(sel.tick || ''));
+                    const selected = String(sel.tick || '');
+                    setTick(selected);
+                    setPickedTickLabels((current) => ({
+                        ...current,
+                        holder: { tick: selected, label: partySubassetDisplayTick(selected, sel.displayName) },
+                    }));
                     setTokenPickerOpen(false);
                 }}
                 onBack={() => setTokenPickerOpen(false)}
@@ -1110,7 +1123,12 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
                 title="Select Dividend Token"
                 networkFilter={coinFromChainId(chainId)}
                 onSelect={(sel) => {
-                    setDividendTick(String(sel.tick || ''));
+                    const selected = String(sel.tick || '');
+                    setDividendTick(selected);
+                    setPickedTickLabels((current) => ({
+                        ...current,
+                        dividend: { tick: selected, label: partySubassetDisplayTick(selected, sel.displayName) },
+                    }));
                     setDividendPickerOpen(false);
                 }}
                 onBack={() => setDividendPickerOpen(false)}
@@ -1139,9 +1157,9 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
     );
     const dividendSummary = joinSummary(
         amount && dividendTick.trim()
-            ? `${formatWithThousands(amount)} ${dividendTick.trim().toUpperCase()} per unit`
-            : (dividendTick.trim() ? dividendTick.trim().toUpperCase() : null),
-        tick.trim() ? `to ${tick.trim().toUpperCase()} holders` : null,
+            ? `${formatWithThousands(amount)} ${dividendDisplayTick.trim()} per unit`
+            : (dividendTick.trim() ? dividendDisplayTick.trim() : null),
+        tick.trim() ? `to ${holderDisplayTick.trim()} holders` : null,
     ) || null;
     // No source to default to: no funding address on the network (the default
     // skips dispenser-delegated ones) and none picked by hand.
@@ -1226,7 +1244,7 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
                     id="dividend-holder-token"
                     label="Holder-of token"
                     help="The token whose holders receive this dividend. Each holder is paid according to their balance."
-                    value={tick && chainId ? { chainId, tick } : null}
+                    value={tick && chainId ? { chainId, tick: holderDisplayTick } : null}
                     onOpenPicker={() => setTokenPickerOpen(true)}
                     error={tickFieldError || holderTokenMark}
                 />
@@ -1235,7 +1253,7 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
                 id="dividend-token"
                 label="Dividend token"
                 help="The token distributed to holders. Your From address must have enough to fund the dividend."
-                value={dividendTick && chainId ? { chainId, tick: dividendTick } : null}
+                value={dividendTick && chainId ? { chainId, tick: dividendDisplayTick } : null}
                 onOpenPicker={() => setDividendPickerOpen(true)}
                 error={dividendTickFieldError || dividendTokenMark}
             />
@@ -1245,7 +1263,7 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
                 label="Per-unit amount"
                 help="Amount of dividend ticker per 1 unit of holder-of token."
                 amount={amount}
-                tick={dividendTick}
+                tick={dividendDisplayTick}
                 divisibility={dividendTick.trim() ? dividendInfo?.divisibility : undefined}
                 onValidationError={setAmountPrecisionError}
                 onAmountFieldChange={(rawValue) => {
@@ -1256,14 +1274,14 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
                 onMax={maxPayable ? () => setAmount(maxPerUnit) : undefined}
                 maxDisabled={!maxPayable}
                 balanceText={dividendBalance != null && dividendTick.trim()
-                    ? `${formatWithThousands(dividendBalance)} ${dividendTick.trim()} available${
+                    ? `${formatWithThousands(dividendBalance)} ${dividendDisplayTick.trim()} available${
                         maxPayable ? ` · up to ${formatWithThousands(maxPerUnit)} per unit` : ''}`
                     : null}
             />
             {/* Memo lives in its own optional section below. */}
             {gatedDividendNotice.gated ? (
                 <FormNotice variant="warning" role="alert">
-                    {gatedTickWarningCopy(dividendTick, 'dividend recipients')}
+                    {gatedTickWarningCopy(dividendDisplayTick, 'dividend recipients')}
                 </FormNotice>
             ) : null}
 
@@ -1275,7 +1293,7 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
                                 : holders.rows ? `${preview?.eligibleCount ?? 0} eligible holder${(preview?.eligibleCount ?? 0) === 1 ? '' : 's'}`
                                     : ''}
                         {preview?.total
-                            ? ` · total distribution ~${formatWithThousands(preview.total)} ${dividendTick.trim() || 'tokens'}`
+                            ? ` · total distribution ~${formatWithThousands(preview.total)} ${dividendDisplayTick.trim() || 'tokens'}`
                             : ''}
                     </p>
                     {holders.error ? (

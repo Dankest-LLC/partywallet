@@ -272,6 +272,8 @@ import { useUndoSend } from '../hooks/useUndoSend.js';
 import { useReachability } from '../hooks/useReachability.js';
 import { useNetworkOffline } from '../hooks/useNetworkOffline.js';
 import { useBalancesHidden } from '../hooks/useBalancesHidden.js';
+// PartyWallet fork seam: Preserve subasset wire ids while displaying stored-case long names.
+import { partyDisplayDecodedAsset, partySubassetDisplayTick } from '../../../../party/src/subassetNames.js';
 import { BalancesUncheckedState } from '../components/BalancesUncheckedState.jsx';
 import { HideReachabilityNotice } from '../components/hideReachabilityNotice.js';
 import { readBalanceCache } from '../utils/balanceCache.js';
@@ -754,6 +756,12 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     );
     const [toAddress, setToAddress] = useState(prefill?.address || '');
     const [tick, setTick] = useState(prefill?.tick || '');
+    // PartyWallet fork seam: Keep the protocol asset id separate from its stored-case long name.
+    const [pickedTickLabel, setPickedTickLabel] = useState(() => ({
+        chainId: prefill?.chainId || null,
+        tick: prefill?.tick || '',
+        label: partySubassetDisplayTick(prefill?.tick, prefill?.displayName),
+    }));
     const [amount, setAmount] = useState(prefill?.amount || '');
     const [maxActive, setMaxActive] = useState(false);
     const [maxBusy, setMaxBusy] = useState(false);
@@ -1001,8 +1009,15 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     useEffect(() => {
         if (!prefill?.chainId) return;
         setChainId(prefill.chainId);
-        if (typeof prefill.tick === 'string') setTick(prefill.tick);
-    }, [prefill?.chainId, prefill?.tick]);
+        if (typeof prefill.tick === 'string') {
+            setTick(prefill.tick);
+            setPickedTickLabel({
+                chainId: prefill.chainId,
+                tick: prefill.tick,
+                label: partySubassetDisplayTick(prefill.tick, prefill.displayName),
+            });
+        }
+    }, [prefill?.chainId, prefill?.tick, prefill?.displayName]);
 
     // The settings read rides the address load so the last-used chain is
     // known in the render that first shows the form. Best-effort: a host
@@ -1837,6 +1852,10 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     }, [stage]);
 
     const descriptor = chainId ? chainRegistry.get(chainId) : null;
+    const displayTick = pickedTickLabel.chainId === chainId
+        && pickedTickLabel.tick.trim().toUpperCase() === tick.trim().toUpperCase()
+        ? pickedTickLabel.label
+        : tick.trim();
     // A chain from another network (a payment link for Testnet on a Mainnet
     // wallet) has no address here; the fix is the network switch, not Receive.
     const otherNetworkKind = settings && descriptor?.networkKind
@@ -3307,15 +3326,18 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 ...(isMultiSend ? { legs: sendLegs } : {}),
                 ...(createUndoSendRequest(settings) || {}),
             };
-            confirmSendSnapshotRef.current = createSendConfirmSnapshot({
-                sendBase,
-                sendTotals,
-                isMultiSend,
-                isNativeSend,
-                coinControlEnabled,
-                coinControlLabel,
-                feeEstimateAmount: feeEstimate?.coinAmount,
-            });
+            confirmSendSnapshotRef.current = {
+                ...createSendConfirmSnapshot({
+                    sendBase,
+                    sendTotals,
+                    isMultiSend,
+                    isNativeSend,
+                    coinControlEnabled,
+                    coinControlLabel,
+                    feeEstimateAmount: feeEstimate?.coinAmount,
+                }),
+                displayTick,
+            };
             setSubmitError(null);
             setSubmitErrorCause(null);
             const res = await confirmAction.confirm({
@@ -3464,7 +3486,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             confirmLaunchRef.current = false;
         }
     }, [
-        chainId, fromAddress, walletId, toAddress, tick, amount, memo, rbfForSend,
+        chainId, fromAddress, walletId, toAddress, tick, displayTick, amount, memo, rbfForSend,
         feePerKb, settings, messaging, confirmAction, draft, haptic,
         isNativeSend, isHwSource, isMultiSend, sendLegs, sendTotals, startUndoSend,
         clearUndoHold, resetUndoSend, reportUndoHandoffOutcome, showToast, changeAddress, coinControlEnabled, selectedUtxos, maxActive,
@@ -3808,7 +3830,18 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         const snapshotTotals = Array.isArray(snapshot?.totals) ? snapshot.totals : [];
         const snapshotMulti = snapshot?.isMultiSend === true;
         const snapshotNative = snapshot?.isNativeSend === true;
-        const sendTick = String(snapshot?.tick || '').trim().toUpperCase();
+        const sendTick = String(snapshot?.displayTick || snapshot?.tick || '').trim();
+        const wireTick = String(snapshot?.tick || '').trim();
+        const displayDecoded = partyDisplayDecodedAsset(confirmAction.composed?.decoded, wireTick, sendTick);
+        const confirmDisplayAction = displayDecoded !== confirmAction.composed?.decoded
+            ? {
+                ...confirmAction,
+                composed: {
+                    ...confirmAction.composed,
+                    decoded: displayDecoded,
+                },
+            }
+            : confirmAction;
         const nativeTick = nativeTickerFor(summaryDescriptor) || '';
         const composedFeeSats = confirmAction.composed?.networkFeeSats;
         const sendFeeAmount = Number.isSafeInteger(composedFeeSats) && composedFeeSats >= 0
@@ -3896,7 +3929,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         };
         return (
             <ActionConfirmScreen
-                confirmAction={confirmAction}
+                confirmAction={confirmDisplayAction}
                 summary={sendSummary}
                 formatNativeFee={formatConfirmFeeFiat}
                 walletId={walletId}
@@ -4295,11 +4328,12 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         // for the indexer to check and makes no claim either way.
         const reviewStatus = confirmStatus({ report: null, applies: !isNativeSend });
         const reviewTick = tick.trim().toUpperCase();
+        const reviewDisplayTick = displayTick || reviewTick;
         const reviewSentence = isMultiSend
             ? multiSendSentence({
                 totals: sendTotals.map((total) => `${formatDisplayAmount(String(total.amount))} ${String(total.tick).toUpperCase()}`),
             }, reviewRecipients)
-            : t('confirmStandard.sentence.sendTo', { amount: formatDisplayAmount(String(amount)), tick: reviewTick });
+            : t('confirmStandard.sentence.sendTo', { amount: formatDisplayAmount(String(amount)), tick: reviewDisplayTick });
         const rejectReview = () => {
             if (stage === 'submitting') return;
             setSubmitError(null);
@@ -4339,8 +4373,8 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 <ConfirmStandard
                     label={t('send.reviewLabel')}
                     status={reviewStatus}
-                    mark={!isMultiSend && chainId && reviewTick ? (
-                        <TickerIcon chainId={chainId} tick={reviewTick} context="hero" />
+                    mark={!isMultiSend && chainId && reviewDisplayTick ? (
+                        <TickerIcon chainId={chainId} tick={reviewDisplayTick} context="hero" />
                     ) : null}
                     icon="send"
                     sentence={reviewSentence}
@@ -4510,6 +4544,11 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 chainIdFilter={assetPickerNetwork ? undefined : (chainId || undefined)}
                 onSelect={(selection) => {
                     const picked = String(selection.tick || '').toUpperCase();
+                    setPickedTickLabel({
+                        chainId: selection.chainId || chainId,
+                        tick: picked,
+                        label: partySubassetDisplayTick(selection.tick, selection.displayName),
+                    });
                     if (selection.chainId && selection.chainId !== chainId) {
                         onNetworkChange(selection.chainId);
                         setTick(picked);
@@ -4565,7 +4604,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     const sendFormErrorIds = new Set(Object.keys(form.errors));
     const sectionErrorKey = (hasError) => (hasError ? validationAttempt + 1 : 0);
     // Closed-section summaries of the standard frame; the Fees section writes its own.
-    const tickUpper = tick.trim().toUpperCase();
+    const tickUpper = displayTick || tick.trim().toUpperCase();
     const nativeTick = nativeTickerFor(descriptor) || '';
     const multiTotals = extraLegs.length > 0 && sendTotals.length > 0 && !nativeMultiSendBlock;
     const amountSummary = multiTotals
@@ -4865,7 +4904,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 label={t('send.asset')}
                 placeholder={t('send.selectAsset')}
                 help={t('send.token.hint')}
-                value={chainId && tick.trim() ? { chainId, tick: tick.trim().toUpperCase() } : null}
+                value={chainId && tick.trim() ? { chainId, tick: displayTick || tick.trim().toUpperCase() } : null}
                 onOpenPicker={() => setTokenPickerRecipientId(PRIMARY_TOKEN_PICKER)}
                 disabled={!chainId}
             />
@@ -4874,7 +4913,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 id="send-amount"
                 amount={amount}
                 fiatAmount={fiatAmount}
-                tick={tick}
+                tick={displayTick || tick}
                 fiatRate={amountFiatRate}
                 fiatCurrency={fiatCurrency}
                 amountInputMode={amountInputMode}
@@ -4903,11 +4942,11 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                                     : sourceBalance
                                         ? t('send.balance.available', {
                                             amount: formatWithThousands(sourceBalance.amount),
-                                            ticker: sourceBalance.tick,
+                                            ticker: displayTick || sourceBalance.tick,
                                         })
                                         : t('send.balance.available', {
                                             amount: '0',
-                                            ticker: tick.trim().toUpperCase(),
+                                            ticker: displayTick || tick.trim().toUpperCase(),
                                         }).replace(/\s+/g, ' ').trim()
                 }
             />

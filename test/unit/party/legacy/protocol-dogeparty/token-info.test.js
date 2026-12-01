@@ -54,7 +54,7 @@ describe('tokenInfoFor on a Dogeparty chain', () => {
             tick: 'PWFIXTURE',
             metadataFetchEnabled: false,
         });
-        expect(info.canonicalTick).toBe('PWFIXTURE');
+        expect(info.canonicalTick).toBe('PWFIXTURE.TEST');
         expect(info.creator).toBe('DJ7zB7DxuQhQw32LtMyN5Lx5B3GFPZmZzA');
         expect(info.description).toBe('PartyWallet Dogeparty fixture');
         expect(info.divisibility).toBe(8);

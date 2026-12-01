@@ -19,6 +19,7 @@ import { createPartySendService } from './partySend.js';
 import { createPartyHistoryMethods } from './history.js';
 import { createPartyMarketMethods } from './markets.js';
 import { protocolToWalletAddress } from './addressForms.js';
+import { partyAssetLongname } from '../subassetNames.js';
 
 const LOCAL_WALLET_METHODS = Object.freeze([
     'deriveAddress',
@@ -168,7 +169,7 @@ function counterpartyBalanceRows(response) {
             tick: row.asset,
             amount,
             decimals,
-            displayName: row.asset_info?.asset_longname || row.asset_longname || row.asset,
+            displayName: partyAssetLongname(row) || row.asset,
             imageUrl: null,
         }];
     });
@@ -186,7 +187,7 @@ function dogepartyBalanceRows(response) {
             tick: row.asset,
             amount,
             decimals,
-            displayName: row.asset_longname || row.asset,
+            displayName: partyAssetLongname(row) || row.asset,
             imageUrl: null,
         }];
     });
@@ -234,7 +235,7 @@ function tokenInfoRow(tick, raw, addressMapper = (value) => value) {
         ...(mappedOwner !== null ? { issuer: mappedOwner, owner: mappedOwner } : {}),
         info: {
             ...(raw.info && typeof raw.info === 'object' ? raw.info : {}),
-            tick: raw.asset || tick,
+            tick: partyAssetLongname(raw) || raw.asset || tick,
             description: raw.description ?? raw.info?.description ?? null,
             owner: mappedOwner,
         },
