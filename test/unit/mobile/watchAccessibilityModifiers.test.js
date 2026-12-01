@@ -13,9 +13,11 @@ const read = (name) => readFileSync(resolve(screensDirectory, name), 'utf8');
 const manifest = {
     'BalancesScreen.swift': {
         'accessibilityLabel: headerLabel(),': 1,
+        '.accessibilityLabel(Text(LocalizedStringKey("w1.refresh")))': 1,
         '.accessibilityLabel(Text(verbatim: requestLabel(model)))': 1,
-        '.accessibilityLabel(Text(verbatim: controlLabel(key)))': 2,
+        '.accessibilityLabel(Text(verbatim: controlLabel(key)))': 1,
         '.accessibilityLabel(Text(verbatim: rowLabel(index)))': 1,
+        '.accessibilityLabel(Text(verbatim: text))': 1,
         '.accessibilityLabel(Text(verbatim: rowLabel(item.index)))': 1,
         '.accessibilityLabel(Text(verbatim: accessibilityLabel))': 1,
         '.accessibilityLabel(Text(verbatim: controlLabel(control)))': 1,

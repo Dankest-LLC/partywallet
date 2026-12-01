@@ -51,6 +51,7 @@
     <string name="state_watch_disabled">Show wallet on watch is off on your phone</string>
     <string name="w1_empty">No balances yet</string>
     <string name="w1_receive">Receive</string>
+    <string name="w1_refresh">Refresh</string>
     <string name="w1_request_waiting">1 request waiting</string>
     <string name="w1_title">Balances</string>
     <string name="w2_change24h">24 h change</string>
