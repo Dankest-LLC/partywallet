@@ -1471,6 +1471,12 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
     ...pins('test/unit/routes/Send.flow.test.jsx', EXPLORERS, [
         "reviews every payment field, signs with the password, and shows the txid",
     ]),
+    // Record order detail without Edit (Counterparty and Dogeparty have no order edit).
+    ...pins('test/unit/routes/OrderDetail.test.jsx', HIDDEN_VIEW, [
+        "leaves the market row out when the host gives no market navigation",
+        "opens the standard Edit and Cancel forms in place when the host has no form routes",
+        "opens the edit-order and cancel-order routes when the host wires them",
+    ]),
 ]);
 
 const expectationByTest = new Map(PARTY_FORK_EXPECTATIONS.map((expectation) => [
