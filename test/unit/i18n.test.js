@@ -480,13 +480,12 @@ describe('translations', () => {
     });
 
     it.each([
-        [0, 'Total: 5 XCP to 0 recipients, in one transaction with one network fee.', 'One transaction carries at most 0 recipients. Send to anyone else in another payment.', '0 of 0 history items shown', '0 Confirmations'],
-        [1, 'Total: 5 XCP to 1 recipient, in one transaction with one network fee.', 'One transaction carries at most 1 recipient. Send to anyone else in another payment.', '1 of 1 history item shown', '1 Confirmation'],
-        [3, 'Total: 5 XCP to 3 recipients, in one transaction with one network fee.', 'One transaction carries at most 3 recipients. Send to anyone else in another payment.', '3 of 3 history items shown', '3 Confirmations'],
-    ])('pluralizes translated count copy for %i', (count, recipients, maximum, shown, confirmations) => {
-        // Send's Multi tab total and its one-transaction limit.
+        [0, 'Total: 5 XCP to 0 recipients, in one transaction with one network fee.', '0 recipients', '0 of 0 history items shown', '0 Confirmations'],
+        [1, 'Total: 5 XCP to 1 recipient, in one transaction with one network fee.', '1 recipient', '1 of 1 history item shown', '1 Confirmation'],
+        [3, 'Total: 5 XCP to 3 recipients, in one transaction with one network fee.', '3 recipients', '3 of 3 history items shown', '3 Confirmations'],
+    ])('pluralizes translated count copy for %i', (count, recipients, recipientCount, shown, confirmations) => {
         expect(t('send.multi.total', { total: '5 XCP', count })).toBe(recipients);
-        expect(t('send.multi.limit', { count })).toBe(maximum);
+        expect(t('history.recipients.recipientCount', { count })).toBe(recipientCount);
         expect(t('history.itemsShown', { shown: count, total: count })).toBe(shown);
         expect(t('history.row.confirmations', { count })).toBe(confirmations);
     });

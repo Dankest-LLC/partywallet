@@ -101,9 +101,9 @@ import { isDemoWallet } from '../../flows/demoMode.js';
 import { exitDemoWallet } from '../utils/demoGraduation.js';
 import { DemoExitConfirm } from '../components/DemoExitConfirm.jsx';
 import { summarizeSendLegs, totalsByTick } from '../../flows/sendLegs.js';
+import { sendBatchCapacity } from '../../flows/sendBatchCapacity.js';
 import {
     addRecipient as addMultiRecipient,
-    MAX_MULTI_RECIPIENTS,
     newRecipientId,
     parseRecipientText,
     recipientListFitError,
@@ -516,6 +516,7 @@ function pastedSecretKind(text, detected, chainRegistry) {
  *        the card's copy says as much. Omit to hide the action.
  * @param {() => void} [props.onReceive] navigate to Receive when this wallet has no funds
  *        on the selected chain
+ * @param {() => void} props.onOpenSendList navigate to the large-list Send view
  * @param {() => void} [props.onDone]
  *        Leaves a completed send for Home. Falls back to onBack for callers
  *        that do not distinguish completion from ordinary back navigation.
@@ -543,7 +544,7 @@ function pastedSecretKind(text, detected, chainRegistry) {
  *        page). While To still holds it, it is not the user's input: alone it
  *        saves no draft and Back asks nothing. Other openers' prefills stay input.
  */
-export function Send({ walletId, accountId, onBack, prefill = null, onDone, onChangeAsset, onViewHistory, onReceive, onHoldLinks, linkWaiting = false, onSessionStarted, title = null, formLead = null, draftView = 'send', presetTo = '' }) {
+export function Send({ walletId, accountId, onBack, prefill = null, onDone, onChangeAsset, onViewHistory, onReceive, onOpenSendList, onHoldLinks, linkWaiting = false, onSessionStarted, title = null, formLead = null, draftView = 'send', presetTo = '' }) {
     const { messaging, shell } = useMessaging();
     // A demo wallet probes nothing; its fixtures never touch a network.
     const { overall: reachabilityOverall, refresh: recheckReachability } = useReachability({
@@ -2556,10 +2557,16 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     const activeRecipients = sendMode === 'multi'
         ? multiRecipients
         : (sendMode === 'advanced' ? advancedRecipients : null);
+    const multiSendCapacity = sendBatchCapacity({
+        chain: descriptor,
+        signerSupportsEnvelope: !isWatcherMode && !isDeviceAddressSource(fromAddress?.source),
+    });
     // One transaction's ceiling, said before review and never met by
     // splitting or dropping recipients.
     const recipientFitError = activeRecipients
-        ? recipientListFitError(activeRecipients, isNativeSend ? '' : memo.trim())
+        ? recipientListFitError(activeRecipients, isNativeSend ? '' : memo.trim(), {
+            capacity: multiSendCapacity,
+        })
         : null;
 
     // The list is projected onto the first-recipient fields and the extra
@@ -2768,7 +2775,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         : (recipientFitError
             || amountBalanceError
             || (advancedParsed.recipients.length > 0
-                ? `${advancedParsed.recipients.length} of ${MAX_MULTI_RECIPIENTS} recipients: ${recipientTotalsText(advancedParsed.recipients).join(' + ')}.`
+                ? `${t('history.recipients.recipientCount', { count: advancedParsed.recipients.length })}: ${recipientTotalsText(advancedParsed.recipients).join(' + ')}.`
                 : null));
 
     const [otherAddressHasTick, setOtherAddressHasTick] = useState(
@@ -3296,7 +3303,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 // PC-52: `legs` supersedes to/tick/amount host-side. Sent only for a
                 // real multi-recipient send so a single send composes the identical
                 // v0 bytes it always has.
-                ...(isMultiSend ? { legs: sendLegs } : {}),
+                ...(isMultiSend ? { legs: sendLegs, sendCapacity: multiSendCapacity } : {}),
                 ...(createUndoSendRequest(settings) || {}),
             };
             confirmSendSnapshotRef.current = createSendConfirmSnapshot({
@@ -3525,7 +3532,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 ...(feePerKb != null ? { feePerKb } : {}),
                 // PC-52: multi-recipient legs, on the watcher and HW paths too
                 // (buildSendPsbt and the HW send handler take the same shape).
-                ...(isMultiSend ? { legs: sendLegs } : {}),
+                ...(isMultiSend ? { legs: sendLegs, sendCapacity: multiSendCapacity } : {}),
                 ...(!isWatcherMode ? (createUndoSendRequest(settings) || {}) : {}),
             };
             // §20 / G040: watcher mode encodes only. No password, no signer,
@@ -4788,6 +4795,8 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     onOpenContactsPicker={openContactsPicker}
                     divisibilityFor={recipientRules.decimalsFor || undefined}
                     maxFor={multiMaxFor}
+                    overTransactionLimit={Boolean(recipientFitError)}
+                    onOpenLargeList={onOpenSendList}
                     // The limit and the balance speak while the list is
                     // built, as the Single amount field's balance check does.
                     error={form.errorFor('send-multi-list')
@@ -4806,6 +4815,8 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     error={advancedLineErrors}
                     countLine={advancedNote}
                     overLimit={advancedNoteWarns}
+                    showLargeList={Boolean(recipientFitError)}
+                    onOpenLargeList={onOpenSendList}
                 />
             ) : null}
             {sendMode === 'single' ? (<>
