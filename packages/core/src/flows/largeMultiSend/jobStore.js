@@ -23,7 +23,7 @@ const NEXT_STATES = Object.freeze({
 const NETWORKS = new Set(['mainnet', 'testnet', 'regtest']);
 
 function clone(value) {
-    return value == null ? value : structuredClone(value);
+    return value == null ? value : JSON.parse(JSON.stringify(value));
 }
 
 function requireString(value, name) {

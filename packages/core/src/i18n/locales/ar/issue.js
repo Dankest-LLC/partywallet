@@ -72,7 +72,7 @@ const messages = {
     'issue.subtokenNetworkHelp': 'السلسلة التي تم إنشاء الرمز الفرعي عليها. يجب أن تكون السلسلة التي يعيش فيها الرمز الأصلي الخاص بها.',
     'issue.subtokenFromHelp': 'لا يمكن إصدار الرمز الفرعي إلا من خلال العنوان الذي يملكه الأصل.',
     'issue.imageUrl': 'الصورة URL',
-    'issue.imageUrlHelp': 'المكان الذي يوجد فيه العمل الفني (HTTPS أو HTTP أو IPFS أو AR). يتم تخزينه كوصف للرمز المميز.',
+    'issue.imageUrlHelp': 'المكان الذي يوجد فيه العمل الفني (إتش تي تي بي إس أو إتش تي تي بي أو آي بي إف إس أو AR). يتم تخزينه كوصف للرمز المميز.',
     'issue.chooseAllowListTitle': 'حدد قائمة السماح',
     'issue.chooseBlockListTitle': 'حدد قائمة الحظر',
     'issue.listNoneSet': 'لم يتم ضبط أي شيء',

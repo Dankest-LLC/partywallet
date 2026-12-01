@@ -35,7 +35,7 @@ const messages = {
         "내용을 이해한 계약 호출만 승인하세요. 먼저 계약, 메서드, 금액, 권한을 검토하세요.",
 
     'common.typedConfirmationOracleHint':
-        "게시 가격이 {deviationPct}만큼 바뀌며 24시간 동안 되돌릴 수 없습니다. 공백 없이 게시를 정확히 입력하세요.",
+        "게시 가격이 {deviationPct}만큼 바뀌며 24시간 동안 되돌릴 수 없습니다. 공백 없이 PUBLISH를 정확히 입력하세요.",
     'common.settingsUnavailable': "설정을 사용할 수 없습니다.",
     'common.vaultConflict': "이 지갑은 다른 창에서 변경되었습니다. 아무것도 잃지 않았습니다. 새로고침하여 최신 내용을 확인한 후 다시 시도해 보세요.",
     'common.networkFeeUnavailable': "네트워크 수수료 예상액을 확인할 수 없습니다.",

@@ -42,7 +42,7 @@ const messages = {
     'home.tabs.buyCoins': 'شراء عملات معدنية',
     'home.tabs.noCoinsYet': 'لا توجد عملات معدنية حتى الآن',
     'home.tabs.noCoinsOnThisNetwork': 'لا توجد عملات معدنية على هذه الشبكة',
-    'home.tabs.coinsAppearHereAfterYou': 'تظهر العملات هنا بعد أن تتلقى بيتكوين أو لايتكوين أو دوجكوين.',
+    'home.tabs.coinsAppearHereAfterYou': 'تظهر العملات هنا بعد أن تتلقى Bitcoin أو Litecoin أو Dogecoin.',
     'home.tabs.coinsOnThisNetworkAppear': 'تظهر العملات المعدنية الموجودة على هذه الشبكة هنا بعد استلامها.',
     'home.tabs.noMatchingTokens': 'لا توجد رموز مطابقة',
     'home.tabs.noTokensYet': 'لا توجد رموز حتى الآن',

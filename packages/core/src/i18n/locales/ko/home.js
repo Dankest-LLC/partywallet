@@ -100,7 +100,7 @@ const messages = {
     'home.wide.showOverview': "개요 펼치기",
     'home.wide.list': "잔액 목록",
     'home.wide.resizeList': "잔액 목록 크기 조절",
-    'home.wide.resizeListHint': "드래그하거나 화살표 키를 사용하여 목록 크기를 조절하세요. 기본 너비로 돌아가려면 Enter 키를 누르세요.",
+    'home.wide.resizeListHint': "드래그하거나 화살표 키를 사용하여 목록 크기를 조절하세요. 기본 너비로 돌아가려면 엔터 키를 누르세요.",
     'home.wide.detail': "선택한 항목",
     'home.wide.noSelectionTitle': "선택한 항목 없음",
     'home.wide.noSelectionBody': "여기서 보려면 코인, 토큰 또는 NFT를 선택하세요.",

@@ -29,13 +29,18 @@ const enNamespaces = import.meta.glob(
     ['../../../packages/core/src/i18n/locales/en/*.js', '!../../../packages/core/src/i18n/locales/en/index.js'],
 );
 
-const SDK_ACTION_NAMES = new Set([
-    'ADDRESS', 'AIRDROP', 'BATCH', 'BET', 'BROADCAST', 'CALLBACK', 'COINPAY', 'COLLECT',
-    'DELEGATE', 'DEPLOY', 'DEPOSIT', 'DESTROY', 'DISPENSER', 'DIVIDEND', 'EXECUTE',
-    'FILE', 'ISSUE', 'LINK', 'LIST', 'MESSAGE', 'MINT', 'ORDER', 'PRICE', 'SEND',
-    'SLEEP', 'STAKE', 'SWAP', 'SWEEP', 'UNSTAKE', 'VOTE', 'WITHDRAW', 'XBRIDGE',
+const PROTECTED_NAMES = new Set([
+    'XChain Wallet',
+    'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
+    'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
+    'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
+    'WebHID', 'WebUSB', 'MetaMask', 'XChain',
 ]);
-const UI_COPY_IDENTIFIERS = new Set(['BUY', 'MAX', 'NEW', 'SELL']);
+const TRANSLATED_UI_WORDS = new Set([
+    'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
+    'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
+    'DUE', 'SENT', 'FAILED', 'PENDING',
+]);
 
 function namespaceNames(modules) {
     return Object.keys(modules).map((file) => file.slice(file.lastIndexOf('/') + 1)).sort();
@@ -92,19 +97,27 @@ function literalText(message) {
     return literals.join(' ');
 }
 
-function withoutAllowedNames(text) {
-    return text
-        .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s]*/giu, ' ')
-        .replace(/\bwww\.[^\s]+/giu, ' ')
-        .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?/giu, ' ')
-        .replace(/\bXChain Wallet\b/gu, ' ')
-        .replace(/\bXChain\b/gu, ' ');
+function protectedNamesAndTokens(message) {
+    const text = literalText(message);
+    return [...new Set([
+        ...[...PROTECTED_NAMES].filter((name) => text.includes(name)),
+        ...(text.match(/\b(?=[A-Z0-9]*[A-Z])[A-Z0-9]{2,}\b/g) ?? [])
+            .filter((word) => !TRANSLATED_UI_WORDS.has(word)),
+    ])].sort();
 }
 
-function isIdentifier(word) {
-    return SDK_ACTION_NAMES.has(word)
-        || UI_COPY_IDENTIFIERS.has(word)
-        || /^[A-Z0-9]+$/u.test(word);
+function withoutAllowedNames(text, english = text) {
+    let rest = text
+        .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s]*/giu, ' ')
+        .replace(/\bwww\.[^\s]+/giu, ' ')
+        .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?/giu, ' ');
+    for (const name of [...PROTECTED_NAMES].sort((a, b) => b.length - a.length)) {
+        rest = rest.replaceAll(name, ' ');
+    }
+    const allowedTokens = new Set(protectedNamesAndTokens(english));
+    return rest.replace(/\b(?=[A-Z0-9]*[A-Z])[A-Z0-9]{2,}\b/gu, (word) => (
+        allowedTokens.has(word) || TRANSLATED_UI_WORDS.has(word) ? ' ' : word
+    ));
 }
 
 function requiresTranslation(value) {
@@ -163,6 +176,15 @@ describe('Arabic locale', () => {
         expect(mismatches).toEqual([]);
     });
 
+    it('keeps brand names and English all-capital tokens unchanged', () => {
+        const mismatches = translationKeys.flatMap((key) => {
+            const missing = protectedNamesAndTokens(en[key])
+                .filter((name) => !literalText(ar[key]).includes(name));
+            return missing.length === 0 ? [] : [`${key}: ${missing.join(', ')}`];
+        });
+        expect(mismatches).toEqual([]);
+    });
+
     it('has no empty value where English has text', () => {
         const empty = translationKeys.filter((key) => en[key].trim() && !ar[key].trim());
         expect(empty).toEqual([]);
@@ -175,10 +197,11 @@ describe('Arabic locale', () => {
     });
 
     it('leaves no Latin-letter word outside the allowed identifiers', () => {
-        const problems = Object.keys(ar).flatMap((key) => {
-            const words = withoutAllowedNames(literalText(ar[key])).match(/[A-Za-z][A-Za-z0-9]*/gu) ?? [];
+        const problems = translationKeys.flatMap((key) => {
+            const words = withoutAllowedNames(literalText(ar[key]), en[key])
+                .match(/[A-Za-z][A-Za-z0-9]*/gu) ?? [];
             return words
-                .filter((word) => word.length >= 3 && !isIdentifier(word))
+                .filter((word) => word.length >= 3)
                 .map((word) => `${key}: ${word}`);
         });
         expect(problems).toEqual([]);

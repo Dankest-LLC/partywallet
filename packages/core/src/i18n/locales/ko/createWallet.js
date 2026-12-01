@@ -45,7 +45,7 @@ const messages = {
     'createWallet.requiredWhenEnabled': "활성화된 경우 필수입니다.",
     'createWallet.recoveryPhraseLength': "복구 문구 길이",
     'createWallet.xchainPlatformIsEncryptingYour':
-        "XChain 플랫폼이 비밀번호로 지갑을 암호화하고 있습니다. 일부 기기에서는 몇 분 정도 걸릴 수 있습니다. 앱을 열어 두세요.",
+        "XChain Platform이 비밀번호로 지갑을 암호화하고 있습니다. 일부 기기에서는 몇 분 정도 걸릴 수 있습니다. 앱을 열어 두세요.",
     'createWallet.showRecoveryPhraseTitle': "복구 문구 표시",
     'createWallet.showRecoveryPhrasePasswordHelp':
         "이 기기에서 지갑을 잠금 해제할 때 쓰는 비밀번호를 입력한 뒤 표시를 누르세요. 확인을 마친 뒤에만 복구 문구가 나타납니다.",

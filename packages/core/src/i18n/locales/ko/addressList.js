@@ -19,7 +19,7 @@ const messages = {
         "{shown, number} 중 {total, plural, one {# 주소} other {# 주소}} 표시됨",
     'addressList.wifNetworkHelp': "이 개인키가 속한 코인 네트워크입니다. 가져온 주소는 해당 네트워크에서 이 계정에 연결됩니다.",
     'addressList.wifTypeHelp': "이 키를 가져올 주소 형식입니다. 같은 키도 형식에 따라 주소가 달라지므로 코인이 있는 형식을 선택하세요.",
-    'addressList.wifKeyHelp': "다른 지갑에서 내보낸 더블유아이에프 형식의 개인 키입니다. 이 지갑에 암호화되어 보관되며 가져온 주소의 거래에 서명합니다.",
+    'addressList.wifKeyHelp': "다른 지갑에서 내보낸 WIF 형식의 개인 키입니다. 이 지갑에 암호화되어 보관되며 가져온 주소의 거래에 서명합니다.",
     'addressList.wifLabelHelp': "선택사항. 가져온 주소의 이름으로 주소 목록에 표시되어 구별할 수 있습니다.",
     'addressList.wifAckHelp':
         "이 주소는 이 지갑의 복구 문구가 아닌 키에서 나오므로 문구를 복원해도 다시 가져오지 않습니다. 키를 자체적으로 백업해 두세요.",

@@ -103,7 +103,7 @@ const messages = {
     'multisig.start.actionSendHint': 'ادفع العملات من محفظة التوقيع المتعدد هذه؛ يوقع المشاركون قبل خروجها.',
     'multisig.import.taprootUnsupported': 'لا يمكن فتح طلبات توقيع تابروت من الرابط حتى الآن.',
     'multisig.import.transactionRequired': 'لا يتضمن طلب التوقيع هذا معاملة للمراجعة.',
-    'multisig.import.chainRequired': 'لا يحدد طلب التوقيع هذا شبكة بيتكوين مدعومة.',
+    'multisig.import.chainRequired': 'لا يحدد طلب التوقيع هذا شبكة Bitcoin مدعومة.',
     'multisig.send.needsSignatures': 'يحتاج إلى {threshold} من {cosignerCount} التوقيعات',
     'multisig.send.networkHelp': 'الشبكة التي ينتمي إليها عنوان التوقيع المتعدد هذا؛ فهو يوجد على شبكة واحدة فقط.',
     'multisig.send.fromHelp': 'عنوان التوقيع المتعدد المشترك الذي تغادر منه العملات المعدنية، بمجرد توقيع عدد كافٍ من الموقعين.',
