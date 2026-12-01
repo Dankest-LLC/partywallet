@@ -2,44 +2,44 @@
     "_comment": "Written by tools/release/verify-listing-assets.mjs (--write --set play), this set has no capture harness, so its pin is bootstrapped with --how derived. Records WHICH BUILD the store listing images depict, which their pixel dimensions cannot say. Do not hand-edit: a pin that was not written by a capture is a claim about a capture nobody watched.",
     "set": "play",
     "capturedFrom": {
-        "commit": "3029b0d5a2ad9e4aba6e6f957140f1f4bb849e3e",
-        "version": "0.343.0",
-        "how": "derived"
+        "commit": "8a53fc7f184db2480c990b78611e7c6e5a95bd8e",
+        "version": "0.2.0",
+        "how": "capture"
     },
-    "observedAt": "2026-11-19T17:01:35.857Z",
+    "observedAt": "2026-12-01T22:10:14.952Z",
     "assets": {
         "screenshots/01-balances.png": {
-            "sha256": "9d0826c12177e2aa127a66e546ff661266015a1befa40599d34e89d4a810e39b",
+            "sha256": "c4f207b5797ab17b21f2e59f7d1dff0b96a195148d85f0b8f4ef50842548c005",
             "width": 1080,
             "height": 1920,
             "shows": "Phone: balances/Home over the demo wallet dataset, with fiat totals and the value chart"
         },
         "screenshots/02-receive.png": {
-            "sha256": "c16ac497b3dcce525757c8cfb661333bfb20a769e1005414f9974867708d3c32",
+            "sha256": "4745639477adf9f31bb6f2ea7624e660fcb7b72c9b7d1b6d3f2e34296b5c3e4a",
             "width": 1080,
             "height": 1920,
             "shows": "Phone: Receive, address plus QR"
         },
         "screenshots/03-confirm.png": {
-            "sha256": "c049ee837c3bdf5450b46595c69b1b9e94c579c249d526314c780762f4ee27da",
+            "sha256": "5927b5dcaa597de7ccf1307f29a0731a167c582f447dd17c5eedd19931800f52",
             "width": 1080,
             "height": 1920,
             "shows": "Phone: Send form, single payment with recipient, asset and amount"
         },
         "screenshots/04-biometric.png": {
-            "sha256": "4f329404323644ca0228b5b64058eee58b2922b71831f758d81209736517b410",
+            "sha256": "e82142ced0cd214a9b9f00001f7c27fe9f31891b3162b7c29c93f7b805eff9de",
             "width": 1080,
             "height": 1920,
             "shows": "Phone: Security settings - password, auto-lock, biometric unlock, sending safeguards"
         },
         "icon-512.png": {
-            "sha256": "d912ea8f8612edb2d2d7eb6f35b12795386471a2f6a04951a34b45455e769f72",
+            "sha256": "e984efa633a4c151024f42496212776c60331c155b5dca94a8e14ec647ec95ae",
             "width": 512,
             "height": 512,
             "shows": "Store icon, cropped to the shipped launcher icon composition"
         },
         "feature-graphic-1024x500.png": {
-            "sha256": "ba685a7d2d31285a5fe36f487c2f208edaecce692f3a17749b37916ad9d4d07d",
+            "sha256": "d54ed8b2ef8209fa3f97bc573c8af4fdc5b8c0656669ac5acaab4c402741f406",
             "width": 1024,
             "height": 500,
             "shows": "Feature graphic: the Chrome promo tile design, logo, \"One wallet for everything blockchain\", coin icons"
