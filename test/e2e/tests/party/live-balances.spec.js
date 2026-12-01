@@ -6,12 +6,14 @@
 // Watches two public addresses, compares Home to direct API reads, and fails on any xchain.io request.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { createWallet } from '../../fixtures/wallet.js';
 
 const BTC = process.env.PW_BTC_ADDRESS || '18ctFe6fUSbyUBA1q6MJLDphZR3FQJdFX2';
 const DOGE = process.env.PW_DOGE_ADDRESS || 'DLtFm7fnuVFHRWcUTsikccLnTyduWntHdF';
-const OUT = path.resolve(process.env.PW_OUT || 'tmp/party-e2e/evidence');
+// Write evidence under the repo's tmp/, whatever directory Playwright runs from.
+const OUT = path.resolve(process.env.PW_OUT || fileURLToPath(new URL('../../../../tmp/party-e2e/evidence', import.meta.url)));
 
 async function counterpartyBalances(address) {
     const r = await fetch(`https://api.counterparty.io:4000/v2/addresses/${address}/balances?verbose=true&limit=1000`);
