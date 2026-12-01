@@ -47,6 +47,7 @@ export const PARTY_VISIBLE_VIEW_IDS = Object.freeze([
     'cancel-order',
     'coinpay',
     'obligations',
+    'advanced',
 ]);
 
 const PARTY_VISIBLE_VIEWS = new Set(PARTY_VISIBLE_VIEW_IDS);

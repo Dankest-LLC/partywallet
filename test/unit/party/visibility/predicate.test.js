@@ -47,6 +47,7 @@ const REGISTERED_VISIBLE_IDS = [
     'my-orders',
     'coinpay',
     'obligations',
+    'advanced',
     'order-detail',
     'cancel-order',
     'settings',
