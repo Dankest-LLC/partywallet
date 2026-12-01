@@ -9,7 +9,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
     buildTestnetTopUpRemoteCommand,
+    generateRecipientRows,
     liveRuntime,
+    reconcileRecipients,
     waitForEncoderUtxo,
 } from '../../../tools/regtest/largeMultiSendProof.mjs';
 
@@ -88,6 +90,50 @@ function liveSdkDouble({
 }
 
 describe('large multi-send proof drive', () => {
+    it('reads 45 recipients and the sender within the SDK batch address limit', async () => {
+        const priorFakeSdk = process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK;
+        process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK = '1';
+        let generated;
+        try {
+            generated = await generateRecipientRows({ rows: 46, runtime: {} });
+        } finally {
+            if (priorFakeSdk === undefined) delete process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK;
+            else process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK = priorFakeSdk;
+        }
+
+        const recipients = generated.rows.slice(0, 45);
+        const sender = generated.rows[45].address;
+        const quantities = new Map(recipients.map((row) => [row.address, row.amount]));
+        quantities.set(sender, '0');
+        const calls = [];
+        let activeCalls = 0;
+        let maximumActiveCalls = 0;
+        const sdk = {
+            async getBalancesBatch(addresses) {
+                if (addresses.length > 20) throw new Error('SDK batch address limit exceeded');
+                calls.push([...addresses]);
+                activeCalls += 1;
+                maximumActiveCalls = Math.max(maximumActiveCalls, activeCalls);
+                await Promise.resolve();
+                activeCalls -= 1;
+                return Object.fromEntries(addresses.map((address) => [address, {
+                    balances: { data: [{ tick: 'PROOF', quantity: quantities.get(address) }] },
+                }]));
+            },
+        };
+        const csv = `address,amount\n${recipients.map((row) => `${row.address},${row.amount}`).join('\n')}\n`;
+        const senderBefore = recipients.reduce((sum, row) => sum + BigInt(row.amount), 0n).toString();
+
+        const result = await reconcileRecipients({
+            network: 'regtest', tick: 'PROOF', csv, sdk, sender, senderBefore,
+        });
+
+        expect(calls.map((addresses) => addresses.length)).toEqual([20, 20, 6]);
+        expect(calls.every((addresses) => addresses.length <= 20)).toBe(true);
+        expect(maximumActiveCalls).toBe(1);
+        expect(result).toMatchObject({ recipients: 45, creditedOnce: 45, failures: [] });
+    });
+
     it('passes configured localhost regtest endpoints to the live SDK', async () => {
         let receivedOptions;
         let receivedAddressType;
@@ -281,7 +327,7 @@ describe('large multi-send proof drive', () => {
         expect(result.output).toContain('already holds a job');
     });
 
-    it('resumes 500 fake-SDK rows in a fresh process from only the store and CSV', async () => {
+    it('resumes 500 fake-SDK rows with confirmed carriers from only the store and CSV', async () => {
         const scratchRoot = path.join(ROOT, 'tmp');
         await mkdir(scratchRoot, { recursive: true });
         const scratch = await mkdtemp(path.join(scratchRoot, 'large-multisend-proof-'));
