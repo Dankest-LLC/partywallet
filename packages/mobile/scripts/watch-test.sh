@@ -86,6 +86,7 @@ run_xcode() {
     write_xcconfig
     rm -rf "$result"
     xcodebuild test -project packages/mobile/ios/App/App.xcodeproj -scheme "$scheme" \
+        -derivedDataPath "$logs/DerivedData" \
         -destination "id=$destination" \
         -only-testing:"$suite/$test_case" -resultBundlePath "$result" 2>&1 | tee "$logs/${scheme}.log"
     xcrun xcresulttool get test-results summary --path "$result" > "$summary"
