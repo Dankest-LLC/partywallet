@@ -496,7 +496,18 @@ const contactsDir = join(
 const contactsBase = readFileSync(join(contactsDir, 'XChainContactsPlugin.java'), 'utf8');
 const contactsPick = readFileSync(join(contactsDir, 'XChainContactsPickPlugin.java'), 'utf8');
 assert.match(contactsBase, /@CapacitorPlugin\(name = "XChainContacts"\)/, 'base contacts plugin names XChainContacts');
-assert.ok(!/@PluginMethod/.test(contactsBase), 'base contacts plugin exposes no methods');
+assert.match(contactsBase, /@PluginMethod\s+public void saveCard\(PluginCall call\)/, 'base contacts plugin exposes saveCard');
+assert.match(contactsBase, /new Intent\(Intent\.ACTION_CREATE_DOCUMENT\)/, 'saveCard opens the document creator');
+assert.match(contactsBase, /setType\("text\/vcard"\)/, 'saveCard identifies vCard content');
+assert.match(contactsBase, /addCategory\(Intent\.CATEGORY_OPENABLE\)/, 'saveCard requests an openable document');
+assert.match(contactsBase, /putExtra\(Intent\.EXTRA_TITLE, call\.getString\("fileName"\)\)/, 'saveCard supplies the file name');
+assertRelativeOrder(
+    contactsBase,
+    'call.getData().remove("text")',
+    'startActivityForResult(call, intent, "saveCardResult")',
+    true,
+    'saveCard removes text from restorable call data before launching the document creator',
+);
 assert.match(contactsPick, /@CapacitorPlugin\(name = "XChainContacts"\)/, 'the subclass repeats the annotation, which is not inherited');
 assert.match(contactsPick, /class XChainContactsPickPlugin extends XChainContactsPlugin/, 'pick plugin extends the base');
 assert.match(contactsPick, /static final boolean RELEASE_PROVEN = false;/, 'release proof flag starts false');
