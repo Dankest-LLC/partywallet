@@ -735,7 +735,8 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
         const autopayNote = autopayArm
             ? (result?.autopayArmed === false
                 ? 'Auto pay could not be armed for this order; you will be prompted to pay any match manually.'
-                : 'Auto pay is armed: matches on this order will be paid automatically while a wallet holding it is unlocked.')
+                // PartyWallet fork seam: Match the locked scoped-signer behavior stated at confirmation.
+                : 'Auto pay is armed: matches on this order will be paid automatically while this wallet is open, even when it is locked.')
             : null;
         return wrap(
             <FormPage

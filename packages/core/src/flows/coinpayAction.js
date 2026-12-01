@@ -39,6 +39,8 @@ import { hasAttemptedCoinpay, pendingTxReferencesMatch } from '../market/coinpay
 import { OFFER_LIFECYCLE_REFUSAL } from './marketExpiry.js';
 import { t } from '../i18n/index.js';
 import '../i18n/locales/en/flows.js';
+// PartyWallet fork seam: Compose automatic protocol payments before signing.
+import { partyPrebuiltPsbtForCoinpay } from '../../../party/src/sdk/partyCoinpay.js';
 
 // PendingTx statuses of a payment that may still confirm. A failed or dropped
 // one cannot, and an indexed one has already settled or been judged, which the
@@ -310,6 +312,15 @@ export async function coinpayAction(opts) {
             `Pay ${amountLabel} for match #${actionIndex}`,
     };
 
+    // PartyWallet fork seam: Use the confirm pipeline's protocol compose and tamper checks.
+    const prebuiltPsbt = await partyPrebuiltPsbtForCoinpay({
+        opts,
+        actionData: { action: 'COINPAY', params },
+        source,
+        payeeAddress,
+        coinAmount,
+    });
+
     return submitAction({
         vault: opts.vault,
         walletId: opts.walletId,
@@ -351,7 +362,7 @@ export async function coinpayAction(opts) {
         signingPaths: [source.derivationPath
             ? { inputIndex: 0, path: source.derivationPath }
             : { inputIndex: 0, addressId: source.addressId }],
-        prebuiltPsbt: opts.prebuiltPsbt,
+        prebuiltPsbt,
         pendingTxMeta,
         waitForTxid: opts.waitForTxid,
         waitOpts: opts.waitOpts,
