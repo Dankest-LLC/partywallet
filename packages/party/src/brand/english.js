@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
+export const PARTY_PRODUCT_NAME = 'PartyWallet';
+
 const MESSAGE_OVERRIDES = Object.freeze({
     'XChain transaction receipt': 'PartyWallet transaction receipt',
     'Login with XChain': 'Login with PartyWallet',

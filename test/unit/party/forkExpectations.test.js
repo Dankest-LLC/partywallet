@@ -14,12 +14,12 @@ describe('PartyWallet upstream expectation catalog', () => {
         )).map(([reason, entries]) => [reason, entries.length]));
 
         expect(new Set(keys).size).toBe(keys.length);
-        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(759);
+        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(794);
         expect(counts).toEqual({
-            'PartyWallet intentionally replaces upstream product identity and association metadata.': 92,
-            'PartyWallet intentionally hides this XChain-only navigation surface.': 239,
-            'PartyWallet intentionally omits Litecoin from visible chain choices.': 228,
-            'PartyWallet intentionally replaces XChain service origins with protocol adapter origins.': 8,
+            'PartyWallet intentionally replaces upstream product identity and association metadata.': 103,
+            'PartyWallet intentionally hides this XChain-only navigation surface.': 247,
+            'PartyWallet intentionally omits Litecoin from visible chain choices.': 232,
+            'PartyWallet intentionally replaces XChain service origins with protocol adapter origins.': 10,
             'PartyWallet intentionally disables implicit remote registry sync.': 11,
             'PartyWallet adds a fork-only live-balance E2E flow with an explicit startup opt-out.': 1,
             'PartyWallet intentionally takes updates only from PartyWallet hosts.': 14,
@@ -33,6 +33,8 @@ describe('PartyWallet upstream expectation catalog', () => {
             'PartyWallet intentionally prices through CoinGecko with a Kraken fallback instead of XChain explorer price endpoints.': 5,
             'PartyWallet intentionally replaces upstream demo holdings and activity with Counterparty and Dogeparty fixtures.': 2,
             'PartyWallet fork-only coverage resolves an SDK deep path outside the upstream inventory.': 1,
+            'PartyWallet intentionally opens dispensers on the funding source address instead of deriving a separate address.': 8,
+            'PartyWallet distinguishes a failed protocol balance read from degraded reachability before declaring balances unchecked.': 2,
         });
     });
 
@@ -42,9 +44,12 @@ describe('PartyWallet upstream expectation catalog', () => {
             .map(({ file }) => file))].sort();
 
         expect(files).toEqual([
+            'test/unit/bridge/sign-in-real-signing.test.js',
             'test/unit/desktop/rendererSiblingSwitchHistory.test.jsx',
             'test/unit/i18n/watchNamespace.test.js',
             'test/unit/popup/backgroundRouter.integration.test.jsx',
+            'test/unit/routes/Receive.demoNetwork.test.jsx',
+            'test/unit/signers/hw-test-networks.test.js',
             'test/unit/site_request/newerWalletNeeded.test.jsx',
             'test/unit/web/demoRequestHosts.test.jsx',
             'test/unit/web/walletAssociationFiles.test.js',

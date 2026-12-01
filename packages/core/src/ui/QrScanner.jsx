@@ -17,8 +17,8 @@ import { getNativeQrScanner } from './nativeQrScanner.js';
 import { beginCameraRequest, CAMERA_START_TIMEOUT_MS, waitForCamera } from './cameraWait.js';
 import styles from './QrScanner.module.css';
 import { t } from '../i18n/index.js';
-// PartyWallet fork seam: Brand camera guidance through the shared product name.
-import { PRODUCT_NAME } from '../branding/branding.js';
+// PartyWallet fork seam: Keep camera branding independent of upstream branding mocks.
+import { PARTY_PRODUCT_NAME } from '../../../party/src/brand/english.js';
 import '../i18n/locales/en/ui.js';
 
 export const MAX_SCANNED_QR_CHARS = 8 * 1024;
@@ -177,7 +177,7 @@ export function cameraErrorText(e) {
     if (native) return native;
     const name = e?.name || '';
     if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError') {
-        return `Camera access is turned off for ${PRODUCT_NAME}. To scan, allow the camera in your device settings, or paste the code instead.`;
+        return `Camera access is turned off for ${PARTY_PRODUCT_NAME}. To scan, allow the camera in your device settings, or paste the code instead.`;
     }
     if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'DevicesNotFoundError') {
         return 'No camera was found on this device. Paste the code instead.';
@@ -208,7 +208,7 @@ function ScanNotice({ inPlace = false, onDismiss, children }) {
 
 /** Plain words for each reason the native scanner can refuse to start. */
 const NATIVE_START_TEXT = Object.freeze({
-    denied: `Camera access is turned off for ${PRODUCT_NAME}. Allow it in Settings, or paste the code instead.`,
+    denied: `Camera access is turned off for ${PARTY_PRODUCT_NAME}. Allow it in Settings, or paste the code instead.`,
     unavailable: 'There is no camera on this device. Paste the code instead.',
     busy: 'The camera is already open for another scan. Close it and try again, or paste the code instead.',
     error: 'The camera could not start. Paste the code instead.',

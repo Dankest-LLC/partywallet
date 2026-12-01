@@ -19,6 +19,8 @@ const DISABLED_WATCHERS = 'PartyWallet intentionally disables polling services i
 const PRICE_SOURCES = 'PartyWallet intentionally prices through CoinGecko with a Kraken fallback instead of XChain explorer price endpoints.';
 const DEMO_DATA = 'PartyWallet intentionally replaces upstream demo holdings and activity with Counterparty and Dogeparty fixtures.';
 const FORK_TEST = 'PartyWallet fork-only coverage resolves an SDK deep path outside the upstream inventory.';
+const DISPENSER_SOURCE = 'PartyWallet intentionally opens dispensers on the funding source address instead of deriving a separate address.';
+const BALANCE_SOURCE = 'PartyWallet distinguishes a failed protocol balance read from degraded reachability before declaring balances unchecked.';
 
 function pins(file, reason, tests, { wholeFile = false } = {}) {
     return tests.map((test) => Object.freeze({ file, test, reason, wholeFile }));
@@ -1302,6 +1304,81 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
         "leave them open with a balance or while the balance is unknown",
         "lock only Destroy with the destroy-policy reason, after the watch-only and balance reasons",
         "show the reason on the page opened from My Tokens with none held",
+    ]),
+    ...pins('test/unit/aboutReleaseSignatures.test.jsx', BRANDING, [
+        'points at an absolute URL a browser can open',
+    ]),
+    ...pins('test/unit/components/AboutSection.licenseLink.test.jsx', BRANDING, [
+        'is an external anchor row to the license file',
+    ]),
+    ...pins('test/unit/components/AboutSection.stability.test.jsx', BRANDING, [
+        'opens the license externally and renders no document content',
+        'opens the repository issue form without wallet data in the URL',
+    ]),
+    ...pins('test/unit/components/ContractConsentPanel.test.jsx', BRANDING, [
+        'lists plain-language verbs and the fee cap for a declared manifest',
+        'states an undeclared allowlist as unrestricted, not as a missing field',
+    ]),
+    ...pins('test/unit/components/Locked.biometricUnlock.test.jsx', BRANDING, [
+        'labels the native fallback and says which wallet is being unlocked',
+    ]),
+    ...pins('test/unit/components/WatchStatusRows.test.jsx', BRANDING, [
+        'shows the one next step for iOS not installed',
+        'shows the one next step for Wear not installed',
+    ]),
+    ...pins('test/unit/components/WatchStatusRows.testAlertPermission.test.jsx', BRANDING, [
+        'shows an inline error without scheduling when permission is denied',
+    ]),
+    ...pins('test/unit/flows/actionWarnings.test.js', BRANDING, [
+        'keeps the most important address-lock and pause line',
+    ]),
+    ...pins('test/unit/flows/sendBatchCapacity.test.js', LITECOIN, [
+        'uses an envelope only when both the chain and signer support it',
+    ]),
+    ...pins('test/unit/bridge/sign-in-real-signing.test.js', LITECOIN, [
+        'returns a verifiable v2 challenge signature after approval',
+    ], { wholeFile: true }),
+    ...pins('test/unit/signers/hw-test-networks.test.js', LITECOIN, [
+        'Trezor Litecoin Testnet writes P2SH at version 58 where the SDK writes 0xc4',
+    ], { wholeFile: true }),
+    ...pins('test/unit/routes/Receive.demoNetwork.test.jsx', LITECOIN, [
+        'lands on mainnet with its testnet and regtest chains still registered',
+    ], { wholeFile: true }),
+    ...pins('test/unit/routes/DispenserAsyncSafety.test.jsx', DISPENSER_SOURCE, [
+        'derives only one address when Create is submitted twice in the same render',
+        'does not compose a derived address after the wallet changes',
+    ]),
+    ...pins('test/unit/routes/DispenserForm.allowListGate.test.jsx', DISPENSER_SOURCE, [
+        'new-address mode with a listed SOURCE warns, and the confirm screen names the derived address',
+        'a reopened form previews on the same derived address instead of deriving another',
+    ]),
+    ...pins('test/unit/routes/DispenserForm.getAddress.test.jsx', DISPENSER_SOURCE, [
+        'filters a function-prefixed address derivation error',
+        'keeps address derivation copy written for the user',
+        'mode new: the FIRST submit composes and signs with the freshly derived address',
+    ]),
+    ...pins('test/unit/routes/DispenserForm.otherAddress.test.jsx', DISPENSER_SOURCE, [
+        'keeps the three wallet-address modes in the picker beside the new one',
+    ]),
+    ...pins('test/unit/routes/ManageToken.approvedDesign.test.jsx', HIDDEN_VIEW, [
+        'opens on Actions: the holder list, then the five issuer groups as headed lists in order',
+        "runs each row's own handler",
+        'falls back from Shared block list to the access-list handler',
+    ]),
+    ...pins('test/unit/routes/ManageToken.sharedBlockList.test.jsx', HIDDEN_VIEW, [
+        'keeps a locked description visible but refuses the action',
+        'calls the dedicated handler when passed',
+        'falls back to the access-lists handler',
+        'is disabled when neither handler is passed',
+        'stays enabled for a non-owner and opens its form',
+    ]),
+    ...pins('test/unit/routes/Send.balancesUnchecked.test.jsx', BALANCE_SOURCE, [
+        'shows one unchecked-balances state when balances could not be checked',
+        'does not also show the out-of-date notice on that screen',
+    ]),
+    ...pins('test/unit/web/bootCsp.test.js', CSP, [
+        'lists exactly the fixed sources plus saved custom origins',
+        'falls back to only the fixed sources when saved settings are unreadable',
     ]),
 ]);
 
