@@ -635,16 +635,17 @@ async function btcpayRequest({ actionData, query, config, source }) {
     assertVersionZero(actionData);
     const params = actionData.params ?? {};
     assertOnly(params, ['ORDER_MATCH_ID', 'ORDER_MATCH_ACTION_INDEX'], actionData.action);
-    if (!params.ORDER_MATCH_ID && config.protocol !== 'counterparty') {
+    const reference = requireText(
+        params.ORDER_MATCH_ID ?? params.ORDER_MATCH_ACTION_INDEX,
+        'Order match reference',
+    );
+    if (!params.ORDER_MATCH_ID && config.protocol !== 'counterparty'
+        && !/^[0-9a-f]{64}_[0-9a-f]{64}$/i.test(reference)) {
         throw partyUnsupported(
             actionData.action,
             'Dogeparty BTCPay requires the protocol order-match id',
         );
     }
-    const reference = requireText(
-        params.ORDER_MATCH_ID ?? params.ORDER_MATCH_ACTION_INDEX,
-        'Order match reference',
-    );
     return {
         method: 'btcpay',
         params: { order_match_id: await resolveOrderMatchId(query, source, reference, actionData.action) },

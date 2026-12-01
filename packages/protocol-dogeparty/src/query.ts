@@ -821,7 +821,7 @@ export class DogepartyQueryClient implements QueryClient {
   }
 
   async #nodeRows(
-    method: "get_balances" | "get_dispensers" | "get_issuances" | "get_orders",
+    method: "get_balances" | "get_dispensers" | "get_issuances" | "get_order_matches" | "get_orders",
     filters: readonly NodeFilter[],
   ): Promise<unknown[]> {
     const { rows } = await readAllNodeRows(
@@ -907,6 +907,27 @@ export class DogepartyQueryClient implements QueryClient {
     const hash = requiredHash(params);
     const rows = await this.getOrders({ hash });
     return rows[0] ?? null;
+  }
+
+  async getOrderMatches(params: ProtocolParams = {}): Promise<unknown[]> {
+    const address = optionalString(params, "address");
+    const protocolAddress = address
+      ? walletToDogepartyAddress(address, this.network)
+      : undefined;
+    const status = optionalString(params, "status");
+    const statusFilters = status ? [nodeFilter("status", status)] : [];
+    if (!protocolAddress) return this.#nodeRows("get_order_matches", statusFilters);
+    const [first, second] = await Promise.all([
+      this.#nodeRows("get_order_matches", [
+        nodeFilter("tx0_address", protocolAddress),
+        ...statusFilters,
+      ]),
+      this.#nodeRows("get_order_matches", [
+        nodeFilter("tx1_address", protocolAddress),
+        ...statusFilters,
+      ]),
+    ]);
+    return uniqueNodeRows([...first, ...second]);
   }
 
   /**

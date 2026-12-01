@@ -438,7 +438,7 @@ describe('PartyWallet action routing and capability gates', () => {
 
     it.each([
         ['Counterparty', counterpartySdk, CP_SOURCE, '/compose/btcpay', { ORDER_MATCH_ACTION_INDEX: '9' }],
-        ['Dogeparty', dogepartySdk, DOGE_SOURCE, 'create_dogepay', { ORDER_MATCH_ID: MATCH_ID }],
+        ['Dogeparty', dogepartySdk, DOGE_SOURCE, 'create_dogepay', { ORDER_MATCH_ACTION_INDEX: MATCH_ID }],
     ])('composes %s BTCPay with the protocol order-match id', async (
         protocol, sdkFactory, source, route, params,
     ) => {

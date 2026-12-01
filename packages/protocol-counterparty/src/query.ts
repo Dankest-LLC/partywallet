@@ -369,11 +369,13 @@ export class CounterpartyQueryClient implements QueryClient {
   }
 
   getMatches(params: QueryParams = {}): Promise<unknown> {
+    const address = stringParam(params, "address");
     const orderHash = stringParam(params, "orderHash") ?? stringParam(params, "order_hash");
     const asset1 = stringParam(params, "asset1");
     const asset2 = stringParam(params, "asset2");
     let path = "/v2/order_matches";
-    if (orderHash) path = `/v2/orders/${encodeURIComponent(orderHash)}/matches`;
+    if (address) path = `/v2/addresses/${encodeURIComponent(address)}/order_matches`;
+    else if (orderHash) path = `/v2/orders/${encodeURIComponent(orderHash)}/matches`;
     else if (asset1 && asset2) path = `/v2/orders/${encodeURIComponent(asset1)}/${encodeURIComponent(asset2)}/matches`;
     const url = new URL(path, "https://query.invalid");
     addQuery(url, params, ["status", "blockIndex", "block_index", "cursor", "limit", "offset", "sort"]);

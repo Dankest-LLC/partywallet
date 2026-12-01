@@ -116,6 +116,15 @@ function isOpen(row) {
     return protocolStatus(row?.current_status ?? row?.state?.status) === 'open';
 }
 
+function orderMatchId(row) {
+    const direct = row?.order_match_id ?? row?.match_id ?? row?.id;
+    if (typeof direct === 'string' && /^[0-9a-f]{64}_[0-9a-f]{64}$/i.test(direct)) return direct;
+    const first = row?.tx0_hash ?? row?.order0_hash;
+    const second = row?.tx1_hash ?? row?.order1_hash;
+    if (/^[0-9a-f]{64}$/i.test(first) && /^[0-9a-f]{64}$/i.test(second)) return `${first}_${second}`;
+    return null;
+}
+
 function decimalRatio(numerator, denominator) {
     const top = Number(numerator);
     const bottom = Number(denominator);
@@ -133,7 +142,7 @@ function walletAddressFields(raw, config) {
     }));
 }
 
-/** Build the XChain-shaped order and dispenser reads over a protocol query client. */
+/** Build XChain-shaped order, match, and dispenser reads over a protocol query client. */
 export function createPartyMarketMethods(query, config) {
     if (!query || typeof query !== 'object') throw new TypeError('createPartyMarketMethods: query is required');
     if (!config?.nativeAsset) throw new TypeError('createPartyMarketMethods: config.nativeAsset is required');
@@ -141,6 +150,7 @@ export function createPartyMarketMethods(query, config) {
     const nativeAsset = config.nativeAsset;
     const divisibleByAsset = new Map([[nativeAsset, true], [config.protocolAsset, true]]);
     const references = new Map();
+    const matchReferences = new Map();
 
     async function assetDivisible(asset, info) {
         if (!asset) return false;
@@ -224,6 +234,55 @@ export function createPartyMarketMethods(query, config) {
         return Number.isSafeInteger(block) && block > 0 ? block : null;
     }
 
+    async function orderMatchRow(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        raw = walletAddressFields(raw, config);
+        const status = protocolStatus(raw.status ?? raw.coinpay_status);
+        if (status !== 'pending' && status !== 'pending_coinpay') return null;
+        const id = orderMatchId(raw);
+        if (!id) return null;
+        const forwardAsset = String(raw.forward_asset ?? raw.give_asset ?? '');
+        const backwardAsset = String(raw.backward_asset ?? raw.get_asset ?? '');
+        const [forwardDivisible, backwardDivisible] = await Promise.all([
+            assetDivisible(forwardAsset, raw.forward_asset_info ?? raw.give_asset_info),
+            assetDivisible(backwardAsset, raw.backward_asset_info ?? raw.get_asset_info),
+        ]);
+        const forwardAmount = normalizedField(
+            raw, 'forward_quantity_normalized', 'forward_quantity', forwardDivisible,
+        ) ?? normalizedField(raw, 'give_quantity_normalized', 'give_quantity', forwardDivisible);
+        const backwardAmount = normalizedField(
+            raw, 'backward_quantity_normalized', 'backward_quantity', backwardDivisible,
+        ) ?? normalizedField(raw, 'get_quantity_normalized', 'get_quantity', backwardDivisible);
+        const forwardNative = forwardAsset === nativeAsset;
+        const backwardNative = backwardAsset === nativeAsset;
+        if (forwardNative === backwardNative) return null;
+        const payerAddress = forwardNative ? raw.tx0_address : raw.tx1_address;
+        const payeeAddress = forwardNative ? raw.tx1_address : raw.tx0_address;
+        const coinAmount = forwardNative ? forwardAmount : backwardAmount;
+        if (!payerAddress || !payeeAddress || coinAmount == null) return null;
+        const rawActionIndex = raw.action_index ?? raw.actionIndex;
+        const row = {
+            ...raw,
+            action_index: id,
+            ...(rawActionIndex != null ? { order_match_action_index: String(rawActionIndex) } : {}),
+            order_match_id: id,
+            payer_address: payerAddress,
+            payee_address: payeeAddress,
+            coin_amount: coinAmount,
+            coinpay_status: 'pending_coinpay',
+            status: 'pending_coinpay',
+            settlement_type: 'coinpay',
+            give_tick: forwardNative ? '' : forwardAsset,
+            give_amount: forwardAmount,
+            get_tick: backwardNative ? '' : backwardAsset,
+            get_amount: backwardAmount,
+            expiration: raw.expiration ?? raw.coinpay_expiration ?? null,
+        };
+        matchReferences.set(id, row);
+        if (rawActionIndex != null) matchReferences.set(String(rawActionIndex), row);
+        return row;
+    }
+
     async function dispenserRow(raw, reference) {
         if (!raw || typeof raw !== 'object') return null;
         raw = walletAddressFields(raw, config);
@@ -292,6 +351,22 @@ export function createPartyMarketMethods(query, config) {
         return { data: [], total: 0, page: 1, limit: PAGE_LIMIT };
     }
 
+    async function getCoinpayObligations(value, type, opts = {}) {
+        if (!value) throw new TypeError('getCoinpayObligations: query is required');
+        if (type !== 'address') throw new TypeError('getCoinpayObligations: address query is required');
+        if (typeof query.getOrderMatches !== 'function') {
+            throw new Error('getOrderMatches is unavailable');
+        }
+        const response = await query.getOrderMatches({
+            address: value,
+            status: 'pending',
+            ...pageOptions(opts),
+        });
+        const rows = await mapRows(response, orderMatchRow);
+        const addressRows = rows.filter((row) => row.payer_address === value || row.payee_address === value);
+        return listEnvelope(response, addressRows, opts);
+    }
+
     async function getDispensers(value, type, opts = {}) {
         if (!value) throw new TypeError('getDispensers: query is required');
         const params = type === 'token' ? { asset: value } : { address: value };
@@ -315,6 +390,7 @@ export function createPartyMarketMethods(query, config) {
 
     async function getAction(reference) {
         const key = String(reference);
+        if (matchReferences.has(key)) return matchReferences.get(key);
         const known = references.get(key);
         if (known) return readDetail(known.kind, known.hash, known.reference);
         if (!/^[0-9a-f]{64}$/i.test(key)) {
@@ -378,6 +454,7 @@ export function createPartyMarketMethods(query, config) {
 
     return Object.freeze({
         getAction,
+        getCoinpayObligations,
         getDispensers,
         getMarket,
         getMarketOrders,

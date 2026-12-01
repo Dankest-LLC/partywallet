@@ -33,8 +33,10 @@ const DOGE_CONFIG = Object.freeze({
 const OWNER = 'bcrt1qpartywalletmarketowner';
 const DOGE_OWNER = 'nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi';
 const CORE_DOGE_OWNER = 'mjhmwsnGRjnu3kyantFW4gzJbRWwYQAug4';
+const DOGE_PAYEE = 'neVatF3PnJ55aKqNEaHK64CyE4S2m6hpaZ';
 const ORDER_HASH = 'ab'.repeat(32);
 const DISPENSER_HASH = 'cd'.repeat(32);
+const MATCH_ID = `${'12'.repeat(32)}_${'34'.repeat(32)}`;
 
 function counterpartyOrder(overrides = {}) {
     return {
@@ -81,6 +83,57 @@ function counterpartyDispenser(overrides = {}) {
 }
 
 describe('PartyWallet market adapter', () => {
+    it.each([
+        ['Counterparty', BTC_CONFIG, OWNER, OWNER, { result: [] }],
+        ['Dogeparty', DOGE_CONFIG, CORE_DOGE_OWNER, DOGE_OWNER, []],
+    ])('lists a pending %s native-coin match for its payer with the protocol id', async (
+        _protocol, config, walletPayer, protocolPayer, emptyResponse,
+    ) => {
+        const raw = {
+            id: MATCH_ID,
+            action_index: 91,
+            tx0_hash: '12'.repeat(32),
+            tx1_hash: '34'.repeat(32),
+            tx0_address: protocolPayer,
+            tx1_address: config.protocol === 'dogeparty' ? DOGE_PAYEE : 'payer-destination',
+            forward_asset: config.nativeAsset,
+            forward_quantity: 50_000_000,
+            forward_quantity_normalized: '0.50000000',
+            backward_asset: 'PWFIXTURE',
+            backward_quantity: 2,
+            backward_quantity_normalized: '2',
+            status: 'pending',
+            expiration: 1_900_000_000,
+        };
+        const response = Array.isArray(emptyResponse) ? [raw] : { result: [raw], result_count: 1 };
+        const query = { getOrderMatches: vi.fn(async () => response) };
+        const markets = createPartyMarketMethods(query, config);
+
+        const obligations = await markets.getCoinpayObligations(walletPayer, 'address');
+
+        expect(query.getOrderMatches).toHaveBeenCalledWith(expect.objectContaining({
+            address: walletPayer,
+            status: 'pending',
+        }));
+        expect(obligations.data).toHaveLength(1);
+        expect(obligations.data[0]).toEqual(expect.objectContaining({
+            action_index: MATCH_ID,
+            order_match_action_index: '91',
+            order_match_id: MATCH_ID,
+            payer_address: walletPayer,
+            coin_amount: '0.50000000',
+            coinpay_status: 'pending_coinpay',
+            status: 'pending_coinpay',
+            give_tick: '',
+            give_amount: '0.50000000',
+            get_tick: 'PWFIXTURE',
+            get_amount: '2',
+        }));
+        await expect(markets.getAction(MATCH_ID)).resolves.toMatchObject({
+            order_match_id: MATCH_ID,
+        });
+    });
+
     it('maps Counterparty address orders into upstream order rows and detail state', async () => {
         const query = {
             getOrders: vi.fn(async () => ({ result: [counterpartyOrder()], result_count: 1 })),
@@ -248,6 +301,21 @@ describe('protocol order and dispenser detail endpoints', () => {
         expect(new URL(fetch.mock.calls[0][0]).search).toBe('?verbose=true');
     });
 
+    it('uses the Counterparty v2 address order-match route', async () => {
+        const fetch = vi.fn(async () => Response.json({ result: [] }));
+        const client = new CounterpartyQueryClient({
+            servers: ['https://counterparty.example'],
+            explorers: [],
+            fetch,
+        });
+
+        await client.getOrderMatches({ address: OWNER, status: 'pending' });
+
+        const url = new URL(fetch.mock.calls[0][0]);
+        expect(url.pathname).toBe(`/v2/addresses/${OWNER}/order_matches`);
+        expect(url.searchParams.get('status')).toBe('pending');
+    });
+
     it('uses Dogeparty RPC filters for pairs, assets, and hash details', async () => {
         const fetch = vi.fn(async (_url, init) => {
             const request = JSON.parse(String(init.body));
@@ -305,6 +373,7 @@ describe('protocol order and dispenser detail endpoints', () => {
 
         await client.getOrders({ address: CORE_DOGE_OWNER });
         await client.getDispensers({ address: CORE_DOGE_OWNER, asset: 'PWFIXTURE' });
+        await client.getOrderMatches({ address: CORE_DOGE_OWNER, status: 'pending' });
 
         const filters = fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)).params.filters);
         expect(filters).toEqual([
@@ -312,6 +381,14 @@ describe('protocol order and dispenser detail endpoints', () => {
             [
                 { field: 'source', op: '==', value: DOGE_OWNER },
                 { field: 'asset', op: '==', value: 'PWFIXTURE' },
+            ],
+            [
+                { field: 'tx0_address', op: '==', value: DOGE_OWNER },
+                { field: 'status', op: '==', value: 'pending' },
+            ],
+            [
+                { field: 'tx1_address', op: '==', value: DOGE_OWNER },
+                { field: 'status', op: '==', value: 'pending' },
             ],
         ]);
     });
