@@ -12,6 +12,7 @@ import {
     confirmStatus,
     decodedFacts,
 } from '../../../../packages/core/src/shared/utils/confirmStandardModel.js';
+import { submitFailureMessage } from '../../../../packages/core/src/shared/utils/submitFailureMessage.js';
 import {
     inspectPartyConfirmAction,
     partyConfirmMismatchError,
@@ -23,15 +24,17 @@ import { counterpartyDescriptor } from '../../../../packages/protocol-counterpar
 const TXID = '11'.repeat(32);
 const OUTPOINT = `${TXID}:2`;
 const DESTINATION = 'bcrt1qexampledestination000000000000000000000';
+const P2WPKH = Uint8Array.from([0, 20, ...new Uint8Array(20).fill(1)]);
+const OP_RETURN = Uint8Array.from([0x6a, 1, 1]);
 
 const CASES = [
     {
         actionData: {
             action: 'FAIRMINTER',
             params: {
-                TICK: 'PWFAIR', LOT_PRICE: '0', LOT_SIZE: '100000000',
-                MAX_MINT_PER_TX: '2000000000', HARD_CAP: '100000000000',
-                SOFT_CAP: '50000000000', START_BLOCK: '250', END_BLOCK: '500', LOCK_DESCRIPTION: '1',
+                TICK: 'PWFAIR', LOT_PRICE: '0', LOT_SIZE: '1',
+                MAX_MINT_PER_TX: '20', HARD_CAP: '1000',
+                SOFT_CAP: '500', START_BLOCK: '250', END_BLOCK: '500', LOCK_DESCRIPTION: '1',
                 LOCK_QUANTITY: '0',
             },
         },
@@ -88,11 +91,14 @@ const CASES = [
     {
         actionData: {
             action: 'ATTACH',
-            params: { TICK: 'PWTOKEN', AMOUNT: '5', UTXO_VALUE: '1000', DESTINATION_VOUT: '1' },
+            params: { TICK: 'PWTOKEN', AMOUNT: '5', UTXO_VALUE: '1000' },
         },
-        request: { asset: 'PWTOKEN', quantity: 500_000_000n, utxo_value: 1000n, destination_vout: 1 },
-        decodedAction: { type: 'attach', asset: 'PWTOKEN', quantity: 500_000_000n, destinationVout: 1 },
-        transaction: { inputs: [], outputs: [{ value: 0n }, { value: 1000n }] },
+        request: { asset: 'PWTOKEN', quantity: 500_000_000n, utxo_value: 1000n },
+        decodedAction: { type: 'attach', asset: 'PWTOKEN', quantity: 500_000_000n, destinationVout: null },
+        transaction: { inputs: [], outputs: [
+            { value: 0n, scriptPubKey: OP_RETURN },
+            { value: 1000n, scriptPubKey: P2WPKH },
+        ] },
         expected: ['Attach 5 PWTOKEN to a UTXO', 'Destination output1'],
     },
     {
@@ -192,6 +198,49 @@ describe('PartyWallet confirmation descriptions', () => {
         });
     });
 
+    it('refuses an attach whose selected output is OP_RETURN before signing', () => {
+        const inspected = inspectPartyConfirmAction({
+            actionData: { action: 'ATTACH', params: { TICK: 'PWTOKEN', AMOUNT: '5' } },
+            request: { asset: 'PWTOKEN', quantity: 500_000_000n },
+            decodedAction: {
+                type: 'attach', asset: 'PWTOKEN', quantity: 500_000_000n, destinationVout: 0,
+            },
+            transaction: { inputs: [], outputs: [
+                { value: 0n, scriptPubKey: OP_RETURN },
+                { value: 1000n, scriptPubKey: P2WPKH },
+            ] },
+            network: 'regtest',
+        });
+
+        expect(inspected).toMatchObject({
+            ok: false,
+            reason: 'The attach destination is a data output and cannot hold attached assets.',
+        });
+        const refusal = partyConfirmMismatchError(inspected.reason);
+        expect(refusal).toMatchObject({
+            name: 'ApproveRefusalError',
+            message: 'The attach destination is a data output and cannot hold attached assets.',
+        });
+        expect(submitFailureMessage(refusal)).toBe(
+            'The attach destination is a data output and cannot hold attached assets. Nothing was signed.',
+        );
+    });
+
+    it('keeps the neutral status unless attach validity was verified', () => {
+        const report = withPartyComposeValidationReport(null, {
+            decoded: { summary: 'Attach 5 PWTOKEN to a UTXO' },
+        });
+
+        render(<ConfirmStandard status={confirmStatus({ report })} />);
+
+        expect(screen.getByTestId('confirm-status')).toHaveTextContent(
+            'Not checked with the network, so it may still fail.',
+        );
+        expect(screen.getByTestId('confirm-status')).not.toHaveTextContent(
+            'Checked: this will go through.',
+        );
+    });
+
     it('binds a composed protocol mismatch into the existing PSBT tamper check', async () => {
         const fixture = JSON.parse(readFileSync(
             '/Users/jdog/Sites/partywallet/test/fixtures/counterparty/compose/fairmint.json',
@@ -203,9 +252,16 @@ describe('PartyWallet confirmation descriptions', () => {
         )).response;
         const fetch = async (input) => {
             const url = new URL(String(input));
-            return new Response(JSON.stringify(url.pathname.includes('/v2/bitcoin/transactions/')
-                ? previous
-                : fixture), { status: 200, headers: { 'content-type': 'application/json' } });
+            let body = fixture;
+            if (url.pathname.includes('/v2/bitcoin/transactions/')) body = previous;
+            if (url.pathname.endsWith('/fairminters')) body = { result: [{
+                asset: 'A3793747008166936717', price: 100_000_000, status: 'open',
+                asset_info: { divisible: true },
+            }] };
+            return new Response(JSON.stringify(body), {
+                status: 200,
+                headers: { 'content-type': 'application/json' },
+            });
         };
         const service = createPartySendService({
             config: {

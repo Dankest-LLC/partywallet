@@ -82,6 +82,11 @@ function optionalInteger(params, keys, label, options) {
     return key ? parseInteger(params[key], label, options) : undefined;
 }
 
+function optionalAmount(params, keys, label, divisible) {
+    const key = keys.find((candidate) => params[candidate] !== undefined && params[candidate] !== '');
+    return key ? parseDecimal(params[key], label, { divisible, allowZero: true }) : undefined;
+}
+
 function requireOutpoint(value, label = 'UTXO') {
     const outpoint = requireText(value, label).toLowerCase();
     if (!/^[0-9a-f]{64}:(?:0|[1-9]\d*)$/.test(outpoint)) {
@@ -497,20 +502,24 @@ async function mpmaRequest({ actionData, query, config, normalizeAddress }) {
 function fairminterRequest({ actionData }) {
     assertVersionZero(actionData);
     const params = actionData.params ?? {};
-    const integerFields = Object.freeze({
+    const priceFields = Object.freeze({
         LOT_PRICE: 'lot_price',
+        PRICE: 'price',
+    });
+    const quantityFields = Object.freeze({
         LOT_SIZE: 'lot_size',
         MAX_MINT_PER_TX: 'max_mint_per_tx',
         MAX_MINT_PER_ADDRESS: 'max_mint_per_address',
         HARD_CAP: 'hard_cap',
         PREMINT_QUANTITY: 'premint_quantity',
+        SOFT_CAP: 'soft_cap',
+        POOL_QUANTITY: 'pool_quantity',
+        QUANTITY_BY_PRICE: 'quantity_by_price',
+    });
+    const integerFields = Object.freeze({
         START_BLOCK: 'start_block',
         END_BLOCK: 'end_block',
-        SOFT_CAP: 'soft_cap',
         SOFT_CAP_DEADLINE_BLOCK: 'soft_cap_deadline_block',
-        POOL_QUANTITY: 'pool_quantity',
-        PRICE: 'price',
-        QUANTITY_BY_PRICE: 'quantity_by_price',
     });
     const booleanFields = Object.freeze({
         BURN_PAYMENT: 'burn_payment',
@@ -519,11 +528,23 @@ function fairminterRequest({ actionData }) {
         DIVISIBLE: 'divisible',
     });
     assertOnly(params, [
-        'TICK', 'ASSET_PARENT', ...Object.keys(integerFields), ...Object.keys(booleanFields),
+        'TICK', 'ASSET_PARENT', ...Object.keys(priceFields), ...Object.keys(quantityFields),
+        ...Object.keys(integerFields), ...Object.keys(booleanFields),
         'MINTED_ASSET_COMMISSION', 'DESCRIPTION', 'MIME_TYPE', 'LP_ASSET',
     ], actionData.action);
     const request = { asset: requireText(params.TICK, 'Fairminter token') };
     if (params.ASSET_PARENT) request.asset_parent = requireText(params.ASSET_PARENT, 'Parent token');
+    for (const [field, wireField] of Object.entries(priceFields)) {
+        const value = optionalAmount(params, [field], wireField, true);
+        if (value !== undefined) request[wireField] = value;
+    }
+    const divisible = params.DIVISIBLE === undefined || params.DIVISIBLE === ''
+        ? true
+        : enabled(params.DIVISIBLE);
+    for (const [field, wireField] of Object.entries(quantityFields)) {
+        const value = optionalAmount(params, [field], wireField, divisible);
+        if (value !== undefined) request[wireField] = value;
+    }
     for (const [field, wireField] of Object.entries(integerFields)) {
         const value = optionalInteger(params, [field], wireField);
         if (value !== undefined) request[wireField] = value;
@@ -572,20 +593,15 @@ async function fairmintRequest({ actionData, query, config, loadFairminter }) {
 async function attachRequest({ actionData, query, config }) {
     assertVersionZero(actionData);
     const params = actionData.params ?? {};
-    assertOnly(params, ['TICK', 'AMOUNT', 'UTXO_VALUE', 'DESTINATION_VOUT'], actionData.action);
+    assertOnly(params, ['TICK', 'AMOUNT', 'UTXO_VALUE'], actionData.action);
     const asset = requireText(params.TICK, 'Attach token');
     const utxoValue = optionalInteger(params, ['UTXO_VALUE'], 'UTXO value', { allowZero: false });
-    const destinationVout = optionalInteger(params, ['DESTINATION_VOUT'], 'Destination vout');
-    if (destinationVout !== undefined && destinationVout > BigInt(Number.MAX_SAFE_INTEGER)) {
-        throw new TypeError('Destination vout is too large');
-    }
     return {
         method: 'attach',
         params: {
             asset,
             quantity: await atomicAsset(query, config, asset, params.AMOUNT, 'Attach amount'),
             ...(utxoValue !== undefined ? { utxo_value: utxoValue } : {}),
-            ...(destinationVout !== undefined ? { destination_vout: Number(destinationVout) } : {}),
         },
     };
 }

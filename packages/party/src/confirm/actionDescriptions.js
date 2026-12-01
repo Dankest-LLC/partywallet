@@ -117,14 +117,23 @@ function validateFairminter(decoded, request) {
     requireOptionalMatch(decoded.divisible, request.divisible, 'Divisibility');
 }
 
-function validateAttach(decoded, request, transaction) {
+function isOpReturn(output) {
+    return output?.scriptPubKey instanceof Uint8Array && output.scriptPubKey[0] === 0x6a;
+}
+
+function validateAttach(decoded, request, transaction, network) {
     requireMatch(decoded.asset, request.asset, 'Asset');
     requireMatch(decoded.quantity, request.quantity, 'Quantity');
-    const outputIndex = decoded.destinationVout ?? 0;
+    const outputs = transaction?.outputs || [];
+    const outputIndex = decoded.destinationVout ?? outputs.findIndex((output) => !isOpReturn(output));
     requireOptionalMatch(outputIndex, request.destination_vout, 'Destination output');
-    const output = transaction?.outputs?.[outputIndex];
+    const output = outputs[outputIndex];
     if (!output) throw new Error('Destination output is missing from the composed transaction');
+    if (isOpReturn(output) || outputAddress(output, network) === null) {
+        throw new Error('The attach destination is a data output and cannot hold attached assets.');
+    }
     requireOptionalMatch(output.value, request.utxo_value, 'Destination output value');
+    return outputIndex;
 }
 
 function validateDetach(decoded, request, transaction) {
@@ -282,12 +291,17 @@ export function inspectPartyConfirmAction({
             ...(action === 'MOVETOUTXO' ? { utxoSource: request.utxo } : {}),
         });
         requireMatch(decoded.type, expectedType, 'Protocol action');
+        let described = decoded;
         if (action === 'FAIRMINTER') validateFairminter(decoded, request);
         else if (action === 'FAIRMINT') {
             requireMatch(decoded.asset, request.asset, 'Asset');
             requireOptionalMatch(decoded.quantity, request.quantity, 'Quantity');
-        } else if (action === 'ATTACH') validateAttach(decoded, request, transaction);
-        else if (action === 'DETACH') validateDetach(decoded, request, transaction);
+        } else if (action === 'ATTACH') {
+            described = {
+                ...decoded,
+                destinationVout: validateAttach(decoded, request, transaction, network),
+            };
+        } else if (action === 'DETACH') validateDetach(decoded, request, transaction);
         else if (action === 'BTCPAY' || action === 'COINPAY') validateCoinpay(decoded, request);
         else validateMoveToUtxo(decoded, request, transaction, network);
         return {
@@ -295,7 +309,7 @@ export function inspectPartyConfirmAction({
             decoded: {
                 ...descriptionFor(
                     actionData,
-                    decoded,
+                    described,
                     request,
                     confirmationData,
                     expectedOutputs,
@@ -314,9 +328,12 @@ export function inspectPartyConfirmAction({
 
 /** Raise the same branded refusal wherever the existing tamper check reads the PSBT. */
 export function partyConfirmMismatchError(reason = '') {
-    const error = new Error(
-        `${PARTY_PRODUCT_NAME} refused the transaction because its protocol data does not match the action you entered.`,
-    );
+    const attachDataOutput = text(reason)
+        === 'The attach destination is a data output and cannot hold attached assets.';
+    const error = new Error(attachDataOutput
+        ? text(reason)
+        : `${PARTY_PRODUCT_NAME} refused the transaction because its protocol data does not match the action you entered.`);
+    if (attachDataOutput) error.name = 'ApproveRefusalError';
     error.code = 'PARTY_CONFIRM_MISMATCH';
     error.detail = text(reason);
     return error;

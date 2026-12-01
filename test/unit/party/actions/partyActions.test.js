@@ -90,12 +90,12 @@ function counterpartySdk(calls, options = {}) {
         const url = new URL(String(input));
         calls.push(url);
         if (url.pathname.includes('/v2/bitcoin/transactions/')) return json(previous);
-        if (url.pathname.startsWith('/v2/fairminters/')) {
-            return json({ result: options.fairminter ?? {
+        if (url.pathname.startsWith('/v2/assets/') && url.pathname.endsWith('/fairminters')) {
+            return json({ result: options.fairminters ?? [options.fairminter ?? {
                 asset: 'PWFIXTURE', price: 100_000_000, quantity_by_price: 100_000_000,
                 max_mint_per_tx: 20_000_000_000, divisible: true,
-                asset_info: { divisible: true },
-            } });
+                asset_info: { divisible: true }, status: 'open',
+            }] });
         }
         if (url.pathname.startsWith('/v2/utxos/') && url.pathname.endsWith('/balances')) {
             return json({ result: [{
@@ -521,8 +521,8 @@ describe('PartyWallet action routing and capability gates', () => {
             VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '1.5',
         } }, { asset: 'PWFIXTURE', quantity: '150000000' }],
         ['attach', { action: 'ATTACH', params: {
-            VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '1', UTXO_VALUE: '1000', DESTINATION_VOUT: '2',
-        } }, { asset: 'PWFIXTURE', quantity: '100000000', utxo_value: '1000', destination_vout: '2' }],
+            VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '1', UTXO_VALUE: '1000',
+        } }, { asset: 'PWFIXTURE', quantity: '100000000', utxo_value: '1000' }],
         ['detach', { action: 'DETACH', params: {
             VERSION: '0', UTXO, DESTINATION: CP_SOURCE,
         } }, { destination: CP_SOURCE }],
@@ -551,23 +551,91 @@ describe('PartyWallet action routing and capability gates', () => {
         const sdk = counterpartySdk(calls, { fairminter: {
             asset: 'PWFIXTURE', price: 0, max_mint_per_tx: 2_000_000_000,
             max_mint_per_tx_normalized: '20', divisible: true,
-            asset_info: { divisible: true },
+            asset_info: { divisible: true }, status: 'open',
         } });
 
         await sdk.party.composeAction('fairmint', composeOptions({
             action: 'FAIRMINT', params: { VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '10' },
         }, CP_SOURCE));
 
-        const minterRead = calls.find((url) => url.pathname.startsWith('/v2/fairminters/'));
+        const minterRead = calls.find((url) => url.pathname.endsWith('/fairminters'));
         const compose = calls.find((url) => url.pathname.endsWith('/compose/fairmint'));
-        expect(minterRead.pathname).toBe('/v2/fairminters/PWFIXTURE');
+        expect(minterRead.pathname).toBe('/v2/assets/PWFIXTURE/fairminters');
+        expect(minterRead.searchParams.get('status')).toBe('open');
         expect(compose.searchParams.has('quantity')).toBe(false);
+    });
+
+    it('converts divisible fair minter display amounts to atomic units', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls);
+        const params = {
+            VERSION: '0', TICK: 'A95428956661682555', DIVISIBLE: '1',
+            LOT_PRICE: '1.5', LOT_SIZE: '1000', MAX_MINT_PER_TX: '20',
+            MAX_MINT_PER_ADDRESS: '2.5', HARD_CAP: '1000', PREMINT_QUANTITY: '3',
+            SOFT_CAP: '500', POOL_QUANTITY: '4.25',
+        };
+
+        expect(sdk.validateAction('FAIRMINTER', params)).toMatchObject({ valid: true });
+        await sdk.party.composeAction('fairminter', composeOptions({ action: 'FAIRMINTER', params }, CP_SOURCE));
+
+        const request = calls.find((url) => url.pathname.endsWith('/compose/fairminter'));
+        expect(Object.fromEntries(request.searchParams)).toMatchObject({
+            lot_price: '150000000',
+            lot_size: '100000000000',
+            max_mint_per_tx: '2000000000',
+            max_mint_per_address: '250000000',
+            hard_cap: '100000000000',
+            premint_quantity: '300000000',
+            soft_cap: '50000000000',
+            pool_quantity: '425000000',
+        });
+    });
+
+    it('refuses a fair mint when the asset has no open fair minter', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls, { fairminters: [{
+            asset: 'PWFIXTURE', price: 0, status: 'closed',
+        }] });
+
+        const error = await sdk.party.composeAction('fairmint', composeOptions({
+            action: 'FAIRMINT', params: { VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '10' },
+        }, CP_SOURCE)).catch((caught) => caught);
+
+        expect(error).toMatchObject({
+            name: 'ApproveRefusalError',
+            message: 'PWFIXTURE does not have an open fair minter.',
+        });
+        expect(submitFailureMessage({ name: error.name, message: error.message }))
+            .toContain('PWFIXTURE does not have an open fair minter.');
+        expect(calls.some((url) => url.pathname.endsWith('/compose/fairmint'))).toBe(false);
+    });
+
+    it('lets Counterparty select the attach output and refuses a manual vout', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls);
+
+        await expect(sdk.party.composeAction('attach', composeOptions({
+            action: 'ATTACH',
+            params: {
+                VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '1',
+                UTXO_VALUE: '1000', DESTINATION_VOUT: '0',
+            },
+        }, CP_SOURCE))).rejects.toMatchObject({ code: 'PARTY_UNSUPPORTED' });
+
+        expect(calls).toEqual([]);
+        expect(sdk.getActionFields('ATTACH', 0)).not.toContain('DESTINATION_VOUT');
+        expect(sdk.validateAction('ATTACH', {
+            VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '1', DESTINATION_VOUT: '0',
+        })).toMatchObject({ valid: false, errors: [{ field: 'DESTINATION_VOUT' }] });
     });
 
     it('preserves a Counterparty compose 4xx refusal for the form', async () => {
         const calls = [];
         const sdk = counterpartySdk(calls, {
-            fairminter: { asset: 'PWFIXTURE', price: 100_000_000, asset_info: { divisible: true } },
+            fairminter: {
+                asset: 'PWFIXTURE', price: 100_000_000,
+                asset_info: { divisible: true }, status: 'open',
+            },
             composeError: 'quantity is not a multiple of lot_size',
         });
 
@@ -579,7 +647,8 @@ describe('PartyWallet action routing and capability gates', () => {
             name: 'ApproveRefusalError',
             message: 'quantity is not a multiple of lot_size',
         });
-        expect(submitFailureMessage(error)).toContain('quantity is not a multiple of lot_size');
+        expect(submitFailureMessage({ name: error.name, message: error.message }))
+            .toContain('quantity is not a multiple of lot_size');
     });
 
     it.each([

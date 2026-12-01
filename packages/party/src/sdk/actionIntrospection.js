@@ -70,14 +70,19 @@ const DECIMAL_FIELDS = Object.freeze({
     ATTACH: ['AMOUNT'],
 });
 
+const NON_NEGATIVE_DECIMAL_FIELDS = Object.freeze({
+    FAIRMINTER: [
+        'LOT_PRICE', 'LOT_SIZE', 'MAX_MINT_PER_TX', 'MAX_MINT_PER_ADDRESS', 'HARD_CAP',
+        'PREMINT_QUANTITY', 'SOFT_CAP', 'POOL_QUANTITY', 'PRICE', 'QUANTITY_BY_PRICE',
+    ],
+});
+
 const INTEGER_FIELDS = Object.freeze({
     ORDER: ['EXPIRATION'],
     FAIRMINTER: [
-        'LOT_PRICE', 'LOT_SIZE', 'MAX_MINT_PER_TX', 'MAX_MINT_PER_ADDRESS', 'HARD_CAP',
-        'PREMINT_QUANTITY', 'START_BLOCK', 'END_BLOCK', 'SOFT_CAP',
-        'SOFT_CAP_DEADLINE_BLOCK', 'POOL_QUANTITY', 'PRICE', 'QUANTITY_BY_PRICE',
+        'START_BLOCK', 'END_BLOCK', 'SOFT_CAP_DEADLINE_BLOCK',
     ],
-    ATTACH: ['UTXO_VALUE', 'DESTINATION_VOUT'],
+    ATTACH: ['UTXO_VALUE'],
     MOVETOUTXO: ['UTXO_VALUE'],
 });
 
@@ -139,6 +144,13 @@ function validateShape(action, params, formats) {
         const value = text(params?.[field]);
         if (value && (!/^\d+(?:\.\d{1,8})?$/.test(value) || !/[1-9]/.test(value))) {
             errors.push(error(field, `${field} must be a positive decimal with at most 8 places`));
+        }
+    }
+    const nonNegativeDecimalFields = NON_NEGATIVE_DECIMAL_FIELDS[action] || [];
+    for (const field of nonNegativeDecimalFields) {
+        const value = text(params?.[field]);
+        if (value && !/^\d+(?:\.\d{1,8})?$/.test(value)) {
+            errors.push(error(field, `${field} must be a non-negative decimal with at most 8 places`));
         }
     }
     const integerFields = action === 'ORDER' && version === '1'
@@ -211,9 +223,11 @@ function validateMappedRules(action, params) {
         && !/^[0-9a-f]{64}:(?:0|[1-9]\d*)$/i.test(text(params.UTXO))) {
         errors.push(error('UTXO', 'UTXO must use txid:vout form'));
     }
-    if (action === 'ATTACH' && /^\d+$/.test(text(params.DESTINATION_VOUT))
-        && BigInt(params.DESTINATION_VOUT) > BigInt(Number.MAX_SAFE_INTEGER)) {
-        errors.push(error('DESTINATION_VOUT', 'Destination vout is too large'));
+    if (action === 'ATTACH' && text(params.DESTINATION_VOUT)) {
+        errors.push(error(
+            'DESTINATION_VOUT',
+            'Destination output is selected automatically from the composed transaction',
+        ));
     }
     if (action === 'COINPAY'
         && !text(params.ORDER_MATCH_ID ?? params.ORDER_MATCH_ACTION_INDEX)) {
@@ -241,10 +255,14 @@ export function createPartyActionIntrospection(descriptor) {
         getActionFields(action, version) {
             const formats = formatsByAction[String(action).toUpperCase()];
             if (!formats) return [];
+            // Let Counterparty select the first non-OP_RETURN attach output.
+            const visible = (format) => format.split('|').filter((field) => (
+                String(action).toUpperCase() !== 'ATTACH' || field !== 'DESTINATION_VOUT'
+            ));
             if (version !== undefined && version !== null) {
-                return formats[String(version)]?.split('|') ?? [];
+                return formats[String(version)] ? visible(formats[String(version)]) : [];
             }
-            return [...new Set(Object.values(formats).flatMap((format) => format.split('|')))];
+            return [...new Set(Object.values(formats).flatMap(visible))];
         },
         validateAction(action, params = {}) {
             const actionName = String(action).toUpperCase();

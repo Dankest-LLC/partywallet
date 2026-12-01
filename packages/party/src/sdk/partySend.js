@@ -290,15 +290,20 @@ function resultRows(value) {
     return result && typeof result === 'object' ? [result] : [];
 }
 
+function approveRefusal(message, cause) {
+    const refusal = new Error(message, cause ? { cause } : undefined);
+    refusal.name = 'ApproveRefusalError';
+    return refusal;
+}
+
 function composeRefusal(error) {
     const status = Number(error?.status);
     if (error?.name !== 'CounterpartyComposeError'
         || !Number.isInteger(status) || status < 400 || status >= 500) return error;
-    const refusal = new Error(String(error.message || 'Counterparty refused this action').trim(), {
-        cause: error,
-    });
-    refusal.name = 'ApproveRefusalError';
-    return refusal;
+    return approveRefusal(
+        String(error.message || 'Counterparty refused this action').trim(),
+        error,
+    );
 }
 
 export function createPartySendService({ config, query, customServer, broadcastServer, timeout, fetch }) {
@@ -324,10 +329,15 @@ export function createPartySendService({ config, query, customServer, broadcastS
         throw new Error(`PartyWallet could not read ${label}: ${lastError?.message ?? 'unavailable'}`);
     };
 
-    const loadFairminter = async (asset) => resultRows(await counterpartyRead(
-        `/v2/fairminters/${encodeURIComponent(asset)}?verbose=true`,
-        `fair minter ${asset}`,
-    ))[0] ?? null;
+    const loadFairminter = async (asset) => {
+        const rows = resultRows(await counterpartyRead(
+            `/v2/assets/${encodeURIComponent(asset)}/fairminters?status=open&verbose=true`,
+            `fair minter ${asset}`,
+        ));
+        const open = rows.find((row) => String(row?.status || '').toLowerCase() === 'open');
+        if (!open) throw approveRefusal(`${asset} does not have an open fair minter.`);
+        return open;
+    };
     const loadUtxoBalances = (outpoint) => counterpartyRead(
         `/v2/utxos/${encodeURIComponent(outpoint)}/balances?verbose=true`,
         `balances attached to ${outpoint}`,
