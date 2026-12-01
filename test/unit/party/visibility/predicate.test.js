@@ -48,6 +48,7 @@ const REGISTERED_VISIBLE_IDS = [
     'coinpay',
     'obligations',
     'advanced',
+    'market',
     'order-detail',
     'cancel-order',
     'settings',
@@ -73,7 +74,7 @@ describe('PartyWallet view allowlist', () => {
         for (const id of [
             'edit-order',
             'create-swap',
-            'market',
+            'markets',
             'contract-execute',
             'sign-psbt',
             'future-view',
