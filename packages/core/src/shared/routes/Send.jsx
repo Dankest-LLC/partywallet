@@ -3762,16 +3762,15 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         && !balanceGateSettledRef.current && !balanceGateWaived) {
         return wrap(<ListPage><p className={styles.hint}>{t('common.loading')}</p></ListPage>);
     }
-    if (!isWatcherMode && selectedChainBalanceStatus === 'empty' && balancesUnchecked) {
-        // A zero read while balances could not be checked proves nothing, so
-        // the page says that once instead of "Nothing to send yet" beside the
-        // stale-balances notice.
+    // PartyWallet fork seam: Trust a complete empty read and gate only on a failed selected-chain read.
+    if (!isWatcherMode && selectedChainBalanceStatus === 'unknown' && previewBalances.error) {
         return wrap(
             <ListPage>
                 <BalancesUncheckedState
                     onRetry={() => {
                         recheckReachability();
                         setBalanceRecheck((n) => n + 1);
+                        setBalanceReread((n) => n + 1);
                     }}
                     onReceive={onReceive}
                 />
