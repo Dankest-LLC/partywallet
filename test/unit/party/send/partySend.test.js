@@ -38,6 +38,7 @@ const CP_SOURCE = counterpartySend.request.source;
 const DOGE_SOURCE = dogepartySend.request.params.source;
 const DOGE_DESTINATION = dogepartySend.request.params.destination;
 const CUSTOM_DOGEPARTY_REGTEST = 'https://regtest-dogeparty.example/custom/rpc/';
+const CUSTOM_DOGECORE_REGTEST = 'https://regtest-dogecoin.example/core';
 
 class LocalXChainSDK {
     constructor() {
@@ -392,28 +393,56 @@ describe('PartyWallet Send signing and broadcast', () => {
         expect(broadcastTx).toHaveBeenCalledWith('00', { source: CP_SOURCE });
     });
 
-    it('broadcasts Dogeparty with the protocol explorer request', async () => {
+    it.each([
+        ['dogecoin-mainnet', 'https://dogeparty.tokenscan.io/api/send_tx'],
+        ['dogecoin-testnet', 'https://dogeparty-testnet.tokenscan.io/api/send_tx'],
+    ])('broadcasts %s with the protocol explorer request', async (network, expectedUrl) => {
         const requests = [];
         vi.stubGlobal('fetch', vi.fn(async (input, init) => {
             requests.push({ url: String(input), init });
             return json({ tx_hash: 'b'.repeat(64) });
         }));
-        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'dogecoin-mainnet' });
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network });
 
         await expect(sdk.encoder.broadcastTx('00', { source: DOGE_SOURCE }))
             .resolves.toEqual({ txid: 'b'.repeat(64) });
-        expect(requests[0].url).toContain('/api/send_tx');
+        expect(requests[0].url).toBe(expectedUrl);
         expect(String(requests[0].init.body)).toBe('tx_hex=00');
     });
 
+    it('broadcasts Dogeparty regtest through the default Dogecoin Core RPC', async () => {
+        const requests = [];
+        vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+            requests.push({ url: String(input), init });
+            return json({ result: 'c'.repeat(64), error: null, id: 'partywallet-broadcast' });
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'dogecoin-regtest',
+            encoderUrl: 'http://localhost:3123',
+        });
+
+        await expect(sdk.encoder.broadcastTx('00', { source: DOGE_SOURCE }))
+            .resolves.toEqual({ txid: 'c'.repeat(64) });
+
+        expect(requests).toHaveLength(1);
+        expect(requests[0].url).toBe('http://127.0.0.1:28335');
+        expect(JSON.parse(String(requests[0].init.body))).toMatchObject({
+            method: 'sendrawtransaction',
+            params: ['00'],
+        });
+        expect(requests[0].url).not.toContain('/api/send_tx');
+    });
+
     it.each(['DOGE', 'XDP'])(
-        'keeps regtest %s compose and broadcast on the custom Dogeparty server',
+        'keeps regtest %s compose and broadcast on their custom servers',
         async (asset) => {
             const requests = [];
             vi.stubGlobal('fetch', vi.fn(async (input, init) => {
                 const url = String(input);
-                requests.push(url);
-                if (url.endsWith('/api/send_tx')) return json({ tx_hash: 'e'.repeat(64) });
+                requests.push({ url, init });
+                if (url === CUSTOM_DOGECORE_REGTEST) {
+                    return json({ result: 'e'.repeat(64), error: null, id: 'partywallet-broadcast' });
+                }
                 const body = JSON.parse(String(init?.body));
                 if (body.method === 'getrawtransaction') return json(dogepartyPrevious.response);
                 return json(dogepartySend.response);
@@ -421,6 +450,7 @@ describe('PartyWallet Send signing and broadcast', () => {
             const sdk = createPartySdkFactory(LocalXChainSDK)({
                 network: 'dogecoin-regtest',
                 explorerUrl: CUSTOM_DOGEPARTY_REGTEST,
+                encoderUrl: CUSTOM_DOGECORE_REGTEST,
             });
 
             await sdk.party.composeSend(composeOptions({
@@ -432,12 +462,19 @@ describe('PartyWallet Send signing and broadcast', () => {
             await expect(sdk.encoder.broadcastTx('00', { source: DOGE_SOURCE }))
                 .resolves.toEqual({ txid: 'e'.repeat(64) });
 
-            expect(requests).toContain(CUSTOM_DOGEPARTY_REGTEST);
-            expect(requests).toContain('https://regtest-dogeparty.example/custom/api/send_tx');
-            expect(requests.every((url) => (
-                url.startsWith('https://regtest-dogeparty.example/custom/')
-            ))).toBe(true);
-            expect(requests.every((url) => !url.startsWith('http://127.0.0.1:28335'))).toBe(true);
+            expect(requests.some(({ url }) => url === CUSTOM_DOGEPARTY_REGTEST)).toBe(true);
+            const broadcast = requests.find(({ url }) => url === CUSTOM_DOGECORE_REGTEST);
+            expect(broadcast?.init.headers).toMatchObject({
+                authorization: 'Basic cnBjOnJwYw==',
+                'content-type': 'application/json',
+            });
+            expect(JSON.parse(String(broadcast?.init.body))).toEqual({
+                jsonrpc: '1.0',
+                id: 'partywallet-broadcast',
+                method: 'sendrawtransaction',
+                params: ['00'],
+            });
+            expect(requests.some(({ url }) => url.includes('/api/send_tx'))).toBe(false);
         },
     );
 });

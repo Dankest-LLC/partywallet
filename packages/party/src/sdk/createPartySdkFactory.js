@@ -11,6 +11,7 @@ import {
 } from '../../../protocol-dogeparty/src/query.ts';
 import { dogepartyDescriptor } from '../../../protocol-dogeparty/src/descriptor.ts';
 import {
+    customPartyBroadcastServerFromOptions,
     customPartyServerFromOptions,
     validatePartyServerUrl,
 } from './serverSettings.js';
@@ -69,6 +70,7 @@ const CHAIN_CONFIG = Object.freeze({
         nativeAsset: 'DOGE', protocolAsset: 'XDP', descriptor: dogepartyDescriptor,
         defaultServers: ['http://127.0.0.1:24005/rpc/'],
         explorer: null,
+        regtestCoreUrl: 'http://127.0.0.1:28335',
     }),
 });
 
@@ -209,7 +211,16 @@ function requiredRows(response, label) {
 function tokenInfoRow(tick, raw) {
     if (!raw || typeof raw !== 'object') return raw;
     const divisible = raw.divisible === true || raw.divisible === 1;
-    const currentSupply = raw.supply ?? raw.supply_normalized ?? raw.quantity ?? null;
+    const supply = raw.supply && typeof raw.supply === 'object' ? raw.supply : {};
+    const currentSupply = supply.current
+        ?? raw.supply_normalized
+        ?? (raw.supply && typeof raw.supply !== 'object' ? raw.supply : null)
+        ?? raw.quantity
+        ?? null;
+    const mintLocked = raw.locks?.mint === true
+        || raw.locks?.mint === 1
+        || raw.locked === true
+        || raw.locked === 1;
     return {
         ...raw,
         info: {
@@ -218,12 +229,15 @@ function tokenInfoRow(tick, raw) {
             description: raw.description ?? raw.info?.description ?? null,
             owner: raw.issuer ?? raw.owner ?? raw.info?.owner ?? null,
         },
-        supply: raw.supply && typeof raw.supply === 'object'
-            ? raw.supply
-            : { current: currentSupply, max: currentSupply },
-        locks: raw.locks && typeof raw.locks === 'object'
-            ? raw.locks
-            : { mint: raw.locked === true },
+        supply: {
+            ...supply,
+            current: currentSupply,
+            max: mintLocked ? currentSupply : null,
+        },
+        locks: {
+            ...(raw.locks && typeof raw.locks === 'object' ? raw.locks : {}),
+            mint: mintLocked,
+        },
         divisibility: divisible ? 8 : 0,
     };
 }
@@ -262,12 +276,16 @@ function createPartySdk(XChainSDKClass, options, config) {
     const network = options.network;
     const localSdk = new XChainSDKClass(options);
     const customServer = protocolServerFromOptions(network, options, config);
+    const broadcastServer = customPartyBroadcastServerFromOptions(network, options)
+        ?? config.regtestCoreUrl
+        ?? null;
     const query = createProtocolClient(config, options.timeout, customServer);
     const history = createPartyHistoryMethods(query, config.protocol);
     const party = createPartySendService({
         config,
         query,
         customServer,
+        broadcastServer,
         timeout: options.timeout,
         fetch: globalThis.fetch?.bind(globalThis),
     });

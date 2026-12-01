@@ -299,13 +299,7 @@ function assertSupported(descriptor, action) {
     }
 }
 
-function dogepartyBroadcastServers(config, servers) {
-    if (config.networkKind !== 'regtest') return [config.explorer];
-    // Broadcast beside the selected regtest RPC so the Servers choice controls every request.
-    return servers.map((server) => server.replace(/\/rpc\/?$/i, ''));
-}
-
-export function createPartySendService({ config, query, customServer, timeout, fetch }) {
+export function createPartySendService({ config, query, customServer, broadcastServer, timeout, fetch }) {
     const servers = customServer ? [customServer] : config.defaultServers;
     const intents = new Map();
 
@@ -421,7 +415,8 @@ export function createPartySendService({ config, query, customServer, timeout, f
         } else {
             const client = new DogepartyBroadcastClient({
                 network: config.network,
-                explorerUrls: dogepartyBroadcastServers(config, servers),
+                explorerUrls: config.networkKind === 'regtest' ? [] : [config.explorer],
+                coreRpcUrls: broadcastServer ? [broadcastServer] : [],
                 descriptorExplorer: false,
                 ...(fetch ? { fetch } : {}),
                 ...(timeout ? { timeoutMs: timeout } : {}),

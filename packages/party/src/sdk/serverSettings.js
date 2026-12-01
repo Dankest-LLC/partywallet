@@ -22,6 +22,10 @@ export const PARTY_SERVER_MESSAGES = Object.freeze({
         label: 'Dogeparty API server',
         help: 'The Dogeparty JSON-RPC API used for protocol balances, history, assets, and health checks.',
     }),
+    dogecoinBroadcast: Object.freeze({
+        label: 'Dogecoin node for broadcasts',
+        help: 'The Dogecoin Core JSON-RPC server used to broadcast signed regtest transactions.',
+    }),
 });
 
 const SERVER_SETTINGS = Object.freeze({
@@ -54,6 +58,8 @@ const SERVER_SETTINGS = Object.freeze({
         protocol: 'dogeparty',
         defaultUrl: 'http://127.0.0.1:24005/rpc/',
         registryDefaultUrl: 'http://localhost:18080',
+        broadcastDefaultUrl: 'http://127.0.0.1:28335',
+        registryBroadcastDefaultUrl: 'http://localhost:3123',
     }),
 });
 
@@ -63,9 +69,25 @@ const HOSTNAME_RE = /^(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])$/i;
 export function partyServerSettings(chainId) {
     const settings = SERVER_SETTINGS[chainId];
     if (!settings) return null;
+    const messages = PARTY_SERVER_MESSAGES[settings.protocol];
+    const fields = [{
+        field: 'explorerUrl',
+        defaultUrl: settings.defaultUrl,
+        label: messages.label,
+        help: messages.help,
+    }];
+    if (settings.broadcastDefaultUrl) {
+        fields.push({
+            field: 'encoderUrl',
+            defaultUrl: settings.broadcastDefaultUrl,
+            label: PARTY_SERVER_MESSAGES.dogecoinBroadcast.label,
+            help: PARTY_SERVER_MESSAGES.dogecoinBroadcast.help,
+        });
+    }
     return Object.freeze({
         ...settings,
-        messages: PARTY_SERVER_MESSAGES[settings.protocol],
+        messages,
+        fields: Object.freeze(fields.map((field) => Object.freeze(field))),
     });
 }
 
@@ -99,6 +121,17 @@ export function customPartyServerFromOptions(chainId, options = {}) {
     if (!candidate || candidate === settings.registryDefaultUrl) return null;
     if (!validatePartyServerUrl(candidate)) {
         throw new TypeError('PartyWallet protocol server must use HTTPS, or HTTP on localhost');
+    }
+    return candidate.replace(/\/+$/, '');
+}
+
+export function customPartyBroadcastServerFromOptions(chainId, options = {}) {
+    const settings = SERVER_SETTINGS[chainId];
+    if (!settings?.broadcastDefaultUrl || typeof options.encoderUrl !== 'string') return null;
+    const candidate = options.encoderUrl.trim();
+    if (!candidate || candidate === settings.registryBroadcastDefaultUrl) return null;
+    if (!validatePartyServerUrl(candidate)) {
+        throw new TypeError('PartyWallet broadcast server must use HTTPS, or HTTP on localhost');
     }
     return candidate.replace(/\/+$/, '');
 }

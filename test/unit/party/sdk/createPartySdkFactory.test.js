@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { walletBalances } from '../../../../packages/core/src/flows/balances.js';
+import { normalizeTokenInfo } from '../../../../packages/core/src/flows/tokenInfo.js';
 import {
     createPartySdkFactory,
     PartyUnsupportedError,
@@ -307,16 +308,32 @@ describe('createPartySdkFactory balance source', () => {
         expect(partyServerSettings('dogecoin-regtest')).toMatchObject({
             protocol: 'dogeparty',
             defaultUrl: 'http://127.0.0.1:24005/rpc/',
+            fields: [
+                {
+                    field: 'explorerUrl',
+                    defaultUrl: 'http://127.0.0.1:24005/rpc/',
+                    label: 'Dogeparty API server',
+                },
+                {
+                    field: 'encoderUrl',
+                    defaultUrl: 'http://127.0.0.1:28335',
+                    label: 'Dogecoin node for broadcasts',
+                },
+            ],
         });
+        expect(partyServerSettings('dogecoin-mainnet').fields).toHaveLength(1);
+        expect(partyServerSettings('dogecoin-testnet').fields).toHaveLength(1);
     });
 
-    it('routes every custom Dogeparty regtest request through the selected server', async () => {
+    it('routes custom Dogeparty regtest reads and broadcasts through their selected servers', async () => {
         const calls = [];
         vi.stubGlobal('fetch', vi.fn(async (input, init) => {
             const url = String(input);
-            calls.push(url);
-            if (url.endsWith('/api/send_tx')) return response({ tx_hash: 'f'.repeat(64) });
+            calls.push({ url, init });
             const body = JSON.parse(String(init?.body));
+            if (body.method === 'sendrawtransaction') {
+                return response({ jsonrpc: '1.0', id: body.id, result: 'f'.repeat(64), error: null });
+            }
             if (body.method === 'get_running_info') {
                 return response({
                     jsonrpc: '2.0',
@@ -329,6 +346,7 @@ describe('createPartySdkFactory balance source', () => {
         const sdk = createPartySdkFactory(LocalXChainSDK)({
             network: 'dogecoin-regtest',
             explorerUrl: 'https://regtest-dogeparty.example/custom/rpc/',
+            encoderUrl: 'https://regtest-dogecoin.example/core/',
         });
 
         await sdk.getBalances('nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1');
@@ -338,12 +356,44 @@ describe('createPartySdkFactory balance source', () => {
             source: 'nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1',
         })).resolves.toEqual({ txid: 'f'.repeat(64) });
 
-        expect(calls).toContain('https://regtest-dogeparty.example/custom/rpc/');
-        expect(calls).toContain('https://regtest-dogeparty.example/custom/api/send_tx');
-        expect(calls.every((url) => (
-            url.startsWith('https://regtest-dogeparty.example/custom/')
-        ))).toBe(true);
-        expect(calls.some((url) => url.startsWith('http://127.0.0.1:28335'))).toBe(false);
+        expect(calls.some(({ url }) => url === 'https://regtest-dogeparty.example/custom/rpc/')).toBe(true);
+        const broadcast = calls.find(({ url }) => url === 'https://regtest-dogecoin.example/core');
+        expect(JSON.parse(String(broadcast?.init.body))).toMatchObject({
+            method: 'sendrawtransaction',
+            params: ['00'],
+        });
+        expect(calls.some(({ url }) => url.includes('/api/send_tx'))).toBe(false);
+    });
+
+    it('leaves unlocked protocol assets uncapped and caps locked assets at current supply', async () => {
+        let locked = false;
+        vi.stubGlobal('fetch', vi.fn(async () => response({
+            result: {
+                asset: locked ? 'LOCKED' : 'OPEN',
+                divisible: true,
+                supply: locked ? '9.00000000' : '7.00000000',
+                locked,
+            },
+        })));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'bitcoin-regtest',
+            explorerUrl: 'http://127.0.0.1:24000',
+        });
+
+        const open = await sdk.getToken('OPEN');
+        expect(open).toMatchObject({
+            supply: { current: '7.00000000', max: null },
+            locks: { mint: false },
+        });
+        expect(normalizeTokenInfo('bitcoin-regtest', 'OPEN', open).maxSupply).toBeNull();
+        locked = true;
+        const closed = await sdk.getToken('LOCKED');
+        expect(closed).toMatchObject({
+            supply: { current: '9.00000000', max: '9.00000000' },
+            locks: { mint: true },
+        });
+        expect(normalizeTokenInfo('bitcoin-regtest', 'LOCKED', closed).maxSupply)
+            .toBe('9.00000000');
     });
 
     it('answers reachability probes from one protocol server read', async () => {
