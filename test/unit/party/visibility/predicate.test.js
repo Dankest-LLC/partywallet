@@ -31,6 +31,12 @@ const REGISTERED_VISIBLE_IDS = [
     'receive',
     'send',
     'send-picker',
+    'actions',
+    'wizard',
+    'mint',
+    'destroy',
+    'broadcast',
+    'sweep',
     'settings',
 ];
 
@@ -50,24 +56,33 @@ describe('PartyWallet view allowlist', () => {
         }
     });
 
-    it('shows Send while hiding unreviewed transaction screens and unknown future ids', () => {
+    it('shows reviewed action screens while hiding unreviewed and unknown future ids', () => {
         for (const id of [
-            'mint',
-            'issue',
-            'broadcast',
-            'contract-execute',
-            'sign-psbt',
+            'lock',
             'dispenser',
             'create-order',
-            'exchange',
+            'dividend',
+            'contract-execute',
+            'sign-psbt',
             'future-view',
         ]) {
             expect(isPartyViewVisible(id), id).toBe(false);
             expect(partyViewOrHome(id), id).toBe('home');
         }
-        expect(partyViewOrHome('send')).toBe('send');
-        expect(partyViewOrHome('send-picker')).toBe('send-picker');
-        expect(partyViewOrHome('receive')).toBe('receive');
+        for (const id of [
+            'send',
+            'send-picker',
+            'receive',
+            'actions',
+            'wizard',
+            'mint',
+            'destroy',
+            'broadcast',
+            'sweep',
+        ]) {
+            expect(isPartyViewVisible(id), id).toBe(true);
+            expect(partyViewOrHome(id), id).toBe(id);
+        }
     });
 
     it('has no duplicate allowlist entries', () => {

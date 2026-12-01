@@ -22,12 +22,12 @@ describe('PartyWallet navigation seams', () => {
 
         act(() => result.current.navigate('receive'));
         expect(result.current.view).toBe('receive');
-        act(() => result.current.navigate('mint'));
+        act(() => result.current.navigate('lock'));
         expect(result.current.view).toBe('home');
 
         act(() => result.current.navigateRoot('settings'));
         expect(result.current.view).toBe('settings');
-        act(() => result.current.replace('broadcast'));
+        act(() => result.current.replace('dividend'));
         expect(result.current.view).toBe('home');
 
         act(() => result.current.reset('receive'));
@@ -40,6 +40,15 @@ describe('PartyWallet navigation seams', () => {
         expect(result.current.view).toBe('home');
     });
 
+    it.each(['actions', 'wizard', 'mint', 'destroy', 'broadcast', 'sweep'])(
+        'allows navigation to the reviewed %s screen',
+        (view) => {
+            const { result } = renderHook(() => useNavHistory());
+            act(() => result.current.navigate(view));
+            expect(result.current.view).toBe(view);
+        },
+    );
+
     it('filters the wallet menu and compact tab bar', () => {
         const menuIds = visibleWalletMenu({
             hasDexSurface: true,
@@ -48,8 +57,9 @@ describe('PartyWallet navigation seams', () => {
             hasGovernanceAddress: true,
         }).flatMap((group) => group.rows.map((row) => row.id));
         expect(menuIds).toEqual([
-            'home', 'send', 'receive', 'history', 'addresses', 'settings', 'alerts',
-            'wallet-picker', 'account-picker', 'add-wallet', 'add-account',
+            'home', 'send', 'receive', 'history', 'addresses', 'settings', 'wizard',
+            'broadcast', 'alerts', 'wallet-picker', 'account-picker', 'add-wallet',
+            'add-account', 'actions',
         ]);
 
         const { container } = render(
@@ -59,7 +69,7 @@ describe('PartyWallet navigation seams', () => {
             .toEqual(['home', 'send', 'receive', 'history', 'settings']);
     });
 
-    it('keeps Send and Receive in All Actions while removing hidden entries', () => {
+    it('keeps reviewed forms in All Actions while removing hidden entries', () => {
         render(
             <MessagingProvider shell="web" messaging={{}}>
                 <ActionsMenu
@@ -67,6 +77,13 @@ describe('PartyWallet navigation seams', () => {
                         { id: 'receive', label: 'Receive', onSelect: vi.fn() },
                         { id: 'send', label: 'Send', onSelect: vi.fn() },
                         { id: 'mint', label: 'Mint', onSelect: vi.fn() },
+                        { id: 'destroy', label: 'Destroy', onSelect: vi.fn() },
+                        { id: 'broadcast', label: 'Broadcast', onSelect: vi.fn() },
+                        { id: 'sweep', label: 'Sweep', onSelect: vi.fn() },
+                        { id: 'lock', label: 'Lock', onSelect: vi.fn() },
+                        { id: 'dispenser', label: 'Dispenser', onSelect: vi.fn() },
+                        { id: 'create-order', label: 'Create order', onSelect: vi.fn() },
+                        { id: 'dividend', label: 'Dividend', onSelect: vi.fn() },
                     ]}
                     onBack={() => {}}
                 />
@@ -74,7 +91,12 @@ describe('PartyWallet navigation seams', () => {
         );
         expect(screen.getByRole('button', { name: /Receive/ })).toBeTruthy();
         expect(screen.getByRole('button', { name: /Send/ })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: /Mint/ })).toBeNull();
+        for (const name of ['Mint', 'Destroy', 'Broadcast', 'Sweep']) {
+            expect(screen.getByRole('button', { name })).toBeTruthy();
+        }
+        for (const name of ['Lock', 'Dispenser', 'Create order', 'Dividend']) {
+            expect(screen.queryByRole('button', { name })).toBeNull();
+        }
     });
 
     it('emits palette navigation commands only for visible views', () => {
@@ -89,7 +111,21 @@ describe('PartyWallet navigation seams', () => {
         for (const command of commands) command.run();
         expect(navigate.mock.calls.length).toBeGreaterThan(0);
         for (const [view] of navigate.mock.calls) expect(isPartyViewVisible(view), view).toBe(true);
-        expect(commands.some((command) => command.id === 'nav-send')).toBe(true);
-        expect(commands.some((command) => command.id === 'create-mint')).toBe(false);
+        const reviewedCommands = {
+            'nav-actions': 'actions',
+            'create-token': 'wizard',
+            'create-mint': 'mint',
+            'create-destroy': 'destroy',
+            'create-broadcast': 'broadcast',
+            'create-sweep': 'sweep',
+        };
+        for (const [commandId, view] of Object.entries(reviewedCommands)) {
+            navigate.mockClear();
+            commands.find((command) => command.id === commandId)?.run();
+            expect(navigate).toHaveBeenCalledWith(view);
+        }
+        for (const commandId of ['create-dispenser', 'create-dividend', 'trade-order', 'sign-psbt']) {
+            expect(commands.some((command) => command.id === commandId), commandId).toBe(false);
+        }
     });
 });

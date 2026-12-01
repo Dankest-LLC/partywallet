@@ -30,8 +30,6 @@ const MANAGE_ACTION_NAMES = [
 ];
 
 const HIDDEN_OWNER_SECTIONS = [
-    'Supply',
-    'Distribute',
     'Token page',
     'Ownership',
     'Rules and automation',
@@ -149,6 +147,12 @@ describe('PartyWallet token detail controls', () => {
         expect(screen.getByRole('tab', { name: /History/ })).toBeTruthy();
         expect(screen.getByRole('tab', { name: /Files/ })).toBeTruthy();
         expect(screen.queryByText('No balance to send.')).toBeNull();
+        const supply = within(screen.getByRole('region', { name: 'Supply' }));
+        expect(supply.getAllByRole('button').map((button) => button.dataset.actionId))
+            .toEqual(['destroy', 'issue-subtoken', 'mint']);
+        const distribute = within(screen.getByRole('region', { name: 'Distribute' }));
+        expect(distribute.getAllByRole('button').map((button) => button.dataset.actionId))
+            .toEqual(['broadcast']);
         for (const section of HIDDEN_OWNER_SECTIONS) {
             expect(screen.queryByRole('region', { name: section })).toBeNull();
         }

@@ -28,6 +28,12 @@ export const PARTY_VISIBLE_VIEW_IDS = Object.freeze([
     'migrate-bip39',
     'send',
     'send-picker',
+    'actions',
+    'wizard',
+    'mint',
+    'destroy',
+    'broadcast',
+    'sweep',
 ]);
 
 const PARTY_VISIBLE_VIEWS = new Set(PARTY_VISIBLE_VIEW_IDS);
