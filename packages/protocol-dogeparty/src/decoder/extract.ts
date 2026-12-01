@@ -209,7 +209,8 @@ function extractLegacy(outputs: ParsedTransaction["outputs"], key: Uint8Array, p
   return stripped ? { data: stripped, encoding, dataVouts } : null;
 }
 
-export function dogepartyPrefix(blockIndex?: number): "CNTRPRTY" | "DOGEPRTY" {
+export function dogepartyPrefix(blockIndex?: number, network: DogepartyNetwork = "mainnet"): "CNTRPRTY" | "DOGEPRTY" | "XX" {
+  if (network !== "mainnet") return "XX";
   return blockIndex !== undefined && blockIndex < PREFIX_SWITCH_HEIGHT ? "CNTRPRTY" : "DOGEPRTY";
 }
 
@@ -217,11 +218,23 @@ export function extractDogepartyData(rawHex: string, blockIndex?: number, networ
   const transaction = parseTransaction(rawHex);
   const firstInputTxid = transaction.inputs[0].txid;
   const key = hexToBytes(firstInputTxid);
-  const prefix = dogepartyPrefix(blockIndex);
-  const prefixBytes = new TextEncoder().encode(prefix);
-  const extracted = blockIndex !== undefined && blockIndex < PREFIX_SWITCH_HEIGHT
-    ? extractLegacy(transaction.outputs, key, prefixBytes)
-    : extractModern(transaction.outputs, key, prefixBytes);
+  const preferredPrefix = dogepartyPrefix(blockIndex, network);
+  // Preserve legacy decodes when callers provide a test-chain address context without a height.
+  const acceptedPrefixes: Array<ExtractedDogepartyData["prefix"]> = network !== "mainnet" && blockIndex === undefined
+    ? [preferredPrefix, "DOGEPRTY"]
+    : [preferredPrefix];
+  let prefix = preferredPrefix;
+  let extracted: ReturnType<typeof extractModern> = null;
+  for (const candidate of acceptedPrefixes) {
+    const prefixBytes = new TextEncoder().encode(candidate);
+    extracted = network === "mainnet" && blockIndex !== undefined && blockIndex < PREFIX_SWITCH_HEIGHT
+      ? extractLegacy(transaction.outputs, key, prefixBytes)
+      : extractModern(transaction.outputs, key, prefixBytes);
+    if (extracted) {
+      prefix = candidate;
+      break;
+    }
+  }
   if (!extracted) return null;
   const destinations = transaction.outputs.map((output, vout) => ({
     address: extracted.dataVouts.has(vout) ? null : scriptAddress(output.script, network),

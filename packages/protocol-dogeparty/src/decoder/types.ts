@@ -67,7 +67,7 @@ export type DogepartyAction =
 export interface ExtractedDogepartyData {
   data: Uint8Array;
   encoding: Exclude<DogepartyEncoding, "synthetic">;
-  prefix: "CNTRPRTY" | "DOGEPRTY";
+  prefix: "CNTRPRTY" | "DOGEPRTY" | "XX";
   firstInputTxid: string;
   destinations: Array<{ address: string | null; value: bigint; vout: number }>;
 }
