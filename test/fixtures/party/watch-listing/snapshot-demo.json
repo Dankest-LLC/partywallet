@@ -1,0 +1,87 @@
+{
+  "v": 1,
+  "builtAt": 1700000000000,
+  "balancesAt": 1700000000000,
+  "pricesAt": 1700000000000,
+  "session": "unlocked",
+  "network": {
+    "kind": "mainnet",
+    "isTest": false
+  },
+  "fiatCode": "USD",
+  "hidden": false,
+  "unitDefault": "fiat",
+  "walletName": "",
+  "totals": {
+    "fiatText": "$17,478.39",
+    "unitsText": "Balances"
+  },
+  "rows": [
+    {
+      "id": "bitcoin-mainnet:XCP",
+      "chainId": "bitcoin-mainnet",
+      "tick": "XCP",
+      "displayName": "Counterparty",
+      "amountText": "100.00000000 XCP",
+      "fiatText": "$3,500.00",
+      "noPrice": false,
+      "pendingText": "",
+      "unavailable": false,
+      "iconHash": "",
+      "tickerColor": "#4F46E5",
+      "hasDetail": false
+    }
+  ],
+  "capped": false,
+  "receive": [
+    {
+      "chainId": "bitcoin-mainnet",
+      "label": "Bitcoin",
+      "address": "bc1q cr8t e4kr 609g cawu tmrz a0j4 xv80 jy8z 306f yu",
+      "qr": {
+        "size": 41,
+        "bits": "/m85j7/BJlVMUG64Qgzrt1oFwrXbqnkasuwX5kKxB/qqqqr+AYUfJgC+AELdPk6Rf7X88ZozNhCBDPCAbY8wbQdVJGX7d+3tL35ICpDTMXlQWKqu8mQHZHDup/1amPEePQSgTsttl3UAwsEhJnn+H3yfg6JZ8AiKCyA68qDZZoKEJxv2nc7cOIaXBB0QhnqmvDStUWXN0wOs7voqP9PhYiwKNyqmq4P2+4BrHIVHf4IqpmqQUhAnMQuoEvDP9dVc6QAy68UKzfkEIzkTkv6hifwaAA=="
+      }
+    },
+    {
+      "chainId": "dogecoin-mainnet",
+      "label": "Dogecoin",
+      "address": "DBus 3bam QjgJ ULBJ tYXp EzDW QRwF 5iwx gC",
+      "qr": {
+        "size": 41,
+        "bits": "/q8zj7/BViOREG6L671Lt10m8zXboedJkuwT+vQpB/qqqqr+AaWAOwC3PaQjpf4jVKG2y/76arbKvXNLXy37VScYo4UaK0cFHEqD/rbzMj0USCc5m1LdUtg1zErOhPMcp5GfgH3Q5ndqph7kSEu4RMxK3j+53fmkE5LwTxtXaAJOeJDekoiv/qn86IORx0ihaGJgmIGE4JZ9og3PvnTgWXmRCs9axlUm/YB9TIdHP66xyutQWNfskRuhMmEPpdZ/oO7q65D7ElcEE8t2Kv66U0vhAA=="
+      }
+    }
+  ],
+  "inbox": [
+    {
+      "id": "notification:incoming-receipt:party-demo-xcp",
+      "family": "incomingReceipts",
+      "kind": "incoming-receipt",
+      "title": "Payment received",
+      "body": "100 XCP received.",
+      "at": 1699999760000,
+      "read": false
+    },
+    {
+      "id": "notification:tx-confirmed:party-demo-xdp",
+      "family": "txConfirmations",
+      "kind": "tx-confirmed",
+      "title": "Send confirmed",
+      "body": "5 XDP sent.",
+      "at": 1699996400000,
+      "read": false
+    }
+  ],
+  "request": {
+    "id": "",
+    "kind": "request",
+    "iconHash": "",
+    "sentence": "",
+    "amountText": ""
+  },
+  "settings": {
+    "showTotal": true,
+    "enabled": true
+  }
+}
