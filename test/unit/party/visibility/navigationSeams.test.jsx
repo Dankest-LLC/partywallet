@@ -22,12 +22,12 @@ describe('PartyWallet navigation seams', () => {
 
         act(() => result.current.navigate('receive'));
         expect(result.current.view).toBe('receive');
-        act(() => result.current.navigate('create-order'));
+        act(() => result.current.navigate('edit-order'));
         expect(result.current.view).toBe('home');
 
         act(() => result.current.navigateRoot('settings'));
         expect(result.current.view).toBe('settings');
-        act(() => result.current.replace('cancel-order'));
+        act(() => result.current.replace('create-swap'));
         expect(result.current.view).toBe('home');
 
         act(() => result.current.reset('receive'));
@@ -58,8 +58,8 @@ describe('PartyWallet navigation seams', () => {
         }).flatMap((group) => group.rows.map((row) => row.id));
         expect(menuIds).toEqual([
             'home', 'send', 'receive', 'history', 'addresses', 'settings', 'wizard',
-            'broadcast', 'dispensers-list', 'dispenser', 'dispenser-explorer', 'alerts', 'wallet-picker', 'account-picker', 'add-wallet',
-            'add-account', 'actions',
+            'broadcast', 'my-orders', 'dispensers-list', 'dispenser', 'dispenser-explorer', 'alerts', 'wallet-picker', 'account-picker', 'add-wallet',
+            'add-account', 'actions', 'create-order',
         ]);
 
         const { container } = render(
@@ -91,11 +91,8 @@ describe('PartyWallet navigation seams', () => {
         );
         expect(screen.getByRole('button', { name: /Receive/ })).toBeTruthy();
         expect(screen.getByRole('button', { name: /Send/ })).toBeTruthy();
-        for (const name of ['Mint', 'Destroy', 'Broadcast', 'Sweep', 'Lock', 'Dispenser', 'Dividend']) {
+        for (const name of ['Mint', 'Destroy', 'Broadcast', 'Sweep', 'Lock', 'Dispenser', 'Dividend', 'Create order']) {
             expect(screen.getByRole('button', { name })).toBeTruthy();
-        }
-        for (const name of ['Create order']) {
-            expect(screen.queryByRole('button', { name })).toBeNull();
         }
     });
 
@@ -124,7 +121,7 @@ describe('PartyWallet navigation seams', () => {
             commands.find((command) => command.id === commandId)?.run();
             expect(navigate).toHaveBeenCalledWith(view);
         }
-        for (const commandId of ['trade-order', 'sign-psbt']) {
+        for (const commandId of ['sign-psbt']) {
             expect(commands.some((command) => command.id === commandId), commandId).toBe(false);
         }
     });

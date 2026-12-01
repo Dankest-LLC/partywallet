@@ -41,6 +41,10 @@ export const PARTY_VISIBLE_VIEW_IDS = Object.freeze([
     'dispensers-picker',
     'dispenser-detail',
     'dispenser-explorer',
+    'create-order',
+    'my-orders',
+    'order-detail',
+    'cancel-order',
 ]);
 
 const PARTY_VISIBLE_VIEWS = new Set(PARTY_VISIBLE_VIEW_IDS);

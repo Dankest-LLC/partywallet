@@ -43,6 +43,10 @@ const REGISTERED_VISIBLE_IDS = [
     'dispensers-list',
     'dispenser-detail',
     'dispenser-explorer',
+    'create-order',
+    'my-orders',
+    'order-detail',
+    'cancel-order',
     'settings',
 ];
 
@@ -64,9 +68,9 @@ describe('PartyWallet view allowlist', () => {
 
     it('shows reviewed action screens while hiding unreviewed and unknown future ids', () => {
         for (const id of [
-            'create-order',
-            'cancel-order',
-            'my-orders',
+            'edit-order',
+            'create-swap',
+            'market',
             'contract-execute',
             'sign-psbt',
             'future-view',
