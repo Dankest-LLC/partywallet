@@ -5,7 +5,8 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MessagingProvider } from '../../../packages/core/src/shared/MessagingProvider.jsx';
+import { DisplayPrefsGate } from '../../../packages/core/src/shared/DisplayPrefsGate.jsx';
+import { MessagingContext } from '../../../packages/core/src/shared/MessagingContext.js';
 import { ToastHost } from '../../../packages/core/src/shared/components/ToastHost.jsx';
 import {
     ResetDisplayPage,
@@ -41,11 +42,12 @@ function messagingHarness(initial = createDefaultSettings()) {
 
 function renderWithSettings(messaging, child) {
     return render(
-        <MessagingProvider shell="web" messaging={messaging}>
+        <MessagingContext.Provider value={{ shell: 'web', messaging }}>
             <ToastHost>
+                <DisplayPrefsGate />
                 {child}
             </ToastHost>
-        </MessagingProvider>,
+        </MessagingContext.Provider>,
     );
 }
 
