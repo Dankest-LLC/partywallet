@@ -64,6 +64,8 @@ import { useSuppressSpamToastsOnConfirm } from './ToastHost.jsx';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/confirmStandard.js';
 import '../../i18n/locales/en/extension.js';
+// PartyWallet fork seam: Fall back to the protocol server's compose validation verdict.
+import { withPartyComposeValidationReport } from '../../../../party/src/confirm/actionDescriptions.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/execute.js';
 import '../../i18n/locales/en/actionWarnings.js';
@@ -396,7 +398,10 @@ export function ConfirmActionModal({
     // contain a native-coin fee output. The exact protocol fee row is the one
     // reliable disclosure: it shows once when an output is present and is
     // absent when the fee uses XCHAIN or the action is free.
-    const displayedReport = reportWithoutUnverifiedNativeFeeWarning(report);
+    const displayedReport = withPartyComposeValidationReport(
+        reportWithoutUnverifiedNativeFeeWarning(report),
+        composed,
+    );
     // A Mode B dispenser's oracle usage fee: a coin output in these bytes that
     // neither fee line covers. Action variant only, for the reason above.
     const oracleFee = variant === 'action'

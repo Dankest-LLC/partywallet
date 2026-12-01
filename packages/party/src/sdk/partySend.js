@@ -8,6 +8,7 @@ import { CounterpartyBroadcastClient } from '../../../protocol-counterparty/src/
 import { DogepartyComposeClient } from '../../../protocol-dogeparty/src/compose.ts';
 import { DogepartyBroadcastClient } from '../../../protocol-dogeparty/src/broadcast.ts';
 import { actionCapability } from '../capabilities/actionCapabilities.js';
+import { inspectPartyConfirmAction, partyConfirmMismatchError } from '../confirm/actionDescriptions.js';
 import { protocolToWalletAddress, walletToProtocolAddress } from './addressForms.js';
 import { mapPartyActionRequest, partyActionRoute } from './partyActions.js';
 import { partyCarrierPlan } from './partyCarriers.js';
@@ -388,7 +389,18 @@ export function createPartySendService({ config, query, customServer, broadcastS
             { sourcePublicKey: options.publicKey },
         );
         const actionString = carrier?.actionString ?? null;
-        if (actionString) intents.set(actionString, options.actionData);
+        if (actionString) {
+            const confirmation = config.protocol === 'counterparty'
+                ? inspectPartyConfirmAction({
+                    actionData: options.actionData,
+                    request,
+                    rawtransaction: composed.rawtransaction,
+                    transaction: parsedTransaction(composed.rawtransaction),
+                    network: config.networkKind === 'regtest' ? 'regtest' : config.network,
+                })
+                : null;
+            intents.set(actionString, { actionData: options.actionData, confirmation });
+        }
         return {
             psbt,
             actionString,
@@ -431,14 +443,28 @@ export function createPartySendService({ config, query, customServer, broadcastS
             const output = parsedTransaction(unsignedTransaction(psbt)).outputs
                 .find(({ scriptPubKey }) => scriptPubKey?.[0] === 0x6a);
             const actionString = output ? bytesHex(output.scriptPubKey) : null;
+            const confirmation = intents.get(actionString)?.confirmation;
+            if (confirmation?.ok === false) {
+                throw partyConfirmMismatchError(confirmation.reason);
+            }
             return { ok: true, actionString, pushes: [] };
         },
         parse(actionString) {
             const intent = intents.get(actionString);
-            return intent ? { ok: true, action: intent.action, params: intent.params } : { ok: false };
+            if (!intent || intent.confirmation?.ok === false) return { ok: false };
+            return {
+                ok: true,
+                action: intent.actionData.action,
+                params: intent.actionData.params,
+                partyDecoded: intent.confirmation?.decoded || null,
+            };
         },
         describe(parsed) {
-            return parsed?.ok ? { action: parsed.action, params: parsed.params } : null;
+            return parsed?.ok ? (parsed.partyDecoded || {
+                action: parsed.action,
+                params: parsed.params,
+                partyComposeValidated: true,
+            }) : null;
         },
         rawDataMatches(_pushes, rawData) {
             return rawData === null || rawData === undefined;

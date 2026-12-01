@@ -40,6 +40,8 @@ import '../../i18n/locales/en/confirmStandard.js';
 import '../../i18n/locales/en/actionWarnings.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/send.js';
+// PartyWallet fork seam: Recognize fork protocol actions without adding them to upstream's registry.
+import { partyConfirmKind } from '../../../../party/src/confirm/actionDescriptions.js';
 
 const DRYRUN_UNAVAILABLE = 'DRYRUN_UNAVAILABLE';
 const DRYRUN_ORACLE_FEES_OWED = 'DRYRUN_ORACLE_FEES_OWED';
@@ -362,7 +364,7 @@ export function confirmKindFor({ variant = 'action', actionName = '', decoded = 
         if (/^share\b/i.test(text)) return 'listShare';
         return 'listCreate';
     }
-    return ACTION_KIND[name] || (name ? 'other' : 'review');
+    return ACTION_KIND[name] || partyConfirmKind(name) || (name ? 'other' : 'review');
 }
 
 /**
