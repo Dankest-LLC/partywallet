@@ -2,29 +2,29 @@
     "_comment": "Written by tools/release/verify-listing-assets.mjs (--write --set mas), normally from the end of a successful packages/desktop/scripts/capture-listing-screenshots.mjs run. Records WHICH BUILD the store listing images depict, which their pixel dimensions cannot say. Do not hand-edit: a pin that was not written by a capture is a claim about a capture nobody watched.",
     "set": "mas",
     "capturedFrom": {
-        "commit": "62dc08873ffd018b02d7e6c94b8de86dccee2203",
-        "version": "0.343.0",
+        "commit": "26771eaa1193884c04cdfc31299e0820796f91bf",
+        "version": "0.2.0",
         "how": "capture"
     },
-    "observedAt": "2026-11-18T21:06:59.496Z",
+    "observedAt": "2026-12-01T06:23:45.705Z",
     "assets": {
-        "screenshot-home.png": {
-            "sha256": "19641128a8f9ff99d71499bc0a62b0bc27d2823486fb57d8c80c18ae9079f0dd",
+        "screenshot-home-balances.png": {
+            "sha256": "20d765d2f54683c88b89eeffd9cbaa4925f0236af815950da6bbc3a0722ede03",
             "width": 1440,
             "height": 900,
-            "shows": "Desktop window, wide Home with the XCHAIN token selected"
+            "shows": "PartyWallet desktop window, Home Balances"
         },
-        "screenshot-exchange.png": {
-            "sha256": "b7e0a803ded0135cf60d3e9acda24ef778e49b984fde2889c0d7b1cbf66ef94a",
+        "screenshot-xcp-token-detail.png": {
+            "sha256": "ef1f3dc78f73d32d038cdca56ea3912bacd6b7ba02fe42a71189e2b3f5965242",
             "width": 1440,
             "height": 900,
-            "shows": "Desktop window, Exchange (DEX) with a market selected"
+            "shows": "PartyWallet desktop window, Counterparty XCP token detail on Bitcoin"
         },
-        "screenshot-my-tokens.png": {
-            "sha256": "2d16538d38e78869af25206d9df64c5991c8f2490428267aaba50b1e387ff5f1",
+        "screenshot-history.png": {
+            "sha256": "cf911fe474aa65917c64f64794e6144541d0d047104ab692bb70445aaf03bb74",
             "width": 1440,
             "height": 900,
-            "shows": "Desktop window, My Tokens with an issued token selected and its owner actions"
+            "shows": "PartyWallet desktop window, full History page"
         }
     }
 }

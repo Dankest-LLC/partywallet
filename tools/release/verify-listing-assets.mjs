@@ -199,21 +199,22 @@ const DESKTOP_SHELL = [
     'packages/desktop/scripts/capture-listing-screenshots.mjs',
 ];
 
+// PartyWallet fork seam: the PartyWallet desktop listing shows Home, XCP detail and History.
 export const MAS_ASSETS = [
     {
-        name: 'screenshot-home.png',
-        shows: 'Desktop window, wide Home with the XCHAIN token selected',
-        depends: [...DESKTOP_SHELL],
+        name: 'screenshot-home-balances.png',
+        shows: 'PartyWallet desktop window, Home Balances tab',
+        depends: [...DESKTOP_SHELL, 'packages/party/src/demo'],
     },
     {
-        name: 'screenshot-exchange.png',
-        shows: 'Desktop window, Exchange (DEX) with a market selected',
-        depends: [...DESKTOP_SHELL],
+        name: 'screenshot-xcp-token-detail.png',
+        shows: 'PartyWallet desktop window, XCP token detail on Bitcoin',
+        depends: [...DESKTOP_SHELL, 'packages/party/src/demo'],
     },
     {
-        name: 'screenshot-my-tokens.png',
-        shows: 'Desktop window, My Tokens with an issued token selected and its owner actions',
-        depends: [...DESKTOP_SHELL, 'packages/core/src/shared/routes/MyTokens.jsx'],
+        name: 'screenshot-history.png',
+        shows: 'PartyWallet desktop window, full History page',
+        depends: [...DESKTOP_SHELL, 'packages/party/src/demo'],
     },
 ];
 

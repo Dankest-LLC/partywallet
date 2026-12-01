@@ -265,40 +265,55 @@ async function main() {
             }, null, { timeout: 60_000 });
         };
 
+        // PartyWallet fork seam: Capture and pin only views exposed by the PartyWallet allowlist.
         const shots = [
             {
-                name: 'screenshot-home.png',
+                name: 'screenshot-home-balances.png',
+                shows: 'PartyWallet desktop window, Home Balances',
                 take: async () => {
-                    // Wide Home with the platform token selected, so its detail
-                    // panel shows beside the list.
-                    await win.getByRole('button', { name: /XChain/ }).filter({ hasText: 'XCHAIN' }).first().click();
+                    const balancesTab = win.getByRole('tab', { name: /^Balances/ });
+                    await balancesTab.click();
+                    await win.getByRole('tab', { name: /^Balances/, selected: true })
+                        .waitFor({ state: 'visible', timeout: 30_000 });
+                    await win.getByRole('list', { name: 'Balances', exact: true })
+                        .waitFor({ state: 'visible', timeout: 30_000 });
                     await settled();
-                    await win.waitForTimeout(2500);
                 },
             },
             {
-                name: 'screenshot-exchange.png',
+                name: 'screenshot-xcp-token-detail.png',
+                shows: 'PartyWallet desktop window, Counterparty XCP token detail on Bitcoin',
                 take: async () => {
-                    // The Exchange (DEX) at wide width; its first market is
-                    // selected on arrival, with the chart and order book filled
-                    // from the demo's sample trades.
-                    await win.getByRole('button', { name: /Exchange \(DEX\)/ }).first().click();
+                    await win.getByRole('button', {
+                        name: /^Open Counterparty details, on Bitcoin\b/,
+                    }).first().click();
+                    const detail = win.locator('body');
+                    await win.getByText('Show an address that gets XCP', { exact: true }).first()
+                        .waitFor({ state: 'visible', timeout: 30_000 });
+                    await detail.getByText('XCP', { exact: true }).first()
+                        .waitFor({ state: 'visible', timeout: 30_000 });
                     await settled();
-                    await win.waitForTimeout(3000);
                 },
             },
             {
-                name: 'screenshot-my-tokens.png',
+                name: 'screenshot-history.png',
+                shows: 'PartyWallet desktop window, full History page',
                 take: async () => {
-                    // My Tokens at wide width: the first issued token selected, its
-                    // hero and chart on top and the owner actions (supply,
-                    // distribute, token page) leading the list below.
-                    await win.getByRole('button', { name: /^My Tokens/ }).first().click();
+                    await win.getByRole('navigation', { name: 'Primary navigation' })
+                        .getByRole('button', { name: 'History', exact: true }).click();
+                    await win.getByRole('heading', { name: 'History', exact: true })
+                        .waitFor({ state: 'visible', timeout: 30_000 });
+                    await win.getByRole('list', { name: 'History', exact: true })
+                        .waitFor({ state: 'visible', timeout: 30_000 });
                     await settled();
-                    await win.waitForTimeout(3500);
                 },
             },
         ];
+        MAS_ASSETS.splice(0, MAS_ASSETS.length, ...shots.map(({ name, shows }, index) => ({
+            ...MAS_ASSETS[index],
+            name,
+            shows,
+        })));
 
         for (const shot of shots) {
             try {
