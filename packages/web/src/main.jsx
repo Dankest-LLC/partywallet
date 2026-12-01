@@ -12,6 +12,7 @@
 // the root `index.html`. Imports tokens.css once at the entry so the
 // design-token custom properties install on `:root` for every route.
 
+import './bootCsp.js';
 import { createRoot } from 'react-dom/client';
 import { defaultRegistry } from '../../core/src/registry/index.js';
 import { enableLocaleChunkRetry } from '../../core/src/i18n/index.js';

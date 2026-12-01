@@ -94,7 +94,7 @@ function configuredExplorerSocketOrigins() {
     });
 }
 
-function connectSources() {
+function fixedConnectSources() {
     return [
         "'self'",
         ...new Set([
@@ -105,6 +105,32 @@ function connectSources() {
             DEFAULT_MINER_URL,
             ...configuredExplorerSocketOrigins(),
         ]),
+    ];
+}
+
+/**
+ * The fixed connection allowlist, plus origins saved by the user.
+ *
+ * @param {string[]} [customOrigins]
+ * @returns {string[]}
+ */
+export function connectSourcesWith(customOrigins = []) {
+    return [
+        ...fixedConnectSources(),
+        ...new Set(customOrigins.filter((origin) => (
+            typeof origin === 'string' && origin.length > 0
+        ))),
+    ].filter((source, index, sources) => sources.indexOf(source) === index);
+}
+
+function buildMetaConnectSources() {
+    return [
+        "'self'",
+        'https:',
+        ...fixedConnectSources().filter((source) => (
+            source.startsWith('http://localhost:')
+            || source.startsWith('ws://localhost:')
+        )),
     ];
 }
 
@@ -158,7 +184,7 @@ export function directivesFor(profile = DEFAULT_BUILD_PROFILE) {
     const directives = Object.fromEntries(
         Object.entries(DIRECTIVES).map(([name, values]) => [name, [...values]]),
     );
-    directives['connect-src'] = connectSources();
+    directives['connect-src'] = connectSourcesWith();
     if (!profileAllowsTrezorConnect(profile)) {
         for (const name of ['script-src', 'frame-src']) {
             directives[name] = directives[name].filter((v) => v !== TREZOR_CONNECT_ORIGIN);
@@ -192,6 +218,20 @@ const HEADER_ONLY_DIRECTIVES = ['frame-ancestors'];
  */
 export function metaContentSecurityPolicyFor(profile = DEFAULT_BUILD_PROFILE) {
     return Object.entries(directivesFor(profile))
+        .filter(([name]) => !HEADER_ONLY_DIRECTIVES.includes(name))
+        .map(([name, values]) => `${name} ${values.join(' ')}`)
+        .join('; ');
+}
+
+/**
+ * The first CSP meta shipped in the built document. A second, boot-time meta
+ * intersects this scheme allowance with the saved endpoint allowlist.
+ * @param {string} [profile]
+ */
+export function buildMetaContentSecurityPolicyFor(profile = DEFAULT_BUILD_PROFILE) {
+    const directives = directivesFor(profile);
+    directives['connect-src'] = buildMetaConnectSources();
+    return Object.entries(directives)
         .filter(([name]) => !HEADER_ONLY_DIRECTIVES.includes(name))
         .map(([name, values]) => `${name} ${values.join(' ')}`)
         .join('; ');
