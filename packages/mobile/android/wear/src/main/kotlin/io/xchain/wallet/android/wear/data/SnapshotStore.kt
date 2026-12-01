@@ -13,10 +13,16 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
-class SnapshotStore private constructor(private val file: SnapshotFile) {
-    constructor(context: Context) : this(File(context.filesDir, DIRECTORY_NAME))
+class SnapshotStore private constructor(
+    private val file: SnapshotFile,
+    private val prefs: WatchPrefs?,
+) {
+    constructor(context: Context) : this(
+        SnapshotFile(File(context.filesDir, DIRECTORY_NAME)),
+        WatchPrefs(context),
+    )
 
-    internal constructor(directory: File) : this(SnapshotFile(directory))
+    internal constructor(directory: File) : this(SnapshotFile(directory), null)
 
     @Volatile
     var latest: JsonObject? = file.load()?.let(::decode)
@@ -32,6 +38,7 @@ class SnapshotStore private constructor(private val file: SnapshotFile) {
             ?: return false
         val enabled = settings["enabled"]?.jsonPrimitive?.booleanOrNull ?: return false
         if (!enabled) {
+            prefs?.watchEnabled = false
             latest = null
             return file.wipe()
         }
@@ -41,7 +48,10 @@ class SnapshotStore private constructor(private val file: SnapshotFile) {
             return false
         }
         return runCatching { file.save(data) }
-            .onSuccess { latest = snapshot }
+            .onSuccess {
+                latest = snapshot
+                prefs?.watchEnabled = true
+            }
             .isSuccess
     }
 
