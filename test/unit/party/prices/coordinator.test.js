@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     _resetPartyPricesForTests,
     fetchPartyMarketChart,
@@ -30,6 +30,7 @@ function geckoRows() {
 }
 
 beforeEach(() => _resetPartyPricesForTests());
+afterEach(() => vi.restoreAllMocks());
 
 describe('PartyWallet price coordinator', () => {
     it('uses one spot request for BTC, DOGE, and XCP on a Home load', async () => {
@@ -95,9 +96,94 @@ describe('PartyWallet price coordinator', () => {
 
     it('admits only the exact Kraken fallback endpoint', () => {
         expect(isPartyPriceSourceUrl('https://api.kraken.com/0/public/Ticker?pair=XBTUSD')).toBe(true);
+        expect(isPartyPriceSourceUrl('https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=60')).toBe(true);
         expect(isPartyPriceSourceUrl('http://api.kraken.com/0/public/Ticker')).toBe(false);
         expect(isPartyPriceSourceUrl('https://api.kraken.com/0/private/Ticker')).toBe(false);
+        expect(isPartyPriceSourceUrl('https://api.kraken.com/0/private/OHLC')).toBe(false);
         expect(isPartyPriceSourceUrl('https://api.kraken.com.evil.example/0/public/Ticker')).toBe(false);
+    });
+
+    it('falls back to hourly Kraken closes for a seven-day BTC chart', async () => {
+        const hour = 60 * 60;
+        const candles = Array.from({ length: 10 * 24 + 1 }, (_, index) => [
+            index * hour, '1', '3', '1', String(index + 1), '2', '4', 1,
+        ]);
+        const fetch = vi.fn(async (url) => (String(url).includes('/OHLC')
+            ? response({ error: [], result: { XXBTZUSD: candles, last: 1 } })
+            : response({}, 429)));
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        const chart = await fetchPartyMarketChart({ fetch, id: 'bitcoin', days: 7, now: () => 50_000 });
+
+        expect(chart.points).toHaveLength(7 * 24 + 1);
+        expect(chart.points.at(-1)).toEqual([10 * 24 * hour * 1000, 10 * 24 + 1]);
+        const fallbackUrl = new URL(String(fetch.mock.calls[1][0]));
+        expect(fallbackUrl.pathname).toBe('/0/public/OHLC');
+        expect(fallbackUrl.searchParams.get('pair')).toBe('XBTUSD');
+        expect(fallbackUrl.searchParams.get('interval')).toBe('60');
+        expect(warn).not.toHaveBeenCalled();
+        expect(error).not.toHaveBeenCalled();
+    });
+
+    it('uses daily Kraken closes for the 365-day DOGE chart', async () => {
+        const day = 24 * 60 * 60;
+        const candles = Array.from({ length: 400 }, (_, index) => [
+            index * day, '1', '3', '1', String((index + 1) / 100), '2', '4', 1,
+        ]);
+        const fetch = vi.fn(async (url) => (String(url).includes('/OHLC')
+            ? response({ error: [], result: { XDGUSD: candles, last: 1 } })
+            : response({}, 503)));
+
+        const chart = await fetchPartyMarketChart({ fetch, id: 'dogecoin', days: 365, now: () => 60_000 });
+
+        expect(chart.points).toHaveLength(366);
+        const fallbackUrl = new URL(String(fetch.mock.calls[1][0]));
+        expect(fallbackUrl.searchParams.get('pair')).toBe('DOGEUSD');
+        expect(fallbackUrl.searchParams.get('interval')).toBe('1440');
+    });
+
+    it('warns once when both chart sources fail and shares the backoff', async () => {
+        const time = 70_000;
+        const fetch = vi.fn(async () => response({}, 503));
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        await expect(fetchPartyMarketChart({ fetch, id: 'bitcoin', now: () => time }))
+            .rejects.toThrow('HTTP 503');
+        const callsAfterFailure = fetch.mock.calls.length;
+        await expect(fetchPartyMarketChart({ fetch, id: 'bitcoin', now: () => time + 1 }))
+            .rejects.toThrow('backing off');
+        const spot = await fetchPartySpotPrices({ fetch, ids: ['bitcoin'], now: () => time + 1 });
+
+        expect(spot).toEqual({});
+        expect(fetch).toHaveBeenCalledTimes(callsAfterFailure);
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(error).not.toHaveBeenCalled();
+    });
+
+    it('still tries Kraken OHLC when a spot failure started the shared backoff', async () => {
+        const candles = [[0, '1', '3', '1', '2', '2', '4', 1]];
+        const fetch = vi.fn(async (url) => {
+            const value = String(url);
+            if (value.includes('/Ticker')) {
+                return response({ error: [], result: { 'BTC/USD': { c: ['59000'] } } });
+            }
+            if (value.includes('/OHLC')) {
+                return response({ error: [], result: { XXBTZUSD: candles, last: 1 } });
+            }
+            return response({}, 429);
+        });
+
+        await fetchPartySpotPrices({ fetch, ids: ['bitcoin'], now: () => 80_000 });
+        const chart = await fetchPartyMarketChart({ fetch, id: 'bitcoin', now: () => 80_001 });
+
+        expect(chart.points).toEqual([[0, 2]]);
+        expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
+            expect.stringContaining('/simple/price'),
+            expect.stringContaining('/Ticker'),
+            expect.stringContaining('/OHLC'),
+        ]);
     });
 
     it('uses Kraken only for BTC and DOGE when CoinGecko fails', async () => {

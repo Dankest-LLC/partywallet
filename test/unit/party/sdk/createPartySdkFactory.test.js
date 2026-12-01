@@ -176,6 +176,25 @@ describe('createPartySdkFactory balance source', () => {
         expect(requested.every((url) => !new URL(url).hostname.endsWith('xchain.io'))).toBe(true);
     });
 
+    it('marks a malformed BTC read unavailable instead of manufacturing zero', async () => {
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            const url = new URL(String(input));
+            if (url.pathname.includes('/balances')) return response(counterpartyBalances);
+            if (url.pathname.includes('/utxos')) return response({ result: null });
+            return response({ error: 'fixture miss' }, 404);
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'bitcoin-mainnet' });
+
+        const balances = await aggregate(sdk, 'bitcoin-mainnet', 'bc1qwallet1');
+
+        expect(balances.native).toBeNull();
+        expect(balances.unavailable).toContain('native');
+        expect(balances.unavailableReason).toContain('returned no balance rows');
+        expect(balances.tokens).toEqual([
+            { tick: 'XCP', quantity: '125000000', divisibility: 8, displayName: 'XCP', imageUrl: null },
+        ]);
+    });
+
     it('keeps Dogeparty tokens when every DOGE coin source fails', async () => {
         const requested = [];
         const replay = dogepartyFetch(requested);

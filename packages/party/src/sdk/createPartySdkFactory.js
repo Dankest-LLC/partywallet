@@ -189,10 +189,17 @@ function nativeAddress(confirmed, pending, address) {
     return {
         address,
         balances: {
-            confirmed: confirmed ?? '0',
-            pending: pending ?? '0',
+            confirmed,
+            pending,
         },
     };
+}
+
+function requiredRows(response, label) {
+    if (Array.isArray(response)) return response;
+    if (Array.isArray(response?.result)) return response.result;
+    if (Array.isArray(response?.data)) return response.data;
+    throw new Error(`${label} returned no balance rows`);
 }
 
 function tokenInfoRow(tick, raw) {
@@ -275,9 +282,14 @@ function createPartySdk(XChainSDKClass, options, config) {
             const response = await query.getUtxos({ address, unconfirmed: true });
             let confirmed = 0n;
             let pending = 0n;
-            for (const utxo of rowsOf(response)) {
-                if (!utxo || !/^\d+$/.test(String(utxo.value ?? ''))) continue;
-                if (Number(utxo.confirmations) > 0) confirmed += BigInt(utxo.value);
+            for (const utxo of requiredRows(response, 'Counterparty UTXO service')) {
+                if (!utxo || !/^\d+$/.test(String(utxo.value ?? ''))
+                    || typeof utxo.confirmations !== 'number'
+                    || !Number.isSafeInteger(utxo.confirmations)
+                    || utxo.confirmations < 0) {
+                    throw new Error('Counterparty UTXO service returned an invalid balance row');
+                }
+                if (utxo.confirmations > 0) confirmed += BigInt(utxo.value);
                 else pending += BigInt(utxo.value);
             }
             return nativeAddress(

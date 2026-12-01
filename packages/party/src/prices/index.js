@@ -4,6 +4,7 @@
 
 const COINGECKO_BASE = 'https://api.coingecko.com/api/v3';
 const KRAKEN_TICKER = 'https://api.kraken.com/0/public/Ticker';
+const KRAKEN_OHLC = 'https://api.kraken.com/0/public/OHLC';
 
 export const PARTY_SPOT_TTL_MS = 60_000;
 export const PARTY_CHART_TTL_MS = 15 * 60_000;
@@ -57,6 +58,8 @@ let partyFetchOrigins = new WeakMap();
  * @property {Map<string, { points: Array<[number, number]>, fetchedAt: number }>} chartCache
  * @property {Map<string, SpotBatch>} spotBatches
  * @property {Map<string, Promise<PartyChartResult>>} chartRefreshes
+ * @property {Map<string, number>} chartFallbackBackoffs
+ * @property {Set<string>} chartWarnings
  * @property {number} failureCount
  * @property {number} retryAt
  */
@@ -69,6 +72,8 @@ function stateFor(fetchImpl) {
             chartCache: new Map(),
             spotBatches: new Map(),
             chartRefreshes: new Map(),
+            chartFallbackBackoffs: new Map(),
+            chartWarnings: new Set(),
             failureCount: 0,
             retryAt: 0,
         };
@@ -348,6 +353,49 @@ function normalizePoints(value) {
     return points.filter(([timestamp], index) => index === 0 || timestamp > points[index - 1][0]);
 }
 
+function krakenChartInterval(days) {
+    return Number(days) <= 30 ? 60 : 1440;
+}
+
+function krakenChartPoints(json, days) {
+    if (Array.isArray(json?.error) && json.error.length > 0) return [];
+    const candles = Object.entries(json?.result || {})
+        .find(([name, value]) => name !== 'last' && Array.isArray(value))?.[1];
+    if (!Array.isArray(candles)) return [];
+    const points = normalizePoints(candles.map((candle) => [
+        Number(candle?.[0]) * 1000,
+        Number(candle?.[4]),
+    ]));
+    if (points.length === 0) return points;
+    const windowMs = Number(days) * 24 * 60 * 60 * 1000;
+    if (!Number.isFinite(windowMs) || windowMs <= 0) return points;
+    const firstTimestamp = points[points.length - 1][0] - windowMs;
+    return points.filter(([timestamp]) => timestamp >= firstTimestamp);
+}
+
+async function fetchKrakenChartFallback(state, fetchImpl, id, currency, days, nowMs) {
+    if (currency !== 'usd' || !KRAKEN_PAIR_BY_ID[id]) return null;
+    const url = new URL(KRAKEN_OHLC);
+    url.searchParams.set('pair', KRAKEN_PAIR_BY_ID[id]);
+    url.searchParams.set('interval', String(krakenChartInterval(days)));
+    try {
+        const json = await readJson(fetchImpl, url.href);
+        const points = krakenChartPoints(json, days);
+        if (points.length === 0) return null;
+        const result = { points, fetchedAt: nowMs };
+        state.chartCache.set(chartKey(id, currency, days), result);
+        return result;
+    } catch {
+        return null;
+    }
+}
+
+function warnChartFailure(state, key, id) {
+    if (state.chartWarnings.has(key)) return;
+    state.chartWarnings.add(key);
+    console.warn(`[PartyWallet prices] chart unavailable for ${id}`); // eslint-disable-line no-console
+}
+
 /**
  * Cache and share a CoinGecko market chart request.
  *
@@ -375,10 +423,20 @@ export async function fetchPartyMarketChart({
     }
     if (inBackoff(state, nowMs)) {
         if (cached) return { points: cached.points, fetchedAt: cached.fetchedAt, stale: true };
+        if (state.chartFallbackBackoffs.get(key) !== state.retryAt) {
+            state.chartFallbackBackoffs.set(key, state.retryAt);
+            const fallback = await fetchKrakenChartFallback(
+                state, fetchImpl, id, currency, days, nowMs,
+            );
+            if (fallback) return fallback;
+            if (!signal?.aborted) warnChartFailure(state, key, id);
+        }
         throw new Error('CoinGecko price requests are backing off');
     }
     let refresh = state.chartRefreshes.get(key);
     if (!refresh) {
+        state.chartFallbackBackoffs.delete(key);
+        state.chartWarnings.delete(key);
         refresh = (async () => {
             const url = new URL(`${COINGECKO_BASE}/coins/${encodeURIComponent(id)}/market_chart`);
             url.searchParams.set('vs_currency', currency);
@@ -389,13 +447,28 @@ export async function fetchPartyMarketChart({
                 const fetchedAt = now();
                 if (points.length === 0) {
                     recordFailure(state, fetchedAt);
+                    state.chartFallbackBackoffs.set(key, state.retryAt);
+                    const fallback = await fetchKrakenChartFallback(
+                        state, fetchImpl, id, currency, days, fetchedAt,
+                    );
+                    if (fallback) return fallback;
+                    warnChartFailure(state, key, id);
                     return { points, fetchedAt };
                 }
                 state.chartCache.set(key, { points, fetchedAt });
                 recordSuccess(state);
                 return { points, fetchedAt };
             } catch (error) {
-                recordFailure(state, now());
+                const failedAt = now();
+                recordFailure(state, failedAt);
+                state.chartFallbackBackoffs.set(key, state.retryAt);
+                const fallback = !error?.status || error.status === 429 || error.status >= 500
+                    ? await fetchKrakenChartFallback(
+                        state, fetchImpl, id, currency, days, failedAt,
+                    )
+                    : null;
+                if (fallback) return fallback;
+                if (!signal?.aborted) warnChartFailure(state, key, id);
                 throw error;
             }
         })().finally(() => {
@@ -419,7 +492,7 @@ export function isPartyPriceSourceUrl(value) {
         && !url.username
         && !url.password
         && !url.port
-        && url.origin + url.pathname === KRAKEN_TICKER;
+        && [KRAKEN_TICKER, KRAKEN_OHLC].includes(url.origin + url.pathname);
 }
 
 export function sharedPartyPriceFetch(fetchImpl) {
