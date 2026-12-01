@@ -16,6 +16,8 @@ import { NativeFeeToggle } from '../components/NativeFeeToggle.jsx';
 import { isFeeBearingAction } from '../../flows/feeBearingActions.js';
 import { NATIVE_FEE_WARNING } from '../../sdk/nativeFeePreflight.js';
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
+// PartyWallet fork seam: Attach allowlisted protocol refusals to their Advanced fields.
+import { partyActionFieldRefusal } from '../../../../party/src/sdk/partyActionRefusals.js';
 import { Button, FieldNote, FormNotice, Icon, Input, ListPage, PageHeader, Screen, Select, StatusMessage, Textarea } from '@xchain-wallet/core/ui';
 // The Wallet Form Standard frame.
 import { FeeSection, FormAction, FormFrame, FormSection, FromSection, useFormSections } from '../components/formStandard/index.js';
@@ -583,6 +585,13 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
             setStage('done');
         } catch (err) {
             if (isUserRejection(err)) return;
+            const partyRefusal = partyActionFieldRefusal(err);
+            if (partyRefusal) {
+                setBlankField(partyRefusal.field);
+                setFormError(partyRefusal.message);
+                markError('action');
+                return;
+            }
             // Same mapping the sign path already does: NativeFeeForfeitError's own message is
             // wire wording, and this confirm path is the one the flow actually takes.
             setFormError(submitFailureMessage(err, {
@@ -1044,7 +1053,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                         label={fieldLabel(base)}
                         help={rawFieldHelp(fieldName)}
                         value={raw}
-                        error={blankField === base ? `Enter a value for ${base}.` : undefined}
+                        error={blankField === base ? formError || `Enter a value for ${base}.` : undefined}
                         onChange={(e) => handleFieldChange(base, e.target.value)}
                         autoCapitalize="off"
                         autoComplete="off"

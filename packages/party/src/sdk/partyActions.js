@@ -4,6 +4,7 @@
 
 import { buildExpectedOutputs } from '../../../core/src/flows/confirmChecks.js';
 import { protocolToWalletAddress } from './addressForms.js';
+import { freeFairmintAmountRefusal } from './partyActionRefusals.js';
 
 const MAX_ORDER_EXPIRATION = 8064;
 const DEFAULT_ORDER_EXPIRATION = MAX_ORDER_EXPIRATION;
@@ -579,12 +580,7 @@ async function fairmintRequest({ actionData, query, config, loadFairminter }) {
         : null;
     const free = fairminter && isZeroAmount(fairminter.price ?? fairminter.lot_price);
     if (free && params.AMOUNT !== undefined && params.AMOUNT !== '') {
-        const error = new TypeError(
-            'Amount must be empty for a free fair mint because the minter sets the quantity.',
-        );
-        error.code = 'PARTY_ACTION_INVALID';
-        error.field = 'AMOUNT';
-        throw error;
+        throw freeFairmintAmountRefusal();
     }
     return {
         method: 'fairmint',
