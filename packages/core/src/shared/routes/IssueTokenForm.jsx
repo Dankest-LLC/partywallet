@@ -76,7 +76,6 @@ import {
 } from '../components/formStandard/index.js';
 import { NATIVE_FEE_WARNING } from '../../sdk/nativeFeePreflight.js';
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
-import { MAX_TICKER_LENGTH, TICKER_HELP, tickerGrammarError } from '../utils/tickerGrammar.js';
 import {
     issueDescriptionError,
     issueImageUrlError,
@@ -120,6 +119,18 @@ import {
 } from '../utils/amountFormat.js';
 import { t } from '../../i18n/index.js';
 import { revealFormStatus } from '../../ui/FormErrorSummary.jsx';
+// PartyWallet fork seam: Limit issuance controls and params to protocol equivalents.
+import {
+    PARTY_ASSET_NAME_HELP,
+    PARTY_ASSET_NAME_MAX_LENGTH,
+    PARTY_ISSUE_CONTROLS,
+    PARTY_ISSUE_COPY,
+    PARTY_ISSUE_LOCKS,
+    PARTY_SUBASSET_NAME_HELP,
+    PARTY_SUBASSET_NAME_MAX_LENGTH,
+    partyAssetNameError,
+    partyIssueActionParams,
+} from '../../../../party/src/wizard/issuance.js';
 import '../../i18n/locales/en/issue.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/components.js';
@@ -324,7 +335,8 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
     // Collectible and Limited edition carry their artwork as an image URL in
     // DESCRIPTION; only those two templates read it.
     const [imageUrl, setImageUrl] = useState('');
-    const usesImageUrl = preset === 'collectible' || preset === 'edition';
+    const usesImageUrl = PARTY_ISSUE_CONTROLS.imageTemplate
+        && (preset === 'collectible' || preset === 'edition');
     // The callback trio (CALLBACK_TICK, CALLBACK_AMOUNT, CALLBACK_BLOCK): only
     // settable while no supply is distributed, so issuance is where it belongs.
     const [callbackTick, setCallbackTick] = useState('');
@@ -654,8 +666,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         : ticker.trim();
     // The availability lookup checks that tick, and only once the name (and a
     // subtoken's parent) passes the grammar.
-    const lookupTick = tickerGrammarError(ticker)
-        || (isSubtoken && tickerGrammarError(parentToken, { noun: 'Parent token', allowDot: true }))
+    const lookupTick = partyAssetNameError(issueTick, { allowSubasset: isSubtoken })
         ? ''
         : issueTick;
 
@@ -720,8 +731,8 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
 
     // Chain tip, for the callback block's future-block rail and its date
     // estimate. Read once a callback field is in play.
-    const callbackInPlay = formSections.isOpen('callback')
-        || Boolean(callbackTick.trim() || callbackAmount.trim() || callbackBlock.trim());
+    const callbackInPlay = PARTY_ISSUE_CONTROLS.callback && (formSections.isOpen('callback')
+        || Boolean(callbackTick.trim() || callbackAmount.trim() || callbackBlock.trim()));
     useEffect(() => {
         if (!callbackInPlay || !chainId) return undefined;
         if (flowsLib.isDemoWallet(walletId)) return undefined;
@@ -798,6 +809,16 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
     }, [messaging]);
 
     const actionParams = useMemo(() => {
+        if (PARTY_ISSUE_CONTROLS.protocolParamsOnly) {
+            return partyIssueActionParams({
+                tick: issueTick,
+                quantity: initialMint,
+                divisible,
+                lock: !!locks.maxSupply,
+                description,
+                transferDestination: transferTo,
+            });
+        }
         /** @type {Record<string, string>} */
         const p = {
             VERSION: '0',
@@ -881,7 +902,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         // Same grammar module as the wizard, so the two authoring
         // surfaces cannot drift apart on what a ticker may be called. It covers
         // the empty case too, which is why the separate blank check went with it.
-        const tickerError = tickerGrammarError(ticker);
+        const tickerError = partyAssetNameError(issueTick, { allowSubasset: isSubtoken });
         if (tickerError) {
             issues.push(tickerError);
         }
@@ -900,9 +921,8 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
             // child of `A.B`. The dot-structure rules the chain enforces still
             // apply (no leading, trailing or doubled dot); a picked parent
             // passes them, a restored draft may not.
-            const parentError = tickerGrammarError(parentToken, {
-                noun: 'Parent token',
-                allowDot: true,
+            const parentError = partyAssetNameError(parentToken, {
+                noun: 'Parent token', allowSubasset: true,
             });
             if (parentError) {
                 issues.push(parentError);
@@ -918,11 +938,13 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         }
         // The callback shares the create transaction, so a value the indexer
         // refuses costs the whole token; it is checked here instead.
-        const callbackError = validateAdvancedIssueFields(callbackFields, {
-            supply,
-            currentHeight,
-            callbackTickDecimals,
-        });
+        const callbackError = PARTY_ISSUE_CONTROLS.callback
+            ? validateAdvancedIssueFields(callbackFields, {
+                supply,
+                currentHeight,
+                callbackTickDecimals,
+            })
+            : null;
         if (callbackError) {
             issues.push(callbackError);
         }
@@ -933,7 +955,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         } else if (tickerTaken) {
             issues.push(t('issue.tickerTaken', { ticker: checkedTicker }));
         }
-        const supplyText = supply.trim();
+        const supplyText = PARTY_ISSUE_CONTROLS.maxSupply ? supply.trim() : '';
         if (supplyText && !isNonNegativeDecimal(supplyText)) {
             issues.push('Max supply must be zero or a positive number.');
         }
@@ -966,7 +988,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                 issues.push('Initial mint cannot be more than the max supply.');
             }
         }
-        const maxMintText = maxMint.trim();
+        const maxMintText = PARTY_ISSUE_CONTROLS.publicMinting ? maxMint.trim() : '';
         if (maxMintText) {
             if (!isPositiveDecimal(maxMintText)) {
                 issues.push('Max mint per transaction must be a positive number, or left blank for no limit.');
@@ -984,7 +1006,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                 }
             }
         }
-        const mintAddressMaxText = mintAddressMax.trim();
+        const mintAddressMaxText = PARTY_ISSUE_CONTROLS.publicMinting ? mintAddressMax.trim() : '';
         if (mintAddressMaxText) {
             if (!isPositiveDecimal(mintAddressMaxText)) {
                 issues.push('Max mint per address must be a positive number, or left blank for no limit.');
@@ -1005,37 +1027,41 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
             }
         }
         for (const [value, label] of [
-            [mintStartBlock.trim(), 'Start block'],
-            [mintStopBlock.trim(), 'Stop block'],
+            [PARTY_ISSUE_CONTROLS.publicMinting ? mintStartBlock.trim() : '', 'Start block'],
+            [PARTY_ISSUE_CONTROLS.publicMinting ? mintStopBlock.trim() : '', 'Stop block'],
         ]) {
             if (value && !/^\d+$/.test(value)) {
                 issues.push(`${label} must be a whole block height.`);
             }
         }
-        if (mintStartBlock.trim() && mintStopBlock.trim()
+        if (PARTY_ISSUE_CONTROLS.publicMinting && mintStartBlock.trim() && mintStopBlock.trim()
             && /^\d+$/.test(mintStartBlock.trim()) && /^\d+$/.test(mintStopBlock.trim())
             && compareDecimalStrings(mintStopBlock.trim(), mintStartBlock.trim()) === -1) {
             issues.push('Stop block cannot be before start block.');
         }
         for (const [value, label] of [
-            [allowList.trim(), 'Allow list'],
-            [blockList.trim(), 'Block list'],
+            [PARTY_ISSUE_CONTROLS.lists ? allowList.trim() : '', 'Allow list'],
+            [PARTY_ISSUE_CONTROLS.lists ? blockList.trim() : '', 'Block list'],
         ]) {
             if (value && (!/^\d+$/.test(value) || compareDecimalStrings(value, '0') !== 1)) {
                 issues.push(`${label} must be a positive list action index.`);
             }
         }
-        if (locks.maxSupply && !isPositiveDecimal(supplyText)) {
+        if (PARTY_ISSUE_CONTROLS.maxSupply && locks.maxSupply && !isPositiveDecimal(supplyText)) {
             issues.push('Max supply needs a positive cap before it can be locked.');
         }
         // A field still showing its own error holds the last valid value, not
         // the text the user sees refused; composing that value would issue
         // something other than what the field says.
         for (const [key, label, invalidText] of [
-            ['supply', 'Max supply', 'must be zero or a positive number.'],
+            ...(PARTY_ISSUE_CONTROLS.maxSupply
+                ? [['supply', 'Max supply', 'must be zero or a positive number.']]
+                : []),
             ['initialMint', 'Initial mint', 'must be zero or a positive number.'],
-            ['maxMint', 'Max mint per transaction', 'must be a positive number, or left blank for no limit.'],
-            ['mintAddressMax', 'Max mint per address', 'must be a positive number, or left blank for no limit.'],
+            ...(PARTY_ISSUE_CONTROLS.publicMinting ? [
+                ['maxMint', 'Max mint per transaction', 'must be a positive number, or left blank for no limit.'],
+                ['mintAddressMax', 'Max mint per address', 'must be a positive number, or left blank for no limit.'],
+            ] : []),
         ]) {
             if (!amountInputErrors[key]) continue;
             if (!/decimal places/.test(String(amountInputErrors[key]))) {
@@ -1049,9 +1075,11 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         if (transferTo.trim() && !isValidIssueAddress(transferTo, descriptor)) {
             issues.push('Transfer ownership address is not valid for the active network.');
         }
-        if (transferSupplyTo.trim() && !isValidIssueAddress(transferSupplyTo, descriptor)) {
+        if (PARTY_ISSUE_CONTROLS.initialMintDestination
+            && transferSupplyTo.trim() && !isValidIssueAddress(transferSupplyTo, descriptor)) {
             issues.push('Initial mint destination is not valid for the active network.');
-        } else if (transferSupplyTo.trim() && !actionParams.MINT_SUPPLY) {
+        } else if (PARTY_ISSUE_CONTROLS.initialMintDestination
+            && transferSupplyTo.trim() && !actionParams.MINT_SUPPLY) {
             // A supply destination with no initial mint would be silently dropped
             // by the chain; say so instead of composing a transaction that does
             // less than the form showed.
@@ -1132,6 +1160,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
     // What is left mintable after the initial mint, as a display string, or
     // null when the pair is blank/invalid/fully minted (nothing to say).
     const mintHeadroom = useMemo(() => {
+        if (!PARTY_ISSUE_CONTROLS.maxSupply) return null;
         const cap = String(supply).trim();
         const mintText = String(initialMint).trim();
         if (!mintText || compareDecimalStrings(cap, '0') !== 1) return null;
@@ -1746,7 +1775,9 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
     // One-line summaries of the closed standard sections.
     const tokenSummary = joinSummary(
         issueTick.toUpperCase(),
-        isPositiveDecimal(supply) ? `${formatDisplayAmount(supply.trim())} max` : null,
+        PARTY_ISSUE_CONTROLS.maxSupply && isPositiveDecimal(supply)
+            ? `${formatDisplayAmount(supply.trim())} max`
+            : null,
         divisible ? 'divisible' : 'not divisible',
     );
     const initialMintSummary = isPositiveDecimal(initialMint)
@@ -1757,7 +1788,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         : t('issue.summary.notSet');
     const mintingSetCount = [maxMint, mintAddressMax, mintStartBlock, mintStopBlock]
         .filter((value) => String(value).trim()).length;
-    const lockCount = ISSUE_LOCKS.filter((lock) => locks[lock.key]).length;
+    const lockCount = PARTY_ISSUE_LOCKS.filter((lock) => locks[lock.key]).length;
     // A section holding the current error reopens on every attempt,
     // even after the user closed it, so the error summary can focus its field.
     // A custom fee refusal (the review's fee stop) belongs to Network fee.
@@ -1872,7 +1903,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
             >
             {/* The template picker pre-fills the settings a common kind of token
                 uses; every field stays editable. It leads the Token section. */}
-            <IconSelect
+            {PARTY_ISSUE_CONTROLS.templates ? <IconSelect
                 size="md"
                 // No label; the picker itself reads Select template.
                 aria-label={t('issue.selectTemplate')}
@@ -1896,7 +1927,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                     { value: 'edition', label: 'Limited edition', sub: 'A fixed set; one per address to mint.', icon: <Icon.CopyIcon /> },
                     { value: 'subtoken', label: 'Subtoken', sub: 'Named subtoken under a token you own.', icon: <Icon.LinkIcon /> },
                 ]}
-            />
+            /> : null}
             {/* Network and From live in the From section above. */}
             {isSubtoken ? (
                 // The standard token selector: tapping it opens the picker of
@@ -1920,10 +1951,12 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                 label={tickerLabel}
                 aria-label={tickerLabel}
                 required
-                help={TICKER_HELP}
-                maxLength={MAX_TICKER_LENGTH}
+                help={isSubtoken ? PARTY_SUBASSET_NAME_HELP : PARTY_ASSET_NAME_HELP}
+                maxLength={isSubtoken
+                    ? PARTY_SUBASSET_NAME_MAX_LENGTH
+                    : PARTY_ASSET_NAME_MAX_LENGTH}
                 value={ticker}
-                onChange={(e) => setTicker(e.target.value)}
+                onChange={(e) => setTicker(isSubtoken ? e.target.value : e.target.value.toUpperCase())}
                 autoCapitalize="off"
                 autoComplete="off"
                 autoCorrect="off"
@@ -1935,7 +1968,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                     {/* Amount fields at the precision Divisible sets: 8 places on, whole
                         numbers off. Switching it re-formats the stored value at once and
                         a value finer than the new precision shows its field error. */}
-                    <AmountField
+                    {PARTY_ISSUE_CONTROLS.maxSupply ? <AmountField
                         disabled={composing}
                         id="issue-supply"
                         aria-required="false"
@@ -1947,7 +1980,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                         divisibility={amountDecimals}
                         onAmountFieldChange={(rawValue) => setSupply(String(rawValue).replace(/,/g, ''))}
                         onValidationError={(message) => setAmountInputErrors((prev) => ({ ...prev, supply: message }))}
-                    />
+                    /> : null}
                     <Switch
                         className={styles.divisibleSwitch}
                         disabled={composing}
@@ -1962,7 +1995,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                     section, apart from Token. */}
                 <FormSection
                     id="initialMint"
-                    title={t('issue.initialMint')}
+                    title={PARTY_ISSUE_COPY.quantity}
                     icon={Icon.CoinsIcon}
                     optional
                     {...sectionProps('initialMint')}
@@ -1972,8 +2005,8 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                         disabled={composing}
                         id="issue-initial-mint"
                         aria-required="false"
-                        label={t('issue.initialMint')}
-                        help={t('issue.initialMintHint')}
+                        label={PARTY_ISSUE_COPY.quantity}
+                        help={PARTY_ISSUE_COPY.quantityHelp}
                         hint={mintHeadroom
                             ? t('issue.initialMintHeadroom', { amount: mintHeadroom })
                             : undefined}
@@ -1981,11 +2014,13 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                         divisibility={amountDecimals}
                         onAmountFieldChange={(rawValue) => setInitialMint(String(rawValue).replace(/,/g, ''))}
                         onValidationError={(message) => setAmountInputErrors((prev) => ({ ...prev, initialMint: message }))}
-                        onMax={() => setInitialMint(supply.trim())}
-                        maxDisabled={composing || !isPositiveDecimal(supply)}
+                        {...(PARTY_ISSUE_CONTROLS.maxSupply ? {
+                            onMax: () => setInitialMint(supply.trim()),
+                            maxDisabled: composing || !isPositiveDecimal(supply),
+                        } : {})}
                     />
                     {/* Divisible sits in the Token section. */}
-                    <AddressField
+                    {PARTY_ISSUE_CONTROLS.initialMintDestination ? <AddressField
                         disabled={composing}
                         id="issue-transfer-supply"
                         label={t('issue.sendInitialMint')}
@@ -1995,10 +2030,10 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                         onChange={(e) => setTransferSupplyTo(e.target.value)}
                         onIconClick={() => { setContactsTarget('supply'); setContactsPickerOpen(true); }}
                         aria-required="false"
-                    />
+                    /> : null}
                 </FormSection>
 
-                <FormSection
+                {PARTY_ISSUE_CONTROLS.publicMinting ? <FormSection
                     id="publicMinting"
                     title={t('issue.section.publicMinting')}
                     summary={mintingSetCount
@@ -2056,7 +2091,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                         autoComplete="off"
                         aria-required="false"
                     />
-                </FormSection>
+                </FormSection> : null}
 
                 <FormSection
                     id="description"
@@ -2119,7 +2154,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                     {...sectionProps('locks')}
                 >
                     <div className={styles.lockRows}>
-                        {ISSUE_LOCKS.map((lock) => {
+                        {PARTY_ISSUE_LOCKS.map((lock) => {
                             const checked = !!locks[lock.key];
                             const ItemIcon = lockIconFor(lock.field);
                             return (
@@ -2143,7 +2178,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                     </div>
                 </FormSection>
 
-                <FormSection
+                {PARTY_ISSUE_CONTROLS.lists ? <FormSection
                     id="lists"
                     title={t('issue.section.lists')}
                     summary={allowList.trim() || blockList.trim()
@@ -2179,9 +2214,9 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                         onClear={() => { setBlockList(''); setBlockListPick(null); }}
                         clearLabel={t('issue.removeBlockList')}
                     />
-                </FormSection>
+                </FormSection> : null}
 
-                <FormSection
+                {PARTY_ISSUE_CONTROLS.callback ? <FormSection
                     id="callback"
                     title={t('issue.section.callback')}
                     summary={callbackTick.trim() && callbackAmount.trim() && callbackBlock.trim()
@@ -2248,7 +2283,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                         autoComplete="off"
                         aria-required="false"
                     />
-                </FormSection>
+                </FormSection> : null}
 
                 <FormSection
                     id="ownership"
