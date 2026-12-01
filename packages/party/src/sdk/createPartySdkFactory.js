@@ -18,6 +18,7 @@ import {
 import { createPartySendService } from './partySend.js';
 import { createPartyHistoryMethods } from './history.js';
 import { createPartyMarketMethods } from './markets.js';
+import { createPartyActionIntrospection } from './actionIntrospection.js';
 import { protocolToWalletAddress } from './addressForms.js';
 import { partyAssetLongname } from '../subassetNames.js';
 
@@ -390,6 +391,7 @@ function createPartySdk(XChainSDKClass, options, config) {
     const query = createProtocolClient(config, options.timeout, customServer);
     const history = createPartyHistoryMethods(query, config.protocol);
     const markets = createPartyMarketMethods(query, config);
+    const actionIntrospection = createPartyActionIntrospection(config.descriptor);
     const party = createPartySendService({
         config,
         query,
@@ -573,6 +575,7 @@ function createPartySdk(XChainSDKClass, options, config) {
         getToken,
         getTokens,
         getUnconfirmed,
+        ...actionIntrospection,
         ...markets,
         connectWs: async () => null,
         disconnectWs: () => {},

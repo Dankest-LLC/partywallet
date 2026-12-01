@@ -134,6 +134,41 @@ describe('PartyWallet market adapter', () => {
         });
     });
 
+    it('returns address-keyed pending obligations for the coinpay batch flow', async () => {
+        const payers = ['bc1qbatchpayerone', 'bc1qbatchpayertwo'];
+        const query = {
+            getOrderMatches: vi.fn(async ({ address }) => ({
+                result: [{
+                    id: address === payers[0] ? MATCH_ID : `${'56'.repeat(32)}_${'78'.repeat(32)}`,
+                    tx0_address: address,
+                    tx1_address: 'bc1qbatchpayee',
+                    forward_asset: 'BTC',
+                    forward_quantity_normalized: '0.25',
+                    backward_asset: 'PWFIXTURE',
+                    backward_quantity_normalized: '1',
+                    status: 'pending',
+                }],
+                result_count: 1,
+            })),
+        };
+        const markets = createPartyMarketMethods(query, BTC_CONFIG);
+
+        const batch = await markets.getCoinpayObligationsBatch([
+            payers[0], payers[1], payers[0],
+        ]);
+
+        expect(query.getOrderMatches).toHaveBeenCalledTimes(2);
+        expect(Object.keys(batch)).toEqual(payers);
+        expect(batch[payers[0]].coinpay_obligations.data[0]).toMatchObject({
+            action_index: MATCH_ID,
+            payer_address: payers[0],
+            payee_address: 'bc1qbatchpayee',
+            coin_amount: '0.25',
+            coinpay_status: 'pending_coinpay',
+        });
+        expect(batch[payers[1]].coinpay_obligations.data).toHaveLength(1);
+    });
+
     it('maps Counterparty address orders into upstream order rows and detail state', async () => {
         const query = {
             getOrders: vi.fn(async () => ({ result: [counterpartyOrder()], result_count: 1 })),

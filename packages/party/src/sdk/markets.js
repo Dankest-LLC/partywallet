@@ -367,6 +367,21 @@ export function createPartyMarketMethods(query, config) {
         return listEnvelope(response, addressRows, opts);
     }
 
+    async function getCoinpayObligationsBatch(addresses, opts = {}) {
+        if (!Array.isArray(addresses) || addresses.length === 0) {
+            throw new TypeError('getCoinpayObligationsBatch: addresses are required');
+        }
+        const unique = [...new Set(addresses.map(String))];
+        if (unique.length > 20 || unique.some((address) => !address)) {
+            throw new TypeError('getCoinpayObligationsBatch: 1 to 20 addresses are required');
+        }
+        const entries = await Promise.all(unique.map(async (address) => [
+            address,
+            { coinpay_obligations: await getCoinpayObligations(address, 'address', opts) },
+        ]));
+        return Object.fromEntries(entries);
+    }
+
     async function getDispensers(value, type, opts = {}) {
         if (!value) throw new TypeError('getDispensers: query is required');
         const params = type === 'token' ? { asset: value } : { address: value };
@@ -455,6 +470,7 @@ export function createPartyMarketMethods(query, config) {
     return Object.freeze({
         getAction,
         getCoinpayObligations,
+        getCoinpayObligationsBatch,
         getDispensers,
         getMarket,
         getMarketOrders,
