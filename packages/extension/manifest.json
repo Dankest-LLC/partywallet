@@ -79,7 +79,7 @@
     ],
     "browser_specific_settings": {
         "gecko": {
-            "id": "io.xchain.wallet.extension"
+            "id": "io.partywallet.app.extension"
         }
     }
 }

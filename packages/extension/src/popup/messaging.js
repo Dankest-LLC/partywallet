@@ -434,6 +434,11 @@ export function setActiveAddress(accountId, chainId, addressId, walletId) {
     }));
 }
 
+// PartyWallet fork seam: add a watch-only address through the fork flow.
+export function addWatchAddressRequest(opts) {
+    return /** @type {any} */ (sendMessage('wallet.addWatchAddress', opts));
+}
+
 /**
  * Derive + persist the next unused external address for (wallet, chain).
  * Requires the user's password when the resolved signer is software

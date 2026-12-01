@@ -37,17 +37,17 @@ const SHELLS = {
 
 const SHELL_ONLY = {
     routes: {
-        // PartyWallet fork seam: track the planned extension watch-address wiring.
+        // PartyWallet fork seam: desktop gets the watch-address form with its store build (PW-020).
         'watch-address': {
-            shells: ['web'],
-            reason: 'Only web has the watch-address form until the extension popup receives it under PW-020.',
+            shells: ['web', 'extension'],
+            reason: 'Web and the extension popup have the watch-address form; desktop receives it with its PartyWallet build under PW-020.',
         },
     },
     messaging: {
-        // PartyWallet fork seam: track the planned extension watch-address wiring.
+        // PartyWallet fork seam: desktop gets watch-address messaging with its store build (PW-020).
         addWatchAddressRequest: {
-            shells: ['web'],
-            reason: 'Only web exposes watch-address messaging until the extension popup receives the form under PW-020.',
+            shells: ['web', 'extension'],
+            reason: 'Web and the extension popup expose watch-address messaging; desktop receives it under PW-020.',
         },
         reportAutoLock: {
             shells: ['desktop', 'extension'],
@@ -55,11 +55,11 @@ const SHELL_ONLY = {
         },
     },
     props: {
-        // PartyWallet fork seam: track the planned extension watch-address wiring.
+        // PartyWallet fork seam: desktop gets the watch-address entry with its store build (PW-020).
         'AddressList.onWatchAddress': {
-            shells: ['web'],
+            shells: ['web', 'extension'],
             kind: 'known-gap',
-            reason: 'Only web opens the watch-address form until the extension popup receives it under PW-020.',
+            reason: 'Web and the extension popup open the watch-address form; desktop receives it under PW-020.',
         },
         'CreateWallet.staleGuard': {
             shells: ['extension'],

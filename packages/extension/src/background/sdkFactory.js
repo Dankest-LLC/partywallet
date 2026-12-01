@@ -17,11 +17,13 @@
 // class, i.e. Node harnesses running this file outside a bundler; the shipped
 // worker never takes it.
 //
-// When the real SDK is available, `adaptXChainSDK` produces the production
+// When the real SDK is available, the injected class produces the production
 // factory; otherwise we fall back to a dev-mock that lets onboarding persist
 // but throws loudly on signing + broadcast.
 
 import { sdk as sdkLib } from '@xchain-wallet/core';
+// PartyWallet fork seam: replace adaptXChainSDK with protocol-backed PartyWallet reads.
+import { createPartySdkFactory } from '../../../party/src/sdk/createPartySdkFactory.js';
 
 let warned = false;
 
@@ -52,7 +54,7 @@ export async function resolveSdkFactory(opts) {
             throw new Error('xchain-sdk did not expose an `XChainSDK` class');
         }
         return {
-            factory: sdkLib.adaptXChainSDK(XChainSDK),
+            factory: createPartySdkFactory(XChainSDK),
             source: 'real',
         };
     } catch (err) {

@@ -57,7 +57,8 @@
 
     var COPY = {
         // Plain English by design (rule 2 above); not a translatable surface.
-        title: 'XChain Wallet couldn\'t start.',
+        // PartyWallet fork seam: brand the pre-React startup failure.
+        title: 'PartyWallet couldn\'t start.',
         // pending.detail.technicalDetails
         details: 'Technical details',
         // extension.connection.reload
