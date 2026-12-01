@@ -51,9 +51,12 @@ import { NetworkRowList } from './NetworkRowsPage.jsx';
 import styles from './NetworkEndpointsSection.module.css';
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/settings.js';
-// PartyWallet fork seam: replace XChain service fields with one protocol server field.
+// PartyWallet fork seam: replace XChain endpoint controls and copy with protocol servers.
 import {
+    PARTY_SERVER_MESSAGES,
+    PARTY_SERVERS_PAGE,
     partyServerSettings,
+    partyServerSummary,
     validatePartyServerUrl,
 } from '../../../../../party/src/sdk/serverSettings.js';
 
@@ -87,19 +90,20 @@ export function NetworkEndpointsSection({ onOpen }) {
         return <EmptyState title={t('settings.endpoints.noChainsRegistered')} titleAs="p" body={t('settings.endpoints.registeredChainsAndTheirEndpoints')} />;
     }
 
-    const rows = descriptors.map((d) => ({
-        id: d.id,
-        descriptor: d,
-        name: networkRowName(d),
-        summary: settings.sdkEndpoints[d.id]?.custom
-            ? t('settings.endpoints.summaryCustom')
-            : t('settings.endpoints.summaryDefault'),
-    }));
+    const rows = descriptors.map((d) => {
+        const override = settings.sdkEndpoints[d.id];
+        return {
+            id: d.id,
+            descriptor: d,
+            name: networkRowName(d),
+            summary: partyServerSummary(override),
+        };
+    });
 
     return (
         <NetworkRowList
             groupLabel={t('settings.fees.networksGroup')}
-            above={<ChainRegistryRefreshRow />}
+            above={PARTY_SERVERS_PAGE.showRegistryRefresh ? <ChainRegistryRefreshRow /> : null}
             rows={rows}
             onOpen={(chainId) => onOpen?.(`${ENDPOINTS_NETWORK_PAGE_PREFIX}${chainId}`)}
         />
@@ -434,10 +438,12 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
             <Notice
                 tone="info"
                 role="note"
-                title={t('settings.endpoints.endpointChanges')}
+                title={partyServer ? PARTY_SERVER_MESSAGES.page.changesTitle : t('settings.endpoints.endpointChanges')}
                 testId="endpoint-guidance"
             >
-                {`${t('settings.endpoints.savingPointsThisChainS')} ${t('settings.endpoints.urlFormatIsCheckedHere')}`}
+                {partyServer
+                    ? PARTY_SERVER_MESSAGES.page.changesNotice
+                    : `${t('settings.endpoints.savingPointsThisChainS')} ${t('settings.endpoints.urlFormatIsCheckedHere')}`}
             </Notice>
             {fields.map(({ field, label, help }) => (
                 <UrlField
@@ -457,7 +463,9 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
                     </Button>
                 ) : null}
                 <Button type="button" onClick={onCommit} size="sm" variant="success" icon={<Icon.SaveIcon />} loading={saving}>
-                    {saving ? t('settings.help.endpoints.savingEndpoints') : t('settings.help.endpoints.saveEndpoints')}
+                    {partyServer
+                        ? (saving ? PARTY_SERVER_MESSAGES.page.saving : PARTY_SERVER_MESSAGES.page.save)
+                        : (saving ? t('settings.help.endpoints.savingEndpoints') : t('settings.help.endpoints.saveEndpoints'))}
                 </Button>
             </div>
         </div>

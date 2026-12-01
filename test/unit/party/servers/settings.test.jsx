@@ -31,6 +31,37 @@ function openNetwork(chainId) {
 }
 
 describe('PartyWallet server editor', () => {
+    it('hides registry refresh and names default and custom servers', () => {
+        settingsRecord = {
+            ...settingsRecord,
+            sdkEndpoints: {
+                'bitcoin-mainnet': {
+                    explorerUrl: 'https://counterparty.example:8443/api',
+                    custom: true,
+                },
+            },
+        };
+        render(<EndpointsHarness />);
+
+        expect(screen.queryByRole('button', { name: 'Refresh Now' })).toBeNull();
+        expect(screen.queryByText(/No refresh yet/)).toBeNull();
+        expect(within(document.querySelector('[data-network-row="bitcoin-mainnet"]')).getByText('counterparty.example:8443')).toBeInTheDocument();
+        expect(within(document.querySelector('[data-network-row="dogecoin-mainnet"]')).getByText('Default server')).toBeInTheDocument();
+        expect(within(document.querySelector('[data-network-row="bitcoin-regtest"]')).getByText('Default server')).toBeInTheDocument();
+        expect(screen.queryByText('Default endpoint')).toBeNull();
+    });
+
+    it('uses PartyWallet wording for the server form', () => {
+        render(<EndpointsHarness />);
+        const block = openNetwork('dogecoin-mainnet');
+
+        expect(within(block).getByText('Server changes')).toBeInTheDocument();
+        expect(within(block).getByText(/Saving makes this the server PartyWallet uses/)).toBeInTheDocument();
+        expect(within(block).getByRole('button', { name: 'Save server' })).toBeInTheDocument();
+        expect(within(block).queryByText('Endpoint Changes')).toBeNull();
+        expect(within(block).queryByRole('button', { name: 'Save Endpoints' })).toBeNull();
+    });
+
     it('round-trips a custom server and resets it to the protocol default', async () => {
         const view = render(<EndpointsHarness />);
         const block = openNetwork('bitcoin-mainnet');
@@ -43,7 +74,7 @@ describe('PartyWallet server editor', () => {
         expect(within(block).queryByRole('textbox', { name: 'Hub URL' })).toBeNull();
 
         fireEvent.change(input, { target: { value: 'https://counterparty.example/api/' } });
-        fireEvent.click(within(block).getByRole('button', { name: 'Save Endpoints' }));
+        fireEvent.click(within(block).getByRole('button', { name: 'Save server' }));
 
         await waitFor(() => expect(settingsUpdate).toHaveBeenCalledWith({
             sdkEndpoints: {
@@ -83,7 +114,7 @@ describe('PartyWallet server editor', () => {
         });
 
         fireEvent.change(input, { target: { value: 'not a URL' } });
-        fireEvent.click(within(block).getByRole('button', { name: 'Save Endpoints' }));
+        fireEvent.click(within(block).getByRole('button', { name: 'Save server' }));
 
         expect(settingsUpdate).not.toHaveBeenCalled();
         expect(input).toHaveAttribute('aria-invalid', 'true');

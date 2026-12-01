@@ -6,6 +6,14 @@ import { counterpartyDescriptor } from '../../../protocol-counterparty/src/descr
 import { dogepartyDescriptor } from '../../../protocol-dogeparty/src/descriptor.ts';
 
 export const PARTY_SERVER_MESSAGES = Object.freeze({
+    page: Object.freeze({
+        summaryDefault: 'Default server',
+        summaryCustom: 'Custom server',
+        changesTitle: 'Server changes',
+        changesNotice: "Saving makes this the server PartyWallet uses for this network right away. The URL format is checked here, but the server isn't contacted until the wallet uses it. If it can't be reached, balances, history, assets, and transactions may be unavailable.",
+        save: 'Save server',
+        saving: 'Saving server…',
+    }),
     counterparty: Object.freeze({
         label: 'Counterparty API server',
         help: 'The Counterparty API used for balances, history, assets, and health checks.',
@@ -51,6 +59,15 @@ export function partyServerSettings(chainId) {
     });
 }
 
+export function partyServerSummary(options = {}) {
+    if (!options.custom) return PARTY_SERVER_MESSAGES.page.summaryDefault;
+    try {
+        return new URL(options.explorerUrl).host || PARTY_SERVER_MESSAGES.page.summaryCustom;
+    } catch {
+        return PARTY_SERVER_MESSAGES.page.summaryCustom;
+    }
+}
+
 export function validatePartyServerUrl(value) {
     if (typeof value !== 'string' || value.trim() === '') return false;
     let parsed;
@@ -80,4 +97,5 @@ export function customPartyServerFromOptions(chainId, options = {}) {
 export const PARTY_SERVERS_PAGE = Object.freeze({
     title: 'Servers',
     description: 'Choose the Counterparty and Dogeparty servers this wallet reads from',
+    showRegistryRefresh: false,
 });

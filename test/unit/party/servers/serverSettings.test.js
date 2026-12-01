@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
     customPartyServerFromOptions,
     partyServerSettings,
+    partyServerSummary,
     validatePartyServerUrl,
 } from '../../../../packages/party/src/sdk/serverSettings.js';
 
@@ -44,5 +45,13 @@ describe('PartyWallet protocol server settings', () => {
         expect(customPartyServerFromOptions('bitcoin-mainnet', {
             explorerUrl: 'https://explorer.xchain.io',
         })).toBeNull();
+    });
+
+    it('summarizes default servers and custom hosts', () => {
+        expect(partyServerSummary()).toBe('Default server');
+        expect(partyServerSummary({
+            custom: true,
+            explorerUrl: 'https://counterparty.example:8443/api',
+        })).toBe('counterparty.example:8443');
     });
 });
