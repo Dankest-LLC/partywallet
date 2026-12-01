@@ -127,16 +127,8 @@ export const dogepartyDescriptor = {
   },
   nativeBalanceSources: [
     {
-      id: "blockcypher",
-      baseUrl: "https://api.blockcypher.com/v1/doge/main",
-    },
-    {
-      id: "dogechain",
-      baseUrl: "https://dogechain.info/api/v1",
-    },
-    {
-      id: "dogeparty-addrindexrs",
-      baseUrl: "https://api1.dogeparty.net:8096",
+      id: "sochain",
+      baseUrl: "https://sochain.com/api/v3",
     },
   ],
   donation: {

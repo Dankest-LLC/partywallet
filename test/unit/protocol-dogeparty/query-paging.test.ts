@@ -53,8 +53,11 @@ function stub(lists: Lists): { client: DogepartyQueryClient; urls: string[] } {
       });
     }
     if (path === `/api/mempool/${ADDRESS}`) return json({ data: [], total: 0 });
-    if (url === `${NATIVE}/addrs/${ADDRESS}/balance`) {
-      return json({ balance: 500_000_000, unconfirmed_balance: 0 });
+    if (url === `${NATIVE}/balance/DOGE/${ADDRESS}`) {
+      return json({
+        status: "success",
+        data: { confirmed: "5.00000000", unconfirmed: "0.00000000" },
+      });
     }
     throw new TypeError(`unexpected request ${url}`);
   };
@@ -62,7 +65,7 @@ function stub(lists: Lists): { client: DogepartyQueryClient; urls: string[] } {
     network: "testnet",
     nodeUrls: [NODE],
     explorerUrls: [EXPLORER],
-    nativeBalanceSources: [{ id: "blockcypher", baseUrl: NATIVE }],
+    nativeBalanceSources: [{ id: "sochain", baseUrl: NATIVE }],
     fetch,
   });
   return { client, urls };

@@ -31,9 +31,7 @@ const fixture = JSON.parse(
 const EXPLORERS = ["https://explorer-a.example", "https://explorer-b.example"];
 const NODES = ["https://node-a.example/rpc", "https://node-b.example/rpc"];
 const NATIVE_SOURCES = [
-  { id: "blockcypher" as const, baseUrl: "https://blockcypher.example" },
-  { id: "dogechain" as const, baseUrl: "https://dogechain.example" },
-  { id: "dogeparty-addrindexrs" as const, baseUrl: "https://addrindex.example" },
+  { id: "sochain" as const, baseUrl: "https://sochain.example/api/v3" },
 ];
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -50,7 +48,7 @@ function replayFetch() {
     if (url.hostname === "explorer-a.example" || url.hostname === "node-a.example") {
       return jsonResponse({ error: "fixture primary unavailable" }, 503);
     }
-    if (url.hostname === "blockcypher.example") {
+    if (url.hostname === "blockbook.example") {
       throw new TypeError("fixture connection failure");
     }
     let exchange: ReplayExchange | undefined;
@@ -88,7 +86,17 @@ describe("DogepartyQueryClient replay", () => {
   beforeEach(() => vi.restoreAllMocks());
 
   it("combines CIP25 balances with DogeWallet native balance failover", async () => {
-    const harness = client();
+    const replay = replayFetch();
+    const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const body = init?.body
+        ? (JSON.parse(String(init.body)) as { method?: string })
+        : undefined;
+      if (body?.method === "get_unspent_txouts") {
+        return jsonResponse({ error: "fixture node balance unavailable" }, 503);
+      }
+      return replay(input, init);
+    });
+    const harness = client(fetch);
 
     const result = await harness.client.getBalances({ address: fixture.address });
 
@@ -98,7 +106,7 @@ describe("DogepartyQueryClient replay", () => {
       confirmedKoinu: "1250000000",
       quantity: "12.75000000",
       quantityKoinu: "1275000000",
-      source: "dogeparty-addrindexrs",
+      source: "sochain",
       unconfirmedKoinu: "25000000",
     });
     expect(result.data).toEqual([
@@ -106,15 +114,17 @@ describe("DogepartyQueryClient replay", () => {
       expect.objectContaining({ asset: "XDP", quantity: "2.50000000" }),
       expect.objectContaining({ asset: "PWFIXTURE", quantity: "12.00000000" }),
     ]);
-    expect(harness.fetch.mock.calls.map(([url]) => String(url))).toEqual(
+    const requestUrls = harness.fetch.mock.calls.map(([url]) => String(url));
+    expect(requestUrls).toEqual(
       expect.arrayContaining([
         `${EXPLORERS[0]}/api/balances/${fixture.address}`,
         `${EXPLORERS[1]}/api/balances/${fixture.address}`,
-        `https://blockcypher.example/addrs/${fixture.address}/balance`,
-        `https://dogechain.example/address/balance/${fixture.address}`,
-        `https://addrindex.example/a/${fixture.address}/balance`,
+        NODES[0],
+        NODES[1],
+        `https://sochain.example/api/v3/balance/DOGE/${fixture.address}`,
       ]),
     );
+    expect(requestUrls.join(" ")).not.toMatch(/blockbook|trezor/);
   });
 
   it("replays confirmed and mempool history through explorer failover", async () => {
@@ -248,7 +258,7 @@ describe("DogepartyQueryClient replay", () => {
     expect(rpcFetch).toHaveBeenCalledTimes(1);
   });
 
-  it("reports every native balance attempt when all three sources fail", async () => {
+  it("reports every native balance attempt once and cools failed sources", async () => {
     const fetch = vi.fn(async () => {
       throw new TypeError("offline");
     });
@@ -259,7 +269,18 @@ describe("DogepartyQueryClient replay", () => {
       .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(DogepartyQueryError);
-    expect(error.attempts).toHaveLength(3);
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(error.attempts).toHaveLength(2);
+    expect(new Set(error.attempts).size).toBe(2);
+    expect(error.attempts[0]).toMatch(/^dogeparty-node:/);
+    expect(error.attempts[1]).toMatch(/^https:\/\/sochain\.example\/api\/v3\/balance\/DOGE\//);
+    const secondError = await harness.client
+      .getNativeBalance({ address: fixture.address })
+      .catch((caught: unknown) => caught);
+    expect(secondError).toBeInstanceOf(DogepartyQueryError);
+    expect(secondError.attempts).toHaveLength(1);
+    expect(fetch).toHaveBeenCalledTimes(5);
+    expect(
+      fetch.mock.calls.filter(([input]) => new URL(String(input)).hostname === "sochain.example"),
+    ).toHaveLength(1);
   });
 });

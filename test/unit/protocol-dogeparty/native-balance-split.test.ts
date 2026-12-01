@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -6,6 +8,12 @@ import {
 } from "../../../packages/protocol-dogeparty/src/query";
 
 const ADDRESS = "D8VpjEDHqYPMSvJZKcKrKC7ZocsuJgvC8B";
+
+function fixture(name: string): unknown {
+  return JSON.parse(
+    readFileSync(new URL(`../../fixtures/dogeparty/${name}.json`, import.meta.url), "utf8"),
+  );
+}
 
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -24,30 +32,18 @@ const cases: readonly {
   quantity: string;
 }[] = [
   {
-    name: "blockcypher",
-    source: { id: "blockcypher", baseUrl: "https://blockcypher.example" },
-    response: { balance: 100_000_001, unconfirmed_balance: -1 },
-    confirmedKoinu: "100000001",
-    unconfirmedKoinu: "-1",
-    quantityKoinu: "100000000",
-    quantity: "1.00000000",
+    name: "Trezor Blockbook v2",
+    source: { id: "trezor-blockbook", baseUrl: "https://blockbook.example" },
+    response: fixture("native-balance-trezor-blockbook-v2"),
+    confirmedKoinu: "1250000000",
+    unconfirmedKoinu: "25000000",
+    quantityKoinu: "1275000000",
+    quantity: "12.75000000",
   },
   {
-    name: "dogechain",
-    source: { id: "dogechain", baseUrl: "https://dogechain.example" },
-    response: { confirmed_balance: 250_000_000, mempool_balance: 50_000_000 },
-    confirmedKoinu: "250000000",
-    unconfirmedKoinu: "50000000",
-    quantityKoinu: "300000000",
-    quantity: "3.00000000",
-  },
-  {
-    name: "dogeparty addrindexrs",
-    source: {
-      id: "dogeparty-addrindexrs",
-      baseUrl: "https://addrindex.example",
-    },
-    response: [{ confirmed: "123456789.12345677", unconfirmed: "-0.12345677" }],
+    name: "SoChain v3",
+    source: { id: "sochain", baseUrl: "https://sochain.example/api/v3" },
+    response: fixture("native-balance-sochain-v3"),
     confirmedKoinu: "12345678912345677",
     unconfirmedKoinu: "-12345677",
     quantityKoinu: "12345678900000000",

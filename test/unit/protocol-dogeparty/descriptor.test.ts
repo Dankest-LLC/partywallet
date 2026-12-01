@@ -71,19 +71,11 @@ describe("dogepartyDescriptor", () => {
     ]);
   });
 
-  it("keeps DogeWallet native balance sources in failover order", () => {
+  it("keeps browser-callable native balance sources in reliability order", () => {
     expect(dogepartyDescriptor.nativeBalanceSources).toEqual([
       {
-        id: "blockcypher",
-        baseUrl: "https://api.blockcypher.com/v1/doge/main",
-      },
-      {
-        id: "dogechain",
-        baseUrl: "https://dogechain.info/api/v1",
-      },
-      {
-        id: "dogeparty-addrindexrs",
-        baseUrl: "https://api1.dogeparty.net:8096",
+        id: "sochain",
+        baseUrl: "https://sochain.com/api/v3",
       },
     ]);
   });

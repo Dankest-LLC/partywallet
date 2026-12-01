@@ -27,7 +27,7 @@ function makeClient(fetch: ReturnType<typeof makeFetch>) {
   return new DogepartyQueryClient({
     nodeUrls: [NODE_URL],
     explorerUrls: [EXPLORER_URL],
-    nativeBalanceSources: [{ id: "blockcypher", baseUrl: "https://blockcypher.example" }],
+    nativeBalanceSources: [{ id: "sochain", baseUrl: "https://sochain.example/api/v3" }],
     fetch,
   });
 }

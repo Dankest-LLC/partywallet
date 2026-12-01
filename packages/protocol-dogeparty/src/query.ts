@@ -16,9 +16,10 @@ type Network = keyof typeof dogepartyDescriptor.defaultServers;
 
 export const EXPLORER_STALE_BLOCKS = 60;
 export const EXPLORER_MAX_PAGES = 20;
+export const NATIVE_BALANCE_COOLDOWN_MS = 300_000;
 
 export interface NativeBalanceSource {
-  readonly id: "blockcypher" | "dogechain" | "dogeparty-addrindexrs";
+  readonly id: "trezor-blockbook" | "sochain";
   readonly baseUrl: string;
 }
 
@@ -120,8 +121,8 @@ function rows(payload: unknown): readonly unknown[] {
 }
 
 function decimalKoinu(value: unknown): bigint | null {
-  if (typeof value !== "number" && typeof value !== "string") return null;
-  const match = /^(-?)(\d+)(?:\.(\d{1,8}))?$/.exec(String(value));
+  if (typeof value !== "string") return null;
+  const match = /^(-?)(\d+)(?:\.(\d{1,8}))?$/.exec(value);
   if (!match) return null;
   const fraction = (match[3] ?? "").padEnd(8, "0");
   const magnitude = BigInt(match[2]) * 100_000_000n + BigInt(fraction || "0");
@@ -200,13 +201,10 @@ function runningTipHeight(runningInfo: unknown): number {
 
 function sourceUrl(source: NativeBalanceSource, address: string): string {
   const encodedAddress = encodeURIComponent(address);
-  if (source.id === "blockcypher") {
-    return `${trimTrailingSlash(source.baseUrl)}/addrs/${encodedAddress}/balance`;
+  if (source.id === "trezor-blockbook") {
+    return `${trimTrailingSlash(source.baseUrl)}/api/v2/address/${encodedAddress}?details=txids&pageSize=1`;
   }
-  if (source.id === "dogechain") {
-    return `${trimTrailingSlash(source.baseUrl)}/address/balance/${encodedAddress}`;
-  }
-  return `${trimTrailingSlash(source.baseUrl)}/a/${encodedAddress}/balance`;
+  return `${trimTrailingSlash(source.baseUrl)}/balance/DOGE/${encodedAddress}`;
 }
 
 function nativeBalance(
@@ -215,36 +213,54 @@ function nativeBalance(
 ): { confirmedKoinu: bigint; unconfirmedKoinu: bigint } | null {
   if (!payload || typeof payload !== "object") return null;
   const object = payload as JsonObject;
-  if (source.id === "blockcypher") {
-    if (
-      !Number.isSafeInteger(object.balance) ||
-      !Number.isSafeInteger(object.unconfirmed_balance)
-    ) {
-      return null;
-    }
+  if (source.id === "trezor-blockbook") {
+    if (typeof object.address !== "string" || object.address === "") return null;
+    const confirmed =
+      object.balance === undefined
+        ? 0n
+        : typeof object.balance === "string" && /^\d+$/.test(object.balance)
+          ? BigInt(object.balance)
+          : null;
+    const unconfirmed =
+      object.unconfirmedBalance === undefined
+        ? 0n
+        : typeof object.unconfirmedBalance === "string" && /^-?\d+$/.test(object.unconfirmedBalance)
+          ? BigInt(object.unconfirmedBalance)
+          : null;
+    if (confirmed === null || unconfirmed === null) return null;
     return {
-      confirmedKoinu: BigInt(object.balance as number),
-      unconfirmedKoinu: BigInt(object.unconfirmed_balance as number),
+      confirmedKoinu: confirmed,
+      unconfirmedKoinu: unconfirmed,
     };
   }
-  if (source.id === "dogechain") {
-    if (
-      !Number.isSafeInteger(object.confirmed_balance) ||
-      !Number.isSafeInteger(object.mempool_balance)
-    ) {
-      return null;
-    }
-    return {
-      confirmedKoinu: BigInt(object.confirmed_balance as number),
-      unconfirmedKoinu: BigInt(object.mempool_balance as number),
-    };
-  }
-  const record = Array.isArray(payload) ? payload[0] : undefined;
-  if (!record || typeof record !== "object") return null;
-  const confirmed = decimalKoinu((record as JsonObject).confirmed);
-  const unconfirmed = decimalKoinu((record as JsonObject).unconfirmed);
+  if (object.status !== "success" || !object.data || typeof object.data !== "object") return null;
+  const data = object.data as JsonObject;
+  const confirmed = decimalKoinu(data.confirmed);
+  const unconfirmed = decimalKoinu(data.unconfirmed);
   if (confirmed === null || unconfirmed === null) return null;
   return { confirmedKoinu: confirmed, unconfirmedKoinu: unconfirmed };
+}
+
+function createNativeBalanceHealth({
+  cooldownMs = NATIVE_BALANCE_COOLDOWN_MS,
+  now = Date.now,
+}: ServerHealthOptions = {}): ServerHealth<NativeBalanceSource> {
+  const failedAt = new Map<NativeBalanceSource, number>();
+  return {
+    order(sources) {
+      const currentTime = now();
+      return sources.filter((source) => {
+        const failureTime = failedAt.get(source);
+        return failureTime === undefined || currentTime - failureTime >= cooldownMs;
+      });
+    },
+    markFailed(source) {
+      failedAt.set(source, now());
+    },
+    markOk(source) {
+      failedAt.delete(source);
+    },
+  };
 }
 
 export class DogepartyQueryClient implements QueryClient {
@@ -257,6 +273,7 @@ export class DogepartyQueryClient implements QueryClient {
   readonly #timeoutMs: number;
   readonly #rpcHealth: ServerHealth<string>;
   readonly #explorerHealth: ServerHealth<string>;
+  readonly #nativeBalanceHealth: ServerHealth<NativeBalanceSource>;
   #rpcId = 0;
 
   constructor(options: DogepartyQueryClientOptions = {}) {
@@ -275,6 +292,7 @@ export class DogepartyQueryClient implements QueryClient {
     this.#timeoutMs = options.timeoutMs ?? 15000;
     this.#rpcHealth = createServerHealth(options.serverHealth);
     this.#explorerHealth = createServerHealth(options.serverHealth);
+    this.#nativeBalanceHealth = createNativeBalanceHealth(options.serverHealth);
     if (typeof this.#fetch !== "function") throw new TypeError("fetch is required");
     if (this.nodeUrls.length === 0) throw new TypeError("at least one node URL is required");
     if (!Number.isInteger(this.#timeoutMs) || this.#timeoutMs <= 0) {
@@ -440,13 +458,20 @@ export class DogepartyQueryClient implements QueryClient {
 
   async getNativeBalance(params: ProtocolParams): Promise<DogepartyBalances["native"]> {
     const address = requiredString(params, "address");
-    if (this.nativeBalanceSources.length === 0) return this.#nodeNativeBalance(address);
+    // Ask the Dogeparty node first: it is the user's chosen server and answers browsers.
     const attempts: string[] = [];
-    for (const source of this.nativeBalanceSources) {
+    try {
+      return await this.#nodeNativeBalance(address);
+    } catch (error) {
+      if (this.nativeBalanceSources.length === 0) throw error;
+      attempts.push(`dogeparty-node: ${failureMessage(error)}`);
+    }
+    for (const source of this.#nativeBalanceHealth.order(this.nativeBalanceSources)) {
       const url = sourceUrl(source, address);
       try {
         const balance = nativeBalance(await this.#json(url), source);
         if (balance === null) throw new Error("unrecognized balance response");
+        this.#nativeBalanceHealth.markOk(source);
         const quantityKoinu = balance.confirmedKoinu + balance.unconfirmedKoinu;
         return {
           asset: "DOGE",
@@ -458,6 +483,7 @@ export class DogepartyQueryClient implements QueryClient {
           unconfirmedKoinu: balance.unconfirmedKoinu.toString(),
         };
       } catch (error) {
+        this.#nativeBalanceHealth.markFailed(source);
         attempts.push(`${url}: ${failureMessage(error)}`);
       }
     }

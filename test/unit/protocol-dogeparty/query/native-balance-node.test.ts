@@ -71,7 +71,7 @@ describe("Dogeparty native balance from the node", () => {
     expect(balance.source).toBe("dogeparty-node");
     const hosts = fetch.mock.calls.map(([input]) => new URL(requestUrl(input)).host);
     expect(hosts).toEqual(hosts.map(() => "127.0.0.1:14005"));
-    expect(hosts.join(" ")).not.toMatch(/blockcypher|dogechain|api1\.dogeparty\.net/);
+    expect(hosts.join(" ")).not.toMatch(/trezor|sochain/);
   });
 
   it("splits confirmed and unconfirmed outputs", async () => {
@@ -101,20 +101,23 @@ describe("Dogeparty native balance from the node", () => {
     );
   });
 
-  it("keeps the default sources on mainnet and never calls the node", async () => {
-    const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-      const url = new URL(requestUrl(input));
-      if (url.hostname !== "api.blockcypher.com") throw new Error(`unexpected host ${url.host}`);
-      expect(init?.method).toBeUndefined();
-      return jsonResponse({ balance: 300, unconfirmed_balance: 20 });
-    });
+  it("keeps the default sources on mainnet and calls the node first", async () => {
+    const fetch = nodeFetch([
+      { value: 300, confirmations: 2 },
+      { value: 20, confirmations: 0 },
+    ]);
     const client = new DogepartyQueryClient({ nodeUrls: [NODE], fetch });
 
+    expect(client.nativeBalanceSources).toEqual([
+      { id: "sochain", baseUrl: "https://sochain.com/api/v3" },
+    ]);
     await expect(client.getNativeBalance({ address: ADDRESS })).resolves.toMatchObject({
+      confirmedKoinu: "300",
       quantityKoinu: "320",
-      source: "blockcypher",
+      source: "dogeparty-node",
+      unconfirmedKoinu: "20",
     });
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch.mock.calls.some(([input]) => requestUrl(input).startsWith(NODE))).toBe(false);
+    expect(fetch.mock.calls.every(([input]) => requestUrl(input).startsWith(NODE))).toBe(true);
   });
 });

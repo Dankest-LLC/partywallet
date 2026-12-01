@@ -33,12 +33,15 @@ async function failsOverExplorerToBalances() {
     if (url.hostname === "explorer-b.example") {
       return jsonResponse({ data: [{ asset: "XDP", quantity: "1.00000000" }] });
     }
-    return jsonResponse({ balance: 100_000_000, unconfirmed_balance: 0 });
+    return jsonResponse({
+      status: "success",
+      data: { confirmed: "1.00000000", unconfirmed: "0.00000000" },
+    });
   });
   const client = new DogepartyQueryClient({
     nodeUrls: ["https://node.example/rpc"],
     explorerUrls: ["https://explorer-a.example", "https://explorer-b.example"],
-    nativeBalanceSources: [{ id: "blockcypher", baseUrl: "https://blockcypher.example" }],
+    nativeBalanceSources: [{ id: "sochain", baseUrl: "https://sochain.example/api/v3" }],
     fetch,
     timeoutMs: 50,
   });
@@ -84,15 +87,18 @@ async function failsOverNativeBalanceSource() {
   vi.useFakeTimers();
   const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input.url);
-    if (url.hostname === "blockcypher.example") return hangUntilAbort(init?.signal);
-    return jsonResponse({ confirmed_balance: 150_000_000, mempool_balance: 0 });
+    if (url.hostname === "blockbook.example") return hangUntilAbort(init?.signal);
+    return jsonResponse({
+      status: "success",
+      data: { confirmed: "1.50000000", unconfirmed: "0.00000000" },
+    });
   });
   const client = new DogepartyQueryClient({
     nodeUrls: ["https://node.example/rpc"],
     explorerUrls: ["https://explorer.example"],
     nativeBalanceSources: [
-      { id: "blockcypher", baseUrl: "https://blockcypher.example" },
-      { id: "dogechain", baseUrl: "https://dogechain.example" },
+      { id: "trezor-blockbook", baseUrl: "https://blockbook.example" },
+      { id: "sochain", baseUrl: "https://sochain.example/api/v3" },
     ],
     fetch,
     timeoutMs: 50,
@@ -108,7 +114,7 @@ async function failsOverNativeBalanceSource() {
     confirmedKoinu: "150000000",
     quantity: "1.50000000",
     quantityKoinu: "150000000",
-    source: "dogechain",
+    source: "sochain",
     unconfirmedKoinu: "0",
   });
 }

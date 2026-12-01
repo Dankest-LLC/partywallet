@@ -95,21 +95,14 @@
     },
     {
       "method": "GET",
-      "path": "/address/balance/DJ7zB7DxuQhQw32LtMyN5Lx5B3GFPZmZzA",
+      "path": "/api/v3/balance/DOGE/DJ7zB7DxuQhQw32LtMyN5Lx5B3GFPZmZzA",
       "response": {
-        "confirmed_balance": "invalid",
-        "mempool_balance": 0
-      }
-    },
-    {
-      "method": "GET",
-      "path": "/a/DJ7zB7DxuQhQw32LtMyN5Lx5B3GFPZmZzA/balance",
-      "response": [
-        {
+        "status": "success",
+        "data": {
           "confirmed": "12.50000000",
           "unconfirmed": "0.25000000"
         }
-      ]
+      }
     },
     {
       "method": "POST",

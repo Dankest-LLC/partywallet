@@ -14,6 +14,43 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("DogepartyQueryClient server health", () => {
+  it("cools a failing native source for five minutes", async () => {
+    let currentTime = 1_000;
+    const fetch = vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(typeof input === "string" ? input : input.url);
+      if (url.hostname.startsWith("node-")) throw new TypeError("node offline");
+      if (currentTime < 301_000) {
+        throw new TypeError("native source offline");
+      }
+      return jsonResponse({
+        status: "success",
+        data: { confirmed: "2.00000000", unconfirmed: "0.00000000" },
+      });
+    });
+    const client = new DogepartyQueryClient({
+      nodeUrls: NODES,
+      explorerUrls: EXPLORERS,
+      nativeBalanceSources: [
+        { id: "sochain", baseUrl: "https://sochain.example/api/v3" },
+      ],
+      fetch,
+      serverHealth: { now: () => currentTime },
+    });
+
+    await expect(client.getNativeBalance({ address: ADDRESS })).rejects.toBeInstanceOf(Error);
+    currentTime += 299_999;
+    await expect(client.getNativeBalance({ address: ADDRESS })).rejects.toBeInstanceOf(Error);
+    currentTime += 1;
+    await expect(client.getNativeBalance({ address: ADDRESS })).resolves.toMatchObject({
+      source: "sochain",
+    });
+
+    const nativeCalls = fetch.mock.calls
+      .map(([input]) => new URL(String(input)).hostname)
+      .filter((host) => host === "sochain.example");
+    expect(nativeCalls).toEqual(["sochain.example", "sochain.example"]);
+  });
+
   it("puts a node returning 503 last until its cooldown expires", async () => {
     let currentTime = 1_000;
     let nodeAFailed = false;
@@ -66,8 +103,11 @@ describe("DogepartyQueryClient server health", () => {
     let explorerAFailed = false;
     const fetch = vi.fn(async (input: string | URL | Request) => {
       const url = new URL(typeof input === "string" ? input : input.url);
-      if (url.hostname === "blockcypher.example") {
-        return jsonResponse({ balance: 100_000_000, unconfirmed_balance: 0 });
+      if (url.hostname === "sochain.example") {
+        return jsonResponse({
+          status: "success",
+          data: { confirmed: "1.00000000", unconfirmed: "0.00000000" },
+        });
       }
       if (url.hostname === "explorer-a.example" && !explorerAFailed) {
         explorerAFailed = true;
@@ -79,7 +119,7 @@ describe("DogepartyQueryClient server health", () => {
       nodeUrls: NODES,
       explorerUrls: EXPLORERS,
       nativeBalanceSources: [
-        { id: "blockcypher", baseUrl: "https://blockcypher.example" },
+        { id: "sochain", baseUrl: "https://sochain.example/api/v3" },
       ],
       fetch,
       serverHealth: { cooldownMs: 60_000, now: () => currentTime },

@@ -14,7 +14,7 @@ function jsonResponse(body: unknown): Response {
 function client(
   fetch: typeof globalThis.fetch,
   sources = [
-    { id: "dogeparty-addrindexrs" as const, baseUrl: "https://addrindex.example" },
+    { id: "sochain" as const, baseUrl: "https://sochain.example/api/v3" },
   ],
 ) {
   return new DogepartyQueryClient({
@@ -26,9 +26,12 @@ function client(
 }
 
 describe("Dogeparty native balances and icons", () => {
-  it("converts large addrindexrs decimals to koinu exactly", async () => {
+  it("converts large SoChain decimals to koinu exactly", async () => {
     const fetch = vi.fn(async () =>
-      jsonResponse([{ confirmed: "123456789.12345677", unconfirmed: "0" }]),
+      jsonResponse({
+        status: "success",
+        data: { confirmed: "123456789.12345677", unconfirmed: "0.00000000" },
+      }),
     );
 
     await expect(client(fetch).getNativeBalance({ address: ADDRESS })).resolves.toEqual({
@@ -37,14 +40,17 @@ describe("Dogeparty native balances and icons", () => {
       confirmedKoinu: "12345678912345677",
       quantityKoinu: "12345678912345677",
       quantity: "123456789.12345677",
-      source: "dogeparty-addrindexrs",
+      source: "sochain",
       unconfirmedKoinu: "0",
     });
   });
 
-  it("adds negative unconfirmed addrindexrs balances exactly", async () => {
+  it("adds negative unconfirmed SoChain balances exactly", async () => {
     const fetch = vi.fn(async () =>
-      jsonResponse([{ confirmed: "10", unconfirmed: "-2.5" }]),
+      jsonResponse({
+        status: "success",
+        data: { confirmed: "10.00000000", unconfirmed: "-2.50000000" },
+      }),
     );
 
     await expect(client(fetch).getNativeBalance({ address: ADDRESS })).resolves.toMatchObject({
@@ -53,26 +59,56 @@ describe("Dogeparty native balances and icons", () => {
     });
   });
 
-  it("fails over when a koinu source returns a non-integer", async () => {
-    const fetch = vi.fn(async (input: string | URL | Request) => {
-      const host = new URL(typeof input === "string" ? input : input.url).hostname;
-      if (host === "blockcypher.example") {
-        return jsonResponse({ balance: 1.5, unconfirmed_balance: 0 });
-      }
-      return jsonResponse({ confirmed_balance: 200_000_000, mempool_balance: 0 });
+  it("falls back to SoChain when the node fails", async () => {
+    const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === "POST") throw new TypeError("node offline");
+      return jsonResponse({
+        status: "success",
+        data: { confirmed: "2.00000000", unconfirmed: "0.00000000" },
+      });
     });
     const sources = [
-      { id: "blockcypher" as const, baseUrl: "https://blockcypher.example" },
-      { id: "dogechain" as const, baseUrl: "https://dogechain.example" },
+      { id: "sochain" as const, baseUrl: "https://sochain.example/api/v3" },
     ];
 
     await expect(
       client(fetch, sources).getNativeBalance({ address: ADDRESS }),
     ).resolves.toMatchObject({
       quantityKoinu: "200000000",
-      source: "dogechain",
+      source: "sochain",
     });
     expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({
+      method: "get_unspent_txouts",
+      params: { address: ADDRESS, unconfirmed: true },
+    });
+    expect(String(fetch.mock.calls[1][0])).toBe(
+      `https://sochain.example/api/v3/balance/DOGE/${ADDRESS}`,
+    );
+  });
+
+  it("reads omitted Blockbook zero fields as zero", async () => {
+    const fetch = vi.fn(async () => jsonResponse({ address: ADDRESS, unconfirmedTxs: 0, txs: 0 }));
+    const sources = [
+      { id: "trezor-blockbook" as const, baseUrl: "https://blockbook.example" },
+    ];
+
+    await expect(client(fetch, sources).getNativeBalance({ address: ADDRESS })).resolves.toMatchObject({
+      confirmedKoinu: "0",
+      quantityKoinu: "0",
+      source: "trezor-blockbook",
+      unconfirmedKoinu: "0",
+    });
+  });
+
+  it("rejects numeric SoChain amounts before they can lose precision", async () => {
+    const fetch = vi.fn(async () =>
+      jsonResponse({ status: "success", data: { confirmed: 1.5, unconfirmed: 0 } }),
+    );
+
+    await expect(client(fetch).getNativeBalance({ address: ADDRESS })).rejects.toThrow(
+      "Native DOGE balance request failed",
+    );
   });
 
   it("returns icon bytes with the response content type", async () => {
