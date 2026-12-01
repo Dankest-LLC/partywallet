@@ -57,6 +57,14 @@ div.carouselForm > [data-form-stack] {
     animation: logoEnter 720ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
 
+/* PartyWallet fork seam: Present the product name with the shared page-title role. */
+.welcomeTitle {
+    margin: 0;
+    color: var(--xc-text);
+    font-size: var(--xc-type-page-title-size);
+    font-weight: var(--xc-type-page-title-weight);
+}
+
 .welcomeTagline {
     margin: 0;
     color: var(--xc-text-muted);

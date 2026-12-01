@@ -25,6 +25,8 @@ import { isWalletExistsError } from '../utils/walletExistsError.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { titleCase } from '../utils/titleCase.js';
 import { getHardwareFactories, workingHardwareVendors } from '../../signers/hardwareReconnect.js';
+// PartyWallet fork seam: Build demo chains from the registry bundled by this fork.
+import { defaultRegistry } from '../../registry/index.js';
 import { OnboardingCarousel } from './OnboardingCarousel.jsx';
 import styles from './Onboarding.module.css';
 import { t } from '../../i18n/index.js';
@@ -347,16 +349,17 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
             // Mainnet chains lead the list as well, because a shell that
             // drops `activeNetwork` infers the network from the first
             // chain id.
+            // PartyWallet fork seam: Keep demo imports inside the bundled chain set.
+            const demoRegistry = defaultRegistry();
+            const activeChainIds = ['mainnet', 'testnet', 'regtest'].flatMap(
+                (networkKind) => demoRegistry.byNetworkKind(networkKind).map(({ id }) => id),
+            );
             const r = await messaging.importMnemonic({
                 password,
                 mnemonic,
                 name: 'Demo Wallet',
                 origin: 'demo',
-                activeChainIds: [
-                    'bitcoin-mainnet', 'litecoin-mainnet', 'dogecoin-mainnet',
-                    'bitcoin-testnet', 'litecoin-testnet', 'dogecoin-testnet',
-                    'bitcoin-regtest', 'litecoin-regtest', 'dogecoin-regtest',
-                ],
+                activeChainIds,
                 activeNetwork: 'mainnet',
             });
             let walletId = r?.wallet?.id || r?.walletId || r?.id;
@@ -640,8 +643,7 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
 
     return (
         // The first-run page has no app header and no page header: the logo,
-        // tagline and buttons are one group centred in the page. The hidden
-        // product title preserves the page heading for assistive technology.
+        // product name, tagline and buttons are one group centred in the page.
         <Screen
             variant={variant}
             header={header}
@@ -658,7 +660,8 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
                             className={styles.welcomeLogo}
                             data-onboarding-welcome-logo=""
                         />
-                        <h1 className="sr-only">{branding.PRODUCT_NAME}</h1>
+                        {/* PartyWallet fork seam: Show the branded product heading. */}
+                        <h1 className={styles.welcomeTitle}>{branding.PRODUCT_NAME}</h1>
                         <p className={styles.welcomeTagline}>{t('onboarding.welcomeTagline')}</p>
                     </div>
                 )}

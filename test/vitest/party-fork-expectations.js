@@ -606,6 +606,9 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
     ...pins('test/unit/web/useExtensionWallet.test.jsx', PROVIDER, [
         "detects a provider injected after mount and restores the preference",
     ]),
+    ...pins('test/unit/components/onboardingWelcomeStack.test.js', BRANDING, [
+        'has no app header or page header: the body shows the logo and tagline',
+    ]),
     ...pins('test/unit/versionLockstep.test.js', PARTY_VERSION, [
         'keeps the current release number out of unit-test fixtures',
     ]),
