@@ -30,6 +30,9 @@ vi.mock('../../../packages/core/src/shared/hooks/usePriceAlerts.js', () => ({
 vi.mock('../../../packages/core/src/shared/useMessaging.js', () => ({
     useMessaging: () => ({ shell: 'web', messaging: null }),
 }));
+vi.mock('../../../packages/core/src/flows/endpointReachability.js', () => ({
+    checkEndpoints: vi.fn(async () => ({ ok: true, failures: [] })),
+}));
 
 const { PrivacySection } = await import(
     '../../../packages/core/src/shared/components/settings/PrivacySection.jsx'
