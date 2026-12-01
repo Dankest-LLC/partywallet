@@ -207,7 +207,14 @@ export class CounterpartyQueryClient implements QueryClient {
         controller.abort();
       }, this.timeoutMs);
       try {
-        const init: RequestInit = { headers: { accept: "application/json" } };
+        const mutableMarketRead = path.startsWith("/v2/orders")
+          || path.startsWith("/v2/order_matches")
+          || /^\/v2\/addresses\/[^/]+\/orders(?:[/?]|$)/.test(path);
+        // Keep block-driven refreshes from reusing mutable market rows in the browser cache.
+        const init: RequestInit = {
+          ...(mutableMarketRead ? { cache: "no-store" as const } : {}),
+          headers: { accept: "application/json" },
+        };
         Object.defineProperty(init, "signal", { value: controller.signal });
         const response = await this.fetch(url, init);
         if (abortCause === "caller") throw abortError();

@@ -223,6 +223,60 @@ describe('PartyWallet market adapter', () => {
         }));
     });
 
+    it('bypasses cached Counterparty rows on each bulk address-order refresh', async () => {
+        let block = 217;
+        const cached = new Map();
+        const freshRows = () => block === 217
+            ? [counterpartyOrder()]
+            : [
+                counterpartyOrder({
+                    status: 'filled',
+                    give_remaining: 0,
+                    give_remaining_normalized: '0',
+                    get_remaining: 0,
+                    get_remaining_normalized: '0',
+                }),
+                counterpartyOrder({
+                    tx_index: 78,
+                    tx_hash: 'ef'.repeat(32),
+                    block_index: 218,
+                }),
+            ];
+        const fetch = vi.fn(async (input, init = {}) => {
+            const url = String(input);
+            if (url.includes('/order_matches')) {
+                return new Response(JSON.stringify({ result: [], result_count: 0 }), {
+                    headers: { 'content-type': 'application/json' },
+                });
+            }
+            const body = JSON.stringify({ result: freshRows(), result_count: freshRows().length });
+            if (init.cache !== 'no-store' && cached.has(url)) return cached.get(url).clone();
+            const response = new Response(body, { headers: { 'content-type': 'application/json' } });
+            if (init.cache !== 'no-store') cached.set(url, response.clone());
+            return response;
+        });
+        const query = new CounterpartyQueryClient({
+            servers: ['https://counterparty.test'],
+            explorers: [],
+            fetch,
+        });
+        const markets = createPartyMarketMethods(query, BTC_CONFIG);
+
+        const before = await markets.getOrders(OWNER, 'address');
+        block = 218;
+        const after = await markets.getOrders(OWNER, 'address');
+
+        expect(before.data).toHaveLength(1);
+        expect(before.data[0].current_status).toBe('open');
+        expect(after.data).toHaveLength(2);
+        expect(after.data[0].current_status).toBe('filled');
+        expect(after.data[1].action_index).toBe('78');
+        const orderReads = fetch.mock.calls.filter(([input]) => String(input).includes(`/v2/addresses/${OWNER}/orders`));
+        expect(orderReads).toHaveLength(2);
+        expect(orderReads.every(([, init]) => init.cache === 'no-store')).toBe(true);
+        expect(fetch.mock.calls.some(([input]) => /\/v2\/orders\/[0-9a-f]{64}/.test(String(input)))).toBe(false);
+    });
+
     it.each([
         ['Counterparty', BTC_CONFIG],
         ['Dogeparty', DOGE_CONFIG],
