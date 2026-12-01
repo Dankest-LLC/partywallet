@@ -9,6 +9,7 @@ import { defaultRegistry } from '../../../../packages/core/src/registry/index.js
 import { compiledPayloadByteLen } from '../../../../packages/core/src/flows/envelopeSelection.js';
 import {
     estimateJobFee,
+    MAX_RECIPIENTS_PER_BLOCK,
     planBatches,
 } from '../../../../packages/core/src/flows/largeMultiSend/planBatches.js';
 import { quoteMultipartFile } from '../../../../packages/core/src/flows/multipartFilePlan.js';
@@ -95,6 +96,18 @@ describe('large multi-send batch planning', () => {
             compiledPayloadByteLen(batch.actionString, null, null) <= capacity.maxBytes
         ))).toBe(true);
         expect(rowsFromPlan(plan)).toEqual(plainRows(input));
+    });
+
+    it('never places more than 8,000 recipients in one block', () => {
+        const plan = planBatches({
+            rows: rows(MAX_RECIPIENTS_PER_BLOCK + 1),
+            chain: BTC,
+            from: FROM,
+            capacity: { carrier: 'envelope', maxBytes: Number.MAX_SAFE_INTEGER },
+        });
+
+        expect(plan.batches.map((batch) => batch.rowCount))
+            .toEqual([MAX_RECIPIENTS_PER_BLOCK, 1]);
     });
 
     it('produces stable job ids and action strings for the same ordered rows', () => {
