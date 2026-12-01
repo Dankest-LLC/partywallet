@@ -78,10 +78,10 @@ describe('contact profile validators', () => {
     });
 
     it('checks real birthdays with optional years from 1900 onward', () => {
-        for (const birthday of ['--02-29', '--12-31', '1900-01-01', '2000-02-29', '9999-12-31']) {
+        for (const birthday of ['--02-29', '--12-31', '1900-01-01', '2000-02-29', '10000-02-29']) {
             expect(isBirthday(birthday)).toBe(true);
         }
-        for (const birthday of ['--02-30', '1899-12-31', '1900-02-29', '2100-02-29', '2001-13-01']) {
+        for (const birthday of ['--02-30', '1899-12-31', '1900-02-29', '2100-02-29', '10001-02-29', '2001-13-01']) {
             expect(isBirthday(birthday)).toBe(false);
         }
     });

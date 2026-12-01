@@ -40,7 +40,7 @@ const POSTAL_TEXT_KEYS = Object.freeze([
 const POSTAL_KEYS = new Set(['label', ...POSTAL_TEXT_KEYS, 'countryCode']);
 const POINT_KEYS = new Set(['label', 'value']);
 const PHONE_CHARS = /^[\d\s+().\-/#*,xpw]*$/i;
-const BIRTHDAY = /^(?:(\d{4})-|--)(\d{2})-(\d{2})$/;
+const BIRTHDAY = /^(?:(\d{4,})-|--)(\d{2})-(\d{2})$/;
 
 export function cleanProfileText(value, cap = Infinity) {
     return cleanContactName(value).slice(0, cap);
