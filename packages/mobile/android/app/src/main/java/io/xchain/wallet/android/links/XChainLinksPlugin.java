@@ -60,10 +60,8 @@ public class XChainLinksPlugin extends Plugin {
     private static final String EVENT = "xchainUrlOpen";
     private static final String SCHEME_APP = "xchain";
     private static final String SCHEME_BITCOIN = "bitcoin";
-    private static final String SCHEME_LITECOIN = "litecoin";
     private static final String SCHEME_DOGECOIN = "dogecoin";
     private static final String SCHEME_WEB = "https";
-    private static final String HOST_WEB = "xchain.io";
     private static final String PATH_PREFIX_WEB = "/wallet/link/";
     private static final int MAX_LINK_LENGTH = 16384;
 
@@ -248,16 +246,16 @@ public class XChainLinksPlugin extends Plugin {
         // Intent rather than in a field.
         if (intent.getBooleanExtra(EXTRA_CONSUMED, false)) return null;
 
+        // PartyWallet fork seam: Accept only the fork's native chains and verified hosts.
         if (SCHEME_APP.equalsIgnoreCase(scheme)
                 || SCHEME_BITCOIN.equalsIgnoreCase(scheme)
-                || SCHEME_LITECOIN.equalsIgnoreCase(scheme)
                 || SCHEME_DOGECOIN.equalsIgnoreCase(scheme)) {
             intent.putExtra(EXTRA_CONSUMED, true);
             return data.toString();
         }
         String encodedPath = data.getEncodedPath();
         if (SCHEME_WEB.equalsIgnoreCase(scheme)
-                && HOST_WEB.equalsIgnoreCase(data.getHost())
+                && LinkIntakeRule.HOST_WEB.equalsIgnoreCase(data.getHost())
                 && encodedPath != null
                 && encodedPath.startsWith(PATH_PREFIX_WEB)) {
             intent.putExtra(EXTRA_CONSUMED, true);

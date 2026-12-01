@@ -8,7 +8,7 @@ Play Console source: `short-description.txt`.
 
 ## Full description
 
-The Wear OS Tile and complication show wallet balances and alerts at a glance. Open the receive QR on your watch when someone needs your address, and use Hide amounts when you want to keep balances private. The XChain Wallet Android app is required because the phone keeps the keys and signs every transaction.
+The Wear OS Tile and complication show wallet balances and alerts at a glance. Open the receive QR on your watch when someone needs your address, and use Hide amounts when you want to keep balances private. The PartyWallet Android app is required because the phone keeps the keys and signs every transaction.
 
 Play Console source: `full-description.txt`.
 

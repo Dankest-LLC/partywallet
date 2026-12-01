@@ -1,15 +1,14 @@
 # Play listing assets
 
-Generated 2026-08-01 (§8). The STRINGS live in the listing-collateral
-section of the [Play submission doc](https://docs.xchain.io/components/wallet/release/mobile/android-play)
-and are the source of truth; this directory holds only the images.
+The committed icon and feature graphic are generated from PartyWallet's source
+mark. Listing copy is maintained with the release submission material.
 
 ## What is here
 
 | File | Play field | Notes |
 |---|---|---|
-| `icon-512.png` | App icon, 512x512 | Rendered from the vector brand mark and cropped to **exactly the shipped launcher icon's composition**: the mark spans 77.6% of the canvas (149/192, measured off `mipmap-xxxhdpi/ic_launcher.png`), centred, on white. A store icon that does not match the launcher icon looks like a different app. |
-| `feature-graphic-1024x500.png` | Feature graphic | Since v0.343.0, the Chrome promo tile design (logo, "One wallet for everything blockchain", coin icons) at 1024x500, approved and uploaded 2026-11-18. No alpha, which Play requires. The recipe under Regenerating builds the earlier gradient lockup, not this one. |
+| `icon-512.png` | App icon, 512x512 | PartyWallet mark centred on white, matching the shipped launcher icon. |
+| `feature-graphic-1024x500.png` | Feature graphic | PartyWallet mark and Counterparty/Dogeparty positioning at 1024x500 with no alpha. |
 | `screenshots/01-balances.png` | Phone screenshot | Balances over the demo wallet |
 | `screenshots/02-receive.png` | Phone screenshot | Address + QR |
 | `screenshots/03-confirm.png` | Phone screenshot | Send form (uploaded to Play as `03-send.png`; the repo name is kept) |
@@ -47,25 +46,8 @@ notification clutter.
 ## Regenerating
 
 The icon and feature graphic are derived, not hand-drawn, so they can be
-rebuilt exactly:
+rebuilt exactly with the same `sharp` recipe as every native density:
 
 ```bash
-# 1. render the vector at high resolution (ImageMagick's PDF delegate is not
-#    installed on the release Mac, so sips does the rasterising)
-sips -s format png --resampleWidth 2400 "XChain Logo.pdf"       --out logo-raw.png
-sips -s format png --resampleWidth 2400 "XChain White Logo.pdf" --out white-raw.png
-
-# 2. the lockup is mark-over-wordmark with a transparent gap at rows 431-493 of
-#    the 655-tall trimmed image; the icon uses the MARK ALONE
-magick logo-raw.png -trim +repage -crop 1058x431+0+0 +repage -trim +repage mark.png
-magick mark.png -resize 397x -background white -gravity center -extent 512x512 icon-512.png
-
-# 3. feature graphic: horizontal brand gradient + the full white lockup
-magick -size 500x1024 gradient:'#017BB5'-'#6E377C' -rotate -90 fg-bg.png
-magick fg-bg.png \( white-raw.png -trim +repage -resize x250 \) \
-  -gravity center -geometry +0-30 -composite \
-  -font /System/Library/Fonts/HelveticaNeue.ttc -pointsize 30 \
-  -fill 'rgba(255,255,255,0.92)' -gravity center \
-  -annotate +0+150 'XChain Platform wallet • Supports BTC, LTC and DOGE' \
-  -alpha off feature-graphic-1024x500.png
+node packages/party/src/mobile/generate-assets.cjs
 ```

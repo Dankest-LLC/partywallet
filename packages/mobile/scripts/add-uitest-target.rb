@@ -46,7 +46,8 @@ existing.build_configurations.each do |config|
     # the path, not the missing setting, so it reads like a duplicate target.
     'PRODUCT_NAME' => '$(TARGET_NAME)',
     'TEST_TARGET_NAME' => 'App',
-    'PRODUCT_BUNDLE_IDENTIFIER' => 'io.xchain.wallet.ios.uitests',
+    # PartyWallet fork seam: Keep regenerated UI test targets in the app family.
+    'PRODUCT_BUNDLE_IDENTIFIER' => 'io.partywallet.app.uitests',
     'GENERATE_INFOPLIST_FILE' => 'YES',
     'SWIFT_VERSION' => '5.0',
     'IPHONEOS_DEPLOYMENT_TARGET' => '16.0',

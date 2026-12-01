@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Universal Links. iOS fetches /.well-known/apple-app-site-association from xchain.io and wallet.xchain.io.
-	     They claim xchain.io under /wallet/link/* and wallet.xchain.io under /link/*, so explorer,
+	<!-- Universal Links. iOS fetches /.well-known/apple-app-site-association from partywallet.io and wallet.partywallet.io.
+	     They claim partywallet.io under /wallet/link/* and wallet.partywallet.io under /link/*, so explorer,
 	     docs and marketing URLs keep opening in the browser.
 
 	     `applinks` and nothing else on purpose. `webcredentials` would offer password autofill
@@ -11,8 +11,9 @@
 	     app is granted on the domain. -->
 	<key>com.apple.developer.associated-domains</key>
 	<array>
-		<string>applinks:xchain.io</string>
-		<string>applinks:wallet.xchain.io</string>
+		<!-- PartyWallet fork seam: Associate only PartyWallet web properties. -->
+		<string>applinks:partywallet.io</string>
+		<string>applinks:wallet.partywallet.io</string>
 	</array>
 </dict>
 </plist>

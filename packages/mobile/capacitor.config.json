@@ -1,6 +1,6 @@
 {
-    "appId": "io.xchain.wallet.android",
-    "appName": "XChain Wallet",
+    "appId": "io.partywallet.app",
+    "appName": "PartyWallet",
     "webDir": "www",
     "android": {
         "allowMixedContent": false,

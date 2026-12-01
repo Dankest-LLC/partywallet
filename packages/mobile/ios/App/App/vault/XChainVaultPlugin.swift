@@ -171,7 +171,8 @@ public class XChainVaultPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func biometricEnroll(_ call: CAPPluginCall) {
         guard let secret = decodeArg(call, "secret") else { return }
-        sidecar.enroll(secret: secret, reason: "Turn on biometric unlock for your XChain Wallet") { refusal in
+        // PartyWallet fork seam: Brand system biometric prompts.
+        sidecar.enroll(secret: secret, reason: "Turn on biometric unlock for PartyWallet") { refusal in
             if let refusal = refusal {
                 call.resolve(["status": "LOCKED", "detail": refusal])
             } else {
@@ -181,7 +182,7 @@ public class XChainVaultPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func biometricUnlock(_ call: CAPPluginCall) {
-        sidecar.unlock(reason: "Unlock your XChain Wallet") { secret, status, detail in
+        sidecar.unlock(reason: "Unlock PartyWallet") { secret, status, detail in
             var reply: [String: Any] = ["status": status, "detail": detail]
             if let secret = secret {
                 reply["secret"] = secret.base64EncodedString()

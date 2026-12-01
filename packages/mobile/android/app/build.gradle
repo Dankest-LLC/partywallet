@@ -70,11 +70,12 @@ if (stagedStamp.text.trim() != packagedStamp.text.trim()) {
     )
 }
 
+// PartyWallet fork seam: Ship under the shared PartyWallet app-family identifier.
 android {
     namespace = "io.xchain.wallet.android"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "io.xchain.wallet.android"
+        applicationId "io.partywallet.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode versionProps['versionCode'].toInteger()

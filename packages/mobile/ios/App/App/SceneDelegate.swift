@@ -147,7 +147,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
 
         let mark = UILabel()
-        mark.text = "XChain Wallet"
+        // PartyWallet fork seam: Brand the app-switcher privacy cover.
+        mark.text = "PartyWallet"
         mark.textColor = UIColor.white.withAlphaComponent(0.65)
         mark.font = .systemFont(ofSize: 17, weight: .medium)
         mark.translatesAutoresizingMaskIntoConstraints = false

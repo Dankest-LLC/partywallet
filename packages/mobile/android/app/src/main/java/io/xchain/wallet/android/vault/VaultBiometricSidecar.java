@@ -294,9 +294,10 @@ final class VaultBiometricSidecar {
             return;
         }
 
+        // PartyWallet fork seam: Brand the system biometric prompt.
         prompt(activity, executor, cipher,
-                "Unlock XChain Wallet",
-                "Use your fingerprint or face to unlock XChain Wallet",
+                "Unlock PartyWallet",
+                "Use your fingerprint or face to unlock PartyWallet",
                 new PromptCallback() {
                     @Override
                     public void onError(String detail) {

@@ -15,7 +15,8 @@ struct Complications: Widget {
                 .widgetURL(Self.rootURL)
                 .containerBackground(.fill.tertiary, for: .widget)
         }
-        .configurationDisplayName("XChain")
+        // PartyWallet fork seam: Brand watch complication selection.
+        .configurationDisplayName("PartyWallet")
         .description("Wallet summary")
         .supportedFamilies(Self.families)
     }

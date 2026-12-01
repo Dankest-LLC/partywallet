@@ -72,8 +72,9 @@ public class XChainVaultPlugin extends Plugin {
     private ExecutorService kdfExecutor;
     private ExecutorService updateExecutor;
 
+    // PartyWallet fork seam: Read direct updates only from the PartyWallet release host.
     private static final String UPDATE_FEED_URL =
-        "https://downloads.xchain.io/wallet/android/latest.json";
+        "https://releases.partywallet.io/android/latest.json";
     private static final int UPDATE_FEED_MAX_BYTES = 4096;
 
     @Override

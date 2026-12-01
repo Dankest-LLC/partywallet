@@ -1,6 +1,6 @@
 # @xchain-wallet/mobile
 
-Capacitor shell for XChain Wallet. It wraps the **same built SPA the web shell
+Capacitor shell for PartyWallet. It wraps the **same built SPA the web shell
 ships** and adds native seams; it contains no UI of its own and must never grow
 any. One Capacitor project holds every mobile platform: `android/` and `ios/`.
 
@@ -9,26 +9,22 @@ any. One Capacitor project holds every mobile platform: `android/` and `ios/`.
 ⬜ → ✅ Scaffold, wired to the web build, with the store-facing numbers pinned:
 
 ✅ Capacitor project + generated `android/` native project  
-✅ `applicationId io.xchain.wallet.android` (**D1**, revised 2026-07-31: one suffix per shell under the `io.xchain.wallet` parent)  
+✅ `applicationId io.partywallet.app`, shared with the iOS bundle
 ✅ `minSdkVersion 26` / Android 8 (**D2**)  
 ✅ `versionCode` / `versionName` derived from the release tag alone (§7)  
 ✅ Smoke CI workflow: unsigned AAB + universal APK on tags and on PRs that
 touch this package
 
 ✅ Generated `ios/` native project (**S1**), with:
-`PRODUCT_BUNDLE_IDENTIFIER io.xchain.wallet.ios` (**iOS D1**), deployment target
+`PRODUCT_BUNDLE_IDENTIFIER io.partywallet.app`, deployment target
 **iOS 16** (**D5**, in the project *and* `Package.swift`), universal device family
 (**D6**), camera + Face ID usage strings, the `xchain:` scheme as inbound
-compatibility only, `applinks:xchain.io` in `App/App/App.entitlements`, default
+compatibility only, `applinks:partywallet.io` in `App/App/App.entitlements`, default
 App Transport Security, and the export-compliance flag. Pinned by
 `test/smoke/shells/mobile-ios-shell.smoke.js`.
 
-> **Two ids, one config key.** Capacitor has a single `appId`, and it is the
-> Android one. `cap add ios` seeds the Xcode project from it, so a regenerated
-> iOS platform comes back saying `io.xchain.wallet.android`. After any
-> `cap add ios`, reset `PRODUCT_BUNDLE_IDENTIFIER` in both build configurations;
-> the iOS smoke asserts both ids in opposite directions so the seam stays open
-> and visible.
+> **One mobile app family.** Capacitor, Android, and the primary iOS target use
+> `io.partywallet.app`; watch, widget, and test targets add their own suffixes.
 
 > **The iOS version numbers now come from the tag** (S4a, 2026-08-01).
 > `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` are gone from the pbxproj
@@ -44,7 +40,7 @@ Mac needs Xcode but no `pod`.
 meta, atomic writes, ABSENT/LOCKED/CORRUPT statuses) and biometric unlock
 (BiometricPrompt Class 3, auth-per-use, sidecar wrap)
 
-✅ **S3:** deep links (auto-verified App Links on `https://xchain.io/wallet/link/`
+✅ **S3:** deep links (auto-verified App Links on `https://partywallet.io/wallet/link/`
 plus inbound `xchain:`, delivered by the `XChainLinks` plugin with a
 cold-start queue), the camera permission for the shared QR scanner, UR input
 bounds, and `tools/release/android-ceremony.sh`
@@ -67,7 +63,7 @@ unblocks the assetlinks fingerprints and the `SECURITY.md` slot.
 > **App Links verify, and the check is now a script rather than a session.**
 > `bash tools/release/android-applinks-verify.sh` provisions a
 > `google_apis_playstore` AVD, installs the artifact, resets the verdict and
-> polls `pm get-app-links` until `xchain.io` answers, refusing every venue
+> polls `pm get-app-links` until `partywallet.io` answers, refusing every venue
 > whose answer would not mean what it says; `--falsify` additionally proves
 > the verdict is contingent on fetching the live `assetlinks.json`. The
 > failure mode it exists for is silent: an unverified link just opens in the

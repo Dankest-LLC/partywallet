@@ -26,12 +26,13 @@ if (!mainManifest.exists()) {
     }
 }
 
+// PartyWallet fork seam: Pair Wear OS with the PartyWallet phone application id.
 android {
     namespace = 'io.xchain.wallet.android.wear'
     compileSdk = rootProject.ext.compileSdkVersion
 
     defaultConfig {
-        applicationId 'io.xchain.wallet.android'
+        applicationId 'io.partywallet.app'
         minSdk = 30
         targetSdk = rootProject.ext.targetSdkVersion
         versionCode versionProps['wearVersionCode'].toInteger()

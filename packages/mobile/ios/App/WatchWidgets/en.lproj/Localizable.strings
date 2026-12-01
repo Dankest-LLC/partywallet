@@ -38,11 +38,11 @@
 "state.noPriceYet" = "No price yet";
 "state.notSetUp" = "Not set up";
 "state.openOnPhone" = "Open on phone";
-"state.openWalletOnPhone" = "Open XChain Wallet on your phone";
+"state.openWalletOnPhone" = "Open PartyWallet on your phone";
 "state.phoneReachable" = "Phone reachable";
 "state.session" = "Session";
 "state.sessionUnknown" = "Session unknown";
-"state.stale24h" = "Open XChain Wallet on your phone to refresh";
+"state.stale24h" = "Open PartyWallet on your phone to refresh";
 "state.status" = "Status";
 "state.unreachable" = "Phone not in range";
 "state.version" = "Version";

@@ -700,7 +700,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "/usr/bin/plutil -create xml1 \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleDisplayName -string XChain \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleExecutable -string '$(EXECUTABLE_NAME)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleIdentifier -string '$(PRODUCT_BUNDLE_IDENTIFIER)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleInfoDictionaryVersion -string 6.0 \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleName -string '$(PRODUCT_NAME)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundlePackageType -string '$(PRODUCT_BUNDLE_PACKAGE_TYPE)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleShortVersionString -string '$(MARKETING_VERSION)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleVersion -string '$(CURRENT_PROJECT_VERSION)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert NSExtension -xml '<dict><key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string></dict>' \"$SCRIPT_OUTPUT_FILE_0\"\n";
+			shellScript = "/usr/bin/plutil -create xml1 \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleDisplayName -string PartyWallet \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleExecutable -string '$(EXECUTABLE_NAME)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleIdentifier -string '$(PRODUCT_BUNDLE_IDENTIFIER)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleInfoDictionaryVersion -string 6.0 \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleName -string '$(PRODUCT_NAME)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundlePackageType -string '$(PRODUCT_BUNDLE_PACKAGE_TYPE)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleShortVersionString -string '$(MARKETING_VERSION)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert CFBundleVersion -string '$(CURRENT_PROJECT_VERSION)' \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert NSExtension -xml '<dict><key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string></dict>' \"$SCRIPT_OUTPUT_FILE_0\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -848,12 +848,12 @@
 				CODE_SIGN_ENTITLEMENTS = WatchApp/WatchApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = XChain;
+				INFOPLIST_KEY_CFBundleDisplayName = PartyWallet;
 				INFOPLIST_KEY_WKApplication = YES;
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.xchain.wallet.ios;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.partywallet.app;
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
 				INFOPLIST_KEY_WKWatchOnly = NO;
-				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch;
+				PRODUCT_BUNDLE_IDENTIFIER = io.partywallet.app.watch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -871,7 +871,7 @@
 				CODE_SIGNING_ALLOWED = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.partywallet.app.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -1005,7 +1005,8 @@
 					"@executable_path/Frameworks",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
-				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios;
+				// PartyWallet fork seam: Use the shared mobile bundle identifier.
+				PRODUCT_BUNDLE_IDENTIFIER = io.partywallet.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Vendor/argon2";
@@ -1028,7 +1029,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios;
+				// PartyWallet fork seam: Use the shared mobile bundle identifier.
+				PRODUCT_BUNDLE_IDENTIFIER = io.partywallet.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Vendor/argon2";
@@ -1046,7 +1048,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "$(DERIVED_FILE_DIR)/WatchWidgets-Info.plist";
-				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = io.partywallet.app.watch.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -1063,7 +1065,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.partywallet.app.watch.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SWIFT_VERSION = 5.0;
@@ -1081,7 +1083,7 @@
 				CODE_SIGNING_ALLOWED = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.partywallet.app.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -1096,7 +1098,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.partywallet.app.watch.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SWIFT_VERSION = 5.0;
@@ -1115,12 +1117,12 @@
 				CODE_SIGN_ENTITLEMENTS = WatchApp/WatchApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = XChain;
+				INFOPLIST_KEY_CFBundleDisplayName = PartyWallet;
 				INFOPLIST_KEY_WKApplication = YES;
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.xchain.wallet.ios;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.partywallet.app;
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
 				INFOPLIST_KEY_WKWatchOnly = NO;
-				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch;
+				PRODUCT_BUNDLE_IDENTIFIER = io.partywallet.app.watch;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -1139,7 +1141,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "$(DERIVED_FILE_DIR)/WatchWidgets-Info.plist";
-				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.watch.widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = io.partywallet.app.watch.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -1155,7 +1157,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.partywallet.app.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Vendor/argon2";
@@ -1171,7 +1173,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.partywallet.app.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Vendor/argon2";

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">XChain</string>
+    <!-- PartyWallet fork seam: Show PartyWallet on the paired watch launcher. -->
+    <string name="app_name">PartyWallet</string>
     <string-array name="android_wear_capabilities" translatable="false">
         <item>xchain_wear</item>
     </string-array>

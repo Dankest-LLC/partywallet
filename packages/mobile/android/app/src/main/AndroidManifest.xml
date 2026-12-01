@@ -45,7 +45,7 @@
 
             <!--
               App Links (§1, S3). autoVerify makes Android fetch
-              https://xchain.io/.well-known/assetlinks.json at install and
+              https://partywallet.io/.well-known/assetlinks.json at install and
               route these links to us without a chooser. That file must list,
               under this one applicationId, the SHA-256 fingerprints of every
               certificate either lane may be signed by: on the Play lane
@@ -62,7 +62,7 @@
               THE PREFIX IS `/wallet/link/`, NOT `/wallet`. assetlinks
               .json carries no paths at all, so this attribute is the entire
               Android-side scope of the claim, and the wider form claimed every
-              page under /wallet - including `https://xchain.io/wallet/privacy/`
+              page under /wallet - including `https://partywallet.io/wallet/privacy/`
               and `/wallet/support/`, which are the privacy-policy and support
               URLs the Play and App Store listings themselves publish. With the
               wallet installed, a reviewer or a user tapping either from the
@@ -83,7 +83,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="xchain.io" android:pathPrefix="/wallet/link/" />
+                <!-- PartyWallet fork seam: Verify links against the PartyWallet web host. -->
+                <data android:scheme="https" android:host="partywallet.io" android:pathPrefix="/wallet/link/" />
             </intent-filter>
 
             <!--
@@ -94,7 +95,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="wallet.xchain.io" android:pathPrefix="/link/" />
+                <!-- PartyWallet fork seam: Verify handoffs against the PartyWallet wallet host. -->
+                <data android:scheme="https" android:host="wallet.partywallet.io" android:pathPrefix="/link/" />
             </intent-filter>
 
             <!--
@@ -117,7 +119,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="bitcoin" />
-                <data android:scheme="litecoin" />
                 <data android:scheme="dogecoin" />
             </intent-filter>
 

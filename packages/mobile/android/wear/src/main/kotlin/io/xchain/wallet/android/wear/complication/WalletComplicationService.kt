@@ -76,7 +76,8 @@ class WalletComplicationService : ComplicationDataSourceService() {
             val text = previewText ?: summary?.headline ?: return NoDataComplicationData()
             return ShortTextComplicationData.Builder(
                 PlainComplicationText.Builder(text).build(),
-                PlainComplicationText.Builder("XChain $text").build(),
+                // PartyWallet fork seam: Brand complication accessibility text.
+                PlainComplicationText.Builder("PartyWallet $text").build(),
             ).setTapAction(tap).build()
         }
     }

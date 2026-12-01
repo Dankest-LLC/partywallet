@@ -1,9 +1,10 @@
 package io.xchain.wallet.android.links;
 
 public final class LinkIntakeRule {
-    public static final String HOST_WEB = "xchain.io";
+    // PartyWallet fork seam: Accept verified links only from PartyWallet hosts.
+    public static final String HOST_WEB = "partywallet.io";
     public static final String PATH_PREFIX_WEB = "/wallet/link/";
-    public static final String HOST_WALLET = "wallet.xchain.io";
+    public static final String HOST_WALLET = "wallet.partywallet.io";
     public static final String PATH_PREFIX_WALLET = "/link/";
 
     private LinkIntakeRule() {
@@ -23,7 +24,6 @@ public final class LinkIntakeRule {
         }
         if ("xchain".equalsIgnoreCase(scheme)
                 || "bitcoin".equalsIgnoreCase(scheme)
-                || "litecoin".equalsIgnoreCase(scheme)
                 || "dogecoin".equalsIgnoreCase(scheme)) {
             return true;
         }

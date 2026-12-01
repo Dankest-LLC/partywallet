@@ -65,7 +65,8 @@ import Foundation
 /// Rejection shared by both stubs, so the message a caller sees names the
 /// control rather than looking like a transient failure.
 private func refuse(_ call: CAPPluginCall, _ plugin: String) {
-    call.reject("SSC-1: \(plugin) is not available in XChain Wallet.")
+    // PartyWallet fork seam: Brand native bridge errors shown to users.
+    call.reject("SSC-1: \(plugin) is not available in PartyWallet.")
 }
 
 @objc(XChainDisabledHttpPlugin)

@@ -42,8 +42,9 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class XChainClipboardPlugin extends Plugin {
 
     /** Labels distinguish sensitive and ordinary wallet clips in system UI. */
-    private static final String LABEL_SENSITIVE = "XChain Wallet (sensitive)";
-    private static final String LABEL_PLAIN = "XChain Wallet";
+    // PartyWallet fork seam: Brand labels exposed by the system clipboard UI.
+    private static final String LABEL_SENSITIVE = "PartyWallet (sensitive)";
+    private static final String LABEL_PLAIN = "PartyWallet";
 
     /** Upper bound on a sensitive clip's life, seconds. See the iOS twin. */
     private static final long MAX_SENSITIVE_TTL_SECONDS = 600L;

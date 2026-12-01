@@ -83,7 +83,7 @@ def add_widget_info(target)
   phase.output_paths = ['$(DERIVED_FILE_DIR)/WatchWidgets-Info.plist']
   phase.shell_script = <<~'SH'
     /usr/bin/plutil -create xml1 "$SCRIPT_OUTPUT_FILE_0"
-    /usr/bin/plutil -insert CFBundleDisplayName -string XChain "$SCRIPT_OUTPUT_FILE_0"
+    /usr/bin/plutil -insert CFBundleDisplayName -string PartyWallet "$SCRIPT_OUTPUT_FILE_0"
     /usr/bin/plutil -insert CFBundleExecutable -string '$(EXECUTABLE_NAME)' "$SCRIPT_OUTPUT_FILE_0"
     /usr/bin/plutil -insert CFBundleIdentifier -string '$(PRODUCT_BUNDLE_IDENTIFIER)' "$SCRIPT_OUTPUT_FILE_0"
     /usr/bin/plutil -insert CFBundleInfoDictionaryVersion -string 6.0 "$SCRIPT_OUTPUT_FILE_0"
@@ -98,14 +98,15 @@ end
 watch_app = target_named(project, 'WatchApp', :application)
 apply_settings(watch_app, {
   'GENERATE_INFOPLIST_FILE' => 'YES',
-  'INFOPLIST_KEY_CFBundleDisplayName' => 'XChain',
+  # PartyWallet fork seam: Keep regenerated watch targets in the app family.
+  'INFOPLIST_KEY_CFBundleDisplayName' => 'PartyWallet',
   'INFOPLIST_KEY_WKApplication' => 'YES',
-  'INFOPLIST_KEY_WKCompanionAppBundleIdentifier' => 'io.xchain.wallet.ios',
+  'INFOPLIST_KEY_WKCompanionAppBundleIdentifier' => 'io.partywallet.app',
   'INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp' => 'NO',
   'INFOPLIST_KEY_WKWatchOnly' => 'NO',
   'CODE_SIGN_ENTITLEMENTS' => 'WatchApp/WatchApp.entitlements',
   'CODE_SIGN_STYLE' => 'Automatic',
-  'PRODUCT_BUNDLE_IDENTIFIER' => 'io.xchain.wallet.ios.watch',
+  'PRODUCT_BUNDLE_IDENTIFIER' => 'io.partywallet.app.watch',
   'PRODUCT_NAME' => '$(TARGET_NAME)',
   'SDKROOT' => 'watchos',
   'SWIFT_VERSION' => '5.0',
@@ -122,7 +123,7 @@ apply_settings(watch_widgets, {
   'CODE_SIGN_STYLE' => 'Automatic',
   'GENERATE_INFOPLIST_FILE' => 'NO',
   'INFOPLIST_FILE' => '$(DERIVED_FILE_DIR)/WatchWidgets-Info.plist',
-  'PRODUCT_BUNDLE_IDENTIFIER' => 'io.xchain.wallet.ios.watch.widgets',
+  'PRODUCT_BUNDLE_IDENTIFIER' => 'io.partywallet.app.watch.widgets',
   'PRODUCT_NAME' => '$(TARGET_NAME)',
   'SDKROOT' => 'watchos',
   'SKIP_INSTALL' => 'YES',
@@ -139,7 +140,7 @@ watch_tests = target_named(project, 'WatchAppTests', :unit_test_bundle)
 apply_settings(watch_tests, {
   'BUNDLE_LOADER' => '$(TEST_HOST)',
   'GENERATE_INFOPLIST_FILE' => 'YES',
-  'PRODUCT_BUNDLE_IDENTIFIER' => 'io.xchain.wallet.ios.watch.tests',
+  'PRODUCT_BUNDLE_IDENTIFIER' => 'io.partywallet.app.watch.tests',
   'PRODUCT_NAME' => '$(TARGET_NAME)',
   'SDKROOT' => 'watchos',
   'SWIFT_VERSION' => '5.0',

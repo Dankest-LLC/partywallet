@@ -5,7 +5,8 @@ struct WidgetSummary {
     typealias Writer = (WidgetSummaryContent, Data.WritingOptions) throws -> Bool
     typealias Reloader = () -> Void
 
-    static let appGroup = "group.io.xchain.wallet.ios.watch"
+    // PartyWallet fork seam: Match the PartyWallet widget entitlement.
+    static let appGroup = "group.io.partywallet.app.watch"
     static let fileProtection: Data.WritingOptions =
         .completeFileProtectionUntilFirstUserAuthentication
 

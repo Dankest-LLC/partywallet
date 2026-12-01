@@ -70,11 +70,12 @@ final class XChainLinkInbox {
     static let event = "xchainUrlOpen"
 
     private static let schemeApp = "xchain"
-    private static let coinSchemes = Set(["bitcoin", "litecoin", "dogecoin"])
+    // PartyWallet fork seam: Match the fork's supported payment schemes and hosts.
+    private static let coinSchemes = Set(["bitcoin", "dogecoin"])
     private static let schemeWeb = "https"
-    private static let hostWeb = "xchain.io"
+    private static let hostWeb = "partywallet.io"
     private static let pathPrefixWeb = "/wallet/link/"
-    private static let hostWallet = "wallet.xchain.io"
+    private static let hostWallet = "wallet.partywallet.io"
     private static let pathPrefixWallet = "/link/"
     private static let maxLinkLength = 16384
 
@@ -140,13 +141,13 @@ final class XChainLinkInbox {
         return url
     }
 
-    /// The URL, if it uses xchain.io/wallet/link/ or wallet.xchain.io/link/.
+    /// The URL, if it uses partywallet.io/wallet/link/ or wallet.partywallet.io/link/.
     /// Nil for everything else.
     ///
     /// Mirrors `isAcceptableDeepLink` in nativeDeepLinks.js, including the
     /// 16,384-unit bound on the whole link as native intake receives it and the
     /// reason it parses instead of prefix-matching:
-    /// `https://xchain.io.evil.com/` and `https://xchain.io@evil.com/` both pass
+    /// `https://partywallet.io.evil.com/` and `https://partywallet.io@evil.com/` both pass
     /// a naive `hasPrefix`, and `URLComponents` puts the host where it belongs.
     /// The JS half checks this too; that is the half that still runs if this
     /// plugin is ever replaced, and this is the half that keeps a hostile link

@@ -2,7 +2,8 @@ import Foundation
 import WidgetKit
 
 final class WatchPrefs {
-    static let appGroup = "group.io.xchain.wallet.ios.watch"
+    // PartyWallet fork seam: Match the PartyWallet watch entitlement.
+    static let appGroup = "group.io.partywallet.app.watch"
 
     private enum Key {
         static let unitsMode = "units_mode"
