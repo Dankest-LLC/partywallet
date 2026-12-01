@@ -69,7 +69,6 @@ const CHAIN_CONFIG = Object.freeze({
         nativeAsset: 'DOGE', protocolAsset: 'XDP', descriptor: dogepartyDescriptor,
         defaultServers: ['http://127.0.0.1:24005/rpc/'],
         explorer: null,
-        regtestCoreUrl: 'http://127.0.0.1:28335',
     }),
 });
 

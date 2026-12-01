@@ -310,6 +310,42 @@ describe('createPartySdkFactory balance source', () => {
         });
     });
 
+    it('routes every custom Dogeparty regtest request through the selected server', async () => {
+        const calls = [];
+        vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+            const url = String(input);
+            calls.push(url);
+            if (url.endsWith('/api/send_tx')) return response({ tx_hash: 'f'.repeat(64) });
+            const body = JSON.parse(String(init?.body));
+            if (body.method === 'get_running_info') {
+                return response({
+                    jsonrpc: '2.0',
+                    id: body.id,
+                    result: { last_block: { block_index: 1 } },
+                });
+            }
+            return response({ jsonrpc: '2.0', id: body.id, result: [] });
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'dogecoin-regtest',
+            explorerUrl: 'https://regtest-dogeparty.example/custom/rpc/',
+        });
+
+        await sdk.getBalances('nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1');
+        await sdk.getAddress('nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1');
+        await sdk.getStatus();
+        await expect(sdk.encoder.broadcastTx('00', {
+            source: 'nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1',
+        })).resolves.toEqual({ txid: 'f'.repeat(64) });
+
+        expect(calls).toContain('https://regtest-dogeparty.example/custom/rpc/');
+        expect(calls).toContain('https://regtest-dogeparty.example/custom/api/send_tx');
+        expect(calls.every((url) => (
+            url.startsWith('https://regtest-dogeparty.example/custom/')
+        ))).toBe(true);
+        expect(calls.some((url) => url.startsWith('http://127.0.0.1:28335'))).toBe(false);
+    });
+
     it('answers reachability probes from one protocol server read', async () => {
         const fetch = vi.fn(async () => new Response(JSON.stringify({ result: { network: 'mainnet' } }), {
             status: 200,

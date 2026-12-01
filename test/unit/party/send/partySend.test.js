@@ -37,6 +37,7 @@ const PUBLIC_KEY = '0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16
 const CP_SOURCE = counterpartySend.request.source;
 const DOGE_SOURCE = dogepartySend.request.params.source;
 const DOGE_DESTINATION = dogepartySend.request.params.destination;
+const CUSTOM_DOGEPARTY_REGTEST = 'https://regtest-dogeparty.example/custom/rpc/';
 
 class LocalXChainSDK {
     constructor() {
@@ -404,6 +405,41 @@ describe('PartyWallet Send signing and broadcast', () => {
         expect(requests[0].url).toContain('/api/send_tx');
         expect(String(requests[0].init.body)).toBe('tx_hex=00');
     });
+
+    it.each(['DOGE', 'XDP'])(
+        'keeps regtest %s compose and broadcast on the custom Dogeparty server',
+        async (asset) => {
+            const requests = [];
+            vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+                const url = String(input);
+                requests.push(url);
+                if (url.endsWith('/api/send_tx')) return json({ tx_hash: 'e'.repeat(64) });
+                const body = JSON.parse(String(init?.body));
+                if (body.method === 'getrawtransaction') return json(dogepartyPrevious.response);
+                return json(dogepartySend.response);
+            }));
+            const sdk = createPartySdkFactory(LocalXChainSDK)({
+                network: 'dogecoin-regtest',
+                explorerUrl: CUSTOM_DOGEPARTY_REGTEST,
+            });
+
+            await sdk.party.composeSend(composeOptions({
+                source: DOGE_SOURCE,
+                destination: DOGE_DESTINATION,
+                asset,
+                amount: '1',
+            }));
+            await expect(sdk.encoder.broadcastTx('00', { source: DOGE_SOURCE }))
+                .resolves.toEqual({ txid: 'e'.repeat(64) });
+
+            expect(requests).toContain(CUSTOM_DOGEPARTY_REGTEST);
+            expect(requests).toContain('https://regtest-dogeparty.example/custom/api/send_tx');
+            expect(requests.every((url) => (
+                url.startsWith('https://regtest-dogeparty.example/custom/')
+            ))).toBe(true);
+            expect(requests.every((url) => !url.startsWith('http://127.0.0.1:28335'))).toBe(true);
+        },
+    );
 });
 
 describe('PartyWallet Send refusal and host isolation', () => {
