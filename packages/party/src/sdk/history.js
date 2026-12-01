@@ -49,7 +49,9 @@ function canonicalAction(value) {
     if (['ORDER_CANCEL', 'ORDER_CANCELLED', 'CANCEL_ORDER'].includes(name)) return 'ORDER_CANCEL';
     if (['OPEN_DISPENSER', 'DISPENSER'].includes(name)) return 'DISPENSER';
     if (['DISPENSE', 'DISPENSER_DISPENSE'].includes(name)) return 'DISPENSE';
-    if (['BURN', 'DESTRUCTION'].includes(name)) return 'DESTROY';
+    // A Counterparty proof-of-burn is not a token destroy; keep its own name so it reads as Burn.
+    if (name === 'BURN') return 'BURN';
+    if (name === 'DESTRUCTION') return 'DESTROY';
     return name;
 }
 

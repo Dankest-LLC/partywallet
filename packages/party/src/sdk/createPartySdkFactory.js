@@ -15,6 +15,7 @@ import {
     validatePartyServerUrl,
 } from './serverSettings.js';
 import { createPartySendService } from './partySend.js';
+import { createPartyHistoryMethods } from './history.js';
 
 const LOCAL_WALLET_METHODS = Object.freeze([
     'deriveAddress',
@@ -251,6 +252,7 @@ function createPartySdk(XChainSDKClass, options, config) {
     const localSdk = new XChainSDKClass(options);
     const customServer = protocolServerFromOptions(network, options, config);
     const query = createProtocolClient(config, options.timeout, customServer);
+    const history = createPartyHistoryMethods(query, config.protocol);
     const party = createPartySendService({
         config,
         query,
@@ -294,8 +296,9 @@ function createPartySdk(XChainSDKClass, options, config) {
 
     const getHistory = async (address, typeOrOpts, maybeOpts) => {
         const opts = typeOrOpts && typeof typeOrOpts === 'object' ? typeOrOpts : maybeOpts;
-        return query.getHistory({ ...(opts || {}), address });
+        return history.getHistory(address, opts || {});
     };
+    const getUnconfirmed = async (address, opts = {}) => history.getUnconfirmed(address, opts);
 
     const getToken = async (tick) => tokenInfoRow(
         tick,
@@ -350,7 +353,7 @@ function createPartySdk(XChainSDKClass, options, config) {
         getBalancesBatch: batchUnsupported,
         getHistory,
         getToken,
-        getUnconfirmed: async () => [],
+        getUnconfirmed,
         connectWs: async () => null,
         disconnectWs: () => {},
         onAddress: () => () => {},
