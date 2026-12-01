@@ -9,6 +9,11 @@
 import {
     CONTACT_PROFILE_KEYS,
     CONTACT_PROFILE_LIMITS,
+    cleanProfileText,
+    isBirthday,
+    isEmail,
+    isPhone,
+    isWebsite,
     normalizeContactProfile,
 } from '../../../schemas/contactProfile.js';
 
@@ -19,6 +24,10 @@ export const PROFILE_KINDS = Object.freeze([
 const POSTAL_FIELDS = Object.freeze([
     'label', 'recipient', 'street', 'extended', 'locality', 'region',
     'postalCode', 'country', 'countryCode',
+]);
+
+const POSTAL_TEXT_FIELDS = Object.freeze([
+    'recipient', 'street', 'extended', 'locality', 'region', 'postalCode', 'country',
 ]);
 
 function stringPart(value) {
@@ -117,4 +126,65 @@ export function addableKinds(state = {}) {
         birthday: 1,
     };
     return PROFILE_KINDS.filter((kind) => counts[kind] < caps[kind]);
+}
+
+function pointErrorCodes(errors, rows, kind, predicate) {
+    if (!Array.isArray(rows)) return;
+    rows.forEach((row, index) => {
+        const value = cleanProfileText(row?.value);
+        const max = CONTACT_PROFILE_LIMITS[kind];
+        const field = `profile-${kind}-${index}`;
+        if (value.length > max) {
+            errors[field] = { code: 'tooLong', max };
+        } else if (!predicate({ label: 'other', value })) {
+            errors[field] = { code: kind };
+        }
+    });
+}
+
+export function profileFormErrorCodes(state = {}, { year = new Date().getFullYear() } = {}) {
+    const errors = {};
+    pointErrorCodes(errors, state?.phones, 'phone', isPhone);
+    pointErrorCodes(errors, state?.emails, 'email', isEmail);
+
+    if (Array.isArray(state?.postalAddresses)) {
+        state.postalAddresses.forEach((row, index) => {
+            const values = POSTAL_TEXT_FIELDS.map((part) => [
+                part, cleanProfileText(row?.[part]),
+            ]);
+            values.forEach(([part, value]) => {
+                const max = CONTACT_PROFILE_LIMITS[part];
+                if (value.length > max) {
+                    errors[`profile-postal-${index}-${part}`] = { code: 'tooLong', max };
+                }
+            });
+            if (values.every(([, value]) => value.length === 0)) {
+                errors[`profile-postal-${index}-street`] = { code: 'postalEmpty' };
+            }
+        });
+    }
+
+    if (state?.website !== null && state?.website !== undefined) {
+        const value = cleanProfileText(state.website?.value);
+        const max = CONTACT_PROFILE_LIMITS.website;
+        if (value.length > max) {
+            errors['profile-website'] = { code: 'tooLong', max };
+        } else if (!isWebsite(value)) {
+            errors['profile-website'] = { code: 'website' };
+        }
+    }
+
+    if (state?.birthday !== null && state?.birthday !== undefined) {
+        const birthday = {
+            day: cleanProfileText(state.birthday?.day),
+            month: cleanProfileText(state.birthday?.month),
+            year: cleanProfileText(state.birthday?.year),
+        };
+        const value = birthdayValue(birthday);
+        if (!value || !isBirthday(value) || (birthday.year && Number(birthday.year) > year)) {
+            errors['profile-birthday'] = { code: 'birthday' };
+        }
+    }
+
+    return errors;
 }
