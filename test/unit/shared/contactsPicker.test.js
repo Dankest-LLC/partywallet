@@ -18,13 +18,14 @@ function nativeEnv(pick) {
     return {
         Capacitor: {
             isNativePlatform: () => true,
-            Plugins: { [CONTACTS_PLUGIN_NAME]: { pick } },
+            Plugins: { XChainContacts: { pick } },
         },
     };
 }
 
 describe('contacts picker', () => {
     it('uses the native plugin and normalizes its record', async () => {
+        expect(CONTACTS_PLUGIN_NAME).toBe('XChainContacts');
         const pick = vi.fn().mockResolvedValue({ name: 'Ada', phones: [{ label: 'mobile', value: '+1 555 0100' }] });
         const env = nativeEnv(pick);
 
