@@ -1477,6 +1477,240 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
         "opens the standard Edit and Cancel forms in place when the host has no form routes",
         "opens the edit-order and cancel-order routes when the host wires them",
     ]),
+    // Record tests for issuance controls PartyWallet does not offer.
+    ...pins('test/unit/action-forms-confirm.test.jsx', WIZARD_CONTROLS, [
+        "IssueTokenForm composes ISSUE and signs the prebuilt PSBT",
+        "TokenWizard skips its own preview/sign stages and confirms the composed ISSUE",
+        "TokenWizard builds an unsigned ISSUE in watcher mode without asking for a password",
+        "shows a boundary-crossed protocol refusal and can compose again",
+        "shows 'insufficient network fee', keeps values, and retries",
+        "shows 'network error', keeps values, and retries",
+        "shows 'signer cancellation', keeps values, and retries",
+    ]),
+    // Record order tests whose Edit surface PartyWallet hides.
+    ...pins('test/unit/components/MobileAutopayNoticeSurfaces.test.jsx', HIDDEN_VIEW, [
+        "renders all owning surfaces on ios",
+        "renders all owning surfaces on android",
+        "renders all owning surfaces on web",
+    ]),
+    // Record endpoint tests for upstream fields PartyWallet replaces.
+    ...pins('test/unit/components/networkEndpointsSection.test.jsx', SERVERS, [
+        "checks a good URL and saves it as a custom endpoint without stripping sibling ports",
+        "refuses an unreachable changed URL and names its server",
+        "refuses an explorer serving the wrong chain and names its server",
+    ]),
+    // Record tests for issuance controls PartyWallet does not offer.
+    ...pins('test/unit/forms/validation-messages.test.js', WIZARD_CONTROLS, [
+        "rejects whitespace, negative supply, and excessive decimals with plain copy",
+    ]),
+    // Record the iOS screenshot harness under PartyWallet app id.
+    ...pins('test/unit/mobile/screenshotsScript.test.js', BRANDING, [
+        "captures a named simulator from a store-profile fixture",
+    ]),
+    // Record order tests whose Edit surface PartyWallet hides.
+    ...pins('test/unit/routes/MyOrdersSwaps.rulings.test.jsx', HIDDEN_VIEW, [
+        "gives every row button an icon",
+        "edit panel: one green named Update action with an icon, Optional pill and tips",
+    ]),
+    ...pins('test/unit/routes/MyOrdersView.fillStatus.test.jsx', HIDDEN_VIEW, [
+        "explains that an edit needs at least one changed field",
+        "shows a partly filled order as Partly with its ring, and its detail shows what is left",
+        "leaves an unmatched order with a future expiration Open with both actions",
+    ]),
+    // Record tests for issuance controls PartyWallet does not offer.
+    ...pins('test/unit/routes/TokenWizard.advanced.test.jsx', WIZARD_CONTROLS, [
+        "rejects malformed supply text before composing",
+        "rejects malformed edition text in Max per transaction",
+        "rejects malformed edition text in Max per address",
+        "rejects malformed edition text in Start block",
+        "rejects malformed edition text in Stop block",
+        "rejects an edition address limit below its per-mint amount",
+        "rejects an invalid New owner address address before composing",
+        "rejects an invalid Send initial mint to address before composing",
+        "keeps the optional sections collapsed by default, with the Token section open",
+        "carries locks and a callback into ONE ISSUE v0 compose",
+        "refuses to compose a callback block at or below the chain tip",
+        "refuses to compose a half-built callback",
+        "refuses a fractional payout while the callback token divisibility is unproven",
+        "re-opens the panel when a rejected field is hidden behind it",
+        "does not offer two controls for one lock field",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.contacts.test.jsx', WIZARD_CONTROLS, [
+        "fills each recipient field from the address book",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.dividendCopy.test.jsx', WIZARD_CONTROLS, [
+        "offers no Community template, so no one can pick the template that changed nothing",
+        "opens straight on the full issue form, so no Custom template is needed to reach it",
+        "renders every template with its icon and name together, without legacy names",
+        "names dividends on the Utility template itself, where the old choice was made",
+        "still composes the mintable, adjustable ISSUE the merged template promises",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.draft.test.jsx', WIZARD_CONTROLS, [
+        "saves typed details and restores them after a remount",
+        "clears the draft once the confirm page issues the token",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.flow.test.jsx', WIZARD_CONTROLS, [
+        "refuses a hostile description before composing",
+        "blocks token composition with one plain reason while the device is offline",
+        "submits from the keyboard, composes every field, and keeps the values after a Reject",
+        "keeps host composition errors on the form",
+        "rejects invalid optional mint caps before composing",
+        "rejects amounts that exceed the selected divisibility",
+        "accepts the protocol supply maximum and values past 2^63",
+        "rejects a supply above the protocol maximum before composing",
+        "rejects an overlong description even if input limits are bypassed",
+        "refuses a bidi override in the description before composing",
+        "keeps markup inert and composes it as plain description text",
+        "requires the Image URL before composing the Collectible template",
+        "requires the Image URL before composing the Limited edition template",
+        "rejects an unsafe or oversized collectible image URL: javascript:alert(1)",
+        "rejects an unsafe or oversized collectible image URL: data:image/svg+xml,<svg></svg>",
+        "rejects an unsafe or oversized collectible image URL: https://example.test/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "rejects exponent notation in a create-time callback amount",
+        "does not validate a field left by a different template",
+        "starts only one watcher build when review is submitted twice",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.lockMintSupply.test.jsx', WIZARD_CONTROLS, [
+        "the collectible composes all three locks, so its 1-of-1 needs no flag day",
+        "the meme token composes all three locks, so its fixed supply is the token's own",
+        "leaves the mintable templates alone: edition keeps its public mint window open",
+        "a meme picked after Limited edition still mints its whole supply",
+        "leaves the utility template mintable",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.nativefee.test.jsx', WIZARD_CONTROLS, [
+        "shows network and protocol costs in the selected fiat currency before approval",
+        "threads payFeeInNativeCoin: true into the issueToken submit when toggled on",
+        "omits the flag (undefined, not false) when the toggle is left off",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.parentDepth.test.jsx', WIZARD_CONTROLS, [
+        "accepts a plain parent, which is the case that always worked",
+        "accepts a parent that is itself a subtoken, so a grandchild is authorable",
+        "still refuses a leading dot, which the chain refuses too",
+        "still refuses a trailing dot",
+        "still refuses an empty middle segment",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.parentOwnership.test.jsx', WIZARD_CONTROLS, [
+        "composes PARENT.CHILD when this wallet owns the existing parent",
+        "refuses a parent that the explorer does not know",
+        "refuses a parent owned by another address",
+        "looks the parent up again before a watcher build",
+        "refuses when the explorer cannot answer",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.parentPicker.test.jsx', WIZARD_CONTROLS, [
+        "is labelled Parent token and is the token selector, not a text field",
+        "says a subtoken needs a token you own when the wallet owns none",
+        "does not call a failed read an empty list",
+        "reads the owned list again each time the picker opens",
+        "composes the same ISSUE for a picked parent as for the parent restored as text",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.races.test.jsx', WIZARD_CONTROLS, [
+        "composes once for a triple submit",
+        "signs once for a double Approve",
+        "holds the form still while the host composes it",
+        "does not compose when a field changes during the parent lookup",
+        "does not compose a parent picked after the lookup started",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.source.test.jsx', WIZARD_CONTROLS, [
+        "gives the Network field a help tip",
+        "names the fee payer in a field that opens the address picker",
+        "tells a subtoken author that the signer is what the chain checks",
+        "says nothing about parents on a template that has none",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.tickerTaken.test.jsx', WIZARD_CONTROLS, [
+        "marks a taken name on the field and keeps it from composing",
+        "holds a submit made during the lookup and refuses it when the name is taken",
+        "does not let a late answer for an earlier name mark the current one taken",
+        "lets the issue proceed when the lookup fails",
+        "checks the full PARENT.CHILD ticker for a subtoken",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.transferSupply.test.jsx', WIZARD_CONTROLS, [
+        "an ownership transfer alone leaves the minted supply with the issuer",
+        "the supply field sets TRANSFER_SUPPLY on its own",
+        "both destinations ride one ISSUE",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.workerBounds.test.jsx', WIZARD_CONTROLS, [
+        "keeps Approve unreachable and the draft saved when compose loses the worker",
+        "keeps the draft and shows no result when the worker drops during Approve",
+        "refuses supply 1000000000000000000001 before compose",
+        "refuses supply 1e5 before compose",
+        "refuses supply -1 before compose",
+        "refuses supply 10.5 before compose",
+        "composes a 0 max supply as an uncapped token with nothing minted",
+        "composes supply 1 exactly as entered",
+        "composes supply 1000000000000000000000 exactly as entered",
+        "composes supply 9007199254740993 exactly as entered",
+        "reports what a supply with leading zeros composes",
+        "refuses a max mint above the protocol ceiling before compose",
+        "composes a max mint above the supply exactly as entered",
+        "does not let a late free answer for an earlier name pass the current one",
+        "composes once and signs once for double taps on Issue Token and Approve",
+        "refuses the next submit with a plain notice when the parent changes hands",
+    ]),
+    // Record controller binding on the omitted Litecoin network.
+    ...pins('test/unit/routes/controllerBindFieldErrors.test.jsx', LITECOIN, [
+        "marks the guard contract invalid and describes it by its error",
+        "marks the cooldown invalid when it is not a whole number",
+    ]),
+    // Exclude the all-pin ticker grammar file because both suites reuse test names.
+    ...pins('test/unit/routes/createToken.tickerGrammar.test.jsx', WIZARD_CONTROLS, [
+        "composes a plain alphanumeric ticker, which is the control",
+        "accepts a symbol-bearing ticker the chain admits",
+        "accepts a tilde inside the name",
+        "keeps a lowercase ticker lowercase, in the field and on the wire",
+        "keeps mixed case exactly as typed",
+        "accepts a one-character ticker, which MIN_TICK_LENGTH allows",
+        "refuses a caret ticker, and does not compose it",
+        "refuses a dot, because a dotted name is a subtoken and costs a fee to learn",
+        "still refuses a character outside the chain allowlist",
+        "no longer promises uppercase in the field hint",
+    ], { wholeFile: true }),
+    ...pins('test/unit/routes/customFeeReviewStop.forms.test.jsx', WIZARD_CONTROLS, [
+        "refuses a custom fee above the chain ceiling before compose and names it once",
+        "refuses a custom fee empty before compose and names it once",
+        "composes an in-range custom rate at that rate",
+    ]),
+    // Record order tests whose Edit surface PartyWallet hides.
+    ...pins('test/unit/routes/detailPages.emptyValues.test.jsx', HIDDEN_VIEW, [
+        "uses placeholders in sparse order summaries and detail fields",
+    ]),
+    // Record tests for issuance controls PartyWallet does not offer.
+    ...pins('test/unit/routes/feesCard.liveQuote.issueAndDispense.test.jsx', WIZARD_CONTROLS, [
+        "quotes a new ISSUE with the exact form params",
+        "quotes a ticker reservation, which is a new ISSUE too",
+        "stops quoting while an Issue input would be refused at review",
+        "quotes the Token Wizard ISSUE payload",
+        "keeps review pricing when the quote transport is unavailable",
+    ]),
+    ...pins('test/unit/routes/lockCopyParity.test.jsx', WIZARD_CONTROLS, [
+        "Issue form Locks section renders the shared label and text",
+    ]),
+    // Record order tests whose Edit surface PartyWallet hides.
+    ...pins('test/unit/routes/myMarketsOwnerConfirmLane.test.jsx', HIDDEN_VIEW, [
+        "edits a hardware owner on the device lane with the same composed bytes",
+        "offers a bound-list removal on regtest and sends the zero sentinel",
+        "keeps the removal choice hidden while the activation is unarmed",
+    ]),
+    // Record tests for issuance controls PartyWallet does not offer.
+    ...pins('test/unit/routes/protocolFormReviews.accessibility.test.jsx', WIZARD_CONTROLS, [
+        "audits issue review and confirm screens",
+    ]),
+    ...pins('test/unit/routes/tokenDescriptionLimits.test.jsx', WIZARD_CONTROLS, [
+        "refuses a pipe in the description with a named cause",
+        "refuses a 250 character description",
+        "composes a 249 character description",
+        "keeps a javascript: link out of the collectible template",
+        "composes an https image as the collectible description",
+        "is named beside the field in the standalone issue form",
+        "is named on the Create a token route",
+    ]),
+    ...pins('test/unit/routes/watchOnlyAudit.test.jsx', WIZARD_CONTROLS, [
+        "builds unsigned token creation output without opening signing credentials",
+    ]),
+    ...pins('test/unit/routes/list_labels/ListPickerName.test.jsx', WIZARD_CONTROLS, [
+        "shows named allow-list and block-list picks and composes their indexes",
+        "clears a picked list and its label with Remove",
+        "keeps the existing label for an unnamed pick",
+    ]),
 ]);
 
 const expectationByTest = new Map(PARTY_FORK_EXPECTATIONS.map((expectation) => [

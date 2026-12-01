@@ -14,17 +14,17 @@ describe('PartyWallet upstream expectation catalog', () => {
         )).map(([reason, entries]) => [reason, entries.length]));
 
         expect(new Set(keys).size).toBe(keys.length);
-        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(861);
+        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(1016);
         expect(counts).toEqual({
-            'PartyWallet intentionally replaces upstream product identity and association metadata.': 103,
-            'PartyWallet intentionally hides this XChain-only navigation surface.': 250,
-            'PartyWallet intentionally omits Litecoin from visible chain choices.': 232,
+            'PartyWallet intentionally replaces upstream product identity and association metadata.': 104,
+            'PartyWallet intentionally hides this XChain-only navigation surface.': 262,
+            'PartyWallet intentionally omits Litecoin from visible chain choices.': 234,
             'PartyWallet intentionally replaces XChain service origins with protocol adapter origins.': 10,
             'PartyWallet intentionally disables implicit remote registry sync.': 11,
             'PartyWallet adds a fork-only live-balance E2E flow with an explicit startup opt-out.': 1,
             'PartyWallet intentionally takes updates only from PartyWallet hosts.': 14,
             'PartyWallet injects its own window.partywallet provider and message channel so XChain Wallet is never mistaken for it.': 59,
-            'PartyWallet replaces the explorer, encoder and hub fields with one Counterparty or Dogeparty server field.': 22,
+            'PartyWallet replaces the explorer, encoder and hub fields with one Counterparty or Dogeparty server field.': 25,
             'PartyWallet numbers its own releases from 0.2.0, which matches unrelated version literals in upstream fixtures.': 1,
             'PartyWallet intentionally routes public links through Tokenscan, mempool.space and dogechain.info instead of XChain Explorer, and gives regtest no explorer link.': 73,
             'PartyWallet intentionally passes the source address to protocol broadcasters.': 1,
@@ -35,7 +35,7 @@ describe('PartyWallet upstream expectation catalog', () => {
             'PartyWallet fork-only coverage resolves an SDK deep path outside the upstream inventory.': 1,
             'PartyWallet intentionally opens dispensers on the funding source address instead of deriving a separate address.': 8,
             'PartyWallet distinguishes a failed protocol balance read from degraded reachability before declaring balances unchecked.': 2,
-            'PartyWallet intentionally offers only Counterparty and Dogeparty issuance controls in the token wizard.': 63,
+            'PartyWallet intentionally offers only Counterparty and Dogeparty issuance controls in the token wizard.': 200,
         });
     });
 
@@ -50,6 +50,7 @@ describe('PartyWallet upstream expectation catalog', () => {
             'test/unit/i18n/watchNamespace.test.js',
             'test/unit/popup/backgroundRouter.integration.test.jsx',
             'test/unit/routes/Receive.demoNetwork.test.jsx',
+            'test/unit/routes/createToken.tickerGrammar.test.jsx',
             'test/unit/signers/hw-test-networks.test.js',
             'test/unit/site_request/newerWalletNeeded.test.jsx',
             'test/unit/web/demoRequestHosts.test.jsx',
