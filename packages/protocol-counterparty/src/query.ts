@@ -368,6 +368,35 @@ export class CounterpartyQueryClient implements QueryClient {
     return this.core(`${url.pathname}${url.search}`, params.signal);
   }
 
+  async getTransaction(params: QueryParams): Promise<unknown> {
+    const txid = requireValue(
+      stringParam(params, "txid") ?? stringParam(params, "tx_hash"),
+      "txid",
+    );
+    if (!/^[0-9a-fA-F]{64}$/.test(txid)) throw new TypeError("txid must be 64 hex characters");
+    const encoded = encodeURIComponent(txid);
+    try {
+      return await this.core(`/v2/transactions/${encoded}?verbose=true`, params.signal);
+    } catch (error) {
+      if (!isNotFoundError(error)) throw error;
+      return this.core(
+        `/v2/bitcoin/transactions/${encoded}?result_format=json`,
+        params.signal,
+      );
+    }
+  }
+
+  async searchAssets(params: QueryParams): Promise<unknown[]> {
+    const query = requireValue(stringParam(params, "query"), "query").toUpperCase();
+    try {
+      const row = await this.getAssetInfo({ asset: query, signal: params.signal });
+      return isRecord(row) ? [row] : [];
+    } catch (error) {
+      if (isNotFoundError(error)) return [];
+      throw error;
+    }
+  }
+
   // Read an address's order matches from the global list: Counterparty v2 has no per-address match route.
   private async addressMatches(address: string, params: QueryParams): Promise<unknown> {
     const status = stringParam(params, "status") ?? "pending";

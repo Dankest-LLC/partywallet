@@ -301,6 +301,8 @@ export function createPartyMarketMethods(query, config) {
             ...raw,
             action_index: id,
             ...(rawActionIndex != null ? { order_match_action_index: String(rawActionIndex) } : {}),
+            give_action_index: String(raw.tx1_index ?? raw.give_action_index ?? ''),
+            get_action_index: String(raw.tx0_index ?? raw.get_action_index ?? ''),
             order_match_id: id,
             payer_address: payerAddress,
             payee_address: payeeAddress,
@@ -317,6 +319,37 @@ export function createPartyMarketMethods(query, config) {
         matchReferences.set(id, row);
         if (rawActionIndex != null) matchReferences.set(String(rawActionIndex), row);
         return row;
+    }
+
+    async function orderMatchActionRow(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        raw = walletAddressFields(raw, config);
+        const id = orderMatchId(raw);
+        if (!id) return null;
+        const forwardAsset = String(raw.forward_asset ?? raw.give_asset ?? '');
+        const backwardAsset = String(raw.backward_asset ?? raw.get_asset ?? '');
+        const [forwardDivisible, backwardDivisible] = await Promise.all([
+            assetDivisible(forwardAsset, raw.forward_asset_info ?? raw.give_asset_info),
+            assetDivisible(backwardAsset, raw.backward_asset_info ?? raw.get_asset_info),
+        ]);
+        const giveAmount = normalizedField(
+            raw, 'forward_quantity_normalized', 'forward_quantity', forwardDivisible,
+        ) ?? normalizedField(raw, 'give_quantity_normalized', 'give_quantity', forwardDivisible);
+        const getAmount = normalizedField(
+            raw, 'backward_quantity_normalized', 'backward_quantity', backwardDivisible,
+        ) ?? normalizedField(raw, 'get_quantity_normalized', 'get_quantity', backwardDivisible);
+        if (giveAmount == null || getAmount == null) return null;
+        const oneNative = (forwardAsset === nativeAsset) !== (backwardAsset === nativeAsset);
+        return {
+            ...raw,
+            action_index: id,
+            give_action_index: String(raw.tx1_index ?? raw.give_action_index ?? ''),
+            get_action_index: String(raw.tx0_index ?? raw.get_action_index ?? ''),
+            give_amount: giveAmount,
+            get_amount: getAmount,
+            settlement_type: oneNative ? 'coinpay' : 'instant',
+            status: actionValidity(raw.status),
+        };
     }
 
     async function dispenserRow(raw, reference) {
@@ -432,6 +465,17 @@ export function createPartyMarketMethods(query, config) {
         });
         let rows = await mapRows(response, (row) => marketMatchRow(row, tick1, tick2));
         if (address) rows = rows.filter((row) => row.tx0_address === address || row.tx1_address === address);
+        return listEnvelope(response, rows, opts);
+    }
+
+    async function getOrderMatches(value, type, opts = {}) {
+        if (!value) throw new TypeError('getOrderMatches: query is required');
+        let params;
+        if (type === 'block') params = { blockIndex: value };
+        else if (type === 'order') params = { orderHash: value };
+        else throw new TypeError('getOrderMatches: only block and order queries are supported');
+        const response = await query.getOrderMatches({ ...params, ...pageOptions(opts) });
+        const rows = await mapRows(response, orderMatchActionRow);
         return listEnvelope(response, rows, opts);
     }
 
@@ -570,6 +614,7 @@ export function createPartyMarketMethods(query, config) {
         getMarkets,
         getOrderbook,
         getOrderCancels,
+        getOrderMatches,
         getOrders,
     });
 }

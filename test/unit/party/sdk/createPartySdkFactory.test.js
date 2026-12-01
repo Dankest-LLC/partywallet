@@ -123,6 +123,137 @@ afterEach(() => {
 });
 
 describe('createPartySdkFactory balance source', () => {
+    it('serves Counterparty order transactions, block matches, and unheld asset lookup', async () => {
+        const txid = 'ab'.repeat(32);
+        const other = 'cd'.repeat(32);
+        const requested = [];
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            const url = new URL(String(input));
+            requested.push(url);
+            if (url.pathname === `/v2/transactions/${txid}`) return response({
+                result: {
+                    tx_hash: txid,
+                    tx_index: 77,
+                    transaction_type: 'order',
+                    events: [{ event: 'OPEN_ORDER', params: { tx_index: 77, status: 'open' } }],
+                },
+            });
+            if (url.pathname === '/v2/order_matches') return response({
+                result: [{
+                    id: `${txid}_${other}`,
+                    tx0_index: 77,
+                    tx0_hash: txid,
+                    tx1_index: 88,
+                    tx1_hash: other,
+                    tx0_address: 'bc1qcounterpartypayer',
+                    tx1_address: 'bc1qcounterpartypayee',
+                    forward_asset: 'BTC',
+                    forward_quantity_normalized: '0.25',
+                    backward_asset: 'UNHELD',
+                    backward_quantity: 2,
+                    backward_asset_info: { divisible: false },
+                    block_index: 100,
+                    status: 'pending',
+                }],
+                result_count: 1,
+            });
+            if (url.pathname === '/v2/assets/UNHELD') return response({
+                result: { asset: 'UNHELD', divisible: false, supply_normalized: '50' },
+            });
+            return response({ error: 'fixture miss' }, 404);
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'bitcoin-regtest',
+            explorerUrl: 'http://127.0.0.1:24000',
+        });
+
+        await expect(sdk.getTransaction(txid, 'tx_hash')).resolves.toMatchObject({
+            tx_hash: txid,
+            actions: [{ action: 'ORDER', action_index: '77', status: 'valid' }],
+        });
+        await expect(sdk.getOrderMatches('100', 'block')).resolves.toMatchObject({
+            data: [{
+                action_index: `${txid}_${other}`,
+                give_action_index: '88',
+                get_action_index: '77',
+                give_amount: '0.25',
+                get_amount: '2',
+                settlement_type: 'coinpay',
+            }],
+            total: 1,
+        });
+        await expect(sdk.getTokens('unheld', 'token', { limit: 20 })).resolves.toEqual({
+            data: [{
+                tick: 'UNHELD',
+                supply: '50',
+                max_supply: null,
+                description: null,
+                locked: false,
+                divisibility: 0,
+            }],
+            total: 1,
+        });
+        expect(requested.find((url) => url.pathname === '/v2/order_matches')
+            ?.searchParams.get('block_index')).toBe('100');
+    });
+
+    it('serves Dogeparty order transactions, block matches, and unheld asset lookup', async () => {
+        const txid = '12'.repeat(32);
+        const other = '34'.repeat(32);
+        const calls = [];
+        vi.stubGlobal('fetch', vi.fn(async (_input, init) => {
+            const request = JSON.parse(String(init.body));
+            calls.push(request);
+            let result = [];
+            if (request.method === 'get_transactions') {
+                result = [{ tx_hash: txid, tx_index: 19 }];
+            } else if (request.method === 'get_orders') {
+                result = [{ tx_hash: txid, tx_index: 19, status: 'open' }];
+            } else if (request.method === 'get_order_matches') {
+                result = [{
+                    id: `${txid}_${other}`,
+                    tx0_index: 19,
+                    tx0_hash: txid,
+                    tx1_index: 20,
+                    tx1_hash: other,
+                    tx0_address: 'nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi',
+                    tx1_address: 'neVatF3PnJ55aKqNEaHK64CyE4S2m6hpaZ',
+                    forward_asset: 'DOGE',
+                    forward_quantity: 25_000_000,
+                    backward_asset: 'UNHELD',
+                    backward_quantity: 2,
+                    status: 'pending',
+                    block_index: 100,
+                }];
+            } else if (request.method === 'get_asset_info') {
+                result = [{ asset: 'UNHELD', divisible: false, supply: 50 }];
+            }
+            return response({ jsonrpc: '2.0', id: request.id, result });
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'dogecoin-regtest' });
+
+        await expect(sdk.getTransaction(txid, 'tx_hash')).resolves.toMatchObject({
+            tx_hash: txid,
+            actions: [{ action: 'ORDER', action_index: '19', status: 'valid' }],
+        });
+        await expect(sdk.getOrderMatches('100', 'block')).resolves.toMatchObject({
+            data: [{
+                action_index: `${txid}_${other}`,
+                give_action_index: '20',
+                get_action_index: '19',
+                give_amount: '0.25',
+                get_amount: '2',
+                settlement_type: 'coinpay',
+            }],
+        });
+        await expect(sdk.getTokens('UNHELD', 'token')).resolves.toMatchObject({
+            data: [{ tick: 'UNHELD', divisibility: 0 }],
+            total: 1,
+        });
+        expect(calls.find((call) => call.method === 'get_order_matches')?.params.filters)
+            .toEqual({ field: 'block_index', op: '==', value: '100' });
+    });
+
     it('allows every protocol source and no XChain source in connect-src', () => {
         const sources = directivesFor()['connect-src'];
         expect(sources).toEqual(expect.arrayContaining(PARTY_CONNECT_SOURCES));
@@ -469,7 +600,9 @@ describe('createPartySdkFactory balance source', () => {
     });
 
     it('answers reachability probes from one protocol server read', async () => {
-        const fetch = vi.fn(async () => new Response(JSON.stringify({ result: { network: 'mainnet' } }), {
+        const fetch = vi.fn(async () => new Response(JSON.stringify({
+            network_info: { mainnet: { block_height: 123 } },
+        }), {
             status: 200,
             headers: { 'content-type': 'application/json' },
         }));
@@ -478,7 +611,11 @@ describe('createPartySdkFactory balance source', () => {
 
         await expect(sdk.encoder.ping()).resolves.toBe(true);
         await expect(sdk.hub.ping()).resolves.toBe(true);
-        await expect(sdk.getStatus()).resolves.toEqual({});
+        await expect(sdk.getStatus()).resolves.toEqual({
+            last_block: { BTC: 123 },
+            chain_tip: { BTC: 123 },
+            last_block_time: { BTC: 123 },
+        });
         expect(fetch).toHaveBeenCalledTimes(1);
         expect(new URL(String(fetch.mock.calls[0][0])).hostname.endsWith('xchain.io')).toBe(false);
     });

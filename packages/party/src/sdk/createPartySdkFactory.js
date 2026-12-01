@@ -318,6 +318,39 @@ function uniqueOwnedTokenRows(response) {
     return [...byTick.values()];
 }
 
+function detailRow(response) {
+    if (Array.isArray(response)) return response[0] ?? null;
+    if (Array.isArray(response?.result)) return response.result[0] ?? null;
+    if (response?.result && typeof response.result === 'object') return response.result;
+    return response && typeof response === 'object' ? response : null;
+}
+
+function transactionActions(raw, order) {
+    const actions = [];
+    for (const event of Array.isArray(raw?.events) ? raw.events : []) {
+        if (String(event?.event).toUpperCase() !== 'OPEN_ORDER') continue;
+        const params = event?.params && typeof event.params === 'object' ? event.params : {};
+        const index = params.tx_index ?? raw.tx_index;
+        if (index == null) continue;
+        actions.push({
+            ...params,
+            action: 'ORDER',
+            action_index: String(index),
+            status: /^invalid/i.test(String(params.status ?? '')) ? String(params.status) : 'valid',
+        });
+    }
+    if (actions.length > 0 || !order) return actions;
+    const index = order.tx_index ?? order.action_index;
+    if (index == null) return actions;
+    actions.push({
+        ...order,
+        action: 'ORDER',
+        action_index: String(index),
+        status: /^invalid/i.test(String(order.status ?? '')) ? String(order.status) : 'valid',
+    });
+    return actions;
+}
+
 // Merge holder rows by address (Counterparty lists balance, order escrow and dispenser escrow separately).
 function mergeHolderRows(rows) {
     const byAddress = new Map();
@@ -464,7 +497,18 @@ function createPartySdk(XChainSDKClass, options, config) {
     );
 
     const getTokens = async (address, type, opts = {}) => {
-        if (type !== 'address') throw new TypeError('getTokens: only address queries are supported');
+        if (type === 'token') {
+            const queryText = String(address ?? '').trim().toUpperCase();
+            if (!queryText) return { data: [], total: 0 };
+            const response = typeof query.searchAssets === 'function'
+                ? await query.searchAssets({ query: queryText, limit: opts.limit })
+                : [await query.getAssetInfo({ asset: queryText })].filter(Boolean);
+            const allRows = uniqueOwnedTokenRows(response);
+            const limit = positiveInteger(opts.limit, 20);
+            const data = allRows.slice(0, limit);
+            return { data, total: data.length };
+        }
+        if (type !== 'address') throw new TypeError('getTokens: only address and token queries are supported');
         const { limit, offset } = listPage(opts);
         const response = config.protocol === 'counterparty'
             ? await query.getOwnedAssets({ address, limit, offset, verbose: true })
@@ -499,22 +543,38 @@ function createPartySdk(XChainSDKClass, options, config) {
         };
     };
 
+    const getTransaction = async (txid, type = 'tx_hash') => {
+        if (type !== 'tx_hash') throw new TypeError('getTransaction: only tx_hash queries are supported');
+        const response = await query.getTransaction({ txid });
+        const raw = detailRow(response);
+        if (!raw) return null;
+        let order = null;
+        const hasOrderEvent = Array.isArray(raw.events)
+            && raw.events.some((event) => String(event?.event).toUpperCase() === 'OPEN_ORDER');
+        if (!hasOrderEvent && typeof query.getOrder === 'function'
+            && (config.protocol === 'dogeparty' || raw.transaction_type === 'order')) {
+            try { order = detailRow(await query.getOrder({ hash: txid })); } catch { order = null; }
+        }
+        return { ...raw, actions: transactionActions(raw, order) };
+    };
+
     // Answer reachability probes from the protocol server, sharing one read for 20 s.
     // (PartyWallet has no encoder or hub; the protocol API is the only service.)
     let healthRead = null;
     let healthAt = 0;
-    const protocolHealth = () => {
+    const protocolInfo = () => {
         if (!healthRead || Date.now() - healthAt > 20_000) {
             healthAt = Date.now();
             healthRead = Promise.resolve().then(() => query.getNetworkInfo());
             healthRead.catch(() => { healthRead = null; });
         }
-        return healthRead.then(() => true);
+        return healthRead;
     };
+    const protocolHealth = () => protocolInfo().then(() => true);
 
     // Report the chain clock in block heights: protocol orders expire at a block, not a time.
     const chainClock = async () => {
-        const info = await query.getNetworkInfo();
+        const info = await protocolInfo();
         const explorerNetwork = info?.network_info?.[config.networkKind === 'mainnet' ? 'mainnet' : 'testnet'];
         const height = Number(info?.block_height ?? info?.tipHeight ?? explorerNetwork?.block_height);
         if (!Number.isSafeInteger(height)) return {};
@@ -566,12 +626,13 @@ function createPartySdk(XChainSDKClass, options, config) {
         }, ['ping', 'broadcastTx'], 'encoder', network),
         decoder: party.decoder,
         hub: localSurface({ ping: protocolHealth }, ['ping'], 'hub', network),
-        getStatus: async () => { await protocolHealth(); return {}; },
+        getStatus: chainClock,
         getAddress,
         getBalances,
         getBalancesBatch: batchUnsupported,
         getHistory,
         getHolders,
+        getTransaction,
         getToken,
         getTokens,
         getUnconfirmed,

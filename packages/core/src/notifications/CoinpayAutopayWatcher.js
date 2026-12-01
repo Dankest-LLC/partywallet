@@ -472,7 +472,9 @@ export class CoinpayAutopayWatcher {
                 try {
                     const sdk = this._sdkRegistry.get(chainId);
                     matchesByBlock.set(blockIndex, await readBlockOrderMatches(sdk, blockIndex));
-                } catch {
+                } catch (e) {
+                    // PartyWallet fork seam: Surface protocol match reads that block automatic payment.
+                    this._log.warn(`CoinpayAutopayWatcher: match read failed for block ${blockIndex} on ${chainId}`, e);
                     matchesByBlock.set(blockIndex, null); // unavailable ≠ empty
                 }
             }

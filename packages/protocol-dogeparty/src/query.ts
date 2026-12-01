@@ -110,6 +110,13 @@ function optionalString(params: ProtocolParams, key: string): string | undefined
   return typeof value === "string" && value.trim() !== "" ? value : undefined;
 }
 
+function optionalFilterValue(params: ProtocolParams, key: string): string | undefined {
+  const value = params[key];
+  if (typeof value === "string" && value.trim() !== "") return value;
+  if (typeof value === "number" && Number.isSafeInteger(value)) return String(value);
+  return undefined;
+}
+
 function requiredHash(params: ProtocolParams): string {
   const hash = optionalString(params, "hash")
     ?? optionalString(params, "order_hash")
@@ -768,6 +775,24 @@ export class DogepartyQueryClient implements QueryClient {
     return this.#withIconUrl(metadata as JsonObject, asset);
   }
 
+  async searchAssets(params: ProtocolParams): Promise<unknown[]> {
+    const query = requiredString(params, "query").toUpperCase();
+    const row = await this.getAssetInfo({ asset: query });
+    return row && typeof row === "object" && !Array.isArray(row) ? [row] : [];
+  }
+
+  async getTransaction(params: ProtocolParams): Promise<unknown> {
+    const txid = optionalString(params, "txid") ?? optionalString(params, "tx_hash");
+    if (!txid || !/^[0-9a-f]{64}$/i.test(txid)) {
+      throw new TypeError("txid must be a 32-byte hexadecimal string");
+    }
+    const transactions = await this.#nodeRows(
+      "get_transactions",
+      [nodeFilter("tx_hash", txid)],
+    );
+    return transactions[0] ?? null;
+  }
+
   #withIconUrl(info: JsonObject, asset: string): JsonObject {
     const iconUrl = this.getAssetIconUrl(asset);
     return iconUrl === null ? { ...info } : { ...info, iconUrl };
@@ -821,7 +846,7 @@ export class DogepartyQueryClient implements QueryClient {
   }
 
   async #nodeRows(
-    method: "get_balances" | "get_dispensers" | "get_issuances" | "get_order_matches" | "get_orders",
+    method: "get_balances" | "get_dispensers" | "get_issuances" | "get_order_matches" | "get_orders" | "get_transactions",
     filters: readonly NodeFilter[],
   ): Promise<unknown[]> {
     const { rows } = await readAllNodeRows(
@@ -920,6 +945,23 @@ export class DogepartyQueryClient implements QueryClient {
     const statusFilters = status ? [nodeFilter("status", status)] : [];
     const asset1 = optionalString(params, "asset1");
     const asset2 = optionalString(params, "asset2");
+    const blockIndex = optionalFilterValue(params, "blockIndex")
+      ?? optionalFilterValue(params, "block_index");
+    const orderHash = optionalString(params, "orderHash")
+      ?? optionalString(params, "order_hash");
+    if (blockIndex) {
+      return this.#nodeRows("get_order_matches", [
+        nodeFilter("block_index", blockIndex),
+        ...statusFilters,
+      ]);
+    }
+    if (orderHash) {
+      const [first, second] = await Promise.all([
+        this.#nodeRows("get_order_matches", [nodeFilter("tx0_hash", orderHash), ...statusFilters]),
+        this.#nodeRows("get_order_matches", [nodeFilter("tx1_hash", orderHash), ...statusFilters]),
+      ]);
+      return uniqueNodeRows([...first, ...second]);
+    }
     if (asset1 && asset2) {
       const [forward, reverse] = await Promise.all([
         this.#nodeRows("get_order_matches", [
