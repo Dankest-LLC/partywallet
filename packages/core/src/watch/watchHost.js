@@ -2,8 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { isNativeShell } from '../shared/nativeShell.js';
+import { priceToleranceFor, tokenFiatSeries } from '../shared/utils/portfolioValueHistory.js';
+import { buildWatchDetail } from './buildWatchDetail.js';
 import { buildWatchSnapshot } from './buildWatchSnapshot.js';
+import { fetchWatchImage } from './watchImages.js';
+import { watchChart } from './watchChart.js';
 import { createWatchBridge } from './watchBridge.js';
+import { rasterWatchIcon } from './watchRaster.js';
 import { createWatchSync } from './watchSync.js';
 
 export function createPendingRequestSlot({
@@ -100,6 +105,8 @@ export function stopWatchHost() {
 export async function startWatchHost({
     target = globalThis,
     bridge = createWatchBridge(),
+    fetchImage = fetchWatchImage,
+    rasterIcon = rasterWatchIcon,
     now = Date.now,
     setTimer = setTimeout,
     clearTimer = clearTimeout,
@@ -114,6 +121,58 @@ export async function startWatchHost({
     const sync = createWatchSync({ bridge, now, setTimer, clearTimer });
     let homeState;
     let testAlert;
+    let detailRun = 0;
+    const priceHistory = (row, state) => {
+        if (row.kind === 'native') return state.nativePriceMap?.[row.chainId]?.sparkline;
+        const prices = state.tokenPrices?.get?.(`${row.chainId}|hour`);
+        const series = tokenFiatSeries(prices?.byTick?.get?.(String(row.tick).toUpperCase()), {
+            coinOracle: prices?.coinOracle,
+            toleranceMs: priceToleranceFor({ source: 'hourly' }),
+        });
+        return series?.map((point) => point[1]);
+    };
+    const sendDetails = async (state) => {
+        const run = ++detailRun;
+        if (state.settings?.watch?.enabled === false) return;
+        const images = new Map();
+        const prepared = await Promise.all((state.rows ?? []).slice(0, 50).map(async (row) => {
+            let image;
+            if (row?.imageUrl) {
+                let pending = images.get(row.imageUrl);
+                if (!pending) {
+                    pending = Promise.resolve(fetchImage({ source: row.imageUrl, settings: state.settings }))
+                        .then((source) => rasterIcon(source))
+                        .catch(() => null);
+                    images.set(row.imageUrl, pending);
+                }
+                const candidate = await pending;
+                if (candidate?.kind === 'image' && candidate.hash) image = candidate;
+            }
+            const tokenId = `${row.chainId}:${row.tick}`;
+            const chart = watchChart(priceHistory(row, state));
+            const cached = buildWatchDetail({ ...row, id: tokenId }, {
+                ...state,
+                artworkHash: image?.hash,
+            });
+            const detail = cached || chart || image ? {
+                ...(cached || { v: 1, tokenId }),
+                ...(image ? { artworkHash: image.hash } : {}),
+                ...(chart ? { chart } : {}),
+            } : null;
+            return { detail, image, imageUrl: row.imageUrl };
+        }));
+        if (run !== detailRun || homeState !== state || activeHost?.sync !== sync) return;
+        const hashByImageUrl = new Map();
+        for (const item of prepared) {
+            if (item.image) {
+                hashByImageUrl.set(item.imageUrl, item.image.hash);
+                sync.sendImage(item.image);
+            }
+            if (item.detail) sync.sendDetail(item.detail);
+        }
+        homeState = { ...state, hashByImageUrl };
+        send();
+    };
     const send = (options) => {
         if (!homeState) return false;
         const currentTime = now();
@@ -157,6 +216,7 @@ export async function startWatchHost({
                 }
             }
             send();
+            void sendDetails(state);
         },
     };
     if (pendingHomeState !== undefined) {

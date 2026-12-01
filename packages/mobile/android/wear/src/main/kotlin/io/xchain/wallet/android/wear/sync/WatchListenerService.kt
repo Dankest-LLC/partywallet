@@ -11,6 +11,7 @@ import io.xchain.wallet.android.wear.complication.WalletComplicationService
 import io.xchain.wallet.android.wear.data.ImageCache
 import io.xchain.wallet.android.wear.data.SnapshotStore
 import io.xchain.wallet.android.wear.data.WatchPaths
+import io.xchain.wallet.android.wear.data.WatchPrefs
 import io.xchain.wallet.android.wear.tile.BalanceTileService
 import java.io.File
 import java.io.InputStream
@@ -70,7 +71,10 @@ class WatchListenerService : WearableListenerService() {
         val store = SnapshotStore(this)
         val storedAt = store.latest?.get("builtAt")?.jsonPrimitive?.longOrNull
         val actions = ListenerActions.forEvent(WatchPaths.classify(WatchPaths.STATE), enabled, builtAt, storedAt)
-        if (ListenerActions.Action.WIPE in actions) store.wipe()
+        if (ListenerActions.Action.WIPE in actions) {
+            WatchPrefs(this).watchEnabled = false
+            store.wipe()
+        }
         if (ListenerActions.Action.REFRESH_GLANCES in actions) refresh(this)
     }
 

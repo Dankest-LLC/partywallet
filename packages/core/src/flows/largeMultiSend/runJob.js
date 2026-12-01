@@ -1,0 +1,454 @@
+// Copyright © 2025–2026 Dankest, LLC
+// Based on XChain Platform by Dankest, LLC – https://dankest.llc
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { multipartFundingEncoderOpts } from '../multipartFundingOpts.js';
+import { matchFundingOutputs } from '../multipartFundingMatch.js';
+import { isAlreadyOnNetworkRejection } from '../broadcastPermanence.js';
+import { checkEnvelopeReveal } from '../envelopeRevealCheck.js';
+
+const MAX_FUNDING_OUTPUTS = 24;
+
+function abortError(signal) {
+    if (signal?.reason instanceof Error) return signal.reason;
+    if (typeof DOMException === 'function') {
+        return new DOMException('The job was cancelled.', 'AbortError');
+    }
+    return Object.assign(new Error('The job was cancelled.'), { name: 'AbortError' });
+}
+function assertNotAborted(signal) {
+    if (signal?.aborted) throw abortError(signal);
+}
+
+async function report(onProgress, phase, data = {}) {
+    if (typeof onProgress === 'function') await onProgress(phase, data);
+}
+
+async function relay(encoder, txHex) {
+    try {
+        await encoder.broadcastTx(txHex);
+    } catch (error) {
+        if (!isAlreadyOnNetworkRejection(error)) throw error;
+    }
+}
+
+function cloneJob(job) {
+    return {
+        ...job,
+        batches: job.batches.map((batch) => ({ state: 'planned', ...batch })),
+    };
+}
+
+async function readJob(store, supplied) {
+    const read = store?.getJob ?? store?.get;
+    if (typeof read !== 'function') return cloneJob(supplied);
+    const stored = await read.call(store, supplied.jobId);
+    return cloneJob(stored ?? supplied);
+}
+
+async function writeJob(store, job) {
+    const write = store?.putJob ?? store?.put ?? store?.saveJob ?? store?.save;
+    if (typeof write !== 'function') {
+        throw new TypeError('runJob: store must provide putJob, put, saveJob or save');
+    }
+    await write.call(store, job);
+    return job;
+}
+
+async function patchBatch(ctx, index, patch) {
+    const batches = ctx.job.batches.map((batch) => (
+        batch.index === index ? { ...batch, ...patch } : batch
+    ));
+    ctx.job = await writeJob(ctx.store, { ...ctx.job, batches });
+    return ctx.job.batches.find((batch) => batch.index === index);
+}
+
+async function patchBatches(ctx, patches) {
+    const batches = ctx.job.batches.map((batch) => (
+        patches.has(batch.index) ? { ...batch, ...patches.get(batch.index) } : batch
+    ));
+    ctx.job = await writeJob(ctx.store, { ...ctx.job, batches });
+}
+
+function sourceOf(job) {
+    if (typeof job.from === 'string') {
+        return { address: job.from, publicKey: job.publicKey };
+    }
+    return job.from;
+}
+
+async function highFeeRate(sdk) {
+    const owner = typeof sdk?.getFeeTiers === 'function' ? sdk : sdk?.encoder;
+    const read = owner?.getFeeTiers ?? owner?.estimate_fee;
+    if (typeof read !== 'function') throw new Error('runJob: SDK fee rate is required');
+    const tiers = await read.call(owner);
+    const high = tiers?.high?.rate ?? tiers?.high;
+    if (!Number.isFinite(high) || high <= 0) throw new Error('runJob: invalid high fee rate');
+    return Number(high);
+}
+
+function exactPositive(value, label) {
+    const number = typeof value === 'object' && value !== null
+        ? (value.fundingValue ?? value.outputValue ?? value.required ?? value.value
+            ?? value.total ?? value.fee)
+        : value;
+    if (!Number.isSafeInteger(number) || number <= 0) {
+        throw new TypeError(`runJob: invalid funding value for batch ${label}`);
+    }
+    return number;
+}
+
+function quoteValues(quote, batches) {
+    const values = Array.isArray(quote)
+        ? quote
+        : (quote?.batchValues ?? quote?.outputs ?? quote?.batches ?? quote?.batchFees);
+    if (!Array.isArray(values) || values.length !== batches.length) {
+        throw new TypeError('runJob: fee estimate must contain one funding value per batch');
+    }
+    return batches.map((batch, position) => {
+        if (quote?.batches && values.every((value) => value && typeof value === 'object')) {
+            const matched = values.find((value) => value.index === batch.index) ?? values[position];
+            return exactPositive(matched, batch.index);
+        }
+        return exactPositive(values[position], batch.index);
+    });
+}
+
+function normalizeOutput(output, index) {
+    return {
+        vout: Number(output.vout ?? output.index ?? output.n ?? index),
+        address: output.address ?? output.scriptPubKey?.address,
+        value: output.value,
+        scriptPubKey: typeof output.scriptPubKey === 'string'
+            ? output.scriptPubKey
+            : (output.scriptPubKey?.hex ?? output.scriptPubKeyHex ?? output.script),
+    };
+}
+
+function fundingOutputs(sdk, encoded, signed) {
+    const direct = signed.outputs ?? encoded.outputs;
+    if (Array.isArray(direct)) return direct.map(normalizeOutput);
+    const decomposed = sdk.wallet.decomposePsbt(encoded.psbt);
+    return (decomposed.outputs || []).map(normalizeOutput);
+}
+
+function signingPaths(sdk, psbtHex, source) {
+    const key = source.derivationPath
+        ? { path: source.derivationPath }
+        : { addressId: source.addressId };
+    let count = 1;
+    try { count = Math.max(1, sdk.wallet.decomposePsbt(psbtHex).inputs.length); } catch {}
+    return Array.from({ length: count }, (_unused, inputIndex) => ({ ...key, inputIndex }));
+}
+
+async function sign(ctx, psbtHex, extra = {}) {
+    return ctx.signer.signPsbt({
+        psbtHex,
+        chainId: ctx.job.chain,
+        signingPaths: signingPaths(ctx.sdk, psbtHex, ctx.source),
+        ...extra,
+    });
+}
+
+async function persistFundingWave(ctx, batches, outputs, signed) {
+    const patches = new Map(batches.map((batch, position) => [batch.index, {
+        fundingOutpoint: outputs[position],
+        fundingState: 'signed',
+        fundingTxHex: signed.txHex,
+        fundingTxid: signed.txid,
+    }]));
+    await patchBatches(ctx, patches);
+    await report(ctx.onProgress, 'funding-signed', {
+        batchIndexes: batches.map((batch) => batch.index), txid: signed.txid,
+    });
+    assertNotAborted(ctx.signal);
+    await relay(ctx.sdk.encoder, signed.txHex);
+    const broadcast = new Map(batches.map((batch) => [batch.index, { fundingState: 'broadcast' }]));
+    await patchBatches(ctx, broadcast);
+    await report(ctx.onProgress, 'funding-broadcast', {
+        batchIndexes: batches.map((batch) => batch.index), txid: signed.txid,
+    });
+    assertNotAborted(ctx.signal);
+}
+
+async function resumeFunding(ctx) {
+    const pending = new Map();
+    for (const batch of ctx.job.batches) {
+        if (batch.fundingState !== 'signed' || !batch.fundingTxHex) continue;
+        const key = batch.fundingTxid ?? batch.fundingTxHex;
+        if (!pending.has(key)) pending.set(key, []);
+        pending.get(key).push(batch);
+    }
+    for (const batches of pending.values()) {
+        assertNotAborted(ctx.signal);
+        await relay(ctx.sdk.encoder, batches[0].fundingTxHex);
+        const patches = new Map(batches.map((batch) => [batch.index, { fundingState: 'broadcast' }]));
+        await patchBatches(ctx, patches);
+        await report(ctx.onProgress, 'funding-rebroadcast', {
+            batchIndexes: batches.map((batch) => batch.index), txid: batches[0].fundingTxid,
+        });
+    }
+}
+
+async function ensureFunding(ctx) {
+    await resumeFunding(ctx);
+    const unfunded = ctx.job.batches.filter((batch) => !batch.fundingOutpoint);
+    if (unfunded.length === 0) {
+        if (ctx.job.batches.some((batch) => batch.state === 'planned')) {
+            ctx.rate = await highFeeRate(ctx.sdk);
+        }
+        return;
+    }
+    const rate = await highFeeRate(ctx.sdk);
+    ctx.rate = rate;
+    const quote = await ctx.estimateFee(ctx.job, rate);
+    const allValues = quoteValues(quote, ctx.job.batches);
+    const valueByIndex = new Map(ctx.job.batches.map((batch, index) => [batch.index, allValues[index]]));
+
+    for (let start = 0; start < unfunded.length; start += MAX_FUNDING_OUTPUTS) {
+        assertNotAborted(ctx.signal);
+        const wave = unfunded.slice(start, start + MAX_FUNDING_OUTPUTS);
+        const values = wave.map((batch) => valueByIndex.get(batch.index));
+        const request = multipartFundingEncoderOpts({ source: ctx.source, pieceValues: values, rate });
+        const encoded = await ctx.sdk.encoder.createTx(request);
+        const signed = await sign(ctx, encoded.psbt);
+        const outputs = matchFundingOutputs(
+            request.customOutputs,
+            fundingOutputs(ctx.sdk, encoded, signed),
+            signed.txid,
+        );
+        await persistFundingWave(ctx, wave, outputs, signed);
+    }
+}
+
+function verdictMap(result, batches) {
+    const source = Array.isArray(result) ? result : (result?.batches ?? result?.verdicts ?? result);
+    const map = new Map();
+    if (Array.isArray(source)) {
+        source.forEach((entry, position) => {
+            const index = entry && typeof entry === 'object'
+                ? (entry.index ?? entry.batchIndex ?? batches[position]?.index)
+                : batches[position]?.index;
+            const verdict = entry && typeof entry === 'object'
+                ? (entry.verdict ?? entry.result ?? entry.status)
+                : entry;
+            if (index !== undefined && verdict) map.set(index, verdict);
+        });
+        return map;
+    }
+    if (source && typeof source === 'object') {
+        for (const batch of batches) {
+            const entry = source[batch.index] ?? source[String(batch.index)];
+            const verdict = entry && typeof entry === 'object'
+                ? (entry.verdict ?? entry.result ?? entry.status)
+                : entry;
+            if (verdict) map.set(batch.index, verdict);
+        }
+    }
+    return map;
+}
+
+function storedHex(batch) {
+    return batch.txHex ?? batch.signedHex;
+}
+
+async function broadcastStored(ctx, batch, phase = 'rebroadcast') {
+    if (batch.commitTxHex) await relay(ctx.sdk.encoder, batch.commitTxHex);
+    const txHex = storedHex(batch);
+    if (typeof txHex !== 'string' || txHex.length === 0) {
+        throw new Error(`runJob: batch ${batch.index} has no stored signed transaction`);
+    }
+    await relay(ctx.sdk.encoder, txHex);
+    const txid = batch.txid ?? batch.txids?.at(-1);
+    const updated = await patchBatch(ctx, batch.index, { state: 'broadcast', txid });
+    await report(ctx.onProgress, phase, { batchIndex: batch.index, txid });
+    assertNotAborted(ctx.signal);
+    return updated;
+}
+
+async function applyReconciliation(ctx) {
+    const result = await ctx.reconcile(ctx.job, ctx.sdk);
+    const verdicts = verdictMap(result, ctx.job.batches);
+    const unresolved = ctx.job.batches.some((batch) => (
+        (batch.state === 'signed' || batch.state === 'broadcast')
+        && (verdicts.get(batch.index) ?? 'unknown') === 'unknown'
+    )) || [...verdicts.values()].includes('unknown');
+    if (unresolved) {
+        await report(ctx.onProgress, 'waiting', { reason: 'reconcile-unknown' });
+        return 'waiting';
+    }
+
+    for (const batch of ctx.job.batches) {
+        const verdict = verdicts.get(batch.index);
+        if (verdict === 'done' && batch.state !== 'confirmed') {
+            await patchBatch(ctx, batch.index, { state: 'confirmed' });
+            await report(ctx.onProgress, 'confirmed', { batchIndex: batch.index, txid: batch.txid });
+            assertNotAborted(ctx.signal);
+        } else if (verdict === 'stop') {
+            await patchBatch(ctx, batch.index, { state: 'stopped', stopReason: 'reconcile-stop' });
+            await report(ctx.onProgress, 'stopped', { batchIndex: batch.index, reason: 'reconcile-stop' });
+            return 'stopped';
+        }
+    }
+    ctx.verdicts = verdicts;
+    return null;
+}
+
+function mismatch(batch) {
+    const error = new Error(`runJob: batch ${batch.index} action does not match its approved plan`);
+    error.code = 'LARGE_MULTI_SEND_ACTION_MISMATCH';
+    return error;
+}
+
+function assertEnvelopeAction(ctx, batch, encoded) {
+    if (!encoded?.revealPsbt || !encoded?.envelope) throw mismatch(batch);
+    const decodeRevealAction = ctx.sdk?.decoder?.decodeActionFromPsbt;
+    const assertEnvelopeCarrierBinding = ctx.sdk?.decoder?.assertEnvelopeCarrierBinding;
+    if (typeof decodeRevealAction !== 'function'
+        || typeof assertEnvelopeCarrierBinding !== 'function') throw mismatch(batch);
+    let commit;
+    let reveal;
+    try {
+        commit = ctx.sdk.wallet.decomposePsbt(encoded.psbt);
+        reveal = ctx.sdk.wallet.decomposePsbt(encoded.revealPsbt);
+    } catch {
+        throw mismatch(batch);
+    }
+    const verdict = checkEnvelopeReveal({
+        commit,
+        reveal,
+        envelope: encoded.envelope,
+        ownAddresses: [ctx.source.address],
+        actionString: batch.actionString,
+        approvedActionString: batch.actionString,
+        rawData: null,
+        decodeRevealAction: () => decodeRevealAction.call(ctx.sdk.decoder, encoded.revealPsbt),
+        revealPsbt: encoded.revealPsbt,
+        network: ctx.sdk.config?.network ?? ctx.job.chain,
+        assertEnvelopeCarrierBinding,
+    });
+    if (!verdict.ok) throw mismatch(batch);
+}
+
+function assertDataAction(ctx, batch, encoded) {
+    const assertCarrierBinding = ctx.sdk?.decoder?.assertCarrierBinding;
+    if (typeof assertCarrierBinding !== 'function' || typeof encoded?.psbt !== 'string') {
+        throw mismatch(batch);
+    }
+    try {
+        assertCarrierBinding.call(ctx.sdk.decoder, {
+            psbt: encoded.psbt,
+            actionString: batch.actionString,
+            encoding: encoded.encoding,
+            carrierScripts: encoded.carrierScripts,
+            rawData: null,
+            network: ctx.sdk.config?.network ?? ctx.job.chain,
+            label: `large multi-send batch ${batch.index}`,
+        });
+    } catch {
+        throw mismatch(batch);
+    }
+}
+
+function assertPlannedAction(ctx, batch, encoded) {
+    if (ctx.job.carrier === 'envelope') {
+        assertEnvelopeAction(ctx, batch, encoded);
+        return;
+    }
+    assertDataAction(ctx, batch, encoded);
+}
+
+function batchEncoderOpts(ctx, batch) {
+    return {
+        data: batch.actionString,
+        pubkey: ctx.source.address,
+        compressedPubKey: ctx.source.publicKey,
+        sourceAddress: ctx.source.address,
+        change: ctx.source.address,
+        utxos: [batch.fundingOutpoint],
+        compress: false,
+        feePerKb: ctx.rate * 1000,
+        ...(ctx.job.carrier === 'envelope' ? {
+            encoding: 'TAPROOT',
+            options: { exactInputs: true, signerSupportsTapscript: true },
+        } : { options: { exactInputs: true } }),
+    };
+}
+
+async function composeAndSign(ctx, batch) {
+    const encoded = await ctx.sdk.encoder.createTx(batchEncoderOpts(ctx, batch));
+    try {
+        assertPlannedAction(ctx, batch, encoded);
+    } catch (error) {
+        await patchBatch(ctx, batch.index, { state: 'stopped', stopReason: error.code });
+        await report(ctx.onProgress, 'stopped', { batchIndex: batch.index, reason: error.code });
+        return null;
+    }
+
+    const commit = await sign(ctx, encoded.psbt);
+    let carrier = commit;
+    if (encoded.revealPsbt) {
+        carrier = await sign(ctx, encoded.revealPsbt, { envelopeReveal: true });
+    }
+    const patch = {
+        state: 'signed',
+        signedHex: carrier.txHex,
+        txHex: carrier.txHex,
+        txid: carrier.txid,
+        txids: carrier === commit ? [commit.txid] : [commit.txid, carrier.txid],
+        ...(carrier === commit ? {} : { commitTxHex: commit.txHex, commitTxid: commit.txid }),
+    };
+    const signed = await patchBatch(ctx, batch.index, patch);
+    await report(ctx.onProgress, 'signed', { batchIndex: batch.index, txid: carrier.txid });
+    assertNotAborted(ctx.signal);
+    return signed;
+}
+
+/**
+ * Run or resume an approved large multi-send job.
+ *
+ * @param {object} options
+ * @returns {Promise<{status: 'complete'|'waiting'|'stopped', job: object}>}
+ */
+export async function runJob({
+    job, store, reconcile, estimateFee, signer, sdk, onProgress, signal,
+}) {
+    if (!job || !Array.isArray(job.batches)) throw new TypeError('runJob: invalid job');
+    if (typeof reconcile !== 'function') throw new TypeError('runJob: reconcile is required');
+    if (typeof estimateFee !== 'function') throw new TypeError('runJob: estimateFee is required');
+    if (!signer?.signPsbt || !sdk?.encoder) throw new TypeError('runJob: signer and SDK are required');
+
+    const current = await readJob(store, job);
+    const ctx = {
+        job: current, store, reconcile, estimateFee, signer, sdk,
+        onProgress, signal, source: sourceOf(current), verdicts: new Map(), rate: null,
+    };
+    assertNotAborted(signal);
+    const reconciled = await applyReconciliation(ctx);
+    if (reconciled) return { status: reconciled, job: ctx.job };
+
+    await ensureFunding(ctx);
+    for (const candidate of ctx.job.batches) {
+        let batch = ctx.job.batches.find((item) => item.index === candidate.index);
+        if (batch.state === 'confirmed') continue;
+        if (batch.state === 'stopped') return { status: 'stopped', job: ctx.job };
+        assertNotAborted(signal);
+
+        if (ctx.verdicts.get(batch.index) === 'rebroadcast') {
+            batch = await broadcastStored(ctx, batch);
+            continue;
+        }
+        if (batch.state === 'signed') {
+            await report(onProgress, 'waiting', { batchIndex: batch.index, reason: 'reconcile-required' });
+            return { status: 'waiting', job: ctx.job };
+        }
+        if (batch.state === 'broadcast') continue;
+
+        batch = await composeAndSign(ctx, batch);
+        if (!batch) return { status: 'stopped', job: ctx.job };
+        await broadcastStored(ctx, batch, 'broadcast');
+    }
+    await report(onProgress, 'complete', { jobId: ctx.job.jobId });
+    return { status: 'complete', job: ctx.job };
+}

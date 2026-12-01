@@ -3,9 +3,11 @@
 
 package io.xchain.wallet.android.wear
 
+import android.content.Context
 import io.xchain.wallet.android.wear.data.SnapshotFile
 import io.xchain.wallet.android.wear.data.SnapshotStore
 import io.xchain.wallet.android.wear.data.WatchAge
+import io.xchain.wallet.android.wear.data.WatchPrefs
 import java.io.File
 import java.nio.file.Files
 import kotlinx.serialization.json.jsonArray
@@ -17,12 +19,20 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
+@RunWith(RobolectricTestRunner::class)
 class SnapshotStoreTest {
+    private lateinit var context: Context
     private lateinit var directory: File
 
     @Before
     fun setUp() {
+        context = RuntimeEnvironment.getApplication()
+        context.deleteSharedPreferences(WatchPrefs.PREFS_NAME)
+        File(context.filesDir, SnapshotStore.DIRECTORY_NAME).deleteRecursively()
         directory = Files.createTempDirectory("snapshot-store-").toFile()
     }
 
@@ -74,6 +84,16 @@ class SnapshotStoreTest {
         assertNull(store.latest)
         assertFalse(directory.resolve(SnapshotFile.FILE_NAME).exists())
         assertNull(SnapshotStore(directory).latest)
+    }
+
+    @Test
+    fun disabledSnapshotPersistsWatchPreferenceWithoutBalanceData() {
+        val store = SnapshotStore(context)
+
+        assertTrue(store.save(fixture("snapshot-disabled.json")))
+
+        assertNull(SnapshotStore(context).latest)
+        assertFalse(WatchPrefs(context).watchEnabled)
     }
 
     @Test

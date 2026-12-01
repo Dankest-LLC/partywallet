@@ -34,6 +34,8 @@ const messages = {
     'watch.sendTestAlert': 'Send Test Alert',
     'watch.testAlert.title': 'Test alert',
     'watch.testAlert.body': 'Your watch is getting alerts.',
+    'watch.testAlert.notificationError':
+        'Notifications are off for XChain Wallet. Open Settings, Preferences, Notifications and allow them to send the test alert.',
     'watch.removeData': 'Remove Watch Data',
     'watch.newActivity.title': 'New activity',
     'watch.newActivity.body': 'Open XChain Wallet to see what changed.',

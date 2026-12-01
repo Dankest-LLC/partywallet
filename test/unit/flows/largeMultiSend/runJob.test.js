@@ -1,0 +1,314 @@
+// @vitest-environment node
+// Copyright © 2025–2026 Dankest, LLC
+// Based on XChain Platform by Dankest, LLC – https://dankest.llc
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { describe, expect, it, vi } from 'vitest';
+import { runJob } from '../../../../packages/core/src/flows/largeMultiSend/runJob.js';
+
+const SOURCE = Object.freeze({
+    address: 'bcrt1qmultisendsource',
+    publicKey: `02${'11'.repeat(32)}`,
+    addressId: 'address-1',
+});
+function plan() {
+    return {
+        jobId: 'job-1',
+        chain: 'bitcoin-regtest',
+        from: SOURCE,
+        carrier: 'data',
+        batches: [0, 1, 2].map((index) => ({
+            index,
+            firstRow: index * 10,
+            rowCount: 10,
+            actionString: `SEND|1|TOKEN|destination-${index}|${index + 1}`,
+        })),
+    };
+}
+
+function memoryStore(initial, onPut) {
+    let value = structuredClone(initial);
+    return {
+        get: vi.fn(async () => structuredClone(value)),
+        put: vi.fn(async (next) => {
+            value = structuredClone(next);
+            await onPut?.(structuredClone(value));
+        }),
+        value: () => structuredClone(value),
+    };
+}
+
+function harness({ initial = plan(), mismatchAt = -1, missingAt = -1, crashHex = null, onPut } = {}) {
+    const network = new Set();
+    const broadcasts = [];
+    const composed = new Map();
+    let fundingBuild = 0;
+    const createTx = vi.fn(async (request) => {
+        if (request.customOutputs) {
+            const psbt = fundingBuild === 0 ? 'funding-psbt' : `funding-psbt-${fundingBuild}`;
+            fundingBuild += 1;
+            return {
+                psbt,
+                outputs: request.customOutputs.map((output, vout) => ({
+                    ...output, vout, scriptPubKey: `funding-script-${vout}`,
+                })),
+            };
+        }
+        const index = Number(request.data.split('-').at(-1).split('|')[0]);
+        const carriedAction = index === missingAt
+            ? null
+            : (index === mismatchAt ? `${request.data}x` : request.data);
+        if (request.encoding === 'TAPROOT') {
+            const psbt = `batch-commit-${index}`;
+            const revealPsbt = `batch-reveal-${index}`;
+            const envelope = {
+                commitTxid: `commit-txid-${index}`,
+                commitVout: 0,
+                commitValue: 900,
+                commitAddress: `bcrt1penvelope${index}`,
+            };
+            composed.set(psbt, {
+                inputs: [{}],
+                outputs: [{
+                    address: envelope.commitAddress,
+                    value: envelope.commitValue,
+                    scriptPubKeyHex: `envelope-script-${index}`,
+                }],
+            });
+            composed.set(revealPsbt, {
+                actionString: carriedAction,
+                inputs: [{
+                    prevTxHash: envelope.commitTxid,
+                    prevTxIndex: envelope.commitVout,
+                    value: envelope.commitValue,
+                    scriptPubKeyHex: `envelope-script-${index}`,
+                }],
+                outputs: [{ address: SOURCE.address, value: 800 }],
+            });
+            return {
+                psbt,
+                revealPsbt,
+                envelope,
+                actionString: request.data,
+                encoding: 'TAPROOT',
+            };
+        }
+        const psbt = `batch-psbt-${index}`;
+        composed.set(psbt, {
+            actionString: carriedAction,
+            inputs: [{}],
+            outputs: [],
+        });
+        return {
+            psbt,
+            actionString: request.data,
+            encoding: 'OP_RETURN',
+        };
+    });
+    const encoder = {
+        createTx,
+        getFeeTiers: vi.fn(async () => ({ high: { rate: 2 } })),
+        broadcastTx: vi.fn(async (hex) => {
+            broadcasts.push(hex);
+            network.add(hex);
+            if (hex === crashHex) throw new Error('process crashed after relay accepted the tx');
+        }),
+    };
+    const signer = {
+        signPsbt: vi.fn(async ({ psbtHex }) => {
+            const suffix = psbtHex.startsWith('funding-psbt')
+                ? psbtHex.replace('funding-psbt', 'funding')
+                : psbtHex.split('-').at(-1);
+            return { txHex: `signed-${suffix}`, txid: `txid-${suffix}` };
+        }),
+    };
+    const sdk = {
+        encoder,
+        wallet: {
+            decomposePsbt: vi.fn((psbt) => composed.get(psbt) ?? { inputs: [{}], outputs: [] }),
+        },
+        decoder: {
+            assertCarrierBinding: vi.fn(({ psbt, actionString }) => {
+                const carried = composed.get(psbt)?.actionString;
+                if (carried !== actionString) throw new Error('carrier mismatch');
+            }),
+            decodeActionFromPsbt: vi.fn((psbt) => {
+                const carried = composed.get(psbt)?.actionString;
+                return carried === null
+                    ? { ok: false, reason: 'NO_ACTION' }
+                    : { ok: true, actionString: carried };
+            }),
+            assertEnvelopeCarrierBinding: vi.fn(({ revealPsbt, actionString }) => {
+                const carried = composed.get(revealPsbt)?.actionString;
+                if (carried !== actionString) throw new Error('envelope carrier mismatch');
+            }),
+        },
+        config: { network: 'regtest' },
+    };
+    const store = memoryStore(initial, onPut);
+    const reconcile = vi.fn(async (job) => job.batches.map((batch) => {
+        if (batch.state === 'confirmed') return 'done';
+        if (batch.state === 'signed') return network.has(batch.txHex) ? 'done' : 'rebroadcast';
+        if (batch.state === 'broadcast') return 'done';
+        return null;
+    }));
+    const estimateFee = vi.fn(async (job) => ({
+        batchValues: job.batches.map((_batch, index) => 1200 + (index * 100)),
+    }));
+    const options = { job: initial, store, reconcile, estimateFee, signer, sdk };
+    return { broadcasts, createTx, encoder, estimateFee, network, options, sdk, signer, store };
+}
+
+function actionBroadcasts(h) {
+    return h.broadcasts.filter((hex) => hex.startsWith('signed-') && !hex.startsWith('signed-funding'));
+}
+
+describe('runJob', () => {
+    it('funds three batches once and broadcasts each approved action in order', async () => {
+        const h = harness();
+        const progress = vi.fn();
+        const result = await runJob({ ...h.options, onProgress: progress });
+
+        expect(result.status).toBe('complete');
+        expect(h.broadcasts).toEqual(['signed-funding', 'signed-0', 'signed-1', 'signed-2']);
+        expect(h.encoder.createTx.mock.calls[0][0].customOutputs).toEqual([
+            { address: SOURCE.address, value: 1200 },
+            { address: SOURCE.address, value: 1300 },
+            { address: SOURCE.address, value: 1400 },
+        ]);
+        expect(h.encoder.createTx.mock.calls[1][0]).toMatchObject({
+            data: plan().batches[0].actionString,
+            feePerKb: 2000,
+            utxos: [{ txid: 'txid-funding', vout: 0, value: 1200 }],
+        });
+        expect(h.store.value().batches.map((batch) => batch.state))
+            .toEqual(['broadcast', 'broadcast', 'broadcast']);
+        expect(progress).toHaveBeenCalledWith('complete', { jobId: 'job-1' });
+    });
+
+    it('resumes a crash after signed by rebroadcasting the stored hex without signing again', async () => {
+        const controller = new AbortController();
+        let stopped = false;
+        const h = harness({
+            onPut: (job) => {
+                if (!stopped && job.batches[0].state === 'signed') {
+                    stopped = true;
+                    controller.abort();
+                }
+            },
+        });
+
+        await expect(runJob({ ...h.options, signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' });
+        expect(actionBroadcasts(h)).toEqual([]);
+        const signedCalls = h.signer.signPsbt.mock.calls.length;
+
+        const result = await runJob(h.options);
+        expect(result.status).toBe('complete');
+        expect(actionBroadcasts(h)).toEqual(['signed-0', 'signed-1', 'signed-2']);
+        expect(h.signer.signPsbt).toHaveBeenCalledTimes(signedCalls + 2);
+    });
+
+    it('resumes a crash after broadcast as done without paying that batch twice', async () => {
+        const h = harness({ crashHex: 'signed-0' });
+        await expect(runJob(h.options)).rejects.toThrow('process crashed after relay accepted the tx');
+        expect(h.store.value().batches[0].state).toBe('signed');
+
+        h.encoder.broadcastTx.mockImplementation(async (hex) => {
+            h.broadcasts.push(hex);
+            h.network.add(hex);
+        });
+        const result = await runJob(h.options);
+
+        expect(result.status).toBe('complete');
+        expect(actionBroadcasts(h).filter((hex) => hex === 'signed-0')).toHaveLength(1);
+        expect(h.store.value().batches.map((batch) => batch.state))
+            .toEqual(['confirmed', 'broadcast', 'broadcast']);
+    });
+
+    it('stops before signing when the composed action differs by one byte', async () => {
+        const h = harness({ mismatchAt: 0 });
+        const result = await runJob(h.options);
+
+        expect(result.status).toBe('stopped');
+        expect(h.store.value().batches[0]).toMatchObject({
+            state: 'stopped', stopReason: 'LARGE_MULTI_SEND_ACTION_MISMATCH',
+        });
+        expect(h.signer.signPsbt).toHaveBeenCalledTimes(1);
+        expect(actionBroadcasts(h)).toEqual([]);
+        await expect(h.createTx.mock.results[1].value).resolves.toMatchObject({
+            actionString: plan().batches[0].actionString,
+        });
+    });
+
+    it('stops when the composed transaction has no action even if the encoder names the plan', async () => {
+        const h = harness({ missingAt: 0 });
+        const result = await runJob(h.options);
+
+        expect(result.status).toBe('stopped');
+        expect(h.store.value().batches[0]).toMatchObject({
+            state: 'stopped', stopReason: 'LARGE_MULTI_SEND_ACTION_MISMATCH',
+        });
+        expect(h.signer.signPsbt).toHaveBeenCalledTimes(1);
+        expect(actionBroadcasts(h)).toEqual([]);
+        await expect(h.createTx.mock.results[1].value).resolves.toMatchObject({
+            actionString: plan().batches[0].actionString,
+        });
+        expect(h.sdk.decoder.assertCarrierBinding).toHaveBeenCalledWith(expect.objectContaining({
+            psbt: 'batch-psbt-0',
+            actionString: plan().batches[0].actionString,
+        }));
+    });
+
+    it('checks an envelope reveal against the approved bytes before signing it', async () => {
+        const envelopeJob = plan();
+        envelopeJob.carrier = 'envelope';
+        const h = harness({ initial: envelopeJob });
+        const result = await runJob(h.options);
+
+        expect(result.status).toBe('complete');
+        expect(h.sdk.decoder.decodeActionFromPsbt).toHaveBeenCalledTimes(3);
+        expect(h.sdk.decoder.assertEnvelopeCarrierBinding).toHaveBeenCalledTimes(3);
+        expect(h.sdk.decoder.assertEnvelopeCarrierBinding).toHaveBeenCalledWith({
+            revealPsbt: 'batch-reveal-0',
+            actionString: envelopeJob.batches[0].actionString,
+            rawData: null,
+            network: 'regtest',
+        });
+        expect(h.signer.signPsbt).toHaveBeenCalledTimes(7);
+        await expect(h.createTx.mock.results[1].value).resolves.toMatchObject({
+            actionString: envelopeJob.batches[0].actionString,
+        });
+    });
+
+    it('takes no action when any reconciliation result is unknown', async () => {
+        const h = harness();
+        h.options.reconcile = vi.fn(async () => ['unknown', null, null]);
+
+        const result = await runJob(h.options);
+
+        expect(result.status).toBe('waiting');
+        expect(h.encoder.createTx).not.toHaveBeenCalled();
+        expect(h.encoder.broadcastTx).not.toHaveBeenCalled();
+        expect(h.store.put).not.toHaveBeenCalled();
+    });
+
+    it('caps each funding wave at 24 outputs', async () => {
+        const large = plan();
+        large.batches = Array.from({ length: 25 }, (_, index) => ({
+            index,
+            firstRow: index,
+            rowCount: 1,
+            actionString: `SEND|1|TOKEN|destination-${index}|${index + 1}`,
+        }));
+        const h = harness({ initial: large });
+
+        await runJob(h.options);
+
+        const funding = h.encoder.createTx.mock.calls
+            .map(([request]) => request)
+            .filter((request) => request.customOutputs);
+        expect(funding.map((request) => request.customOutputs.length)).toEqual([24, 1]);
+        expect(actionBroadcasts(h)).toHaveLength(25);
+    });
+});
