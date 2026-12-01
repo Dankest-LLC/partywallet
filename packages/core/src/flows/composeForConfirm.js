@@ -54,8 +54,9 @@ import { capRbfToDescriptor } from './rbfCap.js';
 import { assertSafeActionText } from '../shared/utils/actionTextSafety.js';
 import { withDefaultFeePerKb } from './feeEstimate.js';
 import { assertMainnetActionAllowed } from './mainnetPrelaunch.js';
-// PartyWallet fork seam: Route Send composition through the carried protocol clients.
+// PartyWallet fork seam: Route action composition through the carried protocol clients.
 import { composePartySendForConfirm } from '../../../party/src/sdk/partySend.js';
+import { composePartyActionForConfirm } from '../../../party/src/sdk/partyActions.js';
 
 // FILE v0's COMPRESSION field index in the full action string, and the encoder's
 // own field-setting rule mirrored byte for byte (pad the optional fields up to
@@ -182,8 +183,11 @@ export async function composeForConfirm({
         throw new Error('composeForConfirm: SDK encoder not initialized; call sdkRegistry.initActive([chainId]) first');
     }
     // PartyWallet fork seam: Return the protocol-composed PSBT in the existing confirm shape.
-    if (sdk.partyWallet === true && actionData.action === 'SEND') {
-        return composePartySendForConfirm({
+    if (sdk.partyWallet === true) {
+        const composeParty = actionData.action === 'SEND'
+            ? composePartySendForConfirm
+            : composePartyActionForConfirm;
+        return composeParty({
             sdk, actionData, encoderOpts: requestedEncoderOpts, source,
         });
     }

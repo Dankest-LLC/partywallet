@@ -9,6 +9,7 @@ import { DogepartyComposeClient } from '../../../protocol-dogeparty/src/compose.
 import { DogepartyBroadcastClient } from '../../../protocol-dogeparty/src/broadcast.ts';
 import { base58Check } from '../../../protocol-dogeparty/src/decoder/binary.ts';
 import { actionCapability } from '../capabilities/actionCapabilities.js';
+import { mapPartyActionRequest, partyActionRoute } from './partyActions.js';
 
 const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
@@ -310,34 +311,58 @@ export function createPartySendService({ config, query, customServer, timeout, f
 
     const composeAction = async (action, options = {}) => {
         assertSupported(config.descriptor, action);
-        if (action !== 'send') {
-            const error = new Error(`PartyWallet has not wired ${action} composition`);
-            error.code = 'PARTY_UNSUPPORTED';
-            error.action = action;
-            throw error;
+        const route = partyActionRoute(options.actionData);
+        if (route.capabilityAction !== action) {
+            throw new TypeError(`PartyWallet action route mismatch for ${action}`);
         }
         const params = options.actionData?.params ?? {};
         const source = options.sourceAddress;
-        const destination = params.DESTINATION;
-        const asset = String(params.TICK ?? '').trim();
-        if (!source || !destination || !asset) throw new TypeError('PartyWallet Send compose parameters are incomplete');
-        const divisible = await assetDivisible(
-            query,
-            config.protocol,
-            asset,
-            config.nativeAsset,
-            config.protocolAsset,
-        );
-        const quantity = decimalToAtomic(params.AMOUNT, divisible);
+        if (!source) throw new TypeError('PartyWallet compose source is required');
         const protocolSource = dogepartyAddress(source, config);
-        const protocolDestination = dogepartyAddress(destination, config);
+        let method = route.method;
+        let actionParams;
+        let expectedOutputs = [];
+        if (action === 'send') {
+            const destination = params.DESTINATION;
+            const asset = String(params.TICK ?? '').trim();
+            if (!destination || !asset) throw new TypeError('PartyWallet Send compose parameters are incomplete');
+            const divisible = await assetDivisible(
+                query,
+                config.protocol,
+                asset,
+                config.nativeAsset,
+                config.protocolAsset,
+            );
+            const quantity = decimalToAtomic(params.AMOUNT, divisible);
+            const protocolDestination = dogepartyAddress(destination, config);
+            actionParams = {
+                destination: protocolDestination,
+                asset,
+                quantity,
+                ...(params.MEMO ? { memo: params.MEMO, memo_is_hex: false } : {}),
+                ...(config.protocol === 'counterparty'
+                    ? { use_enhanced_send: true, no_dispense: true }
+                    : {}),
+            };
+            if (asset.toUpperCase() === config.nativeAsset) {
+                expectedOutputs = [{ address: destination, value: quantity }];
+            }
+        } else {
+            const mapped = await mapPartyActionRequest({
+                actionData: options.actionData,
+                query,
+                config,
+                source: protocolSource,
+                normalizeAddress: (value) => dogepartyAddress(value, config),
+            });
+            method = mapped.method;
+            actionParams = mapped.params;
+            expectedOutputs = mapped.expectedOutputs ?? [];
+        }
         const request = {
             address: protocolSource,
             source: protocolSource,
-            destination: protocolDestination,
-            asset,
-            quantity,
-            ...(params.MEMO ? { memo: params.MEMO, memo_is_hex: false } : {}),
+            ...actionParams,
             ...(options.change ? { change_address: dogepartyAddress(options.change, config) } : {}),
             ...feeParams(options),
             ...selectedInputs(config.protocol, options.utxos),
@@ -351,11 +376,9 @@ export function createPartySendService({ config, query, customServer, timeout, f
                 ...(fetch ? { fetch } : {}),
                 ...(timeout ? { timeoutMs: timeout } : {}),
             });
-            composed = await client.send({
+            composed = await client[method]({
                 ...request,
                 source: undefined,
-                use_enhanced_send: true,
-                no_dispense: true,
             });
         } else {
             const client = new DogepartyComposeClient({
@@ -364,7 +387,7 @@ export function createPartySendService({ config, query, customServer, timeout, f
                 signer: { kind: 'software', publicKey: options.publicKey },
                 ...(fetch ? { fetch } : {}),
             });
-            composed = await client.send(request);
+            composed = await client[method](request);
         }
         const psbt = await hydratedPsbt(composed, {
             protocol: config.protocol,
@@ -373,15 +396,12 @@ export function createPartySendService({ config, query, customServer, timeout, f
         });
         const actionString = carrierFingerprint(composed.rawtransaction);
         if (actionString) intents.set(actionString, options.actionData);
-        const native = asset.toUpperCase() === config.nativeAsset;
         return {
             psbt,
             actionString,
             encoding: actionString ? 'OP_RETURN' : null,
             bareNativePayment: !actionString,
-            expectedOutputs: native
-                ? [{ address: destination, value: quantity }]
-                : [],
+            expectedOutputs,
             networkFeeSats: composed.btc_fee ?? composed.doge_fee ?? null,
             request,
             composed,
