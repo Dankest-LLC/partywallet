@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { readFileSync } from 'node:fs';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import {
     parseProperty,
@@ -39,7 +40,7 @@ describe('vendor vCard fixtures', () => {
         expect(parseFixture(name).length).toBeGreaterThan(0);
     });
 
-    it('captures Apple grouping, image, and yearless birthday fields', () => {
+    it('captures Apple grouping, image, and yearless birthday fields', async () => {
         const properties = parseFixture('apple-3.0.vcf');
         const address = property(properties, 'ADR');
         const label = properties.find((entry) => (
@@ -48,14 +49,18 @@ describe('vendor vCard fixtures', () => {
         const photo = property(properties, 'PHOTO');
         const birthday = property(properties, 'BDAY');
         const jpeg = Buffer.from(photo.value, 'base64');
+        const image = sharp(jpeg);
+        const metadata = await image.metadata();
+        const decoded = await image.raw().toBuffer({ resolveWithObject: true });
 
         expect(address).toMatchObject({ group: 'item1', params: { TYPE: ['HOME'] } });
         expect(label).toMatchObject({ group: 'item1', value: 'Shipping' });
         expect(property(properties, 'TEL').params).toEqual({ TYPE: ['pref', 'CELL'] });
         expect(photo.params).toEqual({ ENCODING: ['b'], TYPE: ['JPEG'] });
         expect(jpeg.length).toBeLessThan(2 * 1024);
-        expect([...jpeg.subarray(0, 2)]).toEqual([0xff, 0xd8]);
-        expect([...jpeg.subarray(-2)]).toEqual([0xff, 0xd9]);
+        expect(metadata).toMatchObject({ format: 'jpeg', width: 1, height: 1 });
+        expect(decoded.info).toMatchObject({ width: 1, height: 1, channels: 3 });
+        expect(decoded.data).toHaveLength(3);
         expect(birthday).toMatchObject({
             params: { 'X-APPLE-OMIT-YEAR': ['1604'] },
             value: '1604-04-12',
