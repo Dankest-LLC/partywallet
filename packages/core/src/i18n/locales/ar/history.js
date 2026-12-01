@@ -122,7 +122,7 @@ const messages = {
     'history.summary.linkSameChain': 'الرابط: {peer} ↔ {leader}',
     'history.summary.linkSameChainSolo': 'الرابط: {leader}',
     'history.resizeList': 'تغيير حجم قائمة المحفوظات',
-    'history.resizeListHint': 'اسحب لتغيير حجم قائمة المحفوظات، أو اضغط على Enter لإعادة التعيين.',
+    'history.resizeListHint': 'اسحب لتغيير حجم قائمة المحفوظات، أو اضغط على مفتاح الإدخال لإعادة التعيين.',
     'history.listLabel': 'إدخالات التاريخ',
 };
 

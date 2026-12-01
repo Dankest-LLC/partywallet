@@ -12,7 +12,7 @@ const messages = {
     'stakeNew.backToStaking': 'العودة إلى التوقيع المساحي',
     'stakeNew.title': 'حصة جديدة',
     'stakeNew.chooseNetwork': 'اختر الشبكة التي تريد المشاركة فيها.',
-    'stakeNew.bitcoinOnly': 'تتوفر خاصية التحقق من الصحة على Bitcoin فقط عند الإطلاق. استخدم الاستلام على شبكة Bitcoin لإنشاء عنوان أولاً.',
+    'stakeNew.bitcoinOnly': 'تتوفر خاصية التحقق من الصحة على بيتكوين فقط عند الإطلاق. استخدم الاستلام على شبكة بيتكوين لإنشاء عنوان أولاً.',
     'stakeNew.validatorTitle': 'التوقيع المساحي',
     'stakeNew.validatorDescription': 'قم بالمشاركة XCHAIN للمساعدة في تأمين الشبكة وكسب المكافآت.',
     'stakeNew.contractTitle': 'التوقيع على العقد',

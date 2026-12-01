@@ -77,7 +77,7 @@ const messages = {
     'locked.forgot.backup.verifiedTitle': 'تم فحص ملف النسخ الاحتياطي',
     'locked.forgot.backup.verified': 'الملف وكلمة المرور الخاصة به يفتحان المحفظة بالداخل.',
     'locked.forgot.backup.verifiedNamed': 'الملف وكلمة المرور الخاصة به مفتوحان {name}.',
-    'locked.forgot.backup.eraseBody': 'يتم مسح كل محفظة على هذا الجهاز، ثم يتم فتح عملية استعادة النسخة الاحتياطية. اختر نفس الملف هناك واكتب كلمة المرور الخاصة به مرة أخرى. لا تتأثر الأموال الموجودة على blockchain.',
+    'locked.forgot.backup.eraseBody': 'يتم مسح كل محفظة على هذا الجهاز، ثم يتم فتح عملية استعادة النسخة الاحتياطية. اختر نفس الملف هناك واكتب كلمة المرور الخاصة به مرة أخرى. لا تتأثر الأموال الموجودة على سلسلة الكتل.',
     'locked.forgot.backup.foreignBody': 'هذه النسخة الاحتياطية من محفظة مختلفة. محو هذا الجهاز ينتظر 48 ساعة.',
     'locked.forgot.backup.eraseAndRestore': 'محو واستعادة',
     'locked.forgot.erase.title': 'محو كل شيء',

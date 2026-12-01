@@ -12,7 +12,7 @@ const messages = {
     'balances.unchecked.title': 'لا يمكن التحقق من الأرصدة',
     'balances.unchecked.body': 'قد يكون رصيدك قديمًا. حاول مرة أخرى لتحديثه.',
     'balances.noBalancesYet': 'لا توجد أرصدة حتى الآن',
-    'balances.xchainPlatformCoinsAndTokens': 'XChain تظهر العملات المعدنية والرموز المميزة للمنصة هنا بعد أن تتلقى هذه المحفظة الأموال على Bitcoin، Litecoin، أو Dogecoin.',
+    'balances.xchainPlatformCoinsAndTokens': 'تظهر عملات ورموز منصة XChain هنا بعد أن تتلقى هذه المحفظة الأموال على بيتكوين أو لايتكوين أو دوجكوين.',
     'balances.balances': 'أرصدة',
     'balances.balanceHidden': 'الرصيد مخفي',
     'balances.unavailable': 'غير متاح',

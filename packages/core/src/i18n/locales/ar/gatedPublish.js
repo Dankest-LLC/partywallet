@@ -45,7 +45,7 @@ const messages = {
     'gatedPublish.noAddress': 'لا يمكن لأي عنوان في هذه المحفظة النشر لـ {tick} على هذه الشبكة.',
     'gatedPublish.sectionFile': 'ملف',
     'gatedPublish.sectionAccess': 'الوصول',
-    'gatedPublish.confirmNotice': 'يبقى الملف المشفر على blockchain إلى الأبد، ولا يمكن فتحه إلا لحاملي {tick}.',
+    'gatedPublish.confirmNotice': 'يبقى الملف المشفر على سلسلة الكتل إلى الأبد، ولا يمكن فتحه إلا لحاملي {tick}.',
     'gatedPublish.tokenHelp': 'الرمز المميز الذي يمكن لحامليه فتح هذا الملف. يتم سرد الرموز المميزة التي تمتلكها فقط.',
     'gatedPublish.tokens.pickToken': 'اختر الرمز المميز الذي يمكن لحامليه فتح هذا الملف.',
     'gatedPublish.tokens.noneSummary': 'بوابات',

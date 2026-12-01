@@ -41,7 +41,7 @@ const messages = {
     'market.openOnExplorer': 'افتح هذا السوق على المستكشف',
     'market.listRegion': 'الأسواق',
     'market.resizeList': 'تغيير حجم قائمة السوق',
-    'market.resizeListHint': 'اسحب لتغيير حجم قائمة السوق، أو اضغط على Enter لإعادة التعيين.',
+    'market.resizeListHint': 'اسحب لتغيير حجم قائمة السوق، أو اضغط على مفتاح الإدخال لإعادة التعيين.',
     'market.trade.title': 'التجارة {pair}',
     'market.trade.loadFailed': 'تعذر تحميل {list}.',
     'market.trade.orThe': ' أو ',

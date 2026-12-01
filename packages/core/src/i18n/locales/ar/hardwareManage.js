@@ -31,7 +31,7 @@ const messages = {
     'hardwareManage.waitingTitle': 'شبكات الانتظار',
     'hardwareManage.waitingList': 'الشبكات تنتظر تطبيقها',
     'hardwareManage.waitingNoticeTitle': 'تمت إضافة الحساب',
-    'hardwareManage.waitingLine': '{nameState, select, named{{name}} other{الحساب}} يضاف. افتح كل تطبيق أدناه على جهازك Ledger لإضافة شبكته، أو قم بإضافته لاحقًا من علامة تبويب العناوين الخاصة بالحساب.',
+    'hardwareManage.waitingLine': 'تتم إضافة {nameState, select, named{{name}} other{الحساب}}. افتح كل تطبيق أدناه على جهاز ليدجر لإضافة شبكته، أو أضفه لاحقًا من علامة تبويب عناوين الحساب.',
     'hardwareManage.unlinkTitle': 'إلغاء ربط المحفظة',
     'hardwareManage.unlinkNoticeTitle': 'العملات المعدنية تبقى آمنة',
     'hardwareManage.unlinkNoticeOne': 'يزيل هذا {name} وحسابه 1 من هذا التطبيق. تبقى عملاتك على {vendor}، ويمكنك توصيله مجددًا في أي وقت لرؤيتها.',

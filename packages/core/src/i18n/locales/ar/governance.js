@@ -120,7 +120,7 @@ const messages = {
     'governance.detail.ballotChooseUpTo': 'اختر ما يصل إلى {count}',
     'governance.detail.ballotSplit': 'تقسيم الوزن عبر الخيارات',
     'governance.resizeList': 'تغيير حجم قائمة الإدارة',
-    'governance.resizeListHint': 'اسحب لتغيير حجم قائمة الإدارة، أو اضغط على Enter لإعادة التعيين.',
+    'governance.resizeListHint': 'اسحب لتغيير حجم قائمة الإدارة، أو اضغط على مفتاح الإدخال لإعادة التعيين.',
 };
 
 export default messages;

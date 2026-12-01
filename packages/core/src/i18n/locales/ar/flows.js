@@ -55,7 +55,7 @@ const messages = {
     'flows.rbf.nothingToUndo': 'لا يوجد شيء للتراجع عنه.',
     'flows.rbf.cancelConfirmed': 'تم تأكيد الإلغاء بالفعل.',
     'flows.signRisk.alwaysConfirm': 'لقد قمت بتعيين المحفظة لتتطلب دائمًا تأكيدًا صريحًا للتحقق من علامات الأجهزة.',
-    'flows.signRisk.multisig': 'تستحق مساهمات Multisig فحصًا واضحًا. يثق مصمموك في هذا التوقيع.',
+    'flows.signRisk.multisig': 'تستحق مساهمات التوقيع المتعدد فحصًا واضحًا. يثق المشاركون في التوقيع بهذا التوقيع.',
     'flows.signRisk.firstRecipient': 'المتلقي لأول مرة. تأكد من تطابق العنوان الموجود على جهازك مع ما هو موضح هنا.',
     'flows.signRisk.largeAmount': 'كمية كبيرة ({amount} ساتس). قم بتأكيد المسار والعنوان على جهازك.',
     'flows.pasteIntegrity.changed': 'تم تغيير محتويات الحافظة بين اللصق وإعادة القراءة.',
