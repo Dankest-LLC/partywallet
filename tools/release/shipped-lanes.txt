@@ -156,6 +156,9 @@ snap      NOT-SHIPPED  store-only  *.snap
 # the item itself, with a key the store holds and we never see.
 extension NOT-SHIPPED  store-only  xchain-wallet-extension-v*.zip
 
+# PartyWallet ships its web app from this lane (deploy-web.sh to wallet.partywallet.io, no updater feed).
+web       SHIPPED      store-only  xchain-wallet-web-v*.tar.gz
+
 # THE DESKTOP LANES (operator answer to dq-11, 2026-08-11), and
 # they are here for the same reason the extension row above is: sign.sh
 # signs a release as a SET, so one lane missing an OS signing identity
