@@ -94,9 +94,9 @@ export function isAcceptableDeepLink(url) {
 export function isVisibleDeepLink(url) {
     if (!isAcceptableDeepLink(url)) return false;
     const lower = url.toLowerCase();
-    if (lower.startsWith('bitcoin:') || lower.startsWith('litecoin:') || lower.startsWith('dogecoin:')) {
-        return false;
-    }
+    // PartyWallet fork seam: Litecoin is not bundled; Bitcoin and Dogecoin payment links open Send.
+    if (lower.startsWith('litecoin:')) return false;
+    if (lower.startsWith('bitcoin:') || lower.startsWith('dogecoin:')) return isPartyUriIntentVisible({ kind: 'send' });
     // PartyWallet fork seam: harden parsed intent text before applying visibility.
     return isPartyUriIntentVisible(hardenUriIntentText(parseXchainUri(url)));
 }

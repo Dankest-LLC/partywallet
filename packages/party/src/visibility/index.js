@@ -26,6 +26,8 @@ export const PARTY_VISIBLE_VIEW_IDS = Object.freeze([
     'add-account',
     'add-wallet',
     'migrate-bip39',
+    'send',
+    'send-picker',
 ]);
 
 const PARTY_VISIBLE_VIEWS = new Set(PARTY_VISIBLE_VIEW_IDS);

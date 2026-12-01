@@ -11,7 +11,8 @@ describe('PartyWallet desktop renderer policy', () => {
     it('routes desktop navigation through the shared fail-closed history', () => {
         expect(appSource).toContain('const nav = useNavHistory({');
         expect(appSource).toContain('const setUnlockedView = nav.navigate;');
-        expect(partyViewOrHome('send')).toBe('home');
+        expect(partyViewOrHome('send')).toBe('send');
+        expect(partyViewOrHome('sign-psbt')).toBe('home');
         expect(partyViewOrHome('watch-address')).toBe('watch-address');
     });
 

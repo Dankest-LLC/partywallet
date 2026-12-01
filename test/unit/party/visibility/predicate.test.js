@@ -29,6 +29,8 @@ const REGISTERED_VISIBLE_IDS = [
     'add-wallet',
     'migrate-bip39',
     'receive',
+    'send',
+    'send-picker',
     'settings',
 ];
 
@@ -48,11 +50,23 @@ describe('PartyWallet view allowlist', () => {
         }
     });
 
-    it('hides transaction screens, Send, and unknown future ids', () => {
-        for (const id of ['send', 'mint', 'broadcast', 'contract-execute', 'sign-psbt', 'future-view']) {
+    it('shows Send while hiding unreviewed transaction screens and unknown future ids', () => {
+        for (const id of [
+            'mint',
+            'issue',
+            'broadcast',
+            'contract-execute',
+            'sign-psbt',
+            'dispenser',
+            'create-order',
+            'exchange',
+            'future-view',
+        ]) {
             expect(isPartyViewVisible(id), id).toBe(false);
             expect(partyViewOrHome(id), id).toBe('home');
         }
+        expect(partyViewOrHome('send')).toBe('send');
+        expect(partyViewOrHome('send-picker')).toBe('send-picker');
         expect(partyViewOrHome('receive')).toBe('receive');
     });
 

@@ -3,6 +3,7 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import { describe, expect, it } from 'vitest';
+import { registry as registryLib } from '@xchain-wallet/core';
 import { isPartyUriIntentVisible } from '../../../../packages/core/src/uri/xchainUri.js';
 import { isVisibleDeepLink } from '../../../../packages/web/src/deeplinks/nativeDeepLinks.js';
 import { claimedDeepLinkRoute } from '../../../../packages/desktop/renderer/deepLinkRoute.js';
@@ -12,32 +13,67 @@ import {
     isChainVisibleToUser,
 } from '../../../../packages/core/src/registry/visibility.js';
 
+const registry = registryLib.defaultRegistry();
+const BITCOIN_ADDRESS = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
+const DOGECOIN_ADDRESS = 'DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L';
+
 describe('PartyWallet URI visibility', () => {
-    it('permits Receive intents and refuses transaction intents', () => {
-        expect(isPartyUriIntentVisible({ kind: 'receive' })).toBe(true);
-        for (const kind of ['send', 'execute', 'request', 'unknown']) {
+    it('permits Send and Receive intents while refusing hidden transaction intents', () => {
+        for (const kind of ['send', 'receive']) {
+            expect(isPartyUriIntentVisible({ kind }), kind).toBe(true);
+        }
+        for (const kind of ['execute', 'request', 'unknown']) {
             expect(isPartyUriIntentVisible({ kind }), kind).toBe(false);
         }
     });
 
-    it('refuses hidden native deep-link destinations', () => {
+    it('permits Send deep links and refuses hidden native deep-link destinations', () => {
         expect(isVisibleDeepLink('xchain:BTC/receive')).toBe(true);
-        expect(isVisibleDeepLink('xchain:BTC/send')).toBe(false);
+        expect(isVisibleDeepLink('xchain:BTC/send')).toBe(true);
         expect(isVisibleDeepLink('xchain:BTC/execute?contract=1')).toBe(false);
-        expect(isVisibleDeepLink('bitcoin:bc1qrecipient?amount=1')).toBe(false);
+        expect(isVisibleDeepLink(`bitcoin:${BITCOIN_ADDRESS}?amount=1`)).toBe(true);
+        expect(isVisibleDeepLink(`dogecoin:${DOGECOIN_ADDRESS}?amount=2`)).toBe(true);
         const receive = encodeURIComponent('xchain:BTC/receive');
         const send = encodeURIComponent('xchain:BTC/send');
         expect(isVisibleDeepLink(`https://xchain.io/wallet/link/?uri=${receive}`)).toBe(true);
-        expect(isVisibleDeepLink(`https://xchain.io/wallet/link/?uri=${send}`)).toBe(false);
+        expect(isVisibleDeepLink(`https://xchain.io/wallet/link/?uri=${send}`)).toBe(true);
     });
 
-    it('sends shared desktop and web deep-link routes through the Home fallback', () => {
-        const hiddenRoute = claimedDeepLinkRoute('xchain:BTC/send');
-        const visibleRoute = claimedDeepLinkRoute('xchain:BTC/receive');
-        expect(hiddenRoute?.view).toBe('send');
-        expect(partyViewOrHome(hiddenRoute?.view)).toBe('home');
-        expect(visibleRoute?.view).toBe('receive');
-        expect(partyViewOrHome(visibleRoute?.view)).toBe('receive');
+    it('keeps Send and Receive deep-link routes visible while falling back hidden routes', () => {
+        const sendRoute = claimedDeepLinkRoute('xchain:BTC/send');
+        const receiveRoute = claimedDeepLinkRoute('xchain:BTC/receive');
+        const executeRoute = claimedDeepLinkRoute('xchain:BTC/execute?contract=1', registry);
+        expect(partyViewOrHome(sendRoute?.view)).toBe('send');
+        expect(partyViewOrHome(receiveRoute?.view)).toBe('receive');
+        expect(executeRoute?.view).toBe('contract-execute');
+        expect(partyViewOrHome(executeRoute?.view)).toBe('home');
+    });
+
+    it('opens Bitcoin and Dogecoin payment URIs in Send with address and amount filled', () => {
+        expect(claimedDeepLinkRoute(
+            `bitcoin:${BITCOIN_ADDRESS}?amount=1.25`,
+            registry,
+        )).toMatchObject({
+            view: 'send',
+            sendPrefill: {
+                address: BITCOIN_ADDRESS,
+                amount: '1.25',
+                tick: 'BTC',
+                chainId: 'bitcoin-mainnet',
+            },
+        });
+        expect(claimedDeepLinkRoute(
+            `dogecoin:${DOGECOIN_ADDRESS}?amount=2.5`,
+            registry,
+        )).toMatchObject({
+            view: 'send',
+            sendPrefill: {
+                address: DOGECOIN_ADDRESS,
+                amount: '2.5',
+                tick: 'DOGE',
+                chainId: 'dogecoin-mainnet',
+            },
+        });
     });
 });
 

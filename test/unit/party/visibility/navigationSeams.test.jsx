@@ -17,7 +17,7 @@ afterEach(cleanup);
 
 describe('PartyWallet navigation seams', () => {
     it('redirects every hidden navigation operation to Home', () => {
-        const { result } = renderHook(() => useNavHistory({ initialView: 'send' }));
+        const { result } = renderHook(() => useNavHistory({ initialView: 'sign-psbt' }));
         expect(result.current.view).toBe('home');
 
         act(() => result.current.navigate('receive'));
@@ -36,7 +36,7 @@ describe('PartyWallet navigation seams', () => {
         expect(result.current.view).toBe('home');
 
         act(() => result.current.reset('receive'));
-        act(() => result.current.sync('send'));
+        act(() => result.current.sync('contract-execute'));
         expect(result.current.view).toBe('home');
     });
 
@@ -48,7 +48,7 @@ describe('PartyWallet navigation seams', () => {
             hasGovernanceAddress: true,
         }).flatMap((group) => group.rows.map((row) => row.id));
         expect(menuIds).toEqual([
-            'home', 'receive', 'history', 'addresses', 'settings', 'alerts',
+            'home', 'send', 'receive', 'history', 'addresses', 'settings', 'alerts',
             'wallet-picker', 'account-picker', 'add-wallet', 'add-account',
         ]);
 
@@ -56,10 +56,10 @@ describe('PartyWallet navigation seams', () => {
             <BottomTabBar currentView="home" onSelect={() => {}} onOpenSettings={() => {}} />,
         );
         expect(Array.from(container.querySelectorAll('[data-bottom-tab]'), (node) => node.dataset.bottomTab))
-            .toEqual(['home', 'receive', 'history', 'settings']);
+            .toEqual(['home', 'send', 'receive', 'history', 'settings']);
     });
 
-    it('removes hidden entries from All Actions', () => {
+    it('keeps Send and Receive in All Actions while removing hidden entries', () => {
         render(
             <MessagingProvider shell="web" messaging={{}}>
                 <ActionsMenu
@@ -73,11 +73,11 @@ describe('PartyWallet navigation seams', () => {
             </MessagingProvider>,
         );
         expect(screen.getByRole('button', { name: /Receive/ })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: /Send/ })).toBeNull();
+        expect(screen.getByRole('button', { name: /Send/ })).toBeTruthy();
         expect(screen.queryByRole('button', { name: /Mint/ })).toBeNull();
     });
 
-    it('emits no palette navigation command for a hidden view', () => {
+    it('emits palette navigation commands only for visible views', () => {
         const navigate = vi.fn();
         const commands = buildCommands({
             navigate,
@@ -89,7 +89,7 @@ describe('PartyWallet navigation seams', () => {
         for (const command of commands) command.run();
         expect(navigate.mock.calls.length).toBeGreaterThan(0);
         for (const [view] of navigate.mock.calls) expect(isPartyViewVisible(view), view).toBe(true);
-        expect(commands.some((command) => command.id === 'nav-send')).toBe(false);
+        expect(commands.some((command) => command.id === 'nav-send')).toBe(true);
         expect(commands.some((command) => command.id === 'create-mint')).toBe(false);
     });
 });
