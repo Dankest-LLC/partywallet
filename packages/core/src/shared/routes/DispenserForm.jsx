@@ -345,15 +345,16 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
         useNativeFee(chainId);
 
     // §16 extension: where the dispenser itself lives (GET_ADDRESS).
-    //   'new'      derive a fresh dispenser address at review (default)
+    //   'new'      derive a fresh dispenser address at review
     //   'current'  open on the active/current address (GET_ADDRESS omitted
     //              when it equals SOURCE; protocol defaults to SOURCE)
     //   'existing' reuse an address that already exists: one picked from
     //              the wallet's own list, or a reopened dispenser's address
     //   'other'    any address on the chain, typed or pasted; the chain
     //              accepts it only under the rules checked by outsideVerdict
+    // PartyWallet fork seam: Default dispensers to the protocol-compatible source address.
     const [addressMode, setAddressMode] = useState(
-        /** @type {'new' | 'current' | 'existing' | 'other'} */ (reopen?.dispenserAddress ? 'existing' : 'new'),
+        /** @type {'new' | 'current' | 'existing' | 'other'} */ (reopen?.dispenserAddress ? 'existing' : 'current'),
     );
     const [existingAddressId, setExistingAddressId] = useState(
         /** @type {string | null} */ (reopen?.dispenserAddress ? REOPEN_ADDRESS_ID : null),
@@ -578,7 +579,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
         ].some((value) => String(value || '').trim().length > 0)
         || payWith !== 'coin'
         || expMode !== 'default'
-        || addressMode !== 'new'
+        || addressMode !== 'current'
     ), [
         ticker, giveAmount, escrow, getTick, getTokenAmount, triggerPrice,
         oracleAddress, fiatCode, fiatAmount, expInput, allowListIdx,

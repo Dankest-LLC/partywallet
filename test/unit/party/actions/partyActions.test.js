@@ -24,6 +24,7 @@ const bitcoin = require('bitcoinjs-lib');
 const PUBLIC_KEY = '0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798';
 const PRIVATE_KEY = Uint8Array.from([...new Uint8Array(31), 1]);
 const CP_SOURCE = 'mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW';
+const CP_DISPENSER = 'tb1qtq9cp89ky23fdde8e69u7xdctz5h0qkucy0tdk';
 const DOGE_SOURCE = 'nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi';
 const DOGE_DESTINATION = 'neVatF3PnJ55aKqNEaHK64CyE4S2m6hpaZ';
 const OFFER_HASH = '7ec284bc09243d48d8a2167f9fc9d4491f6fd5dabf7700fac11c083bcd23e3e9';
@@ -312,6 +313,58 @@ describe.each([
 });
 
 describe('PartyWallet action routing and capability gates', () => {
+    const dispenserAction = (getAddress) => ({
+        action: 'DISPENSER',
+        params: {
+            VERSION: '0', GIVE_COIN: 'BTC', GIVE_TICK: 'PWFIXTURE', GIVE_AMOUNT: '1',
+            GIVE_ESCROW: '2', GET_COIN: 'BTC', GET_AMOUNT: '1', GET_ADDRESS: getAddress,
+        },
+    });
+
+    it('opens a Counterparty dispenser at its source without delegated parameters', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls);
+
+        await sdk.party.composeAction(
+            'dispenser',
+            composeOptions(dispenserAction(CP_SOURCE), CP_SOURCE),
+        );
+
+        const compose = calls.find((url) => url.pathname.endsWith('/compose/dispenser'));
+        expect(Object.fromEntries(compose.searchParams)).toMatchObject({ status: '0' });
+        expect(compose.searchParams.has('open_address')).toBe(false);
+    });
+
+    it('refuses a delegated Counterparty dispenser before compose', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls);
+
+        await expect(sdk.party.composeAction(
+            'dispenser',
+            composeOptions(dispenserAction(CP_DISPENSER), CP_SOURCE),
+        )).rejects.toMatchObject({ code: 'PARTY_UNSUPPORTED', action: 'DISPENSER' });
+        expect(calls).toEqual([]);
+    });
+
+    it('keeps Dogeparty delegated dispenser parameters', async () => {
+        const calls = [];
+        const sdk = dogepartySdk(calls);
+        const actionData = dispenserAction(DOGE_DESTINATION);
+        actionData.params.GIVE_COIN = 'DOGE';
+        actionData.params.GET_COIN = 'DOGE';
+
+        await sdk.party.composeAction(
+            'dispenser',
+            composeOptions(actionData, DOGE_SOURCE),
+        );
+
+        const compose = calls.find(({ body }) => body.method === 'create_dispenser');
+        expect(compose.body.params).toMatchObject({
+            status: 1,
+            open_address: DOGE_DESTINATION,
+        });
+    });
+
     it('routes a non-Send confirm compose through the PartyWallet action service', async () => {
         const calls = [];
         const sdk = counterpartySdk(calls);

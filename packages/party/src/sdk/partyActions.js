@@ -374,9 +374,16 @@ async function dispenserRequest({ actionData, query, config, source, normalizeAd
         throw partyUnsupported(actionData.action, 'Protocol dispensers accept native coin payments only');
     }
     const asset = requireText(params.GIVE_TICK, 'Dispenser token');
-    const openAddress = params.GET_ADDRESS
+    const requestedOpenAddress = params.GET_ADDRESS
         ? normalizedAddress(params.GET_ADDRESS, normalizeAddress)
         : null;
+    const openAddress = requestedOpenAddress !== source ? requestedOpenAddress : null;
+    if (config.protocol === 'counterparty' && openAddress) {
+        throw partyUnsupported(
+            actionData.action,
+            'Counterparty requires the dispenser address to match the source address',
+        );
+    }
     return {
         method: 'dispenser',
         params: {
