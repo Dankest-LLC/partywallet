@@ -153,7 +153,7 @@ const messages = {
     "send.multiText.placeholder": "адрес, токен, сумма\nадрес, токен, сумма\nадрес, токен, сумма",
     "send.multiText.help": "Один получатель в строке: адрес, токен, сумма.",
     "send.multiText.fileLabel": "Загрузить CSV (до 2 MB)",
-    "send.multiText.fileHelp": "Файл .csv или .txt с одним получателем в строке в формате {format}. Допускается строка заголовков. Данные из корректного файла попадут в поле выше, где их можно отредактировать.",
+    "send.multiText.fileHelp": "Файл .CSV или .TXT с одним получателем в строке в формате {format}. Допускается строка заголовков. Данные из корректного файла попадут в поле выше, где их можно отредактировать.",
     "send.multiText.fileInput": "Выбрать CSV-файл с получателями",
     "send.fromSection.addressLabel": "С адреса",
     "send.fromSection.pickerLockedReason": "Это действие подписывает только с этого адреса",
