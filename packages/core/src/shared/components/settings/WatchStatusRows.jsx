@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useEffect, useRef, useState } from 'react';
-import { Button, Icon } from '@xchain-wallet/core/ui';
+import { Button, Icon, StatusMessage } from '@xchain-wallet/core/ui';
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/watch.js';
 import { familyForKind, resolveNotificationSound } from '../../../notifications/notificationSounds.js';
@@ -48,6 +48,18 @@ function scheduleNotification(options) {
     return plugin ? plugin.schedule(options) : false;
 }
 
+async function canScheduleNotification() {
+    const plugin = getNativePlugin('XChainNotify', { method: 'permissionState' });
+    if (!plugin) return true;
+
+    let state = (await plugin.permissionState())?.state;
+    if (state !== 'granted' && state !== 'denied') {
+        if (typeof plugin.requestPermission !== 'function') return false;
+        state = (await plugin.requestPermission())?.state;
+    }
+    return state !== 'denied';
+}
+
 export function WatchStatusRows({
     bridge,
     platform = nativePlatformName(),
@@ -60,6 +72,7 @@ export function WatchStatusRows({
     const activeBridge = bridge || defaultBridge.current;
     const [status, setStatus] = useState(null);
     const [busy, setBusy] = useState(false);
+    const [testAlertError, setTestAlertError] = useState(null);
 
     useEffect(() => {
         let active = true;
@@ -80,13 +93,20 @@ export function WatchStatusRows({
         const id = `watch-test-${now}`;
         const family = familyForKind('price-alert').key;
         const resolvedSound = resolveNotificationSound(settings, 'price-alert');
+        setTestAlertError(null);
         try {
-            await notify({
+            const allowed = await canScheduleNotification();
+            const result = allowed ? await notify({
                 id, title: t('watch.testAlert.title'), body: t('watch.testAlert.body'), family,
                 sound: resolvedSound?.file ? resolvedSound.id : null,
                 category: 'alert', threadId: family, actions: [], at: now + 10000,
-            });
-        } catch {}
+            }) : false;
+            if (result === false || result?.scheduled === false) {
+                setTestAlertError(t('watch.testAlert.notificationError'));
+            }
+        } catch {
+            setTestAlertError(t('watch.testAlert.notificationError'));
+        }
         const entry = {
             id, family, kind: 'price-alert', title: t('watch.testAlert.title'),
             body: t('watch.testAlert.body'), at: now, read: false,
@@ -108,7 +128,12 @@ export function WatchStatusRows({
             <InlineRowFrame title={t('watch.status.installed')}>{status ? value(status.installed) : '-'}</InlineRowFrame>
             <InlineRowFrame title={t('watch.status.reachable')}>{status ? value(status.reachable) : '-'}</InlineRowFrame>
             <InlineRowFrame title={t('watch.status.lastSync')}>{status?.lastSyncAt ? formatRelativeTime(status.lastSyncAt) : '-'}</InlineRowFrame>
-            <InlineRowFrame title={t('watch.sendTestAlert')}><Button type="button" size="sm" variant="secondary" icon={<Icon.BellIcon />} disabled={busy} onClick={() => run(sendTest)}>{t('watch.sendTestAlert')}</Button></InlineRowFrame>
+            <InlineRowFrame
+                title={t('watch.sendTestAlert')}
+                after={testAlertError ? <StatusMessage variant="error">{testAlertError}</StatusMessage> : null}
+            >
+                <Button type="button" size="sm" variant="secondary" icon={<Icon.BellIcon />} disabled={busy} onClick={() => run(sendTest)}>{t('watch.sendTestAlert')}</Button>
+            </InlineRowFrame>
             <InlineRowFrame title={t('watch.removeData')}><Button type="button" size="sm" variant="danger" icon={<Icon.TrashIcon />} disabled={busy} onClick={() => run(removeData)}>{t('watch.removeData')}</Button></InlineRowFrame>
         </>
     );
