@@ -40,6 +40,8 @@
 import { COINGECKO_API_BASE } from '../branding/branding.js';
 
 import { fetchWithRetry } from '../shared/utils/fetchWithRetry.js';
+// PartyWallet fork seam: route remote prices through the shared cache and backoff layer.
+import { clearPartyPriceCache, createPartyPriceFetch } from '../../../party/src/prices/index.js';
 
 const SPOT_TTL_MS = 5 * 60 * 1000;
 const SPARKLINE_TTL_MS = 60 * 60 * 1000;
@@ -122,6 +124,8 @@ export function createPriceOracle({
     if (typeof fetch !== 'function') {
         throw new Error('createPriceOracle: fetch is required');
     }
+    // PartyWallet fork seam: share the underlying transport across price consumers.
+    fetch = createPartyPriceFetch(fetch, now);
     /** @type {Map<string, NativePriceEntry>} */
     const cache = new Map();
     /** @type {Map<string, { sparkline: number[], fetchedAt: number }>} */
@@ -516,6 +520,8 @@ export function createPriceOracle({
     }
 
     function clearCache() {
+        // PartyWallet fork seam: clear the fork cache with the upstream oracle cache.
+        clearPartyPriceCache(fetch);
         cache.clear();
         sparklineCache.clear();
         historyCache.clear();

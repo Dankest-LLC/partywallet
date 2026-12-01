@@ -36,6 +36,13 @@ import {
     multiplyDecimalStrings,
 } from '../shared/utils/amountFormat.js';
 import { fetchWithRetry } from '../shared/utils/fetchWithRetry.js';
+// PartyWallet fork seam: share spot requests, fallback, cache, and backoff across price consumers.
+import {
+    _resetPartyPricesForTests,
+    fetchPartyFiatRates,
+    fetchPartyTokenPrice,
+    isPartyPriceSourceUrl,
+} from '../../../party/src/prices/index.js';
 
 // Oracle rounds finalize every ~10 minutes (ORACLE_ROUND_INTERVAL
 // 600s on the hub). A snapshot older than three missed rounds means
@@ -66,13 +73,14 @@ const COINGECKO_ID_BY_COIN = {
     dogecoin: 'dogecoin',
 };
 
+// PartyWallet fork seam: admit the fallback source in the public rate contract.
 /**
  * @typedef {object} FiatRate
  * @property {number} rate           units of `fiatCurrency` per 1 unit of the thing priced
  * @property {string} chainCoin      coin family the rate is for (matches descriptor.coin)
  * @property {string} [tick]         token ticker, on a per-tick rate only; absent = the native coin
  * @property {string} fiatCurrency   ISO-style currency code (USD, EUR, …)
- * @property {'oracle' | 'coingecko' | 'market'} source
+ * @property {'oracle' | 'coingecko' | 'kraken' | 'market'} source
  * @property {string} fetchedAt      ISO timestamp of when the rate was obtained
  * @property {boolean} stale         true when the observation is older than the refresh TTL
  * @property {number | null} [change24hPct] signed 24-hour change when the source provides it
@@ -216,7 +224,8 @@ function persistedRate(value) {
     const source = value.source;
     if (!Number.isFinite(rate) || rate <= 0 || !chainCoin || !fiatCurrency) return null;
     if (!Number.isFinite(fetchedAtMs) || fetchedAtMs <= 0) return null;
-    if (!['oracle', 'coingecko', 'market'].includes(source)) return null;
+    // PartyWallet fork seam: rehydrate persisted Kraken observations.
+    if (!['oracle', 'coingecko', 'kraken', 'market'].includes(source)) return null;
     const tick = value.tick == null ? null : normalizeTick(value.tick);
     if (value.tick != null && !tick) return null;
     return {
@@ -281,7 +290,8 @@ function notifyListeners() {
 
 function resolveFetch() {
     if (typeof deps.fetch === 'function') return deps.fetch;
-    if (typeof globalThis.fetch === 'function') return globalThis.fetch.bind(globalThis);
+    // PartyWallet fork seam: retain fetch identity so every Home price consumer shares one coordinator.
+    if (typeof globalThis.fetch === 'function') return globalThis.fetch;
     return null;
 }
 
@@ -395,21 +405,15 @@ function fetchOracleRate(fetchImpl, chainCoin, nowMs, signal) {
  * it could price. Throws on transport errors.
  */
 async function fetchCoingeckoRates(fetchImpl, chainCoins, fiatCurrency, signal) {
-    const vs = String(fiatCurrency).toLowerCase();
-    const ids = chainCoins
-        .map((c) => COINGECKO_ID_BY_COIN[c])
-        .filter(Boolean);
-    if (ids.length === 0) return {};
-    const url = `${COINGECKO_API_BASE}/simple/price?ids=${encodeURIComponent(ids.join(','))}&vs_currencies=${encodeURIComponent(vs)}`;
-    const json = await fetchJson(fetchImpl, url, signal);
-    /** @type {Record<string, number>} */
-    const out = {};
-    for (const coin of chainCoins) {
-        const id = COINGECKO_ID_BY_COIN[coin];
-        const rate = Number(json?.[id]?.[vs]);
-        if (Number.isFinite(rate) && rate > 0) out[coin] = rate;
-    }
-    return out;
+    // PartyWallet fork seam: route the upstream fallback through the shared coordinator.
+    return fetchPartyFiatRates({
+        fetch: fetchImpl,
+        chainCoins,
+        idByCoin: COINGECKO_ID_BY_COIN,
+        fiatCurrency,
+        now: deps.now,
+        signal,
+    });
 }
 
 /**
@@ -431,6 +435,8 @@ export function isFiatRateSourceUrl(url) {
         return false;
     }
     if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+    // PartyWallet fork seam: admit only the fixed Kraken public ticker endpoint.
+    if (isPartyPriceSourceUrl(u.href)) return true;
     if (u.origin + u.pathname === `${COINGECKO_API_BASE}/simple/price`) return true;
     for (const coin of Object.keys(COINGECKO_ID_BY_COIN)) {
         const base = explorerUrlForCoin(coin);
@@ -634,6 +640,8 @@ async function refreshFiatRateBatch({
     const unresolved = [];
     for (const coin of wanted) {
         if (fiatCurrency !== 'USD') { unresolved.push(coin); continue; }
+        // PartyWallet fork seam: skip the async explorer pass when the fork has no explorer source.
+        if (!explorerUrlForCoin(coin)) { unresolved.push(coin); continue; }
         try {
             const rate = await fetchOracleRate(fetchImpl, coin, nowMs, signal);
             if (rate != null) put(coin, rate, 'oracle');
@@ -649,7 +657,10 @@ async function refreshFiatRateBatch({
     if (unresolved.length > 0 && allowCoingeckoFallback) {
         try {
             const rates = await fetchCoingeckoRates(fetchImpl, unresolved, fiatCurrency, signal);
-            for (const [coin, rate] of Object.entries(rates)) put(coin, rate, 'coingecko');
+            // PartyWallet fork seam: retain the source selected by the coordinator.
+            for (const [coin, observation] of Object.entries(rates)) {
+                put(coin, observation.rate, observation.source);
+            }
         } catch (err) {
             if (signal?.aborted) throw err;
             // Keep whatever the cache already holds.
@@ -992,6 +1003,17 @@ async function refreshChainTokenRates({
     const coinRefresh = refreshFiatRates({ chainCoins: [chainCoin], fiatCurrency, allowCoingeckoFallback, signal })
         .then(() => null, (err) => err);
 
+    // PartyWallet fork seam: price XCP directly from CoinGecko before refused explorer sources.
+    if (allowCoingeckoFallback && remaining.includes('XCP')) {
+        const row = await fetchPartyTokenPrice({
+            fetch: fetchImpl, chainCoin, tick: 'XCP', fiatCurrency, now: deps.now, signal,
+        });
+        if (row) {
+            put('XCP', row.price, row.source, null);
+            remaining = remaining.filter((tick) => tick !== 'XCP');
+        }
+    }
+
     // 1. Each token's own oracle pair, from the coin's one snapshot read.
     //    The feed publishes USD pairs only.
     if (fiatCurrency === 'USD') {
@@ -1138,6 +1160,14 @@ async function refreshTokenFiatRateUncached({
         return { updated: true };
     };
 
+    // PartyWallet fork seam: keep XCP on CoinGecko and skip unavailable explorer pricing.
+    if (allowCoingeckoFallback && chainCoin === 'bitcoin' && t === 'XCP') {
+        const row = await fetchPartyTokenPrice({
+            fetch: fetchImpl, chainCoin, tick: t, fiatCurrency, now: deps.now, signal,
+        });
+        if (row) return put(row.price, row.source);
+    }
+
     // 1. The token's own oracle pair. The feed publishes USD pairs only.
     if (fiatCurrency === 'USD') {
         try {
@@ -1205,6 +1235,8 @@ export function _resetPriceLookupForTests({ preservePersistent = false } = {}) {
     tokenRefreshes.clear();
     snapshotReads.clear();
     listeners.clear();
+    // PartyWallet fork seam: isolate coordinator state between core tests.
+    _resetPartyPricesForTests();
     persistedRatesHydrated = false;
     if (!preservePersistent) {
         try { localRateStorage()?.removeItem(PERSISTED_RATES_KEY); } catch { /* tolerate */ }
