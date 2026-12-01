@@ -10,6 +10,7 @@ import { DogepartyBroadcastClient } from '../../../protocol-dogeparty/src/broadc
 import { actionCapability } from '../capabilities/actionCapabilities.js';
 import { protocolToWalletAddress, walletToProtocolAddress } from './addressForms.js';
 import { mapPartyActionRequest, partyActionRoute } from './partyActions.js';
+import { partyCarrierPlan } from './partyCarriers.js';
 
 function bytesHex(value) {
     return Array.from(value, (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -251,17 +252,6 @@ async function assetDivisible(query, protocol, asset, nativeAsset, protocolAsset
     return row.divisible;
 }
 
-function carrierFingerprint(rawtransaction) {
-    const transaction = parsedTransaction(rawtransaction);
-    const carriers = transaction.outputs
-        .map(({ scriptPubKey }) => bytesHex(scriptPubKey))
-        .filter((script) => script.startsWith('6a'));
-    if (carriers.length > 1) {
-        throw new Error('PartyWallet Send supports at most one OP_RETURN carrier');
-    }
-    return carriers[0] ?? null;
-}
-
 function feeParams(encoderOpts) {
     if (encoderOpts.fee !== undefined) return { exact_fee: encoderOpts.fee };
     if (encoderOpts.feePerKb === undefined) return {};
@@ -366,7 +356,11 @@ export function createPartySendService({ config, query, customServer, broadcastS
             const client = new CounterpartyComposeClient({
                 network: config.network,
                 servers,
-                signer: { kind: 'software', publicKey: options.publicKey },
+                signer: {
+                    kind: 'software',
+                    publicKey: options.publicKey,
+                    ...(method === 'mpma' ? { encoding: 'multisig' } : {}),
+                },
                 ...(fetch ? { fetch } : {}),
                 ...(timeout ? { timeoutMs: timeout } : {}),
             });
@@ -388,13 +382,19 @@ export function createPartySendService({ config, query, customServer, broadcastS
             servers,
             fetch: fetch ?? globalThis.fetch.bind(globalThis),
         });
-        const actionString = carrierFingerprint(composed.rawtransaction);
+        const carrier = partyCarrierPlan(
+            parsedTransaction(composed.rawtransaction).outputs,
+            config.protocol,
+            { sourcePublicKey: options.publicKey },
+        );
+        const actionString = carrier?.actionString ?? null;
         if (actionString) intents.set(actionString, options.actionData);
         return {
             psbt,
             actionString,
-            encoding: actionString ? 'OP_RETURN' : null,
+            encoding: carrier?.encoding ?? null,
             bareNativePayment: !actionString,
+            carrierOutputs: carrier?.outputs ?? [],
             expectedOutputs,
             networkFeeSats: composed.btc_fee ?? composed.doge_fee ?? null,
             request,
@@ -490,6 +490,7 @@ export async function composePartySendForConfirm({
         expectedOutputs: buildExpectedOutputs({
             customOutputs: composed.expectedOutputs,
             encoding: composed.encoding,
+            carrierOutputs: composed.carrierOutputs,
         }),
         releaseEncoderInputs: undefined,
         encoderOpts,

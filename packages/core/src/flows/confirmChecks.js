@@ -113,9 +113,12 @@ export function sameSats(a, b) {
  * @param {string} args.encoding   'OP_RETURN' | 'P2SH' | 'P2WSH' | 'MULTISIGN'
  * @param {{ address: string|null, value: number|string }|null} [args.adsOutput]   the automatic donation the build kept, when present (named on its own confirm line)
  * @param {number} [args.payloadByteLen]   byte length of the compiled action+rawData push, which decides the carrier allowance
- * @returns {{ addressed: Array<{ address: string, value: number|string, isAds: boolean }>, encoding: string, reportedEncoding: unknown, carrierAllowance: number, carrierExactCount: number|null }}
+ * @param {Array<{ scriptPubKeyHex: string, maxValue: number|string|bigint }>} [args.carrierOutputs]
+ * @returns {{ addressed: Array<{ address: string, value: number|string, isAds: boolean }>, carriers: Array<{ scriptPubKeyHex: string, maxValue: number|string|bigint }>|null, encoding: string, reportedEncoding: unknown, carrierAllowance: number, carrierExactCount: number|null }}
  */
-export function buildExpectedOutputs({ customOutputs = [], encoding, adsOutput = null, payloadByteLen }) {
+export function buildExpectedOutputs({
+    customOutputs = [], encoding, adsOutput = null, payloadByteLen, carrierOutputs,
+}) {
     // Values are carried through UNCOERCED: pre-rounding the expected side with Number()
     // reintroduced the >2^53 collapse sameSats exists to close.
     const addressed = (Array.isArray(customOutputs) ? customOutputs : []).map((o) => ({
@@ -126,13 +129,21 @@ export function buildExpectedOutputs({ customOutputs = [], encoding, adsOutput =
             sameSats(o.value, adsOutput.value)),
     }));
     const enc = String(encoding || '').toUpperCase();
+    // PartyWallet fork seam: Bind protocol carriers to exact scripts and dust ceilings.
+    const carriers = Array.isArray(carrierOutputs)
+        ? carrierOutputs.map((output) => ({
+            scriptPubKeyHex: String(output.scriptPubKeyHex || '').toLowerCase(),
+            maxValue: output.maxValue,
+        }))
+        : null;
     return {
         addressed,
+        carriers,
         encoding: enc,
         // Unnormalised, for the known-lane check in assertNoTamper.
         reportedEncoding: encoding ?? null,
-        carrierAllowance: expectedCarrierAllowance(enc, payloadByteLen),
-        carrierExactCount: exactChunkCarrierCount(enc, payloadByteLen),
+        carrierAllowance: carriers ? 0 : expectedCarrierAllowance(enc, payloadByteLen),
+        carrierExactCount: carriers ? carriers.length : exactChunkCarrierCount(enc, payloadByteLen),
     };
 }
 
@@ -162,6 +173,9 @@ export function checkOutputSet({ psbtHex, expected, ownAddresses, decomposePsbt 
 
     // Consumable copy of the addressed matchers (each matches at most once).
     const addressed = expected.addressed.map((s) => ({ ...s, consumed: false }));
+    const carriers = Array.isArray(expected.carriers)
+        ? expected.carriers.map((carrier) => ({ ...carrier, consumed: false }))
+        : null;
     // How many carrier legs the chosen encoding may emit. OP_RETURN is always
     // one; a P2SH/P2WSH/MULTISIGN payload larger than a single on-chain chunk
     // spreads across several data-carrier outputs, so the allowance is derived
@@ -186,6 +200,18 @@ export function checkOutputSet({ psbtHex, expected, ownAddresses, decomposePsbt 
         if (out.address && own.has(out.address)) continue;
 
         // 3. The action carrier for the chosen encoding.
+        const boundedCarrier = carriers?.find((carrier) => {
+            if (carrier.consumed || out.address) return false;
+            if (String(out.scriptPubKeyHex || '').toLowerCase() !== carrier.scriptPubKeyHex) return false;
+            const value = toSats(out.value);
+            const ceiling = toSats(carrier.maxValue);
+            return value !== null && ceiling !== null && value >= 0n && value <= ceiling;
+        });
+        if (boundedCarrier) {
+            boundedCarrier.consumed = true;
+            carrierCount += 1;
+            continue;
+        }
         if (isCarrier(out, expected.encoding) && carrierAllowance > 0) {
             carrierAllowance -= 1;
             carrierCount += 1;
