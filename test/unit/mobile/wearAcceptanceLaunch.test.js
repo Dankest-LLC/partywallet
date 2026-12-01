@@ -14,7 +14,6 @@ import { spawnSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const SCRIPT_SOURCE = resolve('packages/mobile/scripts/wear-acceptance.sh');
-const NOTIFY_SOURCE = resolve('packages/mobile/scripts/dumpsys-notify.js');
 const UI_DUMP_SOURCE = resolve('packages/mobile/scripts/ui-dump.js');
 const fixtureRoot = resolve('tmp');
 const fixtures = [];
@@ -22,7 +21,7 @@ const fixtures = [];
 afterEach(() => fixtures.splice(0).forEach((path) => rmSync(path, { recursive: true, force: true })));
 
 describe('wear-acceptance.sh watch launch', () => {
-    it.each(['balances', 'alerts', 'privacy'])(
+    it.each(['balances', 'privacy'])(
         'launches the watch after driving %s and before reading its UI',
         (caseName) => {
             const fixture = makeFixture();
@@ -45,6 +44,31 @@ describe('wear-acceptance.sh watch launch', () => {
             expect(firstDump).toBeGreaterThan(start);
         },
     );
+
+    it('launches the watch after reading bridged alerts and before reading W3', () => {
+        const fixture = makeFixture();
+        const result = run(fixture, 'alerts');
+        const commands = readFileSync(fixture.log, 'utf8').trim().split('\n');
+        const paymentTap = commands.indexOf('adb -s WATCH shell input tap 225 230');
+        const forceStop = commands.indexOf(
+            'adb -s WATCH shell am force-stop io.xchain.wallet.android.debug',
+        );
+        const start = commands.indexOf(
+            'adb -s WATCH shell am start -W -n io.xchain.wallet.android.debug/io.xchain.wallet.android.wear.MainActivity',
+        );
+        const dumps = commands.reduce((indexes, line, index) => (
+            line === 'adb -s WATCH shell uiautomator dump /sdcard/xchain-wear.xml'
+                ? [...indexes, index]
+                : indexes
+        ), []);
+
+        expect(result.status, result.stderr).toBe(0);
+        expect(paymentTap).toBeGreaterThanOrEqual(0);
+        expect(forceStop).toBeGreaterThan(paymentTap);
+        expect(start).toBeGreaterThan(forceStop);
+        expect(dumps.some((index) => index < paymentTap)).toBe(true);
+        expect(dumps.some((index) => index > start)).toBe(true);
+    });
 });
 
 function makeFixture() {
@@ -54,7 +78,6 @@ function makeFixture() {
     const bin = join(root, 'bin');
     const log = join(root, 'commands.log');
     put(join(root, 'packages/mobile/scripts/wear-acceptance.sh'), readFileSync(SCRIPT_SOURCE), 0o755);
-    put(join(root, 'packages/mobile/scripts/dumpsys-notify.js'), readFileSync(NOTIFY_SOURCE));
     put(join(root, 'packages/mobile/scripts/ui-dump.js'), readFileSync(UI_DUMP_SOURCE));
     put(join(root, 'package.json'), '{"type":"module"}\n');
     put(join(root, 'test/fixtures/watch/expected/balances.json'), JSON.stringify({
@@ -83,7 +106,7 @@ function run(fixture, caseName) {
             ...process.env,
             FAKE_COMMAND_LOG: fixture.log,
             PATH: `${fixture.bin}:${process.env.PATH}`,
-            WEAR_ACCEPTANCE_TIMEOUT_SECONDS: '0',
+            WEAR_ACCEPTANCE_TIMEOUT_SECONDS: caseName === 'alerts' ? '5' : '0',
             WEAR_PHONE_SERIAL: 'PHONE',
             WEAR_WATCH_SERIAL: 'WATCH',
         },
@@ -98,10 +121,20 @@ function put(path, contents, mode) {
 
 const fakeAdb = `#!/usr/bin/env bash
 printf 'adb %s\\n' "$*" >> "$FAKE_COMMAND_LOG"
-if [ "$3 $4 $5" = 'shell dumpsys notification' ]; then
-    printf '%s\\n' 'NotificationRecord(1: pkg=io.xchain.wallet.android.debug user=u: Notification(channel=alert))'
-    printf '%s\\n' '  extras={' '    android.title=String (Watch acceptance alert)' '  }'
-    printf '%s\\n' 'NotificationRecord(2: pkg=io.xchain.wallet.android.debug user=u: Notification(channel=payment))'
-    printf '%s\\n' '  extras={' '    android.title=String (Payment due)' '  }' '  actions={' '    [0] "Open on phone" -> PendingIntent{1}' '  }'
+if [ "$3 $4 $5" = 'shell wm size' ]; then
+    printf 'Physical size: 450x450\\n'
+elif [ "$3 $4" = 'shell cat' ]; then
+    launched="$(grep -c 'shell am start -W' "$FAKE_COMMAND_LOG" || true)"
+    swiped="$(grep -c 'shell input swipe 225 449 225 45 1000' "$FAKE_COMMAND_LOG" || true)"
+    opened="$(grep -c 'shell input tap 225 230' "$FAKE_COMMAND_LOG" || true)"
+    if [ "$launched" -gt 0 ]; then
+        printf '<hierarchy><node text="Alerts" bounds="[150,40][300,90]"/><node text="Watch acceptance alert complication text 1 alert Tile text 1 alert •••• Show wallet on watch is off on your phone" bounds="[0,100][400,300]"/></hierarchy>\\n'
+    elif [ "$opened" -gt 0 ]; then
+        printf '<hierarchy><node content-desc="Payment due" bounds="[0,0][450,450]"><node text="Open on phone" bounds="[100,300][350,360]"/></node></hierarchy>\\n'
+    elif [ "$swiped" -gt 0 ]; then
+        printf '<hierarchy><node content-desc="Notifications" bounds="[0,0][450,450]"><node text="Watch acceptance alert" bounds="[100,100][350,160]"/><node text="Payment due" bounds="[100,200][350,260]"/></node></hierarchy>\\n'
+    else
+        printf '<hierarchy><node content-desc="Watch face XChain" bounds="[0,0][450,450]"/></hierarchy>\\n'
+    fi
 fi
 `;
