@@ -278,7 +278,7 @@ function languageNames(code, fallback) {
     return { native, english };
 }
 
-function languageChoices(developerMode) {
+export function languageChoices(developerMode) {
     const choices = [...LAUNCH_LANGUAGES];
     if (developerMode && availableLocales().includes('pseudo-rtl')) {
         choices.push({ value: 'pseudo-rtl', ...languageNames('pseudo-rtl', 'pseudo-rtl') });
