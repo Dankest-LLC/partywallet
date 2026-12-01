@@ -9,6 +9,8 @@
 // contact legal@dankest.llc.
 
 import { decimalFromBaseUnits } from '../shared/utils/amountFormat.js';
+// PartyWallet fork seam: source visible demo data from the offline protocol fixture.
+import { PARTY_DEMO_DATA, applyPartyDemoMessaging, synthesizePartyDemoHistory } from '../../../party/src/demo/index.js';
 
 // §25.2 / Cluster J FOLLOWUP 1: synthesized fixture data for demo
 // wallets so Home / History / TokenDetail surfaces feel populated
@@ -191,7 +193,10 @@ export function synthesizeDemoBalances(addressesByChain) {
     if (!addressesByChain || typeof addressesByChain !== 'object') return out;
     for (const [chainId, addrs] of Object.entries(addressesByChain)) {
         if (!Array.isArray(addrs) || addrs.length === 0) continue;
-        const fixture = PER_CHAIN_DEFAULTS[chainId] || null;
+        // PartyWallet fork seam: expose only the fork's protocol balance fixtures.
+        const fixture = PARTY_DEMO_DATA.enabled
+            ? PARTY_DEMO_DATA.balancesByChain[chainId] || null
+            : PER_CHAIN_DEFAULTS[chainId] || null;
         out[chainId] = addrs.map((a, idx) => ({
             address: a.address,
             label: a.label || '',
@@ -200,7 +205,10 @@ export function synthesizeDemoBalances(addressesByChain) {
             balances: idx === 0 && fixture
                 ? {
                     native: fixture.native ? { ...fixture.native } : null,
-                    tokens: fixture.tokens.map((token) => ({ ...token })),
+                    tokens: fixture.tokens.map((token) => ({
+                        ...token,
+                        ...(token.locks ? { locks: { ...token.locks } } : {}),
+                    })),
                 }
                 : { native: fixture?.native ? { ...fixture.native, quantity: '0' } : null, tokens: [] },
             error: null,
@@ -331,6 +339,10 @@ export function synthesizeDemoNativePrices(chainIds) {
  * @returns {Array<{ txHash: string, blockIndex: number | null, timestamp: number, action: string, params: Record<string, unknown> }>}
  */
 export function synthesizeDemoHistory(chainId, address, opts = {}) {
+    // PartyWallet fork seam: replace visible mainnet history with protocol rows.
+    if (PARTY_DEMO_DATA.enabled && String(chainId).endsWith('-mainnet')) {
+        return synthesizePartyDemoHistory(chainId, address, opts);
+    }
     if (typeof address !== 'string' || !address) return [];
     const now = typeof opts.now === 'number' ? opts.now : Date.now();
     const fixture = PER_CHAIN_DEFAULTS[chainId];
@@ -1682,7 +1694,7 @@ export function demoMessaging(messaging) {
     const none = () => rows([]);
     // The session records name the wallet the list was read for.
     let sessionsWalletId = '';
-    return {
+    return applyPartyDemoMessaging({
         ...messaging,
         getWalletBalances: async (walletId, ...rest) => synthesizeDemoBalances(
             typeof messaging?.getAddressesByChain === 'function'
@@ -1730,5 +1742,5 @@ export function demoMessaging(messaging) {
                 ? messaging.getMultisigSigningSession({ sessionId })
                 : Promise.resolve(null);
         },
-    };
+    });
 }
