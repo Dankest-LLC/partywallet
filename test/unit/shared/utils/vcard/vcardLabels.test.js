@@ -17,6 +17,7 @@ describe('vCard labels', () => {
         [['CELL'], null, 'mobile'],
         [['iphone'], null, 'mobile'],
         [[], '_$!<Mobile>!$_', 'mobile'],
+        [[], 'CNLabelPhoneNumberiPhone', 'mobile'],
         [[], 'CNLabelPhoneNumberMobile', 'mobile'],
         [[], 'mobile', 'mobile'],
         [[], 'home', 'home'],
