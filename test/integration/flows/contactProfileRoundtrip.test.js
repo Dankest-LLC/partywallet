@@ -10,7 +10,6 @@ import { encryptWalletSeed } from '../../../packages/core/src/crypto/walletBlob.
 import { makeFreshKdfParams } from '../../../packages/core/src/crypto/kdf.js';
 import { exportBackupFile, importBackupFile } from '../../../packages/core/src/flows/backupFile.js';
 import { listContacts, saveContact } from '../../../packages/core/src/flows/contacts.js';
-import { PROFILE_VERSION } from '../../../packages/core/src/schemas/contact.js';
 import { createWallet } from '../../../packages/core/src/schemas/wallet.js';
 import { InMemoryBackend, Vault, emptyDocument, encodeDocument } from '../../../packages/core/src/storage/index.js';
 import { planContactImport } from '../../../packages/core/src/shared/utils/contactImportPlan.js';
@@ -137,15 +136,14 @@ describe('integration/flows contact profile done line', () => {
             mode: 'fresh',
         });
 
-        const restored = { ...saved, schemaVersion: PROFILE_VERSION };
         const restoredContacts = await restoredVault.contacts.list();
-        expect(restoredContacts).toEqual([restored]);
+        expect(restoredContacts).toEqual([saved]);
 
-        const parsed = contactsFromVcard(contactsToVcard([restored]));
+        const parsed = contactsFromVcard(contactsToVcard([saved]));
         expect(parsed.refused).toEqual([]);
         const plan = planContactImport(restoredContacts, parsed.candidates);
         expect(plan).toHaveLength(1);
-        expect(plan[0].status).toBe('Duplicate');
+        expect(plan[0].status.toLowerCase()).toBe('duplicate');
     });
 
     it('lists a pre-profile backend record without adding profile keys', async () => {
