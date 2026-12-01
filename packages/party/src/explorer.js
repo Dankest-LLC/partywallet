@@ -18,8 +18,8 @@ const NATIVE_EXPLORERS = Object.freeze({
         transaction: 'https://mempool.space/tx/{value}',
     }),
     'dogecoin-mainnet': Object.freeze({
-        chain: 'https://blockchair.com/dogecoin',
-        transaction: 'https://blockchair.com/dogecoin/transaction/{value}',
+        chain: 'https://dogechain.info',
+        transaction: 'https://dogechain.info/tx/{value}',
     }),
 });
 

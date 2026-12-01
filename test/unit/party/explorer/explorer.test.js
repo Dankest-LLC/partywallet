@@ -43,7 +43,7 @@ describe('PartyWallet protocol explorer URLs', () => {
 describe('PartyWallet native explorer URLs', () => {
     it.each([
         ['bitcoin-mainnet', 'abc', 'https://mempool.space/tx/abc'],
-        ['dogecoin-mainnet', 'def', 'https://blockchair.com/dogecoin/transaction/def'],
+        ['dogecoin-mainnet', 'def', 'https://dogechain.info/tx/def'],
     ])('builds the %s native transaction page', (chainId, value, expected) => {
         expect(partyExplorerUrl({
             chainId,
@@ -67,7 +67,7 @@ describe('PartyWallet native explorer URLs', () => {
 
     it.each([
         ['bitcoin-mainnet', 'https://mempool.space'],
-        ['dogecoin-mainnet', 'https://blockchair.com/dogecoin'],
+        ['dogecoin-mainnet', 'https://dogechain.info'],
         ['bitcoin-regtest', null],
         ['dogecoin-regtest', null],
     ])('builds the %s native chain page', (chainId, expected) => {
@@ -93,7 +93,7 @@ describe('PartyWallet native explorer URLs', () => {
             chainId: 'dogecoin-mainnet',
             txHash: 'native-doge',
             raw: {},
-        })).toContain('Explorer: https://blockchair.com/dogecoin/transaction/native-doge');
+        })).toContain('Explorer: https://dogechain.info/tx/native-doge');
     });
 
     it('uses Tokenscan for receipts carrying protocol data', () => {
