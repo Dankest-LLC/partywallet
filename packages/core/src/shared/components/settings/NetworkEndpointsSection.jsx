@@ -301,10 +301,14 @@ function canonicalEndpoint(value) {
 function ChainEndpointBlock({ descriptor, override, onSave }) {
     const partyServer = partyServerSettings(descriptor.id);
     const defaults = {
-        explorerUrl: partyServer?.defaultUrl ?? sdkLib.joinEndpoint(descriptor.explorer),
+        explorerUrl: sdkLib.joinEndpoint(descriptor.explorer),
         encoderUrl: sdkLib.joinEndpoint(descriptor.encoder),
         hubUrl: sdkLib.joinEndpoint(descriptor.hub),
     };
+    // PartyWallet fork seam: seed every protocol field from its own server descriptor.
+    partyServer?.fields.forEach(({ field, defaultUrl }) => {
+        defaults[field] = defaultUrl;
+    });
     // A persisted value equal to the descriptor's bare `defaultUrl` on a
     // ported endpoint is the seeding bug, not a choice: SDKRegistry
     // ignores it, so show what the wallet is really using.
@@ -328,11 +332,7 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
         hubUrl: `${descriptor.id}-hub-url`,
     };
     const fields = partyServer
-        ? [{
-            field: 'explorerUrl',
-            label: partyServer.messages.label,
-            help: partyServer.messages.help,
-        }]
+        ? partyServer.fields
         : [
             { field: 'explorerUrl', label: t('settings.endpoints.explorerUrl'), help: t('settings.help.endpoints.explorerUrl') },
             { field: 'encoderUrl', label: t('settings.endpoints.encoderUrl'), help: t('settings.help.endpoints.encoderUrl') },

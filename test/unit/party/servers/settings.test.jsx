@@ -4,7 +4,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { PARTY_SERVER_MESSAGES } from '../../../../packages/party/src/sdk/serverSettings.js';
+import {
+    PARTY_SERVER_MESSAGES,
+    customPartyBroadcastServerFromOptions,
+} from '../../../../packages/party/src/sdk/serverSettings.js';
 
 let settingsRecord;
 let settingsUpdate;
@@ -60,6 +63,66 @@ describe('PartyWallet server editor', () => {
         expect(within(block).getByRole('button', { name: 'Save server' })).toBeInTheDocument();
         expect(within(block).queryByText('Endpoint Changes')).toBeNull();
         expect(within(block).queryByRole('button', { name: 'Save Endpoints' })).toBeNull();
+    });
+
+    it.each([
+        ['bitcoin-mainnet', PARTY_SERVER_MESSAGES.counterparty.label],
+        ['dogecoin-mainnet', PARTY_SERVER_MESSAGES.dogeparty.label],
+    ])('shows one server field for %s', (chainId, label) => {
+        render(<EndpointsHarness />);
+        const block = openNetwork(chainId);
+
+        expect(within(block).getAllByRole('textbox')).toHaveLength(1);
+        expect(within(block).getByRole('textbox', { name: label })).toBeInTheDocument();
+        expect(within(block).queryByRole('textbox', {
+            name: PARTY_SERVER_MESSAGES.dogecoinBroadcast.label,
+        })).toBeNull();
+    });
+
+    it('shows and saves both Dogecoin regtest servers with their own defaults', async () => {
+        render(<EndpointsHarness />);
+        const block = openNetwork('dogecoin-regtest');
+        const apiInput = within(block).getByRole('textbox', {
+            name: PARTY_SERVER_MESSAGES.dogeparty.label,
+        });
+        const broadcastInput = within(block).getByRole('textbox', {
+            name: PARTY_SERVER_MESSAGES.dogecoinBroadcast.label,
+        });
+
+        expect(within(block).getAllByRole('textbox')).toHaveLength(2);
+        expect(apiInput).toHaveValue('http://127.0.0.1:24005/rpc/');
+        expect(broadcastInput).toHaveValue('http://127.0.0.1:28335');
+
+        fireEvent.change(broadcastInput, { target: { value: 'http://localhost:38335/' } });
+        fireEvent.click(within(block).getByRole('button', { name: 'Save server' }));
+
+        await waitFor(() => expect(settingsUpdate).toHaveBeenCalledWith({
+            sdkEndpoints: {
+                'dogecoin-regtest': {
+                    explorerUrl: 'http://127.0.0.1:24005/rpc',
+                    encoderUrl: 'http://localhost:38335',
+                    hubUrl: 'http://localhost:10000',
+                    custom: true,
+                },
+            },
+        }));
+        const saved = settingsUpdate.mock.calls[0][0].sdkEndpoints['dogecoin-regtest'];
+        expect(customPartyBroadcastServerFromOptions('dogecoin-regtest', saved))
+            .toBe('http://localhost:38335');
+    });
+
+    it('validates the Dogecoin broadcast server before saving', () => {
+        render(<EndpointsHarness />);
+        const block = openNetwork('dogecoin-regtest');
+        const broadcastInput = within(block).getByRole('textbox', {
+            name: PARTY_SERVER_MESSAGES.dogecoinBroadcast.label,
+        });
+
+        fireEvent.change(broadcastInput, { target: { value: 'http://dogecoin.example' } });
+        fireEvent.click(within(block).getByRole('button', { name: 'Save server' }));
+
+        expect(settingsUpdate).not.toHaveBeenCalled();
+        expect(broadcastInput).toHaveAttribute('aria-invalid', 'true');
     });
 
     it('round-trips a custom server and resets it to the protocol default', async () => {
