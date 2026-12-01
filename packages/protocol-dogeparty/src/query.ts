@@ -104,6 +104,43 @@ function requiredString(params: ProtocolParams, key: string): string {
   return value;
 }
 
+function optionalString(params: ProtocolParams, key: string): string | undefined {
+  const value = params[key];
+  return typeof value === "string" && value.trim() !== "" ? value : undefined;
+}
+
+function requiredHash(params: ProtocolParams): string {
+  const hash = optionalString(params, "hash")
+    ?? optionalString(params, "order_hash")
+    ?? optionalString(params, "dispenser_hash")
+    ?? optionalString(params, "tx_hash");
+  if (!hash) throw new TypeError("hash must be a non-empty string");
+  if (!/^[0-9a-f]{64}$/i.test(hash)) throw new TypeError("hash must be 64 hex characters");
+  return hash;
+}
+
+type NodeFilter = Readonly<{ field: string; op: "=="; value: string }>;
+
+function nodeFilter(field: string, value: string): NodeFilter {
+  return { field, op: "==", value };
+}
+
+function nodeFilterParams(filters: readonly NodeFilter[]): ProtocolParams {
+  return { filters: filters.length === 1 ? filters[0] : filters };
+}
+
+function uniqueNodeRows(values: readonly unknown[]): unknown[] {
+  const seen = new Set<string>();
+  return values.filter((row) => {
+    if (!row || typeof row !== "object" || Array.isArray(row)) return false;
+    const record = row as JsonObject;
+    const key = String(record.tx_hash ?? record.tx_index ?? JSON.stringify(record));
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 async function transactionId(hex: string, label: string): Promise<string> {
   const transaction = hexBytes(hex, label);
   const transactionBuffer = new ArrayBuffer(transaction.length);
@@ -518,7 +555,7 @@ export class DogepartyQueryClient implements QueryClient {
   async getTokenBalances(params: ProtocolParams): Promise<{ address: string; data: unknown[]; tokens: unknown; truncated?: true }> {
     const address = requiredString(params, "address");
     const { payload: tokens, truncated } = await this.#tokenBalances(address);
-    return { address, data: rows(tokens), tokens, ...(truncated ? { truncated: true as const } : {}) };
+    return { address, data: [...rows(tokens)], tokens, ...(truncated ? { truncated: true as const } : {}) };
   }
 
   async #pagedExplorer(path: string): Promise<PagedRows> {
@@ -782,20 +819,66 @@ export class DogepartyQueryClient implements QueryClient {
     throw new DogepartyQueryError("Dogeparty asset icon request failed", attempts);
   }
 
-  async getDispensers(params: ProtocolParams): Promise<unknown[]> {
-    const address = requiredString(params, "address");
-    const { rows } = await readAllNodeRows(this.#rpc.bind(this), "get_dispensers", {
-      filters: { field: "source", op: "==", value: address },
-    });
+  async #nodeRows(method: "get_dispensers" | "get_orders", filters: readonly NodeFilter[]): Promise<unknown[]> {
+    const { rows } = await readAllNodeRows(
+      this.#rpc.bind(this),
+      method,
+      nodeFilterParams(filters),
+    );
     return rows;
   }
 
-  async getOrders(params: ProtocolParams): Promise<unknown[]> {
-    const address = requiredString(params, "address");
-    const { rows } = await readAllNodeRows(this.#rpc.bind(this), "get_orders", {
-      filters: { field: "source", op: "==", value: address },
-    });
-    return rows;
+  async getDispensers(params: ProtocolParams = {}): Promise<unknown[]> {
+    const address = optionalString(params, "address");
+    const asset = optionalString(params, "asset");
+    const hash = optionalString(params, "hash") ?? optionalString(params, "tx_hash");
+    if (hash) return this.#nodeRows("get_dispensers", [nodeFilter("tx_hash", hash)]);
+    if (address && asset) {
+      return this.#nodeRows("get_dispensers", [
+        nodeFilter("source", address),
+        nodeFilter("asset", asset),
+      ]);
+    }
+    if (address) return this.#nodeRows("get_dispensers", [nodeFilter("source", address)]);
+    if (asset) return this.#nodeRows("get_dispensers", [nodeFilter("asset", asset)]);
+    return this.#nodeRows("get_dispensers", []);
+  }
+
+  async getDispenser(params: ProtocolParams): Promise<unknown> {
+    const hash = requiredHash(params);
+    const rows = await this.getDispensers({ hash });
+    return rows[0] ?? null;
+  }
+
+  async getOrders(params: ProtocolParams = {}): Promise<unknown[]> {
+    const address = optionalString(params, "address");
+    const asset = optionalString(params, "asset");
+    const asset1 = optionalString(params, "asset1");
+    const asset2 = optionalString(params, "asset2");
+    const hash = optionalString(params, "hash") ?? optionalString(params, "tx_hash");
+    if (hash) return this.#nodeRows("get_orders", [nodeFilter("tx_hash", hash)]);
+    if (address) return this.#nodeRows("get_orders", [nodeFilter("source", address)]);
+    if (asset1 && asset2) {
+      const [forward, reverse] = await Promise.all([
+        this.#nodeRows("get_orders", [nodeFilter("give_asset", asset1), nodeFilter("get_asset", asset2)]),
+        this.#nodeRows("get_orders", [nodeFilter("give_asset", asset2), nodeFilter("get_asset", asset1)]),
+      ]);
+      return uniqueNodeRows([...forward, ...reverse]);
+    }
+    if (asset) {
+      const [giving, getting] = await Promise.all([
+        this.#nodeRows("get_orders", [nodeFilter("give_asset", asset)]),
+        this.#nodeRows("get_orders", [nodeFilter("get_asset", asset)]),
+      ]);
+      return uniqueNodeRows([...giving, ...getting]);
+    }
+    return this.#nodeRows("get_orders", []);
+  }
+
+  async getOrder(params: ProtocolParams): Promise<unknown> {
+    const hash = requiredHash(params);
+    const rows = await this.getOrders({ hash });
+    return rows[0] ?? null;
   }
 
   /**

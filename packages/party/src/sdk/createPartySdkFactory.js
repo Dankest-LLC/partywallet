@@ -17,6 +17,7 @@ import {
 } from './serverSettings.js';
 import { createPartySendService } from './partySend.js';
 import { createPartyHistoryMethods } from './history.js';
+import { createPartyMarketMethods } from './markets.js';
 
 const LOCAL_WALLET_METHODS = Object.freeze([
     'deriveAddress',
@@ -281,6 +282,7 @@ function createPartySdk(XChainSDKClass, options, config) {
         ?? null;
     const query = createProtocolClient(config, options.timeout, customServer);
     const history = createPartyHistoryMethods(query, config.protocol);
+    const markets = createPartyMarketMethods(query, config);
     const party = createPartySendService({
         config,
         query,
@@ -398,6 +400,7 @@ function createPartySdk(XChainSDKClass, options, config) {
         getHistory,
         getToken,
         getUnconfirmed,
+        ...markets,
         connectWs: async () => null,
         disconnectWs: () => {},
         onAddress: () => () => {},

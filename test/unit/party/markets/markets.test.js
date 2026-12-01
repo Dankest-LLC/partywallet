@@ -1,0 +1,276 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+
+import { createPartyMarketMethods } from '../../../../packages/party/src/sdk/markets.js';
+import { CounterpartyQueryClient } from '../../../../packages/protocol-counterparty/src/query.ts';
+import { DogepartyQueryClient } from '../../../../packages/protocol-dogeparty/src/query.ts';
+import { dispenserLiveState } from '../../../../packages/core/src/flows/dispenserQueries.js';
+import {
+    dispenserFillPriceLabel,
+    isOpenDispenserSelling,
+} from '../../../../packages/core/src/shared/utils/dispenserPricing.js';
+import {
+    dispenserStockLeft,
+    dispenserStockTotal,
+} from '../../../../packages/core/src/shared/components/DispenserExplorerCard.jsx';
+import { fillStateOf, orderTerms } from '../../../../packages/core/src/shared/utils/orderView.js';
+
+const BTC_CONFIG = Object.freeze({
+    protocol: 'counterparty',
+    nativeAsset: 'BTC',
+    protocolAsset: 'XCP',
+});
+const DOGE_CONFIG = Object.freeze({
+    protocol: 'dogeparty',
+    nativeAsset: 'DOGE',
+    protocolAsset: 'XDP',
+});
+const OWNER = 'bcrt1qpartywalletmarketowner';
+const DOGE_OWNER = 'nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi';
+const ORDER_HASH = 'ab'.repeat(32);
+const DISPENSER_HASH = 'cd'.repeat(32);
+
+function counterpartyOrder(overrides = {}) {
+    return {
+        tx_index: 77,
+        tx_hash: ORDER_HASH,
+        block_index: 900,
+        block_time: 1_800_000_000,
+        source: OWNER,
+        give_asset: 'XCP',
+        give_quantity: 500_000_000,
+        give_quantity_normalized: '5.00000000',
+        give_remaining: 500_000_000,
+        give_remaining_normalized: '5.00000000',
+        get_asset: 'BTC',
+        get_quantity: 10_000,
+        get_quantity_normalized: '0.00010000',
+        get_remaining: 10_000,
+        get_remaining_normalized: '0.00010000',
+        status: 'open',
+        ...overrides,
+    };
+}
+
+function counterpartyDispenser(overrides = {}) {
+    return {
+        tx_index: 81,
+        tx_hash: DISPENSER_HASH,
+        block_index: 901,
+        block_time: 1_800_000_100,
+        source: OWNER,
+        asset: 'RAREPEPE',
+        asset_info: { divisible: true },
+        give_quantity: 100_000_000,
+        give_quantity_normalized: '1.00000000',
+        escrow_quantity: 1_000_000_000,
+        escrow_quantity_normalized: '10.00000000',
+        give_remaining: 700_000_000,
+        give_remaining_normalized: '7.00000000',
+        satoshirate: 25_000,
+        satoshirate_normalized: '0.00025000',
+        status: 0,
+        ...overrides,
+    };
+}
+
+describe('PartyWallet market adapter', () => {
+    it('maps Counterparty address orders into upstream order rows and detail state', async () => {
+        const query = {
+            getOrders: vi.fn(async () => ({ result: [counterpartyOrder()], result_count: 1 })),
+            getOrder: vi.fn(async () => ({
+                result: counterpartyOrder({ status: 'cancelled', give_remaining_normalized: '0' }),
+            })),
+        };
+        const markets = createPartyMarketMethods(query, BTC_CONFIG);
+
+        const response = await markets.getOrders(OWNER, 'address');
+        const row = response.data[0];
+
+        expect(query.getOrders).toHaveBeenCalledWith(expect.objectContaining({
+            address: OWNER,
+            limit: 100,
+            offset: 0,
+            verbose: true,
+        }));
+        expect(row).toEqual(expect.objectContaining({
+            action_index: '77',
+            give_tick: 'XCP',
+            get_tick: '',
+            get_coin: 'BTC',
+            give_amount: '5.00000000',
+            get_amount: '0.00010000',
+            status: 'valid',
+            current_status: 'open',
+        }));
+        expect(orderTerms(row, 'BTC')).toEqual(expect.objectContaining({
+            side: 'sell',
+            main: '5 XCP',
+            counter: '0.0001 BTC',
+        }));
+        await expect(markets.getOrderCancels(OWNER, 'address')).resolves.toEqual({
+            data: [], total: 0, page: 1, limit: 100,
+        });
+
+        const detail = await markets.getAction('77');
+        expect(query.getOrder).toHaveBeenCalledWith({ hash: ORDER_HASH, verbose: true });
+        expect(fillStateOf(detail)).toEqual(expect.objectContaining({
+            status: 'cancelled',
+            giveRemaining: '0',
+        }));
+    });
+
+    it('queries both sides of an asset pair and excludes closed orders from the book', async () => {
+        const closed = counterpartyOrder({
+            tx_index: 78,
+            tx_hash: 'ef'.repeat(32),
+            give_asset: 'BTC',
+            give_quantity_normalized: '0.00020000',
+            give_remaining_normalized: '0',
+            get_asset: 'XCP',
+            get_quantity_normalized: '8.00000000',
+            get_remaining_normalized: '0',
+        });
+        const query = {
+            getOrders: vi.fn(async () => ({ result: [counterpartyOrder(), closed], result_count: 2 })),
+        };
+        const markets = createPartyMarketMethods(query, BTC_CONFIG);
+
+        const response = await markets.getMarketOrders('XCP', 'BTC');
+        const book = await markets.getOrderbook('XCP', 'BTC');
+
+        expect(query.getOrders).toHaveBeenCalledWith(expect.objectContaining({
+            asset1: 'XCP',
+            asset2: 'BTC',
+            status: 'open',
+        }));
+        expect(response.data).toHaveLength(1);
+        expect(book.asks).toEqual([['0.00002', '5.00000000']]);
+        expect(book.bids).toEqual([]);
+    });
+
+    it('maps open and closed dispensers through upstream pricing and stock builders', async () => {
+        const query = {
+            getDispensers: vi.fn(async () => ({ result: [counterpartyDispenser()], result_count: 1 })),
+            getDispenser: vi.fn(async () => ({ result: counterpartyDispenser({ status: 10, give_remaining: 0 }) })),
+        };
+        const markets = createPartyMarketMethods(query, BTC_CONFIG);
+
+        const response = await markets.getDispensers('RAREPEPE', 'token');
+        const row = response.data[0];
+
+        expect(query.getDispensers).toHaveBeenCalledWith(expect.objectContaining({ asset: 'RAREPEPE' }));
+        expect(row).toEqual(expect.objectContaining({
+            action_index: '81',
+            give_tick: 'RAREPEPE',
+            give_amount: '1.00000000',
+            give_escrow: '10.00000000',
+            escrow_remaining: '7.00000000',
+            get_coin: 'BTC',
+            get_amount: '0.00025000',
+            status: 'valid',
+            current_status: 'open',
+        }));
+        expect(dispenserFillPriceLabel(row)).toBe('0.00025000 BTC');
+        expect(dispenserStockLeft(row)).toBe(7);
+        expect(dispenserStockTotal(row)).toBe(10);
+        expect(isOpenDispenserSelling(row, 'RAREPEPE')).toBe(true);
+
+        const detail = await markets.getAction('81');
+        expect(query.getDispenser).toHaveBeenCalledWith({ hash: DISPENSER_HASH, verbose: true });
+        expect(dispenserLiveState(detail.dispenser).status).toBe('closed');
+        expect(isOpenDispenserSelling(detail.dispenser, 'RAREPEPE')).toBe(false);
+    });
+
+    it('normalizes recorded Dogeparty node rows before upstream builders read them', async () => {
+        const ordersFixture = JSON.parse(readFileSync('test/fixtures/dogeparty/get-orders.json', 'utf8'));
+        const dispensersFixture = JSON.parse(readFileSync('test/fixtures/dogeparty/get-dispensers.json', 'utf8'));
+        const query = {
+            getOrders: vi.fn(async () => ordersFixture.response.result.slice(0, 1)),
+            getDispensers: vi.fn(async () => dispensersFixture.response.result.slice(1, 2)),
+            getAssetInfo: vi.fn(async ({ asset }) => ({ asset, divisible: true })),
+        };
+        const markets = createPartyMarketMethods(query, DOGE_CONFIG);
+
+        const orders = await markets.getOrders(DOGE_OWNER, 'address');
+        const dispensers = await markets.getDispensers(DOGE_OWNER, 'source');
+
+        expect(orderTerms(orders.data[0], 'DOGE')).toEqual(expect.objectContaining({
+            main: '1 XDP',
+            counter: '1 PWFIXTURE',
+        }));
+        expect(dispensers.data[0]).toEqual(expect.objectContaining({
+            give_tick: 'PWFIXTURE',
+            give_amount: '1',
+            give_escrow: '10',
+            escrow_remaining: '10',
+            get_amount: '1',
+            get_coin: 'DOGE',
+            current_status: 'open',
+        }));
+        expect(dispenserFillPriceLabel(dispensers.data[0])).toBe('1 DOGE');
+    });
+});
+
+describe('protocol order and dispenser detail endpoints', () => {
+    it('uses the Counterparty v2 order hash route', async () => {
+        const fetch = vi.fn(async () => Response.json({ result: counterpartyOrder() }));
+        const client = new CounterpartyQueryClient({
+            servers: ['https://counterparty.example'],
+            explorers: [],
+            fetch,
+        });
+
+        await client.getOrder({ hash: ORDER_HASH });
+
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(new URL(fetch.mock.calls[0][0]).pathname).toBe(`/v2/orders/${ORDER_HASH}`);
+        expect(new URL(fetch.mock.calls[0][0]).search).toBe('?verbose=true');
+    });
+
+    it('uses Dogeparty RPC filters for pairs, assets, and hash details', async () => {
+        const fetch = vi.fn(async (_url, init) => {
+            const request = JSON.parse(String(init.body));
+            const filters = request.params.filters;
+            const filterList = Array.isArray(filters) ? filters : [filters];
+            const hash = filterList.find((filter) => filter?.field === 'tx_hash')?.value;
+            return Response.json({
+                jsonrpc: '2.0',
+                id: request.id,
+                result: hash ? [{ ...counterpartyOrder(), tx_hash: hash }] : [],
+            });
+        });
+        const client = new DogepartyQueryClient({
+            nodeUrls: ['https://dogeparty.example/rpc/'],
+            explorerUrls: [],
+            nativeBalanceSources: [],
+            fetch,
+        });
+
+        await client.getOrders({ asset1: 'XDP', asset2: 'PWFIXTURE' });
+        await client.getOrders({ asset: 'PWFIXTURE' });
+        await client.getOrder({ hash: ORDER_HASH });
+        await client.getDispensers({ asset: 'PWFIXTURE' });
+        await client.getDispenser({ hash: DISPENSER_HASH });
+
+        const calls = fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)));
+        const filters = calls.map((call) => call.params.filters);
+        expect(filters.slice(0, 2)).toEqual([
+            [
+                { field: 'give_asset', op: '==', value: 'XDP' },
+                { field: 'get_asset', op: '==', value: 'PWFIXTURE' },
+            ],
+            [
+                { field: 'give_asset', op: '==', value: 'PWFIXTURE' },
+                { field: 'get_asset', op: '==', value: 'XDP' },
+            ],
+        ]);
+        expect(filters).toContainEqual({ field: 'tx_hash', op: '==', value: ORDER_HASH });
+        expect(filters).toContainEqual({ field: 'asset', op: '==', value: 'PWFIXTURE' });
+        expect(filters).toContainEqual({ field: 'tx_hash', op: '==', value: DISPENSER_HASH });
+    });
+});

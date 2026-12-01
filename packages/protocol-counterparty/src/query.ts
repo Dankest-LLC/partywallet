@@ -357,6 +357,17 @@ export class CounterpartyQueryClient implements QueryClient {
     return this.core(`${url.pathname}${url.search}`, params.signal);
   }
 
+  getOrder(params: QueryParams): Promise<unknown> {
+    const hash = requireValue(
+      stringParam(params, "hash") ?? stringParam(params, "order_hash") ?? stringParam(params, "tx_hash"),
+      "hash",
+    );
+    if (!/^[0-9a-fA-F]{64}$/.test(hash)) throw new TypeError("hash must be 64 hex characters");
+    const url = new URL(`/v2/orders/${hash}`, "https://query.invalid");
+    addVerbose(url, params);
+    return this.core(`${url.pathname}${url.search}`, params.signal);
+  }
+
   getMatches(params: QueryParams = {}): Promise<unknown> {
     const orderHash = stringParam(params, "orderHash") ?? stringParam(params, "order_hash");
     const asset1 = stringParam(params, "asset1");

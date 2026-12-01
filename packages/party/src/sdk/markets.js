@@ -1,0 +1,368 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+const PAGE_LIMIT = 100;
+const DISPENSER_STATUS = Object.freeze({
+    0: 'open',
+    10: 'closed',
+    11: 'cancelling',
+});
+const QUOTE_PRIORITY = Object.freeze(['BTC', 'XCP', 'DOGE', 'XDP']);
+
+function rowsOf(response) {
+    if (Array.isArray(response)) return response;
+    if (Array.isArray(response?.result)) return response.result;
+    if (Array.isArray(response?.data)) return response.data;
+    return [];
+}
+
+function detailOf(response) {
+    if (Array.isArray(response)) return response[0] ?? null;
+    if (Array.isArray(response?.result)) return response.result[0] ?? null;
+    if (response?.result && typeof response.result === 'object') return response.result;
+    if (response?.data && !Array.isArray(response.data) && typeof response.data === 'object') return response.data;
+    return response && typeof response === 'object' ? response : null;
+}
+
+function pageOptions(opts = {}) {
+    const limit = Number.isSafeInteger(Number(opts.limit)) && Number(opts.limit) > 0
+        ? Number(opts.limit)
+        : PAGE_LIMIT;
+    const page = Number.isSafeInteger(Number(opts.page)) && Number(opts.page) > 0
+        ? Number(opts.page)
+        : 1;
+    const out = { limit, offset: (page - 1) * limit, verbose: true };
+    for (const key of ['cursor', 'sort', 'signal']) {
+        if (opts[key] !== undefined) out[key] = opts[key];
+    }
+    return out;
+}
+
+function listEnvelope(response, data, opts = {}) {
+    const totalValue = Number(response?.result_count ?? response?.total ?? data.length);
+    const total = Number.isSafeInteger(totalValue) && totalValue >= data.length ? totalValue : data.length;
+    return {
+        data,
+        total,
+        page: Number(opts.page) > 0 ? Number(opts.page) : 1,
+        limit: Number(opts.limit) > 0 ? Number(opts.limit) : PAGE_LIMIT,
+    };
+}
+
+function decimalFromAtomic(value, divisible) {
+    const text = String(value ?? '').trim();
+    if (!/^-?\d+$/.test(text)) return null;
+    if (!divisible) return BigInt(text).toString();
+    const negative = text.startsWith('-');
+    const digits = negative ? text.slice(1) : text;
+    const padded = digits.padStart(9, '0');
+    const whole = padded.slice(0, -8);
+    const fraction = padded.slice(-8).replace(/0+$/, '');
+    return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`;
+}
+
+function normalizedField(row, normalized, atomic, divisible) {
+    const served = row?.[normalized];
+    if (served !== undefined && served !== null && served !== '') return String(served);
+    return decimalFromAtomic(row?.[atomic], divisible);
+}
+
+function protocolStatus(value) {
+    return String(value ?? '').trim().toLowerCase();
+}
+
+function actionValidity(value) {
+    const status = protocolStatus(value);
+    return status.startsWith('invalid') ? status : 'valid';
+}
+
+function orderLifecycle(row, giveRemaining) {
+    const status = protocolStatus(row?.current_status ?? row?.order_status ?? row?.status);
+    if (status === 'open' && giveRemaining === '0') return 'filled';
+    if (status === 'complete') return 'filled';
+    return status || 'open';
+}
+
+function dispenserLifecycle(row) {
+    const status = row?.current_status ?? row?.dispenser_status ?? row?.status;
+    if (String(status) in DISPENSER_STATUS) return DISPENSER_STATUS[String(status)];
+    const text = protocolStatus(status);
+    if (text === 'closing') return 'cancelling';
+    return text || 'open';
+}
+
+function pairSide(asset, nativeAsset) {
+    return asset === nativeAsset
+        ? { tick: '', coin: nativeAsset }
+        : { tick: asset || '', coin: '' };
+}
+
+function orientPair(a, b) {
+    const rankA = QUOTE_PRIORITY.indexOf(a);
+    const rankB = QUOTE_PRIORITY.indexOf(b);
+    let quoteIsB;
+    if (rankA !== -1 || rankB !== -1) {
+        quoteIsB = rankB !== -1 && (rankA === -1 || rankB < rankA);
+    } else {
+        quoteIsB = b > a;
+    }
+    return quoteIsB ? { tick1: a, tick2: b } : { tick1: b, tick2: a };
+}
+
+function isOpen(row) {
+    return protocolStatus(row?.current_status ?? row?.state?.status) === 'open';
+}
+
+function decimalRatio(numerator, denominator) {
+    const top = Number(numerator);
+    const bottom = Number(denominator);
+    if (!Number.isFinite(top) || !Number.isFinite(bottom) || top <= 0 || bottom <= 0) return null;
+    return String(Number((top / bottom).toFixed(8)));
+}
+
+/** Build the XChain-shaped order and dispenser reads over a protocol query client. */
+export function createPartyMarketMethods(query, config) {
+    if (!query || typeof query !== 'object') throw new TypeError('createPartyMarketMethods: query is required');
+    if (!config?.nativeAsset) throw new TypeError('createPartyMarketMethods: config.nativeAsset is required');
+
+    const nativeAsset = config.nativeAsset;
+    const divisibleByAsset = new Map([[nativeAsset, true], [config.protocolAsset, true]]);
+    const references = new Map();
+
+    async function assetDivisible(asset, info) {
+        if (!asset) return false;
+        if (asset === nativeAsset || asset === config.protocolAsset) return true;
+        if (typeof info?.divisible === 'boolean') return info.divisible;
+        if (divisibleByAsset.has(asset)) return divisibleByAsset.get(asset);
+        let divisible = false;
+        if (typeof query.getAssetInfo === 'function') {
+            try {
+                const response = config.protocol === 'counterparty'
+                    ? await query.getAssetInfo(asset)
+                    : await query.getAssetInfo({ asset });
+                const row = detailOf(response);
+                divisible = row?.divisible === true || row?.divisible === 1;
+            } catch {
+                divisible = false;
+            }
+        }
+        divisibleByAsset.set(asset, divisible);
+        return divisible;
+    }
+
+    function remember(kind, raw, row) {
+        const hash = raw?.tx_hash ?? raw?.order_hash ?? raw?.dispenser_hash;
+        if (typeof hash !== 'string' || !/^[0-9a-f]{64}$/i.test(hash)) return;
+        const reference = String(row.action_index ?? hash);
+        const entry = { kind, hash, reference };
+        references.set(reference, entry);
+        references.set(hash, entry);
+    }
+
+    async function orderRow(raw, reference) {
+        if (!raw || typeof raw !== 'object') return null;
+        const giveAsset = String(raw.give_asset ?? raw.give_tick ?? '');
+        const getAsset = String(raw.get_asset ?? raw.get_tick ?? '');
+        const [giveDivisible, getDivisible] = await Promise.all([
+            assetDivisible(giveAsset, raw.give_asset_info),
+            assetDivisible(getAsset, raw.get_asset_info),
+        ]);
+        const giveAmount = normalizedField(raw, 'give_quantity_normalized', 'give_quantity', giveDivisible)
+            ?? String(raw.give_amount ?? '');
+        const getAmount = normalizedField(raw, 'get_quantity_normalized', 'get_quantity', getDivisible)
+            ?? String(raw.get_amount ?? '');
+        const giveRemaining = normalizedField(raw, 'give_remaining_normalized', 'give_remaining', giveDivisible)
+            ?? giveAmount;
+        const getRemaining = normalizedField(raw, 'get_remaining_normalized', 'get_remaining', getDivisible)
+            ?? getAmount;
+        const lifecycle = orderLifecycle(raw, giveRemaining);
+        const give = pairSide(giveAsset, nativeAsset);
+        const get = pairSide(getAsset, nativeAsset);
+        const actionIndex = reference ?? raw.action_index ?? raw.tx_index ?? raw.tx_hash;
+        const row = {
+            ...raw,
+            action_index: String(actionIndex),
+            give_tick: give.tick,
+            give_coin: give.coin,
+            get_tick: get.tick,
+            get_coin: get.coin,
+            give_amount: giveAmount,
+            get_amount: getAmount,
+            give_remaining: giveRemaining,
+            get_remaining: getRemaining,
+            status: actionValidity(raw.status),
+            current_status: lifecycle,
+            state: {
+                ...(raw.state && typeof raw.state === 'object' ? raw.state : {}),
+                status: lifecycle,
+                give_remaining: giveRemaining,
+                expiration: Number(raw.expiration) >= 1_000_000_000 ? raw.expiration : null,
+            },
+        };
+        remember('order', raw, row);
+        return row;
+    }
+
+    async function dispenserRow(raw, reference) {
+        if (!raw || typeof raw !== 'object') return null;
+        const asset = String(raw.asset ?? raw.give_asset ?? raw.give_tick ?? '');
+        const divisible = await assetDivisible(asset, raw.asset_info);
+        const giveAmount = normalizedField(raw, 'give_quantity_normalized', 'give_quantity', divisible)
+            ?? String(raw.give_amount ?? '');
+        const giveEscrow = normalizedField(raw, 'escrow_quantity_normalized', 'escrow_quantity', divisible)
+            ?? String(raw.give_escrow ?? '');
+        const giveRemaining = normalizedField(raw, 'give_remaining_normalized', 'give_remaining', divisible)
+            ?? String(raw.escrow_remaining ?? '');
+        const getAmount = normalizedField(raw, 'satoshirate_normalized', 'satoshirate', true)
+            ?? normalizedField(raw, 'mainchainrate_normalized', 'mainchainrate', true)
+            ?? String(raw.get_amount ?? '');
+        const lifecycle = dispenserLifecycle(raw);
+        const actionIndex = reference ?? raw.action_index ?? raw.tx_index ?? raw.tx_hash;
+        const row = {
+            ...raw,
+            action_index: String(actionIndex),
+            give_tick: asset,
+            give_amount: giveAmount,
+            give_escrow: giveEscrow,
+            give_remaining: giveRemaining,
+            escrow_remaining: giveRemaining,
+            get_tick: '',
+            get_coin: nativeAsset,
+            get_amount: getAmount,
+            address: raw.open_address ?? raw.address ?? raw.source,
+            status: actionValidity(raw.status),
+            current_status: lifecycle,
+            state: {
+                ...(raw.state && typeof raw.state === 'object' ? raw.state : {}),
+                status: lifecycle,
+                give_remaining: giveRemaining,
+            },
+        };
+        remember('dispenser', raw, row);
+        return row;
+    }
+
+    async function mapRows(response, mapper) {
+        return (await Promise.all(rowsOf(response).map((row) => mapper(row)))).filter(Boolean);
+    }
+
+    async function getOrders(value, type, opts = {}) {
+        if (!value) throw new TypeError('getOrders: query is required');
+        const params = type === 'address' ? { address: value } : { asset: value };
+        const response = await query.getOrders({ ...params, ...pageOptions(opts) });
+        return listEnvelope(response, await mapRows(response, orderRow), opts);
+    }
+
+    async function getMarketOrders(tick1, tick2, address, opts = {}) {
+        const params = address ? { address } : { asset1: tick1, asset2: tick2 };
+        const response = await query.getOrders({ ...params, status: 'open', ...pageOptions(opts) });
+        const rows = await mapRows(response, orderRow);
+        const pair = rows.filter((row) => {
+            const give = row.give_tick || row.give_coin;
+            const get = row.get_tick || row.get_coin;
+            return (give === tick1 && get === tick2) || (give === tick2 && get === tick1);
+        });
+        return listEnvelope(response, pair.filter(isOpen), opts);
+    }
+
+    async function getOrderCancels() {
+        // Protocol order rows and details already carry their terminal status.
+        return { data: [], total: 0, page: 1, limit: PAGE_LIMIT };
+    }
+
+    async function getDispensers(value, type, opts = {}) {
+        if (!value) throw new TypeError('getDispensers: query is required');
+        const params = type === 'token' ? { asset: value } : { address: value };
+        const response = await query.getDispensers({ ...params, ...pageOptions(opts) });
+        let rows = await mapRows(response, dispenserRow);
+        if (type === 'source') rows = rows.filter((row) => String(row.source) === String(value));
+        return listEnvelope(response, rows, opts);
+    }
+
+    async function readDetail(kind, hash, reference) {
+        const method = kind === 'order' ? 'getOrder' : 'getDispenser';
+        if (typeof query[method] !== 'function') throw new Error(`${method} is unavailable`);
+        const response = await query[method]({ hash, verbose: true });
+        const raw = detailOf(response);
+        const row = kind === 'order'
+            ? await orderRow(raw, reference)
+            : await dispenserRow(raw, reference);
+        if (!row) throw new Error(`${method} returned no row`);
+        return kind === 'order' ? row : { action: row, dispenser: row };
+    }
+
+    async function getAction(reference) {
+        const key = String(reference);
+        const known = references.get(key);
+        if (known) return readDetail(known.kind, known.hash, known.reference);
+        if (!/^[0-9a-f]{64}$/i.test(key)) {
+            throw new Error(`No protocol hash is known for action ${key}; load its list first`);
+        }
+        try {
+            return await readDetail('order', key, key);
+        } catch (orderError) {
+            try {
+                return await readDetail('dispenser', key, key);
+            } catch {
+                throw orderError;
+            }
+        }
+    }
+
+    async function getMarkets(tick) {
+        const response = await query.getOrders({
+            ...(tick ? { asset: tick } : {}),
+            status: 'open',
+            verbose: true,
+            limit: PAGE_LIMIT,
+        });
+        const rows = (await mapRows(response, orderRow)).filter(isOpen);
+        const pairs = new Map();
+        for (const row of rows) {
+            const give = row.give_tick || row.give_coin;
+            const get = row.get_tick || row.get_coin;
+            if (!give || !get || give === get) continue;
+            const { tick1, tick2 } = orientPair(give, get);
+            const key = `${tick1}/${tick2}`;
+            const current = pairs.get(key) ?? { name: key, tick1, tick2, order_count: 0, depth: 0 };
+            current.order_count += 1;
+            current.depth += 1;
+            pairs.set(key, current);
+        }
+        return [...pairs.values()].sort((a, b) => b.depth - a.depth || a.name.localeCompare(b.name));
+    }
+
+    async function getMarket(tick1, tick2) {
+        const orders = await getMarketOrders(tick1, tick2);
+        return { tick1, tick2, order_count: orders.data.length, depth: orders.data.length };
+    }
+
+    async function getOrderbook(tick1, tick2) {
+        const orders = (await getMarketOrders(tick1, tick2)).data;
+        const bids = [];
+        const asks = [];
+        for (const row of orders) {
+            const give = row.give_tick || row.give_coin;
+            if (give === tick1) {
+                const price = decimalRatio(row.get_amount, row.give_amount);
+                if (price) asks.push([price, row.give_remaining]);
+            } else {
+                const price = decimalRatio(row.give_amount, row.get_amount);
+                if (price) bids.push([price, row.get_remaining]);
+            }
+        }
+        return { bids, asks };
+    }
+
+    return Object.freeze({
+        getAction,
+        getDispensers,
+        getMarket,
+        getMarketOrders,
+        getMarkets,
+        getOrderbook,
+        getOrderCancels,
+        getOrders,
+    });
+}
