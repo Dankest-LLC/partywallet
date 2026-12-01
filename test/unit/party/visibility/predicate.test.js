@@ -12,6 +12,8 @@ import { ROUTE_REGISTRY } from '../../../../packages/core/src/shared/routeRegist
 
 const REGISTERED_VISIBLE_IDS = [
     'home',
+    'history',
+    'action-detail',
     'alerts',
     'token-detail',
     'addresses',
@@ -33,7 +35,7 @@ const REGISTERED_VISIBLE_IDS = [
 describe('PartyWallet view allowlist', () => {
     it('allows only the reviewed registry views', () => {
         const visible = Object.keys(ROUTE_REGISTRY).filter(isPartyViewVisible);
-        expect(visible).toEqual(REGISTERED_VISIBLE_IDS);
+        expect([...visible].sort()).toEqual([...REGISTERED_VISIBLE_IDS].sort());
         for (const id of Object.keys(ROUTE_REGISTRY)) {
             expect(isPartyViewVisible(id), id).toBe(REGISTERED_VISIBLE_IDS.includes(id));
         }

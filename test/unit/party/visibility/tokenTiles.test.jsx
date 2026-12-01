@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe('PartyWallet token detail controls', () => {
-    it('renders Receive while hiding Send, Exchange, and History', () => {
+    it('renders Receive and History while hiding Send and Exchange', () => {
         const messaging = {
             getSettings: vi.fn().mockResolvedValue({ walletMode: 'full' }),
             getTokenInfo: vi.fn().mockResolvedValue({ creator: 'bcrt1qcreator' }),
@@ -59,7 +59,7 @@ describe('PartyWallet token detail controls', () => {
         expect(screen.getByRole('button', { name: /^Receive\b/ })).toBeTruthy();
         expect(screen.queryByRole('button', { name: /^Send\b/ })).toBeNull();
         expect(screen.queryByRole('button', { name: /^Exchange\b/ })).toBeNull();
-        expect(screen.queryByRole('tab', { name: /History/ })).toBeNull();
+        expect(screen.getByRole('tab', { name: /History/ })).toBeTruthy();
         expect(screen.queryByText('No balance to send.')).toBeNull();
     });
 });

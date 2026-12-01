@@ -4,6 +4,8 @@
 
 export const PARTY_VISIBLE_VIEW_IDS = Object.freeze([
     'home',
+    'history',
+    'action-detail',
     'alerts',
     'token-detail',
     'receive',

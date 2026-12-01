@@ -48,7 +48,7 @@ describe('PartyWallet navigation seams', () => {
             hasGovernanceAddress: true,
         }).flatMap((group) => group.rows.map((row) => row.id));
         expect(menuIds).toEqual([
-            'home', 'receive', 'addresses', 'settings', 'alerts',
+            'home', 'receive', 'history', 'addresses', 'settings', 'alerts',
             'wallet-picker', 'account-picker', 'add-wallet', 'add-account',
         ]);
 
@@ -56,7 +56,7 @@ describe('PartyWallet navigation seams', () => {
             <BottomTabBar currentView="home" onSelect={() => {}} onOpenSettings={() => {}} />,
         );
         expect(Array.from(container.querySelectorAll('[data-bottom-tab]'), (node) => node.dataset.bottomTab))
-            .toEqual(['home', 'receive', 'settings']);
+            .toEqual(['home', 'receive', 'history', 'settings']);
     });
 
     it('removes hidden entries from All Actions', () => {
