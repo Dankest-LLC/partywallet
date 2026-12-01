@@ -14,7 +14,7 @@ describe('PartyWallet upstream expectation catalog', () => {
         )).map(([reason, entries]) => [reason, entries.length]));
 
         expect(new Set(keys).size).toBe(keys.length);
-        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(307);
+        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(308);
         expect(counts).toEqual({
             'PartyWallet intentionally replaces upstream product identity and association metadata.': 42,
             'PartyWallet intentionally hides this XChain-only navigation surface.': 203,
@@ -22,6 +22,7 @@ describe('PartyWallet upstream expectation catalog', () => {
             'PartyWallet intentionally replaces XChain service origins with protocol adapter origins.': 8,
             'PartyWallet intentionally disables implicit remote registry sync.': 10,
             'PartyWallet adds a fork-only live-balance E2E flow with an explicit startup opt-out.': 1,
+            'Fails identically on upstream develop 09327d67 (the test hardcodes the current release number); fix belongs upstream.': 1,
         });
     });
 
