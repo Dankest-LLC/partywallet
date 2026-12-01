@@ -61,7 +61,13 @@ fi
     return fakeCli;
 }
 
-function liveSdkDouble({ onConstruct = () => {}, getUTXOs = async () => [], submitAction = async () => {} } = {}) {
+function liveSdkDouble({
+    onConstruct = () => {},
+    onDerive = () => {},
+    getToken = async () => null,
+    getUTXOs = async () => [],
+    submitAction = async () => {},
+} = {}) {
     return class FakeLiveSDK {
         constructor(options) {
             onConstruct(options);
@@ -69,8 +75,12 @@ function liveSdkDouble({ onConstruct = () => {}, getUTXOs = async () => [], subm
                 generateKeyPair() {
                     return { publicKeyHex: `02${'11'.repeat(32)}`, wif: 'fake-regtest-wif' };
                 },
-                deriveAddress() { return 'fake-regtest-address'; },
+                deriveAddress(publicKey, deriveOptions) {
+                    onDerive(publicKey, deriveOptions);
+                    return 'fake-regtest-address';
+                },
             };
+            this.getToken = getToken;
             this.getUTXOs = getUTXOs;
             this.submitAction = submitAction;
         }
@@ -80,8 +90,10 @@ function liveSdkDouble({ onConstruct = () => {}, getUTXOs = async () => [], subm
 describe('large multi-send proof drive', () => {
     it('passes configured localhost regtest endpoints to the live SDK', async () => {
         let receivedOptions;
+        let receivedAddressType;
         const XChainSDK = liveSdkDouble({
             onConstruct(options) { receivedOptions = options; },
+            onDerive(_publicKey, options) { receivedAddressType = options.type; },
         });
 
         await liveRuntime({ network: 'regtest' }, {
@@ -103,6 +115,7 @@ describe('large multi-send proof drive', () => {
             hubUrl: 'localhost',
             hubPort: 11000,
         });
+        expect(receivedAddressType).toBe('p2wpkh');
     });
 
     it('waits for the encoder to see funding before the first MINT submit', async () => {
@@ -184,7 +197,26 @@ describe('large multi-send proof drive', () => {
         expect(result, result.output).toMatchObject({ code: 0, signal: null });
         expect(JSON.parse(await readFile(capture, 'utf8'))).toEqual([
             '-rpcwallet=testnet-distribution-stash', 'sendtoaddress', address, amount,
+            '', '', 'false', 'false', 'null', 'unset', 'null', '3',
         ]);
+    });
+
+    it.each([
+        { feeRate: undefined, expected: '3' },
+        { feeRate: '7.5', expected: '7.5' },
+    ])('passes the $expected sat/vB top-up fee rate', async ({ feeRate, expected }) => {
+        const scratchRoot = path.join(ROOT, 'tmp');
+        await mkdir(scratchRoot, { recursive: true });
+        const scratch = await mkdtemp(path.join(scratchRoot, 'large-multisend-topup-rate-'));
+        const fakeCli = await installFakeTopUpCli(scratch);
+        const capture = path.join(scratch, 'capture.json');
+        const command = buildTestnetTopUpRemoteCommand({
+            address: 'recipient-address', amount: '0.00100000', cli: fakeCli, feeRate,
+        });
+        const result = await runShell(command, { TOPUP_CAPTURE: capture });
+
+        expect(result, result.output).toMatchObject({ code: 0, signal: null });
+        expect(JSON.parse(await readFile(capture, 'utf8')).at(-1)).toBe(expected);
     });
 
     it.each([
@@ -205,6 +237,48 @@ describe('large multi-send proof drive', () => {
 
         expect(result.code).not.toBe(0);
         await expect(readFile(capture, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    it('caps the regtest XCHAIN mint at the hub token MAX_MINT', async () => {
+        const submissions = [];
+        const XChainSDK = liveSdkDouble({
+            getToken: async () => ({ mints: { max: '37' } }),
+            getUTXOs: async () => [{ txid: 'funding-tx' }],
+            async submitAction(request) {
+                submissions.push(request);
+                throw new Error('stop after mint');
+            },
+        });
+        const runtime = await liveRuntime({ network: 'regtest' }, {
+            XChainSDK,
+            env: {},
+            remoteBitcoin: async () => 'funding-tx',
+        });
+
+        await expect(runtime.prepare({ total: '1', plan: {} })).rejects.toThrow('stop after mint');
+        expect(submissions).toEqual([{
+            action: 'MINT',
+            params: { VERSION: '0', TICK: 'XCHAIN', AMOUNT: '37' },
+        }]);
+        expect(BigInt(submissions[0].params.AMOUNT)).toBeLessThanOrEqual(37n);
+    });
+
+    it('refuses a fresh run when its named store already holds a job', async () => {
+        const scratchRoot = path.join(ROOT, 'tmp');
+        await mkdir(scratchRoot, { recursive: true });
+        const scratch = await mkdtemp(path.join(scratchRoot, 'large-multisend-stale-store-'));
+        const store = path.join(scratch, 'stale.store.json');
+        const report = path.join(scratch, 'report.md');
+        await writeFile(store, `${JSON.stringify([{ id: 'old-job' }])}\n`);
+
+        const result = await run([
+            '--network', 'regtest', '--rows', '1', '--chain', 'BTC',
+            '--report', report, '--store', store,
+        ], { XCHAIN_LARGE_MULTISEND_FAKE_SDK: '1' });
+
+        expect(result.code).toBe(1);
+        expect(result.output).toContain(store);
+        expect(result.output).toContain('already holds a job');
     });
 
     it('resumes 500 fake-SDK rows in a fresh process from only the store and CSV', async () => {
