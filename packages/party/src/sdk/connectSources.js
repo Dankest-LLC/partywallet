@@ -12,7 +12,14 @@ function origin(value) {
 const counterpartyNetworks = Object.values(counterpartyDescriptor.networks);
 const dogepartyNetworks = Object.values(dogepartyDescriptor.networks);
 
+export const PARTY_CUSTOM_CONNECT_SOURCES = Object.freeze([
+    'https:',
+    'http://localhost:*',
+    'http://127.0.0.1:*',
+]);
+
 export const PARTY_CONNECT_SOURCES = Object.freeze([...new Set([
+    ...PARTY_CUSTOM_CONNECT_SOURCES,
     ...counterpartyNetworks.flatMap((network) => network.defaultServers.map(origin)),
     ...counterpartyNetworks.map((network) => origin(network.explorer)),
     ...dogepartyNetworks.flatMap((network) => network.defaultServers.map(origin)),

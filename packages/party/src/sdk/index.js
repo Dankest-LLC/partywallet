@@ -7,3 +7,9 @@ export {
     PartyUnsupportedError,
 } from './createPartySdkFactory.js';
 export { PARTY_CONNECT_SOURCES, isXChainOrigin } from './connectSources.js';
+export {
+    customPartyServerFromOptions,
+    partyServerSettings,
+    PARTY_SERVER_MESSAGES,
+    validatePartyServerUrl,
+} from './serverSettings.js';

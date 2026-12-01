@@ -1,0 +1,77 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+import { counterpartyDescriptor } from '../../../protocol-counterparty/src/descriptor.ts';
+import { dogepartyDescriptor } from '../../../protocol-dogeparty/src/descriptor.ts';
+
+export const PARTY_SERVER_MESSAGES = Object.freeze({
+    counterparty: Object.freeze({
+        label: 'Counterparty API server',
+        help: 'The Counterparty API used for balances, history, assets, and health checks.',
+    }),
+    dogeparty: Object.freeze({
+        label: 'Dogeparty API server',
+        help: 'The Dogeparty JSON-RPC API used for protocol balances, history, assets, and health checks.',
+    }),
+});
+
+const SERVER_SETTINGS = Object.freeze({
+    'bitcoin-mainnet': Object.freeze({
+        protocol: 'counterparty',
+        defaultUrl: counterpartyDescriptor.networks.mainnet.defaultServers[0],
+        registryDefaultUrl: 'https://explorer.xchain.io',
+    }),
+    'bitcoin-testnet': Object.freeze({
+        protocol: 'counterparty',
+        defaultUrl: counterpartyDescriptor.networks.testnet4.defaultServers[0],
+        registryDefaultUrl: 'https://explorer.xchain.io',
+    }),
+    'dogecoin-mainnet': Object.freeze({
+        protocol: 'dogeparty',
+        defaultUrl: dogepartyDescriptor.networks.mainnet.defaultServers[0],
+        registryDefaultUrl: 'https://explorer.xchain.io',
+    }),
+    'dogecoin-testnet': Object.freeze({
+        protocol: 'dogeparty',
+        defaultUrl: dogepartyDescriptor.networks.testnet.defaultServers[0],
+        registryDefaultUrl: 'https://explorer.xchain.io',
+    }),
+});
+
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
+const HOSTNAME_RE = /^(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])$/i;
+
+export function partyServerSettings(chainId) {
+    const settings = SERVER_SETTINGS[chainId];
+    if (!settings) return null;
+    return Object.freeze({
+        ...settings,
+        messages: PARTY_SERVER_MESSAGES[settings.protocol],
+    });
+}
+
+export function validatePartyServerUrl(value) {
+    if (typeof value !== 'string' || value.trim() === '') return false;
+    let parsed;
+    try {
+        parsed = new URL(value.trim());
+    } catch {
+        return false;
+    }
+    if (!parsed.hostname || !HOSTNAME_RE.test(parsed.hostname)) return false;
+    if (parsed.username || parsed.password) return false;
+    if (parsed.protocol === 'https:') return true;
+    return parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname);
+}
+
+export function customPartyServerFromOptions(chainId, options = {}) {
+    const settings = SERVER_SETTINGS[chainId];
+    if (!settings || typeof options.explorerUrl !== 'string') return null;
+    const candidate = options.explorerUrl.trim();
+    if (!candidate || candidate === settings.registryDefaultUrl) return null;
+    if (!validatePartyServerUrl(candidate)) {
+        throw new TypeError('PartyWallet protocol server must use HTTPS, or HTTP on localhost');
+    }
+    return candidate.replace(/\/+$/, '');
+}

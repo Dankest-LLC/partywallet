@@ -51,6 +51,11 @@ import { NetworkRowList } from './NetworkRowsPage.jsx';
 import styles from './NetworkEndpointsSection.module.css';
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/settings.js';
+// PartyWallet fork seam: replace XChain service fields with one protocol server field.
+import {
+    partyServerSettings,
+    validatePartyServerUrl,
+} from '../../../../../party/src/sdk/serverSettings.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 
@@ -290,8 +295,9 @@ function canonicalEndpoint(value) {
 }
 
 function ChainEndpointBlock({ descriptor, override, onSave }) {
+    const partyServer = partyServerSettings(descriptor.id);
     const defaults = {
-        explorerUrl: sdkLib.joinEndpoint(descriptor.explorer),
+        explorerUrl: partyServer?.defaultUrl ?? sdkLib.joinEndpoint(descriptor.explorer),
         encoderUrl: sdkLib.joinEndpoint(descriptor.encoder),
         hubUrl: sdkLib.joinEndpoint(descriptor.hub),
     };
@@ -317,6 +323,17 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
         encoderUrl: `${descriptor.id}-encoder-url`,
         hubUrl: `${descriptor.id}-hub-url`,
     };
+    const fields = partyServer
+        ? [{
+            field: 'explorerUrl',
+            label: partyServer.messages.label,
+            help: partyServer.messages.help,
+        }]
+        : [
+            { field: 'explorerUrl', label: t('settings.endpoints.explorerUrl'), help: t('settings.help.endpoints.explorerUrl') },
+            { field: 'encoderUrl', label: t('settings.endpoints.encoderUrl'), help: t('settings.help.endpoints.encoderUrl') },
+            { field: 'hubUrl', label: t('settings.endpoints.hubUrl'), help: t('settings.help.endpoints.hubUrl') },
+        ];
 
     useEffect(() => {
         // re-sync draft when the persisted record changes underneath
@@ -353,16 +370,17 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
             encoderUrl: canonicalEndpoint(draft.encoderUrl) || defaults.encoderUrl,
             hubUrl: canonicalEndpoint(draft.hubUrl) || defaults.hubUrl,
         };
-        const problems = [
-            ['explorerUrl', t('settings.endpoints.explorerUrl'), next.explorerUrl, defaults.explorerUrl],
-            ['encoderUrl', t('settings.endpoints.encoderUrl'), next.encoderUrl, defaults.encoderUrl],
-            ['hubUrl', t('settings.endpoints.hubUrl'), next.hubUrl, defaults.hubUrl],
-        ]
-            .map(([field, label, value, fallback]) => {
+        const problems = fields
+            .map(({ field, label }) => {
+                const value = next[field];
+                const fallback = defaults[field];
                 // A chain that ships without this endpoint (testnet has no hub)
                 // seeds the field empty; left empty, it keeps that default.
                 if (value === '' && fallback === '') return [fieldIds[field], null];
-                const err = endpointError(value, descriptor);
+                const err = endpointError(value, descriptor)
+                    || (partyServer && !validatePartyServerUrl(value)
+                        ? t('settings.endpoints.errorHttpRemote')
+                        : null);
                 return [fieldIds[field], err ? `${label}: ${err}` : null];
             });
         const hasEffectiveChange = (
@@ -421,30 +439,17 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
             >
                 {`${t('settings.endpoints.savingPointsThisChainS')} ${t('settings.endpoints.urlFormatIsCheckedHere')}`}
             </Notice>
-            <UrlField
-                id={fieldIds.explorerUrl}
-                label={t('settings.endpoints.explorerUrl')}
-                help={t('settings.help.endpoints.explorerUrl')}
-                value={draft.explorerUrl}
-                placeholder={defaults.explorerUrl}
-                onChange={(v) => setDraft((d) => ({ ...d, explorerUrl: v }))}
-            />
-            <UrlField
-                id={fieldIds.encoderUrl}
-                label={t('settings.endpoints.encoderUrl')}
-                help={t('settings.help.endpoints.encoderUrl')}
-                value={draft.encoderUrl}
-                placeholder={defaults.encoderUrl}
-                onChange={(v) => setDraft((d) => ({ ...d, encoderUrl: v }))}
-            />
-            <UrlField
-                id={fieldIds.hubUrl}
-                label={t('settings.endpoints.hubUrl')}
-                help={t('settings.help.endpoints.hubUrl')}
-                value={draft.hubUrl}
-                placeholder={defaults.hubUrl}
-                onChange={(v) => setDraft((d) => ({ ...d, hubUrl: v }))}
-            />
+            {fields.map(({ field, label, help }) => (
+                <UrlField
+                    key={field}
+                    id={fieldIds[field]}
+                    label={label}
+                    help={help}
+                    value={draft[field]}
+                    placeholder={defaults[field]}
+                    onChange={(v) => setDraft((d) => ({ ...d, [field]: v }))}
+                />
+            ))}
             <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: 'var(--xc-space-2)', justifyContent: 'flex-end' }}>
                 {isCustom || dirty ? (
                     <Button type="button" onClick={onReset} size="sm" variant="secondary" icon={<Icon.RefreshIcon />} disabled={saving}>

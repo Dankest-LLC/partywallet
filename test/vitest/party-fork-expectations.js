@@ -10,6 +10,7 @@ const HUB_SYNC = 'PartyWallet intentionally disables implicit remote registry sy
 const PARTY_VERSION = 'PartyWallet numbers its own releases from 0.2.0, which matches unrelated version literals in upstream fixtures.';
 const UPDATE_HOSTS = 'PartyWallet intentionally takes updates only from PartyWallet hosts.';
 const PROVIDER = 'PartyWallet injects its own window.partywallet provider and message channel so XChain Wallet is never mistaken for it.';
+const SERVERS = 'PartyWallet replaces the explorer, encoder and hub fields with one Counterparty or Dogeparty server field.';
 const FORK_E2E = 'PartyWallet adds a fork-only live-balance E2E flow with an explicit startup opt-out.';
 
 function pins(file, reason, tests, { wholeFile = false } = {}) {
@@ -608,6 +609,32 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
     ]),
     ...pins('test/unit/components/onboardingWelcomeStack.test.js', BRANDING, [
         'has no app header or page header: the body shows the logo and tagline',
+    ]),
+    ...pins('test/unit/components/networkEndpointsInputBounds.test.jsx', SERVERS, [
+        "refuses a URL longer than 2048 characters",
+        "refuses a URL carrying a user name and password",
+        "still saves an https URL with an IDN host and a loopback http URL",
+    ]),
+    ...pins('test/unit/components/networkEndpointsSection.test.jsx', SERVERS, [
+        "keeps a saved endpoint after Back and reopening, and the row summary follows it",
+        "requires https for a remote host outside regtest",
+        "saves an explorer edit on a chain that has no hub endpoint",
+        "still checks a hub URL typed on a chain that has no hub endpoint",
+        "removes trailing slashes before saving an override",
+        "does not mark a default URL with a trailing slash as custom",
+        "explains the consequence of saving an unreachable custom host",
+        "refreshes an endpoint draft when its chain descriptor changes",
+    ]),
+    ...pins('test/unit/components/settingsBackgroundSaveFailures.test.jsx', SERVERS, [
+        "shows an endpoint error in the edited chain and restores the persisted URL",
+    ]),
+    ...pins('test/unit/settings/NetworkEndpointsSection.u63.test.jsx', SERVERS, [
+        "makes Save endpoints the one green action with an icon once a field is edited",
+        "starts with one static notice and does not repeat the page title",
+        "gives each URL field its own written tip",
+    ]),
+    ...pins('test/unit/routes/Settings.mobile.test.jsx', SERVERS, [
+        "opens a network page from the Network endpoints list, keeps its controls in 320px, and Back returns",
     ]),
     ...pins('test/unit/versionLockstep.test.js', PARTY_VERSION, [
         'keeps the current release number out of unit-test fixtures',

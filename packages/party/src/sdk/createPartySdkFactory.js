@@ -10,6 +10,7 @@ import {
     createDogepartyQueryClient,
 } from '../../../protocol-dogeparty/src/query.ts';
 import { dogepartyDescriptor } from '../../../protocol-dogeparty/src/descriptor.ts';
+import { customPartyServerFromOptions } from './serverSettings.js';
 
 const LOCAL_WALLET_METHODS = Object.freeze([
     'deriveAddress',
@@ -178,21 +179,22 @@ function tokenInfoRow(tick, raw) {
     };
 }
 
-function createProtocolClient(config, timeout) {
+function createProtocolClient(config, timeout, customServer) {
     const options = Number.isInteger(timeout) && timeout > 0 ? { timeoutMs: timeout } : {};
     if (config.protocol === 'counterparty') {
         const descriptor = counterpartyDescriptor.networks[config.network];
         return createCounterpartyQueryClient({
-            servers: descriptor.defaultServers,
-            explorers: [descriptor.explorer],
+            servers: customServer ? [customServer] : descriptor.defaultServers,
+            explorers: customServer ? [] : [descriptor.explorer],
             ...options,
         });
     }
     const descriptor = dogepartyDescriptor.networks[config.network];
     return createDogepartyQueryClient({
         network: config.network,
-        nodeUrls: descriptor.defaultServers,
-        explorerUrls: [descriptor.explorer],
+        nodeUrls: customServer ? [customServer] : descriptor.defaultServers,
+        // Read custom-server token balances through JSON-RPC, never Tokenscan.
+        explorerUrls: customServer ? [] : [descriptor.explorer],
         nativeBalanceSources: config.network === 'mainnet'
             ? dogepartyDescriptor.nativeBalanceSources
             : [],
@@ -203,7 +205,8 @@ function createProtocolClient(config, timeout) {
 function createPartySdk(XChainSDKClass, options, config) {
     const network = options.network;
     const localSdk = new XChainSDKClass(options);
-    const query = createProtocolClient(config, options.timeout);
+    const customServer = customPartyServerFromOptions(network, options);
+    const query = createProtocolClient(config, options.timeout, customServer);
     const getBalances = async (address, opts = {}) => {
         if (config.protocol === 'counterparty') {
             const response = await query.getBalances({ ...opts, address, verbose: true });
