@@ -15,6 +15,24 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
+const USAGE = 'Usage: node tools/party/merge-upstream.mjs [--ref upstream/develop] [--no-fetch] [--root <checkout>]\nMerges the ref into the checkout without committing and keeps PartyWallet version lines.';
+// Refuse unknown flags so a typo or --help never starts a merge.
+const KNOWN_FLAGS = new Set(['--ref', '--no-fetch', '--root']);
+const VALUE_FLAGS = new Set(['--ref', '--root']);
+function checkArgs(list) {
+    for (let i = 0; i < list.length; i += 1) {
+        if (list[i] === '--help' || list[i] === '-h') return 'help';
+        if (!KNOWN_FLAGS.has(list[i])) return `unknown argument: ${list[i]}`;
+        if (VALUE_FLAGS.has(list[i])) {
+            if (!list[i + 1] || list[i + 1].startsWith('--')) return `${list[i]} needs a value`;
+            i += 1;
+        }
+    }
+    return null;
+}
+const argProblem = checkArgs(args);
+if (argProblem === 'help') { console.log(USAGE); process.exit(0); }
+if (argProblem) { console.error(`merge-upstream: ${argProblem}\n${USAGE}`); process.exit(2); }
 const ROOT = args.includes('--root')
     ? resolve(args[args.indexOf('--root') + 1])
     : resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
