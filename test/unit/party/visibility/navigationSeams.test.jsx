@@ -58,7 +58,7 @@ describe('PartyWallet navigation seams', () => {
         }).flatMap((group) => group.rows.map((row) => row.id));
         expect(menuIds).toEqual([
             'home', 'send', 'receive', 'history', 'addresses', 'settings', 'wizard',
-            'broadcast', 'my-orders', 'dispensers-list', 'dispenser', 'dispenser-explorer', 'alerts', 'wallet-picker', 'account-picker', 'add-wallet',
+            'broadcast', 'my-orders', 'obligations', 'coinpay', 'dispensers-list', 'dispenser', 'dispenser-explorer', 'alerts', 'wallet-picker', 'account-picker', 'add-wallet',
             'add-account', 'actions', 'create-order',
         ]);
 

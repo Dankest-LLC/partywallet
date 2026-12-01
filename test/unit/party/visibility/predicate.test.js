@@ -45,6 +45,8 @@ const REGISTERED_VISIBLE_IDS = [
     'dispenser-explorer',
     'create-order',
     'my-orders',
+    'coinpay',
+    'obligations',
     'order-detail',
     'cancel-order',
     'settings',
