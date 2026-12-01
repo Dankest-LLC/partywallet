@@ -196,6 +196,7 @@ export function applyPartyDemoMessaging(messaging) {
     const none = () => rows([]);
     return {
         ...messaging,
+        getEscrowedTokens: async () => ({ rows: [], partial: false }),
         getDispensersForSource: ({ chainId, address } = {}) => rows(partyDispensers(chainId, address)),
         getDispensersForToken: ({ chainId, token, tick } = {}) => {
             const selected = String(token || tick || '').toUpperCase();
