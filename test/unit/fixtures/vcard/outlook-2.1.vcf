@@ -1,0 +1,10 @@
+BEGIN:VCARD
+VERSION:2.1
+N:Moreau;Elise;;;
+FN:Elise Moreau
+TEL;CELL;VOICE:+1-202-555-0103
+EMAIL;INTERNET:elise.moreau@example.com
+ADR;HOME:;;73 Willow Road;Fairfield;ME;04005;United States
+NOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:Met Ren=C3=A9 at the =
+caf=C3=A9.
+END:VCARD

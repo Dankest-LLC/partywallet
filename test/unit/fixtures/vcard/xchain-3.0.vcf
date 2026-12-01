@@ -1,0 +1,15 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:Noah Imani
+N:;Noah Imani;;;
+TEL;TYPE=cell:+1-202-555-0104
+EMAIL:noah.imani@example.org
+item1.ADR;TYPE=x-shipping:;;88 Harbor Way;Riverton;WA;98001;United States
+item1.X-ABLabel:Shipping
+item1.X-XCHAIN-RECIPIENT:Nia Imani
+URL:https://example.org/noah-imani
+BDAY:19910823
+NOTE:Fictional wallet contact
+X-XCHAIN-ADDRESS;TYPE=ethereum:0x1111111111111111111111111111111111111111;P
+ rimary
+END:VCARD
