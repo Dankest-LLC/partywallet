@@ -83,6 +83,7 @@ import {
     upgradeContactRecord,
     validateContact,
 } from '../schemas/contact.js';
+import { CONTACT_PROFILE_KEYS } from '../schemas/contactProfile.js';
 import { validateConnectedSite } from '../schemas/connectedSite.js';
 import { addressSourceForSignerKind } from '../schemas/constants.js';
 import { validatePendingTx } from '../schemas/pendingTx.js';
@@ -92,6 +93,7 @@ import { parseBackupPointer } from '../uri/backupPointer.js';
 import { defaultRegistry } from '../registry/index.js';
 import { WalletNotFoundError } from './unlockWallet.js';
 import { refuseHardwareWallet } from './hardwareWallet.js';
+import { withoutBadProfile } from './contacts.js';
 import { serializeSettingsWrites } from './settings.js';
 import {
     RESTORE_PASSWORD_LABELS,
@@ -989,6 +991,19 @@ async function stageCollection(collection, records, onConflict, writes, skipped,
         if (!rec || typeof rec.id !== 'string' || !rec.id) continue;
         const existing = await collection.get(rec.id);
         if (existing && onConflict === 'preserve') {
+            if (name === 'contacts') {
+                let merged = existing;
+                for (const key of [...CONTACT_PROFILE_KEYS, 'look']) {
+                    if (existing[key] !== undefined || rec[key] === undefined) continue;
+                    if (merged === existing) merged = { ...existing };
+                    merged[key] = rec[key];
+                }
+                if (merged !== existing) {
+                    staged.push({ store: collection, record: migrateRecord(merged), previous: existing });
+                    writes[name] += 1;
+                    continue;
+                }
+            }
             skipped[name] += 1;
             continue;
         }
@@ -1123,6 +1138,7 @@ function prepareDecodedPayload(decoded, { chainRegistry }) {
     assertRecordsValid('accounts', decoded.accounts, validateAccount);
     assertRecordsValid('addresses', decoded.addresses, validateAddress);
     assertAddressTypesSupported(decoded.addresses, chainRegistry);
+    decoded.contacts = decoded.contacts.map(withoutBadProfile);
     assertRecordsValid('contacts', decoded.contacts, validateContact);
     assertRecordsValid('connectedSites', decoded.connectedSites, validateConnectedSite);
     assertRecordsValid('signers', decoded.signers, validateSignerRecord);
