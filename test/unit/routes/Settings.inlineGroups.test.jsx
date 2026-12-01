@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MessagingContext } from '../../../packages/core/src/shared/MessagingContext.js';
+import { languageChoices } from '../../../packages/core/src/shared/components/settings/AppearancePages.jsx';
 import { createDefaultSettings } from '../../../packages/core/src/schemas/settings.js';
 import { resetBackStackForTests } from '../../../packages/core/src/ui/backStack.js';
 import {
@@ -552,6 +553,11 @@ describe('Appearance', () => {
         initial.developerMode = true;
         await openFromAppearance('appearance-language', harness(initial));
         const rows = () => within(screen.getByRole('list', { name: 'Languages' })).getAllByRole('button').map((r) => r.textContent);
+        const expectedInitialRowCount = languageChoices(true).length;
+        await waitFor(() => expect(rows()).toHaveLength(expectedInitialRowCount));
+        expect(expectedInitialRowCount).toBeGreaterThanOrEqual(2);
+        const initialRows = rows();
+        expect(new Set(initialRows).size).toBe(initialRows.length);
         await waitFor(() => expect(rows()).toEqual(expect.arrayContaining([
             expect.stringContaining('English'),
             expect.stringContaining('pseudo-rtl'),
