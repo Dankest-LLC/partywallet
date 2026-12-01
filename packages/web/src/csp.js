@@ -133,6 +133,8 @@ function buildMetaConnectSources() {
         ...fixedConnectSources().filter((source) => (
             source.startsWith('http://localhost:')
             || source.startsWith('ws://localhost:')
+            // PartyWallet fork seam: keep the loopback regtest servers the Servers page defaults to.
+            || source.startsWith('http://127.0.0.1:')
         )),
     ];
 }
