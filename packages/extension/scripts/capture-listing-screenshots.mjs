@@ -121,6 +121,8 @@ changed.`);
 // after --help has had its chance to answer.
 const { chromium } = await import('@playwright/test');
 const { default: sharp } = await import('sharp');
+// PartyWallet fork seam: Load fork-owned Chrome Web Store promo artwork.
+const { writePartyPromoTile } = await import('../../party/src/extension/promoTile.js');
 // Reused, not duplicated: the same localStorage-seeding keys and DOM walks
 // the extension e2e suite already verified against this UI. Plain functions
 // that take a Playwright `page`, so they work fine outside the Playwright
@@ -137,16 +139,9 @@ const {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const EXTENSION_DIST = path.resolve(HERE, '../dist');
 const OUT_DIR = path.resolve(HERE, '../docs/listing-assets');
-// The promo tile is designed art the operator approved, committed beside the
-// listing (its @2x master sits next to it). The capture copies it rather than
-// composing one, so a recapture can never overwrite the approved tile.
-const PROMO_TILE_SOURCE = path.resolve(HERE, '../docs/listing-source/promo-tile-source.png');
-
 // Chrome Web Store's fixed canvas sizes (spec §5).
 const SCREENSHOT_W = 1280;
 const SCREENSHOT_H = 800;
-const TILE_W = 440;
-const TILE_H = 280;
 
 // packages/core/src/ui/tokens.css: the light-theme background pair. Reused
 // here so the composited canvas reads as the same product rather than a
@@ -296,8 +291,9 @@ async function main() {
             missing.push(`sign-approval screenshot: ${err && err.message ? err.message : err}`);
         }
 
-        // ---- 4. Small promo tile (440x280), copied from the approved art ----
-        await copyPromoTile(path.join(OUT_DIR, 'promo-tile-440x280.png'));
+        // ---- 4. Small promo tile (440x280) -------------------------------
+        // PartyWallet fork seam: Render the branded tile from fork-owned source.
+        await writePartyPromoTile(path.join(OUT_DIR, 'promo-tile-440x280.png'));
         produced.push('promo-tile-440x280.png');
     } finally {
         await context.close();
@@ -544,20 +540,6 @@ async function composeOnCanvas(rawPng, outPath, { label }) {
         .composite([{ input: rawPng, left: imgLeft, top: imgTop }])
         .png()
         .toFile(outPath);
-}
-
-/**
- * Small promo tile: the operator-approved art, copied byte for byte from its
- * committed source. Refuses a source at any canvas but the store's 440x280,
- * since the upload form would refuse it later and more slowly.
- */
-async function copyPromoTile(outPath) {
-    const meta = await sharp(PROMO_TILE_SOURCE).metadata();
-    if (meta.width !== TILE_W || meta.height !== TILE_H) {
-        throw new Error(`promo tile source ${PROMO_TILE_SOURCE} is ${meta.width}x${meta.height}, `
-            + `not the ${TILE_W}x${TILE_H} the Chrome Web Store takes`);
-    }
-    fs.copyFileSync(PROMO_TILE_SOURCE, outPath);
 }
 
 function svgBuffer(svg) {
