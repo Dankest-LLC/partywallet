@@ -21,6 +21,8 @@
 // an absolute local time with its zone instead.
 
 import { formatLocalDateTime } from '../shared/utils/dateTime.js';
+// PartyWallet fork seam: Render protocol match deadlines in their chain-enforced block form.
+import { partyCoinpayExpiryText } from '../../../party/src/coinpayDeadline.js';
 
 /**
  * Human-readable expiry for a coinpay obligation.
@@ -30,6 +32,8 @@ import { formatLocalDateTime } from '../shared/utils/dateTime.js';
  *   null when the value is missing / not a sane timestamp.
  */
 export function coinpayExpiryText(expiration) {
+    const partyDeadline = partyCoinpayExpiryText(expiration);
+    if (partyDeadline) return partyDeadline;
     const n = Number(expiration);
     // Reject non-finite, non-positive, and obviously-not-a-timestamp
     // values. Guard the upper bound too so a millisecond value (or

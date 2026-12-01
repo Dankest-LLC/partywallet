@@ -243,9 +243,8 @@ export function evaluateObligation({
 
     // Deadline. Unattended signing refuses rows with no usable deadline
     // (display-side PC-15 keeps them payable; see header note).
-    const { state, secondsLeft } = classifyObligation(
-        obligation.expiration, nowSeconds,
-    );
+    // PartyWallet fork seam: Judge a protocol match's block deadline against this cycle's tip.
+    const { state, secondsLeft } = classifyObligation(obligation.expiration, nowSeconds, tipHeight);
     if (state === 'expired') return { action: 'skip', reason: 'expired' };
     if (secondsLeft === null) return { action: 'notify-manual', reason: 'no-deadline' };
     if (alreadyAttempted && secondsLeft <= RETRY_CUTOFF_SECONDS) {

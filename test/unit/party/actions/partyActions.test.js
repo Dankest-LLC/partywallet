@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultRegistry } from '../../../../packages/core/src/registry/index.js';
+import { buildExpectedOutputs, checkOutputSet } from '../../../../packages/core/src/flows/confirmChecks.js';
 import { composeForConfirm } from '../../../../packages/core/src/flows/composeForConfirm.js';
 import { adaptXChainSDK } from '../../../../packages/core/src/sdk/defaultFactory.js';
 import { SDKRegistry } from '../../../../packages/core/src/sdk/SDKRegistry.js';
@@ -16,6 +17,7 @@ import { encodeWif } from '../../../../packages/core/src/crypto/wif.js';
 import { createPartySdkFactory } from '../../../../packages/party/src/sdk/createPartySdkFactory.js';
 import { createPartySendService } from '../../../../packages/party/src/sdk/partySend.js';
 import { dogepartyDescriptor } from '../../../../packages/protocol-dogeparty/src/descriptor.ts';
+import { dogepartyToWalletAddress } from '../../../../packages/protocol-dogeparty/src/addressVersion.ts';
 
 const require = createRequire(import.meta.url);
 const { XChainSDK } = require('xchain-sdk');
@@ -27,6 +29,7 @@ const CP_SOURCE = 'mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW';
 const CP_DISPENSER = 'tb1qtq9cp89ky23fdde8e69u7xdctz5h0qkucy0tdk';
 const DOGE_SOURCE = 'nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi';
 const DOGE_DESTINATION = 'neVatF3PnJ55aKqNEaHK64CyE4S2m6hpaZ';
+const CORE_DOGE_SOURCE = 'mjhmwsnGRjnu3kyantFW4gzJbRWwYQAug4';
 const OFFER_HASH = '7ec284bc09243d48d8a2167f9fc9d4491f6fd5dabf7700fac11c083bcd23e3e9';
 const MATCH_ID = `${'11'.repeat(32)}_${'22'.repeat(32)}`;
 const UTXO = `${'33'.repeat(32)}:1`;
@@ -90,7 +93,12 @@ function counterpartySdk(calls) {
             return json({ result: [{ action_index: '9', tx_hash: OFFER_HASH }] });
         }
         if (url.pathname.endsWith('/order_matches')) {
-            return json({ result: [{ action_index: '9', order_match_id: MATCH_ID, tx0_address: CP_SOURCE, tx1_address: 'counterparty-other' }] });
+            return json({ result: [{
+                action_index: '9', order_match_id: MATCH_ID,
+                tx0_address: CP_SOURCE, tx1_address: CP_DISPENSER,
+                forward_asset: 'BTC', forward_quantity: 50_000_000,
+                forward_quantity_normalized: '0.50000000', backward_asset: 'PWFIXTURE',
+            }] });
         }
         if (url.pathname.endsWith('/dispensers')) {
             return json({ result: [{ action_index: '9', asset: 'PWFIXTURE', source: CP_SOURCE }] });
@@ -108,7 +116,7 @@ function counterpartySdk(calls) {
     });
 }
 
-function dogepartySdk(calls) {
+function dogepartySdk(calls, network = 'dogecoin-testnet') {
     vi.stubGlobal('fetch', vi.fn(async (input, init) => {
         const body = JSON.parse(String(init?.body));
         calls.push({ url: String(input), body });
@@ -118,6 +126,14 @@ function dogepartySdk(calls) {
         }
         if (body.method === 'get_orders') {
             return json({ result: [{ action_index: '9', tx_hash: OFFER_HASH }] });
+        }
+        if (body.method === 'get_order_matches') {
+            return json({ result: [{
+                id: MATCH_ID, tx0_hash: '11'.repeat(32), tx1_hash: '22'.repeat(32),
+                tx0_address: DOGE_SOURCE, tx1_address: DOGE_DESTINATION,
+                forward_asset: 'DOGE', forward_quantity: 50_000_000,
+                forward_quantity_normalized: '0.50000000', backward_asset: 'PWFIXTURE',
+            }] });
         }
         if (body.method === 'get_dispensers') {
             return json({ result: [{ action_index: '9', asset: 'PWFIXTURE', source: DOGE_SOURCE }] });
@@ -131,7 +147,7 @@ function dogepartySdk(calls) {
         return json(dogeFixtures[action]);
     }));
     return createPartySdkFactory(LocalXChainSDK)({
-        network: 'dogecoin-testnet',
+        network,
         explorerUrl: 'https://dogeparty.example/rpc',
     });
 }
@@ -437,24 +453,29 @@ describe('PartyWallet action routing and capability gates', () => {
     });
 
     it.each([
-        ['Counterparty', counterpartySdk, CP_SOURCE, '/compose/btcpay', { ORDER_MATCH_ACTION_INDEX: '9' }],
-        ['Dogeparty', dogepartySdk, DOGE_SOURCE, 'create_dogepay', { ORDER_MATCH_ACTION_INDEX: MATCH_ID }],
+        ['Counterparty', counterpartySdk, CP_SOURCE, '/compose/btcpay', { ORDER_MATCH_ACTION_INDEX: '9' }, CP_DISPENSER, CP_SOURCE],
+        ['Dogeparty', (calls) => dogepartySdk(calls, 'dogecoin-regtest'), CORE_DOGE_SOURCE, 'create_dogepay', { ORDER_MATCH_ACTION_INDEX: MATCH_ID }, dogepartyToWalletAddress(DOGE_DESTINATION, 'regtest'), DOGE_SOURCE],
     ])('composes %s BTCPay with the protocol order-match id', async (
-        protocol, sdkFactory, source, route, params,
+        protocol, sdkFactory, source, route, params, expectedPayee, requestSource,
     ) => {
         const calls = [];
         const sdk = sdkFactory(calls);
 
-        const expectedOutput = { address: source, value: 123 };
         const composed = await sdk.party.composeAction('btcpay', {
             ...composeOptions({
                 action: 'COINPAY',
                 params: { VERSION: '0', ...params },
             }, source),
-            customOutputs: [expectedOutput],
         });
 
+        const expectedOutput = { address: expectedPayee, value: 50_000_000 };
         expect(composed.expectedOutputs).toEqual([expectedOutput]);
+        expect(checkOutputSet({
+            psbtHex: composed.psbt,
+            expected: buildExpectedOutputs({ customOutputs: composed.expectedOutputs }),
+            ownAddresses: [source],
+            decomposePsbt: () => ({ outputs: [{ ...expectedOutput, scriptType: 'p2pkh' }] }),
+        })).toMatchObject({ ok: true, unexpected: [], missing: [] });
 
         if (protocol === 'Counterparty') {
             const request = calls.find((url) => url.pathname.endsWith(route));
@@ -462,7 +483,7 @@ describe('PartyWallet action routing and capability gates', () => {
             expect(request.searchParams.get('order_match_id')).toBe(MATCH_ID);
         } else {
             const request = calls.find(({ body }) => body.method === route);
-            expect(request.body.params).toMatchObject({ source, order_match_id: MATCH_ID });
+            expect(request.body.params).toMatchObject({ source: requestSource, order_match_id: MATCH_ID });
         }
     });
 

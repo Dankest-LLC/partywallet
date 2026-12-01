@@ -3,6 +3,7 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import { buildExpectedOutputs } from '../../../core/src/flows/confirmChecks.js';
+import { protocolToWalletAddress } from './addressForms.js';
 
 const MAX_ORDER_EXPIRATION = 8064;
 const DEFAULT_ORDER_EXPIRATION = MAX_ORDER_EXPIRATION;
@@ -619,16 +620,53 @@ function orderMatchId(row) {
     return null;
 }
 
-async function resolveOrderMatchId(query, source, reference, action) {
-    if (/^[0-9a-f]{64}_[0-9a-f]{64}$/i.test(reference)) return reference;
+async function resolveOrderMatch(query, source, reference, action) {
     const responses = [];
-    if (typeof query.getOrderMatches === 'function') responses.push(await query.getOrderMatches({ address: source }));
+    if (typeof query.getOrderMatches === 'function') {
+        responses.push(await query.getOrderMatches({ address: source, status: 'pending' }));
+    }
     else if (typeof query.getMatches === 'function') responses.push(await query.getMatches({ address: source }));
     else if (typeof query.getHistory === 'function') responses.push(await query.getHistory({ address: source }));
-    const row = responses.flatMap(rowsOf).find((candidate) => rowIdentity(candidate).includes(reference));
+    const row = responses.flatMap(rowsOf).find((candidate) => (
+        orderMatchId(candidate) === reference || rowIdentity(candidate).includes(reference)
+    ));
     const id = orderMatchId(row);
     if (!id) throw partyUnsupported(action, `PartyWallet could not resolve order match ${reference}`);
-    return id;
+    return { id, row };
+}
+
+function exactMatchQuantity(row, side, action) {
+    const atomic = row?.[`${side}_quantity`];
+    if (typeof atomic === 'bigint' && atomic > 0n) return atomic;
+    const atomicText = String(atomic ?? '').trim();
+    if (/^\d+$/.test(atomicText)) {
+        const value = BigInt(atomicText);
+        if (value > 0n && (typeof atomic !== 'number' || Number.isSafeInteger(atomic))) return value;
+    }
+    const normalized = row?.[`${side}_quantity_normalized`];
+    try {
+        return parseDecimal(normalized, 'Order match payment', { divisible: true });
+    } catch {
+        throw partyUnsupported(action, 'PartyWallet could not read the native-coin amount owed by this match');
+    }
+}
+
+function coinpayExpectedOutput(row, config, source, action) {
+    const forwardNative = row?.forward_asset === config.nativeAsset;
+    const backwardNative = row?.backward_asset === config.nativeAsset;
+    if (forwardNative === backwardNative) {
+        throw partyUnsupported(action, 'PartyWallet could not identify the native-coin side of this match');
+    }
+    const payer = forwardNative ? row.tx0_address : row.tx1_address;
+    const payee = forwardNative ? row.tx1_address : row.tx0_address;
+    if (String(payer ?? '') !== String(source) || typeof payee !== 'string' || !payee) {
+        throw partyUnsupported(action, 'PartyWallet could not verify the payer and recipient for this match');
+    }
+    const amount = exactMatchQuantity(row, forwardNative ? 'forward' : 'backward', action);
+    return {
+        address: protocolToWalletAddress(payee, config),
+        value: amount <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(amount) : amount.toString(),
+    };
 }
 
 async function btcpayRequest({ actionData, query, config, source }) {
@@ -646,9 +684,11 @@ async function btcpayRequest({ actionData, query, config, source }) {
             'Dogeparty BTCPay requires the protocol order-match id',
         );
     }
+    const match = await resolveOrderMatch(query, source, reference, actionData.action);
     return {
         method: 'btcpay',
-        params: { order_match_id: await resolveOrderMatchId(query, source, reference, actionData.action) },
+        params: { order_match_id: match.id },
+        expectedOutputs: [coinpayExpectedOutput(match.row, config, source, actionData.action)],
     };
 }
 

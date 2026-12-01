@@ -3,6 +3,7 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import { protocolToWalletAddress } from './addressForms.js';
+import { partyCoinpayBlockDeadline } from '../coinpayDeadline.js';
 
 const PAGE_LIMIT = 100;
 const DISPENSER_STATUS = Object.freeze({
@@ -151,6 +152,23 @@ export function createPartyMarketMethods(query, config) {
     const divisibleByAsset = new Map([[nativeAsset, true], [config.protocolAsset, true]]);
     const references = new Map();
     const matchReferences = new Map();
+    let deadlineClockInFlight = null;
+
+    async function deadlineTipHeight() {
+        if (typeof query.getNetworkInfo !== 'function') return null;
+        if (!deadlineClockInFlight) {
+            deadlineClockInFlight = Promise.resolve()
+                .then(() => query.getNetworkInfo())
+                .then((info) => {
+                    const network = config.networkKind === 'mainnet' ? 'mainnet' : 'testnet';
+                    const explorerNetwork = info?.network_info?.[network];
+                    const height = Number(info?.block_height ?? info?.tipHeight ?? explorerNetwork?.block_height);
+                    return Number.isSafeInteger(height) && height > 0 ? height : null;
+                }, () => null)
+                .finally(() => { deadlineClockInFlight = null; });
+        }
+        return deadlineClockInFlight;
+    }
 
     async function assetDivisible(asset, info) {
         if (!asset) return false;
@@ -234,7 +252,7 @@ export function createPartyMarketMethods(query, config) {
         return Number.isSafeInteger(block) && block > 0 ? block : null;
     }
 
-    async function orderMatchRow(raw) {
+    async function orderMatchRow(raw, tipHeight) {
         if (!raw || typeof raw !== 'object') return null;
         raw = walletAddressFields(raw, config);
         const status = protocolStatus(raw.status ?? raw.coinpay_status);
@@ -261,6 +279,11 @@ export function createPartyMarketMethods(query, config) {
         const coinAmount = forwardNative ? forwardAmount : backwardAmount;
         if (!payerAddress || !payeeAddress || coinAmount == null) return null;
         const rawActionIndex = raw.action_index ?? raw.actionIndex;
+        const deadline = partyCoinpayBlockDeadline(
+            raw.match_expire_index,
+            tipHeight,
+            config.protocol === 'dogeparty' ? 60 : 600,
+        ) ?? raw.expiration ?? raw.coinpay_expiration ?? null;
         const row = {
             ...raw,
             action_index: id,
@@ -276,7 +299,7 @@ export function createPartyMarketMethods(query, config) {
             give_amount: forwardAmount,
             get_tick: backwardNative ? '' : backwardAsset,
             get_amount: backwardAmount,
-            expiration: raw.expiration ?? raw.coinpay_expiration ?? null,
+            expiration: deadline,
         };
         matchReferences.set(id, row);
         if (rawActionIndex != null) matchReferences.set(String(rawActionIndex), row);
@@ -357,12 +380,15 @@ export function createPartyMarketMethods(query, config) {
         if (typeof query.getOrderMatches !== 'function') {
             throw new Error('getOrderMatches is unavailable');
         }
-        const response = await query.getOrderMatches({
-            address: value,
-            status: 'pending',
-            ...pageOptions(opts),
-        });
-        const rows = await mapRows(response, orderMatchRow);
+        const [response, tipHeight] = await Promise.all([
+            query.getOrderMatches({
+                address: value,
+                status: 'pending',
+                ...pageOptions(opts),
+            }),
+            deadlineTipHeight(),
+        ]);
+        const rows = await mapRows(response, (row) => orderMatchRow(row, tipHeight));
         const addressRows = rows.filter((row) => row.payer_address === value || row.payee_address === value);
         return listEnvelope(response, addressRows, opts);
     }

@@ -19,6 +19,9 @@
 // threshold matches the PC-16 auto-pay retry cutoff (T-30min): past
 // it, even a broadcast-now payment is racing block cadence.
 
+// PartyWallet fork seam: Compare protocol match deadlines with the indexed chain height.
+import { classifyPartyCoinpayDeadline } from '../../../party/src/coinpayDeadline.js';
+
 /** Seconds before expiry at which an obligation is flagged at-risk. */
 export const AT_RISK_SECONDS = 30 * 60;
 
@@ -39,7 +42,9 @@ export const AT_RISK_SECONDS = 30 * 60;
  * @param {number} [nowSeconds]  current time, UNIX seconds
  * @returns {{ state: 'open' | 'at-risk' | 'expired', secondsLeft: number | null }}
  */
-export function classifyObligation(expiration, nowSeconds = Math.floor(Date.now() / 1000)) {
+export function classifyObligation(expiration, nowSeconds = Math.floor(Date.now() / 1000), currentHeight) {
+    const partyDeadline = classifyPartyCoinpayDeadline(expiration, currentHeight);
+    if (partyDeadline) return partyDeadline;
     const n = Number(expiration);
     // Same sanity window as coinpayExpiryText: reject non-finite,
     // non-positive, and millisecond-scale (or garbage) values.

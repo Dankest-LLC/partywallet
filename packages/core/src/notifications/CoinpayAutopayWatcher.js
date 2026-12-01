@@ -75,6 +75,8 @@ import { taggedLogger } from './taggedLogger.js';
 import { withAlertInbox } from './notificationInbox.js';
 import { announceNotificationsChanged, getDefaultAlertInbox } from '../shared/alertInbox.js';
 import { resolveAutopaySource } from './autopaySource.js';
+// PartyWallet fork seam: Bind locked auto pay to the block deadline's cadence estimate.
+import { partyCoinpayDeadlineUnix } from '../../../party/src/coinpayDeadline.js';
 
 // Two polls per 10-minute BTC block. The WS trigger below still runs a
 // cycle as soon as a match is announced, and the 2-block depth gate means
@@ -539,10 +541,11 @@ export class CoinpayAutopayWatcher {
             return;
         }
 
-        await this._pay({ chainId, row, consent, matchIndex, signer });
+        // PartyWallet fork seam: Carry the verified tip into the locked signer's deadline binding.
+        await this._pay({ chainId, row, consent, matchIndex, signer, tipHeight });
     }
 
-    async _pay({ chainId, row, consent, matchIndex, signer }) {
+    async _pay({ chainId, row, consent, matchIndex, signer, tipHeight }) {
         const payee = row.payee_address ?? row.payeeAddress;
         // The explorer serves this as the match's DECIMAL coin figure ("10" is
         // ten coins), so it is converted ONCE here and every downstream use -
@@ -586,7 +589,10 @@ export class CoinpayAutopayWatcher {
                 payeeAddress: payee,
                 amountBase,
                 matchIndex,
-                deadlineSeconds: Number(row.expiration),
+                // PartyWallet fork seam: Convert only the scoped signer's wall-clock safety bound.
+                deadlineSeconds: partyCoinpayDeadlineUnix(
+                    row.expiration, Math.floor(this._now() / 1000), tipHeight,
+                ) ?? Number(row.expiration),
             });
             if (!paySigner) {
                 const payment = this._paymentText(row, chainId);

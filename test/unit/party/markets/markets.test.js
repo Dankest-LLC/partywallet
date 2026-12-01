@@ -103,10 +103,13 @@ describe('PartyWallet market adapter', () => {
             backward_quantity: 2,
             backward_quantity_normalized: '2',
             status: 'pending',
-            expiration: 1_900_000_000,
+            match_expire_index: 1_234,
         };
         const response = Array.isArray(emptyResponse) ? [raw] : { result: [raw], result_count: 1 };
-        const query = { getOrderMatches: vi.fn(async () => response) };
+        const query = {
+            getOrderMatches: vi.fn(async () => response),
+            getNetworkInfo: vi.fn(async () => ({ block_height: 1_200 })),
+        };
         const markets = createPartyMarketMethods(query, config);
 
         const obligations = await markets.getCoinpayObligations(walletPayer, 'address');
@@ -128,6 +131,12 @@ describe('PartyWallet market adapter', () => {
             give_amount: '0.50000000',
             get_tick: 'PWFIXTURE',
             get_amount: '2',
+            expiration: {
+                kind: 'party-block',
+                height: 1_234,
+                tipHeight: 1_200,
+                blockSeconds: config.protocol === 'dogeparty' ? 60 : 600,
+            },
         }));
         await expect(markets.getAction(MATCH_ID)).resolves.toMatchObject({
             order_match_id: MATCH_ID,

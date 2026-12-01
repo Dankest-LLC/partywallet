@@ -352,6 +352,8 @@ function windowLeftPercent(row, side) {
 
 function DueRing({ row, side }) {
     const time = shortTimeLeft(row.secondsLeft);
+    // PartyWallet fork seam: Mark cadence-derived block countdowns as estimates.
+    const displayTime = time && row.estimated ? `~${time}` : time;
     // Green while there is plenty of time, red under 30 minutes (operator 2026-11-14).
     const urgent = typeof row.secondsLeft === 'number' && row.secondsLeft < URGENT_SECONDS;
     return (
@@ -360,8 +362,8 @@ function DueRing({ row, side }) {
             tone={urgent ? 'danger' : 'success'}
             mark="clock"
             status={urgent ? 'at-risk' : 'open'}
-            caption={time}
-            label={time ? `${time} left to pay` : 'No deadline reported'}
+            caption={displayTime}
+            label={time ? `${row.estimated ? 'About ' : ''}${time} left to pay` : 'No deadline reported'}
         />
     );
 }

@@ -259,7 +259,6 @@ function ScopedCoinpayForm({
         const o = selected.obligation;
         const payeeAddress = o.payee_address || o.payeeAddress;
         const actionIndex = o.action_index ?? o.actionIndex;
-        const expiration = Number(o.expiration);
         return {
             actionIndex: actionIndex == null ? '' : String(actionIndex).trim(),
             payeeAddress,
@@ -270,7 +269,8 @@ function ScopedCoinpayForm({
             // review) rather than sign a rounded output. Kept in sync with
             // coinpayAction's guard.
             coinAmount: safeBaseUnitAmount(o.coin_amount ?? o.coinAmount),
-            expiration: Number.isFinite(expiration) ? expiration : null,
+            // PartyWallet fork seam: Preserve a protocol block deadline for chain-height validation.
+            expiration: o.expiration ?? null,
         };
     }, [selected]);
     // Display copy for the amount: coin scale with the ticker, matching the
@@ -883,7 +883,8 @@ function TimeLeftPill({ expiration }) {
         const id = setInterval(() => setNowSeconds(Math.floor(Date.now() / 1000)), 1000);
         return () => clearInterval(id);
     }, []);
-    const { state, secondsLeft } = classifyObligation(expiration, nowSeconds);
+    // PartyWallet fork seam: Label cadence-derived block countdowns as estimates.
+    const { state, secondsLeft, estimated } = classifyObligation(expiration, nowSeconds);
     if (state === 'expired') {
         return <span className={`${coinpayStyles.pill} ${coinpayStyles.pillUrgent}`}>Expired, do not pay</span>;
     }
@@ -895,7 +896,7 @@ function TimeLeftPill({ expiration }) {
             className={`${coinpayStyles.pill}${urgent ? ` ${coinpayStyles.pillUrgent}` : ''}`}
             data-urgent={urgent ? 'true' : undefined}
         >
-            {`${countdown} left`}
+            {`${estimated ? 'About ' : ''}${countdown} left`}
         </span>
     );
 }
@@ -967,7 +968,8 @@ function fiatText(amount, rate, currency, locale) {
     return formatFiatAmount(value, currency, locale) || null;
 }
 
-function obligationValidationError({
+// PartyWallet fork seam: Export block-deadline validation for fork regression coverage.
+export function obligationValidationError({
     selected, summary, descriptor, feePick, feeEstimate, feePerKb,
 }) {
     if (!selected || !summary) return null;
@@ -998,6 +1000,8 @@ function obligationValidationError({
     if (!coinpayExpiryText(summary.expiration)) {
         return 'This payment has no valid deadline. Return to Payments due and refresh.';
     }
+    // PartyWallet fork seam: Refuse a match once its chain-enforced deadline block is reached.
+    if (classifyObligation(summary.expiration).state === 'expired') return EXPIRED_ERROR;
     if (!feeEstimate || (feePick.mode === 'custom' && feePerKb == null)) {
         return 'Choose a valid network fee before continuing.';
     }
