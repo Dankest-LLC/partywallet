@@ -3999,6 +3999,13 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             : null;
         const sentAmount = amount && tick ? `${formatWithThousands(amount) || amount} ${tick}` : null;
         const recipient = toAddress || null;
+        // PartyWallet fork seam: List every completed multi-send leg in its result summary.
+        const sentLegs = (isMultiSend ? sendLegs : [{ amount: sentAmount, to: recipient }]).map((leg) => ({
+            amount: leg.amount && leg.tick
+                ? `${formatWithThousands(leg.amount) || leg.amount} ${leg.tick}`
+                : leg.amount,
+            recipient: leg.to || null,
+        }));
         const sendAnother = () => {
             cancelMax();
             setStage('form');
@@ -4126,18 +4133,20 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     </div>
                     {sentAmount || recipient ? (
                         <dl className={styles.successSummary}>
-                            {sentAmount ? (
-                                <div className={styles.successRow}>
-                                    <dt>{t('send.fields.amount')}</dt>
-                                    <dd>{sentAmount}</dd>
-                                </div>
-                            ) : null}
-                            {recipient ? (
-                                <div className={styles.successRow}>
-                                    <dt>{t('send.fields.to')}</dt>
-                                    <dd className={styles.successMono}><AddressText address={recipient} /></dd>
-                                </div>
-                            ) : null}
+                            {sentLegs.flatMap((leg, index) => [
+                                leg.amount ? (
+                                    <div className={styles.successRow} key={`amount-${index}`}>
+                                        <dt>{t('send.fields.amount')}{isMultiSend ? ` ${index + 1}` : ''}</dt>
+                                        <dd>{leg.amount}</dd>
+                                    </div>
+                                ) : null,
+                                leg.recipient ? (
+                                    <div className={styles.successRow} key={`recipient-${index}`}>
+                                        <dt>{t('send.fields.to')}{isMultiSend ? ` ${index + 1}` : ''}</dt>
+                                        <dd className={styles.successMono}><AddressText address={leg.recipient} /></dd>
+                                    </div>
+                                ) : null,
+                            ])}
                             {desc ? (
                                 <div className={styles.successRow}>
                                     <dt>{t('send.fields.chain')}</dt>
