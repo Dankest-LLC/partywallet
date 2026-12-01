@@ -7,7 +7,11 @@ import { chmod, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { buildTestnetTopUpRemoteCommand } from '../../../tools/regtest/largeMultiSendProof.mjs';
+import {
+    buildTestnetTopUpRemoteCommand,
+    liveRuntime,
+    waitForEncoderUtxo,
+} from '../../../tools/regtest/largeMultiSendProof.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const DRIVE = path.join(ROOT, 'tools/regtest/largeMultiSendProof.mjs');
@@ -57,7 +61,115 @@ fi
     return fakeCli;
 }
 
+function liveSdkDouble({ onConstruct = () => {}, getUTXOs = async () => [], submitAction = async () => {} } = {}) {
+    return class FakeLiveSDK {
+        constructor(options) {
+            onConstruct(options);
+            this.wallet = {
+                generateKeyPair() {
+                    return { publicKeyHex: `02${'11'.repeat(32)}`, wif: 'fake-regtest-wif' };
+                },
+                deriveAddress() { return 'fake-regtest-address'; },
+            };
+            this.getUTXOs = getUTXOs;
+            this.submitAction = submitAction;
+        }
+    };
+}
+
 describe('large multi-send proof drive', () => {
+    it('passes configured localhost regtest endpoints to the live SDK', async () => {
+        let receivedOptions;
+        const XChainSDK = liveSdkDouble({
+            onConstruct(options) { receivedOptions = options; },
+        });
+
+        await liveRuntime({ network: 'regtest' }, {
+            XChainSDK,
+            env: {
+                XCHAIN_REGTEST_EXPLORER_PORT: '28080',
+                XCHAIN_REGTEST_ENCODER_PORT: '4023',
+                XCHAIN_REGTEST_HUB_PORT: '11000',
+            },
+        });
+
+        expect(receivedOptions).toEqual({
+            network: 'bitcoin-regtest',
+            preflight: false,
+            explorerUrl: 'localhost',
+            explorerPort: 28080,
+            encoderUrl: 'localhost',
+            encoderPort: 4023,
+            hubUrl: 'localhost',
+            hubPort: 11000,
+        });
+    });
+
+    it('waits for the encoder to see funding before the first MINT submit', async () => {
+        const events = [];
+        let clock = 0;
+        let utxoCalls = 0;
+        const XChainSDK = liveSdkDouble({
+            async getUTXOs() {
+                utxoCalls += 1;
+                const found = utxoCalls >= 3;
+                events.push(`utxos:${found ? 'found' : 'empty'}`);
+                return found ? [{ txid: 'funding-tx' }] : [];
+            },
+            async submitAction({ action }) {
+                events.push(`submit:${action}`);
+                throw new Error('stop after first submit');
+            },
+        });
+        const runtime = await liveRuntime({ network: 'regtest' }, {
+            XChainSDK,
+            env: {},
+            async remoteBitcoin(args) {
+                if (args[0] === 'sendtoaddress') {
+                    events.push('fund');
+                    return 'funding-tx';
+                }
+                events.push('mine');
+                return 'block-hash';
+            },
+            waitForUtxoOptions: {
+                now: () => clock,
+                async sleep(milliseconds) {
+                    events.push(`sleep:${milliseconds}`);
+                    clock += milliseconds;
+                },
+            },
+        });
+
+        await expect(runtime.prepare({ total: '1', plan: {} })).rejects.toThrow('stop after first submit');
+        expect(events).toEqual([
+            'fund',
+            'mine',
+            'utxos:empty',
+            'sleep:5000',
+            'utxos:empty',
+            'sleep:5000',
+            'utxos:found',
+            'mine',
+            'utxos:found',
+            'mine',
+            'utxos:found',
+            'utxos:found',
+            'submit:MINT',
+        ]);
+    });
+
+    it('names the encoder UTXO tracker timeout', async () => {
+        await expect(waitForEncoderUtxo({
+            sdk: { async getUTXOs() { return []; } },
+            address: 'missing-address',
+            label: 'regtest funding output block 1',
+            timeoutMs: 0,
+        })).rejects.toThrow(
+            'regtest funding output block 1 did not reach the encoder UTXO tracker before timeout',
+        );
+    });
+
     it('preserves the remote sh -c script and positional argument boundaries', async () => {
         const scratchRoot = path.join(ROOT, 'tmp');
         await mkdir(scratchRoot, { recursive: true });
