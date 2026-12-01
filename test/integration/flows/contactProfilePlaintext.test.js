@@ -69,11 +69,11 @@ function markedProfile() {
         ],
         emails: [
             { label: 'home', value: 'plainsight-one@example.com' },
-            { label: 'work', value: 'plainsight-two@example.org' },
+            { label: 'other', value: 'plainsight-two@example.org' },
         ],
         postalAddresses: [
             {
-                label: 'home',
+                label: 'shipping',
                 recipient: 'RecipientQuartz71',
                 street: 'StreetTopaz82',
                 extended: 'ExtendedJasper93',
@@ -83,7 +83,7 @@ function markedProfile() {
                 country: 'CountryBeryl47',
             },
             {
-                label: 'shipping',
+                label: 'billing',
                 recipient: 'RecipientAgate58',
                 street: 'StreetZircon69',
                 extended: 'ExtendedAmber70',
@@ -97,11 +97,9 @@ function markedProfile() {
         birthday: '1985-04-12',
     };
     const markers = [
-        ...profile.phones.map(({ value }) => value),
-        ...profile.emails.map(({ value }) => value),
-        ...profile.postalAddresses.flatMap((address) => Object.entries(address)
-            .filter(([key]) => key !== 'label')
-            .map(([, value]) => value)),
+        ...profile.phones.flatMap(({ label, value }) => [label, value]),
+        ...profile.emails.flatMap(({ label, value }) => [label, value]),
+        ...profile.postalAddresses.flatMap((address) => Object.values(address)),
         profile.website,
         profile.birthday,
     ];
@@ -215,7 +213,7 @@ describe('contact profile plaintext proof', () => {
     it('keeps every full-profile marker out of every reachable plaintext store', async () => {
         const { profile, markers } = markedProfile();
         assertTrue(new Set(markers).size === markers.length, 'profile markers must be unique');
-        assertTrue(markers.every((marker) => marker.length >= 8), 'profile markers must be at least eight characters');
+        assertTrue(markers.every((marker) => marker.length >= 4), 'profile markers must be at least four characters');
 
         const sourceBackend = new RecordingMemoryBackend();
         let sourceVault = new Vault({ backend: sourceBackend, masterKey: MASTER_KEY });
