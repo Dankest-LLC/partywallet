@@ -79,7 +79,7 @@ describe('vendor vCard fixtures', () => {
         ]);
         expect(emails.map((email) => email.value)).toEqual([
             'orin.vale@example.com',
-            'orin@vale.example',
+            'orin.vale@example.org',
         ]);
         expect(property(properties, 'ADR').params).toEqual({ TYPE: ['HOME'] });
         expect(splitStructured(property(properties, 'ADR').value).at(-1)).toBe('United States');
