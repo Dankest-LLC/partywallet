@@ -548,11 +548,14 @@ describe('Appearance', () => {
 
     it('filters the languages from the header filter button: tap, the search box appears, typing narrows the list', async () => {
         const initial = createDefaultSettings();
-        // Developer mode adds the pseudo-RTL test locale, so there are two rows to narrow.
+        // Developer mode adds the pseudo-RTL test locale to the launch languages.
         initial.developerMode = true;
         await openFromAppearance('appearance-language', harness(initial));
         const rows = () => within(screen.getByRole('list', { name: 'Languages' })).getAllByRole('button').map((r) => r.textContent);
-        await waitFor(() => expect(rows()).toHaveLength(2));
+        await waitFor(() => expect(rows()).toEqual(expect.arrayContaining([
+            expect.stringContaining('English'),
+            expect.stringContaining('pseudo-rtl'),
+        ])));
         expect(screen.queryByRole('searchbox')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Filter languages' }));
         const search = await screen.findByRole('searchbox', { name: 'Search languages' });

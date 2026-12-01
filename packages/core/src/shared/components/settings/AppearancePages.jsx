@@ -42,7 +42,7 @@ import { clearAllChainFilters } from '../../utils/chainFilterMemory.js';
 import { titleCase } from '../../utils/titleCase.js';
 import { formatAmount } from '../BalanceList.jsx';
 import { THEME_OPTIONS, reducedMotionLabel, themeLabel } from './AppearanceSection.jsx';
-import { FIAT_CURRENCIES, buildLanguageOptions, currencySummary, languageSummary } from './LanguageRegionSection.jsx';
+import { FIAT_CURRENCIES, currencySummary, languageSummary } from './LanguageRegionSection.jsx';
 import { SettingsLoadError } from './SettingsInlineRow.jsx';
 import { availableLocales, setLocale, t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/settings.js';
@@ -252,6 +252,17 @@ export function ThemePage() {
 
 // ─── Language ──────────────────────────────────────────────────────
 
+const LAUNCH_LANGUAGES = Object.freeze([
+    { value: 'en', native: 'English', english: 'English' },
+    { value: 'es', native: 'Español', english: 'Spanish' },
+    { value: 'zh-CN', native: '简体中文', english: 'Simplified Chinese' },
+    { value: 'ja', native: '日本語', english: 'Japanese' },
+    { value: 'ko', native: '한국어', english: 'Korean' },
+    { value: 'ru', native: 'Русский', english: 'Russian' },
+    { value: 'pt-BR', native: 'Português (Brasil)', english: 'Portuguese (Brazil)' },
+    { value: 'ar', native: 'العربية', english: 'Arabic' },
+]);
+
 // A language's own name and its English name; a code the platform cannot
 // name (the pseudo-RTL test locale) keeps the picker's label.
 function languageNames(code, fallback) {
@@ -265,6 +276,14 @@ function languageNames(code, fallback) {
     const english = nameIn('en') || fallback;
     const native = nameIn(code) || english;
     return { native, english };
+}
+
+function languageChoices(developerMode) {
+    const choices = [...LAUNCH_LANGUAGES];
+    if (developerMode && availableLocales().includes('pseudo-rtl')) {
+        choices.push({ value: 'pseudo-rtl', ...languageNames('pseudo-rtl', 'pseudo-rtl') });
+    }
+    return choices;
 }
 
 // Only the newest pick may save: an older pick still loading its
@@ -286,8 +305,8 @@ export function LanguagePage({ onDone, onBack, backLabel, variant, nested = true
     if (error) return <OwnScreen {...screen}><SettingsLoadError error={error} /></OwnScreen>;
     if (!settings) return <OwnScreen {...screen}><Loading /></OwnScreen>;
     const current = settings.language || 'en';
-    const all = buildLanguageOptions(settings.developerMode === true).map((option) => {
-        const { native, english } = languageNames(option.value, option.label);
+    const all = languageChoices(settings.developerMode === true).map((option) => {
+        const { native, english } = option;
         return {
             value: option.value,
             title: native,
