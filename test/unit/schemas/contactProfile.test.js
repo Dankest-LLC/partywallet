@@ -103,6 +103,9 @@ describe('contact profile validators', () => {
             const item = key === 'postalAddresses'
                 ? { label: 'home', street: 'Main' }
                 : { label: key === 'phones' ? 'home' : 'work', value: key === 'phones' ? '123' : 'a@b.co' };
+            const atCapErrors = [];
+            validateContactProfile({ [key]: Array(CONTACT_PROFILE_LIMITS[key]).fill(item) }, atCapErrors);
+            expect(atCapErrors).toEqual([]);
             const errors = [];
             validateContactProfile({ [key]: Array(CONTACT_PROFILE_LIMITS[key] + 1).fill(item) }, errors);
             expect(errors).toEqual([`${key}: too many`]);
