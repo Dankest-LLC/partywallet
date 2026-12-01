@@ -4,6 +4,7 @@
 
 import { decodeCounterpartyTransaction } from '../../../protocol-counterparty/src/decoder/index.ts';
 import { scriptAddress } from '../../../protocol-counterparty/src/decoder/address.ts';
+import { decodeDogepartyTransaction } from '../../../protocol-dogeparty/src/decoder/index.ts';
 import { PARTY_PRODUCT_NAME } from '../brand/english.js';
 
 const PARTY_CONFIRM_KINDS = Object.freeze({
@@ -14,6 +15,7 @@ const PARTY_CONFIRM_KINDS = Object.freeze({
     MOVETOUTXO: 'review',
     BTCPAY: 'orderPayment',
     COINPAY: 'orderPayment',
+    BROADCAST: 'broadcast',
 });
 
 const PROTOCOL_TYPES = Object.freeze({
@@ -24,6 +26,7 @@ const PROTOCOL_TYPES = Object.freeze({
     MOVETOUTXO: 'movetoutxo',
     BTCPAY: 'btcpay',
     COINPAY: 'btcpay',
+    BROADCAST: 'broadcast',
 });
 
 function text(value) {
@@ -51,8 +54,37 @@ function rowAmount(row, field, divisible) {
     return normalized || decimalFromAtomic(row?.[field], divisible);
 }
 
+function rowAmountFrom(row, fields, divisible) {
+    for (const field of fields) {
+        const amount = rowAmount(row, field, divisible);
+        if (amount !== '') return amount;
+    }
+    return '';
+}
+
+function decimalToAtomic(value, divisible) {
+    const match = /^(\d+)(?:\.(\d+))?$/.exec(text(value));
+    if (!match) return null;
+    const decimals = divisible ? 8 : 0;
+    let fraction = match[2] ?? '';
+    if (fraction.length > decimals && /[1-9]/.test(fraction.slice(decimals))) return null;
+    fraction = fraction.slice(0, decimals);
+    return BigInt(match[1]) * (10n ** BigInt(decimals))
+        + BigInt((fraction || '').padEnd(decimals, '0') || '0');
+}
+
+function rowAtomicFrom(row, fields, divisible) {
+    for (const field of fields) {
+        const raw = comparable(row?.[field]);
+        if (/^\d+$/.test(raw)) return BigInt(raw);
+        const normalized = decimalToAtomic(row?.[`${field}_normalized`], divisible);
+        if (normalized !== null) return normalized;
+    }
+    return null;
+}
+
 function fairminterIsFree(fairminter) {
-    return /^0+$/.test(text(fairminter?.price ?? fairminter?.lot_price));
+    return /^0+(?:\.0+)?$/.test(text(fairminter?.price ?? fairminter?.lot_price));
 }
 
 function fairmintQuantity(fairminter) {
@@ -62,6 +94,33 @@ function fairmintQuantity(fairminter) {
         || fairminter?.divisible === 1;
     const field = fairminterIsFree(fairminter) ? 'max_mint_per_tx' : 'quantity_by_price';
     return rowAmount(fairminter, field, divisible);
+}
+
+function fairmintTerms(fairminter, quantity) {
+    if (!fairminter) return {};
+    const divisible = fairminter?.asset_info?.divisible === true
+        || fairminter?.divisible === true
+        || fairminter?.divisible === 1;
+    const priceUnit = rowAmountFrom(
+        fairminter,
+        ['quantity_by_price', 'lot_size'],
+        divisible,
+    );
+    const maximum = rowAmount(fairminter, 'max_mint_per_tx', divisible);
+    const priceAtomic = rowAtomicFrom(fairminter, ['price', 'lot_price'], true);
+    const unitAtomic = rowAtomicFrom(
+        fairminter,
+        ['quantity_by_price', 'lot_size'],
+        divisible,
+    );
+    const quantityAtomic = comparable(quantity);
+    let cost = '';
+    if (/^\d+$/.test(quantityAtomic) && priceAtomic !== null
+        && unitAtomic !== null && unitAtomic > 0n) {
+        const numerator = BigInt(quantityAtomic) * priceAtomic;
+        if (numerator % unitAtomic === 0n) cost = decimalFromAtomic(numerator / unitAtomic, true);
+    }
+    return { priceUnit, maximum, cost };
 }
 
 function requireMatch(actual, expected, field) {
@@ -160,7 +219,6 @@ function fairminterDescription(actionData, decoded) {
     const params = actionData.params || {};
     const asset = text(params.TICK) || decoded.asset;
     const divisible = decoded.divisible === true;
-    const free = comparable(decoded.price) === '0';
     const locks = [
         decoded.lockDescription ? 'Description' : '',
         decoded.lockQuantity ? 'Quantity' : '',
@@ -171,11 +229,12 @@ function fairminterDescription(actionData, decoded) {
             { label: 'Token', value: asset },
             { label: 'Price', value: `${decimalFromAtomic(decoded.price, true)} XCP` },
             {
-                label: 'Quantity per mint',
-                value: `${decimalFromAtomic(
-                    free ? decoded.maxMintPerTx : decoded.quantityByPrice,
-                    divisible,
-                )} ${asset}`,
+                label: 'Price unit',
+                value: `${decimalFromAtomic(decoded.quantityByPrice, divisible)} ${asset}`,
+            },
+            {
+                label: 'Maximum per transaction',
+                value: `${decimalFromAtomic(decoded.maxMintPerTx, divisible)} ${asset}`,
             },
             { label: 'Hard cap', value: `${decimalFromAtomic(decoded.hardCap, divisible)} ${asset}` },
             ...(decoded.softCap > 0n
@@ -210,11 +269,33 @@ function descriptionFor(actionData, decoded, request, confirmationData, expected
         const quantity = (fairminterIsFree(minter) ? minterQuantity : text(params.AMOUNT))
             || minterQuantity
             || comparable(decoded.quantity);
+        const terms = fairmintTerms(minter, request.quantity);
         return {
             summary: `Fair mint ${asset}`,
             details: [
                 { label: 'Token', value: asset },
                 { label: 'Quantity', value: quantity },
+                ...(terms.priceUnit
+                    ? [{ label: 'Price unit', value: `${terms.priceUnit} ${asset}` }]
+                    : []),
+                ...(terms.maximum
+                    ? [{ label: 'Maximum per transaction', value: `${terms.maximum} ${asset}` }]
+                    : []),
+                ...(terms.cost ? [{ label: 'Cost', value: `${terms.cost} XCP` }] : []),
+            ],
+        };
+    }
+    if (action === 'BROADCAST') {
+        return {
+            summary: 'Broadcast a message',
+            details: [
+                { label: 'Message', value: decoded.text },
+                ...(decoded.value !== undefined && decoded.value !== null
+                    ? [{ label: 'Value', value: comparable(decoded.value) }]
+                    : []),
+                ...(decoded.feeFraction !== undefined && decoded.feeFraction !== null
+                    ? [{ label: 'Fee fraction', value: decimalFromAtomic(decoded.feeFraction, true) }]
+                    : []),
             ],
         };
     }
@@ -277,6 +358,7 @@ export function inspectPartyConfirmAction({
     rawtransaction = '',
     transaction,
     network = 'mainnet',
+    protocol = 'counterparty',
     decodedAction,
     confirmationData,
     expectedOutputs,
@@ -286,16 +368,23 @@ export function inspectPartyConfirmAction({
     const expectedType = PROTOCOL_TYPES[action];
     if (!expectedType) return null;
     try {
-        const decoded = decodedAction || decodeCounterpartyTransaction(rawtransaction, {
-            network,
-            ...(action === 'MOVETOUTXO' ? { utxoSource: request.utxo } : {}),
-        });
+        const decoded = decodedAction || (protocol === 'dogeparty'
+            ? decodeDogepartyTransaction(rawtransaction, { network })
+            : decodeCounterpartyTransaction(rawtransaction, {
+                network,
+                ...(action === 'MOVETOUTXO' ? { utxoSource: request.utxo } : {}),
+            }));
         requireMatch(decoded.type, expectedType, 'Protocol action');
         let described = decoded;
         if (action === 'FAIRMINTER') validateFairminter(decoded, request);
         else if (action === 'FAIRMINT') {
             requireMatch(decoded.asset, request.asset, 'Asset');
             requireOptionalMatch(decoded.quantity, request.quantity, 'Quantity');
+        } else if (action === 'BROADCAST') {
+            requireMatch(decoded.timestamp, request.timestamp, 'Timestamp');
+            requireMatch(decoded.value, request.value, 'Value');
+            requireMatch(decoded.feeFraction, request.fee_fraction, 'Fee fraction');
+            requireMatch(decoded.text, request.text, 'Message');
         } else if (action === 'ATTACH') {
             described = {
                 ...decoded,

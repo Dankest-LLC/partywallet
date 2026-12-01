@@ -546,7 +546,7 @@ describe('PartyWallet action routing and capability gates', () => {
         expect(Object.fromEntries(request.searchParams)).toMatchObject(expected);
     });
 
-    it('omits an entered quantity for a free fair minter', async () => {
+    it('refuses an entered quantity for a free fair minter before compose', async () => {
         const calls = [];
         const sdk = counterpartySdk(calls, { fairminter: {
             asset: 'PWFIXTURE', price: 0, max_mint_per_tx: 2_000_000_000,
@@ -554,15 +554,20 @@ describe('PartyWallet action routing and capability gates', () => {
             asset_info: { divisible: true }, status: 'open',
         } });
 
-        await sdk.party.composeAction('fairmint', composeOptions({
+        const error = await sdk.party.composeAction('fairmint', composeOptions({
             action: 'FAIRMINT', params: { VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '10' },
-        }, CP_SOURCE));
+        }, CP_SOURCE)).catch((caught) => caught);
 
         const minterRead = calls.find((url) => url.pathname.endsWith('/fairminters'));
         const compose = calls.find((url) => url.pathname.endsWith('/compose/fairmint'));
         expect(minterRead.pathname).toBe('/v2/assets/PWFIXTURE/fairminters');
         expect(minterRead.searchParams.get('status')).toBe('open');
-        expect(compose.searchParams.has('quantity')).toBe(false);
+        expect(compose).toBeUndefined();
+        expect(error).toMatchObject({
+            code: 'PARTY_ACTION_INVALID',
+            field: 'AMOUNT',
+            message: 'Amount must be empty for a free fair mint because the minter sets the quantity.',
+        });
     });
 
     it('converts divisible fair minter display amounts to atomic units', async () => {

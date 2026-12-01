@@ -54,7 +54,8 @@ const CASES = [
         },
         transaction: { inputs: [], outputs: [] },
         expected: [
-            'Create fair minter for PWFAIR', 'Price0 XCP', 'Quantity per mint20 PWFAIR',
+            'Create fair minter for PWFAIR', 'Price0 XCP', 'Price unit1 PWFAIR',
+            'Maximum per transaction20 PWFAIR',
             'Hard cap1000 PWFAIR', 'Soft cap500 PWFAIR', 'Start block250', 'End block500',
             'Lock optionsDescription',
         ],
@@ -64,29 +65,41 @@ const CASES = [
         request: { asset: 'PWFREE' },
         decodedAction: { type: 'fairmint', asset: 'PWFREE', quantity: 0n },
         confirmationData: { fairminter: {
-            asset: 'PWFREE', price: 0, max_mint_per_tx: 2_000_000_000,
+            asset: 'PWFREE', price: 0, quantity_by_price: 100_000_000,
+            quantity_by_price_normalized: '1', max_mint_per_tx: 2_000_000_000,
             max_mint_per_tx_normalized: '20', asset_info: { divisible: true },
         } },
         transaction: { inputs: [], outputs: [] },
-        expected: ['Fair mint PWFREE', 'Quantity20'],
+        expected: [
+            'Fair mint PWFREE', 'Quantity20', 'Price unit1 PWFREE',
+            'Maximum per transaction20 PWFREE',
+        ],
     },
     {
-        actionData: { action: 'FAIRMINT', params: { TICK: 'PWFREE', AMOUNT: '10' } },
-        request: { asset: 'PWFREE' },
-        decodedAction: { type: 'fairmint', asset: 'PWFREE', quantity: 0n },
+        actionData: { action: 'FAIRMINT', params: { TICK: 'PWFAIR', AMOUNT: '2' } },
+        request: { asset: 'PWFAIR', quantity: 200_000_000n },
+        decodedAction: { type: 'fairmint', asset: 'PWFAIR', quantity: 200_000_000n },
         confirmationData: { fairminter: {
-            asset: 'PWFREE', price: 0, max_mint_per_tx: 2_000_000_000,
-            max_mint_per_tx_normalized: '20', asset_info: { divisible: true },
+            asset: 'PWFAIR', price: 50_000_000, price_normalized: '0.5',
+            quantity_by_price: 100_000_000, quantity_by_price_normalized: '1',
+            max_mint_per_tx: 500_000_000, max_mint_per_tx_normalized: '5',
+            asset_info: { divisible: true },
         } },
         transaction: { inputs: [], outputs: [] },
-        expected: ['Fair mint PWFREE', 'Quantity20'],
+        expected: [
+            'Fair mint PWFAIR', 'Quantity2', 'Price unit1 PWFAIR',
+            'Maximum per transaction5 PWFAIR', 'Cost1 XCP',
+        ],
     },
     {
-        actionData: { action: 'FAIRMINT', params: { TICK: 'PWFAIR', AMOUNT: '10' } },
-        request: { asset: 'PWFAIR', quantity: 1_000_000_000n },
-        decodedAction: { type: 'fairmint', asset: 'PWFAIR', quantity: 1_000_000_000n },
+        actionData: { action: 'BROADCAST', params: { MESSAGE: 'Proof message' } },
+        request: { timestamp: 1_700_000_000, value: -1, fee_fraction: 0, text: 'Proof message' },
+        decodedAction: {
+            type: 'broadcast', timestamp: 1_700_000_000, value: -1,
+            feeFraction: 0, text: 'Proof message',
+        },
         transaction: { inputs: [], outputs: [] },
-        expected: ['Fair mint PWFAIR', 'Quantity10'],
+        expected: ['Broadcast a message', 'MessageProof message', 'Value-1', 'Fee fraction0'],
     },
     {
         actionData: {
@@ -180,6 +193,55 @@ describe('PartyWallet confirmation descriptions', () => {
         if (entry.actionData.action === 'MOVETOUTXO') {
             expect(screen.getByTestId('confirm-address')).toHaveAttribute('title', DESTINATION);
         }
+    });
+
+    it.each([
+        {
+            protocol: 'counterparty',
+            network: 'testnet4',
+            fixture: 'counterparty/compose/broadcast.json',
+            transaction: (response) => response.result.rawtransaction,
+            request: {
+                timestamp: 0, value: 0, fee_fraction: 0,
+                text: 'PartyWallet fixture capture',
+            },
+        },
+        {
+            protocol: 'dogeparty',
+            network: 'testnet',
+            fixture: 'dogeparty/create-broadcast.json',
+            transaction: (response) => response.result.tx_hex,
+            request: {
+                timestamp: 1_700_000_000, value: 1.25, fee_fraction: 0,
+                text: 'PartyWallet fixture',
+            },
+        },
+    ])('decodes and displays the $protocol broadcast bytes', ({
+        protocol, network, fixture, transaction, request,
+    }) => {
+        const response = JSON.parse(readFileSync(
+            `/Users/jdog/Sites/partywallet/test/fixtures/${fixture}`,
+            'utf8',
+        )).response;
+        const inspected = inspectPartyConfirmAction({
+            actionData: { action: 'BROADCAST', params: { MESSAGE: request.text } },
+            request,
+            rawtransaction: transaction(response),
+            protocol,
+            network,
+        });
+
+        expect(inspected).toMatchObject({
+            ok: true,
+            decoded: {
+                summary: 'Broadcast a message',
+                details: expect.arrayContaining([
+                    { label: 'Message', value: request.text },
+                    { label: 'Value', value: String(request.value) },
+                    { label: 'Fee fraction', value: '0' },
+                ]),
+            },
+        });
     });
 
     it('flags protocol data that does not match the entered action', () => {

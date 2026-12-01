@@ -461,6 +461,7 @@ export function createPartySendService({ config, query, customServer, broadcastS
                     rawtransaction: composed.rawtransaction,
                     transaction: parsedTransaction(composed.rawtransaction),
                     network: config.networkKind === 'regtest' ? 'regtest' : config.network,
+                    protocol: config.protocol,
                     confirmationData,
                     expectedOutputs,
                     nativeAsset: config.nativeAsset,
@@ -471,6 +472,19 @@ export function createPartySendService({ config, query, customServer, broadcastS
                     actionData: options.actionData,
                     request,
                     decodedAction: { type: 'btcpay', orderMatchId: request.order_match_id },
+                    confirmationData,
+                    expectedOutputs,
+                    nativeAsset: config.nativeAsset,
+                });
+            }
+            if (config.protocol === 'dogeparty' && method === 'broadcast') {
+                confirmation = inspectPartyConfirmAction({
+                    actionData: options.actionData,
+                    request,
+                    rawtransaction: composed.rawtransaction,
+                    transaction: parsedTransaction(composed.rawtransaction),
+                    network: config.networkKind === 'regtest' ? 'regtest' : config.network,
+                    protocol: config.protocol,
                     confirmationData,
                     expectedOutputs,
                     nativeAsset: config.nativeAsset,

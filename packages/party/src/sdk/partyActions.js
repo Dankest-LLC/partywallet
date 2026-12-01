@@ -565,8 +565,8 @@ function fairminterRequest({ actionData }) {
     return { method: 'fairminter', params: request };
 }
 
-function isZeroInteger(value) {
-    return /^0+$/.test(String(value ?? '').trim());
+function isZeroAmount(value) {
+    return /^0+(?:\.0+)?$/.test(String(value ?? '').trim());
 }
 
 async function fairmintRequest({ actionData, query, config, loadFairminter }) {
@@ -577,7 +577,15 @@ async function fairmintRequest({ actionData, query, config, loadFairminter }) {
     const fairminter = typeof loadFairminter === 'function'
         ? await loadFairminter(asset)
         : null;
-    const free = fairminter && isZeroInteger(fairminter.price ?? fairminter.lot_price);
+    const free = fairminter && isZeroAmount(fairminter.price ?? fairminter.lot_price);
+    if (free && params.AMOUNT !== undefined && params.AMOUNT !== '') {
+        const error = new TypeError(
+            'Amount must be empty for a free fair mint because the minter sets the quantity.',
+        );
+        error.code = 'PARTY_ACTION_INVALID';
+        error.field = 'AMOUNT';
+        throw error;
+    }
     return {
         method: 'fairmint',
         params: {
