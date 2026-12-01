@@ -19,7 +19,7 @@ const ACTION_CAPABILITIES = Object.freeze({
     sweep: Capability.sweep,
     order: Capability.dex,
     cancel: Capability.dex,
-    btcpay: Capability.dispenser,
+    btcpay: Capability.btcpay,
     dispenser: Capability.dispenser,
     closeDispenser: Capability.dispenser,
     dispense: Capability.dispense,

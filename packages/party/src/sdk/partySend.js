@@ -307,7 +307,7 @@ export function createPartySendService({ config, query, customServer, broadcastS
         const protocolSource = dogepartyAddress(source, config);
         let method = route.method;
         let actionParams;
-        let expectedOutputs = [];
+        let expectedOutputs = Array.isArray(options.customOutputs) ? options.customOutputs : [];
         if (action === 'send') {
             const destination = params.DESTINATION;
             const asset = String(params.TICK ?? '').trim();
@@ -350,11 +350,12 @@ export function createPartySendService({ config, query, customServer, broadcastS
             });
             method = mapped.method;
             actionParams = mapped.params;
-            expectedOutputs = mapped.expectedOutputs ?? [];
+            expectedOutputs = mapped.expectedOutputs ?? expectedOutputs;
         }
+        const utxoScoped = config.protocol === 'counterparty'
+            && (method === 'detach' || method === 'movetoutxo');
         const request = {
-            address: protocolSource,
-            source: protocolSource,
+            ...(utxoScoped ? {} : { address: protocolSource, source: protocolSource }),
             ...actionParams,
             ...(options.change ? { change_address: dogepartyAddress(options.change, config) } : {}),
             ...feeParams(options),
@@ -456,7 +457,8 @@ export function createPartySendService({ config, query, customServer, broadcastS
 export async function composePartySendForConfirm({
     sdk, actionData, encoderOpts, source, dispenserBuy = actionData?.dispenserBuy === true,
 }) {
-    const composed = await sdk.party.composeSend({
+    const route = partyActionRoute(actionData);
+    const composed = await sdk.party.composeAction(route.capabilityAction, {
         actionData,
         sourceAddress: source,
         publicKey: encoderOpts.pubkey,
@@ -464,6 +466,7 @@ export async function composePartySendForConfirm({
         fee: encoderOpts.fee,
         feePerKb: encoderOpts.feePerKb,
         utxos: encoderOpts.utxos,
+        customOutputs: encoderOpts.customOutputs,
         dispenserBuy,
     });
     return {

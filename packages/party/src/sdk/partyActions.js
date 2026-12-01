@@ -68,6 +68,34 @@ function parseDecimal(value, label, { divisible, allowZero = false }) {
     return atomic;
 }
 
+function parseInteger(value, label, { allowZero = true } = {}) {
+    const text = String(value ?? '').trim();
+    if (!/^\d+$/.test(text)) throw new TypeError(`${label} must be a non-negative integer`);
+    const parsed = BigInt(text);
+    if (!allowZero && parsed === 0n) throw new TypeError(`${label} must be positive`);
+    return parsed;
+}
+
+function optionalInteger(params, keys, label, options) {
+    const key = keys.find((candidate) => params[candidate] !== undefined && params[candidate] !== '');
+    return key ? parseInteger(params[key], label, options) : undefined;
+}
+
+function requireOutpoint(value, label = 'UTXO') {
+    const outpoint = requireText(value, label).toLowerCase();
+    if (!/^[0-9a-f]{64}:(?:0|[1-9]\d*)$/.test(outpoint)) {
+        throw new TypeError(`${label} must use txid:vout form`);
+    }
+    return outpoint;
+}
+
+function assertVersionZero(actionData) {
+    const version = String(actionData?.params?.VERSION ?? '0');
+    if (version !== '0') {
+        throw partyUnsupported(actionData.action, `PartyWallet does not support ${actionData.action} version ${version}`);
+    }
+}
+
 async function assetDivisible(query, config, asset) {
     if ([config.nativeAsset, config.protocolAsset].includes(asset.toUpperCase())) return true;
     const response = config.protocol === 'counterparty'
@@ -419,10 +447,219 @@ async function dispenseRequest({ actionData, config, normalizeAddress }) {
     };
 }
 
+async function mpmaRequest({ actionData, query, config, normalizeAddress }) {
+    const params = actionData.params ?? {};
+    assertOnly(params, ['TICK', 'MEMO', 'LEGS'], actionData.action);
+    if (!Array.isArray(params.LEGS) || params.LEGS.length < 2) {
+        throw partyUnsupported(actionData.action, 'MPMA requires at least two send legs');
+    }
+    const assets = [];
+    const destinations = [];
+    const quantities = [];
+    const memos = [];
+    let hasMemo = false;
+    for (const [index, leg] of params.LEGS.entries()) {
+        if (!leg || typeof leg !== 'object' || Array.isArray(leg)) {
+            throw new TypeError(`Send leg ${index + 1} is invalid`);
+        }
+        assertOnly(leg, ['TICK', 'AMOUNT', 'DESTINATION', 'MEMO'], actionData.action);
+        const asset = requireText(leg.TICK ?? params.TICK, `Send leg ${index + 1} token`);
+        const destination = normalizedAddress(
+            leg.DESTINATION,
+            normalizeAddress,
+        );
+        const quantity = await atomicAsset(
+            query,
+            config,
+            asset,
+            leg.AMOUNT,
+            `Send leg ${index + 1} amount`,
+        );
+        const memo = String(leg.MEMO ?? params.MEMO ?? '');
+        assets.push(asset);
+        destinations.push(destination);
+        quantities.push(quantity.toString());
+        memos.push(memo);
+        if (memo) hasMemo = true;
+    }
+    return {
+        method: 'mpma',
+        params: {
+            assets: assets.join(','),
+            destinations: destinations.join(','),
+            quantities: quantities.join(','),
+            ...(hasMemo ? { memos, memos_are_hex: false } : {}),
+        },
+    };
+}
+
+function fairminterRequest({ actionData }) {
+    assertVersionZero(actionData);
+    const params = actionData.params ?? {};
+    const integerFields = Object.freeze({
+        LOT_PRICE: 'lot_price',
+        LOT_SIZE: 'lot_size',
+        MAX_MINT_PER_TX: 'max_mint_per_tx',
+        MAX_MINT_PER_ADDRESS: 'max_mint_per_address',
+        HARD_CAP: 'hard_cap',
+        PREMINT_QUANTITY: 'premint_quantity',
+        START_BLOCK: 'start_block',
+        END_BLOCK: 'end_block',
+        SOFT_CAP: 'soft_cap',
+        SOFT_CAP_DEADLINE_BLOCK: 'soft_cap_deadline_block',
+        POOL_QUANTITY: 'pool_quantity',
+        PRICE: 'price',
+        QUANTITY_BY_PRICE: 'quantity_by_price',
+    });
+    const booleanFields = Object.freeze({
+        BURN_PAYMENT: 'burn_payment',
+        LOCK_DESCRIPTION: 'lock_description',
+        LOCK_QUANTITY: 'lock_quantity',
+        DIVISIBLE: 'divisible',
+    });
+    assertOnly(params, [
+        'TICK', 'ASSET_PARENT', ...Object.keys(integerFields), ...Object.keys(booleanFields),
+        'MINTED_ASSET_COMMISSION', 'DESCRIPTION', 'MIME_TYPE', 'LP_ASSET',
+    ], actionData.action);
+    const request = { asset: requireText(params.TICK, 'Fairminter token') };
+    if (params.ASSET_PARENT) request.asset_parent = requireText(params.ASSET_PARENT, 'Parent token');
+    for (const [field, wireField] of Object.entries(integerFields)) {
+        const value = optionalInteger(params, [field], wireField);
+        if (value !== undefined) request[wireField] = value;
+    }
+    for (const [field, wireField] of Object.entries(booleanFields)) {
+        if (params[field] !== undefined && params[field] !== '') request[wireField] = enabled(params[field]);
+    }
+    if (params.MINTED_ASSET_COMMISSION !== undefined && params.MINTED_ASSET_COMMISSION !== '') {
+        const commission = Number(params.MINTED_ASSET_COMMISSION);
+        if (!Number.isFinite(commission) || commission < 0 || commission > 1) {
+            throw new TypeError('Minted asset commission must be between 0 and 1');
+        }
+        request.minted_asset_commission = commission;
+    }
+    if (params.DESCRIPTION !== undefined) request.description = String(params.DESCRIPTION);
+    if (params.MIME_TYPE !== undefined) request.mime_type = String(params.MIME_TYPE);
+    if (params.LP_ASSET) request.lp_asset = requireText(params.LP_ASSET, 'LP token');
+    return { method: 'fairminter', params: request };
+}
+
+async function fairmintRequest({ actionData, query, config }) {
+    assertVersionZero(actionData);
+    const params = actionData.params ?? {};
+    assertOnly(params, ['TICK', 'AMOUNT'], actionData.action);
+    const asset = requireText(params.TICK, 'Fairmint token');
+    return {
+        method: 'fairmint',
+        params: {
+            asset,
+            ...(params.AMOUNT !== undefined && params.AMOUNT !== ''
+                ? { quantity: await atomicAsset(query, config, asset, params.AMOUNT, 'Fairmint amount') }
+                : {}),
+        },
+    };
+}
+
+async function attachRequest({ actionData, query, config }) {
+    assertVersionZero(actionData);
+    const params = actionData.params ?? {};
+    assertOnly(params, ['TICK', 'AMOUNT', 'UTXO_VALUE', 'DESTINATION_VOUT'], actionData.action);
+    const asset = requireText(params.TICK, 'Attach token');
+    const utxoValue = optionalInteger(params, ['UTXO_VALUE'], 'UTXO value', { allowZero: false });
+    const destinationVout = optionalInteger(params, ['DESTINATION_VOUT'], 'Destination vout');
+    if (destinationVout !== undefined && destinationVout > BigInt(Number.MAX_SAFE_INTEGER)) {
+        throw new TypeError('Destination vout is too large');
+    }
+    return {
+        method: 'attach',
+        params: {
+            asset,
+            quantity: await atomicAsset(query, config, asset, params.AMOUNT, 'Attach amount'),
+            ...(utxoValue !== undefined ? { utxo_value: utxoValue } : {}),
+            ...(destinationVout !== undefined ? { destination_vout: Number(destinationVout) } : {}),
+        },
+    };
+}
+
+function detachRequest({ actionData, normalizeAddress }) {
+    assertVersionZero(actionData);
+    const params = actionData.params ?? {};
+    assertOnly(params, ['UTXO', 'DESTINATION'], actionData.action);
+    return {
+        method: 'detach',
+        params: {
+            utxo: requireOutpoint(params.UTXO),
+            ...(params.DESTINATION
+                ? { destination: normalizedAddress(params.DESTINATION, normalizeAddress) }
+                : {}),
+        },
+    };
+}
+
+function moveToUtxoRequest({ actionData, normalizeAddress }) {
+    assertVersionZero(actionData);
+    const params = actionData.params ?? {};
+    assertOnly(params, ['UTXO', 'DESTINATION', 'UTXO_VALUE'], actionData.action);
+    const utxoValue = optionalInteger(params, ['UTXO_VALUE'], 'UTXO value', { allowZero: false });
+    return {
+        method: 'movetoutxo',
+        params: {
+            utxo: requireOutpoint(params.UTXO),
+            destination: normalizedAddress(params.DESTINATION, normalizeAddress),
+            ...(utxoValue !== undefined ? { utxo_value: utxoValue } : {}),
+        },
+    };
+}
+
+function orderMatchId(row) {
+    const direct = row?.order_match_id ?? row?.match_id ?? row?.id;
+    if (typeof direct === 'string' && /^[0-9a-f]{64}_[0-9a-f]{64}$/i.test(direct)) return direct;
+    const first = row?.tx0_hash ?? row?.order0_hash;
+    const second = row?.tx1_hash ?? row?.order1_hash;
+    if (/^[0-9a-f]{64}$/i.test(first) && /^[0-9a-f]{64}$/i.test(second)) return `${first}_${second}`;
+    return null;
+}
+
+async function resolveOrderMatchId(query, source, reference, action) {
+    if (/^[0-9a-f]{64}_[0-9a-f]{64}$/i.test(reference)) return reference;
+    const responses = [];
+    if (typeof query.getOrderMatches === 'function') responses.push(await query.getOrderMatches({ address: source }));
+    else if (typeof query.getMatches === 'function') responses.push(await query.getMatches({ address: source }));
+    else if (typeof query.getHistory === 'function') responses.push(await query.getHistory({ address: source }));
+    const row = responses.flatMap(rowsOf).find((candidate) => rowIdentity(candidate).includes(reference));
+    const id = orderMatchId(row);
+    if (!id) throw partyUnsupported(action, `PartyWallet could not resolve order match ${reference}`);
+    return id;
+}
+
+async function btcpayRequest({ actionData, query, config, source }) {
+    assertVersionZero(actionData);
+    const params = actionData.params ?? {};
+    assertOnly(params, ['ORDER_MATCH_ID', 'ORDER_MATCH_ACTION_INDEX'], actionData.action);
+    if (!params.ORDER_MATCH_ID && config.protocol !== 'counterparty') {
+        throw partyUnsupported(
+            actionData.action,
+            'Dogeparty BTCPay requires the protocol order-match id',
+        );
+    }
+    const reference = requireText(
+        params.ORDER_MATCH_ID ?? params.ORDER_MATCH_ACTION_INDEX,
+        'Order match reference',
+    );
+    return {
+        method: 'btcpay',
+        params: { order_match_id: await resolveOrderMatchId(query, source, reference, actionData.action) },
+    };
+}
+
 export function partyActionRoute(actionData) {
     const action = String(actionData?.action ?? '').toUpperCase();
     const version = String(actionData?.params?.VERSION ?? '0');
-    if (action === 'SEND') return { capabilityAction: 'send', method: 'send' };
+    if (action === 'SEND') {
+        return Array.isArray(actionData?.params?.LEGS)
+            ? { capabilityAction: 'mpma', method: 'mpma' }
+            : { capabilityAction: 'send', method: 'send' };
+    }
+    if (action === 'MPMA') return { capabilityAction: 'mpma', method: 'mpma' };
     if (action === 'ISSUE') return { capabilityAction: 'issuance', method: 'issuance' };
     if (action === 'MINT') return { capabilityAction: 'mint', method: 'issuance' };
     if (action === 'DESTROY') return { capabilityAction: 'destroy', method: 'destroy' };
@@ -430,6 +667,14 @@ export function partyActionRoute(actionData) {
     if (action === 'DIVIDEND') return { capabilityAction: 'dividend', method: 'dividend' };
     if (action === 'SWEEP') return { capabilityAction: 'sweep', method: 'sweep' };
     if (action === 'DISPENSE') return { capabilityAction: 'dispense', method: 'dispense' };
+    if (action === 'FAIRMINTER') return { capabilityAction: 'fairminter', method: 'fairminter' };
+    if (action === 'FAIRMINT') return { capabilityAction: 'fairmint', method: 'fairmint' };
+    if (action === 'ATTACH') return { capabilityAction: 'attach', method: 'attach' };
+    if (action === 'DETACH') return { capabilityAction: 'detach', method: 'detach' };
+    if (action === 'MOVETOUTXO') return { capabilityAction: 'movetoutxo', method: 'movetoutxo' };
+    if (action === 'BTCPAY' || action === 'COINPAY') {
+        return { capabilityAction: 'btcpay', method: 'btcpay' };
+    }
     if (action === 'DISPENSER') {
         return version === '1'
             ? { capabilityAction: 'closeDispenser', method: 'dispenser' }
@@ -453,6 +698,8 @@ export async function mapPartyActionRequest({
 }) {
     const common = { actionData, query, config, source, normalizeAddress, now };
     switch (String(actionData?.action ?? '').toUpperCase()) {
+    case 'SEND':
+    case 'MPMA': return mpmaRequest(common);
     case 'ISSUE':
     case 'MINT': return issuanceRequest(common);
     case 'DESTROY': return destroyRequest(common);
@@ -462,6 +709,13 @@ export async function mapPartyActionRequest({
     case 'ORDER': return orderRequest(common);
     case 'DISPENSER': return dispenserRequest(common);
     case 'DISPENSE': return dispenseRequest(common);
+    case 'FAIRMINTER': return fairminterRequest(common);
+    case 'FAIRMINT': return fairmintRequest(common);
+    case 'ATTACH': return attachRequest(common);
+    case 'DETACH': return detachRequest(common);
+    case 'MOVETOUTXO': return moveToUtxoRequest(common);
+    case 'BTCPAY':
+    case 'COINPAY': return btcpayRequest(common);
     default:
         throw partyUnsupported(actionData?.action ?? 'unknown', 'PartyWallet action mapping is unavailable');
     }
@@ -477,6 +731,7 @@ export async function composePartyActionForConfirm({ sdk, actionData, encoderOpt
         fee: encoderOpts.fee,
         feePerKb: encoderOpts.feePerKb,
         utxos: encoderOpts.utxos,
+        customOutputs: encoderOpts.customOutputs,
     });
     return {
         actionString: composed.actionString,

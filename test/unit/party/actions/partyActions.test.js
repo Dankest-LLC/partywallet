@@ -28,6 +28,8 @@ const CP_DISPENSER = 'tb1qtq9cp89ky23fdde8e69u7xdctz5h0qkucy0tdk';
 const DOGE_SOURCE = 'nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi';
 const DOGE_DESTINATION = 'neVatF3PnJ55aKqNEaHK64CyE4S2m6hpaZ';
 const OFFER_HASH = '7ec284bc09243d48d8a2167f9fc9d4491f6fd5dabf7700fac11c083bcd23e3e9';
+const MATCH_ID = `${'11'.repeat(32)}_${'22'.repeat(32)}`;
+const UTXO = `${'33'.repeat(32)}:1`;
 
 class LocalXChainSDK {
     constructor() {
@@ -49,13 +51,16 @@ function fixture(path) {
 const previous = fixture('dogeparty/getrawtransaction-order.json').response;
 const cpFixtures = Object.fromEntries([
     'issuance', 'destroy', 'broadcast', 'dividend', 'sweep', 'dispenser',
-    'dispense', 'order', 'cancel',
+    'dispense', 'order', 'cancel', 'mpma', 'fairminter', 'fairmint', 'attach',
 ].map((name) => [name, fixture(`counterparty/compose/${name}.json`).response]));
+for (const name of ['detach', 'movetoutxo', 'btcpay']) cpFixtures[name] = cpFixtures.broadcast;
 const dogeFixtures = Object.fromEntries([
     'issuance', 'destroy', 'broadcast', 'dividend', 'sweep', 'dispenser',
     'order', 'cancel',
 ].map((name) => [name, fixture(`dogeparty/create-${name}.json`).response]));
 dogeFixtures.dispense = fixture('dogeparty/create-send.json').response;
+dogeFixtures.mpma = fixture('dogeparty/create-send.json').response;
+dogeFixtures.btcpay = fixture('dogeparty/create-dogepay.json').response;
 cpFixtures.dividend = cpFixtures.broadcast;
 cpFixtures.cancel = cpFixtures.broadcast;
 
@@ -83,6 +88,9 @@ function counterpartySdk(calls) {
         if (url.pathname.includes('/v2/bitcoin/transactions/')) return json(previous);
         if (url.pathname.endsWith('/orders')) {
             return json({ result: [{ action_index: '9', tx_hash: OFFER_HASH }] });
+        }
+        if (url.pathname.endsWith('/order_matches')) {
+            return json({ result: [{ action_index: '9', order_match_id: MATCH_ID }] });
         }
         if (url.pathname.endsWith('/dispensers')) {
             return json({ result: [{ action_index: '9', asset: 'PWFIXTURE', source: CP_SOURCE }] });
@@ -114,7 +122,11 @@ function dogepartySdk(calls) {
         if (body.method === 'get_dispensers') {
             return json({ result: [{ action_index: '9', asset: 'PWFIXTURE', source: DOGE_SOURCE }] });
         }
-        const action = body.method === 'create_send' ? 'dispense' : body.method.replace('create_', '');
+        const action = body.method === 'create_send'
+            ? (Array.isArray(body.params.asset) ? 'mpma' : 'dispense')
+            : body.method === 'create_dogepay'
+                ? 'btcpay'
+                : body.method.replace('create_', '');
         if (!dogeFixtures[action]) return json({ error: 'unexpected request' }, 400);
         return json(dogeFixtures[action]);
     }));
@@ -384,6 +396,116 @@ describe('PartyWallet action routing and capability gates', () => {
     });
 
     it.each([
+        ['Counterparty', counterpartySdk, CP_SOURCE, CP_SOURCE, 'XCP'],
+        ['Dogeparty', dogepartySdk, DOGE_SOURCE, DOGE_DESTINATION, 'XDP'],
+    ])('composes %s multi-send through MPMA with atomic quantities', async (
+        protocol, sdkFactory, source, destination, asset,
+    ) => {
+        const calls = [];
+        const sdk = sdkFactory(calls);
+        const actionData = { action: 'SEND', params: {
+            TICK: asset,
+            LEGS: [
+                { AMOUNT: '1', DESTINATION: destination, MEMO: 'first' },
+                { AMOUNT: '2', DESTINATION: destination, MEMO: 'second' },
+            ],
+        } };
+
+        const composed = await sdk.party.composeAction('mpma', composeOptions(actionData, source));
+
+        expect(composed.psbt).toMatch(/^70736274ff/);
+        if (protocol === 'Counterparty') {
+            const request = calls.find((url) => url.pathname.endsWith('/compose/mpma'));
+            expect(request.pathname).toBe(`/v2/addresses/${source}/compose/mpma`);
+            expect(Object.fromEntries(request.searchParams)).toMatchObject({
+                assets: `${asset},${asset}`,
+                destinations: `${destination},${destination}`,
+                quantities: '100000000,200000000',
+                memos_are_hex: 'false',
+            });
+            expect(request.searchParams.getAll('memos')).toEqual(['first', 'second']);
+        } else {
+            const request = calls.find(({ body }) => body.method === 'create_send');
+            expect(request.body.params).toMatchObject({
+                asset: [asset, asset],
+                destination: [destination, destination],
+                quantity: [100000000, 200000000],
+                memo: ['first', 'second'],
+                memo_is_hex: [false, false],
+            });
+        }
+    });
+
+    it.each([
+        ['Counterparty', counterpartySdk, CP_SOURCE, '/compose/btcpay', { ORDER_MATCH_ACTION_INDEX: '9' }],
+        ['Dogeparty', dogepartySdk, DOGE_SOURCE, 'create_dogepay', { ORDER_MATCH_ID: MATCH_ID }],
+    ])('composes %s BTCPay with the protocol order-match id', async (
+        protocol, sdkFactory, source, route, params,
+    ) => {
+        const calls = [];
+        const sdk = sdkFactory(calls);
+
+        const expectedOutput = { address: source, value: 123 };
+        const composed = await sdk.party.composeAction('btcpay', {
+            ...composeOptions({
+                action: 'COINPAY',
+                params: { VERSION: '0', ...params },
+            }, source),
+            customOutputs: [expectedOutput],
+        });
+
+        expect(composed.expectedOutputs).toEqual([expectedOutput]);
+
+        if (protocol === 'Counterparty') {
+            const request = calls.find((url) => url.pathname.endsWith(route));
+            expect(request.pathname).toBe(`/v2/addresses/${source}/compose/btcpay`);
+            expect(request.searchParams.get('order_match_id')).toBe(MATCH_ID);
+        } else {
+            const request = calls.find(({ body }) => body.method === route);
+            expect(request.body.params).toMatchObject({ source, order_match_id: MATCH_ID });
+        }
+    });
+
+    it.each([
+        ['fairminter', { action: 'FAIRMINTER', params: {
+            VERSION: '0', TICK: 'A95428956661682555', LOT_PRICE: '0', LOT_SIZE: '1',
+            MAX_MINT_PER_TX: '1', HARD_CAP: '10', DIVISIBLE: '0',
+            DESCRIPTION: 'PartyWallet fixture capture',
+        } }, {
+            asset: 'A95428956661682555', lot_price: '0', lot_size: '1',
+            max_mint_per_tx: '1', hard_cap: '10', divisible: 'false',
+            description: 'PartyWallet fixture capture',
+        }],
+        ['fairmint', { action: 'FAIRMINT', params: {
+            VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '1.5',
+        } }, { asset: 'PWFIXTURE', quantity: '150000000' }],
+        ['attach', { action: 'ATTACH', params: {
+            VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '1', UTXO_VALUE: '1000', DESTINATION_VOUT: '2',
+        } }, { asset: 'PWFIXTURE', quantity: '100000000', utxo_value: '1000', destination_vout: '2' }],
+        ['detach', { action: 'DETACH', params: {
+            VERSION: '0', UTXO, DESTINATION: CP_SOURCE,
+        } }, { destination: CP_SOURCE }],
+        ['movetoutxo', { action: 'MOVETOUTXO', params: {
+            VERSION: '0', UTXO, DESTINATION: CP_SOURCE, UTXO_VALUE: '1000',
+        } }, { destination: CP_SOURCE, utxo_value: '1000' }],
+    ])('composes Counterparty %s with its v2 route and parameters', async (
+        action, actionData, expected,
+    ) => {
+        const calls = [];
+        const sdk = counterpartySdk(calls);
+
+        const composed = await sdk.party.composeAction(action, composeOptions(actionData, CP_SOURCE));
+
+        expect(composed.psbt).toMatch(/^70736274ff/);
+        const request = calls.find((url) => url.pathname.endsWith(`/compose/${action}`));
+        const scope = action === 'detach' || action === 'movetoutxo'
+            ? `/v2/utxos/${encodeURIComponent(UTXO)}`
+            : `/v2/addresses/${CP_SOURCE}`;
+        expect(request.pathname).toBe(`${scope}/compose/${action}`);
+        expect(Object.fromEntries(request.searchParams)).toMatchObject(expected);
+    });
+
+    it.each([
         'fairminter', 'fairmint', 'attach', 'detach', 'movetoutxo',
         'pooldeposit', 'poolwithdraw',
     ])('refuses unsupported Dogeparty %s before any query or request', async (action) => {
@@ -426,6 +548,41 @@ describe('PartyWallet action routing and capability gates', () => {
         await expect(sdk.party.composeAction(
             actionData.action === 'ORDER' ? 'order' : 'dispenser',
             composeOptions(actionData, DOGE_SOURCE),
+        )).rejects.toMatchObject({ code: 'PARTY_UNSUPPORTED' });
+        expect(calls).toEqual([]);
+    });
+
+    it('refuses Dogeparty COINPAY action-index composition before any query or RPC', async () => {
+        const calls = [];
+        const sdk = dogepartySdk(calls);
+
+        await expect(sdk.party.composeAction('btcpay', composeOptions({
+            action: 'COINPAY',
+            params: { VERSION: '0', ORDER_MATCH_ACTION_INDEX: '9' },
+        }, DOGE_SOURCE))).rejects.toMatchObject({
+            code: 'PARTY_UNSUPPORTED',
+            action: 'COINPAY',
+        });
+        expect(calls).toEqual([]);
+    });
+
+    it.each([
+        ['one-leg MPMA', 'mpma', { action: 'SEND', params: {
+            TICK: 'XCP', LEGS: [{ AMOUNT: '1', DESTINATION: CP_SOURCE }],
+        } }],
+        ['fairminter unknown field', 'fairminter', { action: 'FAIRMINTER', params: {
+            TICK: 'PWFIXTURE', CALLBACK: '1',
+        } }],
+        ['multi-UTXO detach', 'detach', { action: 'DETACH', params: {
+            UTXO, UTXOS: `${UTXO},${UTXO}`,
+        } }],
+    ])('refuses unsupported %s variants before compose', async (_label, action, actionData) => {
+        const calls = [];
+        const sdk = counterpartySdk(calls);
+
+        await expect(sdk.party.composeAction(
+            action,
+            composeOptions(actionData, CP_SOURCE),
         )).rejects.toMatchObject({ code: 'PARTY_UNSUPPORTED' });
         expect(calls).toEqual([]);
     });
@@ -490,7 +647,7 @@ function softwareSigner(chainId, wifVersion) {
 }
 
 describe('PartyWallet action composed PSBT signing', () => {
-    it('signs a Counterparty-composed PSBT with the real software signer', async () => {
+    it('signs a Counterparty-composed multi-send PSBT with the real software signer', async () => {
         const tx = composedTransaction(bitcoin.networks.testnet);
         vi.stubGlobal('fetch', vi.fn(async () => json({ result: {
             rawtransaction: tx.rawtransaction,
@@ -503,8 +660,11 @@ describe('PartyWallet action composed PSBT signing', () => {
             network: 'bitcoin-testnet',
             explorerUrl: 'https://counterparty.example',
         });
-        const composed = await sdk.party.composeAction('broadcast', composeOptions({
-            action: 'BROADCAST', params: { VERSION: '0', MESSAGE: 'sign me' },
+        const composed = await sdk.party.composeAction('mpma', composeOptions({
+            action: 'SEND', params: { TICK: 'XCP', LEGS: [
+                { AMOUNT: '1', DESTINATION: CP_SOURCE },
+                { AMOUNT: '2', DESTINATION: CP_SOURCE },
+            ] },
         }, CP_SOURCE));
 
         const signed = await softwareSigner('bitcoin-testnet', 0xef).signPsbt({
@@ -516,7 +676,7 @@ describe('PartyWallet action composed PSBT signing', () => {
         expect(signed.txHex).toMatch(/^[0-9a-f]+$/);
     });
 
-    it('signs a Dogeparty-composed PSBT with the real software signer', async () => {
+    it('signs a Dogeparty-composed multi-send PSBT with the real software signer', async () => {
         const dogeNetwork = { ...bitcoin.networks.testnet, pubKeyHash: 0x71, scriptHash: 0xc4, wif: 0xf1 };
         const tx = composedTransaction(dogeNetwork, false);
         vi.stubGlobal('fetch', vi.fn(async (_input, init) => {
@@ -534,8 +694,11 @@ describe('PartyWallet action composed PSBT signing', () => {
             network: 'dogecoin-testnet',
             explorerUrl: 'https://dogeparty.example/rpc',
         });
-        const composed = await sdk.party.composeAction('broadcast', composeOptions({
-            action: 'BROADCAST', params: { VERSION: '0', MESSAGE: 'sign me' },
+        const composed = await sdk.party.composeAction('mpma', composeOptions({
+            action: 'SEND', params: { TICK: 'XDP', LEGS: [
+                { AMOUNT: '1', DESTINATION: DOGE_DESTINATION },
+                { AMOUNT: '2', DESTINATION: DOGE_DESTINATION },
+            ] },
         }, DOGE_SOURCE));
 
         const signed = await softwareSigner('dogecoin-testnet', 0xf1).signPsbt({
