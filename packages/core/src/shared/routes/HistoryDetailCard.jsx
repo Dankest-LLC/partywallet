@@ -69,8 +69,6 @@ import facts from './FactRows.module.css';
 import { NATIVE_TICKER_BY_COIN, OFFLINE_ACTION_REASON, PENDING_WARNING_STATES, chainRegistry, coinOfChainId, describePendingAction, formatTimestamp, historyAmountDirection, peerAddressOfEntry, pendingCopyFor, pendingStateOf } from './HistoryShared.jsx';
 
 import { ExplorerFavicon } from '../components/ExplorerFavicon.jsx';
-// PartyWallet fork seam: Apply protocol history capabilities at the detail boundary.
-import { PARTY_HISTORY_FEATURES } from '../../../../party/src/sdk/history.js';
 
 /**
  * Inline detail card. For LINK-threaded entries we render two
@@ -1182,23 +1180,24 @@ function explorerLinksFor(entry, settings) {
     const actionIndex = firstPopulatedValue(entry, ['actionIndex']);
     const [coin = '', networkKind = 'mainnet'] = String(entry.chainId || '').split('-');
 
-    // XChain actions have their own detail page. Plain transfers keep the
-    // third-party transaction links below when that network has coverage.
+    // Protocol actions have their own Tokenscan page. Plain transfers keep the
+    // native transaction links below when that network has coverage.
     const hasActionIndex = actionIndex != null;
-    // PartyWallet fork seam: Use native-chain explorers instead of the unavailable XChain explorer.
-    const xchainUrl = (!entry?.raw?.party_protocol || PARTY_HISTORY_FEATURES.xchainExplorer)
-        && (hasActionIndex || txHash) ? explorerPageUrl({
+    const hasProtocolData = Boolean(entry?.raw?.party_protocol || hasActionIndex);
+    // PartyWallet fork seam: Show Tokenscan only for rows carrying protocol data.
+    const protocolUrl = hasProtocolData && (hasActionIndex || txHash) ? explorerPageUrl({
         chainId: entry.chainId,
         kind: hasActionIndex ? 'action' : 'transaction',
         value: hasActionIndex ? actionIndex : txHash,
         settings,
+        protocolData: true,
     }) : null;
-    if (xchainUrl) {
+    if (protocolUrl) {
         links.push({
-            id: 'xchain',
-            label: 'XChain',
-            iconImg: branding.explorerLogoUrl('xchain'),
-            url: xchainUrl,
+            id: 'tokenscan',
+            label: 'Tokenscan',
+            iconImg: branding.faviconUrl(),
+            url: protocolUrl,
         });
     }
 

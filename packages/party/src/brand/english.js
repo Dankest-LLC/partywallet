@@ -10,6 +10,7 @@ const MESSAGE_OVERRIDES = Object.freeze({
     'Multi-chain wallet for the XChain platform.': 'The open-source, non-custodial wallet for Counterparty and Dogeparty.',
     'A self-custodial wallet for the XChain Platform.': 'A self-custodial wallet for Counterparty and Dogeparty.',
     'XChain': 'PartyWallet',
+    'Open {tick} on the XChain explorer': 'Open {tick} on Tokenscan',
     'The encoder this wallet asks to build XChain actions into transactions on this network. Leave it empty to use the default.': 'The encoder this wallet asks to build Counterparty and Dogeparty actions into transactions on this network. Leave it empty to use the default.',
 });
 

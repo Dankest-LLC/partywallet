@@ -7,6 +7,8 @@ import { defaultRegistry } from '../../registry/index.js';
 import { explorerCoinCode } from '../../registry/coinTicker.js';
 import { endpointOverridesFromSettings, joinEndpoint } from '../../sdk/SDKRegistry.js';
 import { safeHttpUrl } from './externalUrl.js';
+// PartyWallet fork seam: Route public pages through protocol and native chain explorers.
+import { partyExplorerUrl } from '../../../../party/src/explorer.js';
 
 const ROUTE_SEGMENTS = Object.freeze({
     transaction: 'tx',
@@ -42,16 +44,10 @@ export function explorerPageUrl({
     value,
     settings = null,
     chainRegistry = defaultRegistry(),
+    protocolData = true,
 }) {
-    const segment = ROUTE_SEGMENTS[kind];
-    if (!segment || value == null) return null;
-    const identifier = String(value).trim();
-    if (!identifier) return null;
-    const descriptor = chainRegistry?.get?.(chainId);
-    const coin = explorerCoinCode(descriptor);
-    const base = explorerBaseUrl(chainId, settings, chainRegistry);
-    if (!coin || !base) return null;
-    return safeHttpUrl(`${base}/${coin}/${segment}/${encodeURIComponent(identifier)}`);
+    // PartyWallet fork seam: Ignore upstream endpoints and use the fork URL policy.
+    return partyExplorerUrl({ chainId, kind, value, protocolData });
 }
 
 /**
@@ -59,9 +55,6 @@ export function explorerPageUrl({
  * which has no token page of its own.
  */
 export function explorerChainUrl({ chainId, settings = null, chainRegistry = defaultRegistry() }) {
-    const descriptor = chainRegistry?.get?.(chainId);
-    const coin = explorerCoinCode(descriptor);
-    const base = explorerBaseUrl(chainId, settings, chainRegistry);
-    if (!coin || !base) return null;
-    return safeHttpUrl(`${base}/${coin}`);
+    // PartyWallet fork seam: Native asset pages use the chain explorer home.
+    return partyExplorerUrl({ chainId, kind: 'chain', protocolData: false });
 }

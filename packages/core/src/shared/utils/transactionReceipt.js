@@ -59,6 +59,8 @@ export function transactionReceiptText(entry, {
         value: txid,
         settings,
         chainRegistry,
+        // PartyWallet fork seam: Distinguish protocol receipts from plain native transfers.
+        protocolData: Boolean(raw.party_protocol || firstValue(entry, ['actionIndex'])),
     }) : null;
     const chain = descriptor
         ? `${descriptor.displayName || titled(descriptor.coin)} ${titled(descriptor.networkKind)}`.trim()
