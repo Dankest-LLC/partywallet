@@ -368,14 +368,36 @@ export class CounterpartyQueryClient implements QueryClient {
     return this.core(`${url.pathname}${url.search}`, params.signal);
   }
 
+  // Read an address's order matches from the global list: Counterparty v2 has no per-address match route.
+  private async addressMatches(address: string, params: QueryParams): Promise<unknown> {
+    const status = stringParam(params, "status") ?? "pending";
+    const rows: unknown[] = [];
+    let cursor: unknown = null;
+    for (let page = 0; page < 20; page += 1) {
+      const url = new URL("/v2/order_matches", "https://query.invalid");
+      url.searchParams.set("status", status);
+      url.searchParams.set("limit", "1000");
+      if (cursor !== null && cursor !== undefined) url.searchParams.set("cursor", String(cursor));
+      addVerbose(url, params);
+      const body = await this.core(`${url.pathname}${url.search}`, params.signal);
+      const result = isRecord(body) && Array.isArray(body.result) ? body.result : [];
+      rows.push(...result.filter((row) => isRecord(row) && (row.tx0_address === address || row.tx1_address === address)));
+      cursor = isRecord(body) ? body.next_cursor : null;
+      if (cursor === null || cursor === undefined || result.length === 0) {
+        return { result: rows, next_cursor: null, result_count: rows.length };
+      }
+    }
+    throw new Error("Counterparty order matches did not fit in 20 pages");
+  }
+
   getMatches(params: QueryParams = {}): Promise<unknown> {
     const address = stringParam(params, "address");
+    if (address) return this.addressMatches(address, params);
     const orderHash = stringParam(params, "orderHash") ?? stringParam(params, "order_hash");
     const asset1 = stringParam(params, "asset1");
     const asset2 = stringParam(params, "asset2");
     let path = "/v2/order_matches";
-    if (address) path = `/v2/addresses/${encodeURIComponent(address)}/order_matches`;
-    else if (orderHash) path = `/v2/orders/${encodeURIComponent(orderHash)}/matches`;
+    if (orderHash) path = `/v2/orders/${encodeURIComponent(orderHash)}/matches`;
     else if (asset1 && asset2) path = `/v2/orders/${encodeURIComponent(asset1)}/${encodeURIComponent(asset2)}/matches`;
     const url = new URL(path, "https://query.invalid");
     addQuery(url, params, ["status", "blockIndex", "block_index", "cursor", "limit", "offset", "sort"]);

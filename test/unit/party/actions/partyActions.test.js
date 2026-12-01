@@ -90,7 +90,7 @@ function counterpartySdk(calls) {
             return json({ result: [{ action_index: '9', tx_hash: OFFER_HASH }] });
         }
         if (url.pathname.endsWith('/order_matches')) {
-            return json({ result: [{ action_index: '9', order_match_id: MATCH_ID }] });
+            return json({ result: [{ action_index: '9', order_match_id: MATCH_ID, tx0_address: CP_SOURCE, tx1_address: 'counterparty-other' }] });
         }
         if (url.pathname.endsWith('/dispensers')) {
             return json({ result: [{ action_index: '9', asset: 'PWFIXTURE', source: CP_SOURCE }] });

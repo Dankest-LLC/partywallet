@@ -336,19 +336,27 @@ describe('protocol order and dispenser detail endpoints', () => {
         expect(new URL(fetch.mock.calls[0][0]).search).toBe('?verbose=true');
     });
 
-    it('uses the Counterparty v2 address order-match route', async () => {
-        const fetch = vi.fn(async () => Response.json({ result: [] }));
+    it('reads an address\'s Counterparty matches from the global pending list (v2 has no address route)', async () => {
+        const fetch = vi.fn(async (input) => {
+            const url = new URL(String(input));
+            if (!url.searchParams.get('cursor')) {
+                return Response.json({ result: [{ id: 'a', tx0_address: OWNER, tx1_address: 'x' }, { id: 'b', tx0_address: 'y', tx1_address: 'z' }], next_cursor: 7 });
+            }
+            return Response.json({ result: [{ id: 'c', tx0_address: 'y', tx1_address: OWNER }], next_cursor: null });
+        });
         const client = new CounterpartyQueryClient({
             servers: ['https://counterparty.example'],
             explorers: [],
             fetch,
         });
 
-        await client.getOrderMatches({ address: OWNER, status: 'pending' });
+        const response = await client.getOrderMatches({ address: OWNER, status: 'pending' });
 
-        const url = new URL(fetch.mock.calls[0][0]);
-        expect(url.pathname).toBe(`/v2/addresses/${OWNER}/order_matches`);
-        expect(url.searchParams.get('status')).toBe('pending');
+        const urls = fetch.mock.calls.map(([input]) => new URL(String(input)));
+        expect(urls.map((url) => url.pathname)).toEqual(['/v2/order_matches', '/v2/order_matches']);
+        expect(urls.every((url) => url.searchParams.get('status') === 'pending')).toBe(true);
+        expect(urls[1].searchParams.get('cursor')).toBe('7');
+        expect(response.result.map((row) => row.id)).toEqual(['a', 'c']);
     });
 
     it('uses Dogeparty RPC filters for pairs, assets, and hash details', async () => {
