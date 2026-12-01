@@ -111,6 +111,8 @@ import { createAddressDiscoveryTask } from './addressDiscoveryTask.js';
 import { createReleaseFeedHandler } from './releaseFeedFetch.js';
 // PartyWallet fork seam: persist watch-only addresses through the fork flow.
 import { addWatchAddress } from '../../../party/src/watch/addWatchAddress.js';
+// PartyWallet fork seam: recover protocol retry metadata from its wallet-signed queue record.
+import { partyQueuedBroadcastContext } from '../../../party/src/queue/partyQueuedBroadcast.js';
 
 const {
     importedAddressIdsFor,
@@ -5142,16 +5144,23 @@ export function createBackgroundHost(deps) {
             // chain is asked which of the two it was and the entry settles on
             // that answer instead of staying queued behind a signature error.
             let spentVerdict = null;
+            // PartyWallet fork seam: trust only wallet-signed bytes that still match their durable record.
+            const partyContext = await partyQueuedBroadcastContext({ sdk, vault, entry });
             try {
-                await assertBroadcastSignaturesVerify({
-                    sdk,
-                    txHex: entry.signedTxHex,
-                    signerId: 'broadcast.queue.broadcast',
-                });
+                if (!partyContext) {
+                    await assertBroadcastSignaturesVerify({
+                        sdk,
+                        txHex: entry.signedTxHex,
+                        signerId: 'broadcast.queue.broadcast',
+                    });
+                }
             } catch (verifyErr) {
                 if (verifyErr?.reason !== PREVOUT_NOT_UNSPENT) throw verifyErr;
                 spentVerdict = await spentInputsVerdict({ sdk, txid: queuedSpendTxid, address: verifyErr.address });
             }
+            const broadcastQueuedTx = partyContext
+                ? (txHex) => sdk.encoder.broadcastTx(txHex, partyContext.broadcastMetadata)
+                : (txHex) => sdk.encoder.broadcastTx(txHex);
             // Claim the durable half before the bytes go out, the same write
             // core's drain makes at the same point. A record reading 'queued'
             // is what the reload recovery treats as proof that its transaction
@@ -5220,7 +5229,7 @@ export function createBackgroundHost(deps) {
                 const reveal = schemas.pendingTx.queuedRevealOf(entry);
                 if (reveal) {
                     try {
-                        if (spentVerdict !== 'landed') await sdk.encoder.broadcastTx(entry.signedTxHex);
+                        if (spentVerdict !== 'landed') await broadcastQueuedTx(entry.signedTxHex);
                     } catch (commitErr) {
                         // "Already known" is the commit delivered by an attempt
                         // interrupted before its reveal: the reveal still goes out.
@@ -5247,7 +5256,7 @@ export function createBackgroundHost(deps) {
                 // Bytes the chain already holds are settled as delivered, never resent.
                 result = spentVerdict === 'landed' && !reveal
                     ? { txid: entry.txid ?? (queuedSpendTxid || null), alreadyOnNetwork: true }
-                    : await sdk.encoder.broadcastTx(entry.signedTxHex);
+                    : await broadcastQueuedTx(entry.signedTxHex);
             } catch (err) {
                 if (revealFrozen !== null && err === revealFrozen) throw err;
                 // The same permanence split the core queue applies,
