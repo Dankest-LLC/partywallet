@@ -72,7 +72,7 @@ const messages = {
     'issue.subtokenNetworkHelp': "하위 토큰이 생성되는 체인입니다. 상위 토큰이 존재하는 체인이어야 합니다.",
     'issue.subtokenFromHelp': "하위 토큰은 상위 토큰을 소유한 주소에서만 발행할 수 있습니다.",
     'issue.imageUrl': "이미지 URL",
-    'issue.imageUrlHelp': "작품이 있는 위치(https, http, ipfs 또는 ar)입니다. 토큰 설명으로 저장됩니다.",
+    'issue.imageUrlHelp': "작품이 있는 위치(에이치티티피에스, 에이치티티피, 아이피에프에스 또는 ar)입니다. 토큰 설명으로 저장됩니다.",
     'issue.chooseAllowListTitle': "허용 목록 선택",
     'issue.chooseBlockListTitle': "차단 목록 선택",
     'issue.listNoneSet': "설정된 목록 없음",

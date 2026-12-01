@@ -62,7 +62,7 @@ const messages = {
 
     'flows.biometric.browserUnsupported': "이 브라우저는 로그인 기술 생체 인식 잠금 해제 요구 사항을 지원하지 않습니다.",
     'flows.biometric.deviceUnavailable':
-        "이 기기에는 브라우저에서 사용할 수 있는 지문, 얼굴 또는 핀 잠금 해제 기능이 없습니다. 시스템 설정에서 하나를 설정한 다음 다시 돌아오세요.",
+        "이 기기에는 브라우저에서 사용할 수 있는 지문, 얼굴 또는 PIN 잠금 해제 기능이 없습니다. 시스템 설정에서 하나를 설정한 다음 다시 돌아오세요.",
     'flows.biometric.probeFailed': "이 브라우저는 내장된 잠금 해제 방법을 사용할 수 있는지 확인할 수 없습니다.",
     'flows.biometric.genericUnavailable': "이 기기에서는 생체 인식 잠금 해제를 사용할 수 없습니다.",
 
@@ -77,7 +77,7 @@ const messages = {
     'components.leftNav.groupNetwork': "네트워크",
     'components.leftNav.groupBuild': "빌드",
     'components.leftNav.groupSocial': "소셜",
-    'components.leftNav.exchangeDex': "탈중앙화 거래소",
+    'components.leftNav.exchangeDex': "탈중앙화 거래소(DEX)",
     'components.leftNav.myTokens': "내 토큰",
     'components.leftNav.governance': "거버넌스",
     'components.leftNav.bettingMarkets': "예측 시장",

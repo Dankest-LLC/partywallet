@@ -17,7 +17,7 @@ const messages = {
     'history.offline.refreshFailed': "내역을 새로 고치지 못했습니다. 마지막으로 저장된 내역을 표시합니다.",
     'history.offline.refreshTitle': "내역을 새로 고치려면 네트워크 연결이 필요합니다",
     'history.showMore': "내역 더 보기",
-    'history.itemsShown': "{total, plural, one {내역 #개 중 {shown, number}개 표시} other {내역 #개 중 {shown, number}개 표시}}",
+    'history.itemsShown': "{total, plural, one {내역 #개 중} other {내역 #개 중}} {shown, number}개 표시",
     'history.showMoreGroupEntries': "그룹 항목 더 보기({total}개 중 {shown}개 표시)",
     'history.recipients.noHoldersFound': "아직 보유자가 없습니다",
     'history.recipients.noRecipientsFound': "아직 수신자가 없습니다",
@@ -78,7 +78,7 @@ const messages = {
     'history.recipients.showRecipients': "수신자 표시",
     'history.recipients.loadingHolders': "보유자 불러오는 중…",
     'history.recipients.loadingRecipients': "수신자 불러오는 중…",
-    'history.recipients.saved': "{count, plural, one {주소 #개를 하나의 연락처 \"{name}\"(으)로 저장했습니다.} other {주소 #개를 하나의 연락처 \"{name}\"(으)로 저장했습니다.}}",
+    'history.recipients.saved': "{count, plural, one {주소 #개} other {주소 #개}}를 하나의 연락처 \"{name}\"(으)로 저장했습니다.",
     'history.recipients.holderCount': "{count, plural, one {보유자 #명} other {보유자 #명}}",
     'history.recipients.recipientCount': "{count, plural, one {수신자 #명} other {수신자 #명}}",
     'history.recipients.moreNotShown': "… 외에 표시되지 않은 항목 {count}개",
@@ -123,7 +123,7 @@ const messages = {
     'history.summary.linkSameChain': "연결: {peer} ↔ {leader}",
     'history.summary.linkSameChainSolo': "연결: {leader}",
     'history.resizeList': "내역 목록 크기 조절",
-    'history.resizeListHint': "드래그하여 내역 목록의 크기를 조절하거나 Enter 키를 눌러 초기화하세요.",
+    'history.resizeListHint': "드래그하여 내역 목록의 크기를 조절하거나 엔터 키를 눌러 초기화하세요.",
     'history.listLabel': "내역 항목",
 };
 
