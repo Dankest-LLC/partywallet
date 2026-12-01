@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { walletBalances } from '../../../../packages/core/src/flows/balances.js';
+import { explorerReadFresh } from '../../../../packages/core/src/sdk/explorerRateLimit.js';
 import { normalizeTokenInfo } from '../../../../packages/core/src/flows/tokenInfo.js';
 import {
     createPartySdkFactory,
@@ -457,6 +458,168 @@ describe('createPartySdkFactory balance source', () => {
             code: 'PARTY_UNSUPPORTED',
             method: 'wallet.validateAddress',
         });
+    });
+
+    it('keeps unknown explorer methods absent and routes fresh action details', async () => {
+        const orderHash = 'a'.repeat(64);
+        const dispenserHash = 'b'.repeat(64);
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            const url = new URL(String(input));
+            if (url.pathname === `/v2/orders/${orderHash}`) {
+                return response({ result: {
+                    tx_hash: orderHash,
+                    give_asset: 'XCP',
+                    get_asset: 'BTC',
+                    give_quantity: 100000000,
+                    get_quantity: 200000,
+                    give_remaining: 100000000,
+                    get_remaining: 200000,
+                    status: 'open',
+                } });
+            }
+            if (url.pathname === `/v2/orders/${dispenserHash}`) return response({}, 404);
+            if (url.pathname === `/v2/dispensers/${dispenserHash}`) {
+                return response({ result: {
+                    tx_hash: dispenserHash,
+                    asset: 'XCP',
+                    give_quantity: 100000000,
+                    escrow_quantity: 500000000,
+                    give_remaining: 500000000,
+                    satoshirate: 100000,
+                    status: 0,
+                    source: 'bc1qowner',
+                } });
+            }
+            return response({ error: 'fixture miss' }, 404);
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'bitcoin-mainnet' });
+        const fallback = vi.fn();
+
+        expect(sdk.explorer.methodAddedUpstream).toBeUndefined();
+        expect('methodAddedUpstream' in sdk.explorer).toBe(false);
+        await expect(explorerReadFresh(sdk, `/action/${orderHash}`, fallback))
+            .resolves.toMatchObject({ action_index: orderHash, current_status: 'open' });
+        await expect(explorerReadFresh(sdk, `/action/${dispenserHash}`, fallback))
+            .resolves.toMatchObject({
+                action: { action_index: dispenserHash, current_status: 'open' },
+                dispenser: { action_index: dispenserHash, current_status: 'open' },
+            });
+        expect(fallback).not.toHaveBeenCalled();
+    });
+
+    it('maps Counterparty owned assets and holder pages to wallet rows', async () => {
+        const requested = [];
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            const url = new URL(String(input));
+            requested.push(url);
+            if (url.pathname.endsWith('/assets/owned')) {
+                return response({ result: [{
+                    asset: 'PARENT',
+                    supply: 12500000000,
+                    supply_normalized: '125.00000000',
+                    divisible: true,
+                    locked: false,
+                    description: 'Parent asset',
+                }] });
+            }
+            if (url.pathname.endsWith('/holders')) {
+                if (url.searchParams.get('cursor') === 'next') {
+                    return response({
+                        result: [{ address: 'bc1qholder3', quantity: 100000000, quantity_normalized: '1.00000000' }],
+                        next_cursor: null,
+                        result_count: 1,
+                    });
+                }
+                return response({ result: [
+                    { address: 'bc1qholder1', quantity: 250000000, quantity_normalized: '2.50000000' },
+                    { address: 'bc1qholder2', quantity: 300000000, quantity_normalized: '3.00000000' },
+                ], next_cursor: 'next', result_count: 2 });
+            }
+            return response({ error: 'fixture miss' }, 404);
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'bitcoin-mainnet' });
+
+        await expect(sdk.getTokens('bc1qowner', 'address', { limit: 10 })).resolves.toEqual({
+            data: [{
+                tick: 'PARENT',
+                supply: '125.00000000',
+                max_supply: null,
+                description: 'Parent asset',
+                locked: false,
+                divisibility: 8,
+            }],
+            total: 1,
+        });
+        await expect(sdk.getHolders('PARENT', { page: 2, limit: 2 })).resolves.toEqual({
+            data: [{
+                address: 'bc1qholder3',
+                amount: '1.00000000',
+                quantity: 100000000,
+                quantity_normalized: '1.00000000',
+            }],
+            total: 3,
+            page: 2,
+            limit: 2,
+        });
+        expect(requested.map((url) => `${url.pathname}${url.search}`)).toEqual([
+            '/v2/addresses/bc1qowner/assets/owned?limit=10&offset=0&verbose=true',
+            '/v2/assets/PARENT/holders?limit=1000&verbose=true',
+            '/v2/assets/PARENT/holders?cursor=next&limit=1000&verbose=true',
+        ]);
+    });
+
+    it('maps Dogeparty issuers and holders back to wallet regtest addresses', async () => {
+        const walletAddress = 'mjmjYeG61VRQcnTeWTcA1ehMTNeWVp2DQp';
+        const protocolAddress = 'nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1';
+        const calls = [];
+        vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+            const body = JSON.parse(String(init?.body));
+            calls.push({ url: String(input), body });
+            if (body.method === 'get_issuances') {
+                return response({ jsonrpc: '2.0', id: body.id, result: [{
+                    asset: 'PARENT',
+                    issuer: protocolAddress,
+                    divisible: true,
+                    locked: false,
+                    description: 'Parent asset',
+                }] });
+            }
+            if (body.method === 'get_balances') {
+                return response({ jsonrpc: '2.0', id: body.id, result: [{
+                    address: protocolAddress,
+                    asset: 'PARENT',
+                    quantity: 250000000,
+                    divisible: true,
+                }] });
+            }
+            if (body.method === 'get_asset_info') {
+                return response({ jsonrpc: '2.0', id: body.id, result: [{
+                    asset: 'PARENT',
+                    issuer: protocolAddress,
+                    divisible: true,
+                    supply: '2.50000000',
+                }] });
+            }
+            return response({ jsonrpc: '2.0', id: body.id, result: [] });
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'dogecoin-regtest' });
+
+        await expect(sdk.getTokens(walletAddress, 'address')).resolves.toMatchObject({
+            data: [{ tick: 'PARENT', description: 'Parent asset', divisibility: 8 }],
+            total: 1,
+        });
+        await expect(sdk.getHolders('PARENT')).resolves.toMatchObject({
+            data: [{ address: walletAddress, amount: '2.5' }],
+            total: 1,
+        });
+        await expect(sdk.getToken('PARENT')).resolves.toMatchObject({
+            issuer: walletAddress,
+            info: { owner: walletAddress },
+        });
+        expect(calls.find(({ body }) => body.method === 'get_issuances')?.body.params.filters)
+            .toEqual({ field: 'issuer', op: '==', value: protocolAddress });
+        expect(calls.find(({ body }) => body.method === 'get_balances')?.body.params.filters)
+            .toEqual({ field: 'asset', op: '==', value: 'PARENT' });
     });
 
     it('refuses an unknown method without touching the network', async () => {

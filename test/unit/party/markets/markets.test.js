@@ -26,11 +26,13 @@ const BTC_CONFIG = Object.freeze({
 });
 const DOGE_CONFIG = Object.freeze({
     protocol: 'dogeparty',
+    networkKind: 'regtest',
     nativeAsset: 'DOGE',
     protocolAsset: 'XDP',
 });
 const OWNER = 'bcrt1qpartywalletmarketowner';
 const DOGE_OWNER = 'nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi';
+const CORE_DOGE_OWNER = 'mjhmwsnGRjnu3kyantFW4gzJbRWwYQAug4';
 const ORDER_HASH = 'ab'.repeat(32);
 const DISPENSER_HASH = 'cd'.repeat(32);
 
@@ -190,14 +192,28 @@ describe('PartyWallet market adapter', () => {
         const ordersFixture = JSON.parse(readFileSync('test/fixtures/dogeparty/get-orders.json', 'utf8'));
         const dispensersFixture = JSON.parse(readFileSync('test/fixtures/dogeparty/get-dispensers.json', 'utf8'));
         const query = {
-            getOrders: vi.fn(async () => ordersFixture.response.result.slice(0, 1)),
-            getDispensers: vi.fn(async () => dispensersFixture.response.result.slice(1, 2)),
+            getOrders: vi.fn(async () => [{
+                ...ordersFixture.response.result[0],
+                get_address: DOGE_OWNER,
+            }]),
+            getDispensers: vi.fn(async () => [{
+                ...dispensersFixture.response.result[1],
+                open_address: DOGE_OWNER,
+                oracle_address: DOGE_OWNER,
+            }]),
             getAssetInfo: vi.fn(async ({ asset }) => ({ asset, divisible: true })),
         };
         const markets = createPartyMarketMethods(query, DOGE_CONFIG);
 
-        const orders = await markets.getOrders(DOGE_OWNER, 'address');
-        const dispensers = await markets.getDispensers(DOGE_OWNER, 'source');
+        const orders = await markets.getOrders(CORE_DOGE_OWNER, 'address');
+        const dispensers = await markets.getDispensers(CORE_DOGE_OWNER, 'source');
+
+        expect(orders.data[0].source).toBe(CORE_DOGE_OWNER);
+        expect(orders.data[0].get_address).toBe(CORE_DOGE_OWNER);
+        expect(dispensers.data[0].source).toBe(CORE_DOGE_OWNER);
+        expect(dispensers.data[0].open_address).toBe(CORE_DOGE_OWNER);
+        expect(dispensers.data[0].oracle_address).toBe(CORE_DOGE_OWNER);
+        expect(dispensers.data[0].address).toBe(CORE_DOGE_OWNER);
 
         expect(orderTerms(orders.data[0], 'DOGE')).toEqual(expect.objectContaining({
             main: '1 XDP',
@@ -272,5 +288,31 @@ describe('protocol order and dispenser detail endpoints', () => {
         expect(filters).toContainEqual({ field: 'tx_hash', op: '==', value: ORDER_HASH });
         expect(filters).toContainEqual({ field: 'asset', op: '==', value: 'PWFIXTURE' });
         expect(filters).toContainEqual({ field: 'tx_hash', op: '==', value: DISPENSER_HASH });
+    });
+
+    it('converts Core regtest owner filters to Dogeparty aliases', async () => {
+        const fetch = vi.fn(async (_url, init) => {
+            const request = JSON.parse(String(init.body));
+            return Response.json({ jsonrpc: '2.0', id: request.id, result: [] });
+        });
+        const client = new DogepartyQueryClient({
+            network: 'testnet',
+            nodeUrls: ['https://dogeparty.example/rpc/'],
+            explorerUrls: [],
+            nativeBalanceSources: [],
+            fetch,
+        });
+
+        await client.getOrders({ address: CORE_DOGE_OWNER });
+        await client.getDispensers({ address: CORE_DOGE_OWNER, asset: 'PWFIXTURE' });
+
+        const filters = fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)).params.filters);
+        expect(filters).toEqual([
+            { field: 'source', op: '==', value: DOGE_OWNER },
+            [
+                { field: 'source', op: '==', value: DOGE_OWNER },
+                { field: 'asset', op: '==', value: 'PWFIXTURE' },
+            ],
+        ]);
     });
 });

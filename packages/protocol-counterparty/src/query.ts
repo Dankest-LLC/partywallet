@@ -416,6 +416,14 @@ export class CounterpartyQueryClient implements QueryClient {
     return this.core(`${url.pathname}${url.search}`, params.signal);
   }
 
+  getAssetHolders(params: QueryParams): Promise<unknown> {
+    const asset = requireValue(stringParam(params, "asset"), "asset");
+    const url = new URL(`/v2/assets/${encodeURIComponent(asset)}/holders`, "https://query.invalid");
+    addQuery(url, params, ["cursor", "limit", "offset", "sort"]);
+    addVerbose(url, params);
+    return this.core(`${url.pathname}${url.search}`, params.signal);
+  }
+
   getDispensersByAddress(address: string, params: QueryParams = {}): Promise<unknown> {
     return this.getDispensers({ ...params, address });
   }

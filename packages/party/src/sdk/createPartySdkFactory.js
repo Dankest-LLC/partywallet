@@ -18,6 +18,7 @@ import {
 import { createPartySendService } from './partySend.js';
 import { createPartyHistoryMethods } from './history.js';
 import { createPartyMarketMethods } from './markets.js';
+import { protocolToWalletAddress } from './addressForms.js';
 
 const LOCAL_WALLET_METHODS = Object.freeze([
     'deriveAddress',
@@ -142,6 +143,10 @@ function decimalFromSignedAtomic(value, decimals = 8) {
     return decimal === null ? null : `${match[1]}${decimal}`;
 }
 
+function walletAddress(value, config) {
+    return protocolToWalletAddress(value, config);
+}
+
 function counterpartyDecimals(row) {
     if (typeof row?.asset_info?.divisible === 'boolean') return row.asset_info.divisible ? 8 : 0;
     if (typeof row?.divisible === 'boolean') return row.divisible ? 8 : 0;
@@ -209,7 +214,7 @@ function requiredRows(response, label) {
     throw new Error(`${label} returned no balance rows`);
 }
 
-function tokenInfoRow(tick, raw) {
+function tokenInfoRow(tick, raw, addressMapper = (value) => value) {
     if (!raw || typeof raw !== 'object') return raw;
     const divisible = raw.divisible === true || raw.divisible === 1;
     const supply = raw.supply && typeof raw.supply === 'object' ? raw.supply : {};
@@ -222,13 +227,16 @@ function tokenInfoRow(tick, raw) {
         || raw.locks?.mint === 1
         || raw.locked === true
         || raw.locked === 1;
+    const owner = raw.issuer ?? raw.owner ?? raw.info?.owner ?? null;
+    const mappedOwner = owner === null ? null : addressMapper(owner);
     return {
         ...raw,
+        ...(mappedOwner !== null ? { issuer: mappedOwner, owner: mappedOwner } : {}),
         info: {
             ...(raw.info && typeof raw.info === 'object' ? raw.info : {}),
             tick: raw.asset || tick,
             description: raw.description ?? raw.info?.description ?? null,
-            owner: raw.issuer ?? raw.owner ?? raw.info?.owner ?? null,
+            owner: mappedOwner,
         },
         supply: {
             ...supply,
@@ -241,6 +249,82 @@ function tokenInfoRow(tick, raw) {
         },
         divisibility: divisible ? 8 : 0,
     };
+}
+
+function positiveInteger(value, fallback) {
+    const number = Number(value);
+    return Number.isSafeInteger(number) && number > 0 ? number : fallback;
+}
+
+function listPage(opts = {}, defaultLimit = 200) {
+    const limit = positiveInteger(opts.limit, defaultLimit);
+    const page = positiveInteger(opts.page, 1);
+    return { limit, page, offset: (page - 1) * limit };
+}
+
+function responseTotal(response, fallback) {
+    const total = Number(response?.total ?? fallback);
+    return Number.isSafeInteger(total) && total >= fallback ? total : fallback;
+}
+
+async function allCounterpartyHolders(query, tick) {
+    const rows = [];
+    const cursors = new Set();
+    let cursor;
+    for (let page = 0; page < 100; page += 1) {
+        const response = await query.getAssetHolders({
+            asset: tick,
+            limit: 1000,
+            verbose: true,
+            ...(cursor === undefined ? {} : { cursor }),
+        });
+        rows.push(...rowsOf(response));
+        const next = response?.next_cursor;
+        if (next === null || next === undefined || next === '') return rows;
+        const key = String(next);
+        if (cursors.has(key)) throw new Error('Counterparty holders returned a repeated cursor');
+        cursors.add(key);
+        cursor = next;
+    }
+    throw new Error('Counterparty holders exceeded the page limit');
+}
+
+function ownedTokenRow(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const tick = raw.asset_longname || raw.asset || raw.tick;
+    if (typeof tick !== 'string' || tick.length === 0) return null;
+    const supply = raw.supply_normalized ?? raw.supply ?? null;
+    const divisibility = raw.divisible === true || raw.divisible === 1
+        ? 8
+        : (raw.divisible === false || raw.divisible === 0 ? 0 : null);
+    return {
+        tick,
+        supply: supply === null ? null : String(supply),
+        max_supply: raw.max_supply == null ? null : String(raw.max_supply),
+        description: typeof raw.description === 'string' ? raw.description : null,
+        locked: raw.locked === true || raw.locked === 1,
+        divisibility,
+    };
+}
+
+function uniqueOwnedTokenRows(response) {
+    const byTick = new Map();
+    for (const raw of rowsOf(response)) {
+        const row = ownedTokenRow(raw);
+        if (row) byTick.set(row.tick, row);
+    }
+    return [...byTick.values()];
+}
+
+function holderRow(raw, decimals, addressMapper = (value) => value) {
+    if (!raw || typeof raw !== 'object') return null;
+    const address = raw.address ?? raw.ADDRESS;
+    if (typeof address !== 'string' || address.length === 0) return null;
+    const amount = raw.quantity_normalized
+        ?? raw.amount
+        ?? decimalFromAtomic(raw.quantity, decimals);
+    if (amount === null || amount === undefined) return null;
+    return { ...raw, address: addressMapper(address), amount: String(amount) };
 }
 
 function createProtocolClient(config, timeout, customServer) {
@@ -351,7 +435,44 @@ function createPartySdk(XChainSDKClass, options, config) {
         config.protocol === 'counterparty'
             ? await query.getAssetInfo(tick)
             : await query.getAssetInfo({ asset: tick }),
+        (address) => walletAddress(address, config),
     );
+
+    const getTokens = async (address, type, opts = {}) => {
+        if (type !== 'address') throw new TypeError('getTokens: only address queries are supported');
+        const { limit, offset } = listPage(opts);
+        const response = config.protocol === 'counterparty'
+            ? await query.getOwnedAssets({ address, limit, offset, verbose: true })
+            : await query.getIssuances({ issuer: party.protocolAddress(address) });
+        const allRows = uniqueOwnedTokenRows(response);
+        const data = config.protocol === 'dogeparty'
+            ? allRows.slice(offset, offset + limit)
+            : allRows;
+        return { data, total: responseTotal(response, allRows.length) };
+    };
+
+    const getHolders = async (tick, opts = {}) => {
+        const { limit, page, offset } = listPage(opts, 500);
+        const allRows = config.protocol === 'counterparty'
+            ? await allCounterpartyHolders(query, tick)
+            : rowsOf(await query.getAssetHolders({ asset: tick }));
+        const selected = allRows.slice(offset, offset + limit);
+        const data = selected
+            .map((row) => holderRow(
+                row,
+                config.protocol === 'counterparty'
+                    ? counterpartyDecimals(row)
+                    : (row?.divisible === true || row?.divisible === 1 ? 8 : 0),
+                (address) => walletAddress(address, config),
+            ))
+            .filter(Boolean);
+        return {
+            data,
+            total: allRows.length,
+            page,
+            limit,
+        };
+    };
 
     // Answer reachability probes from the protocol server, sharing one read for 20 s.
     // (PartyWallet has no encoder or hub; the protocol API is the only service.)
@@ -366,8 +487,20 @@ function createPartySdk(XChainSDKClass, options, config) {
         return healthRead.then(() => true);
     };
 
+    const explorerGet = async (path) => {
+        const pathname = String(path).split(/[?#]/, 1)[0];
+        if (pathname === '/status') {
+            await query.getNetworkInfo();
+            return {};
+        }
+        const action = /^\/action\/([^/]+)$/.exec(pathname);
+        if (action) return markets.getAction(decodeURIComponent(action[1]));
+        throw new PartyUnsupportedError(`explorer.get(${pathname})`, network);
+    };
+
     const explorer = new Proxy({
         coin: config.coin,
+        get: explorerGet,
         getHistory,
     }, {
         get(target, property, receiver) {
@@ -375,7 +508,10 @@ function createPartySdk(XChainSDKClass, options, config) {
                 return Reflect.get(target, property, receiver);
             }
             if (Reflect.has(target, property)) return Reflect.get(target, property, receiver);
-            return refuse(`explorer.${String(property)}`, network);
+            return undefined;
+        },
+        has(target, property) {
+            return Reflect.has(target, property);
         },
     });
 
@@ -398,7 +534,9 @@ function createPartySdk(XChainSDKClass, options, config) {
         getBalances,
         getBalancesBatch: batchUnsupported,
         getHistory,
+        getHolders,
         getToken,
+        getTokens,
         getUnconfirmed,
         ...markets,
         connectWs: async () => null,

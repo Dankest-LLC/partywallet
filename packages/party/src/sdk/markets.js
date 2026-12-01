@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
+import { protocolToWalletAddress } from './addressForms.js';
+
 const PAGE_LIMIT = 100;
 const DISPENSER_STATUS = Object.freeze({
     0: 'open',
@@ -121,6 +123,16 @@ function decimalRatio(numerator, denominator) {
     return String(Number((top / bottom).toFixed(8)));
 }
 
+function walletAddressFields(raw, config) {
+    return Object.fromEntries(Object.entries(raw).map(([key, value]) => {
+        const addressField = key === 'source' || key === 'destination'
+            || key === 'address' || key.endsWith('_address');
+        return [key, addressField && typeof value === 'string'
+            ? protocolToWalletAddress(value, config)
+            : value];
+    }));
+}
+
 /** Build the XChain-shaped order and dispenser reads over a protocol query client. */
 export function createPartyMarketMethods(query, config) {
     if (!query || typeof query !== 'object') throw new TypeError('createPartyMarketMethods: query is required');
@@ -162,6 +174,7 @@ export function createPartyMarketMethods(query, config) {
 
     async function orderRow(raw, reference) {
         if (!raw || typeof raw !== 'object') return null;
+        raw = walletAddressFields(raw, config);
         const giveAsset = String(raw.give_asset ?? raw.give_tick ?? '');
         const getAsset = String(raw.get_asset ?? raw.get_tick ?? '');
         const [giveDivisible, getDivisible] = await Promise.all([
@@ -206,6 +219,7 @@ export function createPartyMarketMethods(query, config) {
 
     async function dispenserRow(raw, reference) {
         if (!raw || typeof raw !== 'object') return null;
+        raw = walletAddressFields(raw, config);
         const asset = String(raw.asset ?? raw.give_asset ?? raw.give_tick ?? '');
         const divisible = await assetDivisible(asset, raw.asset_info);
         const giveAmount = normalizedField(raw, 'give_quantity_normalized', 'give_quantity', divisible)

@@ -7,6 +7,7 @@ export {
     PartyUnsupportedError,
 } from './createPartySdkFactory.js';
 export { PARTY_CONNECT_SOURCES, isXChainOrigin } from './connectSources.js';
+export { protocolToWalletAddress, walletToProtocolAddress } from './addressForms.js';
 export {
     customPartyServerFromOptions,
     partyServerSettings,

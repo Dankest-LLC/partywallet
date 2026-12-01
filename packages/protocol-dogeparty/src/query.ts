@@ -1,5 +1,6 @@
 import type { ProtocolParams, QueryClient } from "@partywallet/protocol-api";
 
+import { walletToProtocolAddress } from "../../party/src/sdk/addressForms.js";
 import { dogepartyDescriptor } from "./descriptor.ts";
 import { nodeHistory, type NodeHistory } from "./nodeHistory.ts";
 import { readAllNodeRows } from "./nodeRows.ts";
@@ -819,7 +820,10 @@ export class DogepartyQueryClient implements QueryClient {
     throw new DogepartyQueryError("Dogeparty asset icon request failed", attempts);
   }
 
-  async #nodeRows(method: "get_dispensers" | "get_orders", filters: readonly NodeFilter[]): Promise<unknown[]> {
+  async #nodeRows(
+    method: "get_balances" | "get_dispensers" | "get_issuances" | "get_orders",
+    filters: readonly NodeFilter[],
+  ): Promise<unknown[]> {
     const { rows } = await readAllNodeRows(
       this.#rpc.bind(this),
       method,
@@ -828,18 +832,39 @@ export class DogepartyQueryClient implements QueryClient {
     return rows;
   }
 
+  async getIssuances(params: ProtocolParams): Promise<unknown[]> {
+    const issuer = requiredString(params, "issuer");
+    return this.#nodeRows("get_issuances", [nodeFilter("issuer", issuer)]);
+  }
+
+  async getAssetHolders(params: ProtocolParams): Promise<unknown[]> {
+    const asset = requiredString(params, "asset");
+    const result = await readAllNodeRows(
+      this.#rpc.bind(this),
+      "get_balances",
+      nodeFilterParams([nodeFilter("asset", asset)]),
+    );
+    if (result.truncated) {
+      throw new DogepartyQueryError("get_balances holder list exceeded the page limit");
+    }
+    return result.rows;
+  }
+
   async getDispensers(params: ProtocolParams = {}): Promise<unknown[]> {
     const address = optionalString(params, "address");
+    const protocolAddress = address
+      ? walletToProtocolAddress(address, { protocol: "dogeparty", networkKind: this.network })
+      : undefined;
     const asset = optionalString(params, "asset");
     const hash = optionalString(params, "hash") ?? optionalString(params, "tx_hash");
     if (hash) return this.#nodeRows("get_dispensers", [nodeFilter("tx_hash", hash)]);
-    if (address && asset) {
+    if (protocolAddress && asset) {
       return this.#nodeRows("get_dispensers", [
-        nodeFilter("source", address),
+        nodeFilter("source", protocolAddress),
         nodeFilter("asset", asset),
       ]);
     }
-    if (address) return this.#nodeRows("get_dispensers", [nodeFilter("source", address)]);
+    if (protocolAddress) return this.#nodeRows("get_dispensers", [nodeFilter("source", protocolAddress)]);
     if (asset) return this.#nodeRows("get_dispensers", [nodeFilter("asset", asset)]);
     return this.#nodeRows("get_dispensers", []);
   }
@@ -852,12 +877,15 @@ export class DogepartyQueryClient implements QueryClient {
 
   async getOrders(params: ProtocolParams = {}): Promise<unknown[]> {
     const address = optionalString(params, "address");
+    const protocolAddress = address
+      ? walletToProtocolAddress(address, { protocol: "dogeparty", networkKind: this.network })
+      : undefined;
     const asset = optionalString(params, "asset");
     const asset1 = optionalString(params, "asset1");
     const asset2 = optionalString(params, "asset2");
     const hash = optionalString(params, "hash") ?? optionalString(params, "tx_hash");
     if (hash) return this.#nodeRows("get_orders", [nodeFilter("tx_hash", hash)]);
-    if (address) return this.#nodeRows("get_orders", [nodeFilter("source", address)]);
+    if (protocolAddress) return this.#nodeRows("get_orders", [nodeFilter("source", protocolAddress)]);
     if (asset1 && asset2) {
       const [forward, reverse] = await Promise.all([
         this.#nodeRows("get_orders", [nodeFilter("give_asset", asset1), nodeFilter("get_asset", asset2)]),
