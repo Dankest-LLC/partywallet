@@ -51,6 +51,7 @@ function readCard(lines, card) {
     const emails = [];
     const notes = [];
     let website = null;
+    let sawWebsite = false;
     let kept = 0;
 
     const addPoint = (list, key, label, value, valid) => {
@@ -69,11 +70,16 @@ function readCard(lines, card) {
             addPoint(phones, 'phones', phoneLabelFrom(...labelOf(property, properties)), property.value, isPhone);
         } else if (property.name === 'EMAIL') {
             addPoint(emails, 'emails', emailLabelFrom(...labelOf(property, properties)), property.value, isEmail);
-        } else if (property.name === 'URL' && website === null) {
-            const value = cleanProfileText(unescapeText(property.value));
-            if (isWebsite(value)) {
-                website = value;
-                kept += 1;
+        } else if (property.name === 'URL') {
+            if (!sawWebsite) {
+                sawWebsite = true;
+                const value = cleanProfileText(unescapeText(property.value));
+                if (isWebsite(value)) {
+                    website = value;
+                    kept += 1;
+                } else {
+                    dropped += 1;
+                }
             } else {
                 dropped += 1;
             }

@@ -37,6 +37,15 @@ describe('contactsFromVcard', () => {
         });
     });
 
+    it('does not keep a later url when the first url is invalid', () => {
+        const { candidates } = contactsFromVcard(card(
+            'FN:Ada Lovelace',
+            'URL:not a website',
+            'URL:https://example.com',
+        ));
+        expect(candidates[0]).toMatchObject({ website: null, kept: 0, dropped: 2 });
+    });
+
     it('resolves the name from N, ORG, then the first email', () => {
         const { candidates } = contactsFromVcard([
             card('N:Lovelace;Ada;Augusta;;'),
