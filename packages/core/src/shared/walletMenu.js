@@ -16,6 +16,8 @@
 
 import { t } from '../i18n/index.js';
 import '../i18n/locales/en/walletMenu.js';
+// PartyWallet fork seam: Apply the fork allowlist before wallet gates.
+import { isPartyViewVisible } from '../../../party/src/visibility/index.js';
 
 /**
  * @typedef {'spendable' | 'dex' | 'vm' | 'btc' | 'governance'} WalletMenuGate
@@ -183,6 +185,7 @@ export const WALLET_TAB_BAR_IDS = Object.freeze(['home', 'send', 'receive', 'his
  * @param {{ isSignerMode?: boolean, hasDexSurface?: boolean, hasVmAddress?: boolean, hasBtcAddress?: boolean, hasGovernanceAddress?: boolean }} gates
  */
 export function walletMenuRowVisible(row, gates = {}) {
+    if (!isPartyViewVisible(row?.id)) return false;
     const passes = (gate) => {
         switch (gate) {
             case 'spendable': return !gates.isSignerMode;

@@ -39,6 +39,8 @@ import {
     VaultUnavailableError,
 } from '../../../core/src/storage/backend.js';
 import { bytesToBase64, base64ToBytes } from '../../../core/src/crypto/kdf.js';
+// PartyWallet fork seam: Brand broken-shell guidance while retaining the native plugin contract.
+import { PRODUCT_NAME } from '../../../core/src/branding/branding.js';
 // The shell/plugin probe lives in core so the vault bridge and the clipboard
 // bridge ask the question the same way. Two hand-rolled copies of a
 // duck-type probe is the drift was filed about, and it would show up
@@ -124,7 +126,7 @@ export function nativeShellIsBroken(env = globalThis) {
 
 /** Plain-language explanation, shared by the boot screen and the thrown error. */
 export const BROKEN_SHELL_MESSAGE = [
-    'This copy of XChain Wallet is missing the part that stores your wallet safely'
+    `This copy of ${PRODUCT_NAME} is missing the part that stores your wallet safely`
     + ` on this device (the ${PLUGIN_NAME} plugin did not load).`,
     'That normally means the app was built or installed incorrectly.',
     'The wallet will not open, because the only alternative is keeping your keys'

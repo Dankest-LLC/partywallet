@@ -76,6 +76,8 @@ import {
 import { createWebNotifyAdapter } from './notifications/webNotifyAdapter.js';
 import { chooseNotifyAdapter } from './notifications/chooseNotifyAdapter.js';
 import { installSampleFiatSource } from './devFiatSource.js';
+// PartyWallet fork seam: gate incompatible poll watchers at their shared startup point.
+import { partyWatcherMayStart } from '../../party/src/visibility/index.js';
 // Cross-package relative path rather than `@xchain-wallet/extension` so
 // this module resolves under Node without the pnpm workspace symlink
 // (needed for smoke tests) while still bundling cleanly through Vite
@@ -1198,7 +1200,7 @@ function startNotificationsNow() {
     // §46 governance-poll watcher: notifies when a new VOTE poll opens over a
     // held token (binding polls flagged). Same lifecycle, same notify adapter;
     // seen-state persists in localStorage so a reload doesn't re-baseline.
-    if (!governancePollWatcher) {
+    if (partyWatcherMayStart('GovernancePollWatcher', governancePollWatcher)) {
         governancePollWatcher = new GovernancePollWatcher({
             getActiveAddresses: async () => {
                 const flowsNs = await getFlows();
@@ -1228,7 +1230,7 @@ function startNotificationsNow() {
 
     // PC-45: deadline watcher. COINPAY obligations (PC-15) and unstake
     // cooldowns (PC-47) own their own timers; this deep-links to them.
-    if (!deadlineWatcher) {
+    if (partyWatcherMayStart('DeadlineWatcher', deadlineWatcher)) {
         const deadlineIds = (seen) => new Set(Object.entries(seen || {}).flatMap(
             ([chainId, keys]) => (Array.isArray(keys)
                 ? keys.map((key) => `deadline:${chainId}:${key}`)
@@ -1287,7 +1289,7 @@ function startNotificationsNow() {
 
     // PC-46: low-escrow alert. Auto-refill stays deferred (no per-event
     // consent); this deep-links to PC-19's refill stage instead.
-    if (!dispenserEscrowWatcher) {
+    if (partyWatcherMayStart('DispenserEscrowWatcher', dispenserEscrowWatcher)) {
         dispenserEscrowWatcher = new DispenserEscrowWatcher({
             getActiveAddresses: async () => {
                 const flowsNs = await getFlows();

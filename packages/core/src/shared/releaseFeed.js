@@ -16,17 +16,18 @@ export const UPDATE_CHANNELS = Object.freeze([
     'desktop-direct',
     'snap',
 ]);
+// PartyWallet fork seam: updates come only from PartyWallet hosts.
 export const UPDATE_HOSTS = Object.freeze({
-    web: ['wallet.xchain.io'],
+    web: ['wallet.partywallet.io'],
     chrome: ['chromewebstore.google.com'],
     firefox: ['addons.mozilla.org'],
     edge: ['microsoftedge.microsoft.com'],
     ios: ['apps.apple.com'],
     'macos-appstore': ['apps.apple.com'],
     'android-play': ['play.google.com'],
-    'android-direct': ['downloads.xchain.io'],
+    'android-direct': ['releases.partywallet.io'],
     'windows-store': ['apps.microsoft.com', 'www.microsoft.com'],
-    'desktop-direct': ['downloads.xchain.io'],
+    'desktop-direct': ['releases.partywallet.io'],
     snap: ['snapcraft.io'],
 });
 

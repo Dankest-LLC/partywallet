@@ -38,7 +38,8 @@
 // imported (`selectSdkVenue`), and a failure on the real path is a hard
 // failure in every build: nothing silently degrades to fake data.
 
-import { sdk as sdkLib } from '@xchain-wallet/core';
+// PartyWallet fork seam: route production reads through the protocol clients.
+import { createPartySdkFactory } from '../../party/src/sdk/createPartySdkFactory.js';
 import { retryPromise } from './retryablePromise.js';
 
 let warned = false;
@@ -124,7 +125,7 @@ export async function resolveSdkFactory({
             ...(wait ? { wait } : {}),
         });
         return {
-            factory: sdkLib.adaptXChainSDK(XChainSDK),
+            factory: createPartySdkFactory(XChainSDK),
             source: 'real',
         };
     } catch (err) {

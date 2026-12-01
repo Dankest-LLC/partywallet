@@ -51,9 +51,23 @@ import { chainIdForCoinCode, coinCodeForChainId, coinNetworkForCoinCode, isKnown
 import { isValidAddressAnyNetwork, isValidAddressForChain } from '../shared/utils/addressValidation.js';
 import { neutralizeControlText } from '../shared/utils/textHardening.js';
 import { inspectRequestLink } from './requestLink.js';
+// PartyWallet fork seam: Map parsed URI intents through the view allowlist.
+import { isPartyViewVisible } from '../../../party/src/visibility/index.js';
 
 const PATH_PREFIX = 'xchain://';
 const BIP21_PREFIX = 'xchain:';
+
+const URI_INTENT_VIEWS = Object.freeze({
+    send: 'send',
+    receive: 'receive',
+    execute: 'contract-execute',
+    request: 'site-request-approval',
+});
+
+/** Refuse URI intents whose destination screen is hidden in PartyWallet. */
+export function isPartyUriIntentVisible(intent) {
+    return isPartyViewVisible(URI_INTENT_VIEWS[intent?.kind]);
+}
 
 // Shape 4, the web link (§3). `https://xchain.io/wallet/link/…?uri=<encoded xchain: URI>`
 // is what a mobile shell is actually handed when the user taps a link: iOS

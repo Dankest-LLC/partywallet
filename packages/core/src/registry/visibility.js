@@ -27,8 +27,9 @@
  */
 export function filterChainsForUser(descriptors, settings) {
     const developerMode = Boolean(settings?.developerMode);
-    if (developerMode) return [...descriptors];
-    return descriptors.filter((d) => d.networkKind !== 'regtest');
+    // PartyWallet fork seam: Litecoin stays hidden in every mode.
+    return descriptors.filter((d) => d?.coin !== 'litecoin'
+        && (developerMode || d?.networkKind !== 'regtest'));
 }
 
 /**
@@ -39,8 +40,9 @@ export function filterChainsForUser(descriptors, settings) {
  * @param {{ developerMode?: boolean } | null | undefined} settings
  */
 export function isChainVisibleToUser(descriptor, settings) {
-    if (Boolean(settings?.developerMode)) return true;
-    return descriptor?.networkKind !== 'regtest';
+    // PartyWallet fork seam: Litecoin stays hidden in every mode.
+    return descriptor?.coin !== 'litecoin'
+        && (Boolean(settings?.developerMode) || descriptor?.networkKind !== 'regtest');
 }
 
 const CANONICAL_COIN_ORDER = ['bitcoin', 'litecoin', 'dogecoin'];

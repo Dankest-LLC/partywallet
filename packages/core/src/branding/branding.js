@@ -27,38 +27,39 @@
 //   which Vite rewrites at build time to a hashed static-asset URL. In
 //   Node (tests), it returns a file:// URL that still resolves on disk.
 
-export const PRODUCT_NAME = 'XChain Wallet';
+// PartyWallet fork seam: Replace the user-facing product identity while retaining upstream internals.
+export const PRODUCT_NAME = 'PartyWallet';
 // Short enough for one line on every width (operator pick 2026-11-15).
-export const TAGLINE = 'Multi-chain wallet for the XChain Platform';
+export const TAGLINE = 'The open-source, non-custodial wallet for Counterparty and Dogeparty.';
 
-export const CANONICAL_DOMAIN = 'wallet.xchain.io';
+export const CANONICAL_DOMAIN = 'wallet.partywallet.io';
 export const HOMEPAGE_URL = `https://${CANONICAL_DOMAIN}`;
 
 // Accent colours sampled from the XChain logo (see ./images/xchain-color-750.png).
 // Blue is the primary interactive accent. Purple is a secondary accent for
 // highlighting cross-chain elements. Chain-specific colours live on the
 // chain descriptors themselves (§5.4 Chain color language).
-export const ACCENT_PRIMARY = '#1E90C7';
+export const ACCENT_PRIMARY = '#428bca';
 export const ACCENT_SECONDARY = '#7B2C8F';
 
 // Product-level default endpoints. Per-chain descriptors (registry/descriptors/*.js)
 // carry the authoritative URLs used by the SDK; these constants exist so the
 // UI can surface an "About" / "Settings" default before a chain is selected.
-export const DEFAULT_EXPLORER_BASE = 'https://explorer.xchain.io';
-export const DEFAULT_HUB_BASE = 'https://hub.xchain.io';
+export const DEFAULT_EXPLORER_BASE = 'https://tokenscan.io';
+export const DEFAULT_HUB_BASE = 'https://hub.partywallet.invalid';
 
 // Runtime service locations shared by the browser and native shells.
 export const COINGECKO_API_BASE = 'https://api.coingecko.com/api/v3';
 export const IPFS_GATEWAY_BASE = 'https://ipfs.io/ipfs';
 export const ARWEAVE_GATEWAY_BASE = 'https://arweave.net';
-export const ANDROID_UPDATE_FEED_URL = 'https://downloads.xchain.io/wallet/android/latest.json';
-export const WALLET_RELEASE_FEED_URL = 'https://downloads.xchain.io/wallet/releases.json';
-export const WEB_WALLET_URL = 'https://wallet.xchain.io';
+export const ANDROID_UPDATE_FEED_URL = 'https://releases.partywallet.io/android/latest.json';
+export const WALLET_RELEASE_FEED_URL = 'https://releases.partywallet.io/releases.json';
+export const WEB_WALLET_URL = 'https://wallet.partywallet.io';
 export const TREZOR_CONNECT_ORIGIN = 'https://connect.trezor.io';
 export const TREZOR_CONNECT_SCRIPT_URL = `${TREZOR_CONNECT_ORIGIN}/9/trezor-connect.js`;
 export const TREZOR_MANIFEST = Object.freeze({
-    email: 'support@xchain.io',
-    appUrl: 'https://xchain.io/wallet',
+    email: 'support@partywallet.io',
+    appUrl: 'https://partywallet.io',
 });
 export const LOCAL_CONNECT_SOURCES = Object.freeze([
     'http://localhost:*',
@@ -89,13 +90,13 @@ export const EXTERNAL_EXPLORERS = Object.freeze({
 // Filenames (not URLs). UI code calls `brandingUrl(filename)` to get a
 // bundler-friendly URL. Keep these as strings so chain descriptors can
 // carry them without importing Vite-specific syntax.
-export const LOGO_FILE = 'xchain-color-750.png';
+export const LOGO_FILE = 'partywallet-mark-1024.png';
 // Keep Trezor's own, unmodified bytes from https://trezor.visualbook.pro/media/pages/trezor/logos/symbol/4d3d8267d7-1786016192/trezor-symbol-black-rgb.svg.
 export const TREZOR_LOGO_FILE = 'trezor-symbol-black-rgb.svg';
 // Keep Ledger's own, unmodified bytes from the press kit at https://www.ledger.com/press
 // (Ledger_Press_kit_october_2025.zip, Logos/Ledger/LEDGER-WORDMARK-SINGLE-CHARACTER-BLACK-CMYK-01.svg, renamed only).
 export const LEDGER_LOGO_FILE = 'ledger-symbol-black.svg';
-export const FAVICON_FILE = 'favicon.png';
+export const FAVICON_FILE = 'partywallet-favicon.png';
 // The platform's gas and staking token (the same tick as GAS_TICK in
 // cosigner/allowedTicks.js, kept local so branding stays import-free).
 export const PLATFORM_TOKEN_TICK = 'XCHAIN';

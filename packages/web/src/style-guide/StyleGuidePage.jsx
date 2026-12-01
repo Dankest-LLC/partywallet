@@ -14,6 +14,8 @@
 // in `SECTIONS` below; the TOC is generated from that list.
 import { useState } from 'react';
 import { Checkbox, ChoiceControl, Icon, IconSelect, SegmentedControl } from '@xchain-wallet/core/ui';
+// PartyWallet fork seam: Brand the style guide heading through shared branding.
+import { PRODUCT_NAME } from '../../../core/src/branding/branding.js';
 import { VIEWS, ViewContext, ViewFrame, ViewportFrame, useViewState } from './frames.jsx';
 import { ComponentStateMatrix } from './ComponentStateMatrix.jsx';
 import {
@@ -306,7 +308,7 @@ export function StyleGuidePage() {
     return (
         <ViewContext.Provider value={view}>
         <main className="sg-page">
-            <h1 className="sg-h1">📐 XChain Wallet Component Style Guide</h1>
+            <h1 className="sg-h1">📐 {PRODUCT_NAME} Component Style Guide</h1>
             <p className="sg-lead">
                 The single source of truth for the wallet's reusable component vocabulary.
                 When adding a new screen or changing an existing one, reach for the

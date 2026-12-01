@@ -300,6 +300,8 @@ function stripTrailingSlashes(s) {
 // user is currently on (a regtest BTC balance is still priced as BTC,
 // matching priceOracle.js's chain-id mapping).
 function explorerUrlForCoin(chainCoin) {
+    // PartyWallet fork seam: no XChain explorer prices; only an explicit override is read.
+    if (!(deps.explorerUrlByCoin && deps.explorerUrlByCoin[chainCoin])) return null;
     // The explorer base is bare (no coin) by design; every explorer
     // request must carry the coin path segment. This is the coin's MAINNET
     // code (== tickerForCoin, no network prefix) since the oracle is queried

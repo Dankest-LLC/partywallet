@@ -1,0 +1,268 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { walletBalances } from '../../../../packages/core/src/flows/balances.js';
+import {
+    createPartySdkFactory,
+    PartyUnsupportedError,
+} from '../../../../packages/party/src/sdk/createPartySdkFactory.js';
+import { PARTY_CONNECT_SOURCES } from '../../../../packages/party/src/sdk/connectSources.js';
+import { directivesFor } from '../../../../packages/web/src/csp.js';
+
+const counterpartyBalances = JSON.parse(readFileSync(
+    'test/fixtures/counterparty/query/balances.json',
+    'utf8',
+));
+const counterpartyUtxos = JSON.parse(readFileSync(
+    'test/fixtures/counterparty/query/utxos.json',
+    'utf8',
+));
+const dogepartyReplay = JSON.parse(readFileSync(
+    'test/fixtures/dogeparty/query/replay.json',
+    'utf8',
+));
+
+class LocalXChainSDK {
+    constructor(options) {
+        this.options = options;
+        this.wallet = {
+            deriveAddress: vi.fn(() => 'local-address'),
+            signPsbt: vi.fn(() => ({ txHex: '00', txid: '11', psbtHex: '22' })),
+            decomposePsbt: vi.fn(() => ({ inputs: [], outputs: [] })),
+            txidOf: vi.fn(() => 'local-txid'),
+            validateAddress: vi.fn(() => ({ valid: true, type: 'p2pkh', network: options.network, error: null })),
+            broadcastTx: vi.fn(() => Promise.reject(new Error('must not run'))),
+        };
+        this.auth = {
+            signMessage: vi.fn(() => 'signature'),
+            verifyMessage: vi.fn(() => ({ valid: true, error: null })),
+            generateChallenge: vi.fn(() => 'challenge'),
+        };
+    }
+}
+
+function response(body, status = 200) {
+    return new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+    });
+}
+
+function memoryCollection(records) {
+    return {
+        get: async (id) => records.find((record) => record.id === id) ?? null,
+        list: async () => records,
+        findBy: async (field, value) => records.filter((record) => record[field] === value),
+    };
+}
+
+function walletContext(chainId, address) {
+    const [coin, network] = chainId.split('-');
+    const descriptor = { id: chainId, coin, networkKind: network };
+    const vault = {
+        wallets: memoryCollection([{ id: 'wallet-1', importedKeys: [] }]),
+        accounts: memoryCollection([{ id: 'account-1', walletId: 'wallet-1' }]),
+        addresses: memoryCollection([{
+            id: 'address-1',
+            accountId: 'account-1',
+            chain: coin,
+            network,
+            addressType: 'p2pkh',
+            derivationPath: 'm/0/0',
+            label: 'Fixture',
+            address,
+        }]),
+        pendingTxs: memoryCollection([]),
+    };
+    const chainRegistry = {
+        chainIdFor: (candidateCoin, candidateNetwork) => (
+            candidateCoin === coin && candidateNetwork === network ? chainId : null
+        ),
+        descriptorFor: (candidate) => (candidate === chainId ? descriptor : null),
+    };
+    return { vault, chainRegistry };
+}
+
+async function aggregate(sdk, chainId, address) {
+    const { vault, chainRegistry } = walletContext(chainId, address);
+    const result = await walletBalances({
+        vault,
+        walletId: 'wallet-1',
+        chainRegistry,
+        sdkRegistry: { get: () => sdk },
+    });
+    return result[chainId][0].balances;
+}
+
+function dogepartyFetch(requested) {
+    return vi.fn(async (input, init) => {
+        const url = new URL(typeof input === 'string' ? input : input.url);
+        const method = init?.method ?? 'GET';
+        requested.push(url.href);
+        if (url.hostname === 'api.blockcypher.com') return response({ error: 'fixture miss' }, 503);
+        const exchange = dogepartyReplay.exchanges.find((candidate) => (
+            candidate.method === method
+            && candidate.path === url.pathname
+            && candidate.response !== undefined
+        ));
+        return exchange ? response(exchange.response) : response({ error: 'fixture miss' }, 404);
+    });
+}
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+});
+
+describe('createPartySdkFactory balance source', () => {
+    it('allows every protocol source and no XChain source in connect-src', () => {
+        const sources = directivesFor()['connect-src'];
+        expect(sources).toEqual(expect.arrayContaining(PARTY_CONNECT_SOURCES));
+        expect(sources.some((source) => {
+            try {
+                return new URL(source).hostname.endsWith('xchain.io');
+            } catch {
+                return false;
+            }
+        })).toBe(false);
+    });
+
+    it('maps recorded Counterparty BTC and asset rows through walletBalances', async () => {
+        const requested = [];
+        const balanceBody = {
+            ...counterpartyBalances,
+            result: [
+                ...counterpartyBalances.result,
+                {
+                    address: 'bc1qwallet1',
+                    asset: 'DIVISIBLE',
+                    quantity: 123000000,
+                    quantity_normalized: '1.23000000',
+                    asset_info: { divisible: true, asset_longname: 'Divisible Asset' },
+                },
+                {
+                    address: 'bc1qwallet1',
+                    asset: 'INDIVISIBLE',
+                    quantity: 7,
+                    quantity_normalized: '7',
+                    asset_info: { divisible: false },
+                },
+            ],
+            result_count: 3,
+        };
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            const url = new URL(String(input));
+            requested.push(url.href);
+            if (url.pathname.includes('/balances')) return response(balanceBody);
+            if (url.pathname.includes('/utxos')) return response(counterpartyUtxos);
+            return response({ error: 'fixture miss' }, 404);
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'bitcoin-mainnet' });
+
+        const balances = await aggregate(sdk, 'bitcoin-mainnet', 'bc1qwallet1');
+
+        expect(balances).toEqual({
+            native: { tick: 'BTC', quantity: '90000', divisibility: 8, pendingQuantity: '0' },
+            tokens: [
+                { tick: 'XCP', quantity: '125000000', divisibility: 8, displayName: 'XCP', imageUrl: null },
+                { tick: 'DIVISIBLE', quantity: '123000000', divisibility: 8, displayName: 'Divisible Asset', imageUrl: null },
+                { tick: 'INDIVISIBLE', quantity: '7', divisibility: 0, displayName: 'INDIVISIBLE', imageUrl: null },
+            ],
+        });
+        expect(requested).toHaveLength(2);
+        expect(requested.every((url) => !new URL(url).hostname.endsWith('xchain.io'))).toBe(true);
+    });
+
+    it('keeps Dogeparty tokens when every DOGE coin source fails', async () => {
+        const requested = [];
+        const replay = dogepartyFetch(requested);
+        vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+            const url = new URL(typeof input === 'string' ? input : input.url);
+            if (url.pathname.includes('/balances/') || init?.method === 'POST') return replay(input, init);
+            return response({ error: 'rate limited' }, 429);
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'dogecoin-mainnet' });
+
+        const tokens = await sdk.getBalances(dogepartyReplay.address);
+        expect(tokens.data.map((row) => row.tick)).toContain('XDP');
+        await expect(sdk.getAddress(dogepartyReplay.address)).rejects.toBeTruthy();
+    });
+
+    it('maps recorded Dogeparty DOGE and divisible assets through walletBalances', async () => {
+        const requested = [];
+        vi.stubGlobal('fetch', dogepartyFetch(requested));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'dogecoin-mainnet' });
+
+        const balances = await aggregate(sdk, 'dogecoin-mainnet', dogepartyReplay.address);
+
+        expect(balances).toEqual({
+            native: {
+                tick: 'DOGE',
+                quantity: '1250000000',
+                divisibility: 8,
+                pendingQuantity: '25000000',
+            },
+            tokens: [
+                { tick: 'XDP', quantity: '250000000', divisibility: 8, displayName: 'XDP', imageUrl: null },
+                {
+                    tick: 'PWFIXTURE',
+                    quantity: '1200000000',
+                    divisibility: 8,
+                    displayName: 'PWFIXTURE.TEST',
+                    imageUrl: null,
+                },
+            ],
+        });
+        expect(requested.some((url) => url.includes('/api/balances/'))).toBe(true);
+        expect(requested.every((url) => !new URL(url).hostname.endsWith('xchain.io'))).toBe(true);
+    });
+
+    it('answers reachability probes from one protocol server read', async () => {
+        const fetch = vi.fn(async () => new Response(JSON.stringify({ result: { network: 'mainnet' } }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+        }));
+        vi.stubGlobal('fetch', fetch);
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'bitcoin-mainnet' });
+
+        await expect(sdk.encoder.ping()).resolves.toBe(true);
+        await expect(sdk.hub.ping()).resolves.toBe(true);
+        await expect(sdk.getStatus()).resolves.toEqual({});
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(new URL(String(fetch.mock.calls[0][0])).hostname.endsWith('xchain.io')).toBe(false);
+    });
+
+    it('serves only local key helpers on an unmapped chain', async () => {
+        const fetch = vi.fn();
+        vi.stubGlobal('fetch', fetch);
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'litecoin-mainnet' });
+
+        expect(typeof sdk.wallet.deriveAddress).toBe('function');
+        await expect(sdk.getBalances('ltc1qexample')).rejects.toMatchObject({
+            code: 'PARTY_UNSUPPORTED',
+            network: 'litecoin-mainnet',
+        });
+        await expect(sdk.getAddress('ltc1qexample')).rejects.toMatchObject({ code: 'PARTY_UNSUPPORTED' });
+        await expect(sdk.wallet.broadcastTx('00')).rejects.toMatchObject({ code: 'PARTY_UNSUPPORTED' });
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('refuses an unknown method without touching the network', async () => {
+        const fetch = vi.fn();
+        vi.stubGlobal('fetch', fetch);
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'bitcoin-mainnet' });
+
+        await expect(sdk.methodAddedUpstream()).rejects.toMatchObject({
+            code: 'PARTY_UNSUPPORTED',
+            method: 'methodAddedUpstream',
+        });
+        await expect(sdk.wallet.broadcastTx('00')).rejects.toMatchObject({
+            code: 'PARTY_UNSUPPORTED',
+            method: 'wallet.broadcastTx',
+        });
+        expect(fetch).not.toHaveBeenCalled();
+    });
+});

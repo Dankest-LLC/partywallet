@@ -1,0 +1,60 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+import { describe, expect, it } from 'vitest';
+import {
+    PARTY_VISIBLE_VIEW_IDS,
+    isPartyViewVisible,
+    partyViewOrHome,
+} from '../../../../packages/party/src/visibility/index.js';
+import { ROUTE_REGISTRY } from '../../../../packages/core/src/shared/routeRegistry.js';
+
+const REGISTERED_VISIBLE_IDS = [
+    'home',
+    'alerts',
+    'token-detail',
+    'addresses',
+    'view-private-key',
+    'address-preferences',
+    'wallet-picker',
+    'account-picker',
+    'account-details',
+    'wallet-details',
+    'wallet-rename',
+    'account-rename',
+    'add-account',
+    'add-wallet',
+    'migrate-bip39',
+    'receive',
+    'settings',
+];
+
+describe('PartyWallet view allowlist', () => {
+    it('allows only the reviewed registry views', () => {
+        const visible = Object.keys(ROUTE_REGISTRY).filter(isPartyViewVisible);
+        expect(visible).toEqual(REGISTERED_VISIBLE_IDS);
+        for (const id of Object.keys(ROUTE_REGISTRY)) {
+            expect(isPartyViewVisible(id), id).toBe(REGISTERED_VISIBLE_IDS.includes(id));
+        }
+    });
+
+    it('keeps shell-only wallet administration views explicit', () => {
+        for (const id of ['wallet-backup', 'wallet-remove', 'wallet-phrase']) {
+            expect(PARTY_VISIBLE_VIEW_IDS).toContain(id);
+            expect(ROUTE_REGISTRY[id]).toBeUndefined();
+        }
+    });
+
+    it('hides transaction screens, Send, and unknown future ids', () => {
+        for (const id of ['send', 'mint', 'broadcast', 'contract-execute', 'sign-psbt', 'future-view']) {
+            expect(isPartyViewVisible(id), id).toBe(false);
+            expect(partyViewOrHome(id), id).toBe('home');
+        }
+        expect(partyViewOrHome('receive')).toBe('receive');
+    });
+
+    it('has no duplicate allowlist entries', () => {
+        expect(new Set(PARTY_VISIBLE_VIEW_IDS).size).toBe(PARTY_VISIBLE_VIEW_IDS.length);
+    });
+});

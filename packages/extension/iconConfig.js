@@ -10,7 +10,8 @@
 
 export const EXTENSION_ICON_SIZES = Object.freeze([16, 32, 48, 128]);
 
-export const EXTENSION_ICON_SOURCE = '../core/src/branding/images/favicon.png';
+// PartyWallet fork seam: Generate extension icons from the PartyWallet mark.
+export const EXTENSION_ICON_SOURCE = '../core/src/branding/images/partywallet-mark-1024.png';
 
 export function extensionIconPath(size) {
     return `icons/icon-${size}.png`;

@@ -100,8 +100,9 @@
     // first mid-paint.
     window.__xchainBootFloor = { blocked: true, missing: missing };
 
+    // PartyWallet fork seam: Brand the pre-bundle failure panel shown before i18n loads.
     function message() {
-        return 'XChain Wallet cannot run safely on this device.'
+        return 'PartyWallet cannot run safely on this device.'
             + ' Required security capabilities are unavailable: ' + missing.join(', ') + '.'
             + ' The wallet needs these capabilities to protect and access your wallet.'
             + ' Updating Android System WebView (or your system browser) usually fixes it.'
@@ -123,7 +124,7 @@
             + 'font:16px/1.6 system-ui,sans-serif';
 
         var title = document.createElement('h1');
-        title.textContent = 'This device cannot run XChain Wallet safely';
+        title.textContent = 'This device cannot run PartyWallet safely';
         title.style.cssText = 'font-size:1.25rem;margin:0 0 1rem';
 
         var body = document.createElement('p');

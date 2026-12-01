@@ -39,6 +39,11 @@
 // treated as authenticated, no matter which shape it arrived in.
 
 import { URI_MAX_LENGTH } from '@xchain-wallet/core/uri/bip21.js';
+import {
+    hardenUriIntentText,
+    isPartyUriIntentVisible,
+    parseXchainUri,
+} from '@xchain-wallet/core/uri/xchainUri.js';
 
 /** Plugin name registered by XChainLinksPlugin.java. */
 export const LINKS_PLUGIN = 'XChainLinks';
@@ -85,6 +90,17 @@ export function isAcceptableDeepLink(url) {
     }
 }
 
+/** Keep native delivery limited to views the PartyWallet build exposes. */
+export function isVisibleDeepLink(url) {
+    if (!isAcceptableDeepLink(url)) return false;
+    const lower = url.toLowerCase();
+    if (lower.startsWith('bitcoin:') || lower.startsWith('litecoin:') || lower.startsWith('dogecoin:')) {
+        return false;
+    }
+    // PartyWallet fork seam: harden parsed intent text before applying visibility.
+    return isPartyUriIntentVisible(hardenUriIntentText(parseXchainUri(url)));
+}
+
 /** @returns {Record<string, Function> | null} */
 function linksPlugin() {
     if (injectedForTests !== undefined) return injectedForTests;
@@ -121,7 +137,8 @@ export function subscribeToNativeDeepLinks(onLink) {
     let disposed = false;
     const deliver = (url) => {
         if (disposed) return;
-        if (!isAcceptableDeepLink(url)) return;
+        // PartyWallet fork seam: Refuse deep links to hidden transaction views.
+        if (!isVisibleDeepLink(url)) return;
         onLink(url);
     };
 

@@ -38,7 +38,8 @@
 // identifiers, no headers we control beyond the request itself.
 // Production feed: https://downloads.xchain.io/wallet/android/latest.json
 
-import { ANDROID_UPDATE_FEED_URL } from '../../../core/src/branding/branding.js';
+// PartyWallet fork seam: Brand direct-update copy through shared branding.
+import { ANDROID_UPDATE_FEED_URL, PRODUCT_NAME } from '../../../core/src/branding/branding.js';
 import { callNativeVault, getNativeVault, isNativeShell } from '../storage/nativeVault.js';
 
 const FEED_URL = ANDROID_UPDATE_FEED_URL;
@@ -109,7 +110,7 @@ export function isNewerVersion(candidate, current) {
  */
 export function updateNoticeText(version) {
     return [
-        `XChain Wallet ${version} is available.`,
+        `${PRODUCT_NAME} ${version} is available.`,
         'You installed this app directly, so it does not update itself.',
         'Download the new version from the same place you got this one, and',
         'check its fingerprint before installing.',

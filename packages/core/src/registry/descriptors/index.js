@@ -20,7 +20,7 @@ import { litecoinDescriptors } from './litecoin.js';
 export const BUNDLED_DESCRIPTORS = [
     ...bitcoinDescriptors,
     ...dogecoinDescriptors,
-    ...litecoinDescriptors,
+    // PartyWallet fork seam: no party protocol runs on Litecoin, so it is not bundled.
 ];
 
 export { bitcoinDescriptors, dogecoinDescriptors, litecoinDescriptors };

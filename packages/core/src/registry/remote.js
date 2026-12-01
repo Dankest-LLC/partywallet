@@ -93,6 +93,8 @@ export function verifyChainRegistry(body, opts = {}) {
  */
 export async function syncChainRegistryFromHub(opts) {
     const { registry } = opts;
+    // PartyWallet fork seam: never sync from the XChain hub unless a caller names a URL.
+    if (!opts.url) return { ok: false, reason: 'PartyWallet uses its built-in chain registry' };
     const url = opts.url ?? REGISTRY_DEFAULT_URL;
     const doFetch = opts.fetchImpl ?? (typeof fetch === 'function' ? fetch : null);
     if (!registry) return { ok: false, reason: 'no registry instance' };

@@ -109,6 +109,8 @@ import {
 } from './labelSyncRestoreTasks.js';
 import { createAddressDiscoveryTask } from './addressDiscoveryTask.js';
 import { createReleaseFeedHandler } from './releaseFeedFetch.js';
+// PartyWallet fork seam: persist watch-only addresses through the fork flow.
+import { addWatchAddress } from '../../../party/src/watch/addWatchAddress.js';
 
 const {
     importedAddressIdsFor,
@@ -2916,6 +2918,16 @@ export function createBackgroundHost(deps) {
     // §15.5 / G020: add a single imported WIF (private key) to an existing
     // HD wallet. Caller (shell) is responsible for surfacing the
     // §15.5.3 backup-implications warning before invoking this handler.
+    // PartyWallet fork seam: persist watch-only addresses through the fork flow.
+    host.register('wallet.addWatchAddress', async (req, { vault, chainRegistry, sdkRegistry }) => ({
+        address: await addWatchAddress({
+            storage: vault,
+            chainRegistry,
+            sdkRegistry,
+            walletId: req?.walletId,
+            accountId: req?.accountId,
+        }, { chainId: req?.chainId, address: req?.address, label: req?.label }),
+    }));
     host.register('wallet.importWif', async (req, { vault, chainRegistry, sdkRegistry, signerPool }) => {
         // Unlocked session: pull the vault master key from the pooled
         // signer so the UI does not have to re-prompt for the password.

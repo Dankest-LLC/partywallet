@@ -36,14 +36,31 @@ const SHELLS = {
 };
 
 const SHELL_ONLY = {
-    routes: {},
+    routes: {
+        // PartyWallet fork seam: track the planned extension watch-address wiring.
+        'watch-address': {
+            shells: ['web'],
+            reason: 'Only web has the watch-address form until the extension popup receives it under PW-020.',
+        },
+    },
     messaging: {
+        // PartyWallet fork seam: track the planned extension watch-address wiring.
+        addWatchAddressRequest: {
+            shells: ['web'],
+            reason: 'Only web exposes watch-address messaging until the extension popup receives the form under PW-020.',
+        },
         reportAutoLock: {
             shells: ['desktop', 'extension'],
             reason: 'Desktop and extension keys outlive their renderers, while closing the plain web tab already clears its in-memory key.',
         },
     },
     props: {
+        // PartyWallet fork seam: track the planned extension watch-address wiring.
+        'AddressList.onWatchAddress': {
+            shells: ['web'],
+            kind: 'known-gap',
+            reason: 'Only web opens the watch-address form until the extension popup receives it under PW-020.',
+        },
         'CreateWallet.staleGuard': {
             shells: ['extension'],
             kind: 'intended',

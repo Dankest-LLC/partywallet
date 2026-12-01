@@ -25,6 +25,8 @@
 // gesture still pops a root page to Home.
 
 import { createContext, createElement, useCallback, useLayoutEffect, useRef, useState } from 'react';
+// PartyWallet fork seam: Fail closed when any shell resolves a view id.
+import { partyViewOrHome } from '../../../party/src/visibility/index.js';
 
 /** The page every history starts from and falls back to when nothing is left to pop. */
 export const NAV_HOME = 'home';
@@ -332,7 +334,7 @@ export function navItemKey(view, ctx) {
  */
 export function useNavHistory({ initialView = NAV_HOME, capture, restore, itemKey, network } = {}) {
     const stackRef = useRef(/** @type {NavEntry[] | null} */ (null));
-    if (stackRef.current === null) stackRef.current = createNavStack(initialView, network);
+    if (stackRef.current === null) stackRef.current = createNavStack(partyViewOrHome(initialView), network);
     const [stack, setStack] = useState(stackRef.current);
     const captureRef = useRef(capture);
     const restoreRef = useRef(restore);
@@ -377,7 +379,7 @@ export function useNavHistory({ initialView = NAV_HOME, capture, restore, itemKe
         shownRef.current = { stack: stackRef.current, key, ctx };
     });
 
-    const resolve = (viewOrUpdate) => (typeof viewOrUpdate === 'function'
+    const resolve = (viewOrUpdate) => partyViewOrHome(typeof viewOrUpdate === 'function'
         ? viewOrUpdate(top(stackRef.current).view)
         : viewOrUpdate);
     const valid = (view) => typeof view === 'string' && view.length > 0;
@@ -411,7 +413,7 @@ export function useNavHistory({ initialView = NAV_HOME, capture, restore, itemKe
 
     /** Finish a form on `view`, unwinding to it when the user came through it. */
     const land = useCallback((view) => {
-        if (!valid(view)) return;
+        view = partyViewOrHome(view);
         const current = stackRef.current;
         const next = landView(current, view, networkRef.current);
         commit(next, { restoreTop: true });
@@ -421,7 +423,7 @@ export function useNavHistory({ initialView = NAV_HOME, capture, restore, itemKe
 
     /** Start over on `view` as a root page: lock, unlock, a resume. */
     const reset = useCallback((view = NAV_HOME) => {
-        if (!valid(view)) return;
+        view = partyViewOrHome(view);
         commit(createNavStack(view, networkRef.current));
     }, [commit]);
 
@@ -439,7 +441,7 @@ export function useNavHistory({ initialView = NAV_HOME, capture, restore, itemKe
 
     /** Follow a browser Back or Forward that arrived at `view`. */
     const sync = useCallback((view) => {
-        if (!valid(view)) return;
+        view = partyViewOrHome(view);
         const current = stackRef.current;
         if (top(current).view === view) return;
         const index = previousIndex(current, networkRef.current);

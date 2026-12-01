@@ -49,6 +49,8 @@ import {
     DEFAULT_MINER_URL,
     TREZOR_CONNECT_ORIGIN,
 } from '../../core/src/branding/branding.js';
+// PartyWallet fork seam: admit protocol data sources and refuse XChain origins.
+import { PARTY_CONNECT_SOURCES, isXChainOrigin } from '../../party/src/sdk/connectSources.js';
 
 // PROFILES (; rails §3 owns the names). The policy is not the
 // same on every shell, because the shells do not have the same capabilities.
@@ -104,7 +106,8 @@ function connectSources() {
             // the descriptor-backed explorer, encoder, and hub endpoints.
             DEFAULT_MINER_URL,
             ...configuredExplorerSocketOrigins(),
-        ]),
+            ...PARTY_CONNECT_SOURCES,
+        ].filter((source) => !isXChainOrigin(source))),
     ];
 }
 

@@ -37,6 +37,9 @@
 // with the OS instead of being updated by Play, so "old but capable" is a
 // real, common, and entirely usable state - not a bug to block on.
 
+// PartyWallet fork seam: Brand capability failure copy through the shared product name.
+import { PRODUCT_NAME } from '../../../core/src/branding/branding.js';
+
 /** Chromium version below which we advise an update (soft). */
 export const SOFT_MIN_CHROMIUM = 108;
 
@@ -120,7 +123,7 @@ export function detectChromiumMajor(userAgent) {
 export function floorFailureMessage(report) {
     const list = report.missing.join(', ');
     return [
-        'XChain Wallet cannot run safely on this device.',
+        `${PRODUCT_NAME} cannot run safely on this device.`,
         `Required security capabilities are unavailable: ${list}.`,
         'The wallet needs these capabilities to protect and access your wallet.',
         'Updating Android System WebView (or your system browser) usually fixes it.',

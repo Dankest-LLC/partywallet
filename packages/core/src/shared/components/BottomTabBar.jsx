@@ -15,6 +15,8 @@ import { walletMenuRow, walletMenuRowVisible } from '../walletMenu.js';
 import buttonStyles from '../../ui/Button.module.css';
 import styles from './BottomTabBar.module.css';
 import { t } from '../../i18n/index.js';
+// PartyWallet fork seam: Keep hidden catalogue tabs out of compact navigation.
+import { isPartyViewVisible } from '../../../../party/src/visibility/index.js';
 
 const BUTTON_BASE = `${buttonStyles.btn} ${buttonStyles.ghost} ${buttonStyles.md}`;
 const TAB_CLASS = `${BUTTON_BASE} ${styles.tab}`;
@@ -56,6 +58,7 @@ export function BottomTabBar({
     const [rovingTab, setRovingTab] = useState(null);
     const tabs = TAB_BAR_DESTINATIONS
         .map(tabRow)
+        .filter((tab) => isPartyViewVisible(tab.id))
         .filter((tab) => walletMenuRowVisible(tab, { isSignerMode }));
     const activeTab = activeTabFor(currentView, tabs);
     const tabIds = tabs.map((tab) => tab.id);

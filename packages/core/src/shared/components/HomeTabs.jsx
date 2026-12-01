@@ -70,6 +70,8 @@ import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/balances.js';
 import '../../i18n/locales/en/history.js';
 import '../../i18n/locales/en/receive.js';
+// PartyWallet fork seam: suppress Home controls whose destination is hidden.
+import { isPartyViewVisible } from '../../../../party/src/visibility/index.js';
 
 const TotalBalanceHero = memo(TotalBalanceHeroBase);
 const PortfolioChart = memo(PortfolioChartBase);
@@ -779,8 +781,8 @@ export const HomeTabs = memo(function HomeTabs({ onWideChange, walletName = '', 
                             actionLabel={hasAddresses ? t('home.receive') : t('receive.generateAnAddress')}
                             onAction={hasAddresses ? onReceive : onAddAddress}
                             actionIcon={hasAddresses ? <Icon.ReceiveIcon /> : <Icon.PlusIcon />}
-                            secondaryActionLabel={onBuy ? t('home.tabs.buyCoins') : undefined}
-                            onSecondaryAction={onBuy}
+                            secondaryActionLabel={onBuy && isPartyViewVisible('markets') ? t('home.tabs.buyCoins') : undefined}
+                            onSecondaryAction={isPartyViewVisible('markets') ? onBuy : undefined}
                             secondaryActionIcon={<Icon.MarketIcon />}
                         />
                     ) : (
@@ -1143,7 +1145,7 @@ export const ActivityEntryRow = memo(function ActivityEntryRow({ entry, walletAd
 // The Activity tab ends with one full-width success button that opens the
 // complete History feed; it renders only when the host can open History.
 function SeeAllActivityButton({ onHistory }) {
-    if (typeof onHistory !== 'function') return null;
+    if (typeof onHistory !== 'function' || !isPartyViewVisible('history')) return null;
     return (
         <Button
             variant="success"

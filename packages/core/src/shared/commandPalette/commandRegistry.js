@@ -25,6 +25,8 @@
 
 import { t } from '../../i18n/index.js';
 import { markWalletDataStale } from '../utils/walletDataFreshness.js';
+// PartyWallet fork seam: Refuse palette commands that target hidden views.
+import { isPartyViewVisible } from '../../../../party/src/visibility/index.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/firstPaint.js';
 import '../../i18n/locales/en/commandPalette.js';
@@ -319,7 +321,7 @@ export function buildCommands(ctx) {
     if (typeof navigate !== 'function') {
         throw new TypeError('buildCommands: ctx.navigate is required');
     }
-    const go = (view) => () => navigate(view);
+    const go = (view) => (isPartyViewVisible(view) ? () => navigate(view) : null);
     // Defaults to true: every shell has it unless its profile hides the DEX,
     // and a shell that forgets to pass the flag should keep its DEX rather than
     // silently lose them.
@@ -473,7 +475,7 @@ export function buildCommands(ctx) {
         return !menuIds.has(command.id);
     });
     list.length = 0;
-    list.push(...deduped);
+    list.push(...deduped.filter((command) => typeof command.run === 'function'));
 
     if (ctx.isSignerMode) {
         return markAllActionCommands(list.filter((command) => !SIGNER_UNAVAILABLE_CATEGORIES.has(command.category)));
@@ -503,6 +505,7 @@ export function buildCommands(ctx) {
  * @returns {import('./fuzzyMatch.js').Command[]}
  */
 export function contactsToCommands(contacts, ctx) {
+    if (!isPartyViewVisible('contacts')) return [];
     if (!Array.isArray(contacts)) return [];
     const out = [];
     for (const c of contacts) {
@@ -564,6 +567,7 @@ export function balancesToCommands(rows, ctx) {
  * @returns {import('./fuzzyMatch.js').Command[]}
  */
 export function sitesToCommands(sites, ctx) {
+    if (!isPartyViewVisible('connected-sites')) return [];
     if (!Array.isArray(sites) || typeof ctx?.openConnectedSites !== 'function') return [];
     const out = [];
     for (const site of sites) {

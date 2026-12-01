@@ -13,6 +13,9 @@
 // can register itself without pulling in the formatter and without an import
 // cycle through i18n/index.js.
 
+// PartyWallet fork seam: Transform user-facing English brand copy as each namespace registers.
+import { brandEnglishMessages } from '../../../party/src/brand/english.js';
+
 /** @typedef {Record<string, string>} Dictionary */
 
 /** Dictionaries by locale code; English grows as its namespaces load. */
@@ -26,5 +29,5 @@ export const DICTIONARIES = /** @type {Record<string, Dictionary>} */ ({ en: {} 
  * @param {Dictionary} messages
  */
 export function addEnglish(messages) {
-    Object.assign(DICTIONARIES.en, messages);
+    Object.assign(DICTIONARIES.en, brandEnglishMessages(messages));
 }

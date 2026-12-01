@@ -42,9 +42,11 @@
 
 import { encrypt as aeadEncrypt, decrypt as aeadDecrypt } from '../crypto/aead.js';
 import { t } from '../i18n/index.js';
+// PartyWallet fork seam: Change WebAuthn display names while retaining credential identifiers.
+import { PRODUCT_NAME } from '../branding/branding.js';
 
 const STORAGE_KEY = 'xchain-wallet:biometric';
-const RP_NAME = 'XChain Wallet';
+const RP_NAME = PRODUCT_NAME;
 const RP_ID_FALLBACK = 'localhost';
 
 export class BiometricUnsupportedError extends Error {
@@ -244,7 +246,7 @@ function webauthnClear() {
  * @param {string} [opts.accountName]    user-facing label shown by the OS
  * @returns {Promise<void>}
  */
-async function webauthnRegister({ password, accountName = 'XChain Wallet' }) {
+async function webauthnRegister({ password, accountName = PRODUCT_NAME }) {
     if (typeof password !== 'string' || password.length === 0) {
         throw new Error('registerBiometricCredential: password is required');
     }

@@ -15,6 +15,8 @@
 import { createRoot } from 'react-dom/client';
 import { defaultRegistry } from '../../core/src/registry/index.js';
 import { enableLocaleChunkRetry } from '../../core/src/i18n/index.js';
+// PartyWallet fork seam: Brand pre-React failure panels through the shared product name.
+import { PRODUCT_NAME } from '../../core/src/branding/branding.js';
 import { logConsole } from '@xchain-wallet/core/shared/utils/logConsole.js';
 import '@xchain-wallet/core/ui/tokens.css';
 import { App } from './App.jsx';
@@ -167,7 +169,7 @@ window.addEventListener('vite:preloadError', (event) => {
         throw lastError;
     })().catch(() => {
         renderBlockingPanel(
-            'XChain Wallet could not finish loading',
+            `${PRODUCT_NAME} could not finish loading`,
             'Part of the wallet did not load. Reload the page to try again.',
         );
         hideNativeSplash();
@@ -194,11 +196,11 @@ if (globalThis.__xchainBootFloor?.blocked) {
     console.warn('web: boot floor refused this engine before the bundle loaded');
     hideNativeSplash();
 } else if (nativeShellIsBroken()) {
-    renderBlockingPanel('XChain Wallet cannot open on this device', BROKEN_SHELL_MESSAGE);
+    renderBlockingPanel(`${PRODUCT_NAME} cannot open on this device`, BROKEN_SHELL_MESSAGE);
     hideNativeSplash();
 } else if (!floor.usable) {
     renderBlockingPanel(
-        'This device cannot run XChain Wallet safely',
+        `This device cannot run ${PRODUCT_NAME} safely`,
         floorFailureMessage(floor),
     );
     hideNativeSplash();

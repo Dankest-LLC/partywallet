@@ -88,7 +88,11 @@ const scale = (baseMs) => slowTimeout(baseMs, { instrumented: INSTRUMENTED });
 
 export default defineConfig({
     root: repoRoot,
-    plugins: [react()],
+    plugins: [
+        react(),
+        // PartyWallet fork seam: Apply the reviewable upstream-test expectation catalog.
+        (await import('./party-fork-expectations.js')).partyForkExpectationsPlugin(),
+    ],
     // `@xchain-wallet/*` resolves to this checkout's packages, not to
     // whatever node_modules/@xchain-wallet happens to link at. See
     // workspaceAlias.js: vi.mock is keyed on the resolved module id, so a

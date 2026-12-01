@@ -43,6 +43,8 @@
 
 import { t } from '../i18n/index.js';
 import '../i18n/locales/en/actionsMenu.js';
+// PartyWallet fork seam: hide action routes until the fork enables them.
+import { isPartyViewVisible } from '../../../party/src/visibility/index.js';
 
 /**
  * @typedef {Object} ActionEntryDef
@@ -378,5 +380,5 @@ export function buildActionEntries(handlers = {}, capabilities = {}) {
             groupLabel: group.label,
             onSelect: handlers[def.handler],
         }))
-        .filter((e) => typeof e.onSelect === 'function');
+        .filter((e) => typeof e.onSelect === 'function' && isPartyViewVisible(e.id));
 }

@@ -1,0 +1,37 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+const MESSAGE_OVERRIDES = Object.freeze({
+    'XChain transaction receipt': 'PartyWallet transaction receipt',
+    'Login with XChain': 'Login with PartyWallet',
+    'Allow XChain': 'Allow PartyWallet',
+    'XChain Recovery Wallet': 'PartyWallet Recovery Wallet',
+    'Multi-chain wallet for the XChain platform.': 'The open-source, non-custodial wallet for Counterparty and Dogeparty.',
+    'A self-custodial wallet for the XChain Platform.': 'A self-custodial wallet for Counterparty and Dogeparty.',
+    'XChain': 'PartyWallet',
+    'The encoder this wallet asks to build XChain actions into transactions on this network. Leave it empty to use the default.': 'The encoder this wallet asks to build Counterparty and Dogeparty actions into transactions on this network. Leave it empty to use the default.',
+});
+
+const PRODUCT_PHRASES = Object.freeze([
+    ['XChain Wallet', 'PartyWallet'],
+    ['The XChain Platform', 'PartyWallet'],
+    ['the XChain Platform', 'PartyWallet'],
+    ['The XChain platform', 'PartyWallet'],
+    ['the XChain platform', 'PartyWallet'],
+    ['XChain Platform', 'PartyWallet'],
+    ['XChain platform', 'PartyWallet'],
+]);
+
+/** Return a branded copy of one flat English message catalog. */
+export function brandEnglishMessages(messages) {
+    return Object.fromEntries(Object.entries(messages).map(([key, value]) => {
+        if (typeof value !== 'string') return [key, value];
+        if (Object.hasOwn(MESSAGE_OVERRIDES, value)) return [key, MESSAGE_OVERRIDES[value]];
+        const branded = PRODUCT_PHRASES.reduce(
+            (text, [source, replacement]) => text.replaceAll(source, replacement),
+            value,
+        );
+        return [key, branded];
+    }));
+}

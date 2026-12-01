@@ -1926,7 +1926,8 @@ function notificationRowGroups({ row, notificationProps, onOpen = () => {} }) {
             title: 'Desktop notifications',
             icon: Icon.BellIcon,
             line: 'Needed before any alert below',
-            help: 'The browser or system asks once whether XChain Wallet may show notifications; the alerts below need it.',
+            // PartyWallet fork seam: Brand visible notification guidance through shared branding.
+            help: `The browser or system asks once whether ${branding.PRODUCT_NAME} may show notifications; the alerts below need it.`,
             control: { kind: 'custom', Component: NotificationsPermissionInlineRow },
         }] }] : []),
         { label: 'Events', rows: EVENT_ROWS.map(([key, icon, line, help]) => ({

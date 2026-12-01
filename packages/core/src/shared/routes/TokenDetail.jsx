@@ -84,6 +84,8 @@ import { chainReadFailed, sumTickOnChain } from '../utils/walletBalanceShape.js'
 import styles from './TokenDetail.module.css';
 import { ActionList, ActionListItem } from '../components/ActionList.jsx';
 import { buildActionEntries } from '../actionEntries.js';
+// PartyWallet fork seam: filter navigation-backed token controls by the fork allowlist.
+import { filterPartyViewTargets } from '../../../../party/src/visibility/index.js';
 import { ENTRY_ICON } from './ActionsMenu.jsx';
 import { useWalletMode } from '../hooks/useWalletMode.js';
 import { useConfirmModal } from '../hooks/useConfirmModal.js';
@@ -691,12 +693,12 @@ function TokenDetailContent({
     );
     // Actions | Details | History, Actions selected first. Market figures are
     // rows in the Details list.
-    const tabs = [
+    const tabs = filterPartyViewTargets([
         { id: 'actions', label: tabLabel(Icon.ZapIcon, t('tokenDetail.tabs.actions')) },
         { id: 'details', label: tabLabel(Icon.InfoIcon, t('tokenDetail.tabs.details')) },
         !isNative ? { id: 'files', label: tabLabel(Icon.DocumentIcon, t('tokenDetail.tabs.files')) } : null,
-        { id: 'history', label: tabLabel(Icon.HistoryIcon, t('tokenDetail.tabs.history')) },
-    ].filter(Boolean);
+        { id: 'history', targetView: 'history', label: tabLabel(Icon.HistoryIcon, t('tokenDetail.tabs.history')) },
+    ].filter(Boolean));
     const [activeTab, setActiveTab] = useState('actions');
     const chooseTab = useCallback((nextTab) => {
         setActiveTab(nextTab);
@@ -884,9 +886,10 @@ function TokenDetailContent({
             : tokenPriceValue !== null);
     // More info holds the secondary per-asset entries; the tile stays in the
     // row even when the list is empty.
-    const moreItems = [
+    const moreItems = filterPartyViewTargets([
         typeof onViewActivity === 'function' ? {
             id: 'history',
+            targetView: 'history',
             label: 'History',
             Icon: Icon.HistoryIcon,
             onSelect: onViewActivity,
@@ -936,11 +939,12 @@ function TokenDetailContent({
         } : null,
         !isNative && !manageActions && typeof onManageToken === 'function' ? {
             id: 'manage',
+            targetView: 'manage-token',
             label: 'Manage',
             Icon: Icon.GearIcon,
             onSelect: onManageToken,
         } : null,
-    ].filter(Boolean);
+    ].filter(Boolean));
 
     // More's information items are links in the Details tab.
     const DETAIL_LINK_IDS = ['supply-history', 'holders'];
@@ -958,6 +962,7 @@ function TokenDetailContent({
         core: [
             {
                 id: 'send',
+                targetView: 'send',
                 label: t('tokenDetail.actions.send'),
                 description: t('tokenDetail.actionDescriptions.send', { tick }),
                 Icon: Icon.SendIcon,
@@ -966,6 +971,7 @@ function TokenDetailContent({
             },
             {
                 id: 'receive',
+                targetView: 'receive',
                 label: t('tokenDetail.actions.receive'),
                 description: t('tokenDetail.actionDescriptions.receive', { tick }),
                 Icon: Icon.ReceiveIcon,
@@ -975,6 +981,7 @@ function TokenDetailContent({
             typeof onBuy === 'function'
                 ? {
                     id: 'exchange',
+                    targetView: 'markets',
                     label: t('tokenDetail.actions.exchange'),
                     description: t('tokenDetail.actionDescriptions.exchange', { tick }),
                     Icon: Icon.MarketIcon,
@@ -1032,6 +1039,7 @@ function TokenDetailContent({
         manage: !isNative && !manageActions && typeof onManageToken === 'function'
             ? {
                 id: 'manage',
+                targetView: 'manage-token',
                 label: t('tokenDetail.actions.manage'),
                 description: t('tokenDetail.actionDescriptions.manage', { tick }),
                 Icon: Icon.GearIcon,
@@ -1556,8 +1564,8 @@ function buildAssetActionTiles({
             .filter((e) => TOKEN_OWNER_ACTION_IDS.has(e.id) && !REGISTRY_OWNER_IDS_IN_GROUPS.has(e.id))
             .map(registryTile)
         : [];
-    const main = [...core.filter(Boolean), ...holder, ...tail.filter(Boolean)];
-    const ownerTiles = [manage, ...owner].filter(Boolean);
+    const main = filterPartyViewTargets([...core.filter(Boolean), ...holder, ...tail.filter(Boolean)]);
+    const ownerTiles = filterPartyViewTargets([manage, ...owner].filter(Boolean));
     return { main, owner: ownerTiles, ownerExtra };
 }
 

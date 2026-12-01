@@ -52,6 +52,8 @@ import local from './AddressList.module.css';
 // The coin families the shared filter's network picker offers.
 const NETWORK_FAMILIES = ['bitcoin', 'litecoin', 'dogecoin'];
 import wifStyles from './AddressList.wif.module.css';
+// PartyWallet fork seam: source watch-address copy from the fork layer.
+import { WATCH_MESSAGES } from '../../../../party/src/watch/messages.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 const ADDRESS_WINDOW_SIZE = 100;
@@ -176,6 +178,8 @@ export function AddressList({
     onSelectedAddressChange,
     onDetailBack,
     onExportBackup,
+    // PartyWallet fork seam: opens the watch-only address form.
+    onWatchAddress,
     networkFilter = 'all',
     tokenQuery = '',
     pickerMode = false,
@@ -976,6 +980,21 @@ export function AddressList({
                             {t('routes.addressList.importAddress')}
                         </Button>
                     </li>
+                    {/* PartyWallet fork seam: watch-only address entry. */}
+                    {onWatchAddress ? (
+                        <li>
+                            <Button
+                                type="button"
+                                role="menuitem"
+                                className={local.addMenuItem}
+                                onClick={() => { setAddMenuOpen(false); onWatchAddress(); }}
+                                data-testid="address-watch-address"
+                            >
+                                <span className={local.addMenuIcon} aria-hidden="true"><Icon.AddressIcon /></span>
+                                {WATCH_MESSAGES.title}
+                            </Button>
+                        </li>
+                    ) : null}
                 </ul>
             ) : null}
         </div>

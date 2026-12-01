@@ -13,7 +13,10 @@
 // The license-full-text smoke ignores whitespace while pinning the wording, so
 // any edit to LICENSE.md must be mirrored here (re-run scripts to regenerate).
 
-export const LICENSE_SUMMARY = `XChain Wallet is free, open-source software, licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+// PartyWallet fork seam: Brand the user-facing summary without changing canonical license text.
+import { PRODUCT_NAME } from './branding/branding.js';
+
+export const LICENSE_SUMMARY = `${PRODUCT_NAME} is free, open-source software, licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
 
 You are free to use, study, share, and modify it. If you distribute a modified version or run one as a network service, you must make your changes available under the same license.
 

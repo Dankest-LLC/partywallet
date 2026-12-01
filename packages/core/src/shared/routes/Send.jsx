@@ -1254,6 +1254,14 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             setPasteHint(secretKind === 'wif'
                 ? 'That looks like a private key, not a payment address. To import it, open Settings and choose Import private key.'
                 : t('scan.error.mnemonic'));
+        } else if (detected.type === 'unknown' && /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+            // PartyWallet fork seam: reject payment schemes removed from the bundled registry.
+            e.preventDefault();
+            setPastedRecipient(null);
+            setPasteHint(null);
+            setToError(null);
+            setPasteWarning('This payment request names a network this wallet cannot use.');
+            return;
         } else if (detected.type === 'bip21') {
             e.preventDefault();
             const parts = detected.parts;

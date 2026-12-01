@@ -66,12 +66,13 @@ function HardwareWalletGlyph() {
 // language screens covering the mental model a crypto newcomer needs
 // before the create/import fork. Copy avoids jargon ("gas", "network")
 // per the wallet's single product voice (§21.7).
+// PartyWallet fork seam: Brand onboarding and license copy through shared branding.
 const EXPLAINER_FRAMES = [
     {
         id: 'self-custody',
         icon: <Icon.LockIcon />,
         title: 'Your Wallet',
-        body: 'XChain Platform gives you a self-custodial wallet. Your assets stay on their blockchains, and your keys authorize each transaction. XChain Platform cannot access or freeze your funds.',
+        body: `${branding.PRODUCT_NAME} gives you a self-custodial wallet. Your assets stay on their blockchains, and your keys authorize each transaction. ${branding.PRODUCT_NAME} cannot access or freeze your funds.`,
     },
     {
         id: 'recovery-phrase',
@@ -89,7 +90,7 @@ const EXPLAINER_FRAMES = [
         id: 'multi-chain',
         icon: <Icon.TokenIcon />,
         title: 'Supported Networks',
-        body: 'Use the XChain Platform on Bitcoin, Litecoin, and Dogecoin, the networks supported today. Each network has its own addresses here, kept separate so you always know where you are acting.',
+        body: `Use ${branding.PRODUCT_NAME} for Counterparty on Bitcoin and Dogeparty on Dogecoin. Each network has its own addresses here, kept separate so you always know where you are acting.`,
     },
 ];
 
@@ -114,13 +115,13 @@ const LICENSE_SUMMARY = [
         critical: true,
     },
     {
-        text: 'XChain Platform keeps your recovery phrase on this device and does not upload it to a server. Store an offline copy in a safe place. XChain Platform and support cannot retrieve it for you.',
+        text: `${branding.PRODUCT_NAME} keeps your recovery phrase on this device and does not upload it to a server. Store an offline copy in a safe place. ${branding.PRODUCT_NAME} and support cannot retrieve it for you.`,
         critical: true,
     },
     { text: `${branding.PRODUCT_NAME} does not withhold or report taxes. You are responsible for your keys, transactions, and any tax or legal obligations.` },
-    { text: 'Verify downloads from official XChain Platform sources and check the release signatures.' },
-    { text: 'Software and tokens shown in XChain Platform may be subject to local laws on financial instruments, securities, money transmission, anti-money-laundering, or sanctions. Do not use the software where doing so is unlawful or to facilitate unlawful activity.' },
-    { text: 'Some XChain Platform features connect to third-party software, including hardware wallets and the dApp bridge. Those tools have their own security and reliability risks.' },
+    { text: `Verify downloads from official ${branding.PRODUCT_NAME} sources and check the release signatures.` },
+    { text: `Software and tokens shown in ${branding.PRODUCT_NAME} may be subject to local laws on financial instruments, securities, money transmission, anti-money-laundering, or sanctions. Do not use the software where doing so is unlawful or to facilitate unlawful activity.` },
+    { text: `Some ${branding.PRODUCT_NAME} features connect to third-party software, including hardware wallets and the dApp bridge. Those tools have their own security and reliability risks.` },
     { text: `The full license is in ${LICENSE_FILE} in the source repository. Continue only if you agree.` },
 ];
 

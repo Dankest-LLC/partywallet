@@ -1,10 +1,10 @@
 {
     "manifest_version": 3,
-    "name": "XChain Wallet",
+    "name": "PartyWallet",
     "version": "0.343.1",
     "version_name": "0.343.1",
-    "description": "Self-custodial wallet for the XChain Platform. Current chain support: Bitcoin, Litecoin, and Dogecoin.",
-    "homepage_url": "https://github.com/XChain-Platform/xchain-wallet",
+    "description": "Self-custodial wallet for Counterparty and Dogeparty.",
+    "homepage_url": "https://partywallet.io",
     "icons": {
         "16": "icons/icon-16.png",
         "32": "icons/icon-32.png",
@@ -12,7 +12,7 @@
         "128": "icons/icon-128.png"
     },
     "action": {
-        "default_title": "XChain Wallet",
+        "default_title": "PartyWallet",
         "default_popup": "popup.html",
         "default_icon": {
             "16": "icons/icon-16.png",
@@ -30,13 +30,13 @@
             "suggested_key": {
                 "default": "Alt+Shift+X"
             },
-            "description": "Open XChain Wallet"
+            "description": "Open PartyWallet"
         },
         "lock-wallet": {
             "suggested_key": {
                 "default": "Alt+Shift+L"
             },
-            "description": "Lock XChain Wallet"
+            "description": "Lock PartyWallet"
         }
     },
     "side_panel": {
@@ -73,7 +73,7 @@
     "protocol_handlers": [
         {
             "protocol": "web+xchain",
-            "name": "XChain Wallet",
+            "name": "PartyWallet",
             "uriTemplate": "popup.html?uri=%s"
         }
     ],

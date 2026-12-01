@@ -24,6 +24,8 @@ import { useSettings } from '../hooks/useSettings.js';
 import { useWalletMode } from '../hooks/useWalletMode.js';
 import { isDemoWallet } from '../../flows/demoMode.js';
 import { useToast } from '../components/ToastHost.jsx';
+// PartyWallet fork seam: Brand native share copy through the shared product name.
+import { PRODUCT_NAME } from '../../branding/branding.js';
 import { copyText } from '../clipboard.js';
 import { shareContent, ShareOutcome, toWebShareData } from '../share.js';
 import { dataUrlToBlob } from '../dataUrl.js';
@@ -916,10 +918,10 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
         const asset = reqTick.trim().toUpperCase() || nativeTicker || descriptor?.displayName || 'funds';
         const amount = reqAmount.trim();
         const shareData = {
-            title: `Receive ${asset} with XChain`,
+            title: `Receive ${asset} with ${PRODUCT_NAME}`,
             text: amount
-                ? `Send ${amount} ${asset} to this XChain wallet.`
-                : `Send ${asset} to this XChain wallet.`,
+                ? `Send ${amount} ${asset} to this ${PRODUCT_NAME} address.`
+                : `Send ${asset} to this ${PRODUCT_NAME} address.`,
             url: qrUri,
         };
         const nav = typeof navigator === 'undefined' ? null : navigator;

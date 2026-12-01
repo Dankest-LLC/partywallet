@@ -71,6 +71,8 @@ import {
 import { ROW, ROW_HINT, STACK, SettingsLoadError, Status } from './_settingsPrimitives.jsx';
 import { t } from '../../../i18n/index.js';
 import { userFacingMessage } from '../../utils/userFacingMessage.js';
+// PartyWallet fork seam: Brand notification permission copy through the shared product name.
+import { PRODUCT_NAME } from '../../../branding/branding.js';
 import '../../../i18n/locales/en/settings.js';
 import '../../../i18n/locales/en/alerts.js';
 
@@ -235,12 +237,12 @@ function PermissionRow({ access }) {
     if (!supported) return null;
 
     let hint = extensionSupported
-        ? 'Optional. Allows XChain Wallet to show the transaction, payment, market, and governance alerts you select. You can revoke access here at any time.'
+        ? `Optional. Allows ${PRODUCT_NAME} to show the transaction, payment, market, and governance alerts you select. You can revoke access here at any time.`
         : 'Not enabled';
     let action = null;
     if (permission === 'granted') {
         hint = extensionSupported
-            ? 'Allowed. XChain Wallet can show the alert categories you select below.'
+            ? `Allowed. ${PRODUCT_NAME} can show the alert categories you select below.`
             : 'Allowed. Use the categories below to choose which notifications you receive.';
         if (extensionSupported) {
             action = (

@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useEffect, useSyncExternalStore } from 'react';
+// PartyWallet fork seam: Read the user-facing product name from shared branding.
+import { PRODUCT_NAME } from '../../branding/branding.js';
 
-const APP_TITLE = 'XChain Wallet';
+const APP_TITLE = PRODUCT_NAME;
 
 const KNOWN_ROUTES = new Set([
     'home', 'send', 'send-picker', 'receive', 'scan',
