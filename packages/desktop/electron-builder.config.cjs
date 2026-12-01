@@ -44,6 +44,8 @@ const { assertMacosSigningMaterial, macosSigningStatus } = require('./scripts/ma
 const {
     installSnapcraftDesktopCompatibility,
 } = require('./scripts/snapcraft-desktop.cjs');
+// PartyWallet fork seam: apply store and installer identity outside the upstream config.
+const { applyPartyDesktopIdentity } = require('../party/src/desktop/identity.cjs');
 
 const SNAPCRAFT_DESKTOP_NORMALIZATIONS = new WeakMap();
 
@@ -1368,4 +1370,5 @@ const config = {
     },
 };
 
-module.exports = config;
+// PartyWallet fork seam: overlay fork identity after upstream config construction.
+module.exports = applyPartyDesktopIdentity(config, { stagingFeedUrl: STAGING_FEED_URL });

@@ -36,30 +36,18 @@ const SHELLS = {
 };
 
 const SHELL_ONLY = {
-    routes: {
-        // PartyWallet fork seam: desktop gets the watch-address form with its store build (PW-020).
-        'watch-address': {
-            shells: ['web', 'extension'],
-            reason: 'Web and the extension popup have the watch-address form; desktop receives it with its PartyWallet build under PW-020.',
-        },
-    },
+    routes: {},
     messaging: {
-        // PartyWallet fork seam: desktop gets watch-address messaging with its store build (PW-020).
-        addWatchAddressRequest: {
-            shells: ['web', 'extension'],
-            reason: 'Web and the extension popup expose watch-address messaging; desktop receives it under PW-020.',
-        },
         reportAutoLock: {
             shells: ['desktop', 'extension'],
             reason: 'Desktop and extension keys outlive their renderers, while closing the plain web tab already clears its in-memory key.',
         },
     },
     props: {
-        // PartyWallet fork seam: desktop gets the watch-address entry with its store build (PW-020).
-        'AddressList.onWatchAddress': {
-            shells: ['web', 'extension'],
-            kind: 'known-gap',
-            reason: 'Web and the extension popup open the watch-address form; desktop receives it under PW-020.',
+        'WatchAddressForm.variant': {
+            shells: ['extension'],
+            kind: 'intended',
+            reason: 'Only the extension popup uses the compact watch-address form layout.',
         },
         'CreateWallet.staleGuard': {
             shells: ['extension'],

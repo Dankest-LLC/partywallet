@@ -10,7 +10,8 @@
 
 import { WALLET_VERSION } from '@xchain-wallet/core/buildInfo.js';
 
-export const DESKTOP_PRODUCT_NAME = 'XChain Wallet';
+// PartyWallet fork seam: brand native windows, menus, tray text, and About metadata.
+export const DESKTOP_PRODUCT_NAME = 'PartyWallet';
 export const DESKTOP_WINDOW_TITLE = DESKTOP_PRODUCT_NAME;
 
 /** Native About-panel metadata uses the same version as Settings > About. */

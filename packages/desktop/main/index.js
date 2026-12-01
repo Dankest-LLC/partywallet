@@ -55,6 +55,8 @@ import * as sdkModule from 'xchain-sdk';
 // The pre-flight amount validators sit on no SDK index export, so they are read by path.
 import * as preflightNumeric from 'xchain-sdk/src/preflight/numeric.js';
 import * as preflightAmountFormat from 'xchain-sdk/src/preflight/checks/amount_format.js';
+// PartyWallet fork seam: replace adaptXChainSDK with protocol-backed PartyWallet reads.
+import { createPartySdkFactory } from '../../party/src/sdk/createPartySdkFactory.js';
 
 import { IPC_CHANNEL } from './messageHost.js';
 // Pre-host + runtime helpers live in the pure-JS runtime module so the
@@ -519,7 +521,8 @@ if (typeof XChainSDK !== 'function') {
         + 'refusing to start rather than fall back to a mock SDK (it serves fake data).',
     );
 }
-const REAL_SDK_FACTORY = sdkLib.adaptXChainSDK(XChainSDK);
+// PartyWallet fork seam: build protocol clients behind the unchanged SDK registry contract.
+const REAL_SDK_FACTORY = createPartySdkFactory(XChainSDK);
 
 function buildRuntime() {
     const userData = app.getPath('userData');

@@ -89,7 +89,8 @@ import {
 import { reportMainFailure } from './errorBoundary.js';
 
 /** Where the signed release manifests live. Matches the publish block. */
-export const UPDATE_FEED_BASE_URL = 'https://downloads.xchain.io/wallet/';
+// PartyWallet fork seam: verify desktop updates against PartyWallet release manifests.
+export const UPDATE_FEED_BASE_URL = 'https://releases.partywallet.io/';
 
 /**
  * Headers pinned on every update request, and the reason is one header.

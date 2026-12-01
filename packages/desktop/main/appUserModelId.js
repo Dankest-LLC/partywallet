@@ -25,7 +25,8 @@
 // test/unit/desktop/appUserModelId.test.js holds this id equal to
 // electron-builder.config.cjs `appId`.
 
-export const WINDOWS_APP_USER_MODEL_ID = 'io.xchain.wallet.desktop';
+// PartyWallet fork seam: match the installer identity applied by the fork config.
+export const WINDOWS_APP_USER_MODEL_ID = 'io.partywallet.app.desktop';
 
 /**
  * Claim the installer's AppUserModelID on a Windows desktop install.

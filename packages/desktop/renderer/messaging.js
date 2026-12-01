@@ -201,6 +201,11 @@ export function importWifRequest(opts) {
     return /** @type {any} */ (sendMessage('wallet.importWif', opts));
 }
 
+// PartyWallet fork seam: add a watch-only address through the fork flow.
+export function addWatchAddressRequest(opts) {
+    return /** @type {any} */ (sendMessage('wallet.addWatchAddress', opts));
+}
+
 /**
  * §19.4 / G036: restore an encrypted backup envelope.
  * @param {{ fileContent: string, password: string, onConflict?: 'overwrite' | 'preserve' | 'error' }} opts

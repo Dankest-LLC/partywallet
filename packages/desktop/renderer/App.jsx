@@ -133,6 +133,8 @@ import { ProjectRosterForm } from '@xchain-wallet/core/shared/routes/ProjectRost
 import { ParallelComposer } from '@xchain-wallet/core/shared/routes/ParallelComposer.jsx';
 import { BatchComposerForm } from '@xchain-wallet/core/shared/routes/BatchComposerForm.jsx';
 import { AddressList } from '@xchain-wallet/core/shared/routes/AddressList.jsx';
+// PartyWallet fork seam: load the fork-only watch-address form.
+import { WatchAddressForm } from '../../party/src/watch/WatchAddressForm.jsx';
 import { ViewPrivateKey } from '@xchain-wallet/core/shared/routes/ViewPrivateKey.jsx';
 import { KeyQR } from '@xchain-wallet/core/shared/components/KeyQR.jsx';
 import { AddressPreferencesForm } from '@xchain-wallet/core/shared/routes/AddressPreferencesForm.jsx';
@@ -2523,10 +2525,41 @@ function AppInner() {
                     />
                 );
             }
+            // PartyWallet fork seam: add and activate a watch-only address.
+            if (unlockedView === 'watch-address' && activeWalletId) {
+                return (
+                    <WatchAddressForm
+                        walletId={activeWalletId}
+                        accountId={activeAccountId || undefined}
+                        developerMode={settings?.developerMode === true}
+                        onAdd={async (input) => {
+                            const result = await messaging.addWatchAddressRequest({
+                                walletId: activeWalletId,
+                                accountId: activeAccountId || undefined,
+                                ...input,
+                            });
+                            const added = result?.address;
+                            if (added?.id) {
+                                await messaging.setActiveAddress(
+                                    activeAccountId || added.accountId,
+                                    added.chainId || input.chainId,
+                                    added.id,
+                                    activeWalletId,
+                                );
+                            }
+                            return result;
+                        }}
+                        onBack={goBack}
+                        onSuccess={() => setUnlockedView('home')}
+                    />
+                );
+            }
             if (unlockedView === 'addresses' && activeWalletId) {
                 return (
                     <AddressList
                         walletId={activeWalletId}
+                        // PartyWallet fork seam: open the watch-only address form.
+                        onWatchAddress={() => setUnlockedView('watch-address')}
                         // A private key import offers the backup file at once (ruling 2026-11-16).
                         onExportBackup={() => {
                             setWalletDetailsId(activeWalletId);
