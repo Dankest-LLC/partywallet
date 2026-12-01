@@ -500,9 +500,10 @@ function createPartySdk(XChainSDKClass, options, config) {
         if (type === 'token') {
             const queryText = String(address ?? '').trim().toUpperCase();
             if (!queryText) return { data: [], total: 0 };
-            const response = typeof query.searchAssets === 'function'
-                ? await query.searchAssets({ query: queryText, limit: opts.limit })
-                : [await query.getAssetInfo({ asset: queryText })].filter(Boolean);
+            const asset = config.protocol === 'counterparty'
+                ? await query.getAssetInfo(queryText)
+                : await query.getAssetInfo({ asset: queryText });
+            const response = [asset].filter(Boolean);
             const allRows = uniqueOwnedTokenRows(response);
             const limit = positiveInteger(opts.limit, 20);
             const data = allRows.slice(0, limit);

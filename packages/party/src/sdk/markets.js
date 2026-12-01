@@ -488,6 +488,9 @@ export function createPartyMarketMethods(query, config) {
                 : decimalRatio(row.give_amount, row.get_amount);
             return price ? {
                 ...row,
+                // Omit block expiry because the market summary reads this field as Unix time.
+                state: { ...row.state, expiration: null },
+                expiration: null,
                 price,
                 amount: sellingBase ? row.give_amount : row.get_amount,
                 type: sellingBase ? 'sell' : 'buy',
@@ -531,6 +534,7 @@ export function createPartyMarketMethods(query, config) {
             price,
             amount: restingOrderSellsBase ? giveAmount : getAmount,
             type: restingOrderSellsBase ? 'buy' : 'sell',
+            // Keep Counterparty's settlement timestamp; it exposes no match-block timestamp.
             timestamp: raw.timestamp ?? raw.block_time ?? blockTimes.get(Number(raw.block_index)) ?? null,
         };
     }
@@ -612,10 +616,19 @@ export function createPartyMarketMethods(query, config) {
     async function readDetail(kind, hash, reference) {
         const method = kind === 'order' ? 'getOrder' : 'getDispenser';
         if (typeof query[method] !== 'function') throw new Error(`${method} is unavailable`);
-        const response = await query[method]({ hash, verbose: true });
+        const [response, pendingMatches] = await Promise.all([
+            query[method]({ hash, verbose: true }),
+            kind === 'order' && typeof query.getOrderMatches === 'function'
+                ? Promise.resolve(query.getOrderMatches({
+                    orderHash: hash,
+                    status: 'pending',
+                    ...pageOptions(),
+                })).catch(() => null)
+                : null,
+        ]);
         const raw = detailOf(response);
         const row = kind === 'order'
-            ? await orderRow(raw, reference)
+            ? await orderRow(raw, reference, pendingOrderHashes(pendingMatches))
             : await dispenserRow(raw, reference);
         if (!row) throw new Error(`${method} returned no row`);
         return kind === 'order' ? row : { action: row, dispenser: row };

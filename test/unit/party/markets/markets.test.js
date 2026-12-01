@@ -223,6 +223,44 @@ describe('PartyWallet market adapter', () => {
         }));
     });
 
+    it.each([
+        ['Counterparty', BTC_CONFIG],
+        ['Dogeparty', DOGE_CONFIG],
+    ])('keeps a fully matched %s order detail open while payment is pending', async (_name, config) => {
+        const pending = {
+            tx0_hash: ORDER_HASH,
+            tx1_hash: '34'.repeat(32),
+            status: 'pending',
+        };
+        const query = {
+            getOrder: vi.fn(async () => counterpartyOrder({
+                status: 'filled',
+                give_remaining_normalized: '0',
+                get_remaining_normalized: '0',
+            })),
+            getOrderMatches: vi.fn(async () => ({ result: [pending], result_count: 1 })),
+        };
+        const markets = createPartyMarketMethods(query, config);
+
+        const detail = await markets.getAction(ORDER_HASH);
+
+        expect(query.getOrderMatches).toHaveBeenCalledTimes(1);
+        expect(query.getOrderMatches).toHaveBeenCalledWith({
+            orderHash: ORDER_HASH,
+            status: 'pending',
+            limit: 100,
+            offset: 0,
+            verbose: true,
+        });
+        expect(detail).toMatchObject({
+            current_status: 'open',
+            coinpay_status: 'pending_coinpay',
+            give_remaining: null,
+            get_remaining: null,
+            state: { status: 'open', give_remaining: null },
+        });
+    });
+
     it('queries both sides of an asset pair and excludes closed orders from the book', async () => {
         const closed = counterpartyOrder({
             tx_index: 78,
@@ -411,6 +449,7 @@ describe('PartyWallet market adapter', () => {
         const query = {
             getOrders: vi.fn(async () => ({ result: [counterpartyOrder({
                 status: 'filled',
+                expire_index: 1_234,
                 give_remaining: 0,
                 give_remaining_normalized: '0',
                 get_remaining: 0,
@@ -433,6 +472,8 @@ describe('PartyWallet market adapter', () => {
             give_remaining: null,
             get_remaining: null,
             type: 'sell',
+            expiration: null,
+            state: expect.objectContaining({ expiration: null }),
         })]);
         const row = response.data[0];
         expect(deriveStatus({ key: 'pending-order', row, fill: fillStateOf(row) }, new Set(), 1_800_000_000))
@@ -675,6 +716,37 @@ describe('protocol order and dispenser detail endpoints', () => {
             method: 'get_blocks',
             params: { block_indexes: [177, 178] },
         });
+    });
+
+    it('sorts Dogeparty pair matches newest first by block and match transaction', async () => {
+        const oldest = { id: 'oldest', block_index: 180, tx0_index: 8, tx1_index: 9 };
+        const newest = { id: 'newest', block_index: 182, tx0_index: 12, tx1_index: 13 };
+        const middleLater = { id: 'middle-later', block_index: 181, tx0_index: 10, tx1_index: 12 };
+        const middleEarlier = { id: 'middle-earlier', block_index: 181, tx0_index: 9, tx1_index: 11 };
+        let matchRead = 0;
+        const fetch = vi.fn(async (_url, init) => {
+            const request = JSON.parse(String(init.body));
+            const result = request.method === 'get_order_matches'
+                ? (matchRead++ === 0 ? [oldest, middleEarlier] : [newest, middleLater])
+                : [];
+            return Response.json({ jsonrpc: '2.0', id: request.id, result });
+        });
+        const client = new DogepartyQueryClient({
+            nodeUrls: ['https://dogeparty.example/rpc/'],
+            explorerUrls: [],
+            nativeBalanceSources: [],
+            fetch,
+        });
+
+        const matches = await client.getOrderMatches({
+            asset1: 'PWXDPSVN',
+            asset2: 'XDP',
+            status: 'completed',
+        });
+
+        expect(matches.map((row) => row.id)).toEqual([
+            'newest', 'middle-later', 'middle-earlier', 'oldest',
+        ]);
     });
 
     it('converts Core regtest owner filters to Dogeparty aliases', async () => {

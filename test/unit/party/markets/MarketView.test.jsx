@@ -17,6 +17,7 @@ vi.mock('../../../../packages/core/src/shared/useMessaging.js', () => ({
 
 import { MarketView } from '../../../../packages/core/src/shared/routes/MarketView.jsx';
 import { OrderDetail } from '../../../../packages/core/src/shared/routes/OrderDetail.jsx';
+import { OpenOrdersPanel } from '../../../../packages/core/src/shared/components/OpenOrdersPanel.jsx';
 
 const MATCH_ID = `${'12'.repeat(32)}_${'34'.repeat(32)}`;
 
@@ -130,5 +131,60 @@ describe('PartyWallet MarketView', () => {
 
         expect(await screen.findByRole('button', { name: /^Cancel order/ })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /^Edit order/ })).toBeNull();
+    });
+
+    it('shows a matched order awaiting payment in the market My Orders list', async () => {
+        const owner = 'bc1qpartywalletmarketowner';
+        const orderHash = 'ab'.repeat(32);
+        const markets = createPartyMarketMethods({
+            getOrders: vi.fn(async () => ({ result: [{
+                tx_index: 77,
+                tx_hash: orderHash,
+                source: owner,
+                give_asset: 'CARD',
+                give_asset_info: { divisible: false },
+                give_quantity: 2,
+                give_remaining: 0,
+                get_asset: 'XCP',
+                get_asset_info: { divisible: true },
+                get_quantity: 300_000_000,
+                get_remaining: 0,
+                expire_index: 1_234,
+                status: 'filled',
+            }], result_count: 1 })),
+            getOrderMatches: vi.fn(async ({ status }) => status === 'pending' ? ({ result: [{
+                tx0_hash: orderHash,
+                tx1_hash: '34'.repeat(32),
+                status: 'pending',
+            }], result_count: 1 }) : ({ result: [], result_count: 0 })),
+        }, {
+            protocol: 'counterparty',
+            nativeAsset: 'BTC',
+            protocolAsset: 'XCP',
+        });
+        messaging = {
+            getAddressesByChain: vi.fn(async () => ({
+                'bitcoin-mainnet': [{ id: 'owner', address: owner }],
+            })),
+            getMarketOrders: vi.fn(({ tick1, tick2, address }) => (
+                markets.getMarketOrders(tick1, tick2, address)
+            )),
+            getMarketHistory: vi.fn(async () => ({ data: [] })),
+        };
+
+        render(
+            <OpenOrdersPanel
+                walletId="party-market-wallet"
+                chainId="bitcoin-mainnet"
+                tick1="CARD"
+                tick2="XCP"
+                status="all"
+            />,
+        );
+
+        expect(await screen.findByText(/^open$/i)).toBeInTheDocument();
+        expect(screen.getByText('1.5')).toBeInTheDocument();
+        expect(screen.getByText('2')).toBeInTheDocument();
+        expect(screen.queryByText('No orders on this market yet.')).toBeNull();
     });
 });

@@ -149,6 +149,19 @@ function uniqueNodeRows(values: readonly unknown[]): unknown[] {
   });
 }
 
+function newestOrderMatches(values: readonly unknown[]): unknown[] {
+  const indexOf = (row: unknown, field: string): number => {
+    if (!row || typeof row !== "object" || Array.isArray(row)) return -1;
+    const value = Number((row as JsonObject)[field]);
+    return Number.isSafeInteger(value) ? value : -1;
+  };
+  return [...values].sort((left, right) =>
+    indexOf(right, "block_index") - indexOf(left, "block_index")
+    || indexOf(right, "tx1_index") - indexOf(left, "tx1_index")
+    || indexOf(right, "tx0_index") - indexOf(left, "tx0_index")
+  );
+}
+
 async function transactionId(hex: string, label: string): Promise<string> {
   const transaction = hexBytes(hex, label);
   const transactionBuffer = new ArrayBuffer(transaction.length);
@@ -989,7 +1002,7 @@ export class DogepartyQueryClient implements QueryClient {
           ...statusFilters,
         ]),
       ]);
-      const pair = uniqueNodeRows([...forward, ...reverse]);
+      const pair = newestOrderMatches(uniqueNodeRows([...forward, ...reverse]));
       return protocolAddress
         ? pair.filter((row) => row && typeof row === "object" && !Array.isArray(row)
           && ((row as JsonObject).tx0_address === protocolAddress
