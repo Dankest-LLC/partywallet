@@ -12,6 +12,13 @@ const UPDATE_HOSTS = 'PartyWallet intentionally takes updates only from PartyWal
 const PROVIDER = 'PartyWallet injects its own window.partywallet provider and message channel so XChain Wallet is never mistaken for it.';
 const SERVERS = 'PartyWallet replaces the explorer, encoder and hub fields with one Counterparty or Dogeparty server field.';
 const FORK_E2E = 'PartyWallet adds a fork-only live-balance E2E flow with an explicit startup opt-out.';
+const EXPLORERS = 'PartyWallet intentionally routes public links through Tokenscan, mempool.space and dogechain.info instead of XChain Explorer, and gives regtest no explorer link.';
+const PROTOCOL_SOURCE = 'PartyWallet intentionally passes the source address to protocol broadcasters.';
+const BROADCAST_SOURCE = 'PartyWallet intentionally carries the source address through protocol broadcast calls.';
+const DISABLED_WATCHERS = 'PartyWallet intentionally disables polling services its protocol adapters do not support.';
+const PRICE_SOURCES = 'PartyWallet intentionally prices through CoinGecko with a Kraken fallback instead of XChain explorer price endpoints.';
+const DEMO_DATA = 'PartyWallet intentionally replaces upstream demo holdings and activity with Counterparty and Dogeparty fixtures.';
+const FORK_TEST = 'PartyWallet fork-only coverage resolves an SDK deep path outside the upstream inventory.';
 
 function pins(file, reason, tests, { wholeFile = false } = {}) {
     return tests.map((test) => Object.freeze({ file, test, reason, wholeFile }));
@@ -644,6 +651,657 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
     ]),
     ...pins('test/unit/e2e/testnet_ui_names.test.js', FORK_E2E, [
         'lets only the live testnet wallets unlock without mainnet balances',
+    ]),
+    // Record the pins from the 2026-12-01 full-suite classification.
+    ...pins('test/unit/approval/connectApprovalChains.test.jsx', LITECOIN, [
+        "puts the two permission lines under Accounts and shows one row per coin family",
+    ]),
+    ...pins('test/unit/background/broadcastQueueTwoPhaseReveal.test.js', PROTOCOL_SOURCE, [
+        "rebuilds commit and reveal as one entry and sends both in order",
+    ]),
+    ...pins('test/unit/background/customChainsRestoreReconcile.test.js', LITECOIN, [
+        "reports a bundled client dropped by a restored endpoint override",
+    ]),
+    ...pins('test/unit/background/endpointOverridesNetworkEvent.test.js', LITECOIN, [
+        "reports the chain whose endpoint moved, and publishes no network event",
+        "still saves when the follow-up hook throws",
+    ]),
+    ...pins('test/unit/background/endpointOverridesWiring.test.js', LITECOIN, [
+        "applies a settings.update that carries sdkEndpoints",
+        "adopts an already-persisted override without waiting for an edit",
+        "leaves live instances in place when a save does not touch endpoints",
+    ]),
+    ...pins('test/unit/background/pricesFiatFetch.test.js', PRICE_SOURCES, [
+        "accepts the lookup's oracle, market, price-history and CoinGecko URLs",
+        "fetches an allowed URL and returns its JSON",
+        "passes an HTTP error status back without a body",
+        "aborts a stalled request after eight seconds",
+    ]),
+    ...pins('test/unit/bridge/dapp-event-audit.test.js', LITECOIN, [
+        "emits one granted chain on a real network change and stays silent on repeats",
+    ]),
+    ...pins('test/unit/bridge/sign-in-real-signing.test.js', LITECOIN, [
+        "test/unit/bridge/sign-in-real-signing.test.js",
+    ]),
+    ...pins('test/unit/chainRegistrySync.test.js', LITECOIN, [
+        "the committed fingerprint matches the bundled descriptors",
+    ]),
+    ...pins('test/unit/commandPalette/walletMenuSurface.test.jsx', HIDDEN_VIEW, [
+        "groups set matches as Menu, In Settings, then In All actions",
+    ]),
+    ...pins('test/unit/components/HardwareWalletDetails.addNetwork.test.jsx', LITECOIN, [
+        "offers Account 2 every network it lacks",
+        "offers only what the vendor signs on the wallet's network setting: a Trezor on Testnet has no Dogecoin",
+    ]),
+    ...pins('test/unit/components/HomeTabs.availability.test.jsx', HIDDEN_VIEW, [
+        "shows one actionable first-funding state for an empty wallet",
+    ]),
+    ...pins('test/unit/components/NetworkStatusIndicator.test.jsx', LITECOIN, [
+        "keeps repeated network rows uniquely keyed",
+    ]),
+    ...pins('test/unit/components/PortfolioChart.partialHistory.test.jsx', LITECOIN, [
+        "retries only Bitcoin after 2 s, 4 s, and 8 s, then stops",
+        "names a missing coin by its display name beneath the chart",
+    ]),
+    ...pins('test/unit/components/PriceAlertsSection.reads.test.jsx', LITECOIN, [
+        "reads the alerts once and prices the distinct assets once, at 2 alerts and at 40",
+    ]),
+    ...pins('test/unit/components/QueuedBroadcastBanner.chainLabel.test.jsx', LITECOIN, [
+        "does not render the coin, network kind, or raw chain id as text",
+    ]),
+    ...pins('test/unit/components/TestNetworksPages.test.jsx', LITECOIN, [
+        "lists only the inactive built-in regtest networks, with no group header",
+        "asks for the password in place and names a wrong one",
+        "makes a descriptor the registry accepts from litecoin-regtest",
+    ]),
+    ...pins('test/unit/components/TickerIcon.test.jsx', BRANDING, [
+        "test/unit/components/TickerIcon.test.jsx",
+    ]),
+    ...pins('test/unit/components/balanceRows-unavailable.test.jsx', LITECOIN, [
+        "a failure on one chain leaves another chain clean",
+    ]),
+    ...pins('test/unit/components/composeMessageSendPath.test.jsx', LITECOIN, [
+        "follows the active address of the delivery network the user switches to",
+    ]),
+    ...pins('test/unit/components/settingsFormsStability.test.jsx', LITECOIN, [
+        "does not repeat the fee strategy purpose across the coin cards",
+    ]),
+    ...pins('test/unit/components/settingsPseudoLocaleCopy.test.jsx', HUB_SYNC, [
+        "the registry refresh status line is translated",
+    ]),
+    ...pins('test/unit/desktop/appUserModelId.test.js', BRANDING, [
+        "is the appId the installer stamps on the shortcuts",
+        "is claimed on a Windows desktop install",
+    ]),
+    ...pins('test/unit/desktop/deepLinkPathStyleChain.test.js', LITECOIN, [
+        "routes a registered chain with a destination on that chain",
+        "pays on the one chain its address belongs to",
+    ]),
+    ...pins('test/unit/desktop/desktopPresentation.test.js', BRANDING, [
+        "keeps the native About panel and window title on the wallet identity",
+    ]),
+    ...pins('test/unit/flows/activateChain.hardwareAddNetwork.test.js', LITECOIN, [
+        "fills the network into that one account at its own number and records the network identity",
+        "keeps the identity a network was first read with when another account adds it later",
+        "answers another open app as a wait, writing no address and no identity",
+        "refuses an account of another wallet before writing anything",
+        "fills the network into the one account, with no identities (a Trezor has one device id)",
+    ]),
+    ...pins('test/unit/flows/adsPlanHelper.test.js', LITECOIN, [
+        "keeps the $5 default payout above dust at the e2e fixture prices",
+        "pays nothing while another pending send holds the claim on the queue",
+    ]),
+    ...pins('test/unit/flows/biometricUnlockBranches.test.js', BRANDING, [
+        "registers, unlocks, and clears a PRF credential",
+    ]),
+    ...pins('test/unit/flows/createAccount.ledgerApps.test.js', LITECOIN, [
+        "keeps the network the open app reads and leaves the others waiting",
+        "records the identity of the network it read, through the signer list",
+        "sorts the refusal from its message alone, as it crosses a signer port",
+        "sorts it through the real RemoteSigner the extension and desktop hosts use",
+        "fails with the wrong-app refusal when the open app serves none of the networks, and writes nothing",
+        "still fails at once on any other device error",
+    ]),
+    ...pins('test/unit/flows/demoCapture.test.js', DEMO_DATA, [
+        "prices the 10,000 DOGE regtest holding at $0.08 per coin",
+    ]),
+    ...pins('test/unit/flows/feeUnitResolver.test.js', LITECOIN, [
+        "follows feeStrategy.unit, not the coin name",
+        "a bundled-coin descriptor re-declared as sats-per-kbyte converts per-kB end to end",
+        "provides each chain family confirmation times and display-unit relay floor",
+    ]),
+    ...pins('test/unit/flows/hardwareWallet.test.js', LITECOIN, [
+        "saves a seedless wallet with its signer, accounts and addresses",
+        "stores a null firmware version when none is reported",
+        "waits for settings writes already queued before persisting the wallet graph",
+        "does not rewrite settings when all hardware-wallet chain fees are already seeded",
+        "accepts testnet accounts and lands a fresh vault on testnet",
+        "refuses a chain the device cannot sign, and writes nothing",
+        "refuses a name another wallet already has",
+        "refuses a device already connected as a hardware wallet",
+        "unlockWalletRecord, unlockWallet and withUnlocked throw the typed error, password or not",
+        "SignerPool.populate lists it as hardware and never unlocks it",
+        "createAccount refuses without the device and derives through it on supported chains",
+        "activateChain seeds the chain but skips the address step without the device",
+        "activateChain skips a chain the device cannot sign and derives one it can",
+        "address discovery skips it, with or without a signer",
+        "a network switch derives nothing for it (no pooled signer)",
+        "label sync refuses to publish and skips the restore search",
+        "phrase, private key, phrase check and backup readers refuse it",
+        "address, signing and send flows name the hardware wallet instead of asking for a password",
+    ]),
+    ...pins('test/unit/flows/lastUsedChainPersistence.test.js', LITECOIN, [
+        "one slot per network, each written by its own patch, both readable back",
+        "a later write on the same network replaces only that slot",
+        "the reader follows the active network, not the most recent write",
+    ]),
+    ...pins('test/unit/flows/persistHdWalletSettingsQueue.test.js', LITECOIN, [
+        "keeps an ADS step that lands while the rollback is in flight",
+        "removes the chain entries it seeded and keeps the ones that were already there",
+    ]),
+    ...pins('test/unit/flows/queuedTwoPhaseReveal.test.js', BROADCAST_SOURCE, [
+        "a crash before the commit reached a node resumes with the commit and then the reveal",
+        "a crash after the commit broadcast resumes with the commit and then the reveal",
+    ]),
+    ...pins('test/unit/flows/seedSettings.test.js', LITECOIN, [
+        "seeds fee entries with null preference fields and leaves donations wallet-wide",
+        "DOGE resolves rbfByDefault false, BTC/LTC true, all strategy normal",
+        "a stored rbfByDefault true is capped on a chain without RBF support",
+    ]),
+    ...pins('test/unit/flows/settingsConcurrentUpdates.test.js', LITECOIN, [
+        "ensureSettings and an ADS step both land when started together: ADS first",
+        "ensureSettings and an ADS step both land when started together: seeding first",
+        "activateChain and an ADS step both land when started together",
+        "wallet setup rollback removes only unchanged entries it seeded",
+    ]),
+    ...pins('test/unit/flows/wifImportPreview.test.js', LITECOIN, [
+        "matches the address stored by importSingleWif for litecoin-mainnet p2sh-p2wpkh",
+        "returns null for incomplete, invalid and wrong-network keys",
+    ]),
+    ...pins('test/unit/guards/labelCaseAndIcons.test.js', SERVERS, [
+        "every PageHeader title and Button label is Title Case",
+    ]),
+    ...pins('test/unit/hooks/hookLifecycle.test.jsx', BRANDING, [
+        "restores the title when document-title ownership ends",
+    ]),
+    ...pins('test/unit/hooks/useDocumentTitle.test.jsx', BRANDING, [
+        "maps session and route state to stable page titles",
+        "titles a route with its heading in Title Case",
+        "titles an onboarding step with the heading the step shows",
+        "updates the document when the route changes",
+        "does not expose dynamic values or unknown route text",
+        "titles screens with the heading the screen shows",
+        "titles a sub-screen of Settings with its own heading",
+        "follows the sub-screen the view reports and falls back when it leaves",
+        "writes the Settings title once when a sub-page goes back",
+        "converges on a Settings panel title without a stale title between",
+    ]),
+    ...pins('test/unit/hooks/useReachability.polling.test.jsx', LITECOIN, [
+        "shares one read across mounts and keeps the documented interval",
+        "does not read while hidden and catches up when visible",
+    ]),
+    ...pins('test/unit/hooks/useReachability.test.jsx', LITECOIN, [
+        "probes for real, once, as soon as the vault hands over the chain set",
+        "reports a genuine outage, with the per-chain evidence behind it",
+        "never lets a slower older probe overwrite the current verdict",
+        "still splits on NUL, so ids survive the round trip whole",
+        "starts a later hook from the verdict an earlier hook already published",
+    ]),
+    ...pins('test/unit/i18n.test.js', SERVERS, [
+        "keeps English keys synchronized with package source",
+    ]),
+    ...pins('test/unit/mobile/addUiTestTargetScript.test.js', BRANDING, [
+        "creates the UI-test target, sorted sources, dependency, and both schemes",
+    ]),
+    ...pins('test/unit/mobile/watchEntitlements.test.js', BRANDING, [
+        "packages/mobile/ios/App/WatchApp/WatchApp.entitlements contains only the shared watch app group",
+        "packages/mobile/ios/App/WatchWidgets/WatchWidgets.entitlements contains only the shared watch app group",
+    ]),
+    ...pins('test/unit/mobile/watchPairInstallScript.test.js', BRANDING, [
+        "keeps its bundle ids aligned with the phone and watch targets",
+    ]),
+    ...pins('test/unit/mobile/wearCapabilities.test.js', BRANDING, [
+        "declares the watch capability and app name",
+    ]),
+    ...pins('test/unit/mobile/wireAudit.test.js', PRICE_SOURCES, [
+        "contacts exactly the hosts the store forms disclose",
+    ]),
+    ...pins('test/unit/popup/App.documentTitle.test.jsx', BRANDING, [
+        "titles the side panel with the onboarding screen it shows",
+        "titles the side panel on the unlock screen",
+    ]),
+    ...pins('test/unit/popup/popupSize.test.js', BRANDING, [
+        "replaces the boot screen with the danger notice, details and both actions",
+    ]),
+    ...pins('test/unit/registry/coinTicker.test.js', LITECOIN, [
+        "mainnet/testnet explorer bases carry NO coin segment",
+        "preserves bundled external explorer coverage by network",
+    ]),
+    ...pins('test/unit/registry/defaultOnboardingChains.test.js', LITECOIN, [
+        "is today's three mainnets, bitcoin first (the import flow opens on the first)",
+    ]),
+    ...pins('test/unit/registry/index.edgeBranches.test.js', LITECOIN, [
+        "supports empty registries and all lookup projections",
+    ]),
+    ...pins('test/unit/registry/protocolAddresses.test.js', LITECOIN, [
+        "covers the synchronized descriptors without changing their shape",
+    ]),
+    ...pins('test/unit/registry/testnetHubDefault.test.js', LITECOIN, [
+        "ships testnet descriptors without a default hub",
+    ]),
+    ...pins('test/unit/registry/validate-derivation-paths.test.js', LITECOIN, [
+        "rejects a litecoin descriptor filing a segwit 84 purpose under p2pkh",
+    ]),
+    ...pins('test/unit/registry/validate-endpoint-scheme.test.js', LITECOIN, [
+        "addCustomChain rejects litecoin and dogecoin mainnet clones under another id",
+    ]),
+    ...pins('test/unit/registry/vmSurfaceReach.test.js', LITECOIN, [
+        "advertises DEPLOY on the Litecoin and Dogecoin chains, not just Bitcoin",
+    ]),
+    ...pins('test/unit/routes/ActionDetail.explorerLogos.test.jsx', EXPLORERS, [
+        "draws each Action detail explorer row with its own logo and no remote image",
+    ]),
+    ...pins('test/unit/routes/ActionDetail.pending.test.jsx', LITECOIN, [
+        "uses plain labels, translated action codes, no copy buttons, and explorer links",
+    ]),
+    ...pins('test/unit/routes/AddressDetail.test.jsx', EXPLORERS, [
+        "offers the approved rows in order on the active address, with no Set active",
+    ]),
+    ...pins('test/unit/routes/AirdropForm.chainSwitchSource.test.jsx', LITECOIN, [
+        "re-defaults the source when the Network field retargets the form",
+        "re-defaults the source when the TOKEN picker retargets the form",
+    ]),
+    ...pins('test/unit/routes/AssetDetail.followups.test.jsx', BRANDING, [
+        "is \"Token\" in the route registry and the window title before an asset names it",
+        "names the asset in the window title on both routes",
+    ]),
+    ...pins('test/unit/routes/ChooseAssetPicker.filter.test.jsx', LITECOIN, [
+        "lists only the assets whose name matches the typed text",
+    ]),
+    ...pins('test/unit/routes/ContactsList.addresses.test.jsx', LITECOIN, [
+        "copies the card's address",
+        "opens Send with this address in To and its network chosen",
+    ]),
+    ...pins('test/unit/routes/ContactsList.audit.test.jsx', LITECOIN, [
+        "stores an ambiguous valid address under the chain the user selects",
+        "shares only a contact name and its labelled addresses",
+    ]),
+    ...pins('test/unit/routes/ContactsList.chainDetect.test.jsx', LITECOIN, [
+        "trusts a stored chain over re-detection",
+    ]),
+    ...pins('test/unit/routes/ControllerBindForm.sourceSelection.test.jsx', LITECOIN, [
+        "skips a default chain that has no eligible address",
+    ]),
+    ...pins('test/unit/routes/CrossChainOrderForm.test.jsx', LITECOIN, [
+        "re-resolves the receiver when the get network changes, and keeps a typed one",
+        "reformats the give amount when its token changes and clears assets when a network changes",
+        "resets to the new chain's default when the You get chain changes",
+    ]),
+    ...pins('test/unit/routes/DispenserDetail.fiatPricing.test.jsx', LITECOIN, [
+        "shows the network fee in the selected currency",
+    ]),
+    ...pins('test/unit/routes/GiveGetQuick.networkFromAsset.test.jsx', LITECOIN, [
+        "show the asset icon and ticker with no network text or network control",
+    ]),
+    ...pins('test/unit/routes/History.crossChainLinkPeer.test.jsx', HIDDEN_VIEW, [
+        "BTC STAKE #320 and DOGE STAKE #1793 both carry the link, sharing linkActionIndex",
+        "does not crash and grows no phantom peer badge when the wallet holds no address on the peer chain",
+        "a LINK broadcast on both chains: each side keeps its own record (BTC first)",
+        "a LINK broadcast on both chains: each side keeps its own record (DOGE first)",
+        "drops a same-chain linked pair from Cross-chain only and keeps a real crossing",
+    ]),
+    ...pins('test/unit/routes/History.pendingDetail.test.jsx', LITECOIN, [
+        "swaps an explorer favicon that fails to load for the explorer initial",
+        "offers Speed up on an eligible pending entry when the shell can replace it",
+        "runs Cancel from its danger row into the cancel confirmation",
+        "retains RBF availability when a local record merges with its mempool row",
+        "shows the old fee, new fee, and added cost before broadcasting",
+        "plainly reports a send that confirms after fee review",
+    ]),
+    ...pins('test/unit/routes/Home.activeWallet.test.jsx', LITECOIN, [
+        "shows only the active wallet cache while its fresh balances load",
+    ]),
+    ...pins('test/unit/routes/Home.defi.test.jsx', DEMO_DATA, [
+        "renders sample orders and swaps through the same Home list",
+    ]),
+    ...pins('test/unit/routes/Home.demoSourceParity.test.jsx', HIDDEN_VIEW, [
+        "answers every sample Home position read without explorer reads",
+    ]),
+    ...pins('test/unit/routes/Home.rateLimit.test.jsx', LITECOIN, [
+        "keeps saved funded balances and marks them stale when refresh fails",
+    ]),
+    ...pins('test/unit/routes/ImportWallet.networkPicker.test.jsx', LITECOIN, [
+        "lists each WIF coin family once with its coin icon",
+        "lists exactly the registry networks for litecoin with icons",
+    ]),
+    ...pins('test/unit/routes/MarketView.headerFilter.test.jsx', EXPLORERS, [
+        "puts the filter, then open-on-explorer, in the page header",
+    ]),
+    ...pins('test/unit/routes/PairSignerForm.ledgerApps.test.jsx', LITECOIN, [
+        "a network read late is read at every account number asked for so far",
+    ]),
+    ...pins('test/unit/routes/ParallelComposer.confirm.test.jsx', LITECOIN, [
+        "names an action refused on the row's chain by its display label, not its wire code",
+    ]),
+    ...pins('test/unit/routes/PaymentRequest.roundTrip.test.jsx', LITECOIN, [
+        "covers each bundled chain and network",
+    ]),
+    ...pins('test/unit/routes/PsbtSignForm.inputHandling.test.jsx', LITECOIN, [
+        "rejects a PSBT parsed on another network when this wallet owns no inputs",
+    ]),
+    ...pins('test/unit/routes/Receive.demoNetwork.test.jsx', LITECOIN, [
+        "test/unit/routes/Receive.demoNetwork.test.jsx",
+    ]),
+    ...pins('test/unit/routes/Receive.keyboard.test.jsx', LITECOIN, [
+        "selects a chain and token without leaving the keyboard",
+    ]),
+    ...pins('test/unit/routes/Receive.qrToasts.test.jsx', BRANDING, [
+        "shares a title and text carrying the exact payment link when Web Share is available",
+    ]),
+    ...pins('test/unit/routes/ScanRoute.results.test.jsx', LITECOIN, [
+        "routes 'Litecoin URI' to its destination",
+        "routes 'BIP21-style xchain URI' to its destination",
+        "routes 'plain Litecoin address' to its destination",
+    ]),
+    ...pins('test/unit/routes/Send.chainDefault.test.jsx', LITECOIN, [
+        "a token selected on another chain switches Send from the last-used chain",
+    ]),
+    ...pins('test/unit/routes/Send.dustGuard.test.jsx', LITECOIN, [
+        "uses litecoin's own floor, not Bitcoin's",
+    ]),
+    ...pins('test/unit/routes/Settings.groupRows.test.jsx', SERVERS, [
+        "lays Network and Fees out as one card",
+    ]),
+    ...pins('test/unit/routes/SharedListDirectory.test.jsx', LITECOIN, [
+        "names every failed chain in one notice and shows no empty state beside it",
+    ]),
+    ...pins('test/unit/routes/StakeForm.pageTitle.test.jsx', BRANDING, [
+        "opens stake-form titled stake2 on its preset action",
+        "opens staking-unstake titled unstake2 on its preset action",
+        "opens staking-claim titled claim-rewards2 on its preset action",
+        "opens staking-delegate titled delegate2 on its preset action",
+        "opens staking-revoke titled revoke2 on its preset action",
+        "follows the Action field to stake-form2 after a change",
+        "follows the Action field to staking-unstake2 after a change",
+        "follows the Action field to staking-claim2 after a change",
+        "follows the Action field to staking-delegate2 after a change",
+        "follows the Action field to staking-revoke2 after a change",
+    ]),
+    ...pins('test/unit/routes/SweepForm.formErrors.test.jsx', LITECOIN, [
+        "does not let an older chain preview replace the current source preview",
+    ]),
+    ...pins('test/unit/routes/TokenDetail.holdersActions.test.jsx', HIDDEN_VIEW, [
+        "renders Send, Receive and Exchange rows in order and invokes the routes",
+    ]),
+    ...pins('test/unit/routes/TokenDetail.loadError.test.jsx', HIDDEN_VIEW, [
+        "keeps Manage when the owner was already resolved",
+        "shows no notice when the read succeeds",
+    ]),
+    ...pins('test/unit/routes/TokenDetail.manageToken.test.jsx', HIDDEN_VIEW, [
+        "renders and navigates for the issuing wallet",
+    ]),
+    ...pins('test/unit/routes/TokenDetail.marketView.test.jsx', HIDDEN_VIEW, [
+        "opens the selected asset market even when the balance is zero",
+    ]),
+    ...pins('test/unit/routes/TokenDetail.supplyChart.test.jsx', HIDDEN_VIEW, [
+        "opens trading regardless of whether the current balance is zero",
+    ]),
+    ...pins('test/unit/routes/TokenPicker.behavior.test.jsx', LITECOIN, [
+        "shows persisted pins first and exposes an accessible persistent toggle",
+        "sorts held assets before zero-balance assets for Receive",
+        "applies the current search before Enter chooses a chain",
+    ]),
+    ...pins('test/unit/routes/TokenPicker.slowChain.test.jsx', LITECOIN, [
+        "adds one note for the slow chain after the bounded wait and lists it when it answers",
+    ]),
+    ...pins('test/unit/routes/TokenWizard.parentPicker.test.jsx', LITECOIN, [
+        "lists only the tokens this wallet owns, on every network, and filters them",
+        "fills the field from a pick and moves Network and From to the owner",
+    ]),
+    ...pins('test/unit/routes/UnbindForm.test.jsx', HIDDEN_VIEW, [
+        "has a palette command that opens the form",
+    ]),
+    ...pins('test/unit/routes/actionFormChainDefault.test.jsx', LITECOIN, [
+        "a successful submit on Litecoin writes Litecoin as the last-used mainnet chain",
+    ]),
+    ...pins('test/unit/routes/bridgeRouteReachability.test.jsx', HIDDEN_VIEW, [
+        "the shared menu renders both catalogue entries and fires the right one",
+        "drops each one when its shell does not arm it",
+        "navigates to each view, ungated",
+        "is findable by the words a user types",
+        "opens the bridge-settings form for the token in hand",
+    ]),
+    ...pins('test/unit/routes/emptyAddressAffordances.test.jsx', HIDDEN_VIEW, [
+        "offers one funding state with address generation and optional buying",
+    ]),
+    ...pins('test/unit/routes/emptyAddressAffordances.test.jsx', LITECOIN, [
+        "unions the occupied chains with the ones active on the network",
+        "lists chains the account does not occupy yet",
+    ]),
+    ...pins('test/unit/routes/importWifFormResiduals.test.jsx', LITECOIN, [
+        "derives the hint from the descriptor, so every chain agrees with itself",
+    ]),
+    ...pins('test/unit/routes/mainScreens.accessibleNames.test.jsx', LITECOIN, [
+        "names every button and resolves visible copy on Send",
+    ]),
+    ...pins('test/unit/routes/miscFormsChainDefault.test.jsx', LITECOIN, [
+        "a network sent by ReceivePicker prefill still wins over the last-used network",
+    ]),
+    ...pins('test/unit/routes/oracleFormChainPicker.test.jsx', LITECOIN, [
+        "publishes on the picked chain, with that chain's coin and address",
+        "re-reads the feed and consumer lists for the newly picked chain",
+    ]),
+    ...pins('test/unit/routes/pageHeaderTitleAndBackOnly.test.jsx', LITECOIN, [
+        "narrows the conversations to the network picked in the filter panel",
+    ]),
+    ...pins('test/unit/routes/primaryActionValidation.test.jsx', LITECOIN, [
+        "CrossChainOrderForm uses give terminology for the first order leg",
+    ]),
+    ...pins('test/unit/routes/settingsDocumentTitle.test.jsx', BRANDING, [
+        "reads Settings on the section list",
+        "titles the display-tokens sub-screen with the heading it shows",
+        "titles the keyboard sub-screen with the heading it shows",
+        "titles the backup sub-screen with the heading it shows",
+        "titles the fees sub-screen with the heading it shows",
+        "titles the about sub-screen with the heading it shows",
+        "goes back to Settings when the sub-screen closes",
+    ]),
+    ...pins('test/unit/routes/settingsDocumentTitle.test.jsx', SERVERS, [
+        "titles the network-endpoints sub-screen with the heading it shows",
+    ]),
+    ...pins('test/unit/routes/walkStrings.i18n.test.js', HIDDEN_VIEW, [
+        "builds the My dispensers action label in the active locale",
+    ]),
+    ...pins('test/unit/sdk/SDKRegistry.test.js', LITECOIN, [
+        "returns distinct instances per chain",
+        "honours networkOptions overrides, merged over the defaults",
+        "joins the default port into the endpoint the factory receives",
+        "applies a saved custom endpoint to the next SDK instance",
+        "leaves other chains and their live instances alone",
+        "is a no-op when the effective endpoints did not move",
+        "reverts to the descriptor default when the override is reset",
+        "ignores port-stripped values left behind by the old editor",
+        "drops blank fields, non-custom entries and unknown chains",
+    ]),
+    ...pins('test/unit/sdk/SDKRegistryMessagingPubkeyBinding.test.js', LITECOIN, [
+        "shadows only the created instance messaging utility",
+        "leaves ECIES decryption unchanged and performs no sender-key lookup",
+    ]),
+    ...pins('test/unit/sdk/messageSigningRoundTrip.test.js', LITECOIN, [
+        "round trips plain text and rejects altered claims",
+        "round trips unicode and multiple lines and rejects altered claims",
+    ]),
+    ...pins('test/unit/sdk/sdkDeepImports.test.js', FORK_TEST, [
+        "every deep SDK specifier written in this repo is registered and resolvable",
+    ]),
+    ...pins('test/unit/settings/NetworkEndpointsSection.u63.test.jsx', SERVERS, [
+        "draws registry refresh as a full list row with an icon and chevron",
+    ]),
+    ...pins('test/unit/settings/networkFeesPages.layout.test.jsx', LITECOIN, [
+        "lists the networks with their speeds and no Active networks heading",
+    ]),
+    ...pins('test/unit/shared/actionEntries.test.js', HIDDEN_VIEW, [
+        "renders an entry only when its handler is a function",
+        "drops a non-function handler rather than trusting truthiness",
+        "keeps the declared order and wires each handler to its own entry",
+        "offers Trezor only to a host that pairs one",
+        "defaults to no Trezor, so an undeclared host cannot over-promise",
+        "varies no copy but the one capability line",
+    ]),
+    ...pins('test/unit/shared/chainSelection.test.js', LITECOIN, [
+        "keys the slot by the chain's own network",
+        "writes the patch through messaging.updateSettings",
+    ]),
+    ...pins('test/unit/shells/hw-add-network-bridges.test.js', LITECOIN, [
+        "reads the network through the open app into that one account and records its identity",
+        "answers another open app as a wait the page can show with Try again",
+        "Add account answers the networks left waiting for their app",
+        "useHardwareReconnect gives the session the shell's signer list to read the record again, so the sign goes through",
+    ]),
+    ...pins('test/unit/signers-ledger/LedgerSigner.test.js', LITECOIN, [
+        "litecoin-mainnet: coinTypeFor matches the litecoin-mainnet descriptor's coin-type slot",
+    ]),
+    ...pins('test/unit/signers-trezor/TrezorSigner.test.js', LITECOIN, [
+        "ltc: coinTypeFor matches the litecoin-mainnet descriptor's coin-type slot",
+    ]),
+    ...pins('test/unit/signers/hd-derivation-parity.test.js', LITECOIN, [
+        "LedgerSigner derives litecoin-mainnet at the exact descriptor path",
+        "TrezorSigner derives litecoin-mainnet at the exact descriptor path",
+        "TrezorSigner derives litecoin-testnet at the native 1' path",
+    ]),
+    ...pins('test/unit/signers/hw-add-network-read.test.js', LITECOIN, [
+        "still checks a network that has an identity, on a read too: another Ledger is refused",
+        "a read of a network with no identity re-reads the record first, and is checked when the host holds one",
+        "never reuses a device taken unchecked for a read to sign: the sign opens it again",
+        "re-reads the record first and signs against the identity it holds, with no failure shown",
+        "refuses another Ledger once the re-read record names the network",
+        "with no newer record, takes the add-network read at the key it signs with, records it, then signs",
+        "a sign whose app is not open still names the app it needs",
+    ]),
+    ...pins('test/unit/signers/hw-test-networks.test.js', LITECOIN, [
+        "test/unit/signers/hw-test-networks.test.js",
+    ]),
+    ...pins('test/unit/ui/ChainBadge.test.jsx', LITECOIN, [
+        "keeps the icon-only rendering explicit with showName={false}",
+    ]),
+    ...pins('test/unit/ui/NetworkField.test.jsx', LITECOIN, [
+        "opens one icon row per offered network, picks a network, and closes",
+    ]),
+    ...pins('test/unit/ui/TokenDetail.quickActionsRow.test.js', HIDDEN_VIEW, [
+        "opens Exchange with the selected asset",
+        "lists Manage token when the shell wires it and leaves authorization to the forms",
+        "draws a registry Destroy row in the danger tone",
+        "keeps the Send, Receive and Exchange rows for a native coin",
+    ]),
+    ...pins('test/unit/ui/qrScannerNative.test.jsx', BRANDING, [
+        "says how to turn the camera on when access is denied",
+    ]),
+    ...pins('test/unit/uri/bip21PaymentRequest.test.js', LITECOIN, [
+        "covers BTC, LTC, and DOGE on every bundled network",
+    ]),
+    ...pins('test/unit/uri/linkRouteParams.test.js', LITECOIN, [
+        "opens Send for a valid address",
+    ]),
+    ...pins('test/unit/uriIntentMapping.test.js', LITECOIN, [
+        "routes litecoin payment links to Send with every supported field",
+    ]),
+    ...pins('test/unit/utils/explorerLinks.test.js', EXPLORERS, [
+        "builds the configured bitcoin-mainnet transaction page",
+        "builds the configured bitcoin-mainnet address page",
+        "builds the configured bitcoin-mainnet block page",
+        "builds the configured bitcoin-testnet transaction page",
+        "builds the configured bitcoin-testnet address page",
+        "builds the configured bitcoin-testnet block page",
+        "builds the configured bitcoin-regtest transaction page",
+        "builds the configured bitcoin-regtest address page",
+        "builds the configured bitcoin-regtest block page",
+        "builds the configured litecoin-mainnet transaction page",
+        "builds the configured litecoin-mainnet address page",
+        "builds the configured litecoin-mainnet block page",
+        "builds the configured litecoin-testnet transaction page",
+        "builds the configured litecoin-testnet address page",
+        "builds the configured litecoin-testnet block page",
+        "builds the configured litecoin-regtest transaction page",
+        "builds the configured litecoin-regtest address page",
+        "builds the configured litecoin-regtest block page",
+        "builds the configured dogecoin-mainnet transaction page",
+        "builds the configured dogecoin-mainnet address page",
+        "builds the configured dogecoin-mainnet block page",
+        "builds the configured dogecoin-testnet transaction page",
+        "builds the configured dogecoin-testnet address page",
+        "builds the configured dogecoin-testnet block page",
+        "builds the configured dogecoin-regtest transaction page",
+        "builds the configured dogecoin-regtest address page",
+        "builds the configured dogecoin-regtest block page",
+        "isolates the bitcoin-mainnet endpoint override for transaction pages",
+        "isolates the bitcoin-mainnet endpoint override for address pages",
+        "isolates the bitcoin-mainnet endpoint override for block pages",
+        "isolates the bitcoin-testnet endpoint override for transaction pages",
+        "isolates the bitcoin-testnet endpoint override for address pages",
+        "isolates the bitcoin-testnet endpoint override for block pages",
+        "isolates the bitcoin-regtest endpoint override for transaction pages",
+        "isolates the bitcoin-regtest endpoint override for address pages",
+        "isolates the bitcoin-regtest endpoint override for block pages",
+        "isolates the litecoin-mainnet endpoint override for transaction pages",
+        "isolates the litecoin-mainnet endpoint override for address pages",
+        "isolates the litecoin-mainnet endpoint override for block pages",
+        "isolates the litecoin-testnet endpoint override for transaction pages",
+        "isolates the litecoin-testnet endpoint override for address pages",
+        "isolates the litecoin-testnet endpoint override for block pages",
+        "isolates the litecoin-regtest endpoint override for transaction pages",
+        "isolates the litecoin-regtest endpoint override for address pages",
+        "isolates the litecoin-regtest endpoint override for block pages",
+        "isolates the dogecoin-mainnet endpoint override for transaction pages",
+        "isolates the dogecoin-mainnet endpoint override for address pages",
+        "isolates the dogecoin-mainnet endpoint override for block pages",
+        "isolates the dogecoin-testnet endpoint override for transaction pages",
+        "isolates the dogecoin-testnet endpoint override for address pages",
+        "isolates the dogecoin-testnet endpoint override for block pages",
+        "isolates the dogecoin-regtest endpoint override for transaction pages",
+        "isolates the dogecoin-regtest endpoint override for address pages",
+        "isolates the dogecoin-regtest endpoint override for block pages",
+        "builds the dogecoin-regtest token route",
+        "builds the bitcoin-regtest dispenser route",
+        "builds the litecoin-mainnet action route",
+        "honours a custom explorer endpoint from Settings",
+        "refuses a non-HTTP custom explorer endpoint: javascript:alert(1)",
+        "refuses a non-HTTP custom explorer endpoint: data:text/html,explorer",
+    ]),
+    ...pins('test/unit/utils/transactionReceipt.test.js', EXPLORERS, [
+        "uses the bitcoin-mainnet transaction route",
+        "uses the bitcoin-testnet transaction route",
+        "uses the bitcoin-regtest transaction route",
+        "uses the litecoin-mainnet transaction route",
+        "uses the litecoin-testnet transaction route",
+        "uses the litecoin-regtest transaction route",
+        "uses the dogecoin-mainnet transaction route",
+        "uses the dogecoin-testnet transaction route",
+        "uses the dogecoin-regtest transaction route",
+    ]),
+    ...pins('test/unit/utils/transactionReceipt.test.js', LITECOIN, [
+        "shares only the selected receipt fields",
+    ]),
+    ...pins('test/unit/watch/buildWatchReceive.test.js', LITECOIN, [
+        "builds one grouped receive entry and matching URI matrix per active chain",
+    ]),
+    ...pins('test/unit/watch/receiveFixture.test.js', LITECOIN, [
+        "rebuilds byte-identically",
+        "pins chain order, registry labels, grouped addresses and varied QR sizes",
+    ]),
+    ...pins('test/unit/web/linkHandoffModel.test.js', BRANDING, [
+        "builds the hand-off model for xchain:BTC/send?to=bc1qexample&amount=1",
+        "builds the hand-off model for xchain:BTC/receive?amount=2",
+        "builds the hand-off model for xchain:BTC/execute?data=00",
+        "builds the hand-off model for xchain:request?v=1&req=example",
+    ]),
+    ...pins('test/unit/web/unlockDerivesOnce.test.js', DISABLED_WATCHERS, [
+        "defers notification price and history watchers until idle",
+    ]),
+    ...pins('test/unit/routes/AssetDetail.followups.test.jsx', HIDDEN_VIEW, [
+        "lock Destroy, Dispenser and Airdrop with the balance reason when none is held",
+        "leave them open with a balance or while the balance is unknown",
+        "lock only Destroy with the destroy-policy reason, after the watch-only and balance reasons",
+        "show the reason on the page opened from My Tokens with none held",
     ]),
 ]);
 
