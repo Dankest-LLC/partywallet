@@ -63,6 +63,21 @@ import { bip39PassphraseRefusal } from '../schemas/wallet.js';
 
 export const LABEL_SYNC_PAYLOAD_VERSION = 1;
 
+export function labelSyncContactProjection(contact) {
+    const entries = contact.entries ?? [];
+    if (entries.length === 0) return null;
+    return {
+        id: contact.id,
+        name: contact.name,
+        notes: contact.notes ?? '',
+        entries: entries.map((entry) => ({
+            chain: entry.chain,
+            address: entry.address,
+            label: entry.label ?? '',
+        })),
+    };
+}
+
 /**
  * @typedef {Object} BuildLabelSyncOpts
  * @property {import('../storage/Vault.js').Vault} vault
@@ -121,16 +136,7 @@ export async function buildLabelSyncPayload({ vault, walletId, seed }) {
         )
         .map((a) => ({ id: a.id, address: a.address, label: a.label }));
 
-    const contacts = allContacts.map((c) => ({
-        id: c.id,
-        name: c.name,
-        notes: c.notes ?? '',
-        entries: (c.entries ?? []).map((e) => ({
-            chain: e.chain,
-            address: e.address,
-            label: e.label ?? '',
-        })),
-    }));
+    const contacts = allContacts.map(labelSyncContactProjection).filter(Boolean);
 
     /** @type {import('../crypto/labelSync.js').LabelSyncBody} */
     const body = {
@@ -233,6 +239,7 @@ export async function applyLabelSyncPayload({
     let contactsAdded = 0;
     let contactsUpdated = 0;
     let contactsSkipped = 0;
+    const contactsToWrite = [];
     for (const incoming of payload.contacts ?? []) {
         if (!incoming || typeof incoming.id !== 'string') continue;
         const existing = allContacts.find((c) => c.id === incoming.id);
@@ -252,7 +259,7 @@ export async function applyLabelSyncPayload({
                 createdAt: now,
                 updatedAt: now,
             };
-            await vault.contacts.put(rec);
+            contactsToWrite.push(rec);
             contactsAdded += 1;
             continue;
         }
@@ -271,9 +278,10 @@ export async function applyLabelSyncPayload({
             })),
             updatedAt: now,
         };
-        await vault.contacts.put(merged);
+        contactsToWrite.push(merged);
         contactsUpdated += 1;
     }
+    if (contactsToWrite.length > 0) await vault.contacts.putMany(contactsToWrite);
 
     return {
         addressesUpdated,

@@ -30,6 +30,7 @@ import { listAnyCoinItemsSupport } from '@xchain-wallet/core/flows/listAnyCoinIt
 import { sdkSupportedAddressTypes } from '@xchain-wallet/core/flows/sdkAddressTypes.js';
 import { supplyHistoryFor } from '@xchain-wallet/core/flows/supplyHistory.js';
 import { walletHistoryBatch, walletNativeHistoryBatch } from '@xchain-wallet/core/flows/walletValueReads.js';
+import { labelSyncContactProjection } from '@xchain-wallet/core/flows/labelSync.js';
 import { getSignerRecord } from '@xchain-wallet/core/flows/registerSigner.js';
 import { accountDeviceSignerId } from '@xchain-wallet/core/flows/addressCustody/accountCustody.js';
 import { mintedAmountForAddress } from '@xchain-wallet/core/flows/mintedAmount.js';
@@ -6469,17 +6470,21 @@ export function createBackgroundHost(deps) {
         return findContactByAddress({ ...req, vault });
     });
     host.register('contacts.save', async (req, { vault }) => {
+        const previous = req?.record?.id ? await vault.contacts.get(req.record.id) : null;
         const r = await saveContact({ ...req, vault });
-        // Contacts ride the same §19.5.2 payload as address labels, so
-        // an address-book edit makes the on-chain copy stale too. They
-        // are vault-global, hence no walletId.
-        noteLabelChange({ vault }, null);
+        if (JSON.stringify(labelSyncContactProjection(r))
+            !== JSON.stringify(previous ? labelSyncContactProjection(previous) : null)) {
+            noteLabelChange({ vault }, null);
+        }
         return r;
     });
     // An import saves every record in one vault write; see saveContacts.
     host.register('contacts.saveMany', async (req, { vault }) => {
-        const r = await saveContacts({ ...req, vault });
-        if (r.saved.length > 0) noteLabelChange({ vault }, null);
+        const { previous, ...r } = await saveContacts({ ...req, vault });
+        if (r.saved.some((record, index) => (
+            JSON.stringify(labelSyncContactProjection(record))
+            !== JSON.stringify(previous[index] ? labelSyncContactProjection(previous[index]) : null)
+        ))) noteLabelChange({ vault }, null);
         return r;
     });
     host.register('contacts.delete', async (req, { vault }) => {

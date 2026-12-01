@@ -730,6 +730,7 @@ const messages = {
     'settings.connectedSites.invalidBlockEntry': 'Enter an origin such as https://example.com, or a wildcard such as *.example.com.',
     'settings.endpoints.noRefreshYet': 'No refresh yet; the networks bundled with this wallet are active.',
     'settings.notifications.blockedHint': 'Notifications are blocked. Open your browser or system settings, find XChain Wallet, and allow notifications.',
+    'settings.notifications.deviceBlockedHint': 'Off in your phone settings. Turn this on to open them.',
     'settings.endpoints.errorFullUrl': 'Enter a full URL, for example http://localhost:18080',
     'settings.endpoints.errorScheme': 'Only http:// and https:// URLs are supported.',
     'settings.endpoints.errorNoHost': 'That URL has no host.',
@@ -744,7 +745,10 @@ const messages = {
     'settings.endpoints.savingPointsThisChainS':
         "Saving points this network's balances, history and broadcasts at these addresses right away.",
     'settings.endpoints.urlFormatIsCheckedHere':
-        "URL format is checked here, but the host isn't contacted until the wallet uses it. If it's unreachable, this network's balances, history and transactions may be unavailable.",
+        "The host is checked when you save. If it becomes unreachable, this network's balances, history and transactions may be unavailable.",
+    'settings.endpoints.checkingEndpoints': 'Checking Endpoints',
+    'settings.endpoints.endpointCheckFailed':
+        "Couldn't save because these servers failed their checks: {servers}.",
     'settings.endpoints.resetToDefault': 'Reset to Default',
     'settings.languageRegion.language': 'Language',
     'settings.languageRegion.languageUnavailable': "This language can't load right now. Check the connection and pick it again.",

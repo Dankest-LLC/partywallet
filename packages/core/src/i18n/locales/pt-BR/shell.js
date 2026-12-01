@@ -1,0 +1,28 @@
+const messages = {
+    'shell.markets.selectAsset': 'Escolher ativo',
+    'shell.markets.back': 'Voltar aos mercados',
+    'shell.settings.back': 'Voltar às configurações',
+    'shell.privateKeyQr': 'QR da chave privada',
+    'shell.messageSent': 'Mensagem enviada',
+    'shell.cannotOpenLink': 'Não foi possível abrir o link',
+    'shell.waitingLinkDropped': 'O link de pagamento em espera foi descartado.',
+    'shell.dismiss': 'Dispensar aviso',
+    'shell.unknownState': 'estado desconhecido "{state}"',
+    'shell.header.appHeader': 'Cabeçalho do aplicativo',
+    'shell.header.notifications': 'Notificações',
+    'shell.header.notificationsUnread': 'Notificações, {count} não lidas',
+    'shell.header.notificationsAction': 'Notificações, {count} não lidas, {action} exige sua ação',
+    'shell.settingsButton.noWallet': 'Nenhuma carteira',
+    'shell.devVariantBadge.devVariant': 'Variante de desenvolvimento: {variant}',
+    'shell.devVariantBadge.dragToMove': 'Arraste para mover',
+    'shell.devVariantBadge.variant': 'variante',
+    'shell.devVariantBadge.thresholdPx': 'Limite: {THRESHOLD_PX}px',
+    'shell.devVariantBadge.pickVariant': 'Escolher variante',
+    'shell.devVariantBadge.autoByViewport': 'automática · pela área de exibição',
+    'shell.devVariantBadge.smallMobile': 'pequena · celular',
+    'shell.devVariantBadge.fullDesktop': 'completa · computador',
+    'shell.devVariantBadge.sidebarChromePanel': 'barra lateral · painel do Chrome',
+    'shell.devVariantBadge.extensionChromePopup': 'extensão · janela pop-up do Chrome',
+};
+
+export default messages;

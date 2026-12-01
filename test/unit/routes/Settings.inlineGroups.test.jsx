@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MessagingContext } from '../../../packages/core/src/shared/MessagingContext.js';
+import { languageChoices } from '../../../packages/core/src/shared/components/settings/AppearancePages.jsx';
 import { createDefaultSettings } from '../../../packages/core/src/schemas/settings.js';
 import { resetBackStackForTests } from '../../../packages/core/src/ui/backStack.js';
 import {
@@ -548,11 +549,19 @@ describe('Appearance', () => {
 
     it('filters the languages from the header filter button: tap, the search box appears, typing narrows the list', async () => {
         const initial = createDefaultSettings();
-        // Developer mode adds the pseudo-RTL test locale, so there are two rows to narrow.
+        // Developer mode adds the pseudo-RTL test locale to the launch languages.
         initial.developerMode = true;
         await openFromAppearance('appearance-language', harness(initial));
         const rows = () => within(screen.getByRole('list', { name: 'Languages' })).getAllByRole('button').map((r) => r.textContent);
-        await waitFor(() => expect(rows()).toHaveLength(2));
+        const expectedInitialRowCount = languageChoices(true).length;
+        await waitFor(() => expect(rows()).toHaveLength(expectedInitialRowCount));
+        expect(expectedInitialRowCount).toBeGreaterThanOrEqual(2);
+        const initialRows = rows();
+        expect(new Set(initialRows).size).toBe(initialRows.length);
+        await waitFor(() => expect(rows()).toEqual(expect.arrayContaining([
+            expect.stringContaining('English'),
+            expect.stringContaining('pseudo-rtl'),
+        ])));
         expect(screen.queryByRole('searchbox')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Filter languages' }));
         const search = await screen.findByRole('searchbox', { name: 'Search languages' });

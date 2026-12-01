@@ -46,6 +46,7 @@ import {
 import { useSettings } from '../../hooks/useSettings.js';
 import { useMessaging } from '../../useMessaging.js';
 import { userFacingMessage } from '../../utils/userFacingMessage.js';
+import { checkEndpoints } from '../../../flows/endpointReachability.js';
 import { STACK, SettingsLoadError, Status } from './_settingsPrimitives.jsx';
 import { NetworkRowList } from './NetworkRowsPage.jsx';
 import styles from './NetworkEndpointsSection.module.css';
@@ -325,6 +326,7 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
     });
     const [draft, setDraft] = useState(seeded);
     const [saving, setSaving] = useState(false);
+    const [checking, setChecking] = useState(false);
     const form = useFormErrors();
     const fieldIds = {
         explorerUrl: `${descriptor.id}-explorer-url`,
@@ -366,7 +368,7 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
     );
 
     const onCommit = async () => {
-        if (saving) return;
+        if (saving || checking) return;
         // An emptied field means "use the default for this one", not
         // "send requests to nowhere".
         const next = {
@@ -402,6 +404,25 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
             && next.hubUrl === defaults.hubUrl
         );
         setDraft(next);
+        const changed = {
+            explorerUrl: next.explorerUrl !== persisted.explorerUrl ? next.explorerUrl : undefined,
+            encoderUrl: next.encoderUrl !== persisted.encoderUrl ? next.encoderUrl : undefined,
+            hubUrl: next.hubUrl !== persisted.hubUrl ? next.hubUrl : undefined,
+            chain: descriptor,
+        };
+        // PartyWallet fork seam: Skip XChain explorer and encoder probes for protocol servers (format only, per the Servers notice).
+        setChecking(!partyServer);
+        const checked = partyServer ? { ok: true, failures: [] } : await checkEndpoints(changed, { fetch: globalThis.fetch });
+        setChecking(false);
+        if (!checked.ok) {
+            const names = checked.failures.map(({ which }) => ({
+                explorer: t('settings.endpoints.explorerUrl'),
+                encoder: t('settings.endpoints.encoderUrl'),
+                hub: t('settings.endpoints.hubUrl'),
+            })[which]).join(', ');
+            form.fail(t('settings.endpoints.endpointCheckFailed', { servers: names }));
+            return;
+        }
         setSaving(true);
         try {
             await onSave({ ...next, custom: !matchesDefault });
@@ -458,14 +479,16 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
             ))}
             <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: 'var(--xc-space-2)', justifyContent: 'flex-end' }}>
                 {isCustom || dirty ? (
-                    <Button type="button" onClick={onReset} size="sm" variant="secondary" icon={<Icon.RefreshIcon />} disabled={saving}>
+                    <Button type="button" onClick={onReset} size="sm" variant="secondary" icon={<Icon.RefreshIcon />} disabled={saving || checking}>
                         {t('settings.endpoints.resetToDefault')}
                     </Button>
                 ) : null}
-                <Button type="button" onClick={onCommit} size="sm" variant="success" icon={<Icon.SaveIcon />} loading={saving}>
-                    {partyServer
-                        ? (saving ? PARTY_SERVER_MESSAGES.page.saving : PARTY_SERVER_MESSAGES.page.save)
-                        : (saving ? t('settings.help.endpoints.savingEndpoints') : t('settings.help.endpoints.saveEndpoints'))}
+                <Button type="button" onClick={onCommit} size="sm" variant="success" icon={<Icon.SaveIcon />} loading={saving || checking}>
+                    {checking
+                        ? t('settings.endpoints.checkingEndpoints')
+                        : partyServer
+                            ? (saving ? PARTY_SERVER_MESSAGES.page.saving : PARTY_SERVER_MESSAGES.page.save)
+                            : (saving ? t('settings.help.endpoints.savingEndpoints') : t('settings.help.endpoints.saveEndpoints'))}
                 </Button>
             </div>
         </div>

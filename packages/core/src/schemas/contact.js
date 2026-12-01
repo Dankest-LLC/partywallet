@@ -22,6 +22,7 @@ import {
 } from './validate.js';
 import { randomUUID } from '../util/uuid.js';
 import { BIDI_CONTROLS, CONTROLS, HIDDEN_MARKS } from '../shared/utils/textHardening.js';
+import { normalizeContactProfile, validateContactProfile } from './contactProfile.js';
 
 export const CURRENT_VERSION = 1;
 export const PROFILE_VERSION = 2;
@@ -91,6 +92,7 @@ export function cleanContactName(name) {
  * @property {string} createdAt
  * @property {string} updatedAt
  * @property {ContactPostalAddress} [postalAddress]
+ * @property {Object[]} [postalAddresses]  profile addresses, see contactProfile.js
  * @property {ContactPoint[]} [phones]
  * @property {ContactPoint[]} [emails]
  * @property {string} [website]
@@ -159,6 +161,7 @@ export function isContactLook(look) {
  * @param {string} [input.notes]
  * @param {string} [input.avatarSeed]     defaults to first entry's address
  * @param {ContactPostalAddress} [input.postalAddress]
+ * @param {Object[]} [input.postalAddresses]
  * @param {ContactPoint[]} [input.phones]
  * @param {ContactPoint[]} [input.emails]
  * @param {string} [input.website]
@@ -167,22 +170,24 @@ export function isContactLook(look) {
  */
 export function createContact(input) {
     const now = new Date().toISOString();
-    const avatarSeed = input.avatarSeed ?? input.entries[0]?.address ?? '';
-    return {
-        schemaVersion: hasFullProfile(input) ? PROFILE_VERSION : CURRENT_VERSION,
+    const entries = input.entries ?? [];
+    const avatarSeed = input.avatarSeed ?? entries[0]?.address ?? '';
+    return normalizeContactProfile({
+        schemaVersion: input.postalAddress !== undefined ? PROFILE_VERSION : CURRENT_VERSION,
         id: randomUUID(),
         name: input.name,
         notes: input.notes ?? '',
-        entries: input.entries,
+        entries,
         avatarSeed,
         createdAt: now,
         updatedAt: now,
         ...(input.postalAddress !== undefined ? { postalAddress: input.postalAddress } : {}),
+        ...(input.postalAddresses !== undefined ? { postalAddresses: input.postalAddresses } : {}),
         ...(input.phones !== undefined ? { phones: input.phones } : {}),
         ...(input.emails !== undefined ? { emails: input.emails } : {}),
         ...(input.website !== undefined ? { website: input.website } : {}),
         ...(input.birthday !== undefined ? { birthday: input.birthday } : {}),
-    };
+    });
 }
 
 const isContactEntry = (v) =>
@@ -194,9 +199,7 @@ const isContactEntry = (v) =>
 const POSTAL_ADDRESS_FIELDS = new Set([
     'label', 'street', 'city', 'region', 'postalCode', 'country',
 ]);
-const FULL_PROFILE_FIELDS = [
-    'postalAddress', 'phones', 'emails', 'website', 'birthday',
-];
+const FULL_PROFILE_FIELDS = ['postalAddress'];
 const BIRTHDAY = /^(?:\d{4}-\d{2}-\d{2}|--\d{2}-\d{2})$/;
 
 function hasFullProfile(value) {
@@ -250,8 +253,11 @@ export function validateContact(record) {
     check(errors, 'look', isContactLook(r.look), 'must be { colour, shape, image } with a #RRGGBB colour, circle or rounded, and an inline image');
     check(errors, 'createdAt', isIsoTimestamp(r.createdAt), 'must be an ISO timestamp');
     check(errors, 'updatedAt', isIsoTimestamp(r.updatedAt), 'must be an ISO timestamp');
-    if (r.schemaVersion === LEGACY_VERSION && hasFullProfile(r)) {
-        check(errors, 'schemaVersion', false, `must be ${PROFILE_VERSION} for a full profile`);
+    if (r.schemaVersion === LEGACY_VERSION) {
+        if (hasFullProfile(r)) {
+            check(errors, 'schemaVersion', false, `must be ${PROFILE_VERSION} for a full profile`);
+        }
+        validateContactProfile(r, errors);
     }
     if (r.schemaVersion === PROFILE_VERSION) {
         if (r.postalAddress !== undefined) {
