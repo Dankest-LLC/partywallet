@@ -19,7 +19,7 @@ import '../../i18n/locales/en/components.js';
 // families ('bitcoin' / 'litecoin' / 'dogecoin'), not per-network chainIds.
 export const NETWORK_OPTIONS = [
     { value: 'bitcoin',  label: 'Bitcoin',  iconUrl: branding.chainIconSmallUrl('bitcoin-mainnet') },
-    { value: 'litecoin', label: 'Litecoin', iconUrl: branding.chainIconSmallUrl('litecoin-mainnet') },
+    // PartyWallet fork seam: no party protocol runs on Litecoin, so it is not a filter choice.
     { value: 'dogecoin', label: 'Dogecoin', iconUrl: branding.chainIconSmallUrl('dogecoin-mainnet') },
 ];
 
