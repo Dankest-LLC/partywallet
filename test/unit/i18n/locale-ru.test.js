@@ -30,6 +30,8 @@ const protectedNames = [
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
+    'Safe 3', 'Safe 5', 'Model T', 'Model One', 'Nano S Plus', 'Nano X', 'Flex',
+    'Trezor Suite', 'Ledger Live', 'Trezor Connect',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain Platform', 'XChain Wallet', 'XChain', 'BBQr',
     'Punycode',
 ].sort((left, right) => right.length - left.length);
