@@ -697,6 +697,7 @@ const messages = {
     "settings.connectedSites.invalidBlockEntry": "Digite uma origem como https://example.com, ou um curinga como *.example.com.",
     "settings.endpoints.noRefreshYet": "Ainda não houve atualização; as redes incluídas nesta carteira estão ativas.",
     "settings.notifications.blockedHint": "As notificações estão bloqueadas. Abra as configurações do navegador ou do sistema, encontre a XChain Wallet e permita as notificações.",
+    "settings.notifications.deviceBlockedHint": "Desativadas nas configurações do seu celular. Ative esta opção para abri-las.",
     "settings.endpoints.errorFullUrl": "Digite uma URL completa, por exemplo http://localhost:18080",
     "settings.endpoints.errorScheme": "Somente URLs http:// e https:// são aceitas.",
     "settings.endpoints.errorNoHost": "Essa URL não tem host.",
@@ -712,6 +713,9 @@ const messages = {
         "Salvar passa a usar estes endereços de imediato para os saldos, o histórico e as transmissões desta rede.",
     "settings.endpoints.urlFormatIsCheckedHere":
         "O formato da URL é verificado aqui, mas o host só é contatado quando a carteira o usa. Se ele estiver inacessível, os saldos, o histórico e as transações desta rede podem ficar indisponíveis.",
+    "settings.endpoints.checkingEndpoints": "Verificando endpoints",
+    "settings.endpoints.endpointCheckFailed":
+        "Não foi possível salvar porque estes servidores falharam nas verificações: {servers}.",
     "settings.endpoints.resetToDefault": "Restaurar padrão",
     "settings.languageRegion.language": "Idioma",
     "settings.languageRegion.languageUnavailable": "Este idioma não pode ser carregado agora. Verifique a conexão e escolha-o novamente.",
