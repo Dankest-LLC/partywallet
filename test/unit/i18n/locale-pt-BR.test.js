@@ -1,0 +1,189 @@
+// Copyright © 2025–2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { parse, TYPE } from '@formatjs/icu-messageformat-parser';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import {
+    availableLocales,
+    getLocale,
+    setLocale,
+    t,
+} from '../../../packages/core/src/i18n/index.js';
+import en from '../../../packages/core/src/i18n/locales/en/index.js';
+import ptBR from '../../../packages/core/src/i18n/locales/pt-BR/index.js';
+
+const localeUnderTest = 'pt-BR';
+const expectedNamespaces = [
+    'accountPicker.js',
+    'actionDetail.js',
+    'actionsMenu.js',
+    'actionWarnings.js',
+    'addressDiscovery.js',
+    'addressList.js',
+    'addressPreferences.js',
+    'adsNotice.js',
+    'airdrop.js',
+    'alerts.js',
+    'backupReminder.js',
+    'balanceList.js',
+    'balances.js',
+    'batch.js',
+    'betCreate.js',
+    'bridgeOrigin.js',
+    'commandPalette.js',
+    'common.js',
+    'components.js',
+];
+const sdkActionNames = new Set([
+    'ADDRESS', 'AIRDROP', 'BATCH', 'BET', 'BROADCAST', 'CALLBACK', 'COINPAY',
+    'COLLECT', 'DELEGATE', 'DEPLOY', 'DEPOSIT', 'DESTROY', 'DISPENSER',
+    'DIVIDEND', 'EXECUTE', 'FILE', 'ISSUE', 'LINK', 'LIST', 'MESSAGE', 'MINT',
+    'ORDER', 'PRICE', 'SEND', 'SLEEP', 'STAKE', 'SWAP', 'SWEEP', 'UNSTAKE',
+    'VOTE', 'WITHDRAW', 'XBRIDGE',
+]);
+const translatedUiLabels = new Set(['BUY', 'MAX', 'NEW', 'SELL']);
+const protectedNames = [
+    'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
+    'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
+    'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
+    'WebHID', 'WebUSB', 'MetaMask', 'XChain Wallet', 'XChain',
+];
+
+const englishModules = import.meta.glob(
+    ['../../../packages/core/src/i18n/locales/en/*.js', '!../../../packages/core/src/i18n/locales/en/index.js'],
+    { eager: true, import: 'default' },
+);
+const portugueseModules = import.meta.glob(
+    ['../../../packages/core/src/i18n/locales/pt-BR/*.js', '!../../../packages/core/src/i18n/locales/pt-BR/index.js'],
+    { eager: true, import: 'default' },
+);
+
+function moduleName(path) {
+    return path.slice(path.lastIndexOf('/') + 1);
+}
+
+function modulesByName(modules) {
+    return Object.fromEntries(Object.entries(modules).map(([path, messages]) => [moduleName(path), messages]));
+}
+
+const englishByName = modulesByName(englishModules);
+const portugueseByName = modulesByName(portugueseModules);
+const rowPortuguese = Object.assign({}, ...expectedNamespaces.map((name) => portugueseByName[name]));
+const translationKeys = Object.keys(rowPortuguese).filter((key) => typeof en[key] === 'string');
+
+function icuContract(message) {
+    const argumentsAndTypes = [];
+    const selectors = [];
+    const visit = (elements) => {
+        for (const element of elements) {
+            if (element.type >= TYPE.argument && element.type <= TYPE.plural) {
+                const type = element.type === TYPE.plural
+                    ? `${element.type}:${element.pluralType}`
+                    : String(element.type);
+                argumentsAndTypes.push(`${element.value}:${type}`);
+            }
+            if (element.type === TYPE.select || element.type === TYPE.plural) {
+                selectors.push(`${element.value}:${Object.keys(element.options).sort().join(',')}`);
+                for (const option of Object.values(element.options)) visit(option.value);
+            }
+            if (element.children) visit(element.children);
+        }
+    };
+    visit(parse(message, { ignoreTag: true }));
+    return {
+        argumentsAndTypes: argumentsAndTypes.sort(),
+        selectors: selectors.sort(),
+    };
+}
+
+function literalText(message) {
+    const literals = [];
+    const visit = (elements) => {
+        for (const element of elements) {
+            if (element.type === TYPE.literal) literals.push(element.value);
+            for (const option of Object.values(element.options ?? {})) visit(option.value);
+            if (element.children) visit(element.children);
+        }
+    };
+    visit(parse(message, { ignoreTag: true }));
+    return literals.join(' ');
+}
+
+function withoutExemptText(message) {
+    return literalText(message)
+        .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s]*/giu, ' ')
+        .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?/giu, ' ')
+        .replace(/\bXChain Wallet\b|\bXChain\b/gu, ' ')
+        .replace(/\b[A-Z][A-Z0-9]*\b/gu, (word) => (sdkActionNames.has(word) ? ' ' : word));
+}
+
+function requiresTranslation(message) {
+    return /\p{L}/u.test(withoutExemptText(message));
+}
+
+function allCapitalTokens(message) {
+    return (literalText(message).match(/\b[A-Z][A-Z0-9]{1,}\b/gu) ?? [])
+        .filter((token) => !translatedUiLabels.has(token));
+}
+
+afterAll(async () => {
+    await setLocale('en');
+});
+
+describe('Portuguese (Brazil) locale', () => {
+    it('loads through locale discovery', async () => {
+        expect(availableLocales()).toContain(localeUnderTest);
+        await expect(setLocale(localeUnderTest)).resolves.toBe(localeUnderTest);
+        expect(getLocale()).toBe(localeUnderTest);
+        expect(t('common.back')).toBe(ptBR['common.back']);
+    });
+
+    it('has exactly this row namespace set and every file is non-empty', () => {
+        expect(expectedNamespaces.every((name) => name in portugueseByName)).toBe(true);
+        const empty = expectedNamespaces.filter((name) => Object.keys(portugueseByName[name] ?? {}).length === 0);
+        const unexpectedlyEmptyEnglish = expectedNamespaces.filter((name) => Object.keys(englishByName[name] ?? {}).length === 0);
+        expect(empty).toEqual([]);
+        expect(unexpectedlyEmptyEnglish).toEqual([]);
+    });
+
+    it('has no extra key against its English namespace', () => {
+        const extra = expectedNamespaces.flatMap((name) => {
+            const messages = portugueseByName[name];
+            const englishKeys = new Set(Object.keys(englishByName[name] ?? {}));
+            return Object.keys(messages).filter((key) => !englishKeys.has(key)).map((key) => `${name}: ${key}`);
+        });
+        expect(extra).toEqual([]);
+    });
+
+    it('keeps every ICU argument type, selector, and branch key', () => {
+        const mismatches = translationKeys.filter((key) => (
+            JSON.stringify(icuContract(rowPortuguese[key])) !== JSON.stringify(icuContract(en[key]))
+        ));
+        expect(mismatches).toEqual([]);
+    });
+
+    it('has no empty translation for non-empty English copy', () => {
+        const empty = translationKeys.filter((key) => en[key].trim() && !rowPortuguese[key].trim());
+        expect(empty).toEqual([]);
+    });
+
+    it('leaves fewer than 5 percent of eligible values equal to English', () => {
+        const eligible = translationKeys.filter((key) => requiresTranslation(en[key]));
+        const equal = eligible.filter((key) => rowPortuguese[key] === en[key]);
+        expect(equal.length / eligible.length).toBeLessThan(0.05);
+    });
+
+    it('keeps brands, services, tickers, acronyms, and action identifiers unchanged', () => {
+        const problems = translationKeys.flatMap((key) => {
+            const required = [
+                ...protectedNames.filter((name) => en[key].includes(name)),
+                ...allCapitalTokens(en[key]),
+            ];
+            return [...new Set(required)]
+                .filter((name) => !rowPortuguese[key].includes(name))
+                .map((name) => `${key}: ${name}`);
+        });
+        expect(problems).toEqual([]);
+    });
+});
