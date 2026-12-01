@@ -1,17 +1,21 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
 import { describe, expect, it, vi } from "vitest";
 
-import { PendingJournal } from "../../../packages/core/src/journal/PendingJournal.js";
+import { PendingJournal } from "../../../../../packages/party/src/pending/PendingJournal.js";
 import {
   DogepartyBroadcastClient,
   DogepartyBroadcastError,
-} from "../../../packages/protocol-dogeparty/src/broadcast";
+} from "../../../../../packages/protocol-dogeparty/src/broadcast";
 
 const CORE = "http://127.0.0.1:28335";
 const CORE_SECOND = "http://127.0.0.1:28336";
 const TXID = "c".repeat(64);
 const SIGNED_HEX = "02000000deadbeef";
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json" },
@@ -30,8 +34,8 @@ function request() {
 }
 
 function build(
-  fetch: typeof globalThis.fetch,
-  coreRpcUrls: readonly string[] = [CORE],
+  fetch,
+  coreRpcUrls = [CORE],
 ) {
   const journal = new PendingJournal({ now: () => "2026-09-24T12:00:00.000Z" });
   const client = new DogepartyBroadcastClient({
@@ -45,13 +49,13 @@ function build(
   return { client, journal };
 }
 
-function requestedUrls(fetch: ReturnType<typeof vi.fn>): string[] {
+function requestedUrls(fetch) {
   return fetch.mock.calls.map(([url]) => String(url));
 }
 
 describe("DogepartyBroadcastClient core tier", () => {
   it("posts sendrawtransaction with basic auth and journals the txid", async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    const fetch = vi.fn(async () =>
       jsonResponse({ result: TXID, error: null, id: "x" }),
     );
     const { client, journal } = build(fetch);
@@ -79,7 +83,7 @@ describe("DogepartyBroadcastClient core tier", () => {
   });
 
   it("sends a custom authorization header", async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    const fetch = vi.fn(async () =>
       jsonResponse({ result: TXID, error: null }),
     );
     const client = new DogepartyBroadcastClient({
@@ -100,7 +104,7 @@ describe("DogepartyBroadcastClient core tier", () => {
 
   it("fails over from an RPC error to a second core URL", async () => {
     const fetch = vi
-      .fn<typeof globalThis.fetch>()
+      .fn()
       .mockResolvedValueOnce(
         jsonResponse(
           { result: null, error: { code: -26, message: "bad-txns" }, id: "x" },
@@ -118,7 +122,7 @@ describe("DogepartyBroadcastClient core tier", () => {
 
   it("treats a 200 response carrying an error object as a failed attempt", async () => {
     const fetch = vi
-      .fn<typeof globalThis.fetch>()
+      .fn()
       .mockResolvedValueOnce(
         jsonResponse({ result: TXID, error: { code: -1, message: "no" } }),
       )
@@ -131,13 +135,13 @@ describe("DogepartyBroadcastClient core tier", () => {
   });
 
   it("lists the core attempts when every tier fails and touches no other host", async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    const fetch = vi.fn(async () =>
       jsonResponse({ result: null, error: { code: -25, message: "missing inputs" } }, 500),
     );
     const { client, journal } = build(fetch, [CORE, CORE_SECOND]);
 
     await expect(client.broadcast(request())).rejects.toEqual(
-      expect.objectContaining<Partial<DogepartyBroadcastError>>({
+      expect.objectContaining({
         name: "DogepartyBroadcastError",
         attempts: [
           expect.objectContaining({ tier: "core", url: CORE, status: 500 }),
@@ -156,7 +160,7 @@ describe("DogepartyBroadcastClient core tier", () => {
     const client = new DogepartyBroadcastClient({
       network: "testnet",
       descriptorExplorer: false,
-      fetch: vi.fn<typeof globalThis.fetch>(),
+      fetch: vi.fn(),
     });
     expect(client.explorerUrls).toEqual([]);
     expect(client.blockcypherUrl).toBeUndefined();

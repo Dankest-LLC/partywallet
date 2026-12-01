@@ -1,23 +1,20 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
 import { describe, expect, it } from "vitest";
 
-import { dogepartyHistoryRows } from "../../../packages/core/src/flows/_dogepartyHistoryRows.js";
-import { nodeHistory } from "../../../packages/protocol-dogeparty/src/nodeHistory";
+import { mapDogepartyHistory } from "../../../../../packages/party/src/sdk/history.js";
+import { nodeHistory } from "../../../../../packages/protocol-dogeparty/src/nodeHistory";
 
 const ADDRESS = "nTestAddress";
 
-interface Tables {
-  credits?: Array<Record<string, unknown>>;
-  debits?: Array<Record<string, unknown>>;
-  mempool?: Array<Record<string, unknown>>;
-  assets?: Array<Record<string, unknown>>;
-}
-
-function stubCaller(tables: Tables) {
-  const calls: Array<{ method: string; params: Record<string, unknown> }> = [];
-  const call = async (method: string, params: Record<string, unknown>) => {
+function stubCaller(tables) {
+  const calls = [];
+  const call = async (method, params) => {
     calls.push({ method, params });
-    const offset = (params.offset as number | undefined) ?? 0;
-    const limit = (params.limit as number | undefined) ?? Infinity;
+    const offset = params.offset ?? 0;
+    const limit = params.limit ?? Infinity;
     const table =
       method === "get_credits"
         ? tables.credits
@@ -33,7 +30,7 @@ function stubCaller(tables: Tables) {
   return { call, calls };
 }
 
-const credit = (over: Record<string, unknown> = {}) => ({
+const credit = (over = {}) => ({
   block_index: 100,
   address: ADDRESS,
   asset: "XDP",
@@ -43,7 +40,7 @@ const credit = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const debit = (over: Record<string, unknown> = {}) => ({
+const debit = (over = {}) => ({
   block_index: 90,
   address: ADDRESS,
   asset: "XDP",
@@ -138,7 +135,7 @@ describe("nodeHistory", () => {
   it("sends the address filters, ordering and mempool pattern", async () => {
     const { call, calls } = stubCaller({});
     await nodeHistory(call, ADDRESS);
-    const byMethod = (method: string) => calls.find((entry) => entry.method === method)!.params;
+    const byMethod = (method) => calls.find((entry) => entry.method === method).params;
     for (const method of ["get_credits", "get_debits"]) {
       expect(byMethod(method)).toMatchObject({
         filters: { field: "address", op: "==", value: ADDRESS },
@@ -185,8 +182,8 @@ describe("nodeHistory", () => {
     for (const row of [...result.confirmed.data, ...result.mempool.data]) {
       expect(Object.keys(row)).not.toContain("event");
     }
-    const rows = dogepartyHistoryRows(result) as Array<Record<string, unknown>>;
+    const rows = mapDogepartyHistory(result.confirmed, ADDRESS);
     const confirmedCredit = rows.find((row) => row.confirmed === true && row.direction === "in");
-    expect(confirmedCredit?.event).toBe("SEND");
+    expect(confirmedCredit?.action).toBe("SEND");
   });
 });

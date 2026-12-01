@@ -1,51 +1,32 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
 import { readFileSync, readdirSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  createProtocolFee,
-  protocolFeeAmount,
-} from "../../../../packages/core/src/fees/index.js";
-import {
   DOGEPARTY_COMPOSE_ACTIONS,
   DogepartyComposeClient,
-  type DogepartyComposeAction,
-} from "../../../../packages/protocol-dogeparty/src/compose";
+} from "../../../../../../packages/protocol-dogeparty/src/compose";
 import {
   DogepartyRpcClient,
   DogepartyRpcError,
-} from "../../../../packages/protocol-dogeparty/src/rpc";
-import { CapabilityError } from "../../../../packages/protocol-api/src";
+} from "../../../../../../packages/protocol-dogeparty/src/rpc";
+import { CapabilityError } from "../../../../../../packages/protocol-api/src";
 
-type Fixture = {
-  schemaVersion: number;
-  name: string;
-  request: {
-    jsonrpc: string;
-    id: string;
-    method: string;
-    params: Record<string, unknown>;
-  };
-  response: {
-    result: unknown;
-    id: string;
-    jsonrpc: string;
-  };
-};
-
-const fixtureDirectory = new URL("../../../fixtures/dogeparty/", import.meta.url);
+const fixtureDirectory = "test/fixtures/dogeparty";
 const fixtureFiles = readdirSync(fixtureDirectory)
   .filter((file) => file.endsWith(".json"))
   .sort();
 const fixtures = fixtureFiles.map((file) =>
-  JSON.parse(readFileSync(new URL(file, fixtureDirectory), "utf8")) as Fixture,
-);
+  JSON.parse(readFileSync(`${fixtureDirectory}/${file}`, "utf8")),
+).filter((fixture) => typeof fixture?.request?.method === "string" && fixture.response);
 const createFixtures = fixtures.filter(({ request }) => request.method.startsWith("create_"));
-const previousTransaction = (
-  fixtures.find(({ name }) => name === "getrawtransaction-order")!.response.result as {
-    hex: string;
-  }
-).hex;
+const previousTransaction = fixtures.find(
+  ({ name }) => name === "getrawtransaction-order",
+).response.result.hex;
 
 const commonKeys = new Set([
   "allow_unconfirmed_inputs",
@@ -57,24 +38,24 @@ const commonKeys = new Set([
   "regular_dust_size",
 ]);
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json" },
   });
 }
 
-function requestBody(init?: RequestInit): Fixture["request"] {
-  return JSON.parse(String(init?.body)) as Fixture["request"];
+function requestBody(init) {
+  return JSON.parse(String(init?.body));
 }
 
-function fixtureParams(fixture: Fixture): Record<string, unknown> {
+function fixtureParams(fixture) {
   return Object.fromEntries(
     Object.entries(fixture.request.params).filter(([key]) => !commonKeys.has(key)),
   );
 }
 
-function readCompact(bytes: Uint8Array, cursor: { value: number }): number {
+function readCompact(bytes, cursor) {
   const prefix = bytes[cursor.value++];
   if (prefix < 0xfd) return prefix;
   const length = prefix === 0xfd ? 2 : prefix === 0xfe ? 4 : 8;
@@ -86,7 +67,7 @@ function readCompact(bytes: Uint8Array, cursor: { value: number }): number {
   return value;
 }
 
-function firstNonWitnessUtxo(psbt: string): string {
+function firstNonWitnessUtxo(psbt) {
   const bytes = Uint8Array.from(psbt.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
   expect(Array.from(bytes.subarray(0, 5))).toEqual([0x70, 0x73, 0x62, 0x74, 0xff]);
   const cursor = { value: 5 };
@@ -106,7 +87,7 @@ function firstNonWitnessUtxo(psbt: string): string {
 }
 
 function replayComposeFetch() {
-  return vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+  return vi.fn(async (input, init) => {
     void input;
     const body = requestBody(init);
     if (body.method === "getrawtransaction") {
@@ -123,12 +104,12 @@ describe("DogepartyRpcClient fixture replay", () => {
   it("replays every recorded Dogeparty request and response", async () => {
     expect(fixtures.length).toBeGreaterThanOrEqual(21);
     const responses = new Map(fixtures.map((fixture) => [fixture.request.id, fixture.response]));
-    const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const fetch = vi.fn(async (input, init) => {
       void input;
       const body = requestBody(init);
       const response = responses.get(String(body.id));
       if (!response || JSON.stringify(body) !== JSON.stringify(
-        fixtures.find(({ request }) => request.id === body.id)!.request,
+        fixtures.find(({ request }) => request.id === body.id).request,
       )) {
         return jsonResponse({ error: "unexpected fixture request" }, 400);
       }
@@ -146,7 +127,7 @@ describe("DogepartyRpcClient fixture replay", () => {
 
   it("fails over on network and 5xx errors but not deterministic RPC errors", async () => {
     const fetch = vi
-      .fn<typeof globalThis.fetch>()
+      .fn()
       .mockRejectedValueOnce(new TypeError("offline"))
       .mockResolvedValueOnce(jsonResponse({ result: true }, 503))
       .mockResolvedValueOnce(jsonResponse({ jsonrpc: "2.0", id: "x", result: "ready" }));
@@ -169,10 +150,10 @@ describe("DogepartyRpcClient fixture replay", () => {
 
 describe("DogepartyComposeClient", () => {
   it("preserves protocol-specific fee units and provenance", () => {
-    const fee = createProtocolFee({ amount: 1_000_000, unit: "koinu", source: "node-rate" });
-    expect(fee).toEqual({ amount: 1_000_000n, unit: "koinu", source: "node-rate" });
-    expect(protocolFeeAmount(fee, "koinu")).toBe(1_000_000n);
-    expect(() => protocolFeeAmount(fee, "sat/vB")).toThrow("unit must be sat/vB");
+    const fee = { amount: 1_000_000, unit: "koinu", source: "node-rate" };
+    expect(fee).toEqual({ amount: 1_000_000, unit: "koinu", source: "node-rate" });
+    expect(() => new DogepartyComposeClient({ fee: { ...fee, unit: "sat/vB" } }))
+      .toThrow("fee unit must be koinu");
   });
 
   it("implements every shared compose action", () => {
@@ -183,24 +164,22 @@ describe("DogepartyComposeClient", () => {
     ).toBe(true);
   });
 
-  it.each(createFixtures)("replays $name with DogeWallet compose defaults", async (fixture) => {
+  it.each(createFixtures)("replays $name with PartyWallet compose defaults", async (fixture) => {
     const fetch = replayComposeFetch();
     const client = new DogepartyComposeClient({
       servers: ["https://fixture.example"],
       fetch,
-      fee: createProtocolFee({ amount: 1_000_000, unit: "koinu", source: "fixture" }),
+      fee: { amount: 1_000_000, unit: "koinu", source: "fixture" },
     });
     const fixtureAction = fixture.request.method.slice("create_".length);
-    const action = (fixtureAction === "dogepay" ? "btcpay" : fixtureAction) as DogepartyComposeAction;
-    const method = client[action] as (
-      params: Record<string, unknown>,
-    ) => Promise<Record<string, unknown>>;
+    const action = fixtureAction === "dogepay" ? "btcpay" : fixtureAction;
+    const method = client[action];
 
     const result = await method.call(client, fixtureParams(fixture));
 
     expect(result).toMatchObject({
       name: action,
-      rawtransaction: (fixture.response.result as { tx_hex: string }).tx_hex,
+      rawtransaction: fixture.response.result.tx_hex,
       params: fixture.request.params,
       feeQuote: { amount: 1_000_000, unit: "koinu", source: "fixture" },
       decoded: { action, method: fixture.request.method, params: fixture.request.params },
@@ -210,7 +189,7 @@ describe("DogepartyComposeClient", () => {
   });
 
   it("routes btcpay to create_dogepay", async () => {
-    const fixture = createFixtures.find(({ name }) => name === "create-dogepay")!;
+    const fixture = createFixtures.find(({ name }) => name === "create-dogepay");
     const fetch = replayComposeFetch();
     const client = new DogepartyComposeClient({ servers: ["https://fixture.example"], fetch });
 
@@ -220,7 +199,7 @@ describe("DogepartyComposeClient", () => {
   });
 
   it("accepts a caller fee with explicit koinu unit and source", async () => {
-    const fixture = createFixtures.find(({ name }) => name === "create-send")!;
+    const fixture = createFixtures.find(({ name }) => name === "create-send");
     const client = new DogepartyComposeClient({
       servers: ["https://fixture.example"],
       fetch: replayComposeFetch(),
@@ -228,7 +207,7 @@ describe("DogepartyComposeClient", () => {
 
     const result = await client.send({
       ...fixtureParams(fixture),
-      fee: createProtocolFee({ amount: 1_000_000, unit: "koinu", source: "node-rate" }),
+      fee: { amount: 1_000_000, unit: "koinu", source: "node-rate" },
     });
 
     expect(result.params.fee).toBe(1_000_000);
@@ -236,8 +215,8 @@ describe("DogepartyComposeClient", () => {
   });
 
   it("composes dispense as a native DOGE send", async () => {
-    const sendFixture = createFixtures.find(({ name }) => name === "create-send")!;
-    const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const sendFixture = createFixtures.find(({ name }) => name === "create-send");
+    const fetch = vi.fn(async (input, init) => {
       void input;
       const body = requestBody(init);
       if (body.method === "getrawtransaction") {

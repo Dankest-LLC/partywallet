@@ -1,11 +1,15 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
 import { describe, expect, it, vi } from "vitest";
 
-import { PendingJournal } from "../../../packages/core/src/journal/PendingJournal.js";
+import { PendingJournal } from "../../../../../packages/party/src/pending/PendingJournal.js";
 import {
   DogepartyBroadcastClient,
   DogepartyBroadcastError,
-} from "../../../packages/protocol-dogeparty/src/broadcast";
-import { dogepartyDescriptor } from "../../../packages/protocol-dogeparty/src/descriptor";
+} from "../../../../../packages/protocol-dogeparty/src/broadcast";
+import { dogepartyDescriptor } from "../../../../../packages/protocol-dogeparty/src/descriptor";
 
 const PRIMARY_EXPLORER = dogepartyDescriptor.explorer.mainnet;
 const EXTRA_EXPLORER = "https://secondary.example";
@@ -13,7 +17,7 @@ const BLOCKCYPHER = "https://blockcypher.example/v1/doge/main/txs/push";
 const TXID = "a".repeat(64);
 const SPENT_TXID = "b".repeat(64);
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json" },
@@ -35,7 +39,7 @@ function request() {
   };
 }
 
-function harness(fetch: typeof globalThis.fetch) {
+function harness(fetch) {
   const journal = new PendingJournal({ now: () => "2026-09-24T12:00:00.000Z" });
   return {
     client: new DogepartyBroadcastClient({
@@ -48,7 +52,7 @@ function harness(fetch: typeof globalThis.fetch) {
   };
 }
 
-async function expectJournalEntry(journal: PendingJournal) {
+async function expectJournalEntry(journal) {
   await expect(journal.list()).resolves.toEqual([
     {
       txid: TXID,
@@ -77,7 +81,7 @@ async function expectJournalEntry(journal: PendingJournal) {
 
 describe("DogepartyBroadcastClient", () => {
   it("broadcasts through the first configured explorer and journals the transaction", async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    const fetch = vi.fn(async () =>
       jsonResponse({ tx_hash: TXID }),
     );
     const { client, journal } = harness(fetch);
@@ -98,7 +102,7 @@ describe("DogepartyBroadcastClient", () => {
 
   it("fails over to the default explorer and journals the transaction", async () => {
     const fetch = vi
-      .fn<typeof globalThis.fetch>()
+      .fn()
       .mockResolvedValueOnce(jsonResponse({ error: "unavailable" }, 503))
       .mockResolvedValueOnce(jsonResponse({ tx_hash: TXID }));
     const { client, journal } = harness(fetch);
@@ -114,7 +118,7 @@ describe("DogepartyBroadcastClient", () => {
 
   it("falls back to BlockCypher style broadcasting and journals the transaction", async () => {
     const fetch = vi
-      .fn<typeof globalThis.fetch>()
+      .fn()
       .mockRejectedValueOnce(new TypeError("secondary offline"))
       .mockResolvedValueOnce(jsonResponse({ error: "primary unavailable" }, 503))
       .mockResolvedValueOnce(jsonResponse({ tx: { hash: TXID } }));
@@ -144,7 +148,7 @@ describe("DogepartyBroadcastClient", () => {
     const { client, journal } = harness(fetch);
 
     await expect(client.broadcast(request())).rejects.toEqual(
-      expect.objectContaining<Partial<DogepartyBroadcastError>>({
+      expect.objectContaining({
         name: "DogepartyBroadcastError",
         message: "Dogeparty broadcast failed",
         attempts: [
@@ -162,7 +166,7 @@ describe("DogepartyBroadcastClient", () => {
       now: () => "2026-09-24T12:00:00.000Z",
     });
     const fetch = vi
-      .fn<typeof globalThis.fetch>()
+      .fn()
       .mockResolvedValueOnce(jsonResponse({ error: "unavailable" }, 503))
       .mockResolvedValueOnce(jsonResponse({ tx: { hash: TXID } }));
     const client = new DogepartyBroadcastClient({
@@ -185,7 +189,7 @@ describe("DogepartyBroadcastClient", () => {
 
   it("makes no BlockCypher request on testnet without a blockcypherUrl", async () => {
     const fetch = vi
-      .fn<typeof globalThis.fetch>()
+      .fn()
       .mockResolvedValueOnce(jsonResponse({ error: "offline" }, 503));
     const client = new DogepartyBroadcastClient({
       network: "testnet",

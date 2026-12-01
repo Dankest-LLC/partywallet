@@ -1,10 +1,6 @@
-// Copyright © 2025–2026 Dankest, LLC
-// Part of PartyWallet by Dankest, LLC - https://dankest.llc
-//
+// Copyright (C) 2026 Dankest, LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//
-// This file is part of PartyWallet. Licensed under the GNU Affero
-// General Public License v3.0 or later; see LICENSE.md.
+// PartyWallet fork layer (not part of upstream xchain-wallet).
 
 // A Dogecoin chain's SDK is the Dogeparty query client, which takes one params
 // object and has no `getAddress`. These tests run the wallet balance flows over
@@ -12,21 +8,21 @@
 // row and the token rows come from the same code a wallet runs.
 
 import { readFileSync } from 'node:fs';
-import { describe, it, expect } from 'vitest';
-import { addressBalances, walletBalances } from '../../../packages/core/src/flows/balances.js';
-import { DogepartyQueryClient } from '../../../packages/protocol-dogeparty/src/query.ts';
-import { ChainRegistry } from '../../../packages/core/src/registry/index.js';
-import { protocolChainDescriptors } from '../../../packages/core/src/registry/protocolChains.js';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { addressBalances, walletBalances } from '../../../../../packages/core/src/flows/balances.js';
+import { createPartySdkFactory } from '../../../../../packages/party/src/sdk/createPartySdkFactory.js';
 
 const fixture = JSON.parse(readFileSync('test/fixtures/dogeparty/query/replay.json', 'utf8'));
 
 const ADDRESS = fixture.address;
 const CHAIN_ID = 'dogecoin-mainnet';
-const EXPLORER = 'https://explorer.example';
-const NATIVE_SOURCES = [
-    { id: 'dogechain', baseUrl: 'https://dogechain.example' },
-    { id: 'dogeparty-addrindexrs', baseUrl: 'https://addrindex.example' },
-];
+const EXPLORER = 'https://dogeparty.tokenscan.io';
+class LocalXChainSDK {
+    constructor() {
+        this.wallet = {};
+        this.auth = {};
+    }
+}
 
 function jsonResponse(body, status = 200) {
     return new Response(JSON.stringify(body), {
@@ -58,13 +54,16 @@ function replayFetch({ explorerStatus, balancesRows } = {}) {
 
 function setup(replayOptions) {
     const replay = replayFetch(replayOptions);
-    const client = new DogepartyQueryClient({
-        explorerUrls: [EXPLORER],
-        nativeBalanceSources: NATIVE_SOURCES,
-        fetch: replay.fetch,
-    });
+    vi.stubGlobal('fetch', replay.fetch);
+    const client = createPartySdkFactory(LocalXChainSDK)({ network: CHAIN_ID });
     const sdkRegistry = { get: () => client };
-    const chainRegistry = new ChainRegistry({ bundled: [...protocolChainDescriptors()] });
+    const descriptor = { id: CHAIN_ID, coin: 'dogecoin', networkKind: 'mainnet' };
+    const chainRegistry = {
+        chainIdFor: (coin, network) => (
+            coin === 'dogecoin' && network === 'mainnet' ? CHAIN_ID : null
+        ),
+        descriptorFor: (chainId) => (chainId === CHAIN_ID ? descriptor : null),
+    };
     const vault = {
         wallets: { get: async () => ({ id: 'w1', importedKeys: [] }) },
         accounts: { findBy: async () => [{ id: 'acct-1', walletId: 'w1' }] },
@@ -80,11 +79,19 @@ function setup(replayOptions) {
                 address: ADDRESS,
             }],
         },
+        pendingTxs: { list: async () => [] },
     };
     return { replay, sdkRegistry, chainRegistry, vault };
 }
 
-const NATIVE = { tick: 'DOGE', quantity: '1275000000', divisibility: 8 };
+const NATIVE = {
+    tick: 'DOGE', quantity: '1250000000', divisibility: 8, pendingQuantity: '25000000',
+};
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+});
 
 async function walletEntry(ctx) {
     const result = await walletBalances({
@@ -136,10 +143,11 @@ describe('wallet balances over the Dogeparty query client', () => {
     it('sends no request outside the fixture hosts', async () => {
         const ctx = setup();
         await addressShape(ctx);
-        const origins = new Set(ctx.replay.requested.map((u) => new URL(u).origin));
-        expect([...origins].every((o) => [
-            EXPLORER, 'https://dogechain.example', 'https://addrindex.example',
-        ].includes(o))).toBe(true);
+        const hostnames = new Set(ctx.replay.requested.map((url) => new URL(url).hostname));
+        expect([...hostnames].every((hostname) => [
+            'dogeparty.tokenscan.io', 'sochain.com', 'public.tokenscan.io', 'api.dogeparty.net',
+        ].includes(hostname))).toBe(true);
+        expect([...hostnames].some((hostname) => hostname.endsWith('xchain.io'))).toBe(false);
     });
 
     it('keeps the native row and marks tokens unavailable when the explorer answers 503', async () => {
@@ -172,11 +180,8 @@ describe('wallet balances over the Dogeparty query client', () => {
 
     it('surfaces an error entry only when both reads fail', async () => {
         const ctx = setup({ explorerStatus: 503 });
-        const failing = new DogepartyQueryClient({
-            explorerUrls: [EXPLORER],
-            nativeBalanceSources: NATIVE_SOURCES,
-            fetch: async () => jsonResponse({ error: 'down' }, 503),
-        });
+        vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: 'down' }, 503)));
+        const failing = createPartySdkFactory(LocalXChainSDK)({ network: CHAIN_ID });
         ctx.sdkRegistry = { get: () => failing };
         const entry = await walletEntry(ctx);
         expect(entry.balances).toBeNull();
