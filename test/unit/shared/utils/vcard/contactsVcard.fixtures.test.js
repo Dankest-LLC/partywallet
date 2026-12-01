@@ -81,7 +81,7 @@ describe('vendor vCard fixtures', () => {
             phones: [{ label: 'mobile', value: '+1 202 555 0127' }],
             emails: [
                 { label: 'home', value: 'orin.vale@example.com' },
-                { label: 'work', value: 'orin@vale.example' },
+                { label: 'work', value: 'orin.vale@example.org' },
             ],
             postalAddresses: [{
                 label: 'home',
@@ -133,7 +133,7 @@ describe('vendor vCard fixtures', () => {
         expect(parseOne(fixture('generic-4.0'))).toMatchObject({
             name: 'Ivo Lark',
             phones: [{ label: 'mobile', value: '+1 202 555 0166' }],
-            website: 'https://lark.example/profile',
+            website: 'https://example.org/profile',
             birthday: '--04-12',
             photo: {
                 type: 'image/png',
