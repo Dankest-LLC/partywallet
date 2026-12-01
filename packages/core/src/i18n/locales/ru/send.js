@@ -149,7 +149,6 @@ const messages = {
     "send.multi.editRow": "Изменить получателя {number}: {amount} на адрес {address}",
     "send.multi.removeRow": "Удалить получателя {number}",
     "send.multi.addRecipient": "Добавить получателя",
-    "send.multi.limit": "В одной транзакции может быть не более {count, plural, one {# получателя} other {# получателей}}. Остальным отправьте отдельный платеж.",
     "send.multi.total": "Итого: {total} для {count, plural, one {# получателя} other {# получателей}}, в одной транзакции с одной сетевой комиссией.",
     "send.multiText.placeholder": "адрес, токен, сумма\nадрес, токен, сумма\nадрес, токен, сумма",
     "send.multiText.help": "Один получатель в строке: адрес, токен, сумма.",

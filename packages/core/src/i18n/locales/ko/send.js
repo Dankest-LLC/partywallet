@@ -154,7 +154,6 @@ const messages = {
     'send.multi.editRow': "수신자 {number} 수정: {address}에 {amount}",
     'send.multi.removeRow': "수신자 {number} 제거",
     'send.multi.addRecipient': "수신자 추가",
-    'send.multi.limit': "한 거래에는 최대 {count, plural, one {수신자 #명} other {수신자 #명}}까지 포함할 수 있습니다. 나머지 수신자는 다른 결제로 보내세요.",
     'send.multi.total': "합계: 수신자 {count, plural, one {#명에게} other {#명에게}} {total}, 하나의 네트워크 수수료로 한 거래에서 전송.",
     'send.multiText.placeholder': "주소, 토큰, 금액\n주소, 토큰, 금액\n주소, 토큰, 금액",
     'send.multiText.help': "한 줄에 수신자 한 명: 주소, 토큰, 금액.",

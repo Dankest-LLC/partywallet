@@ -65,6 +65,11 @@ const partANamespaces = [
 ];
 const brandNames = ['CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor', 'Cloudflare'];
 const staticTickers = new Set(['BTC', 'MYTOKEN', 'TICK1', 'TICK2', 'XCHAIN']);
+const translatedUiLabels = new Set([
+    'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
+    'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
+    'DUE', 'SENT', 'FAILED', 'PENDING',
+]);
 
 const englishNamespaceModules = import.meta.glob(
     [
@@ -254,7 +259,8 @@ describe('Spanish locale', () => {
             const tokens = [
                 ...brandNames.filter((name) => english.includes(name)),
                 ...(english.includes("XChain Wallet") ? ["XChain Wallet"] : []),
-                ...(english.match(/\b[A-Z][A-Z0-9]+\b/g) ?? []),
+                ...(english.match(/\b[A-Z][A-Z0-9]+\b/g) ?? [])
+                    .filter((token) => !translatedUiLabels.has(token)),
             ];
             const absent = [...new Set(tokens)].filter((token) => !spanish.includes(token));
             return absent.length === 0 ? [] : [key + ": " + absent.join(", ")];

@@ -147,7 +147,6 @@ const messages = {
     'send.multi.editRow': '编辑接收方 {number}：将 {amount} 发送至 {address}',
     'send.multi.removeRow': '移除接收方 {number}',
     'send.multi.addRecipient': '添加接收方',
-    'send.multi.limit': '一笔交易最多包含 {count, plural, one {# 位接收方} other {# 位接收方}}。请通过另一笔付款发送给其他人。',
     'send.multi.total': '总计：在一笔交易中向 {count, plural, one {# 位接收方} other {# 位接收方}}发送 {total}，只支付一笔网络费用。',
     'send.multiText.placeholder': '地址, 代币, 金额\n地址, 代币, 金额\n地址, 代币, 金额',
     'send.multiText.help': '每行一位接收方：地址、代币、金额。',
