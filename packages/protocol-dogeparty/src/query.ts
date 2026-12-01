@@ -1,6 +1,6 @@
 import type { ProtocolParams, QueryClient } from "@partywallet/protocol-api";
 
-import { walletToProtocolAddress } from "../../party/src/sdk/addressForms.js";
+import { walletToDogepartyAddress } from "./addressVersion.ts";
 import { dogepartyDescriptor } from "./descriptor.ts";
 import { nodeHistory, type NodeHistory } from "./nodeHistory.ts";
 import { readAllNodeRows } from "./nodeRows.ts";
@@ -853,7 +853,7 @@ export class DogepartyQueryClient implements QueryClient {
   async getDispensers(params: ProtocolParams = {}): Promise<unknown[]> {
     const address = optionalString(params, "address");
     const protocolAddress = address
-      ? walletToProtocolAddress(address, { protocol: "dogeparty", networkKind: this.network })
+      ? walletToDogepartyAddress(address, this.network)
       : undefined;
     const asset = optionalString(params, "asset");
     const hash = optionalString(params, "hash") ?? optionalString(params, "tx_hash");
@@ -878,7 +878,7 @@ export class DogepartyQueryClient implements QueryClient {
   async getOrders(params: ProtocolParams = {}): Promise<unknown[]> {
     const address = optionalString(params, "address");
     const protocolAddress = address
-      ? walletToProtocolAddress(address, { protocol: "dogeparty", networkKind: this.network })
+      ? walletToDogepartyAddress(address, this.network)
       : undefined;
     const asset = optionalString(params, "asset");
     const asset1 = optionalString(params, "asset1");

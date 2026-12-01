@@ -1126,6 +1126,8 @@ export function DispenserDetail({
             to: dispAddr,
             tick: payTick,
             amount: totalPayAmount,
+            // PartyWallet fork seam: Mark this payment as a dispenser Buy through confirm compose.
+            dispenserBuy: true,
             ...(feePerKb != null ? { feePerKb } : {}),
             // Label the pending payment as a buy instead of a plain send.
             actionSummary: `Buy ${formatWithThousands(String(fillsCount))} fill${fillsCount === 1n ? '' : 's'} from dispenser #${actionIndex}:`

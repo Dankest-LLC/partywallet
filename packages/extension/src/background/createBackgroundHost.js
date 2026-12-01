@@ -3822,7 +3822,8 @@ export function createBackgroundHost(deps) {
                 await assertNoGatedLegs({ sdkRegistry, chainRegistry, chainId, legs });
             }
             const params = buildSendParams(legs);
-            actionData = { action: 'SEND', params };
+            // PartyWallet fork seam: Preserve the dispenser Buy marker in the shared shell host.
+            actionData = { action: 'SEND', params, ...(req?.dispenserBuy === true ? { dispenserBuy: true } : {}) };
             // PC-26: a gated tick's SEND composes as BATCH(SEND, MESSAGE)
             // HERE, at the single-encode step, so the PSBT the modal
             // previews IS the guarded one and Approve signs it
