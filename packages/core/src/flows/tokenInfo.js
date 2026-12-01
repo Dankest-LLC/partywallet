@@ -41,6 +41,8 @@ import {
 import { fetchWithRetry } from '../shared/utils/fetchWithRetry.js';
 import { readRawFile } from './rawFileRead.js';
 import { imagePreviewDataUrl } from '../shared/utils/publishingFile.js';
+// PartyWallet fork seam: Brand demo metadata and replace upstream sample links.
+import { partyDemoTokenInfoMap } from '../../../party/src/demo/tokenInfo.js';
 
 /**
  * @typedef {Object} TisMediaEntry
@@ -1617,7 +1619,8 @@ const DEMO_OWNER_ADDRESS = 'bc1qdemowalletissuer0xchain0sunrise0roasters';
 // shape so they flow through `tisToMediaBundle` unchanged. URLs point at
 // publicly hosted, freely-redistributable media so an offline demo can
 // still showcase the gallery in a connected browser.
-const DEMO_TIS_BY_TICK = {
+// PartyWallet fork seam: Sanitize imported and inline demo metadata at runtime.
+const DEMO_TIS_BY_TICK = partyDemoTokenInfoMap({
     // EXAMPLE is the fully-populated reference token. Its TIS document is
     // the standalone demoExampleTis.json file, which fills in every field
     // the Token Information Standard v1.0.0 defines: name, owner, contacts,
@@ -1852,4 +1855,4 @@ const DEMO_TIS_BY_TICK = {
         supply: { current: '1', max: '1' },
         locks: { description: true, max_supply: true, mint: true, mint_supply: true },
     },
-};
+});

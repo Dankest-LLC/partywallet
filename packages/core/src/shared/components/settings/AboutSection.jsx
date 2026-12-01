@@ -18,9 +18,13 @@ import { userFacingMessage } from '../../utils/userFacingMessage.js';
 import { useEffect, useRef, useState } from 'react';
 import { Icon, ListPage, ListRow, SectionHeader, StatusMessage } from '@xchain-wallet/core/ui';
 import { ActionList, ActionListItem } from '../ActionList.jsx';
+// PartyWallet fork seam: Route visible support and source links through fork constants.
 import {
     WALLET_RELEASE_FEED_URL,
     WEB_WALLET_URL,
+    PROBLEM_REPORT_URL,
+    PROJECT_URL,
+    SOURCE_FILE_BASE,
     logoUrl,
 } from '../../../branding/branding.js';
 import { useMessaging } from '../../useMessaging.js';
@@ -29,10 +33,6 @@ import { nativePlatformName } from '../../nativeShell.js';
 import {
     LICENSE_FILE,
     NOTICE_FILE,
-    REPO_FILE_BASE,
-    RELEASE_SIGNATURES_DOC,
-    REPRODUCIBLE_BUILD_DOC,
-    VERIFY_RELEASE_DOC,
     SECURITY_FILE,
     UPDATE_CHANNEL,
     WALLET_VERSION,
@@ -64,7 +64,9 @@ import '../../../i18n/locales/en/settings.js';
 
 export { parseReleaseFeed } from '../../releaseFeed.js';
 
-const PROBLEM_REPORT_URL = 'https://github.com/XChain-Platform/xchain-wallet/issues/new';
+const RELEASE_SIGNATURES_DOC = PROJECT_URL;
+const REPRODUCIBLE_BUILD_DOC = PROJECT_URL;
+const VERIFY_RELEASE_DOC = PROJECT_URL;
 const STORE_NAMES = Object.freeze({
     chrome: 'Chrome Web Store',
     firefox: 'Firefox Add-ons',
@@ -534,7 +536,7 @@ function Fact({ label, children }) {
 function docLinkProps(path) {
     const isUrl = typeof path === 'string' && /^https?:\/\//.test(path);
     return {
-        href: isUrl ? path : `${REPO_FILE_BASE}${path}`,
+        href: isUrl ? path : `${SOURCE_FILE_BASE}${path}`,
         target: '_blank',
         rel: 'noreferrer noopener',
     };

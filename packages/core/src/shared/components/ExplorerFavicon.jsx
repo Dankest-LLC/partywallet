@@ -41,7 +41,8 @@ export function ExplorerFavicon({ src, label, explorerId }) {
     );
 }
 
-const PRODUCT_NAME = 'XChain';
+// PartyWallet fork seam: Label the bundled explorer icon with the visible product name.
+const PRODUCT_NAME = branding.PRODUCT_NAME;
 
 /** The XChain explorer's row icon (the wallet's own XChain logo). */
 export function XChainExplorerIcon() {

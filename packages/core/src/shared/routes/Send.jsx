@@ -3961,6 +3961,8 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 kind: 'transaction',
                 value: txid,
                 settings,
+                // PartyWallet fork seam: Send native transfers to their chain explorer.
+                protocolData: !isNativeSend,
             })
             : null;
         const sentAmount = amount && tick ? `${formatWithThousands(amount) || amount} ${tick}` : null;

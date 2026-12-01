@@ -3,6 +3,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// PartyWallet fork seam: Keep the handoff download action on the PartyWallet site.
+import { PROJECT_URL } from '../../../core/src/branding/branding.js';
+
 const KNOWN_ACTIONS = new Set(['send', 'receive', 'execute', 'request']);
 
 export function linkHandoffModel(search) {
@@ -21,6 +24,6 @@ export function linkHandoffModel(search) {
         action,
         appHref: payload,
         webHref: `/?uri=${encodeURIComponent(payload)}`,
-        getHref: 'https://xchain.io/wallet/download/',
+        getHref: PROJECT_URL,
     };
 }

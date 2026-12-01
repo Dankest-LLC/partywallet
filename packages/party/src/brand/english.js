@@ -22,6 +22,7 @@ const PRODUCT_PHRASES = Object.freeze([
     ['the XChain platform', 'PartyWallet'],
     ['XChain Platform', 'PartyWallet'],
     ['XChain platform', 'PartyWallet'],
+    ['XChain', 'PartyWallet'],
 ]);
 
 /** Return a branded copy of one flat English message catalog. */
@@ -31,7 +32,7 @@ export function brandEnglishMessages(messages) {
         if (Object.hasOwn(MESSAGE_OVERRIDES, value)) return [key, MESSAGE_OVERRIDES[value]];
         const branded = PRODUCT_PHRASES.reduce(
             (text, [source, replacement]) => text.replaceAll(source, replacement),
-            value,
+            value.replaceAll('docs.xchain.io', 'partywallet.io'),
         );
         return [key, branded];
     }));

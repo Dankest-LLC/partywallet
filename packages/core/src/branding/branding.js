@@ -34,6 +34,10 @@ export const TAGLINE = 'The open-source, non-custodial wallet for Counterparty a
 
 export const CANONICAL_DOMAIN = 'wallet.partywallet.io';
 export const HOMEPAGE_URL = `https://${CANONICAL_DOMAIN}`;
+// PartyWallet fork seam: Keep public help and source links on PartyWallet properties.
+export const PROJECT_URL = 'https://partywallet.io';
+export const SOURCE_FILE_BASE = 'https://github.com/jdogresorg/partywallet/blob/develop/';
+export const PROBLEM_REPORT_URL = 'https://github.com/jdogresorg/partywallet/issues/new';
 
 // Accent colours sampled from the XChain logo (see ./images/xchain-color-750.png).
 // Blue is the primary interactive accent. Purple is a secondary accent for

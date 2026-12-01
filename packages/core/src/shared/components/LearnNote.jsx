@@ -18,8 +18,10 @@ import { useLearnMode } from '../hooks/useLearnMode.js';
 import styles from './LearnNote.module.css';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
+// PartyWallet fork seam: Keep confirmation help on the PartyWallet site.
+import { PROJECT_URL } from '../../branding/branding.js';
 
-const DOCS_URL = 'https://docs.xchain.io/components/wallet/security#sign-screen-safety-rails';
+const DOCS_URL = PROJECT_URL;
 const DISMISSED_KEY_PREFIX = 'xc:learn-note:dismissed:';
 const DISMISS_LABEL = 'Dismiss learn note';
 const LEARN_MORE_TEXT = 'Learn more';
