@@ -279,24 +279,37 @@ async function remoteBitcoin(args, { host, container }) {
     return result.stdout.trim();
 }
 
-async function guardedTestnetTopUp(address, amount) {
-    const host = process.env.XCHAIN_TESTNET_SSH;
-    const cli = process.env.XCHAIN_TESTNET_BITCOIN_CLI;
-    if (!host || !cli) {
-        throw new Error('TBTC top-up needs XCHAIN_TESTNET_SSH and XCHAIN_TESTNET_BITCOIN_CLI');
-    }
+function shellQuote(value) {
+    const text = String(value);
+    if (text.includes('\0')) throw new Error('cannot quote a shell argument containing NUL');
+    return `'${text.replaceAll("'", `'"'"'`)}'`;
+}
+
+export function buildTestnetTopUpRemoteCommand({ address, amount, cli }) {
     const script = [
         'set -eu',
         'address="$1"',
         'amount="$2"',
-        `cli=${JSON.stringify(cli)}`,
+        'cli="$3"',
         'chain="$($cli getblockchaininfo | node -e "let s=\'\';process.stdin.on(\'data\',c=>s+=c).on(\'end\',()=>process.stdout.write(JSON.parse(s).chain))")"',
         '[ "$chain" = testnet4 ] || [ "$chain" = test ]',
         'valid="$($cli validateaddress "$address" | node -e "let s=\'\';process.stdin.on(\'data\',c=>s+=c).on(\'end\',()=>process.stdout.write(String(JSON.parse(s).isvalid)))")"',
         '[ "$valid" = true ]',
         '$cli -rpcwallet=testnet-distribution-stash sendtoaddress "$address" "$amount"',
     ].join('; ');
-    await execFileAsync('ssh', [host, 'sh', '-c', script, 'large-multisend-topup', address, amount], {
+    return ['sh', '-c', script, 'large-multisend-topup', address, amount, cli]
+        .map(shellQuote)
+        .join(' ');
+}
+
+async function guardedTestnetTopUp(address, amount) {
+    const host = process.env.XCHAIN_TESTNET_SSH;
+    const cli = process.env.XCHAIN_TESTNET_BITCOIN_CLI;
+    if (!host || !cli) {
+        throw new Error('TBTC top-up needs XCHAIN_TESTNET_SSH and XCHAIN_TESTNET_BITCOIN_CLI');
+    }
+    const command = buildTestnetTopUpRemoteCommand({ address, amount, cli });
+    await execFileAsync('ssh', [host, command], {
         timeout: 120_000, encoding: 'utf8',
     });
 }

@@ -3,9 +3,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+
+import { buildTestnetTopUpRemoteCommand } from '../../../tools/regtest/largeMultiSendProof.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const DRIVE = path.join(ROOT, 'tools/regtest/largeMultiSendProof.mjs');
@@ -25,7 +27,74 @@ function run(args, env = {}) {
     });
 }
 
+function runShell(command, env = {}) {
+    return new Promise((resolve, reject) => {
+        const child = spawn('sh', ['-c', command], {
+            cwd: ROOT,
+            env: { ...process.env, ...env },
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        let output = '';
+        child.stdout.on('data', (chunk) => { output += chunk; });
+        child.stderr.on('data', (chunk) => { output += chunk; });
+        child.on('error', reject);
+        child.on('close', (code, signal) => resolve({ code, signal, output }));
+    });
+}
+
+async function installFakeTopUpCli(scratch) {
+    const fakeCli = path.join(scratch, 'fake-bitcoin-cli.sh');
+    await writeFile(fakeCli, `#!/bin/sh
+if [ "$1" = getblockchaininfo ]; then
+    printf '{"chain":"%s"}\\n' "\${TOPUP_CHAIN:-testnet4}"
+elif [ "$1" = validateaddress ]; then
+    printf '{"isvalid":%s}\\n' "\${TOPUP_VALID:-true}"
+else
+    node -e 'require("node:fs").writeFileSync(process.env.TOPUP_CAPTURE, JSON.stringify(process.argv.slice(1)))' -- "$@"
+fi
+`);
+    await chmod(fakeCli, 0o700);
+    return fakeCli;
+}
+
 describe('large multi-send proof drive', () => {
+    it('preserves the remote sh -c script and positional argument boundaries', async () => {
+        const scratchRoot = path.join(ROOT, 'tmp');
+        await mkdir(scratchRoot, { recursive: true });
+        const scratch = await mkdtemp(path.join(scratchRoot, 'large-multisend-topup-'));
+        const fakeCli = await installFakeTopUpCli(scratch);
+        const capture = path.join(scratch, 'capture.json');
+        const address = `recipient 'quoted' $(exit 91)`;
+        const amount = '0.00100000';
+        const command = buildTestnetTopUpRemoteCommand({ address, amount, cli: fakeCli });
+        const result = await runShell(command, { TOPUP_CAPTURE: capture });
+
+        expect(result, result.output).toMatchObject({ code: 0, signal: null });
+        expect(JSON.parse(await readFile(capture, 'utf8'))).toEqual([
+            '-rpcwallet=testnet-distribution-stash', 'sendtoaddress', address, amount,
+        ]);
+    });
+
+    it.each([
+        { label: 'a non-testnet chain', chain: 'main', valid: 'true' },
+        { label: 'an invalid destination', chain: 'testnet4', valid: 'false' },
+    ])('blocks stash funding for $label', async ({ chain, valid }) => {
+        const scratchRoot = path.join(ROOT, 'tmp');
+        await mkdir(scratchRoot, { recursive: true });
+        const scratch = await mkdtemp(path.join(scratchRoot, 'large-multisend-topup-guard-'));
+        const fakeCli = await installFakeTopUpCli(scratch);
+        const capture = path.join(scratch, 'capture.json');
+        const command = buildTestnetTopUpRemoteCommand({
+            address: 'recipient-address', amount: '0.00100000', cli: fakeCli,
+        });
+        const result = await runShell(command, {
+            TOPUP_CAPTURE: capture, TOPUP_CHAIN: chain, TOPUP_VALID: valid,
+        });
+
+        expect(result.code).not.toBe(0);
+        await expect(readFile(capture, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
     it('resumes 500 fake-SDK rows in a fresh process from only the store and CSV', async () => {
         const scratchRoot = path.join(ROOT, 'tmp');
         await mkdir(scratchRoot, { recursive: true });
