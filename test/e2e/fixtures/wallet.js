@@ -1106,7 +1106,14 @@ export async function dismissIntroCarousel(page) {
     // dev-server compile could lose: the helper then no-opped as "no carousel"
     // and the caller sat out its full 120s timeout waiting for a button that
     // was one screen away - the same failure this helper exists to prevent.
-    await skip.or(welcome).first().waitFor({ state: 'visible', timeout: 60_000 });
+    // PartyWallet fork seam: accept the license screen PartyWallet shows before the welcome screen.
+    const agree = page.getByRole('checkbox', { name: /agree to these terms/i });
+    await skip.or(welcome).or(agree).first().waitFor({ state: 'visible', timeout: 60_000 });
+    if (await agree.isVisible()) {
+        await agree.check();
+        await page.getByRole('button', { name: 'Accept and Continue' }).click();
+        await skip.or(welcome).first().waitFor({ state: 'visible', timeout: 60_000 });
+    }
 
     // Tolerant by design: if the carousel is ever removed, there is no Skip and
     // we are already where the caller needs to be.

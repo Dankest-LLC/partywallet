@@ -19,6 +19,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createRequire } from 'node:module';
+// PartyWallet fork seam: resolve the SDK's bitcoinjs-lib cjs ids the renderer bundle left bare.
+import { sdkBitcoinjsAliases } from '../party/src/extension/sdkBitcoinjsAliases.js';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
@@ -80,6 +82,8 @@ export default defineConfig({
     resolve: {
         alias: [
             { find: /^uint8array-tools$/, replacement: uint8ArrayToolsCjs },
+            // PartyWallet fork seam: resolve the SDK's bitcoinjs-lib cjs ids the renderer bundle left bare.
+            ...Object.entries(sdkBitcoinjsAliases(createRequire(import.meta.url).resolve('xchain-sdk/package.json'))).map(([find, replacement]) => ({ find, replacement })),
         ],
     },
     build: {

@@ -47,6 +47,8 @@ import { regtestSidecarPlugin } from '../web/regtestSidecar.js';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import sharp from 'sharp';
 import { EXTENSION_ICON_SIZES, EXTENSION_ICON_SOURCE } from './iconConfig.js';
+// PartyWallet fork seam: resolve the SDK's bitcoinjs-lib cjs ids the worker bundle left bare.
+import { sdkBitcoinjsAliases } from '../party/src/extension/sdkBitcoinjsAliases.js';
 
 // Absolute paths for our workspace-local Node shims that xchain-sdk
 // pulls in at module load. Vite resolves these via resolve.alias below.
@@ -372,6 +374,8 @@ export default defineConfig({
             '@brandonblack/musig/base_crypto': musigBaseCrypto,
             // One writable uint8array-tools for the SDK patch (see note above).
             'uint8array-tools': uint8ArrayToolsCjs,
+            // PartyWallet fork seam: resolve the SDK's bitcoinjs-lib cjs ids the worker bundle left bare.
+            ...sdkBitcoinjsAliases(createRequire(import.meta.url).resolve('xchain-sdk/package.json')),
         },
     },
     build: {
