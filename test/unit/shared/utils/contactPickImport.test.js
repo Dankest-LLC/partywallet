@@ -35,6 +35,14 @@ describe('planPickedContact', () => {
         expect(pick).toHaveBeenCalledOnce();
     });
 
+    it('does not reinterpret a later unreadable planning error as a picker rejection', async () => {
+        const error = Object.assign(new Error('x'), { code: 'UNREADABLE' });
+        const picked = Object.defineProperty({}, 'phones', { get: () => { throw error; } });
+        const pick = vi.fn().mockResolvedValue(picked);
+        await expect(planPickedContact([], pick)).rejects.toBe(error);
+        expect(pick).toHaveBeenCalledOnce();
+    });
+
     it('plans one picked contact as New with its profile fields', async () => {
         const pick = vi.fn().mockResolvedValue(pickedContact);
         const result = await planPickedContact({}, pick);
