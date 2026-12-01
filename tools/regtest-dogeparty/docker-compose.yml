@@ -1,0 +1,81 @@
+services:
+  dogecoind:
+    image: partywallet-dogecoind-regtest:1.14.9
+    command:
+      - -regtest=1
+      - -server=1
+      - -rpcbind=0.0.0.0
+      - -rpcallowip=0.0.0.0/0
+      - -rpcuser=rpc
+      - -rpcpassword=rpc
+      - -rpcport=28335
+      - -txindex=1
+      - -fallbackfee=0.01
+      - -printtoconsole=1
+    ports:
+      - "127.0.0.1:${DOGECOIN_RPC_PORT:-28335}:28335"
+    volumes:
+      - dogecoin-data:/data
+    healthcheck:
+      test: ["CMD", "dogecoin-cli", "-regtest", "-datadir=/data", "-rpcconnect=127.0.0.1", "-rpcport=28335", "-rpcuser=rpc", "-rpcpassword=rpc", "getblockchaininfo"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  addrindexrs:
+    image: partywallet-addrindexrs-regtest:0.4.0
+    command: ["/opt/addrindexrs/target/release/addrindexrs", "-vvvv"]
+    environment:
+      ADDRINDEXRS_COOKIE: rpc:rpc
+      ADDRINDEXRS_DAEMON_RPC_ADDR: dogecoind:28335
+      ADDRINDEXRS_INDEXER_RPC_ADDR: 0.0.0.0:28435
+      ADDRINDEXRS_JSONRPC_IMPORT: "1"
+      ADDRINDEXRS_NETWORK: regtest
+      ADDRINDEXRS_TXID_LIMIT: "15000"
+    depends_on:
+      dogecoind:
+        condition: service_healthy
+    volumes:
+      - addrindexrs-data:/opt/addrindexrs/db
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 1 bash -c '</dev/tcp/127.0.0.1/28435'"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+
+  dogeparty:
+    image: partywallet-dogeparty-regtest:9.62.1
+    environment:
+      DOGE_NETWORK: regtest
+      NO_BOOTSTRAP: "true"
+      PARAMS: >-
+        --regtest
+        --backend-connect=dogecoind
+        --backend-port=28335
+        --backend-user=rpc
+        --backend-password=rpc
+        --indexd-connect=addrindexrs
+        --indexd-port=28435
+        --rpc-host=0.0.0.0
+        --rpc-port=24005
+        --rpc-user=rpc
+        --rpc-password=rpc
+    depends_on:
+      dogecoind:
+        condition: service_healthy
+      addrindexrs:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DOGEPARTY_RPC_PORT:-24005}:24005"
+    volumes:
+      - dogeparty-data:/root/.local/share/dogeparty
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-u", "rpc:rpc", "http://127.0.0.1:24005/healthz"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+
+volumes:
+  dogecoin-data:
+  addrindexrs-data:
+  dogeparty-data:

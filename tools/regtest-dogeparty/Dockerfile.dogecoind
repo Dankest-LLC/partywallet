@@ -1,0 +1,26 @@
+FROM ubuntu:22.04
+
+ARG TARGETARCH
+ARG DOGECOIN_VERSION=1.14.9
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN case "$TARGETARCH" in \
+      amd64) archive_arch="x86_64"; checksum="4f227117b411a7c98622c970986e27bcfc3f547a72bef65e7d9e82989175d4f8" ;; \
+      arm64) archive_arch="aarch64"; checksum="6928c895a20d0bcb6d5c7dcec753d35c884a471aaf8ad4242a89a96acb4f2985" ;; \
+      *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && archive="dogecoin-${DOGECOIN_VERSION}-${archive_arch}-linux-gnu.tar.gz" \
+    && curl -fsSLO "https://github.com/dogecoin/dogecoin/releases/download/v${DOGECOIN_VERSION}/${archive}" \
+    && echo "${checksum}  ${archive}" | sha256sum -c - \
+    && tar -xzf "$archive" \
+    && install -m 0755 "dogecoin-${DOGECOIN_VERSION}/bin/dogecoind" /usr/local/bin/dogecoind \
+    && install -m 0755 "dogecoin-${DOGECOIN_VERSION}/bin/dogecoin-cli" /usr/local/bin/dogecoin-cli \
+    && rm -rf "$archive" "dogecoin-${DOGECOIN_VERSION}"
+
+RUN mkdir -p /data
+
+EXPOSE 28335
+ENTRYPOINT ["dogecoind", "-datadir=/data"]

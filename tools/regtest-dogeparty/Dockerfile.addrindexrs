@@ -1,0 +1,19 @@
+FROM rust:1.85-bookworm
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates clang cmake curl libsnappy-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL https://crates.io/api/v1/crates/cargo_toml/0.8.1/download -o /tmp/cargo_toml.crate \
+    && echo "513d17226888c7b8283ac02a1c1b0d8a9d4cbf6db65dfadb79f598f5d7966fe9  /tmp/cargo_toml.crate" | sha256sum -c - \
+    && mkdir /cargo_toml \
+    && tar -xzf /tmp/cargo_toml.crate --strip-components=1 -C /cargo_toml \
+    && rm /tmp/cargo_toml.crate
+
+RUN adduser --disabled-login --system --shell /bin/false --uid 1000 user
+
+WORKDIR /opt/addrindexrs
+COPY . /opt/addrindexrs
+
+RUN sed -i '/bitcoin =/a cargo_toml = { path = "/cargo_toml" }' Cargo.toml \
+    && cargo build --release

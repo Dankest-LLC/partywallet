@@ -10,7 +10,11 @@ import {
     createDogepartyQueryClient,
 } from '../../../protocol-dogeparty/src/query.ts';
 import { dogepartyDescriptor } from '../../../protocol-dogeparty/src/descriptor.ts';
-import { customPartyServerFromOptions } from './serverSettings.js';
+import {
+    customPartyServerFromOptions,
+    validatePartyServerUrl,
+} from './serverSettings.js';
+import { createPartySendService } from './partySend.js';
 
 const LOCAL_WALLET_METHODS = Object.freeze([
     'deriveAddress',
@@ -27,10 +31,43 @@ const LOCAL_AUTH_METHODS = Object.freeze([
 ]);
 
 const CHAIN_CONFIG = Object.freeze({
-    'bitcoin-mainnet': Object.freeze({ protocol: 'counterparty', network: 'mainnet', coin: 'BTC' }),
-    'bitcoin-testnet': Object.freeze({ protocol: 'counterparty', network: 'testnet4', coin: 'BTC' }),
-    'dogecoin-mainnet': Object.freeze({ protocol: 'dogeparty', network: 'mainnet', coin: 'DOGE' }),
-    'dogecoin-testnet': Object.freeze({ protocol: 'dogeparty', network: 'testnet', coin: 'DOGE' }),
+    'bitcoin-mainnet': Object.freeze({
+        protocol: 'counterparty', network: 'mainnet', networkKind: 'mainnet', coin: 'BTC',
+        nativeAsset: 'BTC', protocolAsset: 'XCP', descriptor: counterpartyDescriptor,
+        defaultServers: counterpartyDescriptor.networks.mainnet.defaultServers,
+        explorer: counterpartyDescriptor.networks.mainnet.explorer,
+    }),
+    'bitcoin-testnet': Object.freeze({
+        protocol: 'counterparty', network: 'testnet4', networkKind: 'testnet', coin: 'BTC',
+        nativeAsset: 'BTC', protocolAsset: 'XCP', descriptor: counterpartyDescriptor,
+        defaultServers: counterpartyDescriptor.networks.testnet4.defaultServers,
+        explorer: counterpartyDescriptor.networks.testnet4.explorer,
+    }),
+    'bitcoin-regtest': Object.freeze({
+        protocol: 'counterparty', network: 'testnet4', networkKind: 'regtest', coin: 'BTC',
+        nativeAsset: 'BTC', protocolAsset: 'XCP', descriptor: counterpartyDescriptor,
+        defaultServers: ['http://127.0.0.1:24000'],
+        explorer: 'http://127.0.0.1:24000',
+    }),
+    'dogecoin-mainnet': Object.freeze({
+        protocol: 'dogeparty', network: 'mainnet', networkKind: 'mainnet', coin: 'DOGE',
+        nativeAsset: 'DOGE', protocolAsset: 'XDP', descriptor: dogepartyDescriptor,
+        defaultServers: dogepartyDescriptor.networks.mainnet.defaultServers,
+        explorer: dogepartyDescriptor.networks.mainnet.explorer,
+    }),
+    'dogecoin-testnet': Object.freeze({
+        protocol: 'dogeparty', network: 'testnet', networkKind: 'testnet', coin: 'DOGE',
+        nativeAsset: 'DOGE', protocolAsset: 'XDP', descriptor: dogepartyDescriptor,
+        defaultServers: dogepartyDescriptor.networks.testnet.defaultServers,
+        explorer: dogepartyDescriptor.networks.testnet.explorer,
+    }),
+    'dogecoin-regtest': Object.freeze({
+        protocol: 'dogeparty', network: 'testnet', networkKind: 'regtest', coin: 'DOGE',
+        nativeAsset: 'DOGE', protocolAsset: 'XDP', descriptor: dogepartyDescriptor,
+        defaultServers: ['http://127.0.0.1:24005/rpc/'],
+        explorer: 'http://127.0.0.1:24005/rpc/',
+        regtestCoreUrl: 'http://127.0.0.1:28335',
+    }),
 });
 
 export class PartyUnsupportedError extends Error {
@@ -182,19 +219,17 @@ function tokenInfoRow(tick, raw) {
 function createProtocolClient(config, timeout, customServer) {
     const options = Number.isInteger(timeout) && timeout > 0 ? { timeoutMs: timeout } : {};
     if (config.protocol === 'counterparty') {
-        const descriptor = counterpartyDescriptor.networks[config.network];
         return createCounterpartyQueryClient({
-            servers: customServer ? [customServer] : descriptor.defaultServers,
-            explorers: customServer ? [] : [descriptor.explorer],
+            servers: customServer ? [customServer] : config.defaultServers,
+            explorers: customServer ? [] : [config.explorer],
             ...options,
         });
     }
-    const descriptor = dogepartyDescriptor.networks[config.network];
     return createDogepartyQueryClient({
         network: config.network,
-        nodeUrls: customServer ? [customServer] : descriptor.defaultServers,
+        nodeUrls: customServer ? [customServer] : config.defaultServers,
         // Read custom-server token balances through JSON-RPC, never Tokenscan.
-        explorerUrls: customServer ? [] : [descriptor.explorer],
+        explorerUrls: customServer ? [] : [config.explorer],
         nativeBalanceSources: config.network === 'mainnet'
             ? dogepartyDescriptor.nativeBalanceSources
             : [],
@@ -202,18 +237,34 @@ function createProtocolClient(config, timeout, customServer) {
     });
 }
 
+function protocolServerFromOptions(network, options, config) {
+    const configured = customPartyServerFromOptions(network, options);
+    if (configured || config.networkKind !== 'regtest') return configured;
+    const candidate = String(options.explorerUrl ?? '').trim();
+    if (!candidate || candidate === 'http://localhost:18080'
+        || !validatePartyServerUrl(candidate)) return null;
+    return candidate.replace(/\/+$/, '');
+}
+
 function createPartySdk(XChainSDKClass, options, config) {
     const network = options.network;
     const localSdk = new XChainSDKClass(options);
-    const customServer = customPartyServerFromOptions(network, options);
+    const customServer = protocolServerFromOptions(network, options, config);
     const query = createProtocolClient(config, options.timeout, customServer);
+    const party = createPartySendService({
+        config,
+        query,
+        customServer,
+        timeout: options.timeout,
+        fetch: globalThis.fetch?.bind(globalThis),
+    });
     const getBalances = async (address, opts = {}) => {
         if (config.protocol === 'counterparty') {
             const response = await query.getBalances({ ...opts, address, verbose: true });
             return balanceEnvelope(counterpartyBalanceRows(response), response);
         }
         // Tokens read alone: a DOGE coin-source outage must not hide Dogeparty tokens.
-        const response = await query.getTokenBalances({ address });
+        const response = await query.getTokenBalances({ address: party.protocolAddress(address) });
         return balanceEnvelope(dogepartyBalanceRows(response), response.tokens);
     };
 
@@ -280,12 +331,18 @@ function createPartySdk(XChainSDKClass, options, config) {
     });
 
     const sdk = {
+        partyWallet: true,
+        party,
         network,
         options: { network, timeout: options.timeout, retry: options.retry },
         wallet: localSurface(localSdk.wallet, LOCAL_WALLET_METHODS, 'wallet', network),
         auth: localSurface(localSdk.auth, LOCAL_AUTH_METHODS, 'auth', network),
         explorer,
-        encoder: localSurface({ ping: protocolHealth }, ['ping'], 'encoder', network),
+        encoder: localSurface({
+            ping: protocolHealth,
+            broadcastTx: (txHex, metadata) => party.broadcast(txHex, metadata),
+        }, ['ping', 'broadcastTx'], 'encoder', network),
+        decoder: party.decoder,
         hub: localSurface({ ping: protocolHealth }, ['ping'], 'hub', network),
         getStatus: async () => { await protocolHealth(); return {}; },
         getAddress,

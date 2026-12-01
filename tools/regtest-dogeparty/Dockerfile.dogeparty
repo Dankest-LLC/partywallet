@@ -1,0 +1,7 @@
+FROM partywallet-dogeparty-upstream:9.62.1
+
+COPY regtest-values.patch /tmp/regtest-values.patch
+RUN patch -p1 -d /dogeparty-lib < /tmp/regtest-values.patch \
+    && rm /tmp/regtest-values.patch
+
+EXPOSE 24005

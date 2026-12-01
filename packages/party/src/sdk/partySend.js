@@ -1,0 +1,507 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+import { buildExpectedOutputs } from '../../../core/src/flows/confirmChecks.js';
+import { CounterpartyComposeClient } from '../../../protocol-counterparty/src/compose.ts';
+import { CounterpartyBroadcastClient } from '../../../protocol-counterparty/src/broadcast.ts';
+import { DogepartyComposeClient } from '../../../protocol-dogeparty/src/compose.ts';
+import { DogepartyBroadcastClient } from '../../../protocol-dogeparty/src/broadcast.ts';
+import { base58Check } from '../../../protocol-dogeparty/src/decoder/binary.ts';
+import { actionCapability } from '../capabilities/actionCapabilities.js';
+
+const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+
+function bytesHex(value) {
+    return Array.from(value, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function hexBytes(value) {
+    if (typeof value !== 'string' || value.length % 2 !== 0 || !/^[0-9a-f]*$/i.test(value)) {
+        throw new TypeError('PartyWallet transaction must be even-length hexadecimal');
+    }
+    return Uint8Array.from(value.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
+}
+
+function concatBytes(...parts) {
+    const output = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+    let offset = 0;
+    for (const part of parts) {
+        output.set(part, offset);
+        offset += part.length;
+    }
+    return output;
+}
+
+function dogepartyAddress(value, config) {
+    if (config.protocol !== 'dogeparty' || config.networkKind !== 'regtest') return value;
+    let number = 0n;
+    for (const character of value) {
+        const digit = BASE58_ALPHABET.indexOf(character);
+        if (digit < 0) return value;
+        number = number * 58n + BigInt(digit);
+    }
+    let encoded = number.toString(16);
+    if (encoded.length % 2) encoded = `0${encoded}`;
+    const decoded = Array.from(hexBytes(encoded));
+    for (const character of value) {
+        if (character !== '1') break;
+        decoded.unshift(0);
+    }
+    if (decoded.length !== 25 || decoded[0] !== 0x6f) return value;
+    return base58Check(Uint8Array.from([0x71, ...decoded.slice(1, 21)]));
+}
+
+function compactSizeBytes(value) {
+    if (!Number.isSafeInteger(value) || value < 0) throw new RangeError('Invalid compact size');
+    if (value < 0xfd) return Uint8Array.of(value);
+    if (value <= 0xffff) return Uint8Array.of(0xfd, value & 0xff, value >>> 8);
+    if (value <= 0xffff_ffff) {
+        return Uint8Array.of(0xfe, value & 0xff, value >>> 8, value >>> 16, value >>> 24);
+    }
+    throw new RangeError('Compact size is too large');
+}
+
+function u64(value) {
+    let remaining = BigInt(value);
+    const bytes = new Uint8Array(8);
+    for (let index = 0; index < bytes.length; index += 1) {
+        bytes[index] = Number(remaining & 0xffn);
+        remaining >>= 8n;
+    }
+    return bytes;
+}
+
+function psbtHex(value) {
+    if (typeof value !== 'string' || value.length === 0) {
+        throw new Error('PartyWallet compose result has no PSBT');
+    }
+    if (/^(?:[0-9a-f]{2})+$/i.test(value)) return value.toLowerCase();
+    try {
+        return Array.from(globalThis.atob(value), (character) => character.codePointAt(0))
+            .map((byte) => byte.toString(16).padStart(2, '0'))
+            .join('');
+    } catch {
+        throw new Error('PartyWallet compose result contains an invalid PSBT');
+    }
+}
+
+function compactSize(bytes, cursor) {
+    const prefix = bytes[cursor.offset++];
+    if (prefix < 0xfd) return prefix;
+    const length = prefix === 0xfd ? 2 : prefix === 0xfe ? 4 : 8;
+    let value = 0n;
+    for (let index = 0; index < length; index += 1) {
+        value |= BigInt(bytes[cursor.offset++]) << BigInt(index * 8);
+    }
+    const number = Number(value);
+    if (!Number.isSafeInteger(number)) throw new Error('PartyWallet compose returned a malformed PSBT');
+    return number;
+}
+
+function take(bytes, cursor, length) {
+    if (cursor.offset + length > bytes.length) throw new Error('PartyWallet transaction is truncated');
+    const value = bytes.subarray(cursor.offset, cursor.offset + length);
+    cursor.offset += length;
+    return value;
+}
+
+function parsedTransaction(value) {
+    const bytes = typeof value === 'string' ? hexBytes(value) : value;
+    const cursor = { offset: 0 };
+    take(bytes, cursor, 4);
+    const inputCount = compactSize(bytes, cursor);
+    const inputs = [];
+    for (let index = 0; index < inputCount; index += 1) {
+        const hash = take(bytes, cursor, 32);
+        const vout = take(bytes, cursor, 4);
+        inputs.push({
+            txid: bytesHex(Uint8Array.from(hash).reverse()),
+            vout: vout[0] | (vout[1] << 8) | (vout[2] << 16) | (vout[3] << 24),
+        });
+        take(bytes, cursor, compactSize(bytes, cursor));
+        take(bytes, cursor, 4);
+    }
+    const outputCount = compactSize(bytes, cursor);
+    const outputs = [];
+    for (let index = 0; index < outputCount; index += 1) {
+        const amount = take(bytes, cursor, 8);
+        let valueSats = 0n;
+        for (let byte = 0; byte < amount.length; byte += 1) {
+            valueSats |= BigInt(amount[byte]) << BigInt(byte * 8);
+        }
+        outputs.push({ value: valueSats, scriptPubKey: take(bytes, cursor, compactSize(bytes, cursor)) });
+    }
+    take(bytes, cursor, 4);
+    if (cursor.offset !== bytes.length) throw new Error('PartyWallet transaction has trailing data');
+    return { bytes, inputCount, outputCount, inputs, outputs };
+}
+
+function unsignedTransaction(psbt) {
+    const bytes = Uint8Array.from(psbt.match(/../g), (pair) => Number.parseInt(pair, 16));
+    if (bytesHex(bytes.subarray(0, 5)) !== '70736274ff') {
+        throw new Error('PartyWallet compose result contains an invalid PSBT');
+    }
+    const cursor = { offset: 5 };
+    while (cursor.offset < bytes.length) {
+        const keyLength = compactSize(bytes, cursor);
+        if (keyLength === 0) break;
+        const key = bytes.subarray(cursor.offset, cursor.offset + keyLength);
+        cursor.offset += keyLength;
+        const valueLength = compactSize(bytes, cursor);
+        const value = bytes.subarray(cursor.offset, cursor.offset + valueLength);
+        cursor.offset += valueLength;
+        if (key.length === 1 && key[0] === 0) return bytesHex(value);
+    }
+    throw new Error('PartyWallet compose PSBT has no unsigned transaction');
+}
+
+async function previousTransaction(txid, servers, fetch) {
+    let lastError;
+    for (const server of servers) {
+        const url = `${server.replace(/\/+$/, '')}/v2/bitcoin/transactions/${txid}?result_format=json`;
+        try {
+            const response = await fetch(url, { headers: { accept: 'application/json' } });
+            const payload = await response.json();
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const result = payload?.result ?? payload;
+            const hex = result?.hex ?? result?.rawtransaction ?? result?.raw_transaction;
+            if (typeof hex === 'string' && /^(?:[0-9a-f]{2})+$/i.test(hex)) return hex;
+            throw new Error('response has no raw transaction');
+        } catch (error) {
+            lastError = error;
+        }
+    }
+    throw new Error(`PartyWallet could not load previous transaction ${txid}: ${lastError?.message ?? 'unavailable'}`);
+}
+
+async function hydratedPsbt(composed, { protocol, servers, fetch }) {
+    const hex = psbtHex(composed.psbt);
+    const values = composed.inputs_values;
+    const scripts = composed.lock_scripts;
+    if (!Array.isArray(values) && !Array.isArray(scripts)) return hex;
+    const raw = hexBytes(unsignedTransaction(hex));
+    const transaction = parsedTransaction(raw);
+    if (!Array.isArray(values) || !Array.isArray(scripts)
+        || transaction.inputCount !== values.length
+        || transaction.inputCount !== scripts.length) {
+        throw new Error('PartyWallet compose input metadata is incomplete');
+    }
+    const globalMap = concatBytes(
+        Uint8Array.of(1, 0),
+        compactSizeBytes(raw.length),
+        raw,
+        Uint8Array.of(0),
+    );
+    const inputMaps = await Promise.all(values.map(async (value, index) => {
+        const script = hexBytes(scripts[index]);
+        let utxoEntry;
+        if (protocol === 'counterparty' && script[0] === 0x76 && script[1] === 0xa9) {
+            const previous = hexBytes(await previousTransaction(
+                transaction.inputs[index].txid,
+                servers,
+                fetch,
+            ));
+            utxoEntry = concatBytes(
+                Uint8Array.of(1, 0),
+                compactSizeBytes(previous.length),
+                previous,
+            );
+        } else {
+            const previousOutput = concatBytes(u64(value), compactSizeBytes(script.length), script);
+            utxoEntry = concatBytes(
+                Uint8Array.of(1, 1),
+                compactSizeBytes(previousOutput.length),
+                previousOutput,
+            );
+        }
+        return concatBytes(
+            utxoEntry,
+            Uint8Array.of(1, 3, 4, 1, 0, 0, 0, 0),
+        );
+    }));
+    const outputMaps = Array.from({ length: transaction.outputCount }, () => Uint8Array.of(0));
+    return bytesHex(concatBytes(hexBytes('70736274ff'), globalMap, ...inputMaps, ...outputMaps));
+}
+
+function decimalToAtomic(value, divisible) {
+    const text = String(value ?? '').trim();
+    const match = /^(\d+)(?:\.(\d+))?$/.exec(text);
+    if (!match || text === '0') throw new TypeError('Send amount must be a positive decimal');
+    const decimals = divisible ? 8 : 0;
+    const fraction = match[2] ?? '';
+    if (fraction.length > decimals || (!divisible && fraction.length > 0)) {
+        throw new TypeError(`Send amount has more than ${decimals} decimal places`);
+    }
+    const atomic = BigInt(match[1]) * (10n ** BigInt(decimals))
+        + BigInt((fraction || '').padEnd(decimals, '0') || '0');
+    if (atomic <= 0n) throw new TypeError('Send amount must be positive');
+    return atomic.toString();
+}
+
+function rowsOf(value) {
+    if (Array.isArray(value)) return value;
+    if (Array.isArray(value?.result)) return value.result;
+    if (Array.isArray(value?.data)) return value.data;
+    return value && typeof value === 'object' ? [value] : [];
+}
+
+async function assetDivisible(query, protocol, asset, nativeAsset, protocolAsset) {
+    if ([nativeAsset, protocolAsset].includes(asset.toUpperCase())) return true;
+    const response = protocol === 'counterparty'
+        ? await query.getAssetInfo(asset)
+        : await query.getAssetInfo({ asset });
+    const row = rowsOf(response)[0] ?? response;
+    if (typeof row?.divisible !== 'boolean') {
+        throw new Error(`PartyWallet could not determine divisibility for ${asset}`);
+    }
+    return row.divisible;
+}
+
+function carrierFingerprint(rawtransaction) {
+    const transaction = parsedTransaction(rawtransaction);
+    const carriers = transaction.outputs
+        .map(({ scriptPubKey }) => bytesHex(scriptPubKey))
+        .filter((script) => script.startsWith('6a'));
+    if (carriers.length > 1) {
+        throw new Error('PartyWallet Send supports at most one OP_RETURN carrier');
+    }
+    return carriers[0] ?? null;
+}
+
+function feeParams(encoderOpts) {
+    if (encoderOpts.fee !== undefined) return { exact_fee: encoderOpts.fee };
+    if (encoderOpts.feePerKb === undefined) return {};
+    const perVbyte = Number(encoderOpts.feePerKb) / 1000;
+    if (!Number.isFinite(perVbyte) || perVbyte < 0) {
+        throw new TypeError('feePerKb must be a non-negative number');
+    }
+    return { sat_per_vbyte: perVbyte };
+}
+
+function selectedInputs(protocol, utxos) {
+    if (!Array.isArray(utxos) || utxos.length === 0) return {};
+    if (protocol === 'counterparty') {
+        const outpoints = utxos.map((utxo) => `${utxo.txid}:${utxo.vout}`);
+        return { inputs_set: outpoints.join(',') };
+    }
+    return { custom_inputs: utxos };
+}
+
+function assertSupported(descriptor, action) {
+    const capability = actionCapability(action);
+    if (!capability || descriptor.capabilities?.[capability] !== true) {
+        const error = new Error(`${descriptor.name} does not support ${action}`);
+        error.code = 'PARTY_UNSUPPORTED';
+        error.action = action;
+        throw error;
+    }
+}
+
+export function createPartySendService({ config, query, customServer, timeout, fetch }) {
+    const servers = customServer ? [customServer] : config.defaultServers;
+    const intents = new Map();
+
+    const composeAction = async (action, options = {}) => {
+        assertSupported(config.descriptor, action);
+        if (action !== 'send') {
+            const error = new Error(`PartyWallet has not wired ${action} composition`);
+            error.code = 'PARTY_UNSUPPORTED';
+            error.action = action;
+            throw error;
+        }
+        const params = options.actionData?.params ?? {};
+        const source = options.sourceAddress;
+        const destination = params.DESTINATION;
+        const asset = String(params.TICK ?? '').trim();
+        if (!source || !destination || !asset) throw new TypeError('PartyWallet Send compose parameters are incomplete');
+        const divisible = await assetDivisible(
+            query,
+            config.protocol,
+            asset,
+            config.nativeAsset,
+            config.protocolAsset,
+        );
+        const quantity = decimalToAtomic(params.AMOUNT, divisible);
+        const protocolSource = dogepartyAddress(source, config);
+        const protocolDestination = dogepartyAddress(destination, config);
+        const request = {
+            address: protocolSource,
+            source: protocolSource,
+            destination: protocolDestination,
+            asset,
+            quantity,
+            ...(params.MEMO ? { memo: params.MEMO, memo_is_hex: false } : {}),
+            ...(options.change ? { change_address: dogepartyAddress(options.change, config) } : {}),
+            ...feeParams(options),
+            ...selectedInputs(config.protocol, options.utxos),
+        };
+        let composed;
+        if (config.protocol === 'counterparty') {
+            const client = new CounterpartyComposeClient({
+                network: config.network,
+                servers,
+                signer: { kind: 'software', publicKey: options.publicKey },
+                ...(fetch ? { fetch } : {}),
+                ...(timeout ? { timeoutMs: timeout } : {}),
+            });
+            composed = await client.send({
+                ...request,
+                source: undefined,
+                use_enhanced_send: true,
+                no_dispense: true,
+            });
+        } else {
+            const client = new DogepartyComposeClient({
+                network: config.network,
+                servers,
+                signer: { kind: 'software', publicKey: options.publicKey },
+                ...(fetch ? { fetch } : {}),
+            });
+            composed = await client.send(request);
+        }
+        const psbt = await hydratedPsbt(composed, {
+            protocol: config.protocol,
+            servers,
+            fetch: fetch ?? globalThis.fetch.bind(globalThis),
+        });
+        const actionString = carrierFingerprint(composed.rawtransaction);
+        if (actionString) intents.set(actionString, options.actionData);
+        const native = asset.toUpperCase() === config.nativeAsset;
+        return {
+            psbt,
+            actionString,
+            encoding: actionString ? 'OP_RETURN' : null,
+            bareNativePayment: !actionString,
+            expectedOutputs: native
+                ? [{ address: destination, value: quantity }]
+                : [],
+            networkFeeSats: composed.btc_fee ?? composed.doge_fee ?? null,
+            request,
+            composed,
+        };
+    };
+
+    const broadcast = async (txHex, { source } = {}) => {
+        let txid;
+        if (config.protocol === 'counterparty') {
+            const client = new CounterpartyBroadcastClient({
+                network: config.network,
+                servers,
+                ...(fetch ? { fetch } : {}),
+                ...(timeout ? { timeoutMs: timeout } : {}),
+            });
+            txid = await client.broadcast({ signedHex: txHex, spent: [], change: null });
+        } else {
+            const regtestCore = config.regtestCoreUrl ? [config.regtestCoreUrl] : [];
+            const client = new DogepartyBroadcastClient({
+                network: config.network,
+                explorerUrls: config.networkKind === 'regtest' ? [] : [config.explorer],
+                coreRpcUrls: regtestCore,
+                descriptorExplorer: false,
+                ...(fetch ? { fetch } : {}),
+                ...(timeout ? { timeoutMs: timeout } : {}),
+            });
+            txid = await client.broadcast({ signedHex: txHex, source, spent: [], change: null });
+        }
+        return { txid };
+    };
+
+    const decoder = {
+        decodeActionStringFromPsbt(psbt) {
+            const output = parsedTransaction(unsignedTransaction(psbt)).outputs
+                .find(({ scriptPubKey }) => scriptPubKey?.[0] === 0x6a);
+            const actionString = output ? bytesHex(output.scriptPubKey) : null;
+            return { ok: true, actionString, pushes: [] };
+        },
+        parse(actionString) {
+            const intent = intents.get(actionString);
+            return intent ? { ok: true, action: intent.action, params: intent.params } : { ok: false };
+        },
+        describe(parsed) {
+            return parsed?.ok ? { action: parsed.action, params: parsed.params } : null;
+        },
+        rawDataMatches(_pushes, rawData) {
+            return rawData === null || rawData === undefined;
+        },
+    };
+
+    return Object.freeze({
+        composeAction,
+        composeSend: (options) => composeAction('send', options),
+        protocolAddress: (value) => dogepartyAddress(value, config),
+        broadcast,
+        decoder,
+    });
+}
+
+export async function composePartySendForConfirm({ sdk, actionData, encoderOpts, source }) {
+    const composed = await sdk.party.composeSend({
+        actionData,
+        sourceAddress: source,
+        publicKey: encoderOpts.pubkey,
+        change: encoderOpts.change ?? source,
+        fee: encoderOpts.fee,
+        feePerKb: encoderOpts.feePerKb,
+        utxos: encoderOpts.utxos,
+    });
+    return {
+        actionString: composed.actionString,
+        approvedActionString: composed.actionString,
+        action: composed.bareNativePayment ? null : actionData.action,
+        version: null,
+        bareNativePayment: composed.bareNativePayment,
+        psbt: composed.psbt,
+        encoding: composed.encoding,
+        carrierScripts: [],
+        quote: null,
+        payFeeInNativeCoin: false,
+        deferredFeeOutput: null,
+        deferredOutputs: [],
+        revealOpts: null,
+        revealPsbt: null,
+        envelope: null,
+        oracleFeeQuote: null,
+        adsPlan: { canSubmit: false },
+        expectedOutputs: buildExpectedOutputs({
+            customOutputs: composed.expectedOutputs,
+            encoding: composed.encoding,
+        }),
+        releaseEncoderInputs: undefined,
+        encoderOpts,
+        compression: null,
+    };
+}
+
+export async function partyPrebuiltPsbtForSend({ opts, actionData, source, nativeOut }) {
+    const sdk = typeof opts.sdkRegistry?.get === 'function'
+        ? opts.sdkRegistry.get(opts.chainId)
+        : null;
+    if (sdk?.partyWallet !== true) return null;
+    const encoderOpts = {
+        pubkey: source.publicKey,
+        change: opts.change || source.address,
+        sourceAddress: source.address,
+        ...(Array.isArray(opts.utxos) && opts.utxos.length > 0 ? { utxos: opts.utxos } : {}),
+        ...(nativeOut ? { customOutputs: [nativeOut] } : {}),
+        ...(opts.fee !== undefined && { fee: opts.fee }),
+        ...(opts.feePerKb !== undefined && { feePerKb: opts.feePerKb }),
+        ...(opts.rbf !== undefined && { rbf: opts.rbf }),
+    };
+    const composed = await composePartySendForConfirm({
+        sdk, actionData, encoderOpts, source: source.address,
+    });
+    return {
+        psbtHex: composed.psbt,
+        encoding: composed.encoding,
+        actionString: composed.actionString,
+        version: composed.version,
+        deferredFeeOutput: null,
+        deferredOutputs: [],
+        revealOpts: null,
+        revealPsbt: null,
+        envelope: null,
+        adsDonation: { included: false, fiat: null, currency: null },
+        compression: null,
+    };
+}

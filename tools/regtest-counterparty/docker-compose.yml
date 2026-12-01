@@ -1,0 +1,92 @@
+services:
+  bitcoind:
+    image: bitcoin/bitcoin:29.0
+    command:
+      - -regtest=1
+      - -server=1
+      - -rpcbind=0.0.0.0
+      - -rpcallowip=0.0.0.0/0
+      - -rpcuser=rpc
+      - -rpcpassword=rpc
+      - -rpcport=18443
+      - -txindex=1
+      - -fallbackfee=0.0002
+      - -acceptnonstdtxn=1
+      - -minrelaytxfee=0
+      - -blockmintxfee=0
+      - -datadir=/data/.bitcoin
+      - -zmqpubrawtx=tcp://0.0.0.0:29332
+      - -zmqpubhashtx=tcp://0.0.0.0:29332
+      - -zmqpubsequence=tcp://0.0.0.0:29332
+      - -zmqpubrawblock=tcp://0.0.0.0:29333
+      - -printtoconsole=1
+    ports:
+      - "127.0.0.1:${BITCOIN_RPC_PORT:-18443}:18443"
+    volumes:
+      - bitcoin-data:/data/.bitcoin
+    healthcheck:
+      test: ["CMD", "bitcoin-cli", "-regtest", "-rpcconnect=127.0.0.1", "-rpcport=18443", "-rpcuser=rpc", "-rpcpassword=rpc", "getblockchaininfo"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  electrs:
+    image: mempool/electrs:v3.3.0
+    entrypoint:
+      - /bin/electrs
+      - --network=regtest
+      - --jsonrpc-import
+      - --daemon-rpc-addr=bitcoind:18443
+      - --cookie=rpc:rpc
+      - --db-dir=/data/electrs
+      - --http-addr=0.0.0.0:3002
+      - --electrum-rpc-addr=0.0.0.0:60401
+      - --monitoring-addr=0.0.0.0:24224
+      - --address-search
+    depends_on:
+      bitcoind:
+        condition: service_healthy
+    volumes:
+      - electrs-data:/data/electrs
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3002/blocks/tip/height"]
+      interval: 2s
+      timeout: 2s
+      retries: 90
+
+  counterparty-core:
+    image: counterparty/counterparty:v11.4.0
+    platform: linux/amd64
+    command:
+      - start
+      - --regtest
+      - --backend-connect=bitcoind
+      - --backend-port=18443
+      - --backend-user=rpc
+      - --backend-password=rpc
+      - --rpc-host=0.0.0.0
+      - --api-host=0.0.0.0
+      - --electrs-url=http://electrs:3002
+      - --no-telemetry
+    environment:
+      XDG_DATA_HOME: /data
+      XDG_LOG_HOME: /data
+    depends_on:
+      bitcoind:
+        condition: service_healthy
+      electrs:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${COUNTERPARTY_API_PORT:-24000}:24000"
+    volumes:
+      - counterparty-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:24000/v2/"]
+      interval: 2s
+      timeout: 2s
+      retries: 90
+
+volumes:
+  bitcoin-data:
+  counterparty-data:
+  electrs-data:

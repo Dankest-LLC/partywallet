@@ -1,0 +1,27 @@
+diff --git a/dogepartylib/lib/util.py b/dogepartylib/lib/util.py
+--- a/dogepartylib/lib/util.py
++++ b/dogepartylib/lib/util.py
+@@ -849,2 +849,9 @@ def get_value_by_block_index(change_name, block_index=None):
+-        max_block_index_testnet = -1
+-        for key, value in PROTOCOL_CHANGES[change_name]["testnet"]:
++        regtest_values = {
++            "burn_address": config.UNSPENDABLE_REGTEST,
++            "burn_start": config.BURN_START_REGTEST,
++            "burn_end": config.BURN_END_REGTEST,
++        }
++        if change_name in regtest_values:
++            return regtest_values[change_name]
++        max_block_index = -1
++        for key in PROTOCOL_CHANGES[change_name]["testnet"]:
+diff --git a/dogepartylib/lib/blocks.py b/dogepartylib/lib/blocks.py
+--- a/dogepartylib/lib/blocks.py
++++ b/dogepartylib/lib/blocks.py
+@@ -1449 +1449 @@ def follow(db):
+-            previous_block_hash = block["previousblockhash"]
++            previous_block_hash = block.get("previousblockhash")
+@@ -1452 +1452,4 @@ def follow(db):
+-            txhash_list, raw_transactions = backend.get_tx_list(block)
++            if config.REGTEST and current_index == 0:
++                txhash_list, raw_transactions = [], {}
++            else:
++                txhash_list, raw_transactions = backend.get_tx_list(block)

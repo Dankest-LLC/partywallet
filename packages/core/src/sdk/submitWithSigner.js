@@ -61,9 +61,10 @@ function deviceSignerBuildOpts(signer) {
 
 // Broadcast signed bytes, treating "the node already holds this txid" as delivery: the
 // answer comes from a later re-send of the same signed bytes after a lost response.
-async function broadcastSigned(encoder, txHex) {
+async function broadcastSigned(encoder, txHex, metadata) {
     try {
-        await encoder.broadcastTx(txHex);
+        // PartyWallet fork seam: Carry the source address to protocol broadcasters.
+        await encoder.broadcastTx(txHex, metadata);
     } catch (err) {
         if (!isAlreadyOnNetworkRejection(err)) throw err;
     }
@@ -344,10 +345,12 @@ export async function submitWithSigner({
     // §26.5 / G068: refuse to drive any signer while panic mode is on.
     // Cleared automatically once the timer expires.
     assertSigningAllowed();
-    // XChain actions on *-mainnet are refused before launch; bare native payments pass.
-    assertMainnetActionAllowed({ chainId, actionData, descriptor: chainRegistry?.get(chainId) });
-
     const sdk = sdkRegistry.get(chainId);
+    // XChain actions on *-mainnet are refused before launch; bare native payments pass.
+    // PartyWallet fork seam: XChain's prelaunch date does not gate protocol sends.
+    if (sdk.partyWallet !== true) {
+        assertMainnetActionAllowed({ chainId, actionData, descriptor: chainRegistry?.get(chainId) });
+    }
     const encoder = sdk.encoder;
     if (!encoder) {
         throw new Error(
@@ -811,7 +814,7 @@ export async function submitWithSigner({
     assertSigningAllowed();
     if (typeof assertBroadcastAllowed === 'function') await assertBroadcastAllowed();
     try {
-        await broadcastSigned(encoder, signed.txHex);
+        await broadcastSigned(encoder, signed.txHex, { source: effectiveEncoderOpts.sourceAddress });
     } catch (err) {
         throw new BroadcastFailedError({
             cause: err,
@@ -834,7 +837,7 @@ export async function submitWithSigner({
     if (envelopePair && envelopeRevealSigned) {
         onProgress('envelope_revealing', { commitTxid: signed.txid });
         try {
-            await broadcastSigned(encoder, envelopeRevealSigned.txHex);
+            await broadcastSigned(encoder, envelopeRevealSigned.txHex, { source: effectiveEncoderOpts.sourceAddress });
         } catch (err) {
             // The commit is on chain and the reveal is not: the one stranding path
             // signing-first cannot remove. Surface it as a broadcast failure carrying
@@ -866,7 +869,7 @@ export async function submitWithSigner({
     if (needsPhase2) {
         onProgress('p2sh_spending', { phase1Txid: signed.txid });
         try {
-            await broadcastSigned(encoder, phase2Signed.txHex);
+            await broadcastSigned(encoder, phase2Signed.txHex, { source: effectiveEncoderOpts.sourceAddress });
         } catch (err) {
             throw new BroadcastFailedError({
                 cause: err,

@@ -30,6 +30,8 @@ import {
     normalizeSendLegs,
     summarizeSendLegs,
 } from './sendLegs.js';
+// PartyWallet fork seam: Compose direct sends with the fork protocol clients.
+import { partyPrebuiltPsbtForSend } from '../../../party/src/sdk/partySend.js';
 
 /**
  * Fail closed on a destination that isn't a valid address for the chain this
@@ -174,6 +176,11 @@ export async function sendToken(opts) {
         descriptor,
     });
 
+    // PartyWallet fork seam: Use the prebuilt signing lane when confirm did not compose first.
+    const prebuiltPsbt = opts.prebuiltPsbt ?? await partyPrebuiltPsbtForSend({
+        opts, actionData, source, nativeOut,
+    });
+
     return submitAction({
         vault: opts.vault,
         walletId: opts.walletId,
@@ -203,7 +210,7 @@ export async function sendToken(opts) {
             ...(opts.feePerKb !== undefined && { feePerKb: opts.feePerKb }),
             ...(opts.rbf !== undefined && { rbf: opts.rbf }),
         },
-        prebuiltPsbt: opts.prebuiltPsbt,
+        prebuiltPsbt,
         signingPaths: [source.derivationPath
             ? { inputIndex: 0, path: source.derivationPath }
             : { inputIndex: 0, addressId: source.addressId }],

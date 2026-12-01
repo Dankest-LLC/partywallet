@@ -54,6 +54,8 @@ import { capRbfToDescriptor } from './rbfCap.js';
 import { assertSafeActionText } from '../shared/utils/actionTextSafety.js';
 import { withDefaultFeePerKb } from './feeEstimate.js';
 import { assertMainnetActionAllowed } from './mainnetPrelaunch.js';
+// PartyWallet fork seam: Route Send composition through the carried protocol clients.
+import { composePartySendForConfirm } from '../../../party/src/sdk/partySend.js';
 
 // FILE v0's COMPRESSION field index in the full action string, and the encoder's
 // own field-setting rule mirrored byte for byte (pad the optional fields up to
@@ -167,7 +169,6 @@ export async function composeForConfirm({
     assertSafeActionText(actionData);
     const descriptor = chainRegistry.get(chainId);
     if (!descriptor) throw new Error(`composeForConfirm: unknown chain "${chainId}"`);
-    assertMainnetActionAllowed({ chainId, actionData, descriptor });
     // Cap RBF before anything reads the options, so the preview and the signed bytes agree.
     const requestedEncoderOpts = capRbfToDescriptor(descriptor, withDefaultFeePerKb({
         chainId,
@@ -175,8 +176,16 @@ export async function composeForConfirm({
         encoderOpts: callerEncoderOpts,
     }));
     const sdk = sdkRegistry.get(chainId);
+    // PartyWallet fork seam: XChain's prelaunch date does not gate protocol sends.
+    if (sdk.partyWallet !== true) assertMainnetActionAllowed({ chainId, actionData, descriptor });
     if (!sdk.encoder) {
         throw new Error('composeForConfirm: SDK encoder not initialized; call sdkRegistry.initActive([chainId]) first');
+    }
+    // PartyWallet fork seam: Return the protocol-composed PSBT in the existing confirm shape.
+    if (sdk.partyWallet === true && actionData.action === 'SEND') {
+        return composePartySendForConfirm({
+            sdk, actionData, encoderOpts: requestedEncoderOpts, source,
+        });
     }
 
     // A plain native-coin payment carries no XChain action at all, so
