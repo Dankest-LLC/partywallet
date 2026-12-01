@@ -744,7 +744,10 @@ const messages = {
     'settings.endpoints.savingPointsThisChainS':
         "Saving points this network's balances, history and broadcasts at these addresses right away.",
     'settings.endpoints.urlFormatIsCheckedHere':
-        "URL format is checked here, but the host isn't contacted until the wallet uses it. If it's unreachable, this network's balances, history and transactions may be unavailable.",
+        "The host is checked when you save. If it becomes unreachable, this network's balances, history and transactions may be unavailable.",
+    'settings.endpoints.checkingEndpoints': 'Checking Endpoints',
+    'settings.endpoints.endpointCheckFailed':
+        "Couldn't save because these servers failed their checks: {servers}.",
     'settings.endpoints.resetToDefault': 'Reset to Default',
     'settings.languageRegion.language': 'Language',
     'settings.languageRegion.languageUnavailable': "This language can't load right now. Check the connection and pick it again.",
