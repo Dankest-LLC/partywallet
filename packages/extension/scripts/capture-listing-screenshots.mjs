@@ -157,7 +157,7 @@ const BORDER = '#C7CCD4';
 const TEXT = '#0F172A';
 const TEXT_MUTED = '#5F7086';
 
-const DAPP_ORIGIN = 'https://xchain-wallet-demo-dapp.test';
+const DAPP_ORIGIN = 'https://partywallet-demo-dapp.test';
 
 function log(msg) {
     console.log(`[capture-listing-screenshots] ${msg}`);
@@ -398,15 +398,16 @@ async function captureSignApproval(context, popup) {
     await dapp.route(`${DAPP_ORIGIN}/**`, (route) => route.fulfill({
         status: 200,
         contentType: 'text/html',
-        body: '<!doctype html><meta charset="utf-8"><title>XChain demo dApp</title><h1>XChain demo dApp</h1>',
+        body: '<!doctype html><meta charset="utf-8"><title>PartyWallet demo dApp</title><h1>PartyWallet demo dApp</h1>',
     }));
     await dapp.goto(DAPP_ORIGIN + '/');
     await waitFor(
-        () => dapp.evaluate(() => Boolean(window.xchain)),
+        // PartyWallet fork seam: the fork injects its provider as window.partywallet.
+        () => dapp.evaluate(() => Boolean(window.partywallet)),
         { timeout: 30_000, message: 'the provider was never injected into the demo dApp page' },
     );
 
-    const connecting = dapp.evaluate(() => window.xchain.connect({}).then(
+    const connecting = dapp.evaluate(() => window.partywallet.connect({}).then(
         (r) => ({ ok: true, r }), (e) => ({ ok: false, e: String(e && e.message || e) })));
     connecting.catch(() => {});
     const connectApproval = await waitForApprovalPage(context, { timeout: 30_000 });
@@ -424,17 +425,17 @@ async function captureSignApproval(context, popup) {
     const connectResult = await connecting;
     if (!connectResult.ok) throw new Error(`demo dApp connect failed: ${connectResult.e}`);
 
-    const addresses = await dapp.evaluate(() => window.xchain.getAddresses('bitcoin-mainnet'));
+    const addresses = await dapp.evaluate(() => window.partywallet.getAddresses('bitcoin-mainnet'));
     if (!Array.isArray(addresses) || addresses.length === 0) {
         throw new Error('demo wallet returned no bitcoin-mainnet address to sign with');
     }
     const address = addresses[0].address;
 
     const requesting = dapp.evaluate(
-        ({ address }) => window.xchain.signMessage({
+        ({ address }) => window.partywallet.signMessage({
             chainId: 'bitcoin-mainnet',
             address,
-            message: 'Welcome to the XChain Wallet demo dApp! Sign to prove you control this address.',
+            message: 'Welcome to the PartyWallet demo dApp! Sign to prove you control this address.',
         }).then((r) => ({ ok: true, r }), (e) => ({ ok: false, e: String(e && e.message || e) })),
         { address },
     );
@@ -533,7 +534,7 @@ async function composeOnCanvas(rawPng, outPath, { label }) {
             <rect x="${cardLeft}" y="${cardTop}" width="${cardW}" height="${cardH}" rx="14"
                   fill="#FFFFFF" stroke="${BORDER}" stroke-width="1"/>
             <text x="40" y="52" font-family="-apple-system,Helvetica,Arial,sans-serif"
-                  font-size="22" font-weight="700" fill="${TEXT}">XChain Wallet</text>
+                  font-size="22" font-weight="700" fill="${TEXT}">PartyWallet</text>
             <text x="40" y="78" font-family="-apple-system,Helvetica,Arial,sans-serif"
                   font-size="15" fill="${TEXT_MUTED}">${escapeXml(label)}</text>
         </svg>

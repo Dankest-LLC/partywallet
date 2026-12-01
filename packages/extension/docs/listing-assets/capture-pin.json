@@ -2,26 +2,26 @@
     "_comment": "Written by tools/release/verify-listing-assets.mjs (--write --set extension), normally from the end of a successful packages/extension/scripts/capture-listing-screenshots.mjs run. Records WHICH BUILD the store listing images depict, which their pixel dimensions cannot say. Do not hand-edit: a pin that was not written by a capture is a claim about a capture nobody watched.",
     "set": "extension",
     "capturedFrom": {
-        "commit": "3029b0d5a2ad9e4aba6e6f957140f1f4bb849e3e",
-        "version": "0.343.0",
+        "commit": "407a3668e9692fe70742ea39ada27f21e3583a48",
+        "version": "0.2.0",
         "how": "capture"
     },
-    "observedAt": "2026-11-18T19:26:29.374Z",
+    "observedAt": "2026-12-01T06:04:04.127Z",
     "assets": {
         "screenshot-popup.png": {
-            "sha256": "907bdbcdb626ff7bab532825c85bfae29a0ceeec896d652e93bab1ce096c896d",
+            "sha256": "7caf745aaeba949cd2e5c79e90089d58a2b9b9a25e4b5c6afd9e0b4b0a4d85df",
             "width": 1280,
             "height": 800,
             "shows": "Toolbar popup, Home view"
         },
         "screenshot-sidepanel.png": {
-            "sha256": "d075006389b5a5ae19a29d36f6a19b249ba40202f12f088d3a9f479b034c061b",
+            "sha256": "c62455daee18ff8025f504e46a81cacb2563590f0d10a31e10e68d4347bad2b8",
             "width": 1280,
             "height": 800,
             "shows": "Side panel, DeFi view"
         },
         "screenshot-sign-approval.png": {
-            "sha256": "cfaf281d7f00f7bdbd2ab658de44cbbe1a373983c36d8324400f62e03413f3f4",
+            "sha256": "2c154a2308c0708691e193d6effcf13667d2dc5d6298e1c8175a8e60f31c17f1",
             "width": 1280,
             "height": 800,
             "shows": "Sign-approval window (dApp message signature)"
