@@ -121,6 +121,8 @@ overrides:
   http-cache-semantics: ^4.3.0
   # GHSA-6qxp-vccf-f47h: high advisory in the MCP SDK that xchain-sdk pulls in; patched in 1.31.0.
   '@modelcontextprotocol/sdk': ^1.31.0
+  # GHSA-ghv9-86vm-4v8m: command injection in cross-spawn, patched in 7.1.0.
+  cross-spawn: ^7.1.0
   'undici@6': ^6.29.1
   'undici@7': ^7.29.1
   # GHSA-xjj6-f33q-929c and siblings: high undici advisories in the desktop
