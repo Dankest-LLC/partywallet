@@ -12,7 +12,7 @@
 //
 // Small runtime built on formatjs (`intl-messageformat`). API surface:
 //
-//   t(key, vars?)            - lookup + interpolate
+//   t(key, vars?, fallback?) - lookup + interpolate
 //   setLocale(locale)        - switch dictionary at runtime (triggers
 //                              onChange callbacks); async when the target
 //                              locale must be lazily loaded first
@@ -314,9 +314,10 @@ export function onLocaleChange(fn) {
  *
  * @param {string} key
  * @param {Record<string, string | number>} [vars]
+ * @param {string} [_fallback] source-visible English copy; lookup ignores it
  * @returns {string}
  */
-export function t(key, vars) {
+export function t(key, vars, _fallback) {
     const dict = DICTIONARIES[currentLocale] ?? DICTIONARIES.en;
     const localized = dict[key];
     const raw = localized ?? DICTIONARIES.en[key] ?? key;
