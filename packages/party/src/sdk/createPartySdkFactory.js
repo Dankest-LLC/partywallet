@@ -324,10 +324,11 @@ function mergeHolderRows(rows) {
         const atomic = /^\d+$/.test(String(row?.quantity ?? '')) ? BigInt(row.quantity) : null;
         if (typeof address !== 'string' || atomic === null) return rows;
         const seen = byAddress.get(address);
-        if (seen) seen.quantity += atomic;
-        else byAddress.set(address, { row, quantity: atomic });
+        if (seen) { seen.quantity += atomic; seen.merged = true; }
+        else byAddress.set(address, { row, quantity: atomic, merged: false });
     }
-    return [...byAddress.values()].map(({ row, quantity }) => {
+    return [...byAddress.values()].map(({ row, quantity, merged }) => {
+        if (!merged) return row;
         const { quantity_normalized: normalized, ...rest } = row;
         // Keep divisibility once the per-row normalized amount no longer matches the sum.
         const divisible = typeof row.divisible === 'boolean' || typeof row.divisible === 'number'

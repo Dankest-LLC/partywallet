@@ -39,7 +39,7 @@ describe('PartyWallet holder lists', () => {
             expect(holders.total).toBe(2);
             expect(holders.data.map((row) => [row.address, row.amount])).toEqual([
                 [OWNER, '995'],
-                [HOLDER, '20'],
+                [HOLDER, '20.00000000'],
             ]);
         } finally {
             vi.unstubAllGlobals();
