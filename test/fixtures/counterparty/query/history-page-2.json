@@ -1,0 +1,17 @@
+{
+  "result": [
+    {
+      "event_index": 90,
+      "event": "CREDIT",
+      "tx_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "block_index": 900000,
+      "params": {
+        "address": "bc1qwallet1",
+        "asset": "RAREPEPE",
+        "quantity": 1
+      }
+    }
+  ],
+  "next_cursor": null,
+  "result_count": 2
+}

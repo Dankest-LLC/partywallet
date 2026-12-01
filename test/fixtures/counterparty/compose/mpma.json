@@ -1,0 +1,58 @@
+{
+  "source": "https://cp20-api.tokenscan.io:14001",
+  "request": {
+    "scope": "address",
+    "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+    "params": {
+      "assets": "XCP,A502692078271204081",
+      "destinations": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW,mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+      "quantities": "1,1",
+      "sat_per_vbyte": 1,
+      "disable_utxo_locks": true,
+      "encoding": "opreturn",
+      "multisig_pubkey": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "verbose": true
+    }
+  },
+  "response": {
+    "result": {
+      "rawtransaction": "0200000001b402de161a0caef4bf3c9446a6d2c87a2df1dfa3e0f4bba0cf1a812fc2d7da3c0100000000ffffffff020000000000000000436a419e5ef4b162a87db1c3d49fa9aaaf1cfe928008cbf72c7c41c54043081524bff7ef689a4cdb1d8a775c006384f8647505b3220dc97ba3eab797aec959d95782bb4ff64c3b00000000001976a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac00000000",
+      "btc_in": 3886594,
+      "btc_out": 0,
+      "btc_change": 3886326,
+      "btc_fee": 268,
+      "data": "434e5452505254590300016f69742826bdc4fddbf8b995f5d4b7fcc185b5b0b941be7af2093082bc40000000000000005000000000000000100000000000000010",
+      "lock_scripts": [
+        "76a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac"
+      ],
+      "inputs_values": [
+        3886594
+      ],
+      "signed_tx_estimated_size": {
+        "vsize": 268,
+        "adjusted_vsize": 268,
+        "sigops_count": 4
+      },
+      "psbt": "cHNidP8BAKECAAAAAbQC3hYaDK70vzyURqbSyHot8d+j4PS7oM8agS/C19o8AQAAAAD/////AgAAAAAAAAAAQ2pBnl70sWKofbHD1J+pqq8c/pKACMv3LHxBxUBDCBUkv/fvaJpM2x2Kd1wAY4T4ZHUFsyINyXuj6reXrslZ2VeCu0/2TDsAAAAAABl2qRRpdCgmvcT92/i5lfXUt/zBhbWwuYisAAAAAAAAAAA=",
+      "params": {
+        "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+        "asset_dest_quant_list": [
+          [
+            "XCP",
+            "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+            1
+          ],
+          [
+            "A502692078271204081",
+            "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+            1
+          ]
+        ],
+        "memo": null,
+        "memo_is_hex": false,
+        "skip_validation": false
+      },
+      "name": "mpma"
+    }
+  }
+}

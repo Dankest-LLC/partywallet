@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "name": "get-orders",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "get-orders",
+    "method": "get_orders",
+    "params": {
+      "filters": {
+        "field": "source",
+        "op": "==",
+        "value": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi"
+      }
+    }
+  },
+  "response": {
+    "result": [
+      {
+        "tx_index": 5,
+        "tx_hash": "7ec284bc09243d48d8a2167f9fc9d4491f6fd5dabf7700fac11c083bcd23e3e9",
+        "block_index": 109,
+        "source": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
+        "give_asset": "XDP",
+        "give_quantity": 100000000,
+        "give_remaining": 100000000,
+        "get_asset": "PWFIXTURE",
+        "get_quantity": 100000000,
+        "get_remaining": 100000000,
+        "expiration": 1000,
+        "expire_index": 1109,
+        "fee_required": 0,
+        "fee_required_remaining": 0,
+        "fee_provided": 1000000,
+        "fee_provided_remaining": 1000000,
+        "status": "open"
+      },
+      {
+        "tx_index": 9,
+        "tx_hash": "8136a854758930301b175e11b982525b72b5eb5463494747b66098cef07b1366",
+        "block_index": 113,
+        "source": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
+        "give_asset": "PWFIXTURE",
+        "give_quantity": 100000000,
+        "give_remaining": 0,
+        "get_asset": "DOGE",
+        "get_quantity": 100000000,
+        "get_remaining": 0,
+        "expiration": 1000,
+        "expire_index": 1113,
+        "fee_required": 0,
+        "fee_required_remaining": 0,
+        "fee_provided": 1000000,
+        "fee_provided_remaining": 1000000,
+        "status": "open"
+      },
+      {
+        "tx_index": 10,
+        "tx_hash": "e6bb115c4d495009a2d4e0ffe498f44ecd510ac4724ee554a5e913d0e1c5c25c",
+        "block_index": 114,
+        "source": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
+        "give_asset": "DOGE",
+        "give_quantity": 100000000,
+        "give_remaining": 0,
+        "get_asset": "PWFIXTURE",
+        "get_quantity": 100000000,
+        "get_remaining": 0,
+        "expiration": 1000,
+        "expire_index": 1114,
+        "fee_required": 0,
+        "fee_required_remaining": 0,
+        "fee_provided": 1000000,
+        "fee_provided_remaining": 1000000,
+        "status": "open"
+      },
+      {
+        "tx_index": 11,
+        "tx_hash": "933e7145fe5ddbcd769c873abb01e0749fa6a1ac308cfe848dc324f89bb01053",
+        "block_index": 115,
+        "source": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
+        "give_asset": "PWFIXTURE",
+        "give_quantity": 100000000,
+        "give_remaining": 0,
+        "get_asset": "DOGE",
+        "get_quantity": 100000000,
+        "get_remaining": 0,
+        "expiration": 1000,
+        "expire_index": 1115,
+        "fee_required": 0,
+        "fee_required_remaining": 0,
+        "fee_provided": 1000000,
+        "fee_provided_remaining": 1000000,
+        "status": "open"
+      },
+      {
+        "tx_index": 12,
+        "tx_hash": "f36d4bb72e5feaa5fbff68ea629be56a5d4647d9b13bbcb15d5918bfa8de0341",
+        "block_index": 116,
+        "source": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
+        "give_asset": "DOGE",
+        "give_quantity": 100000000,
+        "give_remaining": 0,
+        "get_asset": "PWFIXTURE",
+        "get_quantity": 100000000,
+        "get_remaining": 0,
+        "expiration": 1000,
+        "expire_index": 1116,
+        "fee_required": 0,
+        "fee_required_remaining": 0,
+        "fee_provided": 1000000,
+        "fee_provided_remaining": 1000000,
+        "status": "open"
+      }
+    ],
+    "id": "get-orders",
+    "jsonrpc": "2.0"
+  }
+}

@@ -1,0 +1,19 @@
+{
+    "name": "@partywallet/protocol-counterparty",
+    "version": "0.1.0",
+    "license": "AGPL-3.0-or-later",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/jdogresorg/partywallet.git",
+        "directory": "packages/protocol-counterparty"
+    },
+    "private": true,
+    "description": "Counterparty protocol adapter for PartyWallet",
+    "type": "module",
+    "scripts": {
+        "typecheck": "tsc --noEmit -p tsconfig.json"
+    },
+    "dependencies": {
+        "@partywallet/protocol-api": "workspace:*"
+    }
+}

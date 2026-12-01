@@ -1,0 +1,71 @@
+{
+  "source": "https://cp20-api.tokenscan.io:14001",
+  "request": {
+    "scope": "address",
+    "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+    "params": {
+      "give_asset": "XCP",
+      "give_quantity": 1,
+      "get_asset": "BTC",
+      "get_quantity": 1,
+      "expiration": 10,
+      "fee_required": 0,
+      "sat_per_vbyte": 1,
+      "disable_utxo_locks": true,
+      "encoding": "opreturn",
+      "multisig_pubkey": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "verbose": true
+    }
+  },
+  "response": {
+    "result": {
+      "rawtransaction": "0200000001b402de161a0caef4bf3c9446a6d2c87a2df1dfa3e0f4bba0cf1a812fc2d7da3c0100000000ffffffff020000000000000000356a339e5ef4b162a87db1cad49ec6c3db34d82e44f5100f95e9b410f7bfc990910f4eaed6e0bed22d08cb1d006984f8647505e3220d044d3b00000000001976a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac00000000",
+      "btc_in": 3886594,
+      "btc_out": 0,
+      "btc_change": 3886340,
+      "btc_fee": 254,
+      "data": "434e5452505254590a0000000000000001000000000000000100000000000000000000000000000001000a0000000000000000",
+      "lock_scripts": [
+        "76a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac"
+      ],
+      "inputs_values": [
+        3886594
+      ],
+      "signed_tx_estimated_size": {
+        "vsize": 254,
+        "adjusted_vsize": 254,
+        "sigops_count": 4
+      },
+      "psbt": "cHNidP8BAJMCAAAAAbQC3hYaDK70vzyURqbSyHot8d+j4PS7oM8agS/C19o8AQAAAAD/////AgAAAAAAAAAANWoznl70sWKofbHK1J7Gw9s02C5E9RAPlem0EPe/yZCRD06u1uC+0i0Iyx0AaYT4ZHUF4yINBE07AAAAAAAZdqkUaXQoJr3E/dv4uZX11Lf8wYW1sLmIrAAAAAAAAAAA",
+      "params": {
+        "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+        "give_asset": "XCP",
+        "give_quantity": 1,
+        "get_asset": "BTC",
+        "get_quantity": 1,
+        "expiration": 10,
+        "fee_required": 0,
+        "skip_validation": false,
+        "give_asset_info": {
+          "asset_longname": null,
+          "description": "The Counterparty protocol native currency",
+          "issuer": null,
+          "divisible": true,
+          "locked": true,
+          "owner": null
+        },
+        "get_asset_info": {
+          "divisible": true,
+          "asset_longname": null,
+          "description": "The Bitcoin cryptocurrency",
+          "locked": false,
+          "issuer": null
+        },
+        "give_quantity_normalized": "0.00000001",
+        "get_quantity_normalized": "0.00000001",
+        "fee_required_normalized": "0.00000000"
+      },
+      "name": "order"
+    }
+  }
+}

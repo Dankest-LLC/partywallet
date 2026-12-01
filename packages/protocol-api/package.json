@@ -1,0 +1,24 @@
+{
+    "name": "@partywallet/protocol-api",
+    "version": "0.1.0",
+    "license": "AGPL-3.0-or-later",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/jdogresorg/partywallet.git",
+        "directory": "packages/protocol-api"
+    },
+    "private": true,
+    "description": "Shared protocol adapter contracts for PartyWallet",
+    "type": "module",
+    "main": "./src/index.ts",
+    "types": "./src/index.ts",
+    "exports": {
+        ".": "./src/index.ts"
+    },
+    "scripts": {
+        "typecheck": "tsc --noEmit -p tsconfig.json"
+    },
+    "devDependencies": {
+        "typescript": "^5.9.3"
+    }
+}

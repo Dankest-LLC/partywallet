@@ -1,0 +1,18 @@
+{
+  "result": [
+    {
+      "event_index": 91,
+      "event": "ENHANCED_SEND",
+      "tx_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "block_index": 900001,
+      "params": {
+        "source": "bc1qwallet1",
+        "destination": "bc1qwallet2",
+        "asset": "XCP",
+        "quantity": 100000000
+      }
+    }
+  ],
+  "next_cursor": 90,
+  "result_count": 2
+}

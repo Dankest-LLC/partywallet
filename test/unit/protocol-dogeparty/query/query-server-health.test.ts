@@ -1,0 +1,103 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { DogepartyQueryClient } from "../../../../packages/protocol-dogeparty/src/query";
+
+const ADDRESS = "D8VpjEDHqYPMSvJZKcKrKC7ZocsuJgvC8B";
+const EXPLORERS = ["https://explorer-a.example", "https://explorer-b.example"];
+const NODES = ["https://node-a.example", "https://node-b.example"];
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+describe("DogepartyQueryClient server health", () => {
+  it("puts a node returning 503 last until its cooldown expires", async () => {
+    let currentTime = 1_000;
+    let nodeAFailed = false;
+    const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(typeof input === "string" ? input : input.url);
+      if (url.hostname.startsWith("explorer-")) {
+        return jsonResponse({ network_info: { mainnet: { block_height: 100 } } });
+      }
+      const body = JSON.parse(String(init?.body)) as { method: string };
+      if (url.hostname === "node-a.example" && !nodeAFailed) {
+        nodeAFailed = true;
+        return jsonResponse({ error: "unavailable" }, 503);
+      }
+      const result = body.method === "get_running_info"
+        ? { last_block: { block_index: 100 } }
+        : [{ txid: url.hostname }];
+      return jsonResponse({ jsonrpc: "2.0", id: "health", result });
+    });
+    const client = new DogepartyQueryClient({
+      nodeUrls: NODES,
+      explorerUrls: EXPLORERS,
+      fetch,
+      serverHealth: { cooldownMs: 60_000, now: () => currentTime },
+    });
+
+    await client.getNetworkInfo();
+    await client.getUtxos({ address: ADDRESS });
+    currentTime += 60_000;
+    await client.getUtxos({ address: ADDRESS });
+
+    const nodeCalls = fetch.mock.calls
+      .map(([input, init]) => ({
+        host: new URL(String(input)).hostname,
+        method: init?.body
+          ? (JSON.parse(String(init.body)) as { method: string }).method
+          : undefined,
+      }))
+      .filter(({ host }) => host.startsWith("node-"));
+    expect(nodeCalls).toEqual([
+      { host: "node-a.example", method: "get_running_info" },
+      { host: "node-b.example", method: "get_running_info" },
+      { host: "node-b.example", method: "fee_per_kb" },
+      { host: "node-b.example", method: "get_unspent_txouts" },
+      { host: "node-a.example", method: "get_unspent_txouts" },
+    ]);
+  });
+
+  it("puts a failing explorer last until its cooldown expires", async () => {
+    let currentTime = 1_000;
+    let explorerAFailed = false;
+    const fetch = vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(typeof input === "string" ? input : input.url);
+      if (url.hostname === "blockcypher.example") {
+        return jsonResponse({ balance: 100_000_000, unconfirmed_balance: 0 });
+      }
+      if (url.hostname === "explorer-a.example" && !explorerAFailed) {
+        explorerAFailed = true;
+        throw new TypeError("offline");
+      }
+      return jsonResponse({ data: [{ asset: "XDP", source: url.hostname }] });
+    });
+    const client = new DogepartyQueryClient({
+      nodeUrls: NODES,
+      explorerUrls: EXPLORERS,
+      nativeBalanceSources: [
+        { id: "blockcypher", baseUrl: "https://blockcypher.example" },
+      ],
+      fetch,
+      serverHealth: { cooldownMs: 60_000, now: () => currentTime },
+    });
+
+    await client.getBalances({ address: ADDRESS });
+    await client.getBalances({ address: ADDRESS });
+    currentTime += 60_000;
+    await client.getBalances({ address: ADDRESS });
+
+    const explorerCalls = fetch.mock.calls
+      .map(([input]) => new URL(String(input)).hostname)
+      .filter((host) => host.startsWith("explorer-"));
+    expect(explorerCalls).toEqual([
+      "explorer-a.example",
+      "explorer-b.example",
+      "explorer-b.example",
+      "explorer-a.example",
+    ]);
+  });
+});

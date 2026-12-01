@@ -1,0 +1,12 @@
+{
+  "result": [
+    {
+      "address": "bc1qwallet1",
+      "asset": "XCP",
+      "quantity": 125000000,
+      "quantity_normalized": "1.25000000"
+    }
+  ],
+  "next_cursor": null,
+  "result_count": 1
+}

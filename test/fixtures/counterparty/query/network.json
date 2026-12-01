@@ -1,0 +1,19 @@
+{
+  "network_info": {
+    "mainnet": {
+      "block_height": 900001
+    }
+  },
+  "fee_info": {
+    "optimal": 8,
+    "low_priority": 2
+  },
+  "currency_info": [
+    {
+      "id": "counterparty",
+      "symbol": "XCP",
+      "price_usd": 12.34,
+      "price_btc": 0.00018
+    }
+  ]
+}

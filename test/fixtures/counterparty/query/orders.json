@@ -1,0 +1,15 @@
+{
+  "result": [
+    {
+      "tx_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source": "bc1qwallet1",
+      "give_asset": "XCP",
+      "give_quantity": 500000000,
+      "get_asset": "BTC",
+      "get_quantity": 10000,
+      "status": "open"
+    }
+  ],
+  "next_cursor": null,
+  "result_count": 1
+}

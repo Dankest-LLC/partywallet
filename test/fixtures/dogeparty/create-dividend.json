@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "name": "create-dividend",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "create-dividend",
+    "method": "create_dividend",
+    "params": {
+      "source": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
+      "quantity_per_unit": 1000000,
+      "asset": "PWFIXTURE",
+      "dividend_asset": "XDP",
+      "allow_unconfirmed_inputs": false,
+      "disable_utxo_locks": true,
+      "encoding": "auto",
+      "extended_tx_info": true,
+      "fee": 1000000,
+      "multisig_dust_size": 1000000,
+      "regular_dust_size": 1000000,
+      "custom_inputs": [
+        {
+          "txid": "996c0fb3874da3f6b8d7572780a52920dfac1f140f32666bfab28a5949dbf21f",
+          "vout": 0,
+          "amount": 500000,
+          "value": 50000000000000,
+          "scriptPubKey": "76a9142dec70d3b4a2da533de0a7377ffa3ae91841272288ac",
+          "confirmations": 102
+        }
+      ]
+    }
+  },
+  "response": {
+    "result": {
+      "doge_in": 50000000000000,
+      "doge_out": 0,
+      "doge_change": 49999999000000,
+      "doge_fee": 1000000,
+      "tx_hex": "01000000011ff2db49598ab2fa6b66320f141facdf2029a5802757d7b8f6a34d87b30f6c99000000001976a9142dec70d3b4a2da533de0a7377ffa3ae91841272288acffffffff0200000000000000001d6a1bf797cfbe3ce195cf95dfb41978ab1e050e59064d6a4723233bbff0c0dd2d88792d00001976a9142dec70d3b4a2da533de0a7377ffa3ae91841272288ac00000000"
+    },
+    "id": "create-dividend",
+    "jsonrpc": "2.0"
+  }
+}

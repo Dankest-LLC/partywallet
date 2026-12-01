@@ -1,0 +1,58 @@
+{
+  "source": "https://cp20-api.tokenscan.io:14001",
+  "request": {
+    "scope": "address",
+    "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+    "params": {
+      "asset": "A502692078271204081",
+      "quantity": 1,
+      "utxo_value": 1000,
+      "sat_per_vbyte": 1,
+      "disable_utxo_locks": true,
+      "encoding": "opreturn",
+      "multisig_pubkey": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "verbose": true
+    }
+  },
+  "response": {
+    "result": {
+      "rawtransaction": "0200000001b402de161a0caef4bf3c9446a6d2c87a2df1dfa3e0f4bba0cf1a812fc2d7da3c0100000000ffffffff03e8030000000000001976a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac0000000000000000216a1f9e5ef4b162a87db1a595abf6f1ed0dea1f73cd2238a4db8425c787f8eca0730e493b00000000001976a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac00000000",
+      "btc_in": 3886594,
+      "btc_out": 1000,
+      "btc_change": 3885326,
+      "btc_fee": 268,
+      "data": "434e54525052545965413530323639323037383237313230343038317c317c",
+      "lock_scripts": [
+        "76a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac"
+      ],
+      "inputs_values": [
+        3886594
+      ],
+      "signed_tx_estimated_size": {
+        "vsize": 268,
+        "adjusted_vsize": 268,
+        "sigops_count": 8
+      },
+      "psbt": "cHNidP8BAKECAAAAAbQC3hYaDK70vzyURqbSyHot8d+j4PS7oM8agS/C19o8AQAAAAD/////A+gDAAAAAAAAGXapFGl0KCa9xP3b+LmV9dS3/MGFtbC5iKwAAAAAAAAAACFqH55e9LFiqH2xpZWr9vHtDeofc80iOKTbhCXHh/jsoHMOSTsAAAAAABl2qRRpdCgmvcT92/i5lfXUt/zBhbWwuYisAAAAAAAAAAAA",
+      "params": {
+        "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+        "asset": "A502692078271204081",
+        "quantity": 1,
+        "utxo_value": 1000,
+        "destination_vout": null,
+        "skip_validation": false,
+        "asset_info": {
+          "asset_longname": null,
+          "description": "My First Token",
+          "issuer": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+          "divisible": true,
+          "locked": false,
+          "owner": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW"
+        },
+        "quantity_normalized": "0.00000001"
+      },
+      "name": "attach",
+      "xcp_fee": 0
+    }
+  }
+}

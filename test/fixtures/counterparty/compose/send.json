@@ -1,0 +1,62 @@
+{
+  "source": "https://cp20-api.tokenscan.io:14001",
+  "request": {
+    "scope": "address",
+    "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+    "params": {
+      "destination": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+      "asset": "XCP",
+      "quantity": 1,
+      "memo": "PartyWallet fixture capture",
+      "use_enhanced_send": true,
+      "sat_per_vbyte": 1,
+      "disable_utxo_locks": true,
+      "encoding": "opreturn",
+      "multisig_pubkey": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "verbose": true
+    }
+  },
+  "response": {
+    "result": {
+      "rawtransaction": "0200000001b402de161a0caef4bf3c9446a6d2c87a2df1dfa3e0f4bba0cf1a812fc2d7da3c0100000000ffffffff020000000000000000416a3f9e5ef4b162a87db1c2509fc796da5dac076248d4f24e110d84026b7e6c508afb1e6fb8a5824c7abf655702e894010125854b75bd0ed18f97e4cfb92dac25e7f84c3b00000000001976a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac00000000",
+      "btc_in": 3886594,
+      "btc_out": 0,
+      "btc_change": 3886328,
+      "btc_fee": 266,
+      "data": "434e54525052545902840101550169742826bdc4fddbf8b995f5d4b7fcc185b5b0b9581b506172747957616c6c657420666978747572652063617074757265",
+      "lock_scripts": [
+        "76a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac"
+      ],
+      "inputs_values": [
+        3886594
+      ],
+      "signed_tx_estimated_size": {
+        "vsize": 266,
+        "adjusted_vsize": 266,
+        "sigops_count": 4
+      },
+      "psbt": "cHNidP8BAJ8CAAAAAbQC3hYaDK70vzyURqbSyHot8d+j4PS7oM8agS/C19o8AQAAAAD/////AgAAAAAAAAAAQWo/nl70sWKofbHCUJ/HltpdrAdiSNTyThENhAJrfmxQivseb7ilgkx6v2VXAuiUAQElhUt1vQ7Rj5fkz7ktrCXn+Ew7AAAAAAAZdqkUaXQoJr3E/dv4uZX11Lf8wYW1sLmIrAAAAAAAAAAA",
+      "params": {
+        "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+        "destination": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+        "asset": "XCP",
+        "quantity": 1,
+        "memo": "PartyWallet fixture capture",
+        "memo_is_hex": false,
+        "use_enhanced_send": true,
+        "no_dispense": false,
+        "skip_validation": false,
+        "asset_info": {
+          "asset_longname": null,
+          "description": "The Counterparty protocol native currency",
+          "issuer": null,
+          "divisible": true,
+          "locked": true,
+          "owner": null
+        },
+        "quantity_normalized": "0.00000001"
+      },
+      "name": "send"
+    }
+  }
+}

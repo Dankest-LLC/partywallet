@@ -1,0 +1,23 @@
+{
+  "network": "protocol-vector",
+  "synthetic": true,
+  "source": "dogeparty-lib-v9.62.1 serializer pubkeyhash encoding",
+  "archiveQuery": {
+    "observedAt": "2026-09-24",
+    "kind": "raw-carrier-scan",
+    "query": "GET /api/tx/{transactionIndex}, then getrawtransaction(tx_hash)",
+    "sampleSize": 55,
+    "transactionIndexRange": [1000, 350000],
+    "encodingsFound": ["multisig", "opreturn"],
+    "resultCount": 0
+  },
+  "blockHeight": 4200500,
+  "rawTransaction": "010000000111111111111111111111111111111111111111111111111111111111111111110000000000ffffffff0300e1f505000000001976a914222222222222222222222222222222222222222288ac00e1f505000000001976a9149fcf405039a6d417785af609703f6b8028fe1f4388ac00e1f505000000001976a9149dcf405039a6d417785bf609703f6b8028851f4388ac00000000",
+  "encoding": "pubkeyhash",
+  "expected": {
+    "prefix": "DOGEPRTY",
+    "type": "send",
+    "asset": "XDP",
+    "quantity": "123"
+  }
+}

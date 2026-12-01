@@ -1,0 +1,71 @@
+{
+  "source": "https://cp20-api.tokenscan.io:14001",
+  "request": {
+    "scope": "address",
+    "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+    "params": {
+      "asset_a": "XCP",
+      "asset_b": "A502692078271204081",
+      "quantity_a": 1,
+      "quantity_b": 1,
+      "min_lp_quantity": 0,
+      "sat_per_vbyte": 1,
+      "disable_utxo_locks": true,
+      "encoding": "opreturn",
+      "multisig_pubkey": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "verbose": true
+    }
+  },
+  "response": {
+    "result": {
+      "rawtransaction": "0200000001b402de161a0caef4bf3c9446a6d2c87a2df1dfa3e0f4bba0cf1a812fc2d7da3c0100000000ffffffff0200000000000000003b6a399e5ef4b162a87db1b8d49ec6c3db34d82e420cfbc7b12bbee0f7bfc990910f4eafd6e0bed22d08cb1d006384f8647505e397d814c7e88e94e0fe4c3b00000000001976a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac00000000",
+      "btc_in": 3886594,
+      "btc_out": 0,
+      "btc_change": 3886334,
+      "btc_fee": 260,
+      "data": "434e54525052545978000000000000000106f9ebc824c20af1000000000000000100000000000000010000000000000000b5d5ddbc4b642367",
+      "lock_scripts": [
+        "76a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac"
+      ],
+      "inputs_values": [
+        3886594
+      ],
+      "signed_tx_estimated_size": {
+        "vsize": 260,
+        "adjusted_vsize": 260,
+        "sigops_count": 4
+      },
+      "psbt": "cHNidP8BAJkCAAAAAbQC3hYaDK70vzyURqbSyHot8d+j4PS7oM8agS/C19o8AQAAAAD/////AgAAAAAAAAAAO2o5nl70sWKofbG41J7Gw9s02C5CDPvHsSu+4Pe/yZCRD06v1uC+0i0Iyx0AY4T4ZHUF45fYFMfojpTg/kw7AAAAAAAZdqkUaXQoJr3E/dv4uZX11Lf8wYW1sLmIrAAAAAAAAAAA",
+      "params": {
+        "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+        "asset_a": "XCP",
+        "asset_b": "A502692078271204081",
+        "quantity_a": 1,
+        "quantity_b": 1,
+        "min_lp_quantity": 0,
+        "lp_asset": null,
+        "skip_validation": false,
+        "asset_a_info": {
+          "asset_longname": null,
+          "description": "The Counterparty protocol native currency",
+          "issuer": null,
+          "divisible": true,
+          "locked": true,
+          "owner": null
+        },
+        "asset_b_info": {
+          "asset_longname": null,
+          "description": "My First Token",
+          "issuer": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+          "divisible": true,
+          "locked": false,
+          "owner": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW"
+        },
+        "quantity_a_normalized": "0.00000001",
+        "quantity_b_normalized": "0.00000001"
+      },
+      "name": "pooldeposit",
+      "xcp_fee": 0
+    }
+  }
+}

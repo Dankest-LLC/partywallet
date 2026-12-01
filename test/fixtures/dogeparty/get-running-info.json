@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "name": "get-running-info",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "get-running-info",
+    "method": "get_running_info",
+    "params": {}
+  },
+  "response": {
+    "result": {
+      "server_ready": true,
+      "db_caught_up": true,
+      "dogecoin_block_count": 116,
+      "last_block": {
+        "block_index": 116,
+        "block_hash": "7aa10fdee9628ea2686cae556fc3345857dc1efc0b0c65b04937eda5ef0105f1",
+        "block_time": 1790283044,
+        "previous_block_hash": "05405bdf703a96e03631cd9d92ede15baa0fe7e49f557787080f53a73723903d",
+        "difficulty": 4.656542373906925e-10,
+        "ledger_hash": "4aa218b52fa300c0559dc3926975786690cae8093e19d3293ba5073829f18b4b",
+        "txlist_hash": "fd932a3259de827069417f052ca1b025bfada23652f9c7b1e313e27eb2f0f62c",
+        "messages_hash": "760d3281a37e60c8404d4c1de9db44b6fffd8ae671e6322c656253c76f90544d"
+      },
+      "indexd_caught_up": true,
+      "indexd_blocks_behind": 0,
+      "last_message_index": 32,
+      "api_limit_rows": 1000,
+      "running_testnet": false,
+      "running_regtest": true,
+      "running_testcoin": false,
+      "version_major": 9,
+      "version_minor": 62,
+      "version_revision": 1
+    },
+    "id": "get-running-info",
+    "jsonrpc": "2.0"
+  }
+}

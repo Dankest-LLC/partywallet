@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "name": "fee-per-kb",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "fee-per-kb",
+    "method": "fee_per_kb",
+    "params": {}
+  },
+  "response": {
+    "result": 1000000,
+    "id": "fee-per-kb",
+    "jsonrpc": "2.0"
+  }
+}

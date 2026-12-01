@@ -1,0 +1,849 @@
+import type { ProtocolParams, QueryClient } from "@partywallet/protocol-api";
+
+import { dogepartyDescriptor } from "./descriptor.ts";
+import { nodeHistory, type NodeHistory } from "./nodeHistory.ts";
+import { readAllNodeRows } from "./nodeRows.ts";
+import { hexBytes } from "./psbt.ts";
+import {
+  createServerHealth,
+  type ServerHealth,
+  type ServerHealthOptions,
+} from "./serverHealth.ts";
+
+type Fetch = typeof globalThis.fetch;
+type JsonObject = Record<string, unknown>;
+type Network = keyof typeof dogepartyDescriptor.defaultServers;
+
+export const EXPLORER_STALE_BLOCKS = 60;
+export const EXPLORER_MAX_PAGES = 20;
+
+export interface NativeBalanceSource {
+  readonly id: "blockcypher" | "dogechain" | "dogeparty-addrindexrs";
+  readonly baseUrl: string;
+}
+
+export interface DogepartyQueryClientOptions {
+  readonly network?: Network;
+  readonly nodeUrls?: readonly string[];
+  readonly explorerUrls?: readonly string[];
+  readonly nativeBalanceSources?: readonly NativeBalanceSource[];
+  readonly fetch?: Fetch;
+  readonly rpcAuthorization?: string;
+  readonly timeoutMs?: number;
+  readonly serverHealth?: ServerHealthOptions;
+}
+
+export interface DogepartyBalances {
+  readonly address: string;
+  readonly data: readonly unknown[];
+  readonly native: {
+    readonly asset: "DOGE";
+    readonly asset_longname: "";
+    readonly confirmedKoinu: string;
+    readonly quantity: string;
+    readonly quantityKoinu: string;
+    readonly source: NativeBalanceSource["id"] | "dogeparty-node";
+    readonly unconfirmedKoinu: string;
+  };
+  readonly tokens: unknown;
+  readonly truncated?: true;
+}
+
+export interface DogepartyAssetIcon {
+  readonly data: Uint8Array;
+  readonly contentType: string;
+}
+
+export interface DogepartyHistory {
+  readonly address: string;
+  readonly data: readonly unknown[];
+  readonly confirmed: unknown;
+  readonly mempool: unknown;
+  readonly truncated?: true;
+}
+
+interface PagedRows {
+  readonly payload: unknown;
+  readonly truncated: boolean;
+}
+
+export interface DogepartyAddressUse {
+  readonly used: boolean;
+  readonly source: "explorer" | "node" | null;
+}
+
+export type DogepartyTransactionStatus =
+  | Readonly<{ status: "confirmed"; confirmations: number }>
+  | Readonly<{ status: "mempool" }>
+  | Readonly<{ status: "unknown" }>;
+
+export class DogepartyQueryError extends Error {
+  readonly attempts: readonly string[];
+
+  constructor(message: string, attempts: readonly string[] = []) {
+    super(message);
+    this.name = "DogepartyQueryError";
+    this.attempts = attempts;
+  }
+}
+
+function trimTrailingSlash(url: string): string {
+  return url.replace(/\/+$/, "");
+}
+
+function requiredString(params: ProtocolParams, key: string): string {
+  const value = params[key];
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new TypeError(`${key} must be a non-empty string`);
+  }
+  return value;
+}
+
+async function transactionId(hex: string, label: string): Promise<string> {
+  const transaction = hexBytes(hex, label);
+  const transactionBuffer = new ArrayBuffer(transaction.length);
+  new Uint8Array(transactionBuffer).set(transaction);
+  const first = await globalThis.crypto.subtle.digest("SHA-256", transactionBuffer);
+  const second = await globalThis.crypto.subtle.digest("SHA-256", first);
+  return Array.from(new Uint8Array(second).reverse(), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+function rows(payload: unknown): readonly unknown[] {
+  if (Array.isArray(payload)) return payload;
+  if (payload && typeof payload === "object") {
+    const data = (payload as JsonObject).data;
+    if (Array.isArray(data)) return data;
+  }
+  return [];
+}
+
+function decimalKoinu(value: unknown): bigint | null {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  const match = /^(-?)(\d+)(?:\.(\d{1,8}))?$/.exec(String(value));
+  if (!match) return null;
+  const fraction = (match[3] ?? "").padEnd(8, "0");
+  const magnitude = BigInt(match[2]) * 100_000_000n + BigInt(fraction || "0");
+  return match[1] === "-" ? -magnitude : magnitude;
+}
+
+function formatKoinu(value: bigint): string {
+  const negative = value < 0n;
+  const magnitude = negative ? -value : value;
+  const whole = magnitude / 100_000_000n;
+  const fraction = (magnitude % 100_000_000n).toString().padStart(8, "0");
+  return `${negative ? "-" : ""}${whole}.${fraction}`;
+}
+
+function nodeBalanceRow(row: unknown): {
+  asset: string;
+  asset_longname: string;
+  quantity: string;
+} {
+  if (!row || typeof row !== "object" || Array.isArray(row)) {
+    throw new DogepartyQueryError("unrecognized balance row");
+  }
+  const { asset, asset_longname: longname, quantity, divisible } = row as JsonObject;
+  const integer =
+    typeof quantity === "number" && Number.isSafeInteger(quantity) && quantity >= 0
+      ? BigInt(quantity)
+      : typeof quantity === "string" && /^\d+$/.test(quantity)
+        ? BigInt(quantity)
+        : null;
+  if (typeof asset !== "string" || asset === "" || integer === null) {
+    throw new DogepartyQueryError("unrecognized balance row");
+  }
+  return {
+    asset,
+    asset_longname: typeof longname === "string" ? longname : "",
+    quantity: divisible === true || divisible === 1 ? formatKoinu(integer) : integer.toString(),
+  };
+}
+
+function failureMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function abortReason(signal: AbortSignal): Error {
+  return signal.reason instanceof Error
+    ? signal.reason
+    : new DOMException("The operation was aborted", "AbortError");
+}
+
+function isMissingTransaction(error: unknown): boolean {
+  return (
+    error instanceof DogepartyQueryError &&
+    /no such (?:mempool or blockchain )?transaction/i.test(error.message)
+  );
+}
+
+function shouldFailOver(error: unknown): boolean {
+  return !(error instanceof DogepartyQueryError) || error.message.includes("HTTP 5");
+}
+
+function runningTipHeight(runningInfo: unknown): number {
+  if (!runningInfo || typeof runningInfo !== "object") {
+    throw new DogepartyQueryError("get_running_info returned an invalid result");
+  }
+  const running = runningInfo as JsonObject;
+  const lastBlock = running.last_block;
+  const tipHeight =
+    lastBlock && typeof lastBlock === "object"
+      ? (lastBlock as JsonObject).block_index
+      : running.dogecoin_block_count;
+  if (typeof tipHeight !== "number" || !Number.isSafeInteger(tipHeight)) {
+    throw new DogepartyQueryError("get_running_info did not return a tip height");
+  }
+  return tipHeight;
+}
+
+function sourceUrl(source: NativeBalanceSource, address: string): string {
+  const encodedAddress = encodeURIComponent(address);
+  if (source.id === "blockcypher") {
+    return `${trimTrailingSlash(source.baseUrl)}/addrs/${encodedAddress}/balance`;
+  }
+  if (source.id === "dogechain") {
+    return `${trimTrailingSlash(source.baseUrl)}/address/balance/${encodedAddress}`;
+  }
+  return `${trimTrailingSlash(source.baseUrl)}/a/${encodedAddress}/balance`;
+}
+
+function nativeBalance(
+  payload: unknown,
+  source: NativeBalanceSource,
+): { confirmedKoinu: bigint; unconfirmedKoinu: bigint } | null {
+  if (!payload || typeof payload !== "object") return null;
+  const object = payload as JsonObject;
+  if (source.id === "blockcypher") {
+    if (
+      !Number.isSafeInteger(object.balance) ||
+      !Number.isSafeInteger(object.unconfirmed_balance)
+    ) {
+      return null;
+    }
+    return {
+      confirmedKoinu: BigInt(object.balance as number),
+      unconfirmedKoinu: BigInt(object.unconfirmed_balance as number),
+    };
+  }
+  if (source.id === "dogechain") {
+    if (
+      !Number.isSafeInteger(object.confirmed_balance) ||
+      !Number.isSafeInteger(object.mempool_balance)
+    ) {
+      return null;
+    }
+    return {
+      confirmedKoinu: BigInt(object.confirmed_balance as number),
+      unconfirmedKoinu: BigInt(object.mempool_balance as number),
+    };
+  }
+  const record = Array.isArray(payload) ? payload[0] : undefined;
+  if (!record || typeof record !== "object") return null;
+  const confirmed = decimalKoinu((record as JsonObject).confirmed);
+  const unconfirmed = decimalKoinu((record as JsonObject).unconfirmed);
+  if (confirmed === null || unconfirmed === null) return null;
+  return { confirmedKoinu: confirmed, unconfirmedKoinu: unconfirmed };
+}
+
+export class DogepartyQueryClient implements QueryClient {
+  readonly network: Network;
+  readonly nodeUrls: readonly string[];
+  readonly explorerUrls: readonly string[];
+  readonly nativeBalanceSources: readonly NativeBalanceSource[];
+  readonly #fetch: Fetch;
+  readonly #rpcAuthorization: string;
+  readonly #timeoutMs: number;
+  readonly #rpcHealth: ServerHealth<string>;
+  readonly #explorerHealth: ServerHealth<string>;
+  #rpcId = 0;
+
+  constructor(options: DogepartyQueryClientOptions = {}) {
+    this.network = options.network ?? "mainnet";
+    this.nodeUrls = (options.nodeUrls ?? dogepartyDescriptor.defaultServers[this.network]).map(
+      trimTrailingSlash,
+    );
+    this.explorerUrls = (
+      options.explorerUrls ?? [dogepartyDescriptor.explorer[this.network]]
+    ).map(trimTrailingSlash);
+    this.nativeBalanceSources =
+      options.nativeBalanceSources ??
+      (this.network === "mainnet" ? dogepartyDescriptor.nativeBalanceSources : []);
+    this.#fetch = options.fetch ?? globalThis.fetch?.bind(globalThis);
+    this.#rpcAuthorization = options.rpcAuthorization ?? "Basic cnBjOnJwYw==";
+    this.#timeoutMs = options.timeoutMs ?? 15000;
+    this.#rpcHealth = createServerHealth(options.serverHealth);
+    this.#explorerHealth = createServerHealth(options.serverHealth);
+    if (typeof this.#fetch !== "function") throw new TypeError("fetch is required");
+    if (this.nodeUrls.length === 0) throw new TypeError("at least one node URL is required");
+    if (!Number.isInteger(this.#timeoutMs) || this.#timeoutMs <= 0) {
+      throw new TypeError("timeoutMs must be a positive integer");
+    }
+  }
+
+  #raceTimeout<T>(promise: Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(`timed out after ${this.#timeoutMs} ms`));
+      }, this.#timeoutMs);
+      promise.then(
+        (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        (error: unknown) => {
+          clearTimeout(timer);
+          reject(error instanceof Error ? error : new Error(String(error)));
+        },
+      );
+    });
+  }
+
+  async #json(
+    url: string,
+    init?: RequestInit,
+    health?: ServerHealth<string>,
+    server = url,
+  ): Promise<unknown> {
+    const controller = new AbortController();
+    const signal = init?.signal;
+    if (signal?.aborted) throw abortReason(signal);
+    const abort = () => controller.abort(signal?.reason);
+    signal?.addEventListener("abort", abort, { once: true });
+    let response: Response;
+    try {
+      response = await this.#raceTimeout(
+        this.#fetch(url, { ...init, signal: controller.signal }),
+      );
+    } catch (error) {
+      controller.abort();
+      if (signal?.aborted) throw abortReason(signal);
+      health?.markFailed(server);
+      throw error;
+    } finally {
+      signal?.removeEventListener("abort", abort);
+    }
+    if (response.status >= 500) health?.markFailed(server);
+    else health?.markOk(server);
+    if (!response.ok) {
+      throw new DogepartyQueryError(`${url} returned HTTP ${response.status}`);
+    }
+    return response.json();
+  }
+
+  #requireExplorer(): void {
+    if (this.explorerUrls.length === 0) {
+      throw new DogepartyQueryError("no Dogeparty explorer configured");
+    }
+  }
+
+  async #explorer(path: string): Promise<unknown> {
+    this.#requireExplorer();
+    const attempts: string[] = [];
+    for (const baseUrl of this.#explorerHealth.order(this.explorerUrls)) {
+      const url = `${baseUrl}${path}`;
+      try {
+        return await this.#json(url, undefined, this.#explorerHealth, baseUrl);
+      } catch (error) {
+        attempts.push(`${url}: ${failureMessage(error)}`);
+        if (!shouldFailOver(error)) throw error;
+      }
+    }
+    throw new DogepartyQueryError("Dogeparty explorer request failed", attempts);
+  }
+
+  async #rpc(
+    method: string,
+    params: ProtocolParams = {},
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    if (signal?.aborted) throw abortReason(signal);
+    const attempts: string[] = [];
+    const body = JSON.stringify({
+      jsonrpc: "2.0",
+      id: `partywallet-query-${++this.#rpcId}`,
+      method,
+      params,
+    });
+    for (const url of this.#rpcHealth.order(this.nodeUrls)) {
+      try {
+        const payload = await this.#json(
+          url,
+          {
+            method: "POST",
+            headers: {
+              authorization: this.#rpcAuthorization,
+              "content-type": "application/json",
+            },
+            body,
+            signal,
+          },
+          this.#rpcHealth,
+          url,
+        );
+        if (!payload || typeof payload !== "object") {
+          throw new Error(`${url} returned an invalid JSON-RPC response`);
+        }
+        const response = payload as JsonObject;
+        if (response.error !== undefined && response.error !== null) {
+          throw new DogepartyQueryError(
+            `${method} returned JSON-RPC error ${JSON.stringify(response.error)}`,
+          );
+        }
+        if (!("result" in response)) {
+          throw new Error(`${url} returned JSON-RPC without a result`);
+        }
+        return response.result;
+      } catch (error) {
+        if (signal?.aborted) throw abortReason(signal);
+        attempts.push(`${url}: ${failureMessage(error)}`);
+        if (!shouldFailOver(error)) throw error;
+      }
+    }
+    throw new DogepartyQueryError(`Dogeparty RPC ${method} failed`, attempts);
+  }
+
+  async #nodeNativeBalance(address: string): Promise<DogepartyBalances["native"]> {
+    const outputs = await this.#rpc("get_unspent_txouts", { address, unconfirmed: true });
+    if (!Array.isArray(outputs)) {
+      throw new DogepartyQueryError("unrecognized unspent output");
+    }
+    let confirmedKoinu = 0n;
+    let unconfirmedKoinu = 0n;
+    for (const output of outputs) {
+      const { value, confirmations } = (output ?? {}) as JsonObject;
+      if (
+        typeof value !== "number" ||
+        !Number.isSafeInteger(value) ||
+        value < 0 ||
+        typeof confirmations !== "number" ||
+        !Number.isSafeInteger(confirmations) ||
+        confirmations < 0
+      ) {
+        throw new DogepartyQueryError("unrecognized unspent output");
+      }
+      if (confirmations > 0) confirmedKoinu += BigInt(value);
+      else unconfirmedKoinu += BigInt(value);
+    }
+    const quantityKoinu = confirmedKoinu + unconfirmedKoinu;
+    return {
+      asset: "DOGE",
+      asset_longname: "",
+      confirmedKoinu: confirmedKoinu.toString(),
+      quantity: formatKoinu(quantityKoinu),
+      quantityKoinu: quantityKoinu.toString(),
+      source: "dogeparty-node",
+      unconfirmedKoinu: unconfirmedKoinu.toString(),
+    };
+  }
+
+  async getNativeBalance(params: ProtocolParams): Promise<DogepartyBalances["native"]> {
+    const address = requiredString(params, "address");
+    if (this.nativeBalanceSources.length === 0) return this.#nodeNativeBalance(address);
+    const attempts: string[] = [];
+    for (const source of this.nativeBalanceSources) {
+      const url = sourceUrl(source, address);
+      try {
+        const balance = nativeBalance(await this.#json(url), source);
+        if (balance === null) throw new Error("unrecognized balance response");
+        const quantityKoinu = balance.confirmedKoinu + balance.unconfirmedKoinu;
+        return {
+          asset: "DOGE",
+          asset_longname: "",
+          confirmedKoinu: balance.confirmedKoinu.toString(),
+          quantity: formatKoinu(quantityKoinu),
+          quantityKoinu: quantityKoinu.toString(),
+          source: source.id,
+          unconfirmedKoinu: balance.unconfirmedKoinu.toString(),
+        };
+      } catch (error) {
+        attempts.push(`${url}: ${failureMessage(error)}`);
+      }
+    }
+    throw new DogepartyQueryError("Native DOGE balance request failed", attempts);
+  }
+
+  async getBalances(params: ProtocolParams): Promise<DogepartyBalances> {
+    const address = requiredString(params, "address");
+    const pendingTokens = this.#tokenBalances(address);
+    const pendingNative = this.getNativeBalance({ address });
+    pendingNative.catch(() => {});
+    const { payload: tokens, truncated } = await pendingTokens;
+    const native = await pendingNative;
+    return {
+      address,
+      data: [native, ...rows(tokens)],
+      native,
+      tokens,
+      ...(truncated ? { truncated: true as const } : {}),
+    };
+  }
+
+  // Read token balances alone, so a native-coin source outage cannot hide them.
+  async getTokenBalances(params: ProtocolParams): Promise<{ address: string; data: unknown[]; tokens: unknown; truncated?: true }> {
+    const address = requiredString(params, "address");
+    const { payload: tokens, truncated } = await this.#tokenBalances(address);
+    return { address, data: rows(tokens), tokens, ...(truncated ? { truncated: true as const } : {}) };
+  }
+
+  async #pagedExplorer(path: string): Promise<PagedRows> {
+    const first = await this.#explorer(path);
+    const firstRows = rows(first);
+    const total = first && typeof first === "object" ? (first as JsonObject).total : undefined;
+    if (typeof total !== "number" || firstRows.length === 0 || total <= firstRows.length) {
+      return { payload: first, truncated: false };
+    }
+    const limit = firstRows.length;
+    const all = [...firstRows];
+    let page = 1;
+    while (all.length < total && page < EXPLORER_MAX_PAGES) {
+      page += 1;
+      const next = rows(await this.#explorer(`${path}/${page}/${limit}`));
+      if (next.length === 0) break;
+      all.push(...next);
+    }
+    const payload = Array.isArray(first) ? all : { ...(first as JsonObject), data: all };
+    return { payload, truncated: all.length < total && page >= EXPLORER_MAX_PAGES };
+  }
+
+  async #tokenBalances(address: string): Promise<PagedRows> {
+    if (this.explorerUrls.length === 0) {
+      return this.#nodeTokenBalances(address);
+    }
+    try {
+      return await this.#pagedExplorer(`/api/balances/${encodeURIComponent(address)}`);
+    } catch (error) {
+      if (!(error instanceof DogepartyQueryError) || error.attempts.length === 0) throw error;
+      return this.#nodeTokenBalances(address, error);
+    }
+  }
+
+  async #nodeTokenBalances(
+    address: string,
+    explorerError?: DogepartyQueryError,
+  ): Promise<PagedRows> {
+    let result: Awaited<ReturnType<typeof readAllNodeRows>>;
+    try {
+      result = await readAllNodeRows(this.#rpc.bind(this), "get_balances", {
+        filters: { field: "address", op: "==", value: address },
+      });
+    } catch (error) {
+      if (error instanceof TypeError) {
+        throw new DogepartyQueryError("get_balances returned an invalid result");
+      }
+      throw explorerError ?? error;
+    }
+    const data = result.rows.map(nodeBalanceRow);
+    return {
+      payload: { data, total: data.length, ...(result.truncated ? { truncated: true } : {}) },
+      truncated: result.truncated,
+    };
+  }
+
+  async getMempool(params: ProtocolParams): Promise<unknown> {
+    const address = requiredString(params, "address");
+    if (this.explorerUrls.length === 0) return (await this.#nodeHistory(address)).mempool;
+    try {
+      return await this.#explorer(`/api/mempool/${encodeURIComponent(address)}`);
+    } catch (error) {
+      if (!(error instanceof DogepartyQueryError) || error.attempts.length === 0) throw error;
+      return (await this.#nodeHistory(address, error)).mempool;
+    }
+  }
+
+  async getHistory(params: ProtocolParams): Promise<DogepartyHistory> {
+    const address = requiredString(params, "address");
+    if (this.explorerUrls.length === 0) return this.#nodeHistoryResult(address);
+    const encoded = encodeURIComponent(address);
+    try {
+      const [{ payload: confirmed, truncated }, mempool] = await Promise.all([
+        this.#pagedExplorer(`/api/history/${encoded}`),
+        this.#explorer(`/api/mempool/${encoded}`),
+      ]);
+      return {
+        address,
+        data: [...rows(mempool), ...rows(confirmed)],
+        confirmed,
+        mempool,
+        ...(truncated ? { truncated: true as const } : {}),
+      };
+    } catch (error) {
+      if (!(error instanceof DogepartyQueryError) || error.attempts.length === 0) throw error;
+      return this.#nodeHistoryResult(address, error);
+    }
+  }
+
+  async #nodeHistory(address: string, explorerError?: DogepartyQueryError): Promise<NodeHistory> {
+    try {
+      return await nodeHistory(this.#rpc.bind(this), address);
+    } catch (error) {
+      if (error instanceof TypeError) {
+        throw new DogepartyQueryError("node history returned an invalid result");
+      }
+      throw explorerError ?? error;
+    }
+  }
+
+  async #nodeHistoryResult(
+    address: string,
+    explorerError?: DogepartyQueryError,
+  ): Promise<DogepartyHistory> {
+    const { confirmed, mempool, truncated } = await this.#nodeHistory(address, explorerError);
+    return {
+      address,
+      data: [...mempool.data, ...confirmed.data],
+      confirmed,
+      mempool,
+      ...(truncated ? { truncated: true as const } : {}),
+    };
+  }
+
+  async isAddressUsed(params: ProtocolParams): Promise<DogepartyAddressUse> {
+    const address = requiredString(params, "address");
+    const encoded = encodeURIComponent(address);
+    const answers =
+      this.explorerUrls.length === 0
+        ? []
+        : await Promise.allSettled([
+            this.#explorer(`/api/history/${encoded}`),
+            this.#explorer(`/api/mempool/${encoded}`),
+          ]);
+    for (const answer of answers) {
+      if (answer.status === "fulfilled" && rows(answer.value).length > 0) {
+        return { used: true, source: "explorer" };
+      }
+    }
+    const outputs = await this.#rpc("get_unspent_txouts", { address, unconfirmed: true });
+    if (!Array.isArray(outputs)) {
+      throw new DogepartyQueryError("unrecognized unspent output");
+    }
+    return outputs.length > 0 ? { used: true, source: "node" } : { used: false, source: null };
+  }
+
+  getUtxos(params: ProtocolParams): Promise<unknown> {
+    const address = requiredString(params, "address");
+    return this.#rpc("get_unspent_txouts", {
+      address,
+      unconfirmed: params.unconfirmed ?? true,
+    });
+  }
+
+  async getRawTransaction(params: ProtocolParams): Promise<string> {
+    const txid = requiredString(params, "txid").trim();
+    if (!/^[0-9a-f]{64}$/i.test(txid)) {
+      throw new TypeError("txid must be a 32-byte hexadecimal string");
+    }
+    const previous = await this.#rpc("getrawtransaction", {
+      tx_hash: txid,
+      verbose: true,
+    });
+    const hex =
+      typeof previous === "string"
+        ? previous
+        : previous && typeof previous === "object" && "hex" in previous
+          ? (previous as { hex?: unknown }).hex
+          : undefined;
+    if (typeof hex !== "string") {
+      throw new TypeError(`getrawtransaction returned no hex for ${txid}`);
+    }
+    if ((await transactionId(hex, `previous transaction ${txid}`)) !== txid.toLowerCase()) {
+      throw new DogepartyQueryError(`getrawtransaction returned the wrong transaction for ${txid}`);
+    }
+    return hex;
+  }
+
+  async getTransactionStatus(
+    params: Readonly<{ txid: string; signal?: AbortSignal }>,
+  ): Promise<DogepartyTransactionStatus> {
+    const txid = requiredString(params, "txid").trim();
+    if (!/^[0-9a-f]{64}$/i.test(txid)) {
+      throw new TypeError("txid must be a 32-byte hexadecimal string");
+    }
+    let transaction: unknown;
+    try {
+      transaction = await this.#rpc(
+        "getrawtransaction",
+        { tx_hash: txid, verbose: true },
+        params.signal,
+      );
+    } catch (error) {
+      if (isMissingTransaction(error)) return { status: "unknown" };
+      throw error;
+    }
+    if (!transaction || typeof transaction !== "object" || Array.isArray(transaction)) {
+      throw new DogepartyQueryError("getrawtransaction returned an invalid transaction");
+    }
+    const confirmations = (transaction as JsonObject).confirmations;
+    if (confirmations === undefined || confirmations === 0) return { status: "mempool" };
+    if (typeof confirmations === "number" && Number.isFinite(confirmations) && confirmations >= 1) {
+      return { status: "confirmed", confirmations };
+    }
+    throw new DogepartyQueryError("getrawtransaction returned invalid confirmations");
+  }
+
+  async getAssetInfo(params: ProtocolParams): Promise<unknown> {
+    const asset = requiredString(params, "asset");
+    if (this.explorerUrls.length === 0) return this.#nodeAssetInfo(asset);
+    let metadata: unknown;
+    try {
+      metadata = await this.#explorer(`/api/asset/${encodeURIComponent(asset)}`);
+    } catch (error) {
+      if (!(error instanceof DogepartyQueryError) || error.attempts.length === 0) throw error;
+      return this.#nodeAssetInfo(asset);
+    }
+    if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return metadata;
+    return this.#withIconUrl(metadata as JsonObject, asset);
+  }
+
+  #withIconUrl(info: JsonObject, asset: string): JsonObject {
+    const iconUrl = this.getAssetIconUrl(asset);
+    return iconUrl === null ? { ...info } : { ...info, iconUrl };
+  }
+
+  async #nodeAssetInfo(asset: string): Promise<unknown> {
+    const result = await this.#rpc("get_asset_info", { assets: [asset] });
+    const match = rows(result).find(
+      (row): row is JsonObject =>
+        !!row &&
+        typeof row === "object" &&
+        ((row as JsonObject).asset === asset || (row as JsonObject).asset_longname === asset),
+    );
+    return match ? this.#withIconUrl(match, asset) : null;
+  }
+
+  getAssetIconUrl(asset: string): string | null {
+    if (asset.trim() === "") throw new TypeError("asset must be a non-empty string");
+    if (this.explorerUrls.length === 0) return null;
+    return `${this.explorerUrls[0]}/icon/${encodeURIComponent(asset)}.png`;
+  }
+
+  async getAssetIcon(params: ProtocolParams): Promise<DogepartyAssetIcon> {
+    const asset = requiredString(params, "asset");
+    this.#requireExplorer();
+    const path = `/icon/${encodeURIComponent(asset)}.png`;
+    const attempts: string[] = [];
+    for (const baseUrl of this.explorerUrls) {
+      const url = `${baseUrl}${path}`;
+      const controller = new AbortController();
+      try {
+        const response = await this.#raceTimeout(
+          this.#fetch(url, { signal: controller.signal }),
+        ).catch((error: unknown) => {
+          controller.abort();
+          throw error;
+        });
+        if (!response.ok) {
+          throw new DogepartyQueryError(`${url} returned HTTP ${response.status}`);
+        }
+        return {
+          data: new Uint8Array(await response.arrayBuffer()),
+          contentType: response.headers.get("content-type") ?? "application/octet-stream",
+        };
+      } catch (error) {
+        attempts.push(`${url}: ${failureMessage(error)}`);
+        if (!shouldFailOver(error)) throw error;
+      }
+    }
+    throw new DogepartyQueryError("Dogeparty asset icon request failed", attempts);
+  }
+
+  async getDispensers(params: ProtocolParams): Promise<unknown[]> {
+    const address = requiredString(params, "address");
+    const { rows } = await readAllNodeRows(this.#rpc.bind(this), "get_dispensers", {
+      filters: { field: "source", op: "==", value: address },
+    });
+    return rows;
+  }
+
+  async getOrders(params: ProtocolParams): Promise<unknown[]> {
+    const address = requiredString(params, "address");
+    const { rows } = await readAllNodeRows(this.#rpc.bind(this), "get_orders", {
+      filters: { field: "source", op: "==", value: address },
+    });
+    return rows;
+  }
+
+  /**
+   * Dogecoin Core reports its fee estimate per kB; action screens read
+   * fee_info in koinu per byte, so the estimate is rounded up to that unit.
+   * An unavailable or invalid estimate yields no fee_info instead of an error.
+   */
+  async #nodeFeeInfo(): Promise<{ fee_info?: { optimal: string; low_priority: string } }> {
+    let feePerKb: unknown;
+    try {
+      feePerKb = await this.#rpc("fee_per_kb");
+    } catch {
+      return {};
+    }
+    if (typeof feePerKb !== "number" || !Number.isSafeInteger(feePerKb) || feePerKb <= 0) {
+      return {};
+    }
+    const rate = String(Math.ceil(feePerKb / 1000));
+    return { fee_info: { optimal: rate, low_priority: rate } };
+  }
+
+  async getNetworkInfo(): Promise<unknown> {
+    const [explorerResult, runningResult] = await Promise.allSettled([
+      this.explorerUrls.length === 0 ? Promise.resolve(null) : this.#explorer("/api/network"),
+      this.#rpc("get_running_info"),
+    ]);
+    if (runningResult.status === "rejected") throw runningResult.reason;
+    const explorer = explorerResult.status === "fulfilled" ? explorerResult.value : null;
+    const tipHeight = runningTipHeight(runningResult.value);
+    if (!explorer || typeof explorer !== "object" || Array.isArray(explorer)) {
+      return {
+        ...(await this.#nodeFeeInfo()),
+        explorer,
+        block_height: tipHeight,
+        tipHeight,
+        explorerHeight: null,
+        explorerLagBlocks: null,
+        explorerStale: false,
+      };
+    }
+    const result = explorer as JsonObject;
+    const networkInfo = result.network_info;
+    const networks =
+      networkInfo && typeof networkInfo === "object" && !Array.isArray(networkInfo)
+        ? (networkInfo as JsonObject)
+        : {};
+    const selected = networks[this.network];
+    const selectedHeight =
+      selected && typeof selected === "object" && !Array.isArray(selected)
+        ? (selected as JsonObject).block_height
+        : undefined;
+    const explorerHeight = Number.isSafeInteger(selectedHeight)
+      ? (selectedHeight as number)
+      : Number.isSafeInteger(result.block_height)
+        ? (result.block_height as number)
+        : null;
+    const explorerLagBlocks = explorerHeight === null ? null : tipHeight - explorerHeight;
+    const nodeFee = result.fee_info == null ? await this.#nodeFeeInfo() : {};
+    return {
+      ...result,
+      ...nodeFee,
+      block_height: tipHeight,
+      tipHeight,
+      explorerHeight,
+      explorerLagBlocks,
+      explorerStale:
+        explorerLagBlocks !== null && explorerLagBlocks > EXPLORER_STALE_BLOCKS,
+      network_info: {
+        ...networks,
+        [this.network]: {
+          ...(selected && typeof selected === "object" && !Array.isArray(selected)
+            ? selected
+            : {}),
+          block_height: tipHeight,
+        },
+      },
+    };
+  }
+}
+
+export function createDogepartyQueryClient(
+  options: DogepartyQueryClientOptions = {},
+): DogepartyQueryClient {
+  return new DogepartyQueryClient(options);
+}

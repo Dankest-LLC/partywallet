@@ -1,0 +1,11 @@
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "allowImportingTsExtensions": true
+    },
+    "include": [
+        "src/**/*.ts",
+        "../../test/unit/protocol-api/contract-fixtures.ts"
+    ],
+    "exclude": ["node_modules", "dist"]
+}

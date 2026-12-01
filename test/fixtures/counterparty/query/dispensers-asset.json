@@ -1,0 +1,14 @@
+{
+  "result": [
+    {
+      "tx_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+      "source": "bc1qwallet2",
+      "asset": "RAREPEPE",
+      "give_quantity": 1,
+      "satoshirate": 30000,
+      "status": 0
+    }
+  ],
+  "next_cursor": null,
+  "result_count": 1
+}

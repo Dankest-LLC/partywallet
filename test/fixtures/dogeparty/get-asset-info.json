@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "name": "get-asset-info",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "get-asset-info",
+    "method": "get_asset_info",
+    "params": {
+      "assets": [
+        "DOGE",
+        "XDP",
+        "PWFIXTURE"
+      ]
+    }
+  },
+  "response": {
+    "result": [
+      {
+        "asset": "DOGE",
+        "asset_longname": null,
+        "owner": null,
+        "divisible": true,
+        "locked": false,
+        "supply": 580000000000,
+        "description": "",
+        "issuer": null
+      },
+      {
+        "asset": "XDP",
+        "asset_longname": null,
+        "owner": null,
+        "divisible": true,
+        "locked": false,
+        "supply": 264999996,
+        "description": "",
+        "issuer": null
+      },
+      {
+        "asset": "PWFIXTURE",
+        "asset_longname": null,
+        "owner": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
+        "divisible": true,
+        "locked": false,
+        "supply": 10000000000000,
+        "description": "PartyWallet Dogeparty fixture",
+        "issuer": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi"
+      }
+    ],
+    "id": "get-asset-info",
+    "jsonrpc": "2.0"
+  }
+}

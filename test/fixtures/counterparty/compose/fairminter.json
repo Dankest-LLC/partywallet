@@ -1,0 +1,75 @@
+{
+  "source": "https://cp20-api.tokenscan.io:14001",
+  "request": {
+    "scope": "address",
+    "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+    "params": {
+      "asset": "A95428956661682555",
+      "lot_price": 0,
+      "lot_size": 1,
+      "max_mint_per_tx": 1,
+      "hard_cap": 10,
+      "divisible": false,
+      "description": "PartyWallet fixture capture",
+      "sat_per_vbyte": 1,
+      "disable_utxo_locks": true,
+      "encoding": "opreturn",
+      "multisig_pubkey": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "verbose": true
+    }
+  },
+  "response": {
+    "result": {
+      "rawtransaction": "0200000001b402de161a0caef4bf3c9446a6d2c87a2df1dfa3e0f4bba0cf1a812fc2d7da3c0100000000ffffffff020000000000000000436a419e5ef4b162a87db19a4785c790d315bf34558e100f94e8b41bf7bfc990910fba5a2214de8a3658aa6e741ad39908196097026ba003d79fc5e28eaa38a923f7c93af64c3b00000000001976a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac00000000",
+      "btc_in": 3886594,
+      "btc_out": 0,
+      "btc_change": 3886326,
+      "btc_fee": 268,
+      "data": "434e5452505254595a931b01530821671b117b00000101000a000000000000f4f4f4f460581b506172747957616c6c657420666978747572652063617074757265",
+      "lock_scripts": [
+        "76a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac"
+      ],
+      "inputs_values": [
+        3886594
+      ],
+      "signed_tx_estimated_size": {
+        "vsize": 268,
+        "adjusted_vsize": 268,
+        "sigops_count": 4
+      },
+      "psbt": "cHNidP8BAKECAAAAAbQC3hYaDK70vzyURqbSyHot8d+j4PS7oM8agS/C19o8AQAAAAD/////AgAAAAAAAAAAQ2pBnl70sWKofbGaR4XHkNMVvzRVjhAPlOi0G/e/yZCRD7paIhTeijZYqm50GtOZCBlglwJroAPXn8Xijqo4qSP3yTr2TDsAAAAAABl2qRRpdCgmvcT92/i5lfXUt/zBhbWwuYisAAAAAAAAAAA=",
+      "params": {
+        "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+        "asset": "A95428956661682555",
+        "asset_parent": "",
+        "price": 0,
+        "quantity_by_price": 1,
+        "max_mint_per_tx": 1,
+        "max_mint_per_address": 0,
+        "hard_cap": 10,
+        "premint_quantity": 0,
+        "start_block": 0,
+        "end_block": 0,
+        "soft_cap": 0,
+        "soft_cap_deadline_block": 0,
+        "minted_asset_commission": 0,
+        "burn_payment": false,
+        "lock_description": false,
+        "lock_quantity": false,
+        "divisible": false,
+        "description": "PartyWallet fixture capture",
+        "mime_type": "",
+        "pool_quantity": 0,
+        "lp_asset": "",
+        "skip_validation": false,
+        "price_normalized": "0.0000000000000000",
+        "hard_cap_normalized": "10",
+        "soft_cap_normalized": "0",
+        "quantity_by_price_normalized": "1",
+        "max_mint_per_tx_normalized": "1",
+        "premint_quantity_normalized": "0"
+      },
+      "name": "fairminter"
+    }
+  }
+}

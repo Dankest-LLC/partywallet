@@ -1,0 +1,16 @@
+{
+  "result": [
+    {
+      "event": "ENHANCED_SEND",
+      "tx_hash": "2222222222222222222222222222222222222222222222222222222222222222",
+      "params": {
+        "source": "bc1qwallet1",
+        "destination": "bc1qwallet2",
+        "asset": "XCP",
+        "quantity": 50000000
+      }
+    }
+  ],
+  "next_cursor": null,
+  "result_count": 1
+}

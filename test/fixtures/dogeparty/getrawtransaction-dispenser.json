@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "name": "getrawtransaction-dispenser",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "getrawtransaction-dispenser",
+    "method": "getrawtransaction",
+    "params": {
+      "tx_hash": "37cc5977ea1d8bc1c2ef3d2dbe7381a641aade27790088a62f6e1f1f45a70a0a",
+      "verbose": true
+    }
+  },
+  "response": {
+    "result": {
+      "hex": "01000000010b6ed4c1a28a24c85f0f4332bf04d87ddc12971d43fecf05da32016167be871b000000006a473044022008a73b4bef35d32f49fdea407b5fb2b19a494ec1faf3dfaa12ea71369c72f8ea02200dcc6e77e6d842180b62aa9e27f4ccc9a2bbf6724b7256f13808379b8289cf410121027e654e3052e247df2752623a8e81bd7080dc6cfa603080fa7ff5201a09355325ffffffff020000000000000000266a24b6920037102d4fe9810ac546dbe3a444b02bf6245d18d7a43c2e0fc2a7cad0f10b94dd5fc0dd2d88792d00001976a9142dec70d3b4a2da533de0a7377ffa3ae91841272288ac00000000",
+      "txid": "37cc5977ea1d8bc1c2ef3d2dbe7381a641aade27790088a62f6e1f1f45a70a0a",
+      "hash": "37cc5977ea1d8bc1c2ef3d2dbe7381a641aade27790088a62f6e1f1f45a70a0a",
+      "size": 238,
+      "vsize": 238,
+      "version": 1,
+      "locktime": 0,
+      "vin": [
+        {
+          "txid": "1b87be67610132da05cffe431d9712dc7dd804bf32430f5fc8248aa2c1d46e0b",
+          "vout": 0,
+          "scriptSig": {
+            "asm": "3044022008a73b4bef35d32f49fdea407b5fb2b19a494ec1faf3dfaa12ea71369c72f8ea02200dcc6e77e6d842180b62aa9e27f4ccc9a2bbf6724b7256f13808379b8289cf41[ALL] 027e654e3052e247df2752623a8e81bd7080dc6cfa603080fa7ff5201a09355325",
+            "hex": "473044022008a73b4bef35d32f49fdea407b5fb2b19a494ec1faf3dfaa12ea71369c72f8ea02200dcc6e77e6d842180b62aa9e27f4ccc9a2bbf6724b7256f13808379b8289cf410121027e654e3052e247df2752623a8e81bd7080dc6cfa603080fa7ff5201a09355325"
+          },
+          "sequence": 4294967295
+        }
+      ],
+      "vout": [
+        {
+          "value": 0,
+          "n": 0,
+          "scriptPubKey": {
+            "asm": "OP_RETURN b6920037102d4fe9810ac546dbe3a444b02bf6245d18d7a43c2e0fc2a7cad0f10b94dd5f",
+            "hex": "6a24b6920037102d4fe9810ac546dbe3a444b02bf6245d18d7a43c2e0fc2a7cad0f10b94dd5f",
+            "type": "nulldata"
+          }
+        },
+        {
+          "value": 499999.99,
+          "n": 1,
+          "scriptPubKey": {
+            "asm": "OP_DUP OP_HASH160 2dec70d3b4a2da533de0a7377ffa3ae918412722 OP_EQUALVERIFY OP_CHECKSIG",
+            "hex": "76a9142dec70d3b4a2da533de0a7377ffa3ae91841272288ac",
+            "reqSigs": 1,
+            "type": "pubkeyhash",
+            "addresses": [
+              "mjhmwsnGRjnu3kyantFW4gzJbRWwYQAug4"
+            ]
+          }
+        }
+      ],
+      "blockhash": "f925ab67c966793602eb1e9022d2323f3a5816c0021c13d648214dd5aefb814a",
+      "confirmations": 3,
+      "time": 1790282915,
+      "blocktime": 1790282915
+    },
+    "id": "getrawtransaction-dispenser",
+    "jsonrpc": "2.0"
+  }
+}

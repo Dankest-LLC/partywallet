@@ -1,0 +1,46 @@
+{
+  "source": "https://cp20-api.tokenscan.io:14001",
+  "request": {
+    "scope": "address",
+    "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+    "params": {
+      "dispenser": "tb1qtq9cp89ky23fdde8e69u7xdctz5h0qkucy0tdk",
+      "quantity": 6500,
+      "sat_per_vbyte": 1,
+      "disable_utxo_locks": true,
+      "encoding": "opreturn",
+      "multisig_pubkey": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "verbose": true
+    }
+  },
+  "response": {
+    "result": {
+      "rawtransaction": "0200000001b402de161a0caef4bf3c9446a6d2c87a2df1dfa3e0f4bba0cf1a812fc2d7da3c0100000000ffffffff036419000000000000160014580b809cb622a296b727ce8bcf19b858a97782dc00000000000000000c6a0a9e5ef4b162a87db1cdd4aa333b00000000001976a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac00000000",
+      "btc_in": 3886594,
+      "btc_out": 6500,
+      "btc_change": 3879850,
+      "btc_fee": 244,
+      "data": "434e5452505254590d00",
+      "lock_scripts": [
+        "76a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac"
+      ],
+      "inputs_values": [
+        3886594
+      ],
+      "signed_tx_estimated_size": {
+        "vsize": 244,
+        "adjusted_vsize": 244,
+        "sigops_count": 4
+      },
+      "psbt": "cHNidP8BAIkCAAAAAbQC3hYaDK70vzyURqbSyHot8d+j4PS7oM8agS/C19o8AQAAAAD/////A2QZAAAAAAAAFgAUWAuAnLYiopa3J86Lzxm4WKl3gtwAAAAAAAAAAAxqCp5e9LFiqH2xzdSqMzsAAAAAABl2qRRpdCgmvcT92/i5lfXUt/zBhbWwuYisAAAAAAAAAAAA",
+      "params": {
+        "quantity": 6500,
+        "skip_validation": false,
+        "address": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+        "dispenser": "tb1qtq9cp89ky23fdde8e69u7xdctz5h0qkucy0tdk",
+        "quantity_normalized": "0.00006500"
+      },
+      "name": "dispense"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "source": "https://cp20-api.tokenscan.io:14001",
+  "request": {
+    "scope": "address",
+    "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+    "params": {
+      "quantity": 1,
+      "sat_per_vbyte": 1,
+      "disable_utxo_locks": true,
+      "encoding": "opreturn",
+      "multisig_pubkey": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "verbose": true
+    }
+  },
+  "response": {
+    "result": {
+      "rawtransaction": "0200000001b402de161a0caef4bf3c9446a6d2c87a2df1dfa3e0f4bba0cf1a812fc2d7da3c0100000000ffffffff0201000000000000001976a914a11b66a67b3ff69671c8f82254099faf374b800e88ac1f4d3b00000000001976a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac00000000",
+      "btc_in": 3886594,
+      "btc_out": 1,
+      "btc_change": 3886367,
+      "btc_fee": 226,
+      "data": null,
+      "lock_scripts": [
+        "76a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac"
+      ],
+      "inputs_values": [
+        3886594
+      ],
+      "signed_tx_estimated_size": {
+        "vsize": 226,
+        "adjusted_vsize": 226,
+        "sigops_count": 8
+      },
+      "psbt": "cHNidP8BAHcCAAAAAbQC3hYaDK70vzyURqbSyHot8d+j4PS7oM8agS/C19o8AQAAAAD/////AgEAAAAAAAAAGXapFKEbZqZ7P/aWccj4IlQJn683S4AOiKwfTTsAAAAAABl2qRRpdCgmvcT92/i5lfXUt/zBhbWwuYisAAAAAAAAAAA=",
+      "params": {
+        "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+        "quantity": 1,
+        "overburn": false,
+        "skip_validation": false
+      },
+      "name": "burn"
+    }
+  }
+}

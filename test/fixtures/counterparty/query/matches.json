@@ -1,0 +1,12 @@
+{
+  "result": [
+    {
+      "id": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "forward_asset": "XCP",
+      "backward_asset": "BTC",
+      "status": "pending"
+    }
+  ],
+  "next_cursor": null,
+  "result_count": 1
+}

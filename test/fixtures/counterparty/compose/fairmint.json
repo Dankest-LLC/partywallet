@@ -1,0 +1,53 @@
+{
+  "source": "https://cp20-api.tokenscan.io:14001",
+  "request": {
+    "scope": "address",
+    "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+    "params": {
+      "asset": "A3793747008166936717",
+      "sat_per_vbyte": 1,
+      "disable_utxo_locks": true,
+      "encoding": "opreturn",
+      "multisig_pubkey": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "verbose": true
+    }
+  },
+  "response": {
+    "result": {
+      "rawtransaction": "0200000001b402de161a0caef4bf3c9446a6d2c87a2df1dfa3e0f4bba0cf1a812fc2d7da3c0100000000ffffffff020000000000000000166a149e5ef4b162a87db19b5685f265c3f91d52847810234d3b00000000001976a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac00000000",
+      "btc_in": 3886594,
+      "btc_out": 0,
+      "btc_change": 3886371,
+      "btc_fee": 223,
+      "data": "434e5452505254595b821b34a618cdc57dc08d00",
+      "lock_scripts": [
+        "76a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac"
+      ],
+      "inputs_values": [
+        3886594
+      ],
+      "signed_tx_estimated_size": {
+        "vsize": 223,
+        "adjusted_vsize": 223,
+        "sigops_count": 4
+      },
+      "psbt": "cHNidP8BAHQCAAAAAbQC3hYaDK70vzyURqbSyHot8d+j4PS7oM8agS/C19o8AQAAAAD/////AgAAAAAAAAAAFmoUnl70sWKofbGbVoXyZcP5HVKEeBAjTTsAAAAAABl2qRRpdCgmvcT92/i5lfXUt/zBhbWwuYisAAAAAAAAAAA=",
+      "params": {
+        "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+        "asset": "A3793747008166936717",
+        "quantity": 0,
+        "skip_validation": false,
+        "asset_info": {
+          "asset_longname": null,
+          "description": "ipfs:bafkreicwpaioe6yjdnby3rtfr2hcop72r23sqdm2ggcm23z4ye6fbal2sq",
+          "issuer": "tb1qhumnfzhn698l4m72hvlu7z2zjwuvc8ywx83zwu",
+          "divisible": false,
+          "locked": false,
+          "owner": "tb1qhumnfzhn698l4m72hvlu7z2zjwuvc8ywx83zwu"
+        },
+        "quantity_normalized": "0"
+      },
+      "name": "fairmint"
+    }
+  }
+}

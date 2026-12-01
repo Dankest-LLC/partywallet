@@ -1,0 +1,19 @@
+{
+  "network": "protocol-vector",
+  "synthetic": true,
+  "source": "dogeparty-lib-v9.62.1 messages/rpsresolve.py FORMAT >H16s32s32s",
+  "archiveQuery": {
+    "observedAt": "2026-09-24",
+    "kind": "archive-count",
+    "query": "GET /api/network",
+    "responseField": "stats_info.mainnet.rps",
+    "resultCount": 0
+  },
+  "messageHex": "510002bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "expected": {
+    "type": "rpsresolve",
+    "move": 2,
+    "random": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "rpsMatchId": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc_cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  }
+}

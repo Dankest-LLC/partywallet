@@ -1,0 +1,21 @@
+{
+  "asset": "RAREPEPE",
+  "supply": "1",
+  "locked": true,
+  "name": "Rare Pepe",
+  "description": "Collectible <b>frog</b> https://cdn.example.test/demo.mp4 https://cdn.example.test/theme.mp3",
+  "icon": "ipfs://bafyicon/icon.png",
+  "image_large": "ar:large-image",
+  "images": [
+    { "type": "hires", "data": "ipfs://bafyhires/art.png" }
+  ],
+  "audio": [
+    { "type": "ogg", "data": "ar://audio-file" }
+  ],
+  "video": "ipfs://bafyvideo/clip.mp4",
+  "files": [
+    { "type": "document", "data": "ar:file-id" }
+  ],
+  "contact_email1": "artist@example.test",
+  "category": "Collectibles"
+}

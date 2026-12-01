@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "name": "get-balances",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "get-balances",
+    "method": "get_balances",
+    "params": {
+      "filters": {
+        "field": "address",
+        "op": "==",
+        "value": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi"
+      }
+    }
+  },
+  "response": {
+    "result": [
+      {
+        "address": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
+        "asset": "XDP",
+        "quantity": 164999996,
+        "divisible": true
+      },
+      {
+        "address": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
+        "asset": "PWFIXTURE",
+        "quantity": 9987800000000,
+        "divisible": 1
+      }
+    ],
+    "id": "get-balances",
+    "jsonrpc": "2.0"
+  }
+}

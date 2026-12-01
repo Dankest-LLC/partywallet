@@ -1,0 +1,23 @@
+{
+  "network": "protocol-vector",
+  "synthetic": true,
+  "source": "dogeparty-lib-v9.62.1 messages/bet.py FORMAT >HIQQdII",
+  "archiveQuery": {
+    "observedAt": "2026-09-24",
+    "kind": "archive-count",
+    "query": "GET /api/network",
+    "responseField": "stats_info.mainnet.bets",
+    "resultCount": 0
+  },
+  "messageHex": "28000200000001000000000000006400000000000000c83ff8000000000000000013b00000000a",
+  "expected": {
+    "type": "bet",
+    "betType": 2,
+    "deadline": 1,
+    "wagerQuantity": "100",
+    "counterwagerQuantity": "200",
+    "targetValue": 1.5,
+    "leverage": 5040,
+    "expiration": 10
+  }
+}

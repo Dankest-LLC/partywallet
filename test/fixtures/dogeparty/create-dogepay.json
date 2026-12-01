@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "name": "create-dogepay",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": "create-dogepay",
+    "method": "create_dogepay",
+    "params": {
+      "source": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
+      "order_match_id": "8136a854758930301b175e11b982525b72b5eb5463494747b66098cef07b1366_e6bb115c4d495009a2d4e0ffe498f44ecd510ac4724ee554a5e913d0e1c5c25c",
+      "allow_unconfirmed_inputs": false,
+      "disable_utxo_locks": true,
+      "encoding": "auto",
+      "extended_tx_info": true,
+      "fee": 1000000,
+      "multisig_dust_size": 1000000,
+      "regular_dust_size": 1000000,
+      "custom_inputs": [
+        {
+          "txid": "996c0fb3874da3f6b8d7572780a52920dfac1f140f32666bfab28a5949dbf21f",
+          "vout": 0,
+          "amount": 500000,
+          "value": 50000000000000,
+          "scriptPubKey": "76a9142dec70d3b4a2da533de0a7377ffa3ae91841272288ac",
+          "confirmations": 102
+        }
+      ]
+    }
+  },
+  "response": {
+    "result": {
+      "doge_in": 50000000000000,
+      "doge_out": 100000000,
+      "doge_change": 49999899000000,
+      "doge_fee": 1000000,
+      "tx_hex": "01000000011ff2db49598ab2fa6b66320f141facdf2029a5802757d7b8f6a34d87b30f6c99000000001976a9142dec70d3b4a2da533de0a7377ffa3ae91841272288acffffffff0300e1f505000000001976a9142dec70d3b4a2da533de0a7377ffa3ae91841272288ac0000000000000000456a43f797f63f0a49c1ba13adc4026ff60d64ffb2eb3fdfac774072f8b604c3edb2786d0ea65e3e17ec6decdcbc3ddf3cf353cb7c8287992c9fef8d9e9927d73f4576ae493ec0fc3782792d00001976a9142dec70d3b4a2da533de0a7377ffa3ae91841272288ac00000000"
+    },
+    "id": "create-dogepay",
+    "jsonrpc": "2.0"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "source": "https://cp20-api.tokenscan.io:14001",
+  "request": {
+    "scope": "address",
+    "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+    "params": {
+      "asset": "A502692078271204081",
+      "quantity": 1,
+      "tag": "fixture",
+      "sat_per_vbyte": 1,
+      "disable_utxo_locks": true,
+      "encoding": "opreturn",
+      "multisig_pubkey": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+      "verbose": true
+    }
+  },
+  "response": {
+    "result": {
+      "rawtransaction": "0200000001b402de161a0caef4bf3c9446a6d2c87a2df1dfa3e0f4bba0cf1a812fc2d7da3c0100000000ffffffff020000000000000000226a209e5ef4b162a87db1aed2672d0bfff6d2de44f5100f95e9b41091d6b1e4e47d2b174d3b00000000001976a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac00000000",
+      "btc_in": 3886594,
+      "btc_out": 0,
+      "btc_change": 3886359,
+      "btc_fee": 235,
+      "data": "434e5452505254596e06f9ebc824c20af1000000000000000166697874757265",
+      "lock_scripts": [
+        "76a91469742826bdc4fddbf8b995f5d4b7fcc185b5b0b988ac"
+      ],
+      "inputs_values": [
+        3886594
+      ],
+      "signed_tx_estimated_size": {
+        "vsize": 235,
+        "adjusted_vsize": 235,
+        "sigops_count": 4
+      },
+      "psbt": "cHNidP8BAIACAAAAAbQC3hYaDK70vzyURqbSyHot8d+j4PS7oM8agS/C19o8AQAAAAD/////AgAAAAAAAAAAImognl70sWKofbGu0mctC//20t5E9RAPlem0EJHWseTkfSsXTTsAAAAAABl2qRRpdCgmvcT92/i5lfXUt/zBhbWwuYisAAAAAAAAAAA=",
+      "params": {
+        "source": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+        "asset": "A502692078271204081",
+        "quantity": 1,
+        "tag": "fixture",
+        "skip_validation": false,
+        "asset_info": {
+          "asset_longname": null,
+          "description": "My First Token",
+          "issuer": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW",
+          "divisible": true,
+          "locked": false,
+          "owner": "mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW"
+        },
+        "quantity_normalized": "0.00000001"
+      },
+      "name": "destroy"
+    }
+  }
+}

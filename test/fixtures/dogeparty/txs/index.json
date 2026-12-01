@@ -1,0 +1,70 @@
+[
+  {
+    "fixture": "8946f8049ee495476c9af936f289f01ef5c6f53087d7eb77eba162be1e6e63c5",
+    "type": "issuance",
+    "encoding": "multisig",
+    "txid": "8946f8049ee495476c9af936f289f01ef5c6f53087d7eb77eba162be1e6e63c5"
+  },
+  {
+    "fixture": "be8c2d719d254a439415f0420e4fda6774071368ccfe51d089b628df00d6cb09",
+    "type": "order",
+    "encoding": "opreturn",
+    "txid": "be8c2d719d254a439415f0420e4fda6774071368ccfe51d089b628df00d6cb09"
+  },
+  {
+    "fixture": "dispense",
+    "type": "dispense",
+    "txid": "8701677176f2444c320853b3f645bd17eaab224b9e84cb0110e7011360e20e23"
+  },
+  {
+    "fixture": "bet",
+    "type": "bet",
+    "synthetic": true,
+    "archiveQuery": {
+      "observedAt": "2026-09-24",
+      "kind": "archive-count",
+      "query": "GET /api/network",
+      "responseField": "stats_info.mainnet.bets",
+      "resultCount": 0
+    }
+  },
+  {
+    "fixture": "rps",
+    "type": "rps",
+    "synthetic": true,
+    "archiveQuery": {
+      "observedAt": "2026-09-24",
+      "kind": "archive-count",
+      "query": "GET /api/network",
+      "responseField": "stats_info.mainnet.rps",
+      "resultCount": 0
+    }
+  },
+  {
+    "fixture": "rpsresolve",
+    "type": "rpsresolve",
+    "synthetic": true,
+    "archiveQuery": {
+      "observedAt": "2026-09-24",
+      "kind": "archive-count",
+      "query": "GET /api/network",
+      "responseField": "stats_info.mainnet.rps",
+      "resultCount": 0
+    }
+  },
+  {
+    "fixture": "pubkeyhash",
+    "type": "send",
+    "encoding": "pubkeyhash",
+    "synthetic": true,
+    "archiveQuery": {
+      "observedAt": "2026-09-24",
+      "kind": "raw-carrier-scan",
+      "query": "GET /api/tx/{transactionIndex}, then getrawtransaction(tx_hash)",
+      "sampleSize": 55,
+      "transactionIndexRange": [1000, 350000],
+      "encodingsFound": ["multisig", "opreturn"],
+      "resultCount": 0
+    }
+  }
+]
