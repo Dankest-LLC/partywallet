@@ -19,6 +19,26 @@ afterEach(() => {
 });
 
 describe('order asset lookup protocol', () => {
+    it('treats a missing Counterparty asset as an empty search result', async () => {
+        const requests = [];
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            requests.push(String(input));
+            return Response.json({ error: 'asset not found' }, { status: 404 });
+        }));
+        const factory = createPartySdkFactory(LocalSdk);
+        const sdk = factory({
+            network: 'bitcoin-regtest',
+            explorerUrl: 'https://counterparty.example/',
+        });
+
+        await expect(sdk.getTokens('PWXDPSVN', 'token')).resolves.toEqual({
+            data: [],
+            total: 0,
+        });
+        expect(requests).toHaveLength(1);
+        expect(requests[0]).toContain('/v2/assets/PWXDPSVN');
+    });
+
     it('reads a Dogecoin order asset from Dogeparty and never Counterparty', async () => {
         const requests = [];
         vi.stubGlobal('fetch', vi.fn(async (input, init) => {

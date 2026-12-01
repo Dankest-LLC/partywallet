@@ -64,7 +64,8 @@ import { humanizeError } from '../utils/humanizeError.js';
 import { pickedListText } from '../utils/listLabel.js';
 import { MAX_MEMO_LENGTH, memoCharacterError, memoLengthError } from '../utils/memoLimit.js';
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
-import { useTickBalance } from '../hooks/useTickBalance.js';
+// PartyWallet fork seam: Keep order discovery and funding reads chain-specific.
+import { orderAssetSearchScoped, useOrderGiveBalance } from '../../../../party/src/order/orderForm.js';
 import { AmountField } from '../components/AmountField.jsx';
 import { useTokenInfo } from '../hooks/useTokenInfo.js';
 import { compareAmounts, multiplyAmounts } from '../../market/orderMath.js';
@@ -216,7 +217,8 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     });
 
     const giveAssetTick = giveType === 'coin' ? coinTicker : giveTick;
-    const giveBalance = useTickBalance({
+    // PartyWallet fork seam: Never expose a prior chain's balance during a switch.
+    const { balance: giveBalance, loading: giveBalanceLoading, unavailable: giveBalanceUnavailable } = useOrderGiveBalance({
         messaging,
         walletId,
         chainId,
@@ -406,6 +408,8 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
 
     function guardBeforeSign() {
         if (!chainId || !fromAddress) { setFormError('Pick a source address first.'); revealSection('from'); return false; }
+        // PartyWallet fork seam: Wait for the chain-specific funding read before validation.
+        if (giveType === 'coin' && giveBalanceLoading) { setFormError('Give balance is still loading. Wait before placing the order.'); return false; }
         if (giveType === 'coin' && getType === 'coin') {
             setFormError('At least one side must be a token; coin-for-coin is a regular payment, not an order.');
             return false;
@@ -836,9 +840,9 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     if (assetPickerFor) {
         const side = assetPickerFor;
         // The give list spans every network; the picked asset's chain
-        // becomes the order's network. An order settles on one chain, so the
-        // get list holds to the give asset's network once one is picked.
-        const giveChosen = giveType === 'coin' || Boolean(giveTick.trim());
+        // becomes the order's network. An order settles on one chain.
+        // PartyWallet fork seam: Keep Get-first discovery on the posting chain.
+        const scopedAssetSearch = orderAssetSearchScoped(side, chainId);
         return (
             <OrderAssetPicker
                 purpose={side === 'give' ? 'send' : 'receive'}
@@ -846,7 +850,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 walletId={walletId}
                 title={side === 'give' ? 'Select Give Asset' : 'Select Get Asset'}
                 chainId={chainId}
-                scoped={side === 'get' && giveChosen}
+                scoped={scopedAssetSearch}
                 onPick={(pick) => {
                     if (pick.chainId && pick.chainId !== chainId) handleChainChange(pick.chainId);
                     if (side === 'give') pickGiveAsset(pick); else pickGetAsset(pick);
@@ -939,9 +943,16 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     const giveMax = giveType === 'token' && !giveOwnership && giveBalance && Number(giveBalance) > 0
         ? () => setGiveAmount(giveBalance)
         : undefined;
-    const giveBalanceText = giveType === 'token' && giveBalance != null && giveTick.trim()
-        ? `${formatWithThousands(giveBalance) || giveBalance} ${giveTick.trim().toUpperCase()} available`
-        : null;
+    // PartyWallet fork seam: Distinguish a pending or failed chain read from zero.
+    const giveBalanceText = giveAssetTick && giveBalanceLoading
+        ? 'Loading balance…'
+        : giveAssetTick && giveBalanceUnavailable
+            ? 'Balance unavailable'
+            : giveAssetTick && giveBalance != null
+                ? `${formatWithThousands(giveBalance) || giveBalance} ${giveAssetTick.trim().toUpperCase()} available`
+                : null;
+    // PartyWallet fork seam: Hold review while the funding balance is pending.
+    const orderActionLoading = confirmAction.composing || (giveType === 'coin' && giveBalanceLoading);
 
     const giveAssetValue = chainId && giveTickUpper ? { chainId, tick: giveTickUpper } : null;
     const getAssetValue = chainId && getTickUpper ? { chainId, tick: getTickUpper } : null;
@@ -1263,7 +1274,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                    follows when the order does not fit one encode. */
                 <FormAction
                     icon={<Icon.MarketIcon />}
-                    loading={confirmAction.composing}
+                    loading={orderActionLoading}
                 >
                     Place Order
                 </FormAction>
