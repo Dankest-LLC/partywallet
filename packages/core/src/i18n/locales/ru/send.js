@@ -150,6 +150,7 @@ const messages = {
     "send.multi.removeRow": "Удалить получателя {number}",
     "send.multi.addRecipient": "Добавить получателя",
     "send.multi.total": "Итого: {total} для {count, plural, one {# получателя} other {# получателей}}, в одной транзакции с одной сетевой комиссией.",
+    "send.multi.largeList": "Открыть режим большого списка",
     "send.multiText.placeholder": "адрес, токен, сумма\nадрес, токен, сумма\nадрес, токен, сумма",
     "send.multiText.help": "Один получатель в строке: адрес, токен, сумма.",
     "send.multiText.fileLabel": "Загрузить CSV (до 2 MB)",
