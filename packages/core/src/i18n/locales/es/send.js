@@ -144,7 +144,6 @@ const messages = {
     'send.multi.editRow': 'Editar destinatario {number}: {amount} a {address}',
     'send.multi.removeRow': 'Quitar destinatario {number}',
     'send.multi.addRecipient': 'Añadir destinatario',
-    'send.multi.limit': 'Una transacción admite como máximo {count, plural, one {# destinatario} other {# destinatarios}}. Envía a los demás en otro pago.',
     'send.multi.total': 'Total: {total} a {count, plural, one {# destinatario} other {# destinatarios}}, en una transacción con una sola comisión de red.',
     'send.multiText.placeholder': 'dirección, token, cantidad\ndirección, token, cantidad\ndirección, token, cantidad',
     'send.multiText.help': 'Un destinatario por línea: dirección, token, cantidad.',

@@ -1,9 +1,10 @@
 BEGIN:VCARD
 VERSION:3.0
-FN:Jonas Reed
-N:Reed;Jonas;;;
-TEL;TYPE=CELL:+1-202-555-0102
-EMAIL;TYPE=HOME:jonas.reed@example.com
-EMAIL;TYPE=WORK:j.reed@example.org
-ADR;TYPE=HOME:;;18 Juniper Street;Lakeview;OR;97001;United States
+PRODID:-//Google Inc.//Google Contacts 3.0//EN
+FN:Orin Vale
+N:Vale;Orin;;;
+TEL;TYPE=CELL:+1 202 555 0127
+EMAIL;TYPE=HOME:orin.vale@example.com
+EMAIL;TYPE=WORK:orin@vale.example
+ADR;TYPE=HOME:;;42 Juniper Loop;North Fern;WA;98104;United States
 END:VCARD

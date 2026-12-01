@@ -1,10 +1,11 @@
 BEGIN:VCARD
 VERSION:4.0
-FN:Leona Vale
-N:Vale;Leona;;;
-TEL;TYPE=cell:+1-202-555-0105
-EMAIL;TYPE=home:leona.vale@example.com
-ADR;TYPE=home:;;25 Maple Court;Brookfield;VT;05001;United States
-PHOTO:data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
+FN:Ivo Lark
+N:Lark;Ivo;;;
+TEL;TYPE=cell:+1 202 555 0166
+EMAIL;TYPE=work:ivo@lark.example
+ADR;TYPE=home:;;63 Pumice Lane;Silver Reed;NM;87501;United States
+URL:https://lark.example/profile
 BDAY:--0412
+PHOTO:data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB
 END:VCARD

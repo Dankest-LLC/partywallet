@@ -42,14 +42,16 @@ describe('vendor vCard fixtures', () => {
     it('captures Apple grouping, image, and yearless birthday fields', () => {
         const properties = parseFixture('apple-3.0.vcf');
         const address = property(properties, 'ADR');
-        const label = property(properties, 'X-ABLABEL');
+        const label = properties.find((entry) => (
+            entry.name === 'X-ABLABEL' && entry.group === address.group
+        ));
         const photo = property(properties, 'PHOTO');
         const birthday = property(properties, 'BDAY');
         const jpeg = Buffer.from(photo.value, 'base64');
 
-        expect(address).toMatchObject({ group: 'item1', params: { TYPE: ['HOME', 'pref'] } });
-        expect(label).toMatchObject({ group: 'item1', value: 'Cabin' });
-        expect(property(properties, 'TEL').params).toEqual({ TYPE: ['CELL', 'VOICE', 'pref'] });
+        expect(address).toMatchObject({ group: 'item1', params: { TYPE: ['HOME'] } });
+        expect(label).toMatchObject({ group: 'item1', value: 'Shipping' });
+        expect(property(properties, 'TEL').params).toEqual({ TYPE: ['pref', 'CELL'] });
         expect(photo.params).toEqual({ ENCODING: ['b'], TYPE: ['JPEG'] });
         expect(jpeg.length).toBeLessThan(2 * 1024);
         expect([...jpeg.subarray(0, 2)]).toEqual([0xff, 0xd8]);
@@ -71,8 +73,8 @@ describe('vendor vCard fixtures', () => {
             { TYPE: ['WORK'] },
         ]);
         expect(emails.map((email) => email.value)).toEqual([
-            'jonas.reed@example.com',
-            'j.reed@example.org',
+            'orin.vale@example.com',
+            'orin@vale.example',
         ]);
         expect(property(properties, 'ADR').params).toEqual({ TYPE: ['HOME'] });
         expect(splitStructured(property(properties, 'ADR').value).at(-1)).toBe('United States');
@@ -82,10 +84,10 @@ describe('vendor vCard fixtures', () => {
         const properties = parseFixture('outlook-2.1.vcf');
         const note = property(properties, 'NOTE');
 
-        expect(readFixture('outlook-2.1.vcf')).toContain('at the =\r\ncaf=C3=A9.');
+        expect(readFixture('outlook-2.1.vcf')).toContain('planning=20=\r\nsession');
         expect(property(properties, 'TEL').params).toEqual({ TYPE: ['CELL', 'VOICE'] });
         expect(note.params).toEqual({ ENCODING: ['QUOTED-PRINTABLE'], CHARSET: ['UTF-8'] });
-        expect(note.value).toBe('Met René at the café.');
+        expect(note.value).toBe('Café planning session');
     });
 
     it('captures XChain recipient and crypto address extensions', () => {
@@ -95,11 +97,11 @@ describe('vendor vCard fixtures', () => {
         expect(address).toMatchObject({ group: 'item1', params: { TYPE: ['x-shipping'] } });
         expect(property(properties, 'X-XCHAIN-RECIPIENT')).toMatchObject({
             group: address.group,
-            value: 'Nia Imani',
+            value: 'Mara Copper',
         });
         expect(property(properties, 'X-XCHAIN-ADDRESS')).toMatchObject({
-            params: { TYPE: ['ethereum'] },
-            value: '0x1111111111111111111111111111111111111111;Primary',
+            params: { TYPE: ['bitcoin'] },
+            value: '1BoatSLRHtKNngkdXEeobR76b53LETtpyT;Cold storage',
         });
     });
 
