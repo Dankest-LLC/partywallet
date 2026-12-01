@@ -216,7 +216,7 @@ const messages = {
     'components.gatedFileViewer.imagePreviewIsUnavailableDownload':
         "이미지 미리보기를 사용할 수 없습니다. 보려면 파일을 다운로드하세요.",
     'components.gatedFileViewer.pdfPreviewIsDisabledFor':
-        "피디에프 미리보기는 보안을 위해 꺼져 있습니다. 파일을 다운로드하고 피디에프 뷰어에서 여세요.",
+        "PDF 미리보기는 보안을 위해 꺼져 있습니다. 파일을 다운로드하고 PDF 뷰어에서 여세요.",
     'components.gatedFileViewer.thisFileTypeCanT':
         "이 파일 형식은 미리 볼 수 없습니다. 일치하는 애플리케이션으로 보려면 다운로드하세요.",
     'components.gatedFileViewer.unlockedFile': "잠금 해제된 파일",
@@ -242,7 +242,7 @@ const messages = {
     'components.watcherResultPanel.copyHex': "코드 복사",
     'components.watcherResultPanel.copyUnsignedTransactionHex': "서명되지 않은 거래 코드 복사",
     'components.watcherResultPanel.qrFormat': "QR 형식",
-    'components.watcherResultPanel.qrFormatHelp': "서명용 휴대전화나 앱에서 읽을 수 있도록 거래를 움직이는 QR로 만듭니다. 엑스씨더블유는 다른 XChain Wallet에, 비비큐알은 스패로, 콜드카드, 시드사이너에 적합합니다.",
+    'components.watcherResultPanel.qrFormatHelp': "서명용 휴대전화나 앱에서 읽을 수 있도록 거래를 움직이는 QR로 만듭니다. XCW는 다른 XChain Wallet에, 비비큐알은 Sparrow, Coldcard, SeedSigner에 적합합니다.",
     'components.watcherResultPanel.animatedQr': "애니메이션 QR(",
     'components.watcherResultPanel.unsignedTransactionAnimatedQr': "서명되지 않은 거래 애니메이션 QR",
     'components.watcherResultPanel.plainTextChunks': "일반 텍스트 청크",
@@ -259,9 +259,9 @@ const messages = {
     'components.derivationPathCrossCheck.ifEitherValueIsDifferent':
         "두 값 중 하나라도 다르면 기기가 다른 계정이나 서명 주소를 사용 중일 수 있습니다. 기기에서 거부하세요. 아무것도 서명되지 않으며, 다시 시도하기 전에 선택한 계정을 확인할 수 있습니다.",
     'components.derivationPathCrossCheck.trezorDisplaysTheAddressAnd':
-        "트레저는 확인 화면에 주소와 계정 경로를 나란히 표시합니다.",
+        "Trezor는 확인 화면에 주소와 계정 경로를 나란히 표시합니다.",
     'components.derivationPathCrossCheck.ledgerDisplaysTheAddressOn':
-        "레저는 메인 화면에 주소를 표시합니다. 나노 모델에서는 오른쪽 버튼을 눌러 경로로 이동합니다. 스택스에서는 경로가 주소 아래에 나타납니다.",
+        "Ledger는 메인 화면에 주소를 표시합니다. Nano 모델에서는 오른쪽 버튼을 눌러 경로로 이동합니다. Stax에서는 경로가 주소 아래에 나타납니다.",
     'components.derivationPathCrossCheck.stepThroughTheDeviceScreens':
         "두 값을 비교하려면 장치 화면을 단계별로 살펴보세요.",
     'components.derivationPathCrossCheck.iVeVerifiedThePath':

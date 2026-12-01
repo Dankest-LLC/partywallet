@@ -7,8 +7,10 @@ import { multipartFundingEncoderOpts } from '../multipartFundingOpts.js';
 import { matchFundingOutputs } from '../multipartFundingMatch.js';
 import { isAlreadyOnNetworkRejection } from '../broadcastPermanence.js';
 import { checkEnvelopeReveal } from '../envelopeRevealCheck.js';
+import { inclusionOf } from '../txInclusionProbe.js';
 
 const MAX_FUNDING_OUTPUTS = 24;
+const CONFIRMATION_POLL_MS = 15_000;
 
 function abortError(signal) {
     if (signal?.reason instanceof Error) return signal.reason;
@@ -19,6 +21,61 @@ function abortError(signal) {
 }
 function assertNotAborted(signal) {
     if (signal?.aborted) throw abortError(signal);
+}
+
+function wait(ms, signal) {
+    assertNotAborted(signal);
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(done, ms);
+        function done() {
+            signal?.removeEventListener('abort', cancelled);
+            resolve();
+        }
+        function cancelled() {
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', cancelled);
+            reject(abortError(signal));
+        }
+        signal?.addEventListener('abort', cancelled, { once: true });
+    });
+}
+
+function confirmationReader(sdk) {
+    const encoderGetTxBlock = sdk?.encoder?.getTxBlock;
+    if (typeof encoderGetTxBlock === 'function') {
+        return (txid) => encoderGetTxBlock.call(sdk.encoder, txid);
+    }
+    const sdkGetTxBlock = sdk?.getTxBlock;
+    if (typeof sdkGetTxBlock === 'function') {
+        return (txid) => sdkGetTxBlock.call(sdk, txid);
+    }
+    const getTransaction = sdk?.getTransaction;
+    if (typeof getTransaction === 'function') {
+        return (txid) => getTransaction.call(sdk, txid, 'tx_hash');
+    }
+    return null;
+}
+
+async function abortable(read, signal) {
+    assertNotAborted(signal);
+    if (!signal) return read;
+    return new Promise((resolve, reject) => {
+        function cancelled() {
+            signal.removeEventListener('abort', cancelled);
+            reject(abortError(signal));
+        }
+        signal.addEventListener('abort', cancelled, { once: true });
+        Promise.resolve(read).then(
+            (value) => {
+                signal.removeEventListener('abort', cancelled);
+                resolve(value);
+            },
+            (error) => {
+                signal.removeEventListener('abort', cancelled);
+                reject(error);
+            },
+        );
+    });
 }
 
 async function report(onProgress, phase, data = {}) {
@@ -270,10 +327,11 @@ async function broadcastStored(ctx, batch, phase = 'rebroadcast') {
 async function applyReconciliation(ctx) {
     const result = await ctx.reconcile(ctx.job, ctx.sdk);
     const verdicts = verdictMap(result, ctx.job.batches);
-    const unresolved = ctx.job.batches.some((batch) => (
-        (batch.state === 'signed' || batch.state === 'broadcast')
-        && (verdicts.get(batch.index) ?? 'unknown') === 'unknown'
-    )) || [...verdicts.values()].includes('unknown');
+    const unresolved = ctx.job.batches.some((batch) => {
+        const verdict = verdicts.get(batch.index);
+        return (batch.state === 'signed' && (verdict ?? 'unknown') === 'unknown')
+            || (batch.state !== 'broadcast' && verdict === 'unknown');
+    });
     if (unresolved) {
         await report(ctx.onProgress, 'waiting', { reason: 'reconcile-unknown' });
         return 'waiting';
@@ -282,8 +340,13 @@ async function applyReconciliation(ctx) {
     for (const batch of ctx.job.batches) {
         const verdict = verdicts.get(batch.index);
         if (verdict === 'done' && batch.state !== 'confirmed') {
-            await patchBatch(ctx, batch.index, { state: 'confirmed' });
-            await report(ctx.onProgress, 'confirmed', { batchIndex: batch.index, txid: batch.txid });
+            const state = ctx.readConfirmation ? 'broadcast' : 'confirmed';
+            await patchBatch(ctx, batch.index, { state });
+            if (state === 'confirmed') {
+                await report(ctx.onProgress, 'confirmed', {
+                    batchIndex: batch.index, txid: batch.txid,
+                });
+            }
             assertNotAborted(ctx.signal);
         } else if (verdict === 'stop') {
             await patchBatch(ctx, batch.index, { state: 'stopped', stopReason: 'reconcile-stop' });
@@ -405,6 +468,33 @@ async function composeAndSign(ctx, batch) {
     return signed;
 }
 
+async function waitForConfirmation(ctx, batch) {
+    const txid = batch.txid ?? batch.txids?.at(-1);
+    if (typeof txid !== 'string' || txid.length === 0) {
+        throw new Error(`runJob: batch ${batch.index} has no carrier transaction id`);
+    }
+    if (!ctx.readConfirmation) {
+        throw new Error('runJob: SDK confirmation reader is required between batches');
+    }
+    await report(ctx.onProgress, 'waiting-confirmation', { batchIndex: batch.index, txid });
+    while (true) {
+        assertNotAborted(ctx.signal);
+        let confirmation = null;
+        try {
+            confirmation = await abortable(ctx.readConfirmation(txid), ctx.signal);
+        } catch (error) {
+            if (ctx.signal?.aborted) throw abortError(ctx.signal);
+        }
+        if (inclusionOf(confirmation)) {
+            const confirmed = await patchBatch(ctx, batch.index, { state: 'confirmed' });
+            await report(ctx.onProgress, 'confirmed', { batchIndex: batch.index, txid });
+            assertNotAborted(ctx.signal);
+            return confirmed;
+        }
+        await wait(CONFIRMATION_POLL_MS, ctx.signal);
+    }
+}
+
 /**
  * Run or resume an approved large multi-send job.
  *
@@ -423,13 +513,14 @@ export async function runJob({
     const ctx = {
         job: current, store, reconcile, estimateFee, signer, sdk,
         onProgress, signal, source: sourceOf(current), verdicts: new Map(), rate: null,
+        readConfirmation: confirmationReader(sdk),
     };
     assertNotAborted(signal);
     const reconciled = await applyReconciliation(ctx);
     if (reconciled) return { status: reconciled, job: ctx.job };
 
     await ensureFunding(ctx);
-    for (const candidate of ctx.job.batches) {
+    for (const [position, candidate] of ctx.job.batches.entries()) {
         let batch = ctx.job.batches.find((item) => item.index === candidate.index);
         if (batch.state === 'confirmed') continue;
         if (batch.state === 'stopped') return { status: 'stopped', job: ctx.job };
@@ -437,17 +528,15 @@ export async function runJob({
 
         if (ctx.verdicts.get(batch.index) === 'rebroadcast') {
             batch = await broadcastStored(ctx, batch);
-            continue;
-        }
-        if (batch.state === 'signed') {
+        } else if (batch.state === 'signed') {
             await report(onProgress, 'waiting', { batchIndex: batch.index, reason: 'reconcile-required' });
             return { status: 'waiting', job: ctx.job };
+        } else if (batch.state !== 'broadcast') {
+            batch = await composeAndSign(ctx, batch);
+            if (!batch) return { status: 'stopped', job: ctx.job };
+            batch = await broadcastStored(ctx, batch, 'broadcast');
         }
-        if (batch.state === 'broadcast') continue;
-
-        batch = await composeAndSign(ctx, batch);
-        if (!batch) return { status: 'stopped', job: ctx.job };
-        await broadcastStored(ctx, batch, 'broadcast');
+        if (position < ctx.job.batches.length - 1) await waitForConfirmation(ctx, batch);
     }
     await report(onProgress, 'complete', { jobId: ctx.job.jobId });
     return { status: 'complete', job: ctx.job };

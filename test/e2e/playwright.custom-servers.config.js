@@ -5,10 +5,10 @@
 
 import { defineConfig, devices } from '@playwright/test';
 import { desktopUserAgentForHost } from './host-user-agent.js';
+import { HOST_BLOCK_ARG } from './host-block.js';
 import { XCHAIN_SERVICE_HOSTS } from './fixtures/outboundGuard.js';
 
 const PREVIEW_PORT = Number(process.env.XC_PREVIEW_PORT) || 4186;
-const BLOCKED_SERVICE_HOSTS = XCHAIN_SERVICE_HOSTS.map((host) => `MAP ${host} ~NOTFOUND`).join(', ');
 
 export default defineConfig({
     testDir: './tests/custom-servers',
@@ -39,7 +39,7 @@ export default defineConfig({
             userAgent: desktopUserAgentForHost(),
             channel: 'chromium',
             launchOptions: {
-                args: [`--host-resolver-rules=${BLOCKED_SERVICE_HOSTS}`],
+                args: [HOST_BLOCK_ARG],
             },
         },
     }],

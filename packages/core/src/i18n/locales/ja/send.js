@@ -147,6 +147,7 @@ const messages = {
     'send.multi.editRow': '受取人{number}を編集：{address}宛て{amount}',
     'send.multi.removeRow': '受取人{number}を削除',
     'send.multi.addRecipient': '受取人を追加',
+    'send.multi.largeList': '大規模リストモードを開く',
     'send.multi.total': '合計：{count, plural, one {#人} other {#人}}の受取人に{total}。1回のトランザクションで、ネットワーク手数料は1回分です。',
     'send.multiText.placeholder': 'アドレス, トークン, 金額\nアドレス, トークン, 金額\nアドレス, トークン, 金額',
     'send.multiText.help': '1行に1人の受取人：アドレス, トークン, 金額。',

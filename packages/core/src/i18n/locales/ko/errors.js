@@ -28,7 +28,7 @@ const messages = {
     'vaultUnavailable.unavailable.body':
         "지갑이 아직 이 기기에 저장되어 있지만 기기의 보안 저장소에 접근할 수 없어 읽을 수 없습니다. 이는 일반적으로 일시적입니다.",
     'vaultUnavailable.evicted.body':
-        "지갑의 암호화된 데이터는 브라우저가 이를 제거했기 때문에 더 이상 이 브라우저에 저장되지 않습니다. 지갑은 이를 제거하지 않았습니다. 저장 공간이 부족할 때, 종료 시 지우기 또는 개인정보 보호 설정이 켜져 있을 때, 정리 도구가 실행될 때 브라우저는 사이트 데이터를 지울 수 있으며, 사파리는 방문 없이 7일 후에 사이트 데이터를 지웁니다. 이런 일이 다시 발생하지 않도록 지갑 앱을 설치하거나 이 사이트를 홈 화면에 추가하세요.",
+        "지갑의 암호화된 데이터는 브라우저가 이를 제거했기 때문에 더 이상 이 브라우저에 저장되지 않습니다. 지갑은 이를 제거하지 않았습니다. 저장 공간이 부족할 때, 종료 시 지우기 또는 개인정보 보호 설정이 켜져 있을 때, 정리 도구가 실행될 때 브라우저는 사이트 데이터를 지울 수 있으며, Safari는 방문 없이 7일 후에 사이트 데이터를 지웁니다. 이런 일이 다시 발생하지 않도록 지갑 앱을 설치하거나 이 사이트를 홈 화면에 추가하세요.",
     'vaultUnavailable.recoverySafe': "복구 문구에는 여전히 모든 것이 포함되어 있습니다.",
     'vaultUnavailable.blockchainSafe':
         "코인은 이 앱이 아니라 블록체인에 있습니다. 여기에 저장된 내용은 복사본일 뿐이며 복구 문구로 이 기기나 다른 기기에서 복원할 수 있습니다.",
@@ -42,7 +42,7 @@ const messages = {
     'vaultUnavailable.actions.reset.description': "재설정을 완료한 후 지갑을 다시 가져오세요.",
     'vaultUnavailable.wipeWarning':
         "복구 문구나 암호화된 백업 파일이 없으면 이 작업을 수행하지 마세요.",
-    'vaultUnavailable.wipeConfirm': "확인하려면 삭제를 입력하세요.",
+    'vaultUnavailable.wipeConfirm': "확인하려면 WIPE를 입력하세요.",
 
     'vaultUnavailable.incomplete.title': "이 지갑의 데이터가 불완전합니다",
     'vaultUnavailable.incomplete.body':
