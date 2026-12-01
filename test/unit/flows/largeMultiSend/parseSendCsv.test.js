@@ -7,6 +7,7 @@ import { sha256 } from '@noble/hashes/sha2';
 import {
     mergeDuplicates,
     parseSendCsv,
+    SEND_CSV_INVALID_CODES,
 } from '../../../../packages/core/src/flows/largeMultiSend/parseSendCsv.js';
 
 const ADDRESS_A = '1FWDonkMbC6hL64JiysuggHnUAw2CKWszs';
@@ -29,6 +30,21 @@ function generatedAddress(index) {
 }
 
 describe('parseSendCsv', () => {
+    it('exports the complete frozen invalid-code list', () => {
+        expect(Object.values(SEND_CSV_INVALID_CODES)).toEqual([
+            'COLUMN_COUNT',
+            'TOKEN_REQUIRED',
+            'ADDRESS_WRONG_NETWORK',
+            'ADDRESS_INVALID',
+            'AMOUNT_REQUIRED',
+            'AMOUNT_SHAPE',
+            'AMOUNT_ZERO',
+            'DIVISIBILITY_UNKNOWN',
+            'AMOUNT_PRECISION',
+        ]);
+        expect(Object.isFrozen(SEND_CSV_INVALID_CODES)).toBe(true);
+    });
+
     it('parses address,amount rows with the default token', () => {
         const parsed = parseSendCsv(`${ADDRESS_A},1.25\n${ADDRESS_B},2`, OPTIONS);
 
@@ -87,10 +103,92 @@ describe('parseSendCsv', () => {
             { line: 4, address: ADDRESS_B, tick: 'ALT', amount: '1.0000' },
         ]);
         expect(parsed.invalid).toEqual([
-            { line: 2, reason: 'Address is for a different network.' },
-            { line: 3, reason: 'XCH supports at most 2 decimal places.' },
+            {
+                line: 2,
+                code: 'ADDRESS_WRONG_NETWORK',
+                values: {},
+                reason: 'Address is for a different network.',
+            },
+            {
+                line: 3,
+                code: 'AMOUNT_PRECISION',
+                values: { tick: 'XCH', divisibility: 2 },
+                reason: 'XCH supports at most 2 decimal places.',
+            },
         ]);
         expect(parsed.totals).toEqual({ ALT: '1.0000' });
+    });
+
+    it('codes an invalid column count with the number of values found', () => {
+        expect(parseSendCsv(ADDRESS_A, OPTIONS).invalid).toEqual([{
+            line: 1,
+            code: 'COLUMN_COUNT',
+            values: { found: 1 },
+            reason: 'Expected address,amount or address,tick,amount; found 1 values.',
+        }]);
+    });
+
+    it('codes a missing token without changing its reason', () => {
+        expect(parseSendCsv(`${ADDRESS_A},1`, { ...OPTIONS, defaultTick: '' }).invalid).toEqual([{
+            line: 1,
+            code: 'TOKEN_REQUIRED',
+            values: {},
+            reason: 'Token is required.',
+        }]);
+    });
+
+    it('codes a wrong-network address without changing its reason', () => {
+        expect(parseSendCsv(`${REGTEST_ADDRESS},XCH,1`, OPTIONS).invalid).toEqual([{
+            line: 1,
+            code: 'ADDRESS_WRONG_NETWORK',
+            values: {},
+            reason: 'Address is for a different network.',
+        }]);
+    });
+
+    it('codes an invalid address without changing its reason', () => {
+        expect(parseSendCsv('not-an-address,XCH,1', OPTIONS).invalid).toEqual([{
+            line: 1,
+            code: 'ADDRESS_INVALID',
+            values: {},
+            reason: 'Address is invalid.',
+        }]);
+    });
+
+    it('codes a malformed amount without changing its reason', () => {
+        expect(parseSendCsv(`${ADDRESS_A},XCH,-1`, OPTIONS).invalid).toEqual([{
+            line: 1,
+            code: 'AMOUNT_SHAPE',
+            values: {},
+            reason: 'Amount must be a positive decimal.',
+        }]);
+    });
+
+    it('codes a zero amount without changing its reason', () => {
+        expect(parseSendCsv(`${ADDRESS_A},XCH,0`, OPTIONS).invalid).toEqual([{
+            line: 1,
+            code: 'AMOUNT_ZERO',
+            values: {},
+            reason: 'Amount must be greater than zero.',
+        }]);
+    });
+
+    it('codes unknown divisibility with its token', () => {
+        expect(parseSendCsv(`${ADDRESS_A},NOPE,1`, OPTIONS).invalid).toEqual([{
+            line: 1,
+            code: 'DIVISIBILITY_UNKNOWN',
+            values: { tick: 'NOPE' },
+            reason: 'No divisibility is available for NOPE.',
+        }]);
+    });
+
+    it('codes excessive precision with its token and divisibility', () => {
+        expect(parseSendCsv(`${ADDRESS_A},XCH,1.001`, OPTIONS).invalid).toEqual([{
+            line: 1,
+            code: 'AMOUNT_PRECISION',
+            values: { tick: 'XCH', divisibility: 2 },
+            reason: 'XCH supports at most 2 decimal places.',
+        }]);
     });
 
     it('reports malformed shapes, missing defaults, unavailable divisibility, and non-positive amounts', () => {
@@ -137,6 +235,17 @@ describe('parseSendCsv', () => {
         expect(merged.duplicates).toEqual([]);
         expect(merged.totals).toEqual({ XCH: '7.00', ALT: '4' });
         expect(parsed.rows).toHaveLength(5);
+    });
+
+    it('carries invalid code metadata through duplicate merging', () => {
+        const parsed = parseSendCsv(`${ADDRESS_A},XCH,0`, OPTIONS);
+
+        expect(mergeDuplicates(parsed).invalid).toEqual([{
+            line: 1,
+            code: 'AMOUNT_ZERO',
+            values: {},
+            reason: 'Amount must be greater than zero.',
+        }]);
     });
 
     it('parses 17,000 generated rows in under one second', () => {

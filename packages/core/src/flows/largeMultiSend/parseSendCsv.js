@@ -9,6 +9,18 @@ import {
     sumDecimalStrings,
 } from '../../shared/utils/amountFormat.js';
 
+export const SEND_CSV_INVALID_CODES = Object.freeze({
+    COLUMN_COUNT: 'COLUMN_COUNT',
+    TOKEN_REQUIRED: 'TOKEN_REQUIRED',
+    ADDRESS_WRONG_NETWORK: 'ADDRESS_WRONG_NETWORK',
+    ADDRESS_INVALID: 'ADDRESS_INVALID',
+    AMOUNT_REQUIRED: 'AMOUNT_REQUIRED',
+    AMOUNT_SHAPE: 'AMOUNT_SHAPE',
+    AMOUNT_ZERO: 'AMOUNT_ZERO',
+    DIVISIBILITY_UNKNOWN: 'DIVISIBILITY_UNKNOWN',
+    AMOUNT_PRECISION: 'AMOUNT_PRECISION',
+});
+
 function withoutTrailingEmptyCells(cells) {
     const trimmed = cells.map((cell) => cell.trim());
     while (trimmed.length > 0 && trimmed.at(-1) === '') trimmed.pop();
@@ -34,9 +46,12 @@ function addressResult(address, chain, cache) {
     if (cache.has(address)) return cache.get(address);
     const classified = classifyRecipients([address], chain);
     const result = classified.valid.length === 1
-        ? { address: classified.valid[0], reason: null }
+        ? { address: classified.valid[0], code: null, reason: null }
         : {
             address,
+            code: classified.wrongNetwork.length > 0
+                ? SEND_CSV_INVALID_CODES.ADDRESS_WRONG_NETWORK
+                : SEND_CSV_INVALID_CODES.ADDRESS_INVALID,
             reason: classified.wrongNetwork.length > 0
                 ? 'Address is for a different network.'
                 : 'Address is invalid.',
@@ -45,15 +60,43 @@ function addressResult(address, chain, cache) {
     return result;
 }
 
-function amountReason(amount, tick, divisibility) {
+function amountInvalid(amount, tick, divisibility) {
     const problem = amountEntryProblem(amount);
-    if (problem === 'empty') return 'Amount is required.';
-    if (problem === 'shape') return 'Amount must be a positive decimal.';
-    if (problem === 'zero') return 'Amount must be greater than zero.';
-    if (divisibility === null) return `No divisibility is available for ${tick}.`;
+    if (problem === 'empty') {
+        return {
+            code: SEND_CSV_INVALID_CODES.AMOUNT_REQUIRED,
+            values: {},
+            reason: 'Amount is required.',
+        };
+    }
+    if (problem === 'shape') {
+        return {
+            code: SEND_CSV_INVALID_CODES.AMOUNT_SHAPE,
+            values: {},
+            reason: 'Amount must be a positive decimal.',
+        };
+    }
+    if (problem === 'zero') {
+        return {
+            code: SEND_CSV_INVALID_CODES.AMOUNT_ZERO,
+            values: {},
+            reason: 'Amount must be greater than zero.',
+        };
+    }
+    if (divisibility === null) {
+        return {
+            code: SEND_CSV_INVALID_CODES.DIVISIBILITY_UNKNOWN,
+            values: { tick },
+            reason: `No divisibility is available for ${tick}.`,
+        };
+    }
     const fractionLength = amount.split('.')[1]?.length ?? 0;
     if (fractionLength > divisibility || decimalToBaseUnits(amount, divisibility) === null) {
-        return `${tick} supports at most ${divisibility} decimal place${divisibility === 1 ? '' : 's'}.`;
+        return {
+            code: SEND_CSV_INVALID_CODES.AMOUNT_PRECISION,
+            values: { tick, divisibility },
+            reason: `${tick} supports at most ${divisibility} decimal place${divisibility === 1 ? '' : 's'}.`,
+        };
     }
     return null;
 }
@@ -88,7 +131,7 @@ function summarize(rows) {
  * @param {string} options.defaultTick
  * @param {object|Map<string, number>|((tick: string) => number)} options.divisibilityByTick
  * @returns {{ rows: Array<{ line: number, address: string, tick: string, amount: string }>,
- *   invalid: Array<{ line: number, reason: string }>,
+ *   invalid: Array<{ line: number, code: string, values: object, reason: string }>,
  *   duplicates: Array<{ address: string, tick: string, lines: number[] }>,
  *   totals: Record<string, string> }}
  */
@@ -115,6 +158,8 @@ export function parseSendCsv(text, {
         if (cells.length !== 2 && cells.length !== 3) {
             invalid.push({
                 line: record.line,
+                code: SEND_CSV_INVALID_CODES.COLUMN_COUNT,
+                values: { found: cells.length },
                 reason: `Expected address,amount or address,tick,amount; found ${cells.length} values.`,
             });
             continue;
@@ -124,17 +169,31 @@ export function parseSendCsv(text, {
         const tick = String(cells.length === 2 ? fallbackTick : cells[1]).trim().toUpperCase();
         const amount = String(cells.at(-1)).trim();
         if (!tick) {
-            invalid.push({ line: record.line, reason: 'Token is required.' });
+            invalid.push({
+                line: record.line,
+                code: SEND_CSV_INVALID_CODES.TOKEN_REQUIRED,
+                values: {},
+                reason: 'Token is required.',
+            });
             continue;
         }
         const checkedAddress = addressResult(address, chain, cache);
         if (checkedAddress.reason) {
-            invalid.push({ line: record.line, reason: checkedAddress.reason });
+            invalid.push({
+                line: record.line,
+                code: checkedAddress.code,
+                values: {},
+                reason: checkedAddress.reason,
+            });
             continue;
         }
-        const reason = amountReason(amount, tick, divisibilityFor(divisibilityByTick, tick));
-        if (reason) {
-            invalid.push({ line: record.line, reason });
+        const amountIssue = amountInvalid(
+            amount,
+            tick,
+            divisibilityFor(divisibilityByTick, tick),
+        );
+        if (amountIssue) {
+            invalid.push({ line: record.line, ...amountIssue });
             continue;
         }
         rows.push({ line: record.line, address: checkedAddress.address, tick, amount });
