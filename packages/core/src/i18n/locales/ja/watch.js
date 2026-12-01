@@ -1,0 +1,41 @@
+// Copyright © 2025–2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+const messages = {
+    'watch.title': 'ウォッチ',
+    'watch.showWallet': 'ウォッチにウォレットを表示',
+    'watch.tokens': 'ウォッチに表示するトークン',
+    'watch.tokens.followHome': 'ホームに合わせる',
+    'watch.tokens.pinnedOnly': '固定したもののみ',
+    'watch.startIn': '起動時の表示',
+    'watch.startIn.fiat': '法定通貨',
+    'watch.startIn.units': '単位',
+    'watch.showTotal': '文字盤とタイルに合計を表示',
+    'watch.backgroundActivityCheck': 'バックグラウンドのアクティビティ確認',
+    'watch.backgroundActivityCheck.help': 'このウォレットの公開アドレスを1日に数回確認し、アクティビティに変化があると通知します。',
+    'watch.backgroundActivityRuns': '最近の実行（{count}件）',
+    'watch.backgroundActivityNeverRun': 'バックグラウンド確認はまだ実行されていません。',
+    'watch.value.on': 'オン',
+    'watch.value.off': 'オフ',
+    'watch.status.title': '状態',
+    'watch.status.paired': 'ペアリング済み',
+    'watch.status.installed': 'インストール済み',
+    'watch.status.reachable': '接続可能',
+    'watch.status.lastSync': '最終同期',
+    'watch.status.hint.pairApple': 'Apple Watchアプリでウォッチをペアリングしてください',
+    'watch.status.hint.installApple': 'Apple WatchアプリでXChainをオンにしてください',
+    'watch.status.hint.installWear': 'ウォッチのGoogle PlayからXChainをインストールしてください',
+    'watch.status.hint.unreachable': 'ウォッチを近くに置いてください',
+    'watch.sendTestAlert': 'テストアラートを送信',
+    'watch.testAlert.title': 'テストアラート',
+    'watch.testAlert.body': 'ウォッチでアラートを受信できています。',
+    'watch.testAlert.notificationError': 'XChain Walletの通知がオフになっています。「設定」、「環境設定」、「通知」を開き、テストアラートの送信を許可してください。',
+    'watch.removeData': 'ウォッチのデータを削除',
+    'watch.newActivity.title': '新しいアクティビティ',
+    'watch.newActivity.body': 'XChain Walletを開いて変更内容を確認してください。',
+    'watch.torUnavailable': 'Torルーティングがオンの間は利用できません。',
+    'watch.openOnPhone': 'スマートフォンで開く',
+    'watch.mobileAutopayNotice': '自動支払いは、このスマートフォンでXChain Walletを開いている間だけ実行されます。外出中も自動支払いを続けるには、XChain Walletのデスクトップアプリまたはブラウザー拡張機能を起動したままにしてください。',
+};
+
+export default messages;
