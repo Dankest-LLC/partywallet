@@ -28,10 +28,19 @@ const translatedUiLabels = new Set([
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
     'DUE', 'SENT', 'FAILED', 'PENDING',
 ]);
+const allowedLatinTechnicalTokens = new Set([
+    'bitcoin', 'console', 'csv', 'forkcoin-regtest', 'http', 'https', 'ipfs',
+    'json', 'txt', 'xchain-wallet', 'xchain',
+]);
 const protectedNames = [
+    'Apple Watch', 'BarcodeDetector', 'Counterparty', 'Counterwallet', 'FreeWallet',
+    'Google Play', 'PartyWallet', 'getUserMedia', 'Android', 'Chromium', 'Forkcoin',
+    'iOS',
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
+    'Safe 3', 'Safe 5', 'Model T', 'Model One', 'Nano S Plus', 'Flex', 'Trezor Suite',
+    'Ledger Live', 'Trezor Connect', 'JavaScript',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'XChain Wallet',
     'XChain Platform', 'BBQr',
 ];
@@ -39,8 +48,22 @@ const expectedNamespaces = [
     'accountPicker.js', 'actionDetail.js', 'actionsMenu.js', 'actionWarnings.js',
     'addressDiscovery.js', 'addressList.js', 'addressPreferences.js', 'adsNotice.js',
     'airdrop.js', 'alerts.js', 'backupReminder.js', 'balanceList.js', 'balances.js',
-    'batch.js', 'betCreate.js', 'bridgeOrigin.js', 'commandPalette.js', 'common.js',
-    'components.js',
+    'batch.js', 'betCreate.js', 'bridgeOrigin.js', 'coSigner.js', 'commandPalette.js',
+    'common.js', 'components.js', 'composeMessage.js', 'confirmStandard.js',
+    'createWallet.js', 'crossChainOrder.js', 'crossChainSwap.js', 'demo.js',
+    'desktopUpdate.js', 'dispenserExplorer.js', 'dispenserForm.js', 'errors.js',
+    'execute.js', 'extension.js', 'firstPaint.js', 'flows.js', 'gatedPublish.js',
+    'governance.js', 'hardwareConnect.js', 'hardwareManage.js', 'hardwareSign.js',
+    'history.js', 'home.js', 'importWallet.js', 'issue.js', 'keyboard.js', 'locked.js',
+    'manageToken.js', 'market.js', 'migration.js', 'multisig.js', 'mySwaps.js',
+    'onboarding.js', 'palette.js', 'panic.js', 'parallelComposer.js', 'pending.js',
+    'preflightCopy.js', 'projectRoster.js', 'publishFile.js', 'pwaInstall.js',
+    'receive.js', 'renameAccount.js', 'renameWallet.js', 'routes.js', 'scan.js',
+    'send.js', 'settings.js', 'shell.js', 'signerSelect.js', 'siteRequest.js',
+    'stakeNew.js', 'tokenDetail.js', 'tokenMarket.js', 'transactionStatus.js',
+    'txTimeline.js', 'ui.js', 'unbindForm.js', 'undoSend.js', 'uploadMethod.js',
+    'verifySignature.js', 'walletDetails.js', 'walletMenu.js', 'walletPicker.js',
+    'watch.js',
 ];
 
 const englishNamespaceModules = import.meta.glob(
@@ -71,6 +94,9 @@ function modulesByName(modules) {
 const englishByName = modulesByName(englishNamespaceModules);
 const chineseByName = modulesByName(chineseNamespaceModules);
 const presentNamespaces = expectedNamespaces.filter((name) => name in chineseByName).sort();
+const eligibleChineseNamespaces = Object.keys(chineseByName).filter((name) => (
+    Object.keys(englishByName[name] ?? {}).length > 0
+)).sort();
 const translationEntries = presentNamespaces.flatMap((name) =>
     Object.entries(chineseByName[name] ?? {}).flatMap(([key, chinese]) => (
         typeof en[key] === 'string' ? [{ chinese, english: en[key], key }] : []
@@ -143,9 +169,21 @@ function sdkIdentifiers(message) {
         .sort();
 }
 
+function technicalTokenPattern(token, flags = 'u') {
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+    return new RegExp(`(?<![\\p{L}\\p{N}-])${escaped}(?![\\p{L}\\p{N}-])`, flags);
+}
+
 function latinWords(chinese, english) {
     const englishCapitals = new Set(allCapitalTokens(english));
-    const text = withoutUrlsAndNames(literalText(chinese));
+    const englishText = literalText(english);
+    let text = withoutUrlsAndNames(literalText(chinese));
+    for (const token of [...allowedLatinTechnicalTokens]
+        .sort((left, right) => right.length - left.length)) {
+        if (technicalTokenPattern(token).test(englishText)) {
+            text = text.replace(technicalTokenPattern(token, 'gu'), ' ');
+        }
+    }
     return (text.match(/\p{Script=Latin}+/gu) ?? []).filter((word) => {
         if (word.length < 3) return false;
         if (sdkActionNames.has(word) || englishCapitals.has(word)) return false;
@@ -190,6 +228,10 @@ describe('Chinese (Simplified) locale', () => {
             && Object.keys(chineseByName[name] ?? {}).length === 0
         ));
         expect(empty).toEqual([]);
+    });
+
+    it('tests every top-level namespace file Chinese has', () => {
+        expect(eligibleChineseNamespaces).toEqual(expectedNamespaces.slice().sort());
     });
 
     it('keeps every ICU argument type, selector, and branch key', () => {

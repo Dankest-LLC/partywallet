@@ -37,7 +37,7 @@ const messages = {
     'coSigner.detail.title': '代理账户',
     'coSigner.detail.view': '代理账户视图',
     'coSigner.detail.fund': '存入资金',
-    'coSigner.detail.fundDesc': '显示共享地址二维码，或从此钱包向该地址发送',
+    'coSigner.detail.fundDesc': '显示共享地址 QR，或从此钱包向该地址发送',
     'coSigner.detail.withdraw': '提取',
     'coSigner.detail.withdrawLocked': '提取需要代理共同签名，因此必须由代理发起。',
     'coSigner.detail.editRules': '编辑规则',

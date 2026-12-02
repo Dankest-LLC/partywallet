@@ -9,7 +9,7 @@ const messages = {
     'palette.navMarkets.subtitle': '市场和订单',
     'palette.navMarketplace.subtitle': '发放器和交易活动',
     'palette.navMyOrders.title': '我的订单',
-    'palette.navMyOrders.subtitle': '您未完成的去中心化交易所订单',
+    'palette.navMyOrders.subtitle': '您未完成的 DEX 订单',
     'palette.navMySwaps.title': '我的兑换',
     'palette.navMySwaps.subtitle': '您未完成的兑换',
     'palette.navDispensers.subtitle': '您的发放器',

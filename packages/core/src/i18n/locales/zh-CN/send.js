@@ -10,7 +10,7 @@ const messages = {
     'send.backToEdit': '编辑付款',
     'send.memoForbiddenChars': '备注不能包含竖线（|）或分号（;）。',
     'send.passwordHint': '输入钱包密码以签署此交易。',
-    'send.txid': '交易编号',
+    'send.txid': '交易 ID',
     'send.testGate.title': '首次向此地址付款。是否先发送一笔小额测试？',
     'send.testGate.body': '您正向新接收方发送 {amount} {ticker}。先发送一笔小额测试，可以在发送全部金额前确认地址。',
     'send.testGate.sendSmall': '先发送小额测试',
