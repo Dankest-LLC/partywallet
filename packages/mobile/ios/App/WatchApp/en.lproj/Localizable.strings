@@ -77,6 +77,9 @@
 "w3.timeJustNow" = "Just now";
 "w3.timeMinutes" = "{n} min ago";
 "w3.title" = "Alerts";
+"w4.checkYourIPhone" = "Check your iPhone";
+"w4.checkYourPhone" = "Check your phone";
+"w4.dismiss" = "Dismiss";
 "w4.openOnPhone" = "Open on phone";
 "w4.requestAmount" = "Amount";
 "w4.requestExpired" = "This request expired.";
