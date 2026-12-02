@@ -1005,8 +1005,12 @@ function partyGuardAllowances({ sdk, actionData, encoderOpts, composed }) {
         addressed.push({ address: transfer, value: dogeparty ? 1_000_000 : 330 });
     }
 
-    const oracleAddress = String(params.ORACLE_ADDRESS ?? '').trim();
-    if (action === 'DISPENSER' && String(params.VERSION ?? '0') === '0' && oracleAddress) {
+    const dispenserVersion = String(params.VERSION ?? '0');
+    const oracleAddress = String(
+        params.ORACLE_ADDRESS
+        ?? (dispenserVersion === '2' ? composed?.request?.oracle_address : ''),
+    ).trim();
+    if (action === 'DISPENSER' && ['0', '2'].includes(dispenserVersion) && oracleAddress) {
         const response = composed?.composed ?? {};
         const fee = exactOutputValue(
             dogeparty ? response.doge_out : response.btc_out,
