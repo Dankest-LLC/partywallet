@@ -199,6 +199,73 @@ describe('PartyWallet Send protocol compose requests', () => {
         expect(result.actionString).toMatch(/^6a/);
     });
 
+    it('composes a 34-byte Counterparty hex memo', async () => {
+        const requests = [];
+        const sdk = counterpartySdk(requests);
+        const options = composeOptions({
+            source: CP_SOURCE,
+            destination: CP_SOURCE,
+            asset: 'XCP',
+            amount: '1',
+        });
+        options.actionData.params.MEMO = 'ab'.repeat(34);
+        options.actionData.params.MEMO_IS_HEX = true;
+
+        await sdk.party.composeSend(options);
+
+        const url = new URL(requests[0]);
+        expect(url.searchParams.get('memo')).toBe('ab'.repeat(34));
+        expect(url.searchParams.get('memo_is_hex')).toBe('true');
+    });
+
+    it('counts UTF-8 bytes when enforcing the text memo cap', async () => {
+        const requests = [];
+        const sdk = counterpartySdk(requests);
+        const accepted = composeOptions({
+            source: CP_SOURCE,
+            destination: CP_SOURCE,
+            asset: 'XCP',
+            amount: '1',
+        });
+        accepted.actionData.params.MEMO = 'é'.repeat(17);
+
+        await sdk.party.composeSend(accepted);
+
+        expect(new URL(requests[0]).searchParams.get('memo')).toBe('é'.repeat(17));
+
+        const refused = composeOptions({
+            source: CP_SOURCE,
+            destination: CP_SOURCE,
+            asset: 'XCP',
+            amount: '1',
+        });
+        refused.actionData.params.MEMO = 'é'.repeat(18);
+        await expect(sdk.party.composeSend(refused)).rejects.toThrow(
+            'Send memo exceeds the 34-byte protocol limit',
+        );
+        expect(requests).toHaveLength(1);
+    });
+
+    it.each([
+        ['35 decoded bytes', '00'.repeat(35)],
+        ['an odd number of digits', 'abc'],
+        ['a non-hex character', '0g'],
+    ])('refuses a hex memo with %s', async (_case, memo) => {
+        const requests = [];
+        const sdk = counterpartySdk(requests);
+        const options = composeOptions({
+            source: CP_SOURCE,
+            destination: CP_SOURCE,
+            asset: 'XCP',
+            amount: '1',
+        });
+        options.actionData.params.MEMO = memo;
+        options.actionData.params.MEMO_IS_HEX = true;
+
+        await expect(sdk.party.composeSend(options)).rejects.toThrow(/memo .*34-byte|memo must/);
+        expect(requests).toEqual([]);
+    });
+
     it('hydrates a legacy Counterparty input with its recorded previous transaction', async () => {
         const requests = [];
         vi.stubGlobal('fetch', vi.fn(async (input) => {
@@ -348,6 +415,67 @@ describe('PartyWallet Send protocol compose requests', () => {
         const create = calls.find(({ body }) => body.method === 'create_send');
         expect(create.body.params.quantity).toBe(350000000);
         expect(result.psbt).toMatch(/^70736274ff/);
+    });
+
+    it.each([
+        ['Counterparty', counterpartySdk, CP_SOURCE, CP_SOURCE],
+        ['Dogeparty', dogepartySdk, DOGE_SOURCE, DOGE_DESTINATION],
+    ])('sets the %s sweep hex-memo flag', async (protocol, sdkFactory, source, destination) => {
+        const calls = [];
+        const sdk = sdkFactory(calls);
+
+        await sdk.party.composeAction('sweep', {
+            actionData: {
+                action: 'SWEEP',
+                params: {
+                    VERSION: '0',
+                    DESTINATION: destination,
+                    BALANCES: '1',
+                    OWNERSHIPS: '0',
+                    ORDERS: '0',
+                    SWAPS: '0',
+                    DISPENSERS: '0',
+                    MEMO: 'ff'.repeat(34),
+                    MEMO_IS_HEX: true,
+                },
+            },
+            sourceAddress: source,
+            publicKey: PUBLIC_KEY,
+            change: source,
+            feePerKb: 1000,
+        });
+
+        if (protocol === 'Counterparty') {
+            const request = new URL(calls[0]);
+            expect(request.pathname).toBe(`/v2/addresses/${source}/compose/sweep`);
+            expect(request.searchParams.get('flags')).toBe('5');
+            expect(request.searchParams.get('memo')).toBe('ff'.repeat(34));
+        } else {
+            const request = calls.find(({ body }) => body.method === 'create_sweep');
+            expect(request.body.params).toMatchObject({ flags: 5, memo: 'ff'.repeat(34) });
+        }
+    });
+
+    it('refuses an oversized sweep memo before protocol compose', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls);
+
+        await expect(sdk.party.composeAction('sweep', {
+            actionData: {
+                action: 'SWEEP',
+                params: {
+                    DESTINATION: CP_SOURCE,
+                    BALANCES: '1',
+                    MEMO: '00'.repeat(35),
+                    MEMO_IS_HEX: true,
+                },
+            },
+            sourceAddress: CP_SOURCE,
+            publicKey: PUBLIC_KEY,
+            change: CP_SOURCE,
+            feePerKb: 1000,
+        })).rejects.toThrow('Sweep memo exceeds the 34-byte protocol limit');
+        expect(calls).toEqual([]);
     });
 
     it('refuses a Dogeparty quantity above the JSON safe-integer limit', async () => {
