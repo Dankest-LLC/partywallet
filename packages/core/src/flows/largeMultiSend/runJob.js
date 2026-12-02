@@ -7,11 +7,14 @@ import { multipartFundingEncoderOpts } from '../multipartFundingOpts.js';
 import { matchFundingOutputs } from '../multipartFundingMatch.js';
 import { isAlreadyOnNetworkRejection } from '../broadcastPermanence.js';
 import { checkEnvelopeReveal } from '../envelopeRevealCheck.js';
-import { inclusionOf } from '../txInclusionProbe.js';
+import { inclusionOf, utxoListOf } from '../txInclusionProbe.js';
 import { sendBatchEncoderOptions } from '../sendBatchCapacity.js';
 
 const MAX_FUNDING_OUTPUTS = 24;
 const CONFIRMATION_POLL_MS = 15_000;
+const FUNDING_CHANGE_POLL_MS = 1_000;
+const FUNDING_CHANGE_TIMEOUT_MS = 120_000;
+const FUNDING_UTXO_READ_TIMEOUT = Symbol('funding-utxo-read-timeout');
 
 function abortError(signal) {
     if (signal?.reason instanceof Error) return signal.reason;
@@ -270,6 +273,77 @@ async function resumeFunding(ctx) {
     }
 }
 
+function previousFundingWave(job) {
+    const latest = [...job.batches].reverse().find((batch) => (
+        batch.fundingOutpoint && typeof batch.fundingTxid === 'string'
+    ));
+    if (!latest) return null;
+    return {
+        txid: latest.fundingTxid,
+        outputs: job.batches
+            .filter((batch) => batch.fundingTxid === latest.fundingTxid)
+            .map((batch) => batch.fundingOutpoint),
+    };
+}
+
+function hasFundingChange(value, wave) {
+    const utxos = utxoListOf(value);
+    if (!utxos) return false;
+    const txid = wave.txid.toLowerCase();
+    const fundingVouts = new Set(wave.outputs.map((output) => Number(output.vout)));
+    return utxos.some((utxo) => (
+        String(utxo?.txid || '').toLowerCase() === txid
+        && Number.isInteger(Number(utxo.vout))
+        && !fundingVouts.has(Number(utxo.vout))
+    ));
+}
+
+async function readFundingUtxos(ctx, getUTXOs, timeoutMs) {
+    const controller = new AbortController();
+    const cancelled = () => controller.abort(ctx.signal?.reason);
+    ctx.signal?.addEventListener('abort', cancelled, { once: true });
+    try {
+        return await Promise.race([
+            abortable(
+                Promise.resolve().then(() => getUTXOs.call(
+                    ctx.sdk.encoder,
+                    ctx.source.address,
+                )),
+                controller.signal,
+            ),
+            wait(timeoutMs, controller.signal).then(() => FUNDING_UTXO_READ_TIMEOUT),
+        ]);
+    } finally {
+        ctx.signal?.removeEventListener('abort', cancelled);
+        if (!controller.signal.aborted) controller.abort();
+    }
+}
+
+async function waitForFundingChange(ctx, wave) {
+    const getUTXOs = ctx.sdk?.encoder?.getUTXOs;
+    if (typeof getUTXOs !== 'function') {
+        throw new Error('runJob: sdk.encoder.getUTXOs is required between funding waves');
+    }
+    const deadline = Date.now() + FUNDING_CHANGE_TIMEOUT_MS;
+    while (true) {
+        assertNotAborted(ctx.signal);
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
+        try {
+            const value = await readFundingUtxos(ctx, getUTXOs, remaining);
+            if (value === FUNDING_UTXO_READ_TIMEOUT) break;
+            if (hasFundingChange(value, wave)) return;
+        } catch (error) {
+            if (ctx.signal?.aborted) throw abortError(ctx.signal);
+        }
+        const delay = deadline - Date.now();
+        if (delay > 0) await wait(Math.min(FUNDING_CHANGE_POLL_MS, delay), ctx.signal);
+    }
+    throw new Error(
+        `runJob: funding transaction ${wave.txid} change output did not appear in source UTXOs within ${FUNDING_CHANGE_TIMEOUT_MS}ms`,
+    );
+}
+
 async function ensureFunding(ctx) {
     await resumeFunding(ctx);
     const unfunded = ctx.job.batches.filter((batch) => !batch.fundingOutpoint);
@@ -284,9 +358,11 @@ async function ensureFunding(ctx) {
     const quote = await ctx.estimateFee(ctx.job, rate);
     const allValues = quoteValues(quote, ctx.job.batches);
     const valueByIndex = new Map(ctx.job.batches.map((batch, index) => [batch.index, allValues[index]]));
+    let priorWave = previousFundingWave(ctx.job);
 
     for (let start = 0; start < unfunded.length; start += MAX_FUNDING_OUTPUTS) {
         assertNotAborted(ctx.signal);
+        if (priorWave) await waitForFundingChange(ctx, priorWave);
         const wave = unfunded.slice(start, start + MAX_FUNDING_OUTPUTS);
         const values = wave.map((batch) => valueByIndex.get(batch.index));
         const request = multipartFundingEncoderOpts({ source: ctx.source, pieceValues: values, rate });
@@ -298,6 +374,7 @@ async function ensureFunding(ctx) {
             signed.txid,
         );
         await persistFundingWave(ctx, wave, outputs, signed);
+        priorWave = { txid: signed.txid, outputs };
     }
 }
 

@@ -450,6 +450,9 @@ describe('runJob', () => {
             actionString: `SEND|1|TOKEN|destination-${index}|${index + 1}`,
         }));
         const h = harness({ initial: large });
+        h.encoder.getUTXOs = vi.fn(async () => [{
+            txid: 'txid-funding', vout: 24, value: 100_000,
+        }]);
 
         await runJob(h.options);
 
