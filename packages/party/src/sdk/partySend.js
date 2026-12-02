@@ -591,7 +591,8 @@ export function createPartySendService({ config, query, customServer, broadcastS
                     nativeAsset: config.nativeAsset,
                 });
             }
-            if (config.protocol === 'dogeparty' && method === 'broadcast') {
+            if (config.protocol === 'dogeparty'
+                && ['broadcast', 'issuance', 'dispenser'].includes(method)) {
                 confirmation = inspectPartyConfirmAction({
                     actionData: options.actionData,
                     request,
