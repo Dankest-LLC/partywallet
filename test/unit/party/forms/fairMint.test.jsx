@@ -1,0 +1,152 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MessagingProvider } from '../../../../packages/core/src/shared/MessagingProvider.jsx';
+import {
+    FairMintForm,
+    fairMintAction,
+    loadFairMintForm,
+} from '../../../../packages/party/src/forms/FairMintForm.jsx';
+import { selectOption, selectOptionValues } from '../../../helpers/selectOption.js';
+
+const BTC_SOURCE = {
+    id: 'btc-source',
+    address: 'bc1qexampleexampleexampleexampleexampleex',
+    publicKey: '02ab',
+    derivationPath: "m/84'/0'/0'/0/0",
+    source: 'hd',
+    signerId: 'software-signer',
+};
+
+const DOGE_SOURCE = {
+    id: 'doge-source',
+    address: 'DExampleExampleExampleExample1234',
+    publicKey: '02cd',
+    derivationPath: "m/44'/3'/0'/0/0",
+    source: 'hd',
+    signerId: 'software-signer',
+};
+
+const MINTERS = [
+    { asset: 'PAID', status: 'open', price: '1.25' },
+    { asset: 'FREE', status: 'open', price: '0' },
+    { asset: 'CLOSED', status: 'closed', price: '2' },
+];
+
+function makeMessaging() {
+    return {
+        getAddressesByChain: vi.fn().mockResolvedValue({
+            'bitcoin-mainnet': [BTC_SOURCE],
+            'dogecoin-mainnet': [DOGE_SOURCE],
+        }),
+        getActiveAddresses: vi.fn().mockResolvedValue({ 'bitcoin-mainnet': BTC_SOURCE.id }),
+        getSettings: vi.fn().mockResolvedValue({}),
+        listWallets: vi.fn().mockResolvedValue([{ id: 'wallet-1', walletMode: 'full' }]),
+        signerReady: vi.fn().mockResolvedValue({ ready: true }),
+        getOpenFairMinters: vi.fn().mockResolvedValue({ result: MINTERS }),
+    };
+}
+
+function mountFairMint(onSubmitAction = vi.fn()) {
+    const messaging = makeMessaging();
+    render(
+        <MessagingProvider shell="web" messaging={messaging}>
+            <FairMintForm
+                walletId="wallet-1"
+                initialChainId="bitcoin-mainnet"
+                onBack={() => {}}
+                onSubmitAction={onSubmitAction}
+            />
+        </MessagingProvider>,
+    );
+    return { messaging, onSubmitAction };
+}
+
+afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+});
+
+describe('PartyWallet fair mint form', () => {
+    it('lists only open Counterparty fair minters and emits a paid FAIRMINT action', async () => {
+        const { messaging, onSubmitAction } = mountFairMint();
+        const minter = await screen.findByRole('combobox', { name: 'Fair minter' });
+
+        await waitFor(() => expect(minter).toHaveValue('FREE'));
+
+        expect(selectOptionValues(minter)).toEqual(['FREE', 'PAID']);
+        expect(screen.queryByText('CLOSED')).not.toBeInTheDocument();
+        expect(messaging.getOpenFairMinters).toHaveBeenCalledWith({
+            chainId: 'bitcoin-mainnet',
+            status: 'open',
+        });
+
+        selectOption(minter, 'PAID');
+        fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '2.5' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Fair Mint' }));
+
+        await waitFor(() => expect(onSubmitAction).toHaveBeenCalledTimes(1));
+        expect(onSubmitAction.mock.calls[0][0]).toEqual({
+            action: 'FAIRMINT',
+            params: { VERSION: '0', TICK: 'PAID', AMOUNT: '2.5' },
+        });
+        expect(onSubmitAction.mock.calls[0][1]).toMatchObject({
+            walletId: 'wallet-1',
+            chainId: 'bitcoin-mainnet',
+            from: { address: BTC_SOURCE.address, addressId: BTC_SOURCE.id },
+        });
+    });
+
+    it('hides and omits quantity for a free fair minter', async () => {
+        const { onSubmitAction } = mountFairMint();
+        const minter = await screen.findByRole('combobox', { name: 'Fair minter' });
+
+        await waitFor(() => expect(minter).toHaveValue('FREE'));
+        expect(screen.queryByLabelText('Quantity')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Fair Mint' }));
+
+        await waitFor(() => expect(onSubmitAction).toHaveBeenCalledTimes(1));
+        expect(onSubmitAction.mock.calls[0][0]).toEqual({
+            action: 'FAIRMINT',
+            params: { VERSION: '0', TICK: 'FREE' },
+        });
+    });
+
+    it('rejects missing or invalid paid quantities before emitting an action', async () => {
+        const { onSubmitAction } = mountFairMint();
+        const minter = await screen.findByRole('combobox', { name: 'Fair minter' });
+        await waitFor(() => expect(minter).toHaveValue('FREE'));
+        selectOption(minter, 'PAID');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Fair Mint' }));
+        expect(await screen.findByText(/Quantity must be a positive number/)).toBeInTheDocument();
+        expect(onSubmitAction).not.toHaveBeenCalled();
+
+        fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '1.123456789' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Fair Mint' }));
+        expect(onSubmitAction).not.toHaveBeenCalled();
+    });
+
+    it('keeps Dogeparty out of the network choices', async () => {
+        mountFairMint();
+        const network = await screen.findByRole('combobox', { name: 'Network' });
+
+        await waitFor(() => expect(network).toHaveValue('bitcoin-mainnet'));
+        expect(network).toHaveTextContent('Bitcoin');
+        expect(network).toBeDisabled();
+        expect(screen.queryByText(/Dogeparty/)).not.toBeInTheDocument();
+    });
+
+    it('exports the action builder and lazy route loader', async () => {
+        expect(fairMintAction(MINTERS[0], '3')).toEqual({
+            action: 'FAIRMINT',
+            params: { VERSION: '0', TICK: 'PAID', AMOUNT: '3' },
+        });
+        const loaded = await loadFairMintForm();
+        expect(loaded.default).toBe(FairMintForm);
+    });
+});
