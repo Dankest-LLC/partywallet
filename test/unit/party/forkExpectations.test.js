@@ -50,6 +50,7 @@ describe('PartyWallet upstream expectation catalog', () => {
             'PartyWallet parity row H20 intentionally uses protocol broadcast fields and limits.': 6,
             'PartyWallet parity row X2 intentionally limits markets to protocol order flows.': 6,
             'PartyWallet parity row W1 intentionally wires web-only fork routes and replaces legacy XChain copy.': 2,
+            'PartyWallet parity row FX15 intentionally labels protocol fees with Counterparty and Dogeparty assets.': 2,
         });
     });
 
