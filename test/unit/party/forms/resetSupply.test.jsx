@@ -6,11 +6,13 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessagingProvider } from '../../../../packages/core/src/shared/MessagingProvider.jsx';
+import { createPartySdkFactory } from '../../../../packages/party/src/sdk/createPartySdkFactory.js';
 import {
     loadResetSupplyForm,
     ResetSupplyForm,
     resettableOwnedTokens,
 } from '../../../../packages/party/src/forms/ResetSupplyForm.jsx';
+import issuanceFixture from '../../../fixtures/counterparty/compose/issuance.json' with { type: 'json' };
 
 vi.mock('../../../../packages/core/src/shared/routes/TokenPicker.jsx', () => ({
     TokenPicker: ({ rows, onSelect }) => (
@@ -68,6 +70,20 @@ const BALANCES = {
     }],
 };
 
+class LocalXChainSDK {
+    constructor() {
+        this.wallet = {};
+        this.auth = {};
+    }
+}
+
+function json(body, status = 200) {
+    return new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+    });
+}
+
 function makeMessaging() {
     const methods = {
         getAddressesByChain: vi.fn(async () => ADDRESSES),
@@ -109,6 +125,7 @@ afterEach(() => {
     cleanup();
     localStorage.clear();
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
 });
 
 describe('PartyWallet reset supply form', () => {
@@ -161,12 +178,57 @@ describe('PartyWallet reset supply form', () => {
         expect(messaging.composeForConfirm.mock.calls[0][0].actionData).toEqual({
             action: 'ISSUE',
             params: {
-                VERSION: '2',
+                VERSION: '0',
                 TICK: tick,
                 MINT_SUPPLY: amount,
                 RESET: '1',
             },
         });
+    });
+
+    it('maps the form submission through the Counterparty composer', async () => {
+        const requests = [];
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            const url = new URL(String(input));
+            requests.push(url);
+            if (url.pathname.startsWith('/v2/assets/')) {
+                return json({ result: { asset: 'ALPHA', divisible: false } });
+            }
+            if (url.pathname.endsWith('/compose/issuance')) {
+                return json(issuanceFixture.response);
+            }
+            return json({ error: 'unexpected request' }, 400);
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'bitcoin-mainnet',
+            explorerUrl: 'https://counterparty.example',
+        });
+        const messaging = makeMessaging();
+        messaging.composeForConfirm.mockImplementation(async ({ actionData, from }) => {
+            await sdk.party.composeAction('issuance', {
+                actionData,
+                sourceAddress: from.address,
+                publicKey: from.publicKey,
+                change: from.address,
+                feePerKb: 1000,
+            });
+            return new Promise(() => {});
+        });
+        mountResetSupply(messaging);
+
+        fireEvent.click(await screen.findByRole('button', { name: /Token: Select a token/i }));
+        fireEvent.click(await screen.findByRole('button', { name: 'ALPHA' }));
+        fireEvent.change(await screen.findByLabelText('New supply'), {
+            target: { value: '7' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Reset Supply' }));
+
+        await waitFor(() => expect(requests.some(
+            (url) => url.pathname.endsWith('/compose/issuance'),
+        )).toBe(true));
+        expect(Object.fromEntries(
+            requests.find((url) => url.pathname.endsWith('/compose/issuance')).searchParams,
+        )).toMatchObject({ asset: 'ALPHA', quantity: '7', reset: 'true' });
     });
 
     it('does not offer locked or partially held tokens', async () => {
@@ -193,7 +255,7 @@ describe('PartyWallet reset supply form', () => {
         ));
         messaging.getTokenInfo.mockResolvedValue({
             tick,
-            totalSupply: '10.00000000',
+            totalSupply: '1000000000',
             divisibility: 8,
         });
         messaging.getWalletBalances.mockResolvedValue({
