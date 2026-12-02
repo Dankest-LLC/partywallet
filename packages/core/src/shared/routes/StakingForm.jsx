@@ -23,6 +23,7 @@ import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/stakeNew.js';
 import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/walletMenu.js';
+import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g13Staking.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -247,7 +248,7 @@ export const STAKING_SECTION_TITLES = {
     stake: t('walletMenu.row.staking', undefined, 'Staking'),
     unstake: t('screen.StakingForm.unstaking', undefined, 'Unstaking'),
     'claim-rewards': t('screen.StakeDetail.rewards', undefined, 'Rewards'),
-    delegate: t('screen.StakingForm.delegation', undefined, 'Delegation'),
+    delegate: t('screen.DelegateVoteForm.delegation', undefined, 'Delegation'),
     revoke: t('screen.StakingForm.revocation', undefined, 'Revocation'),
 };
 
@@ -300,7 +301,7 @@ const STAKING_ACTIONS = {
         },
         resultNoun: t('screen.StakingForm.stakeNoun', undefined, 'stake'),
         doneText: t('screen.StakingForm.stakeBroadcast', undefined, 'Stake broadcast. Activation takes effect after 6 BTC blocks.'),
-        txidFallback: t('screen.StakingForm.notApplicableUpper', undefined, 'N/A'),
+        txidFallback: t('screen.DeployContractForm.nA', undefined, 'N/A'),
     },
     'network:unstake': {
         wire: 'UNSTAKE',
@@ -1286,7 +1287,7 @@ export function StakingForm({
         if (!fromAddress) return [t('unbindForm.noSourceSelected', undefined, 'No source address available.'), 'from'];
         const amt = amount.trim();
         if (!amt) return [t('screen.StakingForm.enterAmountToStake', undefined, 'Enter an amount to stake.')];
-        if (!/^[0-9]+(\.[0-9]+)?$/.test(amt)) return [t('screen.StakingForm.amountPositiveNumber', undefined, 'Amount must be a positive number.')];
+        if (!/^[0-9]+(\.[0-9]+)?$/.test(amt)) return [t('screen.DestroyForm.amountMustBeAPositiveNumber', undefined, 'Amount must be a positive number.')];
         if (Number(amt) <= 0) return [t('screen.StakingForm.amountGreaterThanZero', undefined, 'Amount must be greater than zero.')];
         if ((amt.split('.')[1] || '').length > 8) return [t('screen.StakingForm.amountEightDecimals', undefined, 'Amount can have at most 8 decimal places.')];
         if (tickAmtBalance != null && compareDecimalStrings(amt, tickAmtBalance) === 1) {
@@ -1312,7 +1313,7 @@ export function StakingForm({
         if (!totalKnown) return [TOTAL_LOADING_MESSAGE[isUnstake ? 'unstake' : 'claim']];
         const normalized = positionParams.normalizedAmount;
         if (!normalized) return [t('screen.StakingForm.enterAmount', undefined, 'Enter an amount.')];
-        if (!/^[0-9]+(\.[0-9]+)?$/.test(normalized)) return [t('screen.StakingForm.amountPositiveNumber', undefined, 'Amount must be a positive number.')];
+        if (!/^[0-9]+(\.[0-9]+)?$/.test(normalized)) return [t('screen.DestroyForm.amountMustBeAPositiveNumber', undefined, 'Amount must be a positive number.')];
         if (compareAmounts(normalized, '0') !== 1) return [t('screen.StakingForm.amountGreaterThanZero', undefined, 'Amount must be greater than zero.')];
         if ((normalized.split('.')[1] || '').length > 8 || !positionParams.amountValid) {
             return [t('screen.StakingForm.amountEightDecimals', undefined, 'Amount can have at most 8 decimal places.')];
@@ -1654,7 +1655,7 @@ export function StakingForm({
                     never a dead end. */}
                 <TargetField
                     {...targetField}
-                    targetName={contractMeta.name || t('screen.StakingForm.unnamedContract', undefined, 'Unnamed contract')}
+                    targetName={contractMeta.name || t('screen.DeployContractForm.unnamedContract', undefined, 'Unnamed contract')}
                     detail={`#${contractActionIndex}`}
                 />
             </FormPage>,
@@ -1690,7 +1691,7 @@ export function StakingForm({
         return wrap(
             <FormPage
                 label={t('screen.StakingForm.actionResult', { resultNoun: titleCase(cfg.resultNoun) }, '{resultNoun} result')}
-                actions={<Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done{/* i18n-ignore: test/unit/ui/pageTemplates.test.jsx */}</Button>}
+                actions={<Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done')}</Button>}
             >
                 <p className={styles.summary}>
                     {cfg.doneText}
@@ -1881,7 +1882,7 @@ export function StakingForm({
                             </dd>
                         </>
                     ) : null}
-                    <dt className={styles.detailsLabel}>{t('screen.StakingForm.cooldown', undefined, 'Cooldown')}</dt>
+                    <dt className={styles.detailsLabel}>{t('screen.DeployContractForm.cooldown', undefined, 'Cooldown')}</dt>
                     <dd className={styles.detailsValue}>{t('screen.StakingForm.multipleBlocks', { blocks: contractMeta.cooldown }, '{blocks} blocks')}</dd>
                     {feeRow}
                     {currentAction === 'stake' ? (
@@ -2225,7 +2226,7 @@ export function StakingForm({
                 {isContract ? (
                     <TargetField
                         {...targetField}
-                        targetName={contractMeta.name || t('screen.StakingForm.unnamedContract', undefined, 'Unnamed contract')}
+                        targetName={contractMeta.name || t('screen.DeployContractForm.unnamedContract', undefined, 'Unnamed contract')}
                         detail={`#${contractActionIndex}`}
                         hint={contractCooldownHint(currentAction, contractMeta.cooldown, descriptor?.coin)}
                     />

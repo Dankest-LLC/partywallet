@@ -80,6 +80,7 @@ import {
 import { customFeeReviewStop } from '../../flows/feeEstimate.js';
 import { normalizeProtocolFee } from '../../flows/protocolFeeRow.js';
 import styles from './IssueTokenForm.module.css';
+import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
 
 const chainRegistry = registryLib.defaultRegistry();
@@ -98,9 +99,9 @@ const PROTOCOL_COIN_TICKER = {
 // a valid future Expires.
 function expirationRefusal(mode, input, nowSec = Math.floor(Date.now() / 1000)) {
     if (mode === 'default') return null;
-    if (!String(input || '').trim()) return t('screen.CrossChainOrderForm.pickAnExpirationDateAndTimeOrChoose', {}, "Pick an expiration date and time, or choose a common term.");
+    if (!String(input || '').trim()) return t('screen.CreateOrderForm.expirationRequired', {}, "Pick an expiration date and time, or choose a common term.");
     const unix = Number(expirationParam(mode, input));
-    if (!unix || unix <= nowSec) return t('screen.CrossChainOrderForm.expirationMustBeAFutureDateAndTime', {}, "Expiration must be a future date and time.");
+    if (!unix || unix <= nowSec) return t('screen.CreateOrderForm.expirationInvalid', {}, "Expiration must be a future date and time.");
     return null;
 }
 
@@ -341,7 +342,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
             const precisionError = tokenAmountPrecisionError(giveAmount, {
                 divisibility: giveTokenInfo?.divisibility,
                 tick: giveTick,
-                noun: t('screen.CrossChainOrderForm.giveAmount', {}, "Give amount"),
+                noun: t('screen.CreateOrderForm.giveAmount', {}, "Give amount"),
             });
             if (precisionError) return precisionError;
             if (giveBalance !== null && compareDecimalStrings(giveAmount, giveBalance) === 1) {
@@ -353,7 +354,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
             const precisionError = tokenAmountPrecisionError(getAmount, {
                 divisibility: getTokenInfo?.divisibility,
                 tick: getTick,
-                noun: t('screen.CrossChainOrderForm.getAmount', {}, "Get amount"),
+                noun: t('screen.CreateOrderForm.getAmount', {}, "Get amount"),
             });
             if (precisionError) return precisionError;
         }
@@ -412,13 +413,13 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
                                 ? 'xorder-memo'
                                 : 'form:order';
         const problems = {
-            'cross-chain-order-from': (!giveChainId || !fromAddress) ? t('screen.CrossChainOrderForm.pickASourceAddressFirst', {}, "Pick a source address first.") : null,
-            'cross-chain-order-give-token': !giveTick.trim() ? t('screen.CrossChainOrderForm.enterTheTickerToGive', {}, "Enter the ticker to give.") : null,
-            'cross-chain-order-give-amount': !giveOwnership && !isPlainPositive(giveAmount) ? t('screen.CrossChainOrderForm.enterAPositiveAmountToGive', {}, "Enter a positive amount to give.") : null,
+            'cross-chain-order-from': (!giveChainId || !fromAddress) ? t('screen.CreateOrderForm.sourceAddressRequired', {}, "Pick a source address first.") : null,
+            'cross-chain-order-give-token': !giveTick.trim() ? t('screen.CreateOrderForm.giveTickerRequired', {}, "Enter the ticker to give.") : null,
+            'cross-chain-order-give-amount': !giveOwnership && !isPlainPositive(giveAmount) ? t('screen.CreateOrderForm.giveAmountRequired', {}, "Enter a positive amount to give.") : null,
             'cross-chain-order-get-token': !getChainId
                 ? t('screen.CrossChainOrderForm.pickTheNetworkWhereYouWantToGet', {}, "Pick the network where you want to get assets.")
-                : (!getTick.trim() ? t('screen.CrossChainOrderForm.enterTheTickerToGet', {}, "Enter the ticker to get.") : null),
-            'cross-chain-order-get-amount': !getOwnership && !isPlainPositive(getAmount) ? t('screen.CrossChainOrderForm.enterAPositiveAmountToGet', {}, "Enter a positive amount to get.") : null,
+                : (!getTick.trim() ? t('screen.CreateOrderForm.getTickerRequired', {}, "Enter the ticker to get.") : null),
+            'cross-chain-order-get-amount': !getOwnership && !isPlainPositive(getAmount) ? t('screen.CreateOrderForm.getAmountRequired', {}, "Enter a positive amount to get.") : null,
             'cross-chain-order-receive': !getAddress.trim()
                 ? t('screen.CrossChainOrderForm.receiveAddressOnIsRequired', { network: getDescriptor?.displayName || t('screen.CrossChainOrderForm.theGetNetwork', {}, "the get network") }, "Receive address on {network} is required.")
                 : null,
@@ -477,7 +478,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
                 onApprove: (_creds, composed) => {
                     if (actionParams.EXPIRATION
                         && Number(actionParams.EXPIRATION) <= Math.floor(Date.now() / 1000)) {
-                        const error = new Error(t('screen.CrossChainOrderForm.expirationMustBeAFutureDateAndTime', {}, "Expiration must be a future date and time."));
+                        const error = new Error(t('screen.CreateOrderForm.expirationInvalid', {}, "Expiration must be a future date and time."));
                         error.code = 'EXPIRATION_STALE';
                         throw error;
                     }
@@ -502,7 +503,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
                     chainId: giveChainId,
                     coinTicker: giveCoinTicker,
                     mandatory: nativeFee.mandatory,
-                    fallback: humanizeError(err, t('screen.CrossChainOrderForm.orderVerb', {}, "order")).message,
+                    fallback: humanizeError(err, t('screen.CreateOrderForm.orderLower', {}, "order")).message,
                 }));
         } finally {
             submitInFlightRef.current = false;
@@ -604,7 +605,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
             nested={stage === 'review' || stage === 'submitting'}
             onBack={handleBack}
             backDisabled={stage === 'submitting'}
-            title={stage === 'review' || stage === 'submitting' ? t('screen.CrossChainOrderForm.reviewOrder', {}, "Review Order") : t('screen.CrossChainOrderForm.crossChainOrder', {}, "Cross-Chain Order")}
+            title={stage === 'review' || stage === 'submitting' ? t('screen.CreateOrderForm.reviewOrder', {}, "Review Order") : t('screen.CrossChainOrderForm.crossChainOrder', {}, "Cross-Chain Order")}
             /* No My orders button on the form: the standard allows one action,
                and My orders has its own page and nav entry. The broadcast panel
                still links to it. */
@@ -771,7 +772,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
         return (
             <OwnAddressPickerScreen
                 variant={variant}
-                title={t('screen.CrossChainOrderForm.receiveAt', {}, "Receive At")}
+                title={t('screen.CreateOrderForm.receiveAtTitle', {}, "Receive At")}
                 walletId={walletId}
                 chainId={getChainId}
                 lockNetwork
@@ -864,20 +865,20 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
     const displayedRate = rate === '0' ? '< 0.00000001' : rate;
     const rateText = displayedRate && giveTickUpper && getTickUpper
         ? t('screen.CrossChainOrderForm.copy1', { giveTickUpper: giveTickUpper, displayedRate: displayedRate, getTickUpper: getTickUpper }, "1 {giveTickUpper} = {displayedRate} {getTickUpper}")
-        : t('screen.CrossChainOrderForm.enterBothAmountsToSeeTheRate', {}, "Enter both amounts to see the rate");
+        : t('screen.CreateOrderForm.rateMissing', {}, "Enter both amounts to see the rate");
     const rateLine = <RateLine text={rateText} />;
 
     // Order Terms reads the expiry: "3 months" or "Expires <time>".
     const termsParts = [];
     const expParam = expirationParam(expMode, expInput);
     if (expMode === 'default') termsParts.push(t('components.expiration.threeMonths', {}, "3 months"));
-    else termsParts.push(expParam ? t('screen.CrossChainOrderForm.expires', { formatLocalDateTime: formatLocalDateTime(Number(expParam)) }, "Expires {formatLocalDateTime}") : t('screen.CrossChainOrderForm.customExpiry', {}, "Custom expiry"));
+    else termsParts.push(expParam ? t('screen.CrossChainOrderForm.expires', { formatLocalDateTime: formatLocalDateTime(Number(expParam)) }, "Expires {formatLocalDateTime}") : t('screen.CreateOrderForm.customExpiry', {}, "Custom expiry"));
     // The standard's summaries join their parts with ", ".
     const termsSummary = joinSummary(...termsParts);
 
     const sideSummary = (tick, amount, ownership) => {
         const upper = tick.trim().toUpperCase();
-        if (!upper) return t('screen.CrossChainOrderForm.noTokenYet', {}, "No token yet");
+        if (!upper) return t('screen.CreateBetFeedForm.noTokenYet', {}, "No token yet");
         if (ownership) return t('screen.CrossChainOrderForm.ownershipOf', { upper: upper }, "Ownership of {upper}");
         return amount ? t('screen.CrossChainOrderForm.copy', { formatWithThousands: formatWithThousands(amount), upper: upper }, "{formatWithThousands} {upper}") : upper;
     };
@@ -975,7 +976,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
                 onOpenAsset: () => setGivePickerOpen(true),
                 amount: giveAmount,
                 onAmountChange: amountInput(setGiveAmount),
-                amountLabel: t('screen.CrossChainOrderForm.giveAmount', {}, "Give amount"),
+                amountLabel: t('screen.CreateOrderForm.giveAmount', {}, "Give amount"),
                 divisibility: giveTokenInfo?.divisibility,
                 ownership: giveOwnership,
                 ownershipHint: t('screen.CrossChainOrderForm.movesAsOnePieceWhenTheOrderFills', {}, "Moves as one piece when the order fills."),
@@ -994,10 +995,10 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
                 onOpenAsset: () => setGetPickerOpen(true),
                 amount: getAmount,
                 onAmountChange: amountInput(setGetAmount),
-                amountLabel: t('screen.CrossChainOrderForm.getAmount', {}, "Get amount"),
+                amountLabel: t('screen.CreateOrderForm.getAmount', {}, "Get amount"),
                 divisibility: getTokenInfo?.divisibility,
                 ownership: getOwnership,
-                ownershipHint: t('screen.CrossChainOrderForm.theMatcherHandsOverThisTokenName', {}, "The matcher hands over this token name."),
+                ownershipHint: t('screen.CreateOrderForm.getOwnershipHint', {}, "The matcher hands over this token name."),
             }}
             onFlip={getChainId ? flipSides : undefined}
             flipLabel={t('screen.CrossChainOrderForm.flipGiveAndGetNetworksIncluded', {}, "Flip give and get, networks included")}
@@ -1019,7 +1020,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
                         {!giveOwnership ? (
                             <AmountField
                                 id="cross-chain-order-give-amount"
-                                label={t('screen.CrossChainOrderForm.giveAmount', {}, "Give amount")}
+                                label={t('screen.CreateOrderForm.giveAmount', {}, "Give amount")}
                                 help={t('screen.CrossChainOrderForm.theAmountOfTheGiveTokenPlacedIn', {}, "The amount of the give token placed in escrow. The order waits on the network's order book and may fill in parts. Use Cross-chain swap for one all-or-nothing fill.")}
                                 amount={giveAmount}
                                 tick={giveTick}
@@ -1043,7 +1044,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
                         {!getOwnership ? (
                             <AmountField
                                 id="cross-chain-order-get-amount"
-                                label={t('screen.CrossChainOrderForm.getAmount', {}, "Get amount")}
+                                label={t('screen.CreateOrderForm.getAmount', {}, "Get amount")}
                                 help={t('screen.CrossChainOrderForm.theTotalAmountOfTheGetTokenRequired', {}, "The total amount of the get token required in exchange for the offered asset.")}
                                 amount={getAmount}
                                 tick={getTick}
@@ -1143,7 +1144,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
             {/* The main section, open, holds both sides in either view. */}
             <FormSection
                 id="order"
-                title={t('screen.CrossChainOrderForm.order', {}, "Order")}
+                title={t('screen.CreateOrderForm.order', {}, "Order")}
                 icon={Icon.MarketIcon}
                 {...bind('order')}
                 revealKey={revealOn(orderHasError)}
@@ -1151,7 +1152,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
             >
                 {/* One form either way (operator 2026-11-13): Quick | Full only
                     restyles this section's give and get inputs. */}
-                <ViewSwitch value={view} onChange={setView} label={t('screen.CrossChainOrderForm.orderInputStyle', {}, "Order input style")} inSection />
+                <ViewSwitch value={view} onChange={setView} label={t('screen.CreateOrderForm.inputStyle', {}, "Order input style")} inSection />
                 {view === 'quick' ? quickOrder : fullOrder}
             </FormSection>
             {/* Both ownership switches live in one optional section in both styles. */}
@@ -1170,7 +1171,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
             </FormSection>
             <FormSection
                 id="options"
-                title={t('screen.CrossChainOrderForm.orderTerms', {}, "Order Terms")}
+                title={t('screen.CreateOrderForm.orderTerms', {}, "Order Terms")}
                 icon={Icon.FilterIcon}
                 optional
                 {...bind('options')}

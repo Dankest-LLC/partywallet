@@ -76,6 +76,7 @@ import {
 import { customFeeReviewStop } from '../../flows/feeEstimate.js';
 import { normalizeProtocolFee } from '../../flows/protocolFeeRow.js';
 import styles from './IssueTokenForm.module.css';
+import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
 
 const chainRegistry = registryLib.defaultRegistry();
@@ -103,7 +104,7 @@ const isPositiveActionIndex = (value) => /^[0-9]+$/.test(String(value).trim())
 
 function expirationValidationError(mode, input, nowSec = Math.floor(Date.now() / 1000)) {
     if (mode === 'default') return null;
-    if (!input.trim()) return t('screen.CrossChainOrderForm.pickAnExpirationDateAndTimeOrChoose', {}, "Pick an expiration date and time, or choose a common term.");
+    if (!input.trim()) return t('screen.CreateOrderForm.expirationRequired', {}, "Pick an expiration date and time, or choose a common term.");
     const ms = Date.parse(input.trim());
     if (!Number.isFinite(ms)) return t('screen.CrossChainSwapForm.pickAValidExpirationDateAndTime', {}, "Pick a valid expiration date and time.");
     if (Math.floor(ms / 1000) <= nowSec) return t('screen.CrossChainSwapForm.expirationMustBeInTheFuture', {}, "Expiration must be in the future.");
@@ -363,7 +364,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
             const precisionError = tokenAmountPrecisionError(giveAmount, {
                 divisibility: giveTokenInfo?.divisibility,
                 tick: giveTick,
-                noun: t('screen.CrossChainOrderForm.giveAmount', {}, "Give amount"),
+                noun: t('screen.CreateOrderForm.giveAmount', {}, "Give amount"),
             });
             if (precisionError) return precisionError;
             if (giveBalance !== null && compareDecimalStrings(giveAmount, giveBalance) === 1) {
@@ -374,7 +375,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
             const precisionError = tokenAmountPrecisionError(getAmount, {
                 divisibility: getTokenInfo?.divisibility,
                 tick: getTick,
-                noun: t('screen.CrossChainOrderForm.getAmount', {}, "Get amount"),
+                noun: t('screen.CreateOrderForm.getAmount', {}, "Get amount"),
             });
             if (precisionError) return precisionError;
         }
@@ -382,8 +383,8 @@ export function CrossChainSwapForm({ walletId, onBack }) {
             const addressError = addressValidationError(getAddress, getDescriptor);
             if (addressError) return addressError;
         }
-        if (allowListIdx && !isPositiveActionIndex(allowListIdx)) return t('screen.CrossChainSwapForm.allowListIdMustBeAPositiveWhole', {}, "Allow-list ID must be a positive whole number.");
-        if (blockListIdx && !isPositiveActionIndex(blockListIdx)) return t('screen.CrossChainSwapForm.blockListIdMustBeAPositiveWhole', {}, "Block-list ID must be a positive whole number.");
+        if (allowListIdx && !isPositiveActionIndex(allowListIdx)) return t('screen.CreateOrderForm.allowListInvalid', {}, "Allow-list ID must be a positive whole number.");
+        if (blockListIdx && !isPositiveActionIndex(blockListIdx)) return t('screen.CreateOrderForm.blockListInvalid', {}, "Block-list ID must be a positive whole number.");
         if (memo.includes('|') || memo.includes(';')) return t('screen.CrossChainOrderForm.memoCanTContainOr', {}, "Memo can't contain \"|\" or \";\".");
         const memoError = memoLengthError(memo.trim()) || memoCharacterError(memo.trim());
         if (memoError) return memoError;
@@ -402,7 +403,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
         : rate;
     const rateText = displayedRate
         ? t('screen.CrossChainSwapForm.copy1', { toUpperCase: giveTick.trim().toUpperCase(), displayedRate: displayedRate, toUpperCase2: getTick.trim().toUpperCase() }, "1 {toUpperCase} = {displayedRate} {toUpperCase2}")
-        : t('screen.CrossChainOrderForm.enterBothAmountsToSeeTheRate', {}, "Enter both amounts to see the rate");
+        : t('screen.CreateOrderForm.rateMissing', {}, "Enter both amounts to see the rate");
 
     // Network fee for the give chain (the chain that pays the on-chain fee):
     // Low / Normal / Fast / Custom, editable via FeeSelector on the form
@@ -533,7 +534,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
                 onApprove: (prebuiltPsbt) => {
                     if (swapParams.EXPIRATION
                         && Number(swapParams.EXPIRATION) <= Math.floor(Date.now() / 1000)) {
-                        const error = new Error(t('screen.CrossChainOrderForm.expirationMustBeAFutureDateAndTime', {}, "Expiration must be a future date and time."));
+                        const error = new Error(t('screen.CreateOrderForm.expirationInvalid', {}, "Expiration must be a future date and time."));
                         error.code = 'EXPIRATION_STALE';
                         throw error;
                     }
@@ -577,7 +578,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
         if (!networkAvailable) return;
         markReviewAttempt();
         if (!fromAddress || !giveChainId || !getChainId) {
-            setFormError(t('screen.CrossChainOrderForm.pickASourceAddressFirst', {}, "Pick a source address first."));
+            setFormError(t('screen.CreateOrderForm.sourceAddressRequired', {}, "Pick a source address first."));
             return;
         }
         if (!giveTick.trim() || (!giveOwnership && !giveAmount)
@@ -592,7 +593,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
         if (validationError) return;
         // The memoized check keeps the clock of the last edit, so ask again now.
         if (expirationValidationError(expMode, expInput)) {
-            setFormError(t('screen.CrossChainOrderForm.expirationMustBeAFutureDateAndTime', {}, "Expiration must be a future date and time."));
+            setFormError(t('screen.CreateOrderForm.expirationInvalid', {}, "Expiration must be a future date and time."));
             return;
         }
         setFormError(null);
@@ -608,7 +609,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
         const freshExpirationError = expirationValidationError(expMode, expInput);
         if (validationError) return;
         if (freshExpirationError) {
-            setFormError(t('screen.CrossChainOrderForm.expirationMustBeAFutureDateAndTime', {}, "Expiration must be a future date and time."));
+            setFormError(t('screen.CreateOrderForm.expirationInvalid', {}, "Expiration must be a future date and time."));
             setSubmitError(null);
             setStage('form'); // i18n-ignore: internal state identifier
             return;
@@ -891,7 +892,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
         return (
             <OwnAddressPickerScreen
                 variant={variant}
-                title={t('screen.CrossChainOrderForm.receiveAt', {}, "Receive At")}
+                title={t('screen.CreateOrderForm.receiveAtTitle', {}, "Receive At")}
                 walletId={walletId}
                 chainId={getChainId}
                 lockNetwork
@@ -916,7 +917,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
                 chainId={giveChainId}
                 addresses={addressesByChain?.[giveChainId] || []}
                 filterType="2"
-                title={listPickerFor === 'allow' ? t('screen.CrossChainSwapForm.chooseAllowList', {}, "Choose Allow-List") : t('screen.CrossChainSwapForm.chooseBlockList', {}, "Choose Block-List")}
+                title={listPickerFor === 'allow' ? t('screen.CreateBetFeedForm.chooseAllowList', {}, "Choose Allow-List") : t('screen.CreateBetFeedForm.chooseBlockList', {}, "Choose Block-List")}
                 onSelect={(row) => {
                     const pick = { index: String(row.actionIndex), name: row.name };
                     if (listPickerFor === 'allow') { setAllowListIdx(row.actionIndex); setAllowListPick(pick); }
@@ -1033,7 +1034,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
     const expParam = expirationParam(expMode, expInput);
     const termsSummary = expMode === 'default'
         ? t('components.expiration.threeMonths', {}, "3 months")
-        : (expParam ? t('screen.CrossChainSwapForm.expires', { formatUnixSecondsLocal: formatUnixSecondsLocal(Number(expParam)) }, "Expires {formatUnixSecondsLocal}") : t('screen.CrossChainOrderForm.customExpiry', {}, "Custom expiry"));
+        : (expParam ? t('screen.CrossChainSwapForm.expires', { formatUnixSecondsLocal: formatUnixSecondsLocal(Number(expParam)) }, "Expires {formatUnixSecondsLocal}") : t('screen.CreateOrderForm.customExpiry', {}, "Custom expiry"));
     const listsParts = [];
     if (allowListIdx) listsParts.push(t('screen.CrossChainSwapForm.allowList', { allowListIdx: allowListIdx }, "Allow list #{allowListIdx}"));
     if (blockListIdx) listsParts.push(t('screen.CrossChainSwapForm.blockList', { blockListIdx: blockListIdx }, "Block list #{blockListIdx}"));
@@ -1042,7 +1043,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
 
     const sideSummary = (tick, amount, ownership) => {
         const upper = tick.trim().toUpperCase();
-        if (!upper) return t('screen.CrossChainOrderForm.noTokenYet', {}, "No token yet");
+        if (!upper) return t('screen.CreateBetFeedForm.noTokenYet', {}, "No token yet");
         if (ownership) return t('screen.CrossChainOrderForm.ownershipOf', { upper: upper }, "Ownership of {upper}");
         return amount ? t('screen.CrossChainOrderForm.copy', { formatWithThousands: formatWithThousands(amount), upper: upper }, "{formatWithThousands} {upper}") : upper;
     };
@@ -1109,9 +1110,9 @@ export function CrossChainSwapForm({ walletId, onBack }) {
                 onOpenAsset: () => setGivePickerOpen(true),
                 amount: giveAmount,
                 onAmountChange: amountInput(setGiveAmount),
-                amountLabel: t('screen.CrossChainOrderForm.giveAmount', {}, "Give amount"),
+                amountLabel: t('screen.CreateOrderForm.giveAmount', {}, "Give amount"),
                 ownership: giveOwnership,
-                ownershipHint: t('screen.CrossChainSwapForm.singleFillNoPartialMatches', {}, "Single fill, no partial matches."),
+                ownershipHint: t('screen.CreateOrderForm.singleFillHint', {}, "Single fill, no partial matches."),
                 balanceText: giveBalanceText,
                 onMax: onGiveMax || null,
                 maxDisabled: !giveBalance,
@@ -1126,9 +1127,9 @@ export function CrossChainSwapForm({ walletId, onBack }) {
                 onOpenAsset: () => setGetPickerOpen(true),
                 amount: getAmount,
                 onAmountChange: amountInput(setGetAmount),
-                amountLabel: t('screen.CrossChainOrderForm.getAmount', {}, "Get amount"),
+                amountLabel: t('screen.CreateOrderForm.getAmount', {}, "Get amount"),
                 ownership: getOwnership,
-                ownershipHint: t('screen.CrossChainOrderForm.theMatcherHandsOverThisTokenName', {}, "The matcher hands over this token name."),
+                ownershipHint: t('screen.CreateOrderForm.getOwnershipHint', {}, "The matcher hands over this token name."),
                 // Receive at is required here; Quick picks from the
                 // wallet, Full also takes a typed or pasted address.
                 address: (
@@ -1159,7 +1160,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
                         />
                         {giveOwnership ? null : (
                             <AmountField
-                                label={t('screen.CrossChainOrderForm.giveAmount', {}, "Give amount")}
+                                label={t('screen.CreateOrderForm.giveAmount', {}, "Give amount")}
                                 help={t('screen.CrossChainSwapForm.howManyOfTheGiveTokenToEscrow', {}, "How many of the give token to escrow for this cross-chain swap. The give side stays escrowed until a match, cancellation, or expiration.")}
                                 amount={giveAmount}
                                 tick={giveTick}
@@ -1193,7 +1194,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
                         />
                         {getOwnership ? null : (
                             <AmountField
-                                label={t('screen.CrossChainOrderForm.getAmount', {}, "Get amount")}
+                                label={t('screen.CreateOrderForm.getAmount', {}, "Get amount")}
                                 help={t('screen.CrossChainSwapForm.howManyOfTheGetTokenTheMatcher', {}, "How many of the get token the matcher must provide on the get network in exchange for your escrowed tokens.")}
                                 amount={getAmount}
                                 tick={getTick}
@@ -1235,7 +1236,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
                             valueText={pickedListText(allowListIdx, allowListPick)}
                             onOpenPicker={() => setListPickerFor('allow')} // i18n-ignore: internal state identifier
                             onClear={() => setAllowListIdx('')}
-                            clearLabel={t('screen.CrossChainSwapForm.clearAllowList', {}, "Clear allow list")}
+                            clearLabel={t('screen.CreateBetFeedForm.clearAllowList', {}, "Clear allow list")}
                         />
                         {/* i18n-ignore: test/unit/routes/sharedButtonUsage.test.js */}
                         <ListField
@@ -1245,7 +1246,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
                             valueText={pickedListText(blockListIdx, blockListPick)}
                             onOpenPicker={() => setListPickerFor('block')} // i18n-ignore: internal state identifier
                             onClear={() => setBlockListIdx('')}
-                            clearLabel={t('screen.CrossChainSwapForm.clearBlockList', {}, "Clear block list")}
+                            clearLabel={t('screen.CreateBetFeedForm.clearBlockList', {}, "Clear block list")}
                         />
         </>
     );
@@ -1351,7 +1352,7 @@ export function CrossChainSwapForm({ walletId, onBack }) {
                 optional
                 {...bind('ownership')}
                 summary={giveOwnership || getOwnership
-                    ? t('screen.CrossChainSwapForm.singleFill', {}, "Single fill")
+                    ? t('screen.CreateOrderForm.singleFill', {}, "Single fill")
                     : t('screen.CrossChainOrderForm.amounts', {}, "Amounts")}
             >
                 {giveOwnershipToggle}

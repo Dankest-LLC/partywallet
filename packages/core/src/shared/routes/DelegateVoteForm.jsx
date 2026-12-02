@@ -53,6 +53,7 @@ import '../../i18n/locales/en/execute.js';
 import '../../i18n/locales/en/governance.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/unbindForm.js';
+import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
 
 const chainRegistry = registryLib.defaultRegistry();
@@ -327,8 +328,8 @@ function DelegateVoteFormState({ mode = 'delegate', walletId, chainId: initialCh
             setFormError('The selected source address is not valid for this network.');
             return;
         }
-        if (!tick.trim()) { setFormError(t('screen.DelegateVoteForm.governanceTokenIsRequired', {}, "Governance token is required.")); return; }
-        const tickError = tickerReferenceError(tick, { noun: t('screen.DelegateVoteForm.governanceToken', {}, "Governance token") });
+        if (!tick.trim()) { setFormError(t('screen.CreatePollForm.governanceTokenRequired', {}, "Governance token is required.")); return; }
+        const tickError = tickerReferenceError(tick, { noun: t('screen.CreatePollForm.governanceToken', {}, "Governance token") });
         if (tickError) { setFormError(tickError); return; }
         if (!isClear && !delegateTo.trim()) { setFormError(t('screen.DelegateVoteForm.delegateToAddressIsRequired', {}, "Delegate-to address is required.")); return; }
         if (!isClear && (!descriptor?.coin || !descriptor?.networkKind || !isValidAddressForChain(
@@ -582,7 +583,7 @@ function DelegateVoteFormState({ mode = 'delegate', walletId, chainId: initialCh
         tick.trim() ? tick.trim().toUpperCase() : null,
         !isClear && delegateTo.trim() ? <>{t('screen.DelegateVoteForm.to', {}, "to")}{' '}<SummaryAddress address={delegateTo} /></> : null,
         isClear && clear.delegate ? <>{t('components.openOrdersPanel.from', {}, "from")}{' '}<SummaryAddress address={clear.delegate} /></> : null,
-    ], ' ') || t('screen.CrossChainOrderForm.noTokenYet', {}, "No token yet");
+    ], ' ') || t('screen.CreateBetFeedForm.noTokenYet', {}, "No token yet");
 
     return wrap(
         <FormFrame
@@ -645,7 +646,7 @@ function DelegateVoteFormState({ mode = 'delegate', walletId, chainId: initialCh
                 summary={delegationSummary}
             >
             <TokenField
-                label={t('screen.DelegateVoteForm.governanceToken', {}, "Governance token")}
+                label={t('screen.CreatePollForm.governanceToken', {}, "Governance token")}
                 help={t('screen.DelegateVoteForm.theTokenWhoseVotingWeightYouAreDelegating', {}, "The token whose voting weight you are delegating or clearing the delegation for.")}
                 value={tick && chainId ? { chainId, tick } : null}
                 onOpenPicker={() => setTokenPickerOpen(true)}

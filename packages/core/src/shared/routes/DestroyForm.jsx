@@ -71,6 +71,7 @@ import { submitFailureMessage } from '../utils/submitFailureMessage.js';
 import { tickerReferenceError } from '../utils/tickerGrammar.js';
 import { isExactTypedConfirmation } from '../../flows/typedConfirmation.js';
 import { destroyRefusalFor } from '../../registry/destroyPolicy.js';
+import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
 
 const chainRegistry = registryLib.defaultRegistry();
@@ -410,7 +411,7 @@ export function DestroyForm({ walletId, onBack, initialChainId, initialTick, ini
         const feeStop = customFeeReviewStop({ feePick, tiers: feeTiers, estimate: feeCustomEstimate });
         if (feeStop) { setFormError(feeStop.formError); return; }
         if (!chainId || !fromAddress) {
-            setFormError(t('screen.CrossChainOrderForm.pickASourceAddressFirst', {}, "Pick a source address first."));
+            setFormError(t('screen.CreateOrderForm.sourceAddressRequired', {}, "Pick a source address first."));
             return;
         }
         if (!ticker.trim()) {

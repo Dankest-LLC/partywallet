@@ -143,7 +143,7 @@ describe('action forms open on Network, then From (U60)', () => {
         // The one Staking form: the action control first (ruling 2026-11-13),
         // then Stake On, then each action's own fields (Mode, Token, Amount,
         // the signing key).
-        ['StakingForm', '<FromSection', '<FormSection', '{toggle}', '<TargetField', 'label="Mode"', 'label="Token"', '<AmountField', 'label={cfg.key.label}'],
+        ['StakingForm', '<FromSection', '<FormSection', '{toggle}', '<TargetField', "label={t('screen.StakingForm.mode', undefined, 'Mode')}", "label={t('send.fields.token', undefined, 'Token')}", '<AmountField', 'label={cfg.key.label}'],
     ])('%s orders its first fields', (name, ...markers) => {
         const body = read(name);
         const form = body.slice(body.lastIndexOf('<FormFrame')).replace(/\s+/g, ' ');
