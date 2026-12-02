@@ -11,7 +11,7 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DexHeaderSlot } from '../components/dexHeaderSlot.js';
-import { Button, EmptyState, Icon, ListPage, PageHeader, Screen, Select, Skeleton, StatusMessage, Tabs } from '@xchain-wallet/core/ui';
+import { Button, Icon, ListPage, PageHeader, Screen, Select, StatusMessage, Tabs } from '@xchain-wallet/core/ui';
 import { InPageScreen } from '@xchain-wallet/core/ui/navHistory.js';
 import { flows as flowsLib } from '@xchain-wallet/core';
 import { getLocale, t } from '../../i18n/index.js';
@@ -73,7 +73,7 @@ import { PartyWalletSourceMessaging } from '../../../../party/src/demo/WalletSou
  * @param {string} props.tick2
  * @param {() => void} [props.onBack] the page header's Back; an embedded panel has no header
  * @param {() => void} [props.onSwap] renders the reverse-pair control; reopens the market with tick1/tick2 flipped
- * @param {(trade: { side: 'buy' | 'sell', mode: 'swap' | 'market', price?: string, pick?: number }) => void} [props.onTrade]
+ * @param {(trade: { side: 'buy' | 'sell', mode: 'market', price?: string, pick?: number }) => void} [props.onTrade]
  *   Opens the Trade page route (web, desktop and the extension popup route it).
  *   A host that leaves it out (an embedded Market view) opens the page in place here.
  * @param {boolean} [props.embedded] drawn as the DEX's right panel beside the market list:
@@ -98,9 +98,6 @@ function MarketViewScreen({ walletId, chainId, tick1, tick2, onBack, onSwap, onT
     // the panels' own empty states, never fabricated prices/trades.
     const demo = flowsLib.isDemoWallet(walletId);
 
-    const [summaryLoading, setSummaryLoading] = useState(true);
-    const [summaryError, setSummaryError] = useState(/** @type {string | null} */ (null));
-    const [marketMissing, setMarketMissing] = useState(false);
     // A book pick carries a count, so picking the same price again
     // after editing it fills the field again on the Trade page.
     const pickRef = useRef(0);
@@ -113,36 +110,11 @@ function MarketViewScreen({ walletId, chainId, tick1, tick2, onBack, onSwap, onT
     const numberLocale = settings?.language || getLocale();
     // The Trade page shown in place, for a shell with no route for it.
     const [localTrade, setLocalTrade] = useState(/** @type {any} */ (null));
-    // The market, price and order-book loads share one page error and one reload.
+    // The price and order-book loads share one page error and one reload.
     const loadFailures = usePageLoadFailures();
     const [reloadKey, setReloadKey] = useState(0);
 
-    useEffect(() => {
-        let cancelled = false;
-        setSummaryLoading(true);
-        setSummaryError(null);
-        setMarketMissing(false);
-        if (demo) {
-            // A demo wallet's markets are the local samples; the explorer has no
-            // record of them, so asking it would show a load error on every one.
-            setSummaryLoading(false);
-            return undefined;
-        }
-        messaging.getMarket({ chainId, tick1, tick2 })
-            .then((summary) => {
-                if (!cancelled) {
-                    setSummaryLoading(false);
-                    setMarketMissing(summary == null);
-                }
-            })
-            .catch((err) => {
-                if (!cancelled) {
-                    setSummaryLoading(false);
-                    setSummaryError(readFailureMessage(err, 'load this market'));
-                }
-            });
-        return () => { cancelled = true; };
-    }, [messaging, chainId, tick1, tick2, reloadKey, demo]);
+    // PartyWallet fork seam: Let the order book own the protocol order and asset reads.
 
     useEffect(() => {
         setLocalTrade(null);
@@ -189,9 +161,8 @@ function MarketViewScreen({ walletId, chainId, tick1, tick2, onBack, onSwap, onT
     const panelKey = `${marketKey}:${reloadKey}`;
     const { report: reportFailure } = loadFailures;
     useEffect(() => {
-        reportFailure('market details', Boolean(summaryError));
         reportFailure('prices', Boolean(historyError));
-    }, [reportFailure, summaryError, historyError]);
+    }, [reportFailure, historyError]);
     const failedLoads = LOAD_ORDER.filter((label) => loadFailures.failed.includes(label));
 
     // The chart behind the card plots the trade history's closing
@@ -471,15 +442,6 @@ function MarketViewScreen({ walletId, chainId, tick1, tick2, onBack, onSwap, onT
         </div>
     );
 
-    if (marketMissing) {
-        return wrap(
-            <EmptyState
-                title={t('market.notFound.title')}
-                body={t('market.notFound.body')}
-            />,
-        );
-    }
-
     return wrap(
         <div className={embedded ? styles.layout : `${styles.layout} ${styles.layoutResponsive}`} data-market-layout={embedded ? 'single' : 'responsive'}>
             {/* Two columns when the page is wide enough (card and Buy / Sell on the left,
@@ -490,30 +452,21 @@ function MarketViewScreen({ walletId, chainId, tick1, tick2, onBack, onSwap, onT
             <div
                 role="region"
                 aria-label={t('market.summary')}
-                aria-busy={summaryLoading || undefined}
                 className={styles.summary}
             >
-                {summaryLoading ? (
-                    <div role="status" aria-label={t('market.loading')}>
-                        <Skeleton height={190} />
-                    </div>
-                ) : (
-                    <>
-                        <RouteErrorBoundary variant="compact" resetKey={`${marketKey}:ticker`}>
-                            {headerCard}
-                        </RouteErrorBoundary>
-                        {failedLoads.length === 0 && priceIsStale ? (
-                            <StatusMessage
-                                recovery={{
-                                    label: t('market.refreshPrices'),
-                                    onAction: () => setHistoryRetryKey((key) => key + 1),
-                                }}
-                            >
-                                {t('market.stalePrice')}
-                            </StatusMessage>
-                        ) : null}
-                    </>
-                )}
+                <RouteErrorBoundary variant="compact" resetKey={`${marketKey}:ticker`}>
+                    {headerCard}
+                </RouteErrorBoundary>
+                {failedLoads.length === 0 && priceIsStale ? (
+                    <StatusMessage
+                        recovery={{
+                            label: t('market.refreshPrices'),
+                            onAction: () => setHistoryRetryKey((key) => key + 1),
+                        }}
+                    >
+                        {t('market.stalePrice')}
+                    </StatusMessage>
+                ) : null}
             </div>
 
             {/* Buy and Sell open the Trade page on that side. */}
@@ -524,7 +477,7 @@ function MarketViewScreen({ walletId, chainId, tick1, tick2, onBack, onSwap, onT
                     block
                     icon={<BuyGlyph />}
                     className={styles.tradeButton}
-                    onClick={() => openTrade({ side: 'buy', mode: 'swap' })}
+                    onClick={() => openTrade({ side: 'buy', mode: 'market' })}
                 >
                     {t('components.placeOrderPanel.buy')}
                 </Button>
@@ -534,7 +487,7 @@ function MarketViewScreen({ walletId, chainId, tick1, tick2, onBack, onSwap, onT
                     block
                     icon={<SellGlyph />}
                     className={styles.tradeButton}
-                    onClick={() => openTrade({ side: 'sell', mode: 'swap' })}
+                    onClick={() => openTrade({ side: 'sell', mode: 'market' })}
                 >
                     {t('components.placeOrderPanel.sell')}
                 </Button>
@@ -605,7 +558,7 @@ function MarketViewScreen({ walletId, chainId, tick1, tick2, onBack, onSwap, onT
 }
 
 // The order the page error names what could not load.
-const LOAD_ORDER = ['market details', 'prices', 'order book', 'recent trades', 'your orders'];
+const LOAD_ORDER = ['prices', 'order book', 'recent trades', 'your orders'];
 
 // The card's range buttons, each with the window it plots and the
 // bucket its closes are taken at. YTD is left out.
