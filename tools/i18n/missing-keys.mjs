@@ -63,7 +63,10 @@ async function loadLocale(locale) {
         throw error;
     }
 
-    const modules = await importFiles(files);
+    const screenFiles = await javascriptFiles(join(directory, 'screens'), {
+        optional: true,
+    });
+    const modules = await importFiles([...files, ...screenFiles]);
     return Object.assign({}, ...modules.map((module) => module.default));
 }
 
