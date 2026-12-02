@@ -169,7 +169,7 @@ struct AlertDetailContent: View {
                     }
                 }
             }
-            Button(action: openOnPhone) {
+            Button(action: { openOnPhone() }) {
                 Label(LocalizedStringKey("w4.openOnPhone"), systemImage: "iphone")
             }
             .accessibilityLabel(Text(verbatim: controlLabel("w4.openOnPhone")))
