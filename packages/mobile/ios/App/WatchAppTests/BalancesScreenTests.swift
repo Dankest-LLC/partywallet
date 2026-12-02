@@ -7,87 +7,33 @@ import XCTest
 
 @MainActor
 final class BalancesScreenTests: XCTestCase {
-    func testRenderedBodyContainsCrownHeaderToolbarAndRowNavigation() {
+    func testRenderedBodyContainsOnlyHeaderTokenRowsAndGearMenu() {
         let screen = make(inbox: [item("alert", read: false)])
         let content = renderedContent(in: screen.body)
 
         XCTAssertTrue(content.typeNames.contains { $0.contains("DigitalCrown") })
-        XCTAssertTrue(content.typeNames.contains { $0.contains("BalancesHeaderButton") })
+        XCTAssertTrue(content.typeNames.contains { $0.contains("List") })
         XCTAssertTrue(content.typeNames.contains { $0.contains("NavigationLink") })
-        XCTAssertTrue(content.typeNames.contains { $0.contains("HandGestureShortcut") })
         XCTAssertEqual(Set(content.selections.map(\.id)), ["r1", "r2"])
+        XCTAssertTrue(content.strings.contains("$8.00"))
+        XCTAssertTrue(content.strings.contains("gearshape"))
+        XCTAssertFalse(content.strings.contains("bell"))
+        XCTAssertFalse(content.strings.contains("qrcode"))
+        XCTAssertFalse(content.strings.contains("info.circle"))
+        XCTAssertFalse(content.strings.contains("w1.requestWaiting"))
+        XCTAssertFalse(content.strings.contains("w1.refresh"))
+        XCTAssertEqual(content.menuSelections.count, 1)
         XCTAssertEqual(BalancesScreen.crownStep, 1)
         XCTAssertEqual(screen.crownUpperBound, 1)
     }
 
-    func testHeaderAndDoubleTapButtonsDriveTheSameToggle() throws {
+    func testHeaderIsNotInteractiveAndDoesNotChangeMode() throws {
         var recorded: [WatchUnitsMode] = []
         let screen = make(mode: .fiat, setMode: { recorded.append($0) })
         let header = try XCTUnwrap(screen.display.header)
-        let headerBody = screen.headerButton(header).body
-        let shortcut = screen.doubleTapShortcut
-        let headerContent = renderedContent(in: headerBody)
-        let shortcutContent = renderedContent(in: shortcut)
-        let headerButton = try XCTUnwrap(renderedButtons(in: headerBody).first)
-        let shortcutButton = try XCTUnwrap(renderedButtons(in: shortcut).first)
 
-        XCTAssertTrue(headerContent.typeNames.contains { $0.hasPrefix("SwiftUI.Button<") })
-        XCTAssertTrue(shortcutContent.typeNames.contains { $0.hasPrefix("SwiftUI.Button<") })
-        XCTAssertTrue(shortcutContent.typeNames.contains { $0.contains("HandGestureShortcut") })
-        XCTAssertTrue(invokeAction(in: headerButton))
-        XCTAssertTrue(invokeAction(in: shortcutButton))
-
-        XCTAssertEqual(recorded, [.units, .units])
-    }
-
-    func testHeaderSwitchesUnitsToFiat() throws {
-        var recorded: WatchUnitsMode?
-        let screen = make(mode: .units, setMode: { recorded = $0 })
-        let header = try XCTUnwrap(screen.display.header)
-        let button = try XCTUnwrap(renderedButtons(in: screen.headerButton(header).body).first)
-
-        XCTAssertTrue(invokeAction(in: button))
-        XCTAssertEqual(recorded, .fiat)
-    }
-
-    func testToolbarButtonsOpenTheirRenderedDestinations() throws {
-        var opened: [WatchScreen] = []
-        let screen = make(open: { opened.append($0) })
-        let buttons = try XCTUnwrap(renderedToolbarButtons(in: screen.body))
-
-        XCTAssertEqual(buttons.count, 3)
-        XCTAssertEqual(
-            Set(buttons.flatMap { renderedContent(in: $0).strings }),
-            ["bell", "qrcode", "info.circle"]
-        )
-        for button in buttons {
-            XCTAssertTrue(invokeAction(in: button))
-        }
-
-        XCTAssertEqual(opened, [.alerts, .receive, .status])
-    }
-
-    func testToggleIsIgnoredOnTestNetwork() throws {
-        var recorded: WatchUnitsMode?
-        let screen = make(isTest: true, setMode: { recorded = $0 })
-        let header = try XCTUnwrap(screen.display.header)
-        let button = try XCTUnwrap(renderedButtons(in: screen.headerButton(header).body).first)
-
-        XCTAssertTrue(invokeAction(in: button))
-        XCTAssertNil(recorded)
-    }
-
-    func testUnreadCountsOnlyUnreadInboxItems() throws {
-        let screen = make(inbox: [
-            item("a", read: false), item("b", read: true), item("c", read: false)
-        ])
-
-        XCTAssertEqual(screen.unread, 2)
-        XCTAssertTrue(
-            try XCTUnwrap(renderedToolbarButtons(in: screen.body))
-                .flatMap { renderedContent(in: $0).strings }
-                .contains("bell.badge")
-        )
+        XCTAssertTrue(renderedButtons(in: screen.headerView(header)).isEmpty)
+        XCTAssertTrue(recorded.isEmpty)
     }
 
     func testDisplayFollowsModeAndUsesSharedPresenterTypes() {
@@ -101,41 +47,28 @@ final class BalancesScreenTests: XCTestCase {
         XCTAssertEqual(units.lines.first?.primary?.text, "1.5 BTC")
     }
 
-    func testNilSnapshotShowsLoadingWithoutRows() {
+    func testNilSnapshotRendersNoBalanceRows() {
         let screen = BalancesScreen(
             snapshot: nil, mode: nil, phoneReachable: true, now: nil,
             setMode: { _ in }, open: { _ in }
         )
+        let content = renderedContent(in: screen.body)
 
         XCTAssertEqual(screen.display.banners, ["state.loading"])
         XCTAssertTrue(screen.rows.isEmpty)
-        XCTAssertEqual(screen.unread, 0)
-    }
-
-    private func invokeAction(in value: Any, depth: Int = 0) -> Bool {
-        guard depth < 40 else { return false }
-        for child in Mirror(reflecting: value).children {
-            if child.label == "action", let action = child.value as? (() -> Void) {
-                action()
-                return true
-            }
-            if child.label == "closure",
-               let action = child.value as? (@MainActor () -> Void) {
-                action()
-                return true
-            }
-            if invokeAction(in: child.value, depth: depth + 1) { return true }
-        }
-        return false
+        XCTAssertFalse(content.strings.contains("state.loading"))
+        XCTAssertEqual(content.menuSelections.count, 1)
     }
 
     private func renderedContent(in value: Any) -> (
         strings: Set<String>,
         selections: [BalanceSelection],
+        menuSelections: [WatchMenuSelection],
         typeNames: Set<String>
     ) {
         var strings = Set<String>()
         var selections: [BalanceSelection] = []
+        var menuSelections: [WatchMenuSelection] = []
         var typeNames = Set<String>()
         var visited = Set<ObjectIdentifier>()
 
@@ -144,6 +77,7 @@ final class BalancesScreenTests: XCTestCase {
             typeNames.insert(String(reflecting: type(of: value)))
             if let string = value as? String { strings.insert(string) }
             if let selection = value as? BalanceSelection { selections.append(selection) }
+            if let selection = value as? WatchMenuSelection { menuSelections.append(selection) }
 
             let mirror = Mirror(reflecting: value)
             if mirror.displayStyle == .class {
@@ -154,7 +88,7 @@ final class BalancesScreenTests: XCTestCase {
         }
 
         visit(value, depth: 0)
-        return (strings, selections, typeNames)
+        return (strings, selections, menuSelections, typeNames)
     }
 
     private func renderedButtons(in value: Any) -> [Any] {
@@ -173,19 +107,6 @@ final class BalancesScreenTests: XCTestCase {
 
         visit(value, depth: 0)
         return buttons
-    }
-
-    private func renderedToolbarButtons(in value: Any, depth: Int = 0) -> [Any]? {
-        guard depth < 40 else { return nil }
-        if let toolbar = value as? BalancesToolbar {
-            return renderedButtons(in: toolbar.body)
-        }
-        for child in Mirror(reflecting: value).children {
-            if let buttons = renderedToolbarButtons(in: child.value, depth: depth + 1) {
-                return buttons
-            }
-        }
-        return nil
     }
 
     private func make(

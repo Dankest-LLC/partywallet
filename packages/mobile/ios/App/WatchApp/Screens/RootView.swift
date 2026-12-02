@@ -85,11 +85,12 @@ final class RootViewModel: ObservableObject {
 
     func setMode(_ newMode: WatchUnitsMode) {
         guard let snapshot else { return }
-        mode = prefs.toggleUnits(
+        mode = prefs.setUnitsMode(
+            newMode,
             unitDefault: snapshot.unitDefault,
             isTest: snapshot.network.isTest
         )
-        assert(mode == newMode)
+        assert(mode == newMode || snapshot.network.isTest)
     }
 
     func setHideAmounts(_ hidden: Bool) {
@@ -190,6 +191,9 @@ struct RootContent: View {
             .navigationDestination(for: BalanceSelection.self) {
                 tokenDetail($0.id)
             }
+            .navigationDestination(for: WatchMenuSelection.self) { _ in
+                menu
+            }
             .navigationDestination(for: AlertSelection.self) {
                 alertDetail($0.id)
             }
@@ -198,15 +202,7 @@ struct RootContent: View {
     @ViewBuilder
     private var root: some View {
         if WatchScreenGraph.root(hasSnapshot: model.hasSnapshot, enabled: model.enabled) == .balances {
-            VStack(spacing: 0) {
-                if model.snapshot?.request.id.isEmpty == false {
-                    NavigationLink(value: WatchScreen.alertDetail) {
-                        Label("w1.requestWaiting", systemImage: "iphone.badge.exclamationmark")
-                    }
-                    .buttonStyle(.bordered)
-                }
-                balances
-            }
+            balances
         } else {
             NotSetUpScreen(textKey: WatchScreenGraph.notSetUpTextKey(
                 hasSnapshot: model.hasSnapshot,
@@ -225,6 +221,17 @@ struct RootContent: View {
             open: open
         )
         .privacySensitive(redaction.redacted)
+    }
+
+    private var menu: some View {
+        WatchMenuScreen(
+            mode: model.mode ?? .units,
+            isTestNetwork: model.snapshot?.network.isTest ?? false,
+            unreadCount: model.snapshot?.inbox.filter { !$0.read }.count ?? 0,
+            waitingCount: model.snapshot?.request.id.isEmpty == false ? 1 : 0,
+            setMode: model.setMode,
+            open: open
+        )
     }
 
     @ViewBuilder
