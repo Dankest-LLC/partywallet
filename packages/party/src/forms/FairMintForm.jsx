@@ -19,6 +19,7 @@ import {
     useActionConfirmFlow,
 } from '../../../core/src/shared/hooks/useActionConfirmFlow.js';
 import { useMessaging, screenVariantFor } from '../../../core/src/shared/useMessaging.js';
+import { getOpenFairMinters } from '../sdk/fairMinters.js';
 
 const POSITIVE_DECIMAL = /^\d+(?:\.\d{1,8})?$/;
 
@@ -80,10 +81,11 @@ function minterLabel(row) {
 
 function fairMinterReader(messaging, override) {
     if (typeof override === 'function') return override;
-    return messaging?.getOpenFairMinters
+    const shellReader = messaging?.getOpenFairMinters
         || messaging?.getFairMinters
-        || messaging?.getFairminters
-        || null;
+        || messaging?.getFairminters;
+    if (typeof shellReader === 'function') return (request) => shellReader(request);
+    return (request) => getOpenFairMinters({ ...request, messaging });
 }
 
 /** Load the named route export without adding it to a shell's startup bundle. */
