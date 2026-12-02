@@ -50,10 +50,16 @@
     <string name="state_version">Version</string>
     <string name="state_watch_disabled">Show wallet on watch is off on your phone</string>
     <string name="w1_empty">No balances yet</string>
+    <string name="w1_menu">Menu</string>
+    <string name="w1_no_usd_test_networks">No USD price on test networks</string>
     <string name="w1_receive">Receive</string>
     <string name="w1_refresh">Refresh</string>
     <string name="w1_request_waiting">1 request waiting</string>
+    <string name="w1_requests">Requests</string>
+    <string name="w1_show_amounts_in">Show amounts in</string>
     <string name="w1_title">Balances</string>
+    <string name="w1_units">Units</string>
+    <string name="w1_usd">USD</string>
     <string name="w2_change24h">24 h change</string>
     <string name="w2_creator">Creator</string>
     <string name="w2_description">Description</string>

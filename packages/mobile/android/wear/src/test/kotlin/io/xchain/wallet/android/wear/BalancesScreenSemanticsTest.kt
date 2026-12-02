@@ -14,7 +14,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToNode
-import io.xchain.wallet.android.wear.data.WatchDisplayRules.UnitsMode
 import io.xchain.wallet.android.wear.ui.BalanceLine
 import io.xchain.wallet.android.wear.ui.BalanceText
 import io.xchain.wallet.android.wear.ui.BalancesDisplay
@@ -65,13 +64,7 @@ class BalancesScreenSemanticsTest {
                         ageLine = null,
                         requestKey = null,
                     ),
-                    mode = UnitsMode.FIAT,
-                    isTestNetwork = false,
-                    unread = 0,
-                    onModeChange = {},
-                    onAlerts = {},
-                    onReceive = {},
-                    onStatus = {},
+                    onMenu = {},
                 )
             }
         }
