@@ -210,6 +210,8 @@ export function DispenserExplorer({ onOpenDispenser, onBack }) {
         ...browse.entries.map(({ cid, row }) => ({ chainId: cid, row })),
     ], [rowsByChain, browse.entries]);
     const oracleFeedsFor = useOracleFeeds(messaging, oracleEntries);
+    // PartyWallet fork seam: Resolve protocol oracle currencies for cent-denominated prices.
+    const protocolOracleCurrencyFor = useProtocolOracleCurrencies(messaging, oracleEntries);
 
     function fetchLane(lane, cid, q, page) {
         return lane === 'token'
@@ -454,6 +456,7 @@ export function DispenserExplorer({ onOpenDispenser, onBack }) {
                     query={lastQueried}
                     onOpenDispenser={onOpenDispenser}
                     oracleFeedsFor={oracleFeedsFor}
+                    protocolOracleCurrencyFor={protocolOracleCurrencyFor}
                     onLoadMore={handleLoadMore}
                     onRetry={() => runSearch(lastQueried)}
                     onReset={clearSearch}
@@ -467,6 +470,7 @@ export function DispenserExplorer({ onOpenDispenser, onBack }) {
                     noNetworks={Boolean(settings) && chains.length === 0}
                     onOpenDispenser={onOpenDispenser}
                     oracleFeedsFor={oracleFeedsFor}
+                    protocolOracleCurrencyFor={protocolOracleCurrencyFor}
                     onRetry={() => setBrowseReload((n) => n + 1)}
                 />
             )}
@@ -479,7 +483,7 @@ export function DispenserExplorer({ onOpenDispenser, onBack }) {
  * The nothing-typed view. Icon tabs over one card list; only the
  * chosen tab's order shows. The tabs re-sort rows already loaded.
  */
-function BrowsePane({ tab, onTabChange, browse, ready, noNetworks, onOpenDispenser, oracleFeedsFor, onRetry }) {
+function BrowsePane({ tab, onTabChange, browse, ready, noNetworks, onOpenDispenser, oracleFeedsFor, protocolOracleCurrencyFor, onRetry }) {
     const sorted = useMemo(() => rankBrowse(browse.entries, tab), [browse.entries, tab]);
     const current = BROWSE_TABS.find((item) => item.id === tab) || BROWSE_TABS[0];
     let body;
@@ -511,15 +515,22 @@ function BrowsePane({ tab, onTabChange, browse, ready, noNetworks, onOpenDispens
                 {/* The tabs sit directly above the list (G41); the order each
                     tab uses is its tooltip, not a loose line between them. */}
                 <div className={local.cardList}>
-                    {sorted.map(({ cid, row }, index) => (
-                        <DispenserExplorerCard
-                            key={`${cid}:${String(actionRowIdentity(row) ?? index)}`}
-                            chainId={cid}
-                            row={row}
-                            priceLabel={dispenserFillPriceLabel(row, oracleFeedsFor(cid, row))}
-                            onSelect={() => onOpenDispenser(cid, String(row.action_index))}
-                        />
-                    ))}
+                    {sorted.map(({ cid, row }, index) => {
+                        const displayRow = protocolDisplayRow(row);
+                        return (
+                            <DispenserExplorerCard
+                                key={`${cid}:${String(actionRowIdentity(row) ?? index)}`}
+                                chainId={cid}
+                                row={displayRow}
+                                priceLabel={protocolDispenserPriceLabel(
+                                    row,
+                                    oracleFeedsFor(cid, row),
+                                    protocolOracleCurrencyFor(cid, row),
+                                )}
+                                onSelect={() => onOpenDispenser(cid, String(row.action_index))}
+                            />
+                        );
+                    })}
                 </div>
             </>
         );
@@ -548,7 +559,7 @@ function BrowsePane({ tab, onTabChange, browse, ready, noNetworks, onOpenDispens
  * Sellers (address-lane rows by seller). Each group row opens its cards; a
  * search with one group opens it straight away.
  */
-function ResultsPane({ rowsByChain, searching, query, onOpenDispenser, oracleFeedsFor, onLoadMore, onRetry, onReset }) {
+function ResultsPane({ rowsByChain, searching, query, onOpenDispenser, oracleFeedsFor, protocolOracleCurrencyFor, onLoadMore, onRetry, onReset }) {
     const [toggled, setToggled] = useState(/** @type {Record<string, boolean>} */ ({}));
     useEffect(() => { setToggled({}); }, [query]);
     const groups = useMemo(() => groupResults(rowsByChain), [rowsByChain]);
@@ -596,15 +607,22 @@ function ResultsPane({ rowsByChain, searching, query, onOpenDispenser, oracleFee
     const groupCount = groups.tokens.length + groups.sellers.length;
     const isOpen = (key) => (key in toggled ? toggled[key] : groupCount <= 3);
     const toggle = (key) => setToggled((current) => ({ ...current, [key]: !isOpen(key) }));
-    const renderCards = (items) => items.map(({ cid, row }, index) => (
-        <DispenserExplorerCard
-            key={`${cid}:${String(actionRowIdentity(row) ?? index)}`}
-            chainId={cid}
-            row={row}
-            priceLabel={dispenserFillPriceLabel(row, oracleFeedsFor(cid, row))}
-            onSelect={() => onOpenDispenser(cid, String(row.action_index))}
-        />
-    ));
+    const renderCards = (items) => items.map(({ cid, row }, index) => {
+        const displayRow = protocolDisplayRow(row);
+        return (
+            <DispenserExplorerCard
+                key={`${cid}:${String(actionRowIdentity(row) ?? index)}`}
+                chainId={cid}
+                row={displayRow}
+                priceLabel={protocolDispenserPriceLabel(
+                    row,
+                    oracleFeedsFor(cid, row),
+                    protocolOracleCurrencyFor(cid, row),
+                )}
+                onSelect={() => onOpenDispenser(cid, String(row.action_index))}
+            />
+        );
+    });
     // Paging and failures stay per lane and chain, under the section they feed.
     const laneFooter = (lane) => entries
         .filter(([key, state]) => key !== '_error' && state.lane === lane)
@@ -762,7 +780,8 @@ function browseSeeds(marketReads, limit) {
  * @returns {number | null}
  */
 function unitPrice(row) {
-    if (isDispenserPriceStale(row) || isOraclePricedRow(row) || row?.fiat_code) return null;
+    if (isDispenserPriceStale(row) || isOraclePricedRow(row)
+        || protocolOracleCents(row) != null || row?.fiat_code) return null;
     const give = Number(row?.give_amount);
     const get = Number(row?.get_amount);
     if (!(give > 0) || !(get > 0)) return null;
@@ -956,4 +975,78 @@ function extractRows(resp) {
     if (Array.isArray(resp.rows)) return resp.rows;
     if (Array.isArray(resp.dispensers)) return resp.dispensers;
     return [];
+}
+
+function protocolDisplayRow(row) {
+    // PartyWallet fork seam: Prefer the chain balance over stale nested refill state.
+    const remaining = row?.escrow_remaining ?? row?.give_remaining ?? row?.state?.give_remaining;
+    if (remaining == null || remaining === row?.state?.give_remaining) return row;
+    return { ...row, state: { ...(row?.state || {}), give_remaining: remaining } };
+}
+
+function protocolDispenserPriceLabel(row, oracleFeeds, oracleCurrency) {
+    const cents = protocolOracleCents(row);
+    if (cents == null) return dispenserFillPriceLabel(row, oracleFeeds);
+    return `${formatFiatCents(cents)} ${oracleCurrency || 'fiat'}`;
+}
+
+function protocolOracleCents(row) {
+    if (!row?.oracle_address) return null;
+    const value = row.satoshirate ?? row.mainchainrate;
+    const text = value == null ? '' : String(value).trim();
+    return /^\d+$/.test(text) ? text : null;
+}
+
+function formatFiatCents(cents) {
+    const amount = BigInt(cents);
+    return `${amount / 100n}.${String(amount % 100n).padStart(2, '0')}`;
+}
+
+function protocolOracleKey(chainId, row) {
+    return `${chainId}::${row?.oracle_address || ''}::${row?.get_coin || ''}`;
+}
+
+function currencyFromBroadcasts(response, row) {
+    const coin = String(row?.get_coin || '').toUpperCase();
+    if (!coin) return '';
+    const rows = extractRows(response)
+        .filter((entry) => !entry?.status || String(entry.status).toLowerCase() === 'valid')
+        .sort((a, b) => Number(b.block_index || 0) - Number(a.block_index || 0));
+    for (const entry of rows) {
+        const text = String(entry?.text ?? entry?.message ?? '').trim().toUpperCase();
+        const match = new RegExp(`^${coin}-([A-Z]{3,8})$`).exec(text);
+        if (match) return match[1];
+    }
+    return '';
+}
+
+function useProtocolOracleCurrencies(messaging, entries) {
+    const [currencies, setCurrencies] = useState(/** @type {Record<string, string>} */ ({}));
+    useEffect(() => {
+        if (typeof messaging?.getBroadcastsForAddress !== 'function') return undefined;
+        const reads = new Map();
+        for (const { chainId, row } of entries) {
+            if (protocolOracleCents(row) == null || row.fiat_code || row.fiat) continue;
+            const key = protocolOracleKey(chainId, row);
+            if (!reads.has(key)) reads.set(key, { chainId, row });
+        }
+        if (reads.size === 0) return undefined;
+        let cancelled = false;
+        Promise.all([...reads.entries()].map(async ([key, { chainId, row }]) => {
+            try {
+                const response = await messaging.getBroadcastsForAddress({
+                    chainId,
+                    address: row.oracle_address,
+                    opts: { page: 1, limit: 20 },
+                });
+                return [key, currencyFromBroadcasts(response, row)];
+            } catch {
+                return [key, ''];
+            }
+        })).then((resolved) => {
+            if (!cancelled) setCurrencies((current) => ({ ...current, ...Object.fromEntries(resolved) }));
+        });
+        return () => { cancelled = true; };
+    }, [entries, messaging]);
+    return (chainId, row) => String(row?.fiat_code || row?.fiat || currencies[protocolOracleKey(chainId, row)] || '');
 }
