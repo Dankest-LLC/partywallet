@@ -3,8 +3,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { createServer } from 'node:http';
+import { createPrivateKey, createPublicKey, randomBytes, sign } from 'node:crypto';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:https';
 
 import { bitcoinDescriptors } from '../../../packages/core/src/registry/descriptors/bitcoin.js';
 
@@ -14,12 +16,78 @@ export const STUB_TICK = 'BTC';
 export const STUB_BALANCE = '12.34567891';
 
 const descriptor = bitcoinDescriptors.find(({ id }) => id === STUB_CHAIN_ID);
+const testServerKey = createPrivateKey({
+    key: Buffer.from(readFileSync(
+        new URL('./stub-endpoints-test-key.pk8', import.meta.url),
+        'ascii',
+    ), 'base64'),
+    format: 'der',
+    type: 'pkcs8',
+});
+const testServerKeyPem = testServerKey.export({ type: 'pkcs8', format: 'pem' });
 const responseHeaders = {
     'access-control-allow-origin': '*',
     'access-control-allow-methods': 'GET, POST, OPTIONS',
     'access-control-allow-headers': 'content-type',
     'content-type': 'application/json',
 };
+
+function derLength(length) {
+    if (length < 0x80) return Buffer.from([length]);
+    const bytes = [];
+    for (let value = length; value > 0; value >>= 8) bytes.unshift(value & 0xff);
+    return Buffer.from([0x80 | bytes.length, ...bytes]);
+}
+
+function der(tag, ...parts) {
+    const body = Buffer.concat(parts);
+    return Buffer.concat([Buffer.from([tag]), derLength(body.length), body]);
+}
+
+function utcTime(date) {
+    const value = date.toISOString()
+        .replace(/^(\d{2})(\d{2})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2}).*$/, '$2$3$4$5$6$7Z');
+    return der(0x17, Buffer.from(value, 'ascii'));
+}
+
+function testCertificate() {
+    const sequence = (...parts) => der(0x30, ...parts);
+    const signatureAlgorithm = sequence(Buffer.from('06082a8648ce3d040302', 'hex'));
+    const commonName = sequence(
+        Buffer.from('0603550403', 'hex'),
+        der(0x0c, Buffer.from('127.0.0.1')),
+    );
+    const name = sequence(der(0x31, commonName));
+    const serial = randomBytes(16);
+    serial[0] = (serial[0] & 0x7f) || 1;
+    const now = Date.now();
+    const subjectPublicKey = createPublicKey(testServerKey).export({ type: 'spki', format: 'der' });
+    const subjectAlternativeName = sequence(
+        Buffer.from('0603551d11', 'hex'),
+        der(0x04, sequence(Buffer.from([0x87, 0x04, 127, 0, 0, 1]))),
+    );
+    const extendedKeyUsage = sequence(
+        Buffer.from('0603551d25', 'hex'),
+        der(0x04, sequence(Buffer.from('06082b06010505070301', 'hex'))),
+    );
+    const tbsCertificate = sequence(
+        der(0xa0, Buffer.from('020102', 'hex')),
+        der(0x02, serial),
+        signatureAlgorithm,
+        name,
+        sequence(utcTime(new Date(now - 60_000)), utcTime(new Date(now + 86_400_000))),
+        name,
+        subjectPublicKey,
+        der(0xa3, sequence(subjectAlternativeName, extendedKeyUsage)),
+    );
+    const certificate = sequence(
+        tbsCertificate,
+        signatureAlgorithm,
+        der(0x03, Buffer.concat([Buffer.from([0]), sign('sha256', tbsCertificate, testServerKey)])),
+    );
+    const base64 = certificate.toString('base64').match(/.{1,64}/g).join('\n');
+    return `-----BEGIN CERTIFICATE-----\n${base64}\n-----END CERTIFICATE-----\n`;
+}
 
 function json(response, body, statusCode = 200) {
     response.writeHead(statusCode, responseHeaders);
@@ -60,8 +128,8 @@ function balanceEntry(confirmed = STUB_BALANCE) {
 
 export async function startStubEndpoints() {
     const requests = [];
-    const server = createServer(async (request, response) => {
-        const url = new URL(request.url, 'http://127.0.0.1');
+    const server = createServer({ key: testServerKeyPem, cert: testCertificate() }, async (request, response) => {
+        const url = new URL(request.url, 'https://127.0.0.1');
         const body = await requestBody(request);
         requests.push({ method: request.method, pathname: url.pathname, body });
 
@@ -84,7 +152,7 @@ export async function startStubEndpoints() {
         }
         if (request.method === 'GET' && /(?:\/api)?\/status$/.test(url.pathname)) {
             json(response, url.pathname === '/status'
-                ? { tracker_reachable: true, tracker_synced: true, tracker_lag: 0 }
+                ? { status: 'healthy', tracker_reachable: true, tracker_synced: true, tracker_lag: 0 }
                 : statusBody());
             return;
         }
@@ -118,7 +186,7 @@ export async function startStubEndpoints() {
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const address = server.address();
-    const origin = `http://127.0.0.1:${address.port}`;
+    const origin = `https://127.0.0.1:${address.port}`;
 
     return {
         explorerUrl: origin,
