@@ -151,6 +151,35 @@ function unsignedTransaction(psbt) {
     throw new Error('PartyWallet compose PSBT has no unsigned transaction');
 }
 
+function signalReplaceByFee(psbt) {
+    const bytes = hexBytes(psbt);
+    if (bytesHex(bytes.subarray(0, 5)) !== '70736274ff') {
+        throw new Error('PartyWallet compose result contains an invalid PSBT');
+    }
+    const cursor = { offset: 5 };
+    while (cursor.offset < bytes.length) {
+        const keyLength = compactSize(bytes, cursor);
+        if (keyLength === 0) break;
+        const key = take(bytes, cursor, keyLength);
+        const valueLength = compactSize(bytes, cursor);
+        const value = take(bytes, cursor, valueLength);
+        if (key.length !== 1 || key[0] !== 0) continue;
+
+        const txCursor = { offset: 4 };
+        const inputCount = compactSize(value, txCursor);
+        for (let index = 0; index < inputCount; index += 1) {
+            take(value, txCursor, 36);
+            take(value, txCursor, compactSize(value, txCursor));
+            const sequence = take(value, txCursor, 4);
+            const current = sequence[0] | (sequence[1] << 8)
+                | (sequence[2] << 16) | (sequence[3] << 24);
+            if ((current >>> 0) >= 0xffff_fffe) sequence.set([0xfd, 0xff, 0xff, 0xff]);
+        }
+        return bytesHex(bytes);
+    }
+    throw new Error('PartyWallet compose PSBT has no unsigned transaction');
+}
+
 async function previousTransaction(txid, servers, fetch) {
     let lastError;
     for (const server of servers) {
@@ -170,8 +199,11 @@ async function previousTransaction(txid, servers, fetch) {
     throw new Error(`PartyWallet could not load previous transaction ${txid}: ${lastError?.message ?? 'unavailable'}`);
 }
 
-async function hydratedPsbt(composed, { protocol, servers, fetch }) {
-    const hex = psbtHex(composed.psbt);
+async function hydratedPsbt(composed, { protocol, servers, fetch, rbf }) {
+    const original = psbtHex(composed.psbt);
+    const hex = protocol === 'counterparty' && rbf === true
+        ? signalReplaceByFee(original)
+        : original;
     const values = composed.inputs_values;
     const scripts = composed.lock_scripts;
     if (!Array.isArray(values) && !Array.isArray(scripts)) return hex;
@@ -449,6 +481,7 @@ export function createPartySendService({ config, query, customServer, broadcastS
             protocol: config.protocol,
             servers,
             fetch: fetch ?? globalThis.fetch.bind(globalThis),
+            rbf: options.rbf,
         });
         const carrier = partyCarrierPlan(
             parsedTransaction(composed.rawtransaction).outputs,
@@ -585,6 +618,7 @@ export async function composePartySendForConfirm({
         change: encoderOpts.change ?? source,
         fee: encoderOpts.fee,
         feePerKb: encoderOpts.feePerKb,
+        rbf: encoderOpts.rbf,
         utxos: encoderOpts.utxos,
         customOutputs: encoderOpts.customOutputs,
         dispenserBuy,

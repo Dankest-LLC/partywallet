@@ -7,6 +7,11 @@ const COUNTERPARTY_ONLY = Object.freeze(['counterparty']);
 const DOGEPARTY_ONLY = Object.freeze(['dogeparty']);
 const NO_PROTOCOLS = Object.freeze([]);
 
+export const PARTY_ORDER_EXPIRATION_BY_PROTOCOL = Object.freeze({
+    counterparty: Object.freeze({ capBlocks: 65_535, blockSeconds: 600 }),
+    dogeparty: Object.freeze({ capBlocks: 129_600, blockSeconds: 60 }),
+});
+
 export const PARTY_FIELD_PROTOCOLS = Object.freeze({
     // Group shared fee controls.
     'fee.payProtocolFeeInCoin': NO_PROTOCOLS,
@@ -59,13 +64,8 @@ export const PARTY_FIELD_PROTOCOLS = Object.freeze({
     // Group Create order controls.
     'create-order.receiveAt': NO_PROTOCOLS,
     'create-order.ownership': NO_PROTOCOLS,
-    'create-order.longExpirationPresets': NO_PROTOCOLS,
     'create-order.allowBlockLists': NO_PROTOCOLS,
     'create-order.memo': NO_PROTOCOLS,
-
-    // Group Market controls.
-    'market.oneWeekExpiration': COUNTERPARTY_ONLY,
-    'market.oneMonthExpiration': COUNTERPARTY_ONLY,
 
     // Group Cancel order controls.
     'cancel-order.memo': NO_PROTOCOLS,
@@ -104,6 +104,11 @@ export function protocolForChain(chainId) {
     if (chainId.startsWith('bitcoin-')) return 'counterparty';
     if (chainId.startsWith('dogecoin-')) return 'dogeparty';
     return null;
+}
+
+/** Return measured order timing limits for a PartyWallet chain. */
+export function partyOrderExpirationForChain(chainId) {
+    return PARTY_ORDER_EXPIRATION_BY_PROTOCOL[protocolForChain(chainId)] ?? null;
 }
 
 /** Show unknown controls and protocol-supported listed controls. */
