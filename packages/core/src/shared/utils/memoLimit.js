@@ -22,6 +22,9 @@ import { actionTextSafetyError, MAX_MEMO_LENGTH } from './actionTextSafety.js';
  */
 export { MAX_MEMO_LENGTH };
 
+// PartyWallet fork seam: Enforce the measured protocol SEND memo byte cap.
+export const MAX_SEND_MEMO_BYTES = 34;
+
 /**
  * Hint under every optional Memo field. It replaced "Protocol rejects | or ;.",
  * which a tester read as an error on the Create List page; it keeps both
@@ -37,6 +40,28 @@ export const MEMO_HINT = 'A public note saved on the blockchain with this action
  */
 export function memoLength(value) {
     return String(value ?? '').length;
+}
+
+/** Number of protocol bytes represented by a SEND memo. */
+export function sendMemoByteLength(value, { hex = false } = {}) {
+    const text = String(value ?? '');
+    return hex ? Math.ceil(text.length / 2) : new TextEncoder().encode(text).length;
+}
+
+/** The form error for a text or raw-hex SEND memo the protocol would refuse. */
+export function sendMemoError(memo, { hex = false } = {}) {
+    const text = String(memo ?? '');
+    if (!text) return null;
+    if (hex && !/^(?:[0-9a-fA-F]{2})+$/.test(text)) {
+        return 'A hex memo must contain an even number of hexadecimal characters.';
+    }
+    if (!hex) {
+        const safetyError = actionTextSafetyError(text, 'Memo');
+        if (safetyError) return safetyError;
+    }
+    const length = sendMemoByteLength(text, { hex });
+    if (length <= MAX_SEND_MEMO_BYTES) return null;
+    return `Memo is ${length} bytes; the network accepts at most ${MAX_SEND_MEMO_BYTES} bytes.`;
 }
 
 /**

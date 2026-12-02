@@ -14,7 +14,7 @@
 // held here would be lost with it. The list rules live in
 // flows/multiSendRecipients.js.
 
-import { AddressField, AddressText, Button, FieldNote, Icon, ListRow, Textarea } from '@xchain-wallet/core/ui';
+import { AddressField, AddressText, Button, FieldNote, Icon, Input, ListRow, Textarea } from '@xchain-wallet/core/ui';
 import { AmountField } from './AmountField.jsx';
 import { FileField } from './FileField.jsx';
 import { TickerIcon } from './TickerIcon.jsx';
@@ -50,7 +50,7 @@ function toAddressParts() {
  */
 function RecipientEditor({
     chainId, draft, number, editing, onDraftChange, onOpenTokenPicker, onOpenContactsPicker,
-    onCommit, onCancel, onRemove, divisibilityFor, maxFor, id,
+    onCommit, onCancel, onRemove, divisibilityFor, maxFor, memoMaxLength, id,
 }) {
     const errors = draft.errors || {};
     const tick = String(draft.tick || '').toUpperCase();
@@ -100,6 +100,18 @@ function RecipientEditor({
                 onMax={maxAmount ? () => onDraftChange({ amount: maxAmount }) : undefined}
                 maxDisabled={!maxAmount}
                 error={errors.amount || undefined}
+            />
+            {/* PartyWallet fork seam: Collect the protocol memo for each recipient. */}
+            <Input
+                id={`${fieldPrefix}-memo`}
+                label="Memo"
+                help="Optional public memo for this recipient."
+                value={draft.memo || ''}
+                onChange={(event) => onDraftChange({ memo: event.target.value })}
+                maxLength={memoMaxLength}
+                error={errors.memo || undefined}
+                autoComplete="off"
+                spellCheck={false}
             />
             <div
                 className={styles.editorActions}
@@ -156,6 +168,7 @@ function RecipientEditor({
  * @param {(target: 'edit' | 'add') => void} props.onOpenContactsPicker
  * @param {(tick: string) => number | undefined} [props.divisibilityFor]
  * @param {(tick: string) => string | null} [props.maxFor]
+ * @param {number} [props.memoMaxLength]
  * @param {string | null} [props.error]   the list's own refusal (empty, too many, too large, a row, the balance)
  * @param {boolean} [props.overTransactionLimit]
  * @param {() => void} props.onOpenLargeList
@@ -165,7 +178,7 @@ export function MultiRecipientList({
     chainId, recipients, editDraft, addDraft, onEditDraftChange, onAddDraftChange,
     onStartAdd, onToggleEdit, onCommitEdit, onCommitAdd, onCancelAdd, onRemove,
     onOpenTokenPicker, onOpenContactsPicker, divisibilityFor, maxFor,
-    error = null, overTransactionLimit = false, onOpenLargeList, id = 'send-multi-list',
+    memoMaxLength, error = null, overTransactionLimit = false, onOpenLargeList, id = 'send-multi-list',
 }) {
     const totals = recipientTotalsText(recipients);
     const [toBefore, toAfter] = toAddressParts();
@@ -217,6 +230,7 @@ export function MultiRecipientList({
                                             onRemove={() => onRemove(row.id)}
                                             divisibilityFor={divisibilityFor}
                                             maxFor={maxFor}
+                                            memoMaxLength={memoMaxLength}
                                         />
                                     </div>
                                 ) : null}
@@ -238,6 +252,7 @@ export function MultiRecipientList({
                     onCancel={onCancelAdd}
                     divisibilityFor={divisibilityFor}
                     maxFor={maxFor}
+                    memoMaxLength={memoMaxLength}
                 />
             ) : null}
             {!addDraft ? (
