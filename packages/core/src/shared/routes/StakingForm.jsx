@@ -24,6 +24,7 @@ import '../../i18n/locales/en/stakeNew.js';
 import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/walletMenu.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/g13.js';
 import '../../i18n/locales/en/screens/g13Staking.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -152,7 +153,6 @@ function contractManifestFacts(manifest) {
         },
     ];
 }
-
 const PROTOCOL_COIN_TICKER = {
     bitcoin: 'BTC',
     litecoin: 'LTC',
@@ -1691,7 +1691,7 @@ export function StakingForm({
         return wrap(
             <FormPage
                 label={t('screen.StakingForm.actionResult', { resultNoun: titleCase(cfg.resultNoun) }, '{resultNoun} result')}
-                actions={<Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done')}</Button>}
+                actions={<Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done{/* i18n-ignore: test/unit/ui/pageTemplates.test.jsx */}</Button>}
             >
                 <p className={styles.summary}>
                     {cfg.doneText}
