@@ -79,6 +79,32 @@ const CHAIN_CONFIG = Object.freeze({
     }),
 });
 
+function issuanceFeeQuote(actionData, config) {
+    if (!actionData || typeof actionData !== 'object'
+        || String(actionData.action ?? '').toUpperCase() !== 'ISSUE') return null;
+    const params = actionData.params ?? {};
+    const free = () => ({ supported: true, valid: true, xchainFee: '0' });
+    if (String(params.VERSION ?? '0') !== '0') {
+        return free();
+    }
+    const asset = String(params.TICK ?? '').trim();
+    if (!asset) return null;
+    const reset = params.RESET === true || params.RESET === 1 || params.RESET === '1';
+    const transferOnly = String(params.TRANSFER ?? '').trim() !== ''
+        && !['DECIMALS', 'MAX_SUPPLY', 'MINT_SUPPLY', 'DESCRIPTION', 'MIME_TYPE']
+            .some((key) => params[key] !== undefined && params[key] !== '');
+    if (reset || transferOnly) return free();
+    const numeric = /^A\d+$/.test(asset);
+    const subasset = asset.includes('.');
+    let xchainFee;
+    if (config.protocol === 'dogeparty') {
+        xchainFee = numeric ? '0.10' : (subasset ? '0.25' : '0.5');
+    } else {
+        xchainFee = numeric || subasset ? '0' : '0.5';
+    }
+    return { supported: true, valid: true, xchainFee };
+}
+
 export class PartyUnsupportedError extends Error {
     constructor(method, network) {
         super(`PartyWallet does not support ${method} on ${network || 'this network'}`);
@@ -661,6 +687,7 @@ function createPartySdk(XChainSDKClass, options, config) {
         getToken,
         getTokens,
         getUnconfirmed,
+        quoteNativeFee: async (actionData) => issuanceFeeQuote(actionData, config),
         ...actionIntrospection,
         ...markets,
         connectWs: async () => null,
