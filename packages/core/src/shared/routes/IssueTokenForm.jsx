@@ -119,17 +119,21 @@ import {
 } from '../utils/amountFormat.js';
 import { t } from '../../i18n/index.js';
 import { revealFormStatus } from '../../ui/FormErrorSummary.jsx';
-// PartyWallet fork seam: Limit issuance controls and params to protocol equivalents.
+// PartyWallet fork seam: Expose protocol issuance types, fees, metadata and params.
 import {
     PARTY_ASSET_NAME_HELP,
     PARTY_ASSET_NAME_MAX_LENGTH,
     PARTY_ISSUE_CONTROLS,
     PARTY_ISSUE_COPY,
     PARTY_ISSUE_LOCKS,
+    PARTY_ISSUE_TYPES,
     PARTY_SUBASSET_NAME_HELP,
     PARTY_SUBASSET_NAME_MAX_LENGTH,
     partyAssetNameError,
     partyIssueActionParams,
+    partyIssueMimeTypeError,
+    partyIssueSupportsMimeType,
+    partyIssueTypeFees,
 } from '../../../../party/src/wizard/issuance.js';
 import '../../i18n/locales/en/issue.js';
 import '../../i18n/locales/en/send.js';
@@ -171,6 +175,7 @@ function issueErrorFieldId(message) {
     if (/Stop block/i.test(text)) return 'issue-mint-stop-block';
     if (/Allow list/i.test(text)) return 'issue-allow-list';
     if (/Block list/i.test(text)) return 'issue-block-list';
+    if (/MIME type/i.test(text)) return 'issue-description-mime-type';
     if (/Description/i.test(text)) return 'issue-description';
     if (/Transfer ownership/i.test(text)) return 'issue-transfer-owner';
     if (/Initial mint destination|Sending the initial mint/i.test(text)) return 'issue-transfer-supply';
@@ -273,6 +278,8 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         /** @type {string | null} */ (null),
     );
 
+    const defaultIssueType = prefillParent ? 'subasset' : 'named';
+    const [issueType, setIssueType] = useState(defaultIssueType);
     const [ticker, setTicker] = useState('');
     const [tickerCheck, setTickerCheck] = useState(
         /** @type {{ ticker: string, status: 'idle' | 'checking' | 'available' | 'taken' | 'unknown' }} */
@@ -300,6 +307,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
     // Decimal places every amount field and the ISSUE DECIMALS follow.
     const amountDecimals = divisible ? 8 : 0;
     const [description, setDescription] = useState('');
+    const [descriptionMimeType, setDescriptionMimeType] = useState('');
     const [locks, setLocks] = useState(/** @type {Record<string, boolean>} */ ({}));
     const [allowList, setAllowList] = useState('');
     // The "Start from" preset that last filled the form ('' = none).
@@ -313,7 +321,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
     // Subtoken template: the existing parent the child is issued under, so the
     // ISSUE carries TICK = PARENT.CHILD. Only the Subtoken template reads it.
     const [parentToken, setParentToken] = useState(prefillParent);
-    const isSubtoken = preset === 'subtoken';
+    const isSubtoken = issueType === 'subasset';
     // The tokens this wallet owns on every network, which the Parent token
     // picker lists (the same getOwnedTokens read My tokens shows), each with
     // the wallet address that owns it. `rows` is null while loading; `failed`
@@ -432,6 +440,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         if (typeof v.mintStopBlock === 'string') setMintStopBlock(v.mintStopBlock);
         if (typeof v.divisible === 'boolean') setDivisible(v.divisible);
         if (typeof v.description === 'string') setDescription(v.description);
+        if (typeof v.descriptionMimeType === 'string') setDescriptionMimeType(v.descriptionMimeType);
         if (v.locks && typeof v.locks === 'object') setLocks(v.locks);
         else if (v.lockSupply === true) {
             // Preserve the three flags represented by the former combined
@@ -441,6 +450,8 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         if (typeof v.allowList === 'string') setAllowList(v.allowList);
         if (typeof v.blockList === 'string') setBlockList(v.blockList);
         if (typeof v.preset === 'string') setPreset(v.preset);
+        if (typeof v.issueType === 'string') setIssueType(v.issueType);
+        else if (v.preset === 'subtoken') setIssueType('subasset');
         if (typeof v.parentToken === 'string') setParentToken(v.parentToken);
         if (typeof v.imageUrl === 'string') setImageUrl(v.imageUrl);
         if (typeof v.callbackTick === 'string') setCallbackTick(v.callbackTick);
@@ -458,7 +469,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
     const hasRealInput = useMemo(() => (
         [
             ticker, supply, initialMint, maxMint, mintAddressMax, mintStartBlock,
-            mintStopBlock, description, allowList, blockList, transferTo,
+            mintStopBlock, description, descriptionMimeType, allowList, blockList, transferTo,
             transferSupplyTo, password,
             // The parent the form was opened with is not input.
             parentToken.trim() === prefillParent ? '' : parentToken,
@@ -466,12 +477,13 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         ]
             .some((value) => String(value || '').trim().length > 0)
         || divisible !== DIVISIBLE_DEFAULT
+        || issueType !== defaultIssueType
         || Object.values(locks).some(Boolean)
     ), [
         ticker, supply, initialMint, maxMint, mintAddressMax, mintStartBlock,
-        mintStopBlock, description, allowList, blockList, transferTo,
+        mintStopBlock, description, descriptionMimeType, allowList, blockList, transferTo,
         transferSupplyTo, password, divisible, locks, parentToken, prefillParent,
-        imageUrl, callbackTick, callbackAmount, callbackBlock,
+        imageUrl, callbackTick, callbackAmount, callbackBlock, issueType, defaultIssueType,
     ]);
     // The network, source and fee switch fill themselves in, so only what the
     // user typed or turned on makes a draft. A draft of defaults would come
@@ -485,16 +497,16 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         }
         draft.save({
             chainId, fromAddressId, ticker, supply, initialMint, maxMint, mintAddressMax,
-            mintStartBlock, mintStopBlock, divisible, description, locks, allowList,
+            mintStartBlock, mintStopBlock, divisible, description, descriptionMimeType, locks, allowList,
             blockList, transferTo, transferSupplyTo, payFeeInNativeCoin,
-            preset, parentToken, imageUrl, callbackTick, callbackAmount, callbackBlock,
+            preset, issueType, parentToken, imageUrl, callbackTick, callbackAmount, callbackBlock,
         });
     }, [
         stage, draftPending, draft, hasRealInput,
         chainId, fromAddressId, ticker, supply, initialMint, maxMint, mintAddressMax,
-        mintStartBlock, mintStopBlock, divisible, description, locks, allowList,
+        mintStartBlock, mintStopBlock, divisible, description, descriptionMimeType, locks, allowList,
         blockList, transferTo, transferSupplyTo, payFeeInNativeCoin,
-        preset, parentToken, imageUrl, callbackTick, callbackAmount, callbackBlock,
+        preset, issueType, parentToken, imageUrl, callbackTick, callbackAmount, callbackBlock,
     ]);
     const leaveGuard = useFormLeaveGuard({
         dirty: stage !== 'done' && hasRealInput,
@@ -644,6 +656,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
 
     const descriptor = chainId ? chainRegistry.get(chainId) : null;
     const coinTicker = descriptor ? PROTOCOL_COIN_TICKER[descriptor.coin] : '';
+    const issueTypeFees = partyIssueTypeFees(chainId);
     const feeFiatFormatters = useFeeFiat({
         chainId: descriptor?.id,
         chainCoin: descriptor?.coin,
@@ -666,7 +679,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         : ticker.trim();
     // The availability lookup checks that tick, and only once the name (and a
     // subtoken's parent) passes the grammar.
-    const lookupTick = partyAssetNameError(issueTick, { allowSubasset: isSubtoken })
+    const lookupTick = partyAssetNameError(issueTick, { allowSubasset: isSubtoken, kind: issueType })
         ? ''
         : issueTick;
 
@@ -816,7 +829,9 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                 divisible,
                 lock: !!locks.maxSupply,
                 description,
+                mimeType: descriptionMimeType,
                 transferDestination: transferTo,
+                chainId,
             });
         }
         /** @type {Record<string, string>} */
@@ -875,6 +890,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         issueTick, supply, initialMint, maxMint, mintAddressMax, mintStartBlock,
         mintStopBlock, divisible, description, locks, allowList, blockList,
         transferTo, transferSupplyTo, usesImageUrl, imageUrl, callbackFields,
+        descriptionMimeType, chainId,
     ]);
 
     // Every input check review runs, as one answer: { error } to show, { queue }
@@ -902,7 +918,10 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         // Same grammar module as the wizard, so the two authoring
         // surfaces cannot drift apart on what a ticker may be called. It covers
         // the empty case too, which is why the separate blank check went with it.
-        const tickerError = partyAssetNameError(issueTick, { allowSubasset: isSubtoken });
+        const tickerError = partyAssetNameError(issueTick, {
+            allowSubasset: isSubtoken,
+            kind: issueType,
+        });
         if (tickerError) {
             issues.push(tickerError);
         }
@@ -910,6 +929,10 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
             || issueDescriptionError(description);
         if (descriptionError) {
             issues.push(descriptionError);
+        }
+        if (partyIssueSupportsMimeType(chainId)) {
+            const mimeTypeError = partyIssueMimeTypeError(descriptionMimeType);
+            if (mimeTypeError) issues.push(mimeTypeError);
         }
         if (isSubtoken) {
             if (!parentToken.trim()) {
@@ -1105,6 +1128,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         'issue-allow-list': allowList,
         'issue-block-list': blockList,
         'issue-description': description,
+        'issue-description-mime-type': descriptionMimeType,
         'issue-transfer-owner': transferTo,
         'issue-transfer-supply': transferSupplyTo,
     };
@@ -1910,6 +1934,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                 value={preset}
                 onChange={(value) => {
                     setPreset(value);
+                    setIssueType(value === 'subtoken' ? 'subasset' : 'named');
                     const fill = ISSUE_PRESETS[value];
                     if (!fill) return;
                     if (fill.supply !== undefined) setSupply(fill.supply);
@@ -1928,6 +1953,26 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                     { value: 'subtoken', label: 'Subtoken', sub: 'Named subtoken under a token you own.', icon: <Icon.LinkIcon /> },
                 ]}
             /> : null}
+            <IconSelect
+                id="issue-token-type"
+                size="md"
+                label={PARTY_ISSUE_COPY.tokenType}
+                help={PARTY_ISSUE_COPY.tokenTypeHelp}
+                value={issueType}
+                disabled={composing}
+                onChange={(value) => {
+                    setIssueType(value);
+                    setPreset(value === 'subasset' ? 'subtoken' : '');
+                }}
+                options={PARTY_ISSUE_TYPES.map((type) => ({
+                    value: type.value,
+                    label: `${type.label} (${issueTypeFees[type.value]})`,
+                    sub: 'Protocol issuance fee',
+                    icon: type.value === 'subasset'
+                        ? <Icon.LinkIcon />
+                        : type.value === 'numeric' ? <Icon.CoinsIcon /> : <Icon.PencilIcon />,
+                }))}
+            />
             {/* Network and From live in the From section above. */}
             {isSubtoken ? (
                 // The standard token selector: tapping it opens the picker of
@@ -2118,6 +2163,20 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                         rows={4}
                         aria-required="false"
                     />
+                    {partyIssueSupportsMimeType(chainId) ? <Input
+                        disabled={composing}
+                        id="issue-description-mime-type"
+                        label={PARTY_ISSUE_COPY.mimeType}
+                        help={PARTY_ISSUE_COPY.mimeTypeHelp}
+                        placeholder={PARTY_ISSUE_COPY.mimeTypePlaceholder}
+                        value={descriptionMimeType}
+                        onChange={(e) => setDescriptionMimeType(e.target.value)}
+                        autoComplete="off"
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        aria-required="false"
+                    /> : null}
                     {/* Collectible and Limited edition carry their artwork as an
                         image URL in DESCRIPTION, in place of the text above. */}
                     {usesImageUrl ? (
@@ -2300,7 +2359,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                         id="issue-transfer-owner"
                         label={t('issue.transferOwnership')}
                         icon="contacts"
-                        help={t('issue.transferOwnershipHint')}
+                        help={PARTY_ISSUE_COPY.transferHelp}
                         value={transferTo}
                         onChange={(e) => setTransferTo(e.target.value)}
                         onIconClick={() => { setContactsTarget('owner'); setContactsPickerOpen(true); }}

@@ -7,6 +7,9 @@ import { mapPartyActionRequest } from '../../../../packages/party/src/sdk/partyA
 import {
     partyAssetNameError,
     partyIssueActionParams,
+    partyIssueMimeTypeError,
+    partyIssueSupportsMimeType,
+    partyIssueTypeFees,
 } from '../../../../packages/party/src/wizard/issuance.js';
 
 describe('PartyWallet issuance policy', () => {
@@ -29,6 +32,46 @@ describe('PartyWallet issuance policy', () => {
         'A18446744073709551616',
     ])('rejects unsupported asset name %s', (name) => {
         expect(partyAssetNameError(name)).toEqual(expect.any(String));
+    });
+
+    it('enforces the selected asset kind', () => {
+        expect(partyAssetNameError('PEPE', { kind: 'named' })).toBeNull();
+        expect(partyAssetNameError('A95428956661682177', { kind: 'named' })).toEqual(expect.any(String));
+        expect(partyAssetNameError('A95428956661682177', { kind: 'numeric' })).toBeNull();
+        expect(partyAssetNameError('PEPE', { kind: 'numeric' })).toEqual(expect.any(String));
+        expect(partyAssetNameError('PEPE.child', { kind: 'subasset', allowSubasset: true })).toBeNull();
+    });
+
+    it('reports the measured fee for every asset type and protocol', () => {
+        expect(partyIssueTypeFees('bitcoin-mainnet')).toEqual({
+            named: '0.5 XCP',
+            subasset: 'free',
+            numeric: 'free',
+        });
+        expect(partyIssueTypeFees('dogecoin-mainnet')).toEqual({
+            named: '0.5 XDP',
+            subasset: '0.25 XDP',
+            numeric: '0.10 XDP',
+        });
+    });
+
+    it('emits a valid MIME type only for Counterparty issuance', () => {
+        expect(partyIssueSupportsMimeType('bitcoin-mainnet')).toBe(true);
+        expect(partyIssueSupportsMimeType('dogecoin-mainnet')).toBe(false);
+        expect(partyIssueMimeTypeError('application/json')).toBeNull();
+        expect(partyIssueMimeTypeError('not a mime type')).toEqual(expect.any(String));
+        expect(partyIssueActionParams({
+            tick: 'PEPE',
+            description: 'Protocol asset',
+            mimeType: 'application/json',
+            chainId: 'bitcoin-mainnet',
+        })).toMatchObject({ MIME_TYPE: 'application/json' });
+        expect(partyIssueActionParams({
+            tick: 'PEPE',
+            description: 'Protocol asset',
+            mimeType: 'application/json',
+            chainId: 'dogecoin-mainnet',
+        })).not.toHaveProperty('MIME_TYPE');
     });
 
     it('drops every XChain-only issue field by construction', () => {
