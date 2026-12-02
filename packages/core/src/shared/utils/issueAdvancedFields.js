@@ -64,6 +64,7 @@ import { tickerReferenceError } from './tickerGrammar.js';
  * The Issue form's lock rows read their label and text from here by
  * `field`, so every lock screen shows one wording.
  */
+// PartyWallet fork seam: Map inherited lock rows to protocol visibility keys.
 export const LOCK_FLAGS = [
     {
         key: 'max_supply',
@@ -71,10 +72,16 @@ export const LOCK_FLAGS = [
         label: 'Max supply',
         hint: 'No one can raise the supply cap',
         help: 'Turn this on to fix the maximum supply for good. It cannot be undone.',
+        partyFieldId: 'supply',
+        partyLabel: 'Lock supply',
+        partyHint: 'No one can issue more units',
+        partyLockedHint: 'Supply is already locked.',
+        partyHelp: 'Turn this on to permanently fix the current supply. It cannot be undone.',
     },
     {
         key: 'max_mint',
         field: 'LOCK_MAX_MINT',
+        partyFieldId: 'maxMintPerTransaction',
         label: 'Max mint per transaction',
         hint: 'That limit never changes',
         help: 'Turn this on to freeze the per-transaction mint limit for good. It cannot be undone.',
@@ -82,6 +89,7 @@ export const LOCK_FLAGS = [
     {
         key: 'mint',
         field: 'LOCK_MINT',
+        partyFieldId: 'minting',
         label: 'Minting',
         hint: 'Blocks the public MINT',
         help: 'Turn this on to shut off public minting for good. It cannot be undone.',
@@ -89,6 +97,7 @@ export const LOCK_FLAGS = [
     {
         key: 'mint_supply',
         field: 'LOCK_MINT_SUPPLY',
+        partyFieldId: 'mintSupply',
         label: 'Mint supply',
         hint: "Blocks the owner's MINT_SUPPLY through ISSUE",
         help: 'Turn this on to stop the owner from ever setting a mint supply. It cannot be undone.',
@@ -96,13 +105,16 @@ export const LOCK_FLAGS = [
     {
         key: 'description',
         field: 'LOCK_DESCRIPTION',
+        partyFieldId: 'description',
         label: 'Description',
         hint: 'Description can never change',
+        partyLockedHint: 'Description is already locked.',
         help: 'Turn this on to keep the token description as it is for good. It cannot be undone.',
     },
     {
         key: 'sleep',
         field: 'LOCK_SLEEP',
+        partyFieldId: 'pause',
         label: 'Pause',
         hint: 'The token can never be paused',
         help: 'Turn this on so the token can never be paused. It cannot be undone.',
@@ -110,6 +122,7 @@ export const LOCK_FLAGS = [
     {
         key: 'callback',
         field: 'LOCK_CALLBACK',
+        partyFieldId: 'callback',
         label: 'Callback',
         hint: 'No one can ever run a callback on this token again, and its block, token and amount never change',
         help: 'Turn this on to disable the callback feature for good. It cannot be undone.',
