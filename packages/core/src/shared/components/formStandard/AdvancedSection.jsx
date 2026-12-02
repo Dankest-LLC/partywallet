@@ -16,6 +16,7 @@
 
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { partyFieldShown } from '../../../../../party/src/fields/protocolFields.js';
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/common.js';
 import '../../../i18n/locales/en/send.js';
@@ -183,10 +184,12 @@ function AdvancedSectionBody({
     const ticker = descriptor ? tickerForDescriptor(descriptor) : '';
 
     const canLoadCoins = typeof messaging?.getAddressUtxos === 'function';
+    // PartyWallet fork seam: Hide advanced controls unsupported by the active protocol.
     const shown = useMemo(() => ({
-        rbf: Boolean(caps.rbf && chainId),
+        rbf: Boolean(caps.rbf && chainId && partyFieldShown('advancedTx', 'replaceByFee', chainId)),
         coins: Boolean(caps.coins && chainId && address && !demo && canLoadCoins),
-        change: Boolean(caps.change && chainId && walletId && !demo && messaging),
+        change: Boolean(caps.change && chainId && walletId && !demo && messaging
+            && partyFieldShown('advancedTx', 'changeAddress', chainId)),
     }), [caps.rbf, caps.coins, caps.change, chainId, address, demo, walletId, canLoadCoins, messaging]);
 
     // What the section shows is what compose may honour, so the store learns
