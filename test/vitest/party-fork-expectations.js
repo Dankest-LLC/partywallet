@@ -152,6 +152,16 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
         'falls back to coin amounts with no price',
         'hides the switch when the action cannot pay in the coin',
     ]),
+    ...pins('test/unit/routes/DividendForm.perUnitMax.test.jsx', PARITY_FX15, [
+        'keeps the live payout and protocol fee on watcher review',
+        'review display matches the built precision, asset, holder count, and fees, and Back keeps values',
+    ]),
+    ...pins('test/unit/routes/feesCard.forms.test.jsx', PARITY_FX15, [
+        'resolves fiat rows from chainId when no formatter prop is supplied',
+    ]),
+    ...pins('test/unit/routes/feesCard.liveQuote.contractsAndSwaps.test.jsx', PARITY_FX15, [
+        'quotes the canonical BATCH command shown at review',
+    ]),
     ...pins('test/unit/components/formStandard.advanced.test.jsx', PARITY_H1, [
         'stays off and locked on Dogecoin, and composes no rbf at all',
     ]),
@@ -257,6 +267,28 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
     ...pins('test/unit/routes/advancedActionsRulings.test.jsx', PARITY_W1, [
         'explains the source, purpose, format, and each raw SDK field on its label line',
     ]),
+    ...pins('test/unit/uriIntentMapping.test.js', PARITY_W1, [
+        'web applyUriIntent delegates to the claimed-link boundary',
+    ]),
+    ...pins('test/unit/shells/listSharingViews.test.jsx', PARITY_W1, [
+        'opens the access-list form at the shared block picker',
+    ]),
+    ...pins('test/unit/shared/tokenDetailIssuer.test.js', PARITY_W1, [
+        'is what every shell hands ManageToken',
+    ]),
+    ...pins('test/unit/style/page-templates.test.js', PARITY_W1, [
+        'accounts for every route module as a mounted screen or a helper a route loads',
+    ]),
+    ...pins('test/unit/ui/PageHeader.titleCentre.test.jsx', PARITY_W1, [
+        'renders a visible h1 nowhere else but the shared header and full-page exceptions',
+    ]),
+    ...pins('test/unit/routes/ManageToken.approvedDesign.test.jsx', PARITY_W1, [
+        'wires Issue subtoken into the existing wizard in every shell, on the shared page',
+    ]),
+    ...pins('test/unit/routes/bridgeRouteReachability.test.jsx', PARITY_W1, [
+        'arms both catalogue entries, and each one targets a view the shell routes',
+        'opens the bridge-settings form from the token page, with the token in hand',
+    ]),
     ...pins('test/unit/routes/History.filters.test.jsx', LITECOIN, [
         'combines every filter dimension and preserves the controls across a refresh poll',
     ]),
@@ -320,7 +352,10 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
         'retries balance and platform-search failures',
     ]),
     ...pins('test/unit/shellRouteParity.test.js', PARITY_W1, [
+        'routes every shell token creation entry through the template wizard',
         'keeps reachable unlocked views aligned or explicitly shell-only',
+        'keeps shared component props aligned or explicitly shell-only',
+        'wires shared TokenDetail actions in every shell',
     ]),
     ...pins('test/unit/branding/branding.test.js', BRANDING, [
         'PRODUCT_NAME is XChain Wallet',
