@@ -1197,7 +1197,7 @@ function TokenFieldWithHelp({ help, ...props }) {
         <div ref={rootRef}>
             <TokenField {...props} />
             {labelHost ? createPortal(
-                <InfoTip label={help} aria={t('ui.field.about', { label: props.label })} />,
+                <InfoTip label={help} aria={t('ui.field.about', { label: props.label }, "About {label}")} />,
                 labelHost,
             ) : null}
         </div>

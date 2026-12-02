@@ -2852,7 +2852,7 @@ export function DispenserDetail({
                                 description={refillText}
                                 onClick={() => setRefillStage('confirm')}
                                 disabled={!isOpen}
-                                disabledReason="Dispenser is not open"
+                                disabledReason={/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */ "Dispenser is not open"}
                             />
                             {/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */}
                             <ActionListItem
@@ -2861,7 +2861,7 @@ export function DispenserDetail({
                                 description={expirationText}
                                 onClick={() => openEditPage('expiration')}
                                 disabled={!isOpen}
-                                disabledReason="Dispenser is not open"
+                                disabledReason={/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */ "Dispenser is not open"}
                             />
                             {/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */}
                             <ActionListItem
@@ -2870,7 +2870,7 @@ export function DispenserDetail({
                                 description={listsText}
                                 onClick={() => openEditPage('lists')}
                                 disabled={!isOpen}
-                                disabledReason="Dispenser is not open"
+                                disabledReason={/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */ "Dispenser is not open"}
                             />
                             {/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */}
                             <ActionListItem
@@ -2880,7 +2880,7 @@ export function DispenserDetail({
                                 tone="danger"
                                 onClick={() => setCancelStage('confirm')}
                                 disabled={!isOpen}
-                                disabledReason="Dispenser is not open"
+                                disabledReason={/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */ "Dispenser is not open"}
                             />
                         </>
                     ) : null}

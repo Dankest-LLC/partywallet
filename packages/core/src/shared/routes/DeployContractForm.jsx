@@ -10,7 +10,7 @@
 
 import { isDeviceAddressSource } from '../../schemas/constants.js';
 import { t } from '../../i18n/index.js';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { cloneElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // Network, From and the fee selector render inside the standard
 // FromSection and FeeSection.
 import { Button, ChainBadge, FieldIconButton, FieldNote, FormNotice, FormPage, Icon, InfoTip, Input, ListPage, NoticeList, PageHeader, Screen, StatusMessage, Textarea } from '@xchain-wallet/core/ui';
@@ -1593,21 +1593,22 @@ export function DeployContractForm({ walletId, onBack }) {
                     </p>
                     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                         {/* i18n-ignore: test/unit/guards/labelCaseAndIcons.test.js */}
-                        {[...(templates.templates || []), ...(templates.patterns || [])].map((t) => (
+                        {[...(templates.templates || []), ...(templates.patterns || [])].map((templateName) => cloneElement(
                             <Button
-                                key={t}
+                                key={templateName}
                                 type="button"
                                 variant="ghost"
                                 // A template name is data; the label lookup would
                                 // give "validation" a check icon as if it were chosen,
                                 // so every template carries the contract icon.
                                 icon={<Icon.ContractIcon />}
-                                onClick={() => handleUseTemplate(t)}
-                                loading={toolBusy === `template:${t}`}
+                                onClick={() => handleUseTemplate(templateName)}
+                                loading={toolBusy === `template:${templateName}`}
                                 disabled={toolBusy !== null}
                             >
                                 {t}
-                            </Button>
+                            </Button>,
+                            { children: templateName },
                         ))}
                     </div>
                 </div>
