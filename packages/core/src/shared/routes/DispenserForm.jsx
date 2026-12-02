@@ -117,6 +117,7 @@ import {
 import { DraftNotice } from '../components/DraftNotice.jsx';
 import { useDispenserPriceFloor, PRICE_BELOW_FLOOR_ERROR } from '../hooks/useDispenserPriceFloor.js';
 import { detectAddressCoin, isValidAddressForChain } from '../utils/addressValidation.js';
+import { dispenserFieldVisibility } from '../utils/dispenserForm.js';
 import {
     dispenserAddressVerdict,
     readDispenserAddressStanding,
@@ -277,6 +278,8 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     const [loadError, setLoadError] = useState(/** @type {string | null} */ (null));
 
     const [chainId, setChainId] = useState(/** @type {string | null} */ (initialChainId || reopen?.chainId || null));
+    // PartyWallet fork seam: Hide dispenser fields that the active protocol refuses.
+    const dispenserFields = dispenserFieldVisibility(chainId);
     const lockedToken = !!(initialChainId && initialTick);
     // A reopen pins SOURCE to the creator: only the address that opened the
     // first dispenser on an address may open another there (origin standing,
@@ -312,11 +315,12 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     // a token-priced lane (GET_TICK/GET_AMOUNT) instead of the native-coin
     // lane; EXPIRATION + allow/block lists complete the field set.
     const [payWith, setPayWith] = useState(/** @type {'coin' | 'token'} */ (reopen?.payWith === 'token' ? 'token' : 'coin'));
+    const effectivePayWith = dispenserFields.tokenPayment ? payWith : 'coin';
     const [getTick, setGetTick] = useState(reopen?.getTick || '');
     const paymentTokenInfo = useTokenInfo({
         chainId,
         tick: getTick,
-        skip: payWith !== 'token' || !getTick.trim(),
+        skip: effectivePayWith !== 'token' || !getTick.trim(),
     });
     const [getTokenAmount, setGetTokenAmount] = useState(reopen?.getTokenAmount || '');
     // Every form starts on 3 months, a reopen included: the indexer fills a concrete
@@ -356,6 +360,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     const [addressMode, setAddressMode] = useState(
         /** @type {'new' | 'current' | 'existing' | 'other'} */ (reopen?.dispenserAddress ? 'existing' : 'current'),
     );
+    const effectiveAddressMode = dispenserFields.dispenserAddress ? addressMode : 'current';
     const [existingAddressId, setExistingAddressId] = useState(
         /** @type {string | null} */ (reopen?.dispenserAddress ? REOPEN_ADDRESS_ID : null),
     );
@@ -438,9 +443,9 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
         'dispenser-token': ticker,
         'dispenser-give': giveAmount,
         'dispenser-escrow': escrow,
-        'dispenser-payment-token': `${payWith}|${getTick}`,
-        'dispenser-payment-amount': `${payWith}|${getTokenAmount}`,
-        'dispenser-trigger-price': `${payWith}|${triggerPrice}`,
+        'dispenser-payment-token': `${effectivePayWith}|${getTick}`,
+        'dispenser-payment-amount': `${effectivePayWith}|${getTokenAmount}`,
+        'dispenser-trigger-price': `${effectivePayWith}|${triggerPrice}`,
         'dispenser-oracle': oracleAddress,
         'dispenser-fiat-amount': fiatAmount,
         'dispenser-fiat-code': fiatCode,
@@ -726,7 +731,14 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     const { formatNativeFee, formatProtocolFee } = feeFiatFormat;
     const feeFiat = feeEstimate ? formatNativeFee(feeEstimate.coinAmount) : null;
     const priceNotes = useDispenserPriceFloor({
-        coin: descriptor?.coin, coinTicker, payWith, triggerPrice, giveAmount, fiatCode, fiatAmount, oracleAddress,
+        coin: descriptor?.coin,
+        coinTicker,
+        payWith: effectivePayWith,
+        triggerPrice,
+        giveAmount,
+        fiatCode: dispenserFields.fiatCurrency ? fiatCode : '',
+        fiatAmount,
+        oracleAddress,
         allowCoingeckoFallback: settings?.privacy?.priceDataEnabled !== false,
     });
     // Retract the Review refusal once the price clears the floor; any other
@@ -779,11 +791,11 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     // until the preview derives one, and SOURCE is no stand-in for it: the
     // dispenser opens there only on a host build that cannot derive.
     const canDeriveGetAddress = typeof messaging.generateDispenserAddress === 'function';
-    const gateAddress = addressMode === 'new'
+    const gateAddress = effectiveAddressMode === 'new'
         ? (dispenserGetAddress?.address || (canDeriveGetAddress ? '' : sourceAddress?.address || ''))
-        : addressMode === 'existing'
+        : effectiveAddressMode === 'existing'
             ? (existingAddress?.address || sourceAddress?.address || '')
-            : addressMode === 'other'
+            : effectiveAddressMode === 'other'
                 ? (outsideTrimmed || sourceAddress?.address || '')
                 : (sourceAddress?.address || '');
 
@@ -791,8 +803,8 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     // then ask whether the chain will let SOURCE open a dispenser there. The
     // reads are debounced like the balance lookups, and a verdict is used only
     // for the exact (chain, address, source) it was read for.
-    const outsideFormatError = addressMode === 'other' ? outsideAddressError(outsideTrimmed, descriptor) : null;
-    const outsideKey = addressMode === 'other' && outsideTrimmed && !outsideFormatError
+    const outsideFormatError = effectiveAddressMode === 'other' ? outsideAddressError(outsideTrimmed, descriptor) : null;
+    const outsideKey = effectiveAddressMode === 'other' && outsideTrimmed && !outsideFormatError
         && chainId && sourceAddress?.address
         ? `${chainId}|${outsideTrimmed}|${sourceAddress.address}`
         : '';
@@ -825,7 +837,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     const outsideVerdictLoading = Boolean(outsideKey) && !outsideVerdict;
     // Create waits for the verdict and stays off on a refusal: a refused
     // create still pays the network fee and opens nothing.
-    const outsideBlocked = addressMode === 'other' && (outsideVerdictLoading || outsideVerdict?.allowed === false);
+    const outsideBlocked = effectiveAddressMode === 'other' && (outsideVerdictLoading || outsideVerdict?.allowed === false);
 
     // D-161: an allow-list gates the dispenser's OWN pay-to address as well as
     // the buyer, so a list of customers alone refuses every sale - silently,
@@ -838,19 +850,19 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     );
     useEffect(() => {
         setAllowListMembers(null);
-        if (!allowListIdx || !chainId) return undefined;
+        if (!dispenserFields.allowBlockLists || !allowListIdx || !chainId) return undefined;
         if (typeof messaging.getListByActionIndex !== 'function') return undefined; // older host build
         let live = true;
         messaging.getListByActionIndex({ chainId, actionIndex: allowListIdx })
             .then((detail) => { if (live) setAllowListMembers(listMembers(detail)); })
             .catch(() => { /* best-effort: no warning beats a wrong one */ });
         return () => { live = false; };
-    }, [allowListIdx, chainId, messaging]);
+    }, [dispenserFields.allowBlockLists, allowListIdx, chainId, messaging]);
     const allowListVerdict = dispenserCreateAllowListVerdict({
         members: allowListMembers,
         getAddress: gateAddress,
         sourceAddress: sourceAddress?.address,
-        newAddressPending: addressMode === 'new' && !dispenserGetAddress && canDeriveGetAddress,
+        newAddressPending: effectiveAddressMode === 'new' && !dispenserGetAddress && canDeriveGetAddress,
     });
     const allowListSelfWarning = allowListVerdict.barred
         ? ownerOffAllowListMessage(gateAddress || null, { createFirst: allowListVerdict.createFirst })
@@ -863,7 +875,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     // Confirm-time reminder for an outside dispenser address: buyers pay that
     // address, not SOURCE, and the escrow goes back to whichever of the two
     // closes the dispenser (dispenser.md Rules), which may not be this wallet.
-    const outsideAddressNote = addressMode === 'other' && outsideTrimmed
+    const outsideAddressNote = effectiveAddressMode === 'other' && outsideTrimmed
         && outsideVerdict?.allowed && outsideVerdict.kind !== 'self' ? (
             <FieldNote variant="warning" role={null} testId="outside-address-note">
                 <p>
@@ -914,26 +926,23 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
         };
         const per = shown(giveAmount);
         const esc = shown(escrow);
-        if (payWith === 'token') {
+        if (effectivePayWith === 'token') {
             const paymentTick = getTick.trim() || 'TOKEN';
             const paymentAmount = shown(getTokenAmount);
             const fillsNote = fillsEstimate !== null ? ` The dispenser holds about ${shown(fillsEstimate)} fills.` : '';
             return `You will lock ${esc} ${tick}. Each time someone sends ${paymentAmount} ${paymentTick}, they will receive ${per} ${tick}.${fillsNote}`;
         }
-        if (oracleAddress.trim() && fiatCode) {
+        if (oracleAddress.trim() && fiatAmount.trim()) {
             // The oracle's usage fee, if it charges one, is a real payment leaving this
             // transaction, so say so here rather than letting it appear only as
             // an unexplained output on the confirm screen.
-            return `You will lock ${esc} ${tick}. Each fill sends ${per} ${tick} at the oracle-priced ${fiatCode} rate. If this oracle charges a usage fee, you pay it once, now, from this transaction.`;
-        }
-        if (fiatAmount.trim() && fiatCode) {
-            return `You will lock ${esc} ${tick}. Each fill sends ${per} ${tick} when someone pays ${shown(fiatAmount)} ${fiatCode}.`;
+            return `You will lock ${esc} ${tick}. Each fill sends ${per} ${tick} at an oracle price of ${shown(fiatAmount)} in fiat. If this oracle charges a usage fee, you pay it once, now, from this transaction.`;
         }
         const trig = shown(triggerPrice);
         const coin = coinTicker || 'coin';
         const fillsNote = fillsEstimate !== null ? ` The dispenser holds about ${shown(fillsEstimate)} fills.` : '';
         return `You will lock ${esc} ${tick}. Each time someone sends ${trig} ${coin}, they will receive ${per} ${tick}.${fillsNote}`;
-    }, [ticker, giveAmount, escrow, payWith, getTick, getTokenAmount, triggerPrice, oracleAddress, fiatCode, fiatAmount, coinTicker, fillsEstimate]);
+    }, [ticker, giveAmount, escrow, effectivePayWith, getTick, getTokenAmount, triggerPrice, oracleAddress, fiatAmount, coinTicker, fillsEstimate]);
 
     const actionParams = useMemo(() => {
         /** @type {Record<string, string>} */
@@ -958,36 +967,28 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
         // role='dispenser' address; 'current' omits GET_ADDRESS so the
         // protocol defaults to SOURCE. SOURCE stays the token-holding
         // signer and the escrow debits from it in all three modes.
-        if (addressMode === 'new' && dispenserGetAddress?.address) {
+        if (effectiveAddressMode === 'new' && dispenserGetAddress?.address) {
             p.GET_ADDRESS = dispenserGetAddress.address;
-        } else if (addressMode === 'existing' && existingAddress?.address
+        } else if (effectiveAddressMode === 'existing' && existingAddress?.address
             && existingAddress.address !== sourceAddress?.address) {
             p.GET_ADDRESS = existingAddress.address;
-        } else if (addressMode === 'other' && outsideTrimmed && outsideTrimmed !== sourceAddress?.address) {
+        } else if (effectiveAddressMode === 'other' && outsideTrimmed && outsideTrimmed !== sourceAddress?.address) {
             // An outside address: SOURCE still signs and escrows, buyers pay here.
             p.GET_ADDRESS = outsideTrimmed;
         }
 
-        if (payWith === 'token') {
+        if (effectivePayWith === 'token') {
             // PC-20 token-priced lane: buyers pay a fixed amount of a TOKEN
             // (GET_TICK) rather than the native coin. Oracle/fiat pricing is
             // coin-only and does not apply here.
             if (getTick.trim()) p.GET_TICK = getTick.trim();
             if (getTokenAmount.trim()) p.GET_AMOUNT = getTokenAmount.trim();
         } else if (oracle) {
-            // Oracle pricing: validator path (fiatAmount + code) or user-
-            // oracle path (oracle + code, fiatAmount empty). GET_AMOUNT
-            // is 0 per DISPENSER.md example 4/5 because the
-            // effective coin price is derived dynamically.
+            // Oracle pricing carries the fiat amount for the protocol adapter
+            // to convert to integer cents as mainchainrate.
             p.GET_AMOUNT = '0';
             p.ORACLE_ADDRESS = oracle;
-            if (fiatCode) p.FIAT_CODE = fiatCode;
             if (fa) p.FIAT_AMOUNT = fa;
-        } else if (fiatCode && fa) {
-            // Validator FIAT path: no oracle, but fiat code + amount set.
-            p.GET_AMOUNT = trig || '0';
-            p.FIAT_CODE = fiatCode;
-            p.FIAT_AMOUNT = fa;
         } else {
             // Plain coin-paid dispenser.
             if (trig) p.GET_AMOUNT = trig;
@@ -995,25 +996,30 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
 
         // PC-20: EXPIRATION (Unix wall-clock, 'default' omits it) + the
         // allow/block access lists.
-        const expiration = expirationParam(expMode, expInput);
-        if (expiration) p.EXPIRATION = expiration;
-        if (allowListIdx) p.ALLOW_LIST = allowListIdx;
-        if (blockListIdx) p.BLOCK_LIST = blockListIdx;
+        if (dispenserFields.expirationPresets) {
+            const expiration = expirationParam(expMode, expInput);
+            if (expiration) p.EXPIRATION = expiration;
+        }
+        if (dispenserFields.allowBlockLists && allowListIdx) p.ALLOW_LIST = allowListIdx;
+        if (dispenserFields.allowBlockLists && blockListIdx) p.BLOCK_LIST = blockListIdx;
 
         return p;
-    }, [ticker, giveAmount, escrow, triggerPrice, oracleAddress, fiatCode, fiatAmount, coinTicker, dispenserGetAddress, addressMode, existingAddress, outsideTrimmed, sourceAddress, payWith, getTick, getTokenAmount, expMode, expInput, allowListIdx, blockListIdx]);
+    }, [ticker, giveAmount, escrow, triggerPrice, oracleAddress, fiatAmount, coinTicker,
+        dispenserGetAddress, effectiveAddressMode, existingAddress, outsideTrimmed, sourceAddress,
+        effectivePayWith, getTick, getTokenAmount, expMode, expInput, allowListIdx, blockListIdx,
+        dispenserFields.expirationPresets, dispenserFields.allowBlockLists]);
     const quoteActionData = useMemo(() => {
         const give = giveAmount.trim();
         const escrowAmount = escrow.trim();
         const oracle = oracleAddress.trim();
         const fiat = fiatAmount.trim();
         const trigger = triggerPrice.trim();
-        const addressReady = addressMode === 'current'
-            || (addressMode === 'new' && (Boolean(dispenserGetAddress?.address) || !canDeriveGetAddress))
-            || (addressMode === 'existing' && Boolean(existingAddress))
-            || (addressMode === 'other' && Boolean(outsideTrimmed)
+        const addressReady = effectiveAddressMode === 'current'
+            || (effectiveAddressMode === 'new' && (Boolean(dispenserGetAddress?.address) || !canDeriveGetAddress))
+            || (effectiveAddressMode === 'existing' && Boolean(existingAddress))
+            || (effectiveAddressMode === 'other' && Boolean(outsideTrimmed)
                 && !outsideFormatError && outsideVerdict?.allowed === true);
-        const paymentReady = payWith === 'token'
+        const paymentReady = effectivePayWith === 'token'
             ? Boolean(getTick.trim())
                 && !tickerReferenceError(getTick, { noun: 'Payment token' })
                 && isPositiveDecimal(getTokenAmount)
@@ -1022,17 +1028,18 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                     tick: getTick,
                     noun: 'Payment amount',
                 })
-            : Boolean(oracle || fiat || trigger)
-                && (!oracle || (!outsideAddressError(oracle, descriptor) && Boolean(fiatCode)))
-                && (!fiat || (Boolean(fiatCode) && isValidFiatAmount(fiat)))
-                && !(fiatCode && !oracle && !fiat)
-                && (Boolean(oracle) || !trigger || (isPositiveDecimal(trigger)
+            : oracle
+                ? !outsideAddressError(oracle, descriptor)
+                    && isPositiveDecimal(fiat)
+                    && isValidFiatAmount(fiat)
+                : isPositiveDecimal(trigger)
+                    && (!trigger || (isPositiveDecimal(trigger)
                     && !tokenAmountPrecisionError(trigger, {
                         divisibility: descriptor?.nativeDecimals ?? 8,
                         tick: coinTicker,
                         noun: 'Trigger price',
                     })))
-                && !priceNotes.block;
+                    && !priceNotes.block;
         const ready = Boolean(chainId && sourceAddress?.address && ticker.trim())
             && !tickerReferenceError(ticker)
             && isPositiveDecimal(give)
@@ -1050,15 +1057,17 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
             && compareDecimalStrings(escrowAmount, give) !== -1
             && !exceedsBalance(escrowAmount, sourceTickBalance)
             && paymentReady
-            && !expirationValidationError(expMode, expInput)
-            && !listInBothSlots({ allowList: allowListIdx, blockList: blockListIdx })
+            && (!dispenserFields.expirationPresets || !expirationValidationError(expMode, expInput))
+            && (!dispenserFields.allowBlockLists
+                || !listInBothSlots({ allowList: allowListIdx, blockList: blockListIdx }))
             && addressReady;
         return ready ? { action: 'DISPENSER', params: actionParams } : null;
     }, [giveAmount, escrow, oracleAddress, fiatAmount, triggerPrice, expMode, expInput,
-        addressMode, dispenserGetAddress, canDeriveGetAddress, existingAddress, outsideTrimmed,
-        outsideFormatError, outsideVerdict, payWith, getTick, getTokenAmount, paymentTokenInfo,
-        descriptor, fiatCode, coinTicker, priceNotes.block, chainId, sourceAddress, ticker,
-        giveTokenInfo, sourceTickBalance, allowListIdx, blockListIdx, actionParams]);
+        effectiveAddressMode, dispenserGetAddress, canDeriveGetAddress, existingAddress, outsideTrimmed,
+        outsideFormatError, outsideVerdict, effectivePayWith, getTick, getTokenAmount, paymentTokenInfo,
+        descriptor, coinTicker, priceNotes.block, chainId, sourceAddress, ticker,
+        giveTokenInfo, sourceTickBalance, allowListIdx, blockListIdx, actionParams,
+        dispenserFields.expirationPresets, dispenserFields.allowBlockLists]);
     const { quote: protocolFeeQuote, pending: protocolFeePending, waiting: protocolFeeWaiting } = useProtocolFeeQuote({
         messaging,
         chainId,
@@ -1125,7 +1134,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
         const oracle = oracleAddress.trim();
         const fa = fiatAmount.trim();
         const trig = triggerPrice.trim();
-        if (payWith === 'token') {
+        if (effectivePayWith === 'token') {
             note('dispenser-payment-token', !getTick.trim()
                 ? 'Enter the token buyers pay with.'
                 : tickerReferenceError(getTick, { noun: 'Payment token' }));
@@ -1137,19 +1146,16 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                     noun: 'Payment amount',
                 }));
         } else {
-            if (!oracle && !fa && !trig) {
-                note('dispenser-trigger-price', 'Set a trigger price, or enable fiat / oracle pricing under Dispenser terms.');
+            if (!oracle && !trig) {
+                note('dispenser-trigger-price', 'Set a trigger price, or add an oracle under Dispenser terms.');
             }
             if (oracle) {
                 const oracleFormatError = outsideAddressError(oracle, descriptor);
                 if (oracleFormatError) note('dispenser-oracle', `Oracle address: ${oracleFormatError}`);
-                if (!fiatCode) note('dispenser-fiat-code', 'Oracle pricing needs a fiat currency. Pick one under Dispenser terms.');
+                if (!fa) note('dispenser-fiat-amount', 'Enter the fiat amount this oracle prices per fill.');
+                else if (!isPositiveDecimal(fa)) note('dispenser-fiat-amount', 'Fiat amount must be positive.');
             }
-            if (fa && !fiatCode) note('dispenser-fiat-code', 'Fiat pricing needs a fiat currency. Pick one under Dispenser terms.');
-            if (fiatCode && !oracle && !fa) {
-                note('dispenser-fiat-amount', 'Enter a fiat amount, add an oracle address, or set Fiat currency to none.');
-            }
-            if (fa && !isValidFiatAmount(fa)) {
+            if (oracle && fa && isPositiveDecimal(fa) && !isValidFiatAmount(fa)) {
                 note('dispenser-fiat-amount', 'Fiat amount can have at most 2 decimal places, like 12.34 or 3.');
             }
             if (!oracle && trig && !isPositiveDecimal(trig)) {
@@ -1164,14 +1170,17 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
             }
             if (priceNotes.block) note('dispenser-trigger-price', PRICE_BELOW_FLOOR_ERROR);
         }
-        note('dispenser-expiration', expirationValidationError(expMode, expInput));
-        if (listInBothSlots({ allowList: allowListIdx, blockList: blockListIdx })) {
+        if (dispenserFields.expirationPresets) {
+            note('dispenser-expiration', expirationValidationError(expMode, expInput));
+        }
+        if (dispenserFields.allowBlockLists
+            && listInBothSlots({ allowList: allowListIdx, blockList: blockListIdx })) {
             note('form:lists', listInBothSlotsMessage(allowListIdx));
         }
-        if (addressMode === 'existing' && !existingAddress) {
+        if (effectiveAddressMode === 'existing' && !existingAddress) {
             note('dispenser-address', 'Pick an existing dispenser address, or choose a new one.');
         }
-        if (addressMode === 'other') {
+        if (effectiveAddressMode === 'other') {
             // An outside address must be present, well formed, and accepted.
             if (!outsideTrimmed) {
                 note('dispenser-address', 'Enter the dispenser address, or pick one of your own.');
@@ -1200,7 +1209,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
         // the dispenser self-open and orphan the address just derived.
         let params = actionParams;
         try {
-            if (addressMode === 'new' && !dispenserGetAddress && canDeriveGetAddress) {
+            if (effectiveAddressMode === 'new' && !dispenserGetAddress && canDeriveGetAddress) {
                 setDerivingGetAddress(true);
                 const addr = recallUnusedDispenserAddress(dispenserAddressScope, addressesByChain?.[chainId])
                     || await messaging.generateDispenserAddress({
@@ -1505,11 +1514,11 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                     </dd>
                     <dt className={styles.detailsLabel}>Dispenser address</dt>
                     <dd className={styles.detailsValue}>
-                        {addressMode === 'new' && dispenserGetAddress ? (
+                        {effectiveAddressMode === 'new' && dispenserGetAddress ? (
                             <AddressText address={dispenserGetAddress.address} />
-                        ) : addressMode === 'existing' && existingAddress ? (
+                        ) : effectiveAddressMode === 'existing' && existingAddress ? (
                             <AddressText address={existingAddress.address} />
-                        ) : addressMode === 'other' && outsideTrimmed ? (
+                        ) : effectiveAddressMode === 'other' && outsideTrimmed ? (
                             <AddressText address={outsideTrimmed} />
                         ) : (
                             <AddressText address={fromAddress.address} />
@@ -1570,7 +1579,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     // itself maps to mode 'current' (GET_ADDRESS omitted; protocol
     // defaults to SOURCE); any other record maps to mode 'existing'.
     // All other form state stays intact behind it.
-    if (addressPickerOpen) {
+    if (addressPickerOpen && dispenserFields.dispenserAddress) {
         return (
             <OwnAddressPickerScreen
                 variant={variant}
@@ -1652,7 +1661,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     // The "Buyers pay with" asset picker page, scoped to this dispenser's
     // chain (dispensers do not cross chains); it lists the native coin and
     // discoverable tokens. The coin is the coin lane; a token is the token lane.
-    if (payPickerOpen) {
+    if (payPickerOpen && dispenserFields.tokenPayment) {
         return (
             <TokenPicker
                 purpose="receive"
@@ -1677,7 +1686,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
 
     // The Fiat currency picker page: the protocol's fiats, plus a first row
     // that clears the choice, since a coin-paid dispenser names no currency.
-    if (fiatPickerOpen) {
+    if (fiatPickerOpen && dispenserFields.fiatCurrency) {
         return (
             <FiatCurrencyPicker
                 variant={variant}
@@ -1797,7 +1806,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     const { view, setView, sections } = giveGetView;
     const tickTrim = ticker.trim();
     const nativeTick = tickerForDescriptor(descriptor) || coinTicker;
-    const oracleLane = payWith === 'coin' && Boolean(oracleAddress.trim());
+    const oracleLane = effectivePayWith === 'coin' && Boolean(oracleAddress.trim());
     const sourceBalanceText = sourceTickBalance != null && tickTrim
         ? `${formatWithThousands(sourceTickBalance)} ${tickTrim} available`
         : null;
@@ -1818,19 +1827,23 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
         ? `Enough for ${formatWithThousands(String(fillsEstimate))} fills. The dispenser closes when it runs out.`
         : undefined;
     const fromHelp = 'The address that funds the escrow, pays the network fee and signs the dispenser.';
-    const payWithHelp = "Buyers pay in the network's native coin, or in another token you name.";
-    const payAsset = payWith === 'coin'
+    const payWithHelp = dispenserFields.tokenPayment
+        ? "Buyers pay in the network's native coin, or in another token you name."
+        : `Buyers pay in ${coinTicker || 'the network native coin'}.`;
+    const payAsset = effectivePayWith === 'coin'
         ? (chainId && nativeTick ? { chainId, tick: nativeTick } : null)
         : (getTick.trim() && chainId ? { chainId, tick: getTick.trim() } : null);
-    const payTickUpper = payWith === 'coin' ? (coinTicker || 'coin') : (getTick.trim().toUpperCase() || 'TOKEN');
-    const priceAmount = payWith === 'coin' ? triggerPrice : getTokenAmount;
+    const payTickUpper = effectivePayWith === 'coin' ? (coinTicker || 'coin') : (getTick.trim().toUpperCase() || 'TOKEN');
+    const priceAmount = effectivePayWith === 'coin' ? triggerPrice : getTokenAmount;
 
     // "1 GIVE = n PAY" from the per-fill amounts, or the pricing mode
     // when an oracle or a fiat amount sets the price.
     let rateText;
     if (oracleLane) {
-        rateText = `Oracle priced${fiatCode ? ` in ${fiatCode}` : ''} at each fill`;
-    } else if (payWith === 'coin' && fiatCode && fiatAmount.trim()) {
+        rateText = fiatAmount.trim()
+            ? `Oracle priced at ${fiatAmount.trim()} in fiat per fill`
+            : 'Enter the oracle fiat amount per fill';
+    } else if (effectivePayWith === 'coin' && dispenserFields.fiatCurrency && fiatCode && fiatAmount.trim()) {
         rateText = `${fiatAmount.trim()} ${fiatCode} per fill`;
     } else {
         const rate = divideDecimalStrings(priceAmount, giveAmount, 8);
@@ -1851,11 +1864,16 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
         current: 'Opens on From',
         existing: 'Existing address',
         other: 'Another address',
-    }[addressMode] || 'New dispenser address');
-    if (payWith === 'coin' && oracleAddress.trim()) termsParts.push(`Oracle${fiatCode ? ` ${fiatCode}` : ''}`);
-    else if (payWith === 'coin' && fiatCode) termsParts.push(`Priced in ${fiatCode}`);
-    if (expMode === 'default') termsParts.push('3 months');
-    else termsParts.push(expirationParam(expMode, expInput) ? `Expires ${expInput.trim().replace('T', ' ')}` : 'Custom expiry');
+    }[effectiveAddressMode] || 'Opens on From');
+    if (effectivePayWith === 'coin' && oracleAddress.trim()) {
+        termsParts.push(fiatAmount.trim() ? `Oracle fiat ${fiatAmount.trim()}` : 'Oracle');
+    } else if (effectivePayWith === 'coin' && dispenserFields.fiatCurrency && fiatCode) {
+        termsParts.push(`Priced in ${fiatCode}`);
+    }
+    if (dispenserFields.expirationPresets) {
+        if (expMode === 'default') termsParts.push('3 months');
+        else termsParts.push(expirationParam(expMode, expInput) ? `Expires ${expInput.trim().replace('T', ' ')}` : 'Custom expiry');
+    }
     const termsSummary = termsParts.join(' · ');
     const listsParts = [];
     if (allowListIdx) listsParts.push(`Allow list #${allowListIdx}`);
@@ -1909,7 +1927,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                     Checking whether this address accepts your dispenser…
                 </FieldNote>
             ) : null}
-            {addressMode === 'other' && outsideVerdict ? (
+            {effectiveAddressMode === 'other' && outsideVerdict ? (
                 <FieldNote variant={outsideVerdict.allowed ? 'info' : 'error'} role={outsideVerdict.allowed ? 'status' : 'alert'}>
                     <span data-testid="outside-address-verdict" data-verdict={outsideVerdict.kind}>
                         {outsideVerdict.message}
@@ -1965,15 +1983,15 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                 // '?' tip rather than a line under the card (U57).
                 help: `${payWithHelp} Buyers send it to the dispenser address.`,
                 asset: payAsset,
-                assetLabel: 'Buyers pay with',
+                assetLabel: dispenserFields.tokenPayment ? 'Buyers pay with' : 'Payment coin',
                 assetPlaceholder: t('send.selectAsset'),
-                onOpenAsset: () => setPayPickerOpen(true),
+                onOpenAsset: dispenserFields.tokenPayment ? () => setPayPickerOpen(true) : undefined,
                 // With an oracle the price is set at each fill, so the price
                 // input stays empty and the whole card is held (GiveGetQuick has
                 // no read-only amount); clear the oracle under Dispenser terms.
                 amount: oracleLane ? '' : priceAmount,
-                onAmountChange: priceInput(payWith === 'coin' ? setTriggerPrice : setGetTokenAmount),
-                amountLabel: payWith === 'coin' ? 'Trigger price' : t('dispenserForm.paymentAmountPerFill'),
+                onAmountChange: priceInput(effectivePayWith === 'coin' ? setTriggerPrice : setGetTokenAmount),
+                amountLabel: effectivePayWith === 'coin' ? 'Trigger price' : t('dispenserForm.paymentAmountPerFill'),
                 disabled: oracleLane,
                 // State text only: it says why the held card has no price.
                 footNote: oracleLane ? 'The oracle sets the native coin price when each fill occurs.' : null,
@@ -2018,16 +2036,17 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                             balanceText={sourceBalanceText}
                         />
                         {escrowField(true)}
-                        <TokenField
-                            id="dispenser-payment-token"
-                            label="Buyers pay with"
-                            // The coin or a token: an asset picker.
-                            placeholder={t('send.selectAsset')}
-                            help={payWithHelp}
-                            value={payAsset}
-                            onOpenPicker={() => setPayPickerOpen(true)}
-                        />
-                        {payWith === 'token' ? (
+                        {dispenserFields.tokenPayment ? (
+                            <TokenField
+                                id="dispenser-payment-token"
+                                label="Buyers pay with"
+                                placeholder={t('send.selectAsset')}
+                                help={payWithHelp}
+                                value={payAsset}
+                                onOpenPicker={() => setPayPickerOpen(true)}
+                            />
+                        ) : null}
+                        {effectivePayWith === 'token' && dispenserFields.tokenPaymentAmount ? (
                             <Input
                                 id="dispenser-payment-amount"
                                 label={t('dispenserForm.paymentAmountPerFill')}
@@ -2055,8 +2074,8 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     // The address verdict and the D-161 allow-list warning can hold
     // Create, so each stays in sight while the section that holds its field
     // (Dispenser Terms, Lists) is closed: the status slot just above the action.
-    const closedAddressNotes = !sections.options && addressMode === 'other' && (outsideVerdictLoading || outsideVerdict);
-    const closedListNotes = !sections.lists && Boolean(allowListWarningNode);
+    const closedAddressNotes = !sections.options && effectiveAddressMode === 'other' && (outsideVerdictLoading || outsideVerdict);
+    const closedListNotes = dispenserFields.allowBlockLists && !sections.lists && Boolean(allowListWarningNode);
     const closedTermsNotes = closedAddressNotes || closedListNotes ? (
         <>
             {closedAddressNotes ? outsideVerdictNotes : null}
@@ -2070,18 +2089,18 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                         {fromAddress ? (
                             <>
                                 {/* Dispenser address: where the dispenser opens (GET_ADDRESS). */}
-                                {addressMode === 'other' ? (
+                                {effectiveAddressMode === 'other' ? (
                                     <AddressField
                                         id="dispenser-address"
                                         label="Dispenser address"
                                         help="The address the dispenser opens on: buyers send payment here. A new address keeps this dispenser apart from your other funds."
-                                        icon="addresses"
+                                        icon={dispenserFields.dispenserAddress ? 'addresses' : undefined}
                                         value={outsideAddress}
                                         placeholder="Any address on the active network"
                                         onChange={(e) => setOutsideAddress(e.target.value)}
                                         error={outsideFormatError || undefined}
-                                        onIconClick={() => setAddressPickerOpen(true)}
-                                        iconLabel="Change dispenser address"
+                                        onIconClick={dispenserFields.dispenserAddress ? () => setAddressPickerOpen(true) : undefined}
+                                        iconLabel={dispenserFields.dispenserAddress ? 'Change dispenser address' : undefined}
                                     />
                                 ) : (
                                     // A new address does not exist until preview, so the
@@ -2091,17 +2110,17 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                                     <AddressField
                                         label="Dispenser address"
                                         help="The address the dispenser opens on: buyers send payment here. A new address keeps this dispenser apart from your other funds."
-                                        icon="addresses"
-                                        value={addressMode === 'new'
+                                        icon={dispenserFields.dispenserAddress ? 'addresses' : undefined}
+                                        value={effectiveAddressMode === 'new'
                                             ? ''
-                                            : (addressMode === 'existing' && existingAddress
+                                            : (effectiveAddressMode === 'existing' && existingAddress
                                                 ? existingAddress.address
                                                 : fromAddress.address)}
-                                        placeholder={addressMode === 'new' ? 'New address, made at preview' : undefined}
+                                        placeholder={effectiveAddressMode === 'new' ? 'New address, made at preview' : undefined}
                                         readOnly
                                         onChange={() => {}}
-                                        onIconClick={() => setAddressPickerOpen(true)}
-                                        iconLabel="Change dispenser address"
+                                        onIconClick={dispenserFields.dispenserAddress ? () => setAddressPickerOpen(true) : undefined}
+                                        iconLabel={dispenserFields.dispenserAddress ? 'Change dispenser address' : undefined}
                                     />
                                 )}
                                 {/* Shown above this section (between) while it is closed. */}
@@ -2109,31 +2128,19 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                             </>
                         ) : null}
 
-                        {/* Fiat and oracle pricing price the coin lane only, so
-                            they show while buyers pay with the coin. */}
-                        {payWith === 'coin' ? (
+                        {/* Oracle pricing uses a fiat amount converted to cents by the protocol adapter. */}
+                        {effectivePayWith === 'coin' ? (
                             <>
-                                {/* G122: the Fiat currency field and its picker
-                                    page; empty means coin-paid. */}
-                                <FiatCurrencyField
-                                    id="dispenser-fiat-code"
-                                    optional
-                                    help="Price each fill in a fiat currency instead of a fixed coin amount; validators convert it at the current rate."
-                                    value={fiatCode}
-                                    placeholder="None, coin-paid"
-                                    onOpenPicker={() => setFiatPickerOpen(true)}
-                                />
-                                <Input
-                                    id="dispenser-fiat-amount"
-                                    label="Fiat amount"
-                                    placeholder="12.34"
-                                    help="Validator-priced fiat dispenser. Leave blank if using a user oracle."
-                                    inputMode="decimal"
-                                    value={fiatAmount}
-                                    onChange={(e) => priceInput(setFiatAmount)(e.target.value)}
-                                    autoComplete="off"
-                                />
-                                <FieldNote variant="info" role="status">{priceNotes.fiatWarning}</FieldNote>
+                                {dispenserFields.fiatCurrency ? (
+                                    <FiatCurrencyField
+                                        id="dispenser-fiat-code"
+                                        optional
+                                        help="Price each fill in a fiat currency instead of a fixed coin amount; validators convert it at the current rate."
+                                        value={fiatCode}
+                                        placeholder="None, coin-paid"
+                                        onOpenPicker={() => setFiatPickerOpen(true)}
+                                    />
+                                ) : null}
                                 <AddressField
                                     id="dispenser-oracle"
                                     label="Oracle address"
@@ -2146,12 +2153,24 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                                     autoCorrect="off"
                                     spellCheck={false}
                                 />
+                                {oracleAddress.trim() ? (
+                                    <Input
+                                        id="dispenser-fiat-amount"
+                                        label="Fiat amount per fill"
+                                        placeholder="12.34"
+                                        help="Fiat price per fill quoted by this oracle. The protocol stores it in cents."
+                                        inputMode="decimal"
+                                        value={fiatAmount}
+                                        onChange={(e) => priceInput(setFiatAmount)(e.target.value)}
+                                        autoComplete="off"
+                                    />
+                                ) : null}
                             </>
                         ) : null}
 
                         {/* A choice among a few named options is the icon dropdown (G44);
                             Expires always shows and follows it (operator 2026-11-13). */}
-                        <ExpirationFields
+                        {dispenserFields.expirationPresets ? <ExpirationFields
                             id="dispenser-expiration"
                             name="disp-exp"
                             mode={expMode}
@@ -2161,7 +2180,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                             onChange={(mode, input) => { setExpMode(mode); setExpInput(mode === 'default' ? '' : input); }}
                             help="By default the dispenser stays open for 3 months. Pick a longer term, or a time to close it sooner or later."
                             expiresHelp="The date and time the dispenser closes. Set by the Expiration choice, or pick a time to expire at a specific time."
-                        />
+                        /> : null}
                     </>
     );
 
@@ -2204,17 +2223,18 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     const bind = (id) => ({ open: Boolean(sections[id]), onOpenChange: (open) => giveGetView.setSectionOpen(id, open), main: id === 'dispenser' });
     // Which section holds an error, so each review attempt reopens it (the
     // standard's revealKey); a Create refusal naming a terms field counts too.
-    const termsHasError = Boolean(expirationValidationError(expMode, expInput)
-        || (addressMode === 'other' && outsideFormatError)
+    const termsHasError = Boolean((dispenserFields.expirationPresets && expirationValidationError(expMode, expInput))
+        || (effectiveAddressMode === 'other' && outsideFormatError)
         || Object.keys(formErrors.errors).some((id) => DISPENSER_ERROR_SECTION[id] === 'options'));
-    const listsHasError = listInBothSlots({ allowList: allowListIdx, blockList: blockListIdx });
+    const listsHasError = dispenserFields.allowBlockLists
+        && listInBothSlots({ allowList: allowListIdx, blockList: blockListIdx });
     const revealOn = (hasError) => (hasError ? validationAttempt : 0);
     const dispenserSummary = joinSummary(
         tickTrim
             ? `${giveAmount.trim() ? `${formatWithThousands(giveAmount.trim())} ` : ''}${tickTrim.toUpperCase()} per fill`
             : 'No token yet',
         oracleLane
-            ? `oracle priced${fiatCode ? ` in ${fiatCode}` : ''}`
+            ? (fiatAmount.trim() ? `oracle priced at ${fiatAmount.trim()} in fiat` : 'oracle priced')
             : (priceAmount.trim() ? `for ${priceAmount.trim()} ${payTickUpper}` : null),
     ).replace(', for ', ' for ');
 
@@ -2271,7 +2291,9 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                         pending: protocolFeePending,
                         waiting: protocolFeeWaiting,
                         // A dispenser inside the free period costs no protocol fee.
-                        free: expirationWithinFreePeriod(expMode, expInput),
+                        free: dispenserFields.freePeriodFeeRule
+                            ? expirationWithinFreePeriod(expMode, expInput)
+                            : undefined,
                         fiat: feeFiatFormat,
                         nativeFeeProps: {
                             checked: payFeeInNativeCoin,
@@ -2305,7 +2327,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
             >
                 {termsBody}
             </FormSection>
-            <FormSection
+            {dispenserFields.allowBlockLists ? <FormSection
                 id="lists"
                 title="Lists"
                 icon={Icon.ListIcon}
@@ -2315,7 +2337,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                 summary={listsSummary}
             >
                 {listsBody}
-            </FormSection>
+            </FormSection> : null}
         </FormFrame>,
     );
 }
