@@ -1485,7 +1485,12 @@ describe('StakingForm on a contract: every stage renders inside a page template'
         expect(rootsHolding((node) => node.type === 'JSXOpeningElement'
             && node.name.type === 'JSXIdentifier' && node.name.name === 'ResultScreen')).toEqual(['FormPage', 'FormPage']);
         // The broadcast panel: the page holding the result's Done action.
-        expect(rootsHolding((node) => node.type === 'JSXText' && node.value.trim() === 'Done')).toEqual(['FormPage']);
+        expect(rootsHolding((node) => (node.type === 'JSXText' && node.value.trim() === 'Done')
+            || (node.type === 'CallExpression'
+                && node.callee.type === 'Identifier'
+                && node.callee.name === 't'
+                && node.arguments[0]?.type === 'StringLiteral'
+                && node.arguments[0].value === 'common.done'))).toEqual(['FormPage']);
     });
 });
 

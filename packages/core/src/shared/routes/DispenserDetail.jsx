@@ -119,6 +119,7 @@ import { ActionsDetailsToggle } from '../components/ActionsDetailsToggle.jsx';
 import { TickerIcon } from '../components/TickerIcon.jsx';
 import { coinToFiatExact } from '../../flows/priceLookup.js';
 import { formatFiatAmount } from '../utils/fiatAmountFormat.js';
+import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
 
 const chainRegistry = registryLib.defaultRegistry();
@@ -1628,7 +1629,7 @@ export function DispenserDetail({
             const unix = localInputToUnix(expTrim);
             const nowSec = Math.floor(Date.now() / 1000);
             if (!unix || unix <= nowSec) {
-                expirationError = t('screen.CrossChainOrderForm.expirationMustBeAFutureDateAndTime', {}, "Expiration must be a future date and time.");
+                expirationError = t('screen.CreateOrderForm.expirationInvalid', {}, "Expiration must be a future date and time.");
             } else {
                 params.EXPIRATION = String(unix);
             }
@@ -2029,7 +2030,7 @@ export function DispenserDetail({
                 addresses={chainAddresses}
                 filterType="2"
                 walletId={walletId}
-                title={forAllow ? t('screen.CrossChainSwapForm.chooseAllowList', {}, "Choose Allow-List") : t('screen.CrossChainSwapForm.chooseBlockList', {}, "Choose Block-List")}
+                title={forAllow ? t('screen.CreateBetFeedForm.chooseAllowList', {}, "Choose Allow-List") : t('screen.CreateBetFeedForm.chooseBlockList', {}, "Choose Block-List")}
                 onSelect={(row) => {
                     const pick = { index: String(row.actionIndex), name: row.name };
                     if (forAllow) { setEditAllowList(String(row.actionIndex)); setEditAllowPick(pick); }
@@ -2134,7 +2135,7 @@ export function DispenserDetail({
                             onOpenPicker={() => setEditListPickerFor('allow')} // i18n-ignore: internal state identifier
                             onClear={editListClear(editAllowList, currentAllowList, setEditAllowList, setEditAllowPick)}
                             clearLabel={editAllowList || !currentAllowList
-                                ? t('screen.CrossChainSwapForm.clearAllowList', {}, "Clear allow list")
+                                ? t('screen.CreateBetFeedForm.clearAllowList', {}, "Clear allow list")
                                 : t('screen.DispenserDetail.removeAllowList', {}, "Remove allow list")}
                             error={editFormErrors.errorFor('dispenser-edit-allow-list')}
                         />
@@ -2148,7 +2149,7 @@ export function DispenserDetail({
                             onOpenPicker={() => setEditListPickerFor('block')} // i18n-ignore: internal state identifier
                             onClear={editListClear(editBlockList, currentBlockList, setEditBlockList, setEditBlockPick)}
                             clearLabel={editBlockList || !currentBlockList
-                                ? t('screen.CrossChainSwapForm.clearBlockList', {}, "Clear block list")
+                                ? t('screen.CreateBetFeedForm.clearBlockList', {}, "Clear block list")
                                 : t('screen.DispenserDetail.removeBlockList', {}, "Remove block list")}
                             error={editFormErrors.errorFor('dispenser-edit-block-list')}
                         />

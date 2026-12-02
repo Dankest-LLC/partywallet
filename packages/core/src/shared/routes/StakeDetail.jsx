@@ -64,6 +64,7 @@ import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/stakeNew.js';
 import '../../i18n/locales/en/tokenDetail.js';
+import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g13Staking.js';
 import tokenDetailStyles from './TokenDetail.module.css';
 import local from './StakeDetail.module.css';
@@ -700,7 +701,7 @@ export function StakeDetail({
                                     <ListRow
                                         title={<span className={local.slashAmount}>{ev.amount == null || ev.amount === '' ? '-' : `-${fmt(ev.amount)}`} {detailText(ev.tick)}</span>}
                                         subtitle={<span className={local.eventMeta}>
-                                            {t('screen.StakeDetail.to', undefined, 'to')} <AddressText address={detailText(ev.destination_address || ev.destination)} truncate={false} />
+                                            {t('screen.DelegateVoteForm.to', undefined, 'to')} <AddressText address={detailText(ev.destination_address || ev.destination)} truncate={false} />
                                         </span>}
                                         trailing={<span className={local.eventWhen}>
                                             {ev.block_index ? t('screen.StakeDetail.blockNumber', { block: rawNumber(ev.block_index) }, 'block {block}') : '-'}
