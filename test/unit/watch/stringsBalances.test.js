@@ -19,6 +19,12 @@ const strings = JSON.parse(readFileSync(join(
 
 const expectedStrings = {
     'w1.title': 'Balances',
+    'w1.menu': 'Menu',
+    'w1.requests': 'Requests',
+    'w1.showAmountsIn': 'Show amounts in',
+    'w1.units': 'Units',
+    'w1.usd': 'USD',
+    'w1.noUsdTestNetworks': 'No USD price on test networks',
     'w1.requestWaiting': '1 request waiting',
     'w1.empty': 'No balances yet',
     'w1.receive': 'Receive',
