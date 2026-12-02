@@ -32,7 +32,6 @@ import {
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useToast } from '../components/ToastHost.jsx';
 import homeTabsStyles from '../components/HomeTabs.module.css';
-import { AdsNotice } from '../components/AdsNotice.jsx';
 import { FileField } from '../components/FileField.jsx';
 import { IdentityAvatar } from '../components/WalletIdentity.jsx';
 import { useDropZone } from '../hooks/useDropZone.js';
@@ -80,7 +79,6 @@ import {
 } from '../../../../party/src/onboarding/freewalletBip39.js';
 import styles from './ImportWallet.module.css';
 import { formatOrList, getFormatLocale, t } from '../../i18n/index.js';
-import '../../i18n/locales/en/adsNotice.js';
 import '../../i18n/locales/en/importWallet.js';
 import '../../i18n/locales/en/renameWallet.js';
 import '../../i18n/locales/en/send.js';
@@ -309,27 +307,21 @@ export function ImportWallet({
     }, [mnemonic, walletType, showPassphrase, bip39Passphrase, name, password, confirm]);
     const [validationAttempt, setValidationAttempt] = useState(0);
     const [busy, setBusy] = useState(false);
-    const [continuing, setContinuing] = useState(false);
-    const [noticeError, setNoticeError] = useState(/** @type {string | null} */ (null));
-    // §36.1: an import ends on the same ADS notice a created wallet does,
-    // and only its Continue hands control back to App.
-    const [adsNotice, setAdsNotice] = useState(false);
     // Another window or tab made this device's first wallet while this one
     // was filled in: nothing typed here can be imported any more, and the way
     // on is that wallet's lock screen.
     const [walletElsewhere, setWalletElsewhere] = useState(false);
-    useOwnWalletWriteHold(ownWriteGuard, mode === 'fresh' && (busy || adsNotice));
+    useOwnWalletWriteHold(ownWriteGuard, mode === 'fresh' && busy);
     const [scanning, setScanning] = useState(false);
     // The camera box holds a message (denied, no camera) instead of a picture.
     const [scanMessage, setScanMessage] = useState(false);
     const [dragOver, setDragOver] = useState(false);
     const textareaRef = useRef(/** @type {HTMLTextAreaElement | null} */ (null));
     const headingRef = useRef(/** @type {HTMLHeadingElement | null} */ (null));
-    const adsContinuedRef = useRef(false);
+    const importFinishedRef = useRef(false);
     const activeLaneRef = useRef(lane);
     const inputGenerationRef = useRef(0);
     const busyRef = useRef(false);
-    const continuePendingRef = useRef(false);
     const importedWalletRef = useRef(/** @type {{ id: string, name: string } | null} */ (null));
     const mountedRef = useRef(true);
     const inputGeneration = inputGenerationRef.current;
@@ -405,7 +397,7 @@ export function ImportWallet({
 
     useEffect(() => {
         headingRef.current?.focus();
-    }, [lane, adsNotice]);
+    }, [lane]);
 
     // A restore refusal or a newly shown password field puts the cursor in
     // that field (G22). Keyed on a counter so the same field refusing twice
@@ -433,7 +425,7 @@ export function ImportWallet({
     // A flow step, not an overlay: backgrounding the app keeps what was typed.
     // An open camera makes it an overlay, so a pause runs handleBack, which
     // closes only the camera and releases it while the form stays.
-    useBackHandler(handleBack, busy || adsNotice, scanning ? 'overlay' : 'screen');
+    useBackHandler(handleBack, busy, scanning ? 'overlay' : 'screen');
 
     function clearSensitiveState() {
         setMnemonic('');
@@ -824,9 +816,9 @@ export function ImportWallet({
         const showRestoredLabels = (labelSync) => {
             const restoredMessage = labelSyncRestoredMessage(labelSync);
             if (restoredMessage) showToast({ message: restoredMessage });
-            // Home reads labels when it mounts. If the user has already
-            // continued past the notice, refresh it after the vault write.
-            if (labelSync?.restored && adsContinuedRef.current) {
+            // Home reads labels when it mounts. Refresh it if a late label
+            // restore finishes after the import has already opened Home.
+            if (labelSync?.restored && importFinishedRef.current) {
                 void Promise.resolve().then(() => onImported()).catch(() => {});
             }
         };
@@ -953,8 +945,21 @@ export function ImportWallet({
         invalidatePendingInput();
         clearSensitiveState();
         endBusy();
-        setNoticeError(null);
-        setAdsNotice(true);
+        // PartyWallet fork seam: Finish import without the unsupported donation notice.
+        void Promise.resolve()
+            .then(() => {
+                importFinishedRef.current = true;
+                return onImported();
+            })
+            .catch((err) => {
+                importFinishedRef.current = false;
+                if (mountedRef.current) {
+                    setError(userFacingMessage(
+                        err,
+                        'The wallet was imported, but the app could not continue. Try again.',
+                    ));
+                }
+            });
         // A restored seed shows only address 0 per chain until the used-address
         // check runs. It runs in the background once the vault is written; a
         // restore that names no single wallet checks every unlocked one.
@@ -1141,13 +1146,11 @@ export function ImportWallet({
         </Button>
     );
 
-    const pageTitle = adsNotice
-        ? t('adsNotice.title')
-        : lane === 'backup'
-                ? t('importWallet.backup.title')
-                : lane === 'wif'
-                    ? t('importWallet.wif.title')
-                    : t('importWallet.title');
+    const pageTitle = lane === 'backup'
+        ? t('importWallet.backup.title')
+        : lane === 'wif'
+            ? t('importWallet.wif.title')
+            : t('importWallet.title');
     // The window title names the lane the heading shows.
     useDocumentTitleSection(pageTitle);
 
@@ -1632,10 +1635,10 @@ export function ImportWallet({
             nested
             onBack={handleBack}
             backLabel={t('importWallet.backToSetup')}
-            backDisabled={busy || adsNotice}
+            backDisabled={busy}
             title={pageTitle}
             titleRef={headingRef}
-            trailing={onOpenInTab && !adsNotice ? (
+            trailing={onOpenInTab ? (
                 <Button
                     variant="ghost"
                     size="sm"
@@ -1651,54 +1654,6 @@ export function ImportWallet({
     // Before a wallet exists, onboarding shows only this page header. In add
     // mode the unlocked shell supplies its app header above the same page header.
     const screenHeader = pageHeader;
-
-    const continueAfterNotice = () => {
-        if (continuePendingRef.current) return;
-        continuePendingRef.current = true;
-        setContinuing(true);
-        setNoticeError(null);
-        adsContinuedRef.current = true;
-        let result;
-        try {
-            result = onImported();
-        } catch (err) {
-            handleContinueError(err);
-            finishContinue();
-            return;
-        }
-        void Promise.resolve(result)
-            .catch((err) => {
-                handleContinueError(err);
-            })
-            .finally(finishContinue);
-
-        function handleContinueError(err) {
-            adsContinuedRef.current = false;
-            if (mountedRef.current) {
-                setNoticeError(userFacingMessage(
-                    err,
-                    'The wallet was imported, but the app could not continue. Try again.',
-                ));
-            }
-        }
-
-        function finishContinue() {
-            continuePendingRef.current = false;
-            if (mountedRef.current) setContinuing(false);
-        }
-    };
-
-    if (adsNotice) {
-        return (
-            <Screen variant={variant} header={screenHeader}>
-                <AdsNotice
-                    onContinue={continueAfterNotice}
-                    busy={continuing}
-                    status={noticeError ? <StatusMessage variant="error">{noticeError}</StatusMessage> : null}
-                />
-            </Screen>
-        );
-    }
 
     return (
         <Screen variant={variant} header={screenHeader}>

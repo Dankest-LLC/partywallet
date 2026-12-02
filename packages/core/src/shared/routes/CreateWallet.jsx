@@ -15,7 +15,6 @@ import * as branding from '@xchain-wallet/core/branding/branding.js';
 import { crypto as cryptoLib, flows as flowsLib } from '@xchain-wallet/core';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { MnemonicGrid } from '../components/MnemonicGrid.jsx';
-import { AdsNotice } from '../components/AdsNotice.jsx';
 import { FormSection } from '../components/formStandard/index.js';
 import { pickQuizPositions } from '../utils/pickQuizPositions.js';
 import { nextPaint } from '../utils/nextPaint.js';
@@ -76,9 +75,8 @@ function numberedWalletName(wallets) {
  * notice instead of following the session to Home, because the phrase it
  * showed belongs to no wallet.
  *
- * `ownWriteGuard` is told while this window writes the first wallet and
- * until its donation notice hands back, so the unlock its own write
- * announces does not move the window to Home first.
+ * `ownWriteGuard` is told while this window writes the first wallet and until
+ * persistence hands back, so its own unlock does not move the window first.
  */
 export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh', staleGuard, ownWriteGuard }) {
     // S4: The recovery phrase is displayed here. A screenshot of it, or the
@@ -92,7 +90,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
     const isFull = variant === 'full';
 
     const [stage, setStage] = useState(
-        /** @type {'password'|'mnemonic'|'verify'|'persisting'|'ads-notice'|'stale'} */ ('password'),
+        /** @type {'password'|'mnemonic'|'verify'|'persisting'|'stale'} */ ('password'),
     );
     // §19.2 / G033: verification quiz state. `quizPositions` is a sorted
     // list of 1-based word indices the user must type back; `quizAnswers`
@@ -183,7 +181,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
 
     // A flow step, not an overlay: backgrounding the app keeps the stage, so
     // the phrase being written down is never replaced on resume.
-    useBackHandler(handleNativeBack, stage === 'persisting' || stage === 'ads-notice', 'screen');
+    useBackHandler(handleNativeBack, stage === 'persisting', 'screen');
 
     function clearEntrySecrets() {
         setPassword('');
@@ -222,7 +220,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
     useEffect(() => {
         reportHold?.(holdState);
     }, [holdState, reportHold]);
-    useOwnWalletWriteHold(ownWriteGuard, mode === 'fresh' && (stage === 'persisting' || stage === 'ads-notice'));
+    useOwnWalletWriteHold(ownWriteGuard, mode === 'fresh' && stage === 'persisting');
 
     function onCreated() {
         handleCreated(createdWalletRef.current || undefined);
@@ -361,6 +359,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
         createdWalletRef.current = null;
         setStage('persisting');
         setPersistError(null);
+        let finished = false;
         try {
             // Paint "Creating your wallet" before key stretching holds the
             // UI thread so the progress state reaches the screen.
@@ -393,9 +392,8 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
                 try { flowsLib.markBackupVerified(createdWalletId); } catch { /* best-effort */ }
                 writeActiveWallet(createdWalletId, name);
             }
-            // §36.1: end onboarding on the ADS notice (AdsNotice.jsx).
             clearWalletSecrets();
-            setStage('ads-notice');
+            finished = true;
         } catch (err) {
             if (staleGuard && isWalletExistsError(err)) {
                 goStale();
@@ -406,6 +404,8 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
         } finally {
             creationInFlightRef.current = false;
         }
+        // PartyWallet fork seam: Finish creation without the unsupported donation notice.
+        if (finished) onCreated();
     }
 
 
@@ -417,9 +417,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
                 ? (isFull ? 'Verify Your Recovery Phrase' : 'Verify Phrase')
                 : stage === 'persisting'
                     ? 'Creating Your Wallet'
-                    : stage === 'stale'
-                        ? 'Wallet Already Created'
-                        : 'Automatic Donations';
+                    : 'Wallet Already Created';
     // The window title names the step the heading shows.
     useDocumentTitleSection(headerTitle);
     // G01: the step count is the header subtitle under the title, never a
@@ -438,7 +436,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
             nested
             onBack={handleBack}
             backLabel={stage === 'password' ? t('importWallet.backToSetup') : t('createWallet.backToPreviousStep')}
-            backDisabled={stage === 'persisting' || stage === 'ads-notice' || stage === 'stale'}
+            backDisabled={stage === 'persisting' || stage === 'stale'}
             title={headerTitle}
             titleRef={headingRef}
             subtitle={stepKey ? <span aria-current="step">{t(stepKey)}</span> : null}
@@ -464,17 +462,6 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
                             {t('createWallet.staleWindowNotice')}
                         </Notice>
                     )}
-                />
-            </Screen>
-        );
-    }
-
-    if (stage === 'ads-notice') {
-        return (
-            <Screen variant={variant} header={screenHeader}>
-                <AdsNotice
-                    ref={stageFormRef}
-                    onContinue={onCreated}
                 />
             </Screen>
         );
