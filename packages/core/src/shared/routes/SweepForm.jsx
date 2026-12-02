@@ -19,7 +19,6 @@ import {
     FormFrame,
     FormSection,
     FromSection,
-    MemoSection,
     SummaryAddress,
     joinSummaryParts,
     useFormSections,
@@ -62,8 +61,10 @@ import { customFeeReviewStop } from '../../flows/feeEstimate.js';
 import { OwnAddressPickerScreen } from '../components/OwnAddressPickerScreen.jsx';
 import styles from './IssueTokenForm.module.css';
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
-import { MAX_MEMO_LENGTH, memoLengthError } from '../utils/memoLimit.js';
+import { memoLengthError } from '../utils/memoLimit.js';
 import { markMigrationSwept } from '../../flows/migrationSweeps.js';
+// PartyWallet fork seam: Gate inherited sweep fields by protocol support.
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 const NO_ACKNOWLEDGMENTS = new Set();
@@ -74,6 +75,7 @@ const PROTOCOL_COIN_TICKER = {
     dogecoin: 'DOGE',
 };
 const COIN_DISPLAY = { bitcoin: 'Bitcoin', litecoin: 'Litecoin', dogecoin: 'Dogecoin' };
+const PROTOCOL_MEMO_MAX_BYTES = 34;
 
 // Mirrors Send.jsx's checksum-level destination validation: a SWEEP
 // routes EVERYTHING selected to this one address, so a typo costs the
@@ -105,12 +107,34 @@ function canonicalDestination(address, descriptor) {
     return isValidAddressForChain(lower, descriptor.coin, descriptor.networkKind) ? lower : a;
 }
 
+function sweepMemoByteLength(value, memoIsHex) {
+    if (memoIsHex) return Math.ceil(String(value || '').length / 2);
+    return new TextEncoder().encode(String(value || '')).length;
+}
+
+function sweepMemoError(value, memoIsHex) {
+    if (memoIsHex) {
+        if (value && !/^(?:[0-9a-fA-F]{2})+$/.test(value)) {
+            return 'Hex memo must contain an even number of hexadecimal characters.';
+        }
+    } else {
+        if (value.includes('|') || value.includes(';')) return 'Memo cannot contain "|" or ";".';
+        const textError = memoLengthError(value);
+        if (textError) return textError;
+    }
+    const bytes = sweepMemoByteLength(value, memoIsHex);
+    if (bytes > PROTOCOL_MEMO_MAX_BYTES) {
+        return `Memo is ${bytes} bytes; the protocol accepts at most ${PROTOCOL_MEMO_MAX_BYTES} bytes.`;
+    }
+    return null;
+}
+
 const CATEGORY_META = [
     { key: 'balances', label: 'Token balances', icon: 'CoinsIcon', defaultOn: true, hint: 'Every token balance this address holds.' },
     { key: 'ownerships', label: 'Token ownerships', icon: 'KeyIcon', defaultOn: true, hint: 'Issuer control of every token this address owns.' },
-    { key: 'orders', label: 'Open orders (force-close)', icon: 'MarketIcon', defaultOn: false, hint: 'Cancels every open order; escrow goes to the destination.' },
-    { key: 'swaps', label: 'Open swaps (force-close)', icon: 'SwapIcon', defaultOn: false, hint: 'Cancels every open swap; escrow goes to the destination.' },
-    { key: 'dispensers', label: 'Open dispensers (force-close)', icon: 'TokenIcon', defaultOn: false, hint: 'Closes every open dispenser (1-hour close window); remaining escrow goes to the destination.' },
+    { key: 'orders', partyFieldId: 'openOrders', label: 'Open orders (force-close)', icon: 'MarketIcon', defaultOn: false, hint: 'Cancels every open order; escrow goes to the destination.' },
+    { key: 'swaps', partyFieldId: 'openSwaps', label: 'Open swaps (force-close)', icon: 'SwapIcon', defaultOn: false, hint: 'Cancels every open swap; escrow goes to the destination.' },
+    { key: 'dispensers', partyFieldId: 'openDispensers', label: 'Open dispensers (force-close)', icon: 'TokenIcon', defaultOn: false, hint: 'Closes every open dispenser (1-hour close window); remaining escrow goes to the destination.' },
 ];
 
 /**
@@ -182,6 +206,7 @@ export function SweepForm({
         CATEGORY_META.map((c) => [c.key, c.defaultOn]),
     ));
     const [memo, setMemo] = useState('');
+    const [memoIsHex, setMemoIsHex] = useState(false);
     const [password, setPassword] = useState('');
     const [sourcePickerOpen, setSourcePickerOpen] = useState(false);
     const [destinationPickerOpen, setDestinationPickerOpen] = useState(false);
@@ -199,6 +224,10 @@ export function SweepForm({
     const typedConfirmOk = isExactTypedConfirmation(typedConfirm, 'SWEEP');
 
     const coinTicker = descriptor ? PROTOCOL_COIN_TICKER[descriptor.coin] : '';
+    const visibleCategories = useMemo(() => CATEGORY_META.filter(
+        (category) => !category.partyFieldId
+            || partyFieldShown('sweep', category.partyFieldId, chainId),
+    ), [chainId]);
 
     // PC-51: native-coin protocol fee (SWEEP is quotable); the
     // authoritative price check runs at submit via applyNativeFeePreflight.
@@ -412,14 +441,14 @@ export function SweepForm({
     const thirdPartyDestination = !migrateLane && destTrimmed.length > 0
         && !destFormatError && !destinationIsOwn;
 
-    const selectedCount = CATEGORY_META.filter((c) => flags[c.key]).length;
+    const selectedCount = visibleCategories.filter((c) => flags[c.key]).length;
     const selectedPreviewEmpty = preview != null && selectedCount > 0
-        && CATEGORY_META.filter((c) => flags[c.key]).every((c) => {
+        && visibleCategories.filter((c) => flags[c.key]).every((c) => {
             const category = preview[c.key];
             return category && !category.error && Array.isArray(category.rows)
                 && category.rows.length === 0;
         });
-    const selectedPreviewUnavailable = CATEGORY_META.some(
+    const selectedPreviewUnavailable = visibleCategories.some(
         (category) => flags[category.key] && preview?.[category.key]?.error,
     );
 
@@ -441,15 +470,16 @@ export function SweepForm({
             DISPENSERS: flags.dispensers ? '1' : '0',
         };
         if (memo.trim().length > 0) p.MEMO = memo.trim();
+        if (memoIsHex) p.MEMO_IS_HEX = '1';
         return p;
-    }, [destTrimmed, flags, memo]);
+    }, [destTrimmed, flags, memo, memoIsHex]);
     const quoteActionData = useMemo(() => {
         const trimmed = memo.trim();
-        const memoValid = !/[|;]/.test(trimmed) && !memoLengthError(trimmed);
+        const memoValid = !sweepMemoError(trimmed, memoIsHex);
         if (!chainId || !fromAddress || !destTrimmed || destFormatError
             || destTrimmed === fromAddress.address || selectedCount === 0 || !memoValid) return null;
         return { action: 'SWEEP', params: actionParams };
-    }, [actionParams, chainId, destFormatError, destTrimmed, fromAddress, memo, selectedCount]);
+    }, [actionParams, chainId, destFormatError, destTrimmed, fromAddress, memo, memoIsHex, selectedCount]);
     const { quote: protocolFeeQuote, pending: protocolFeePending } = useProtocolFeeQuote({
         messaging,
         chainId,
@@ -468,9 +498,10 @@ export function SweepForm({
         swaps: flags.swaps,
         dispensers: flags.dispensers,
         ...(memo.trim().length > 0 ? { memo: memo.trim() } : {}),
+        memoIsHex,
         ...(feePerKb != null ? { feePerKb } : {}),
         payFeeInNativeCoin: nativeFee.flag,
-    }), [destTrimmed, flags, memo, feePerKb, nativeFee.flag]);
+    }), [destTrimmed, flags, memo, memoIsHex, feePerKb, nativeFee.flag]);
 
     const { settings } = useSettings();
     const confirmAction = useConfirmAction();
@@ -602,7 +633,7 @@ export function SweepForm({
     function handleReview(event) {
         event.preventDefault();
         const m = memo.trim();
-        const memoError = memoLengthError(m);
+        const memoError = sweepMemoError(m, memoIsHex);
         const feeStop = customFeeReviewStop({ feePick, tiers: feeTiers, estimate: feeCustomEstimate });
         const problems = {
             'sweep-source': !chainId || !fromAddress ? 'Pick a source address first.' : null,
@@ -612,7 +643,7 @@ export function SweepForm({
                     ? 'Destination is the source address itself; the sweep would move nothing anywhere.'
                     : null),
             'form:categories': selectedCount === 0 ? 'Select at least one category to sweep.' : null,
-            'sweep-memo': m.includes('|') || m.includes(';') ? 'Memo cannot contain "|" or ";".' : memoError,
+            'sweep-memo': memoError,
             'form:fee': feeStop?.formError || null,
             'form:keys': !gateSatisfied
                 ? 'Still checking the vault for gated-content unlock keys. Try again in a moment.'
@@ -848,7 +879,7 @@ export function SweepForm({
                     recipient: actionParams.DESTINATION,
                     facts: [{
                         label: 'Sweeps',
-                        value: CATEGORY_META.filter((category) => flags[category.key]).map((category) => category.label).join(', '),
+                        value: visibleCategories.filter((category) => flags[category.key]).map((category) => category.label).join(', '),
                     }],
                 }}
                 networkFee={feeEstimate?.coinAmount ? {
@@ -1109,7 +1140,7 @@ export function SweepForm({
                 />
             </span>
             <OptionSwitchList id="sweep-categories" data-sweep-what-list="">
-                {CATEGORY_META.map((c) => {
+                {visibleCategories.map((c) => {
                     const CategoryIcon = Icon[c.icon];
                     return (
                         <OptionSwitch
@@ -1224,16 +1255,46 @@ export function SweepForm({
                 </FormSection>
             ) : null}
 
-            {/* Memo is its own closed, optional section holding only the
-                memo: the section title names the field and carries its count. */}
-            <MemoSection
+            <FormSection
+                id="memo"
+                title="Memo"
+                icon={Icon.MessageIcon}
+                optional
                 {...formSections.bind('memo')}
                 revealKey={sectionReveal('memo')}
-                inputId="sweep-memo"
-                maxLength={MAX_MEMO_LENGTH}
-                value={memo}
-                onChange={(e) => { setMemo(e.target.value); clearFormError(); }}
-            />
+                summary={memo.trim() ? `${memoIsHex ? 'Hex: ' : ''}${memo.trim()}` : 'None'}
+                count={`${sweepMemoByteLength(memo.trim(), memoIsHex)} / ${PROTOCOL_MEMO_MAX_BYTES} bytes`}
+            >
+                <Input
+                    id="sweep-memo"
+                    label="Memo"
+                    help={memoIsHex
+                        ? 'Hexadecimal bytes saved publicly with this sweep. Enter two characters per byte.'
+                        : 'A public note saved with this sweep.'}
+                    value={memo}
+                    maxLength={memoIsHex
+                        ? PROTOCOL_MEMO_MAX_BYTES * 2
+                        : PROTOCOL_MEMO_MAX_BYTES}
+                    onChange={(e) => {
+                        setMemo(e.target.value);
+                        formErrors.clear('sweep-memo');
+                        clearFormError();
+                    }}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                />
+                <OptionSwitch
+                    label="Hex memo"
+                    description="Treat the memo as hexadecimal bytes instead of text."
+                    checked={memoIsHex}
+                    onChange={(e) => {
+                        setMemoIsHex(e.target.checked);
+                        formErrors.clear('sweep-memo');
+                        clearFormError();
+                    }}
+                />
+            </FormSection>
         </FormFrame>,
     );
 }
