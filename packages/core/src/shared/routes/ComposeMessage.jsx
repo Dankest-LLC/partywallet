@@ -59,9 +59,9 @@ import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/gatedPublish.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/verifySignature.js';
+import '../../i18n/locales/en/screens/g04.js';
 
-const KEY_MISMATCH_MESSAGE =
-    "The encryption key found for this recipient doesn't belong to their address, so nothing was signed or sent. Check the address before trying again.";
+const KEY_MISMATCH_MESSAGE = t('screen.ComposeMessage.keyMismatchError', {}, "The encryption key found for this recipient doesn't belong to their address, so nothing was signed or sent. Check the address before trying again.");
 
 const chainRegistry = registryLib.defaultRegistry();
 const NO_ACKNOWLEDGMENTS = new Set();
@@ -380,7 +380,7 @@ function ComposeMessageForm({
                     setPubkeyState('error');
                     setPubkeyError(submitFailureMessage(err, {
                         chainId: destChainId,
-                        verb: 'check the recipient encryption key',
+                        verb: t('screen.ComposeMessage.checkEncryptionKey', {}, "check the recipient encryption key"),
                         fallback: t('composeMessage.keyCheckFailed'),
                     }));
                 });
@@ -497,9 +497,14 @@ function ComposeMessageForm({
     const legacyDecoded = useMemo(() => (
         stage === 'review' || stage === 'submitting'
             ? {
-                summary: `${sendUnencrypted ? 'Send plain text message to' : 'Send encrypted message to'} ${toAddress.trim()}.`,
+                summary: t('screen.ComposeMessage.sendSummary', {
+                    verb: sendUnencrypted
+                        ? t('screen.ComposeMessage.sendPlainTextTo', {}, "Send plain text message to")
+                        : t('screen.ComposeMessage.sendEncryptedTo', {}, "Send encrypted message to"),
+                    address: toAddress.trim(),
+                }, "{verb} {address}."),
                 details: [
-                    { label: 'Recipient', value: toAddress.trim() },
+                    { label: t('screen.ComposeMessage.recipient', {}, "Recipient"), value: toAddress.trim() },
                     { label: t('composeMessage.encryptionLabel'), value: reviewEncryptionLabel },
                     { label: t('verifySignature.message'), value: wireMessage },
                 ],
@@ -615,6 +620,7 @@ function ComposeMessageForm({
             return { message: t('composeMessage.keyUnavailable'), missingKey: true };
         }
         if (err?.name === 'PubkeyMismatchError') return { message: KEY_MISMATCH_MESSAGE };
+        // i18n-ignore: test/unit/routes/compose-message-submit-copy.test.js
         const message = submitFailureMessage(err, {
             chainId, coinTicker: nativeTicker, verb: 'send this message', fallback: err?.message || t('composeMessage.sendFailed'),
         });
@@ -676,15 +682,15 @@ function ComposeMessageForm({
                 ? t('composeMessage.enterRecipient')
                 : (addressInvalid ? addressError : null),
             [messageFieldId]: !message.trim() ? t('composeMessage.enterMessage') : messageError,
-            [feeFieldId]: feeStop ? (feeStop.formError || 'Choose a valid network fee.') : null,
+            [feeFieldId]: feeStop ? (feeStop.formError || t('screen.ComposeMessage.chooseFeeError', {}, "Choose a valid network fee.")) : null,
             [encryptionFieldId]: recipient && !addressInvalid && !sendUnencrypted && pubkeyState !== 'found'
                 ? (pubkeyError || (pubkeyState === 'missing'
                     ? t('composeMessage.keyMissing')
-                    : 'Wait for the recipient encryption key check to finish.'))
+                    : t('screen.ComposeMessage.waitForKeyCheck', {}, "Wait for the recipient encryption key check to finish.")))
                 : null,
         };
         if (!singleEncode && !hw && !signerReady && password.length === 0) {
-            problems[encryptionFieldId] = 'Unlock the wallet before sending an ECDH message.';
+            problems[encryptionFieldId] = t('screen.ComposeMessage.unlockForEcdh', {}, "Unlock the wallet before sending an ECDH message.");
         }
         if (!form.validate(problems)) {
             if (problems[fromFieldId]) setErrorSection('from');
@@ -709,12 +715,12 @@ function ComposeMessageForm({
         // must not gate getting there.
         if (singleEncode) { openConfirmScreen(); return; }
         if (!hw && !signerReady && password.length === 0) {
-            form.validate({ [encryptionFieldId]: 'Unlock the wallet before sending an ECDH message.' });
+            form.validate({ [encryptionFieldId]: t('screen.ComposeMessage.unlockForEcdh', {}, "Unlock the wallet before sending an ECDH message.") });
             setErrorSection('message');
             return;
         }
         if (hw && hwStatus !== 'available') {
-            form.validate({ [fromFieldId]: 'Connect and unlock the hardware wallet to continue.' });
+            form.validate({ [fromFieldId]: t('screen.ComposeMessage.unlockHardware', {}, "Connect and unlock the hardware wallet to continue.") });
             setErrorSection('from');
             return;
         }
@@ -824,7 +830,7 @@ function ComposeMessageForm({
                 setHandshakeError(submitFailureMessage(err, {
                     chainId,
                     coinTicker: nativeTicker,
-                    verb: 'send the key request',
+                    verb: t('screen.ComposeMessage.sendKeyRequest', {}, "send the key request"),
                     fallback: t('composeMessage.keyRequestFailed'),
                 }));
             }
