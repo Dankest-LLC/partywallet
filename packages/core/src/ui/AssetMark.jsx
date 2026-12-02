@@ -5,6 +5,8 @@
 
 import { useCallback, useState } from 'react';
 import * as branding from '@xchain-wallet/core/branding/branding.js';
+// PartyWallet fork seam: Show protocol badges on token artwork.
+import { partyProtocolBadgeUrl } from '../../../party/src/brand/protocolBadge.js';
 import styles from './AssetMark.module.css';
 
 const PALETTE = [
@@ -32,7 +34,7 @@ export function tickerColor(tick) {
  * never reveals a letter behind it; a failed image falls back to the monogram.
  */
 export function AssetMark({ chainId, tick, imageUrl = null, isNative = false, className = '' }) {
-    const chainIconUrl = branding.chainIconSmallUrl(chainId);
+    const chainIconUrl = partyProtocolBadgeUrl(chainId, isNative) || branding.chainIconSmallUrl(chainId);
     const platformIconUrl = !isNative && !imageUrl ? branding.platformTokenIconUrl(tick) : null;
     const artworkUrl = isNative ? chainIconUrl : (imageUrl || platformIconUrl);
     const [failedArtworkUrl, setFailedArtworkUrl] = useState(null);
