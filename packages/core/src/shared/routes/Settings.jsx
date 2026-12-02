@@ -317,7 +317,7 @@ function settingsSearchRows(sectionId, hasDexSurface) {
         ...resolveBindings({}, { hasDexSurface }).map((shortcut) => (
             row(shortcut.label, `${shortcut.group} shortcut hotkey keys`)
         )),
-        row('Reset all shortcuts', 'restore defaults bindings'),
+        row(t('screen.Settings.resetAllShortcuts', undefined, 'Reset all shortcuts'), 'restore defaults bindings'),
     ];
 }
 
