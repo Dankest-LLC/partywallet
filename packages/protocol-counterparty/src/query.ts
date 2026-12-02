@@ -207,12 +207,17 @@ export class CounterpartyQueryClient implements QueryClient {
         controller.abort();
       }, this.timeoutMs);
       try {
-        const mutableMarketRead = path.startsWith("/v2/orders")
+        const mutableRead = path.startsWith("/v2/orders")
           || path.startsWith("/v2/order_matches")
-          || /^\/v2\/addresses\/[^/]+\/orders(?:[/?]|$)/.test(path);
-        // Keep block-driven refreshes from reusing mutable market rows in the browser cache.
+          || /^\/v2\/addresses\/[^/]+\/orders(?:[/?]|$)/.test(path)
+          || /^\/v2\/transactions\/[^/?]+(?:[/?]|$)/.test(path)
+          || /^\/v2\/bitcoin\/transactions\/[^/?]+(?:[/?]|$)/.test(path)
+          || /^\/v2\/addresses\/[^/]+\/dispensers(?:[/?]|$)/.test(path)
+          || /^\/v2\/dispensers\/[^/?]+(?:[/?]|$)/.test(path)
+          || /^\/v2\/addresses\/(?:[^/]+\/balances|balances)(?:[/?]|$)/.test(path);
+        // PartyWallet fork seam: Keep block-sensitive reads out of browser caches.
         const init: RequestInit = {
-          ...(mutableMarketRead ? { cache: "no-store" as const } : {}),
+          ...(mutableRead ? { cache: "no-store" as const } : {}),
           headers: { accept: "application/json" },
         };
         Object.defineProperty(init, "signal", { value: controller.signal });
