@@ -10,6 +10,7 @@
 
 import { cloneElement, isValidElement } from 'react';
 import { formatCoinBaseUnits, formatFeesTotal, selectedNetworkFee } from '../../flows/feesCard.js';
+import { PROTOCOL_FEE_TICK } from '../../flows/protocolFeeDisclosure.js';
 import { normalizeProtocolFee } from '../../flows/protocolFeeRow.js';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/execute.js';
@@ -21,8 +22,21 @@ import { Switch } from '../../ui/Switch.jsx';
 import { useFeeFiat } from '../hooks/useFeeFiat.js';
 import { useSettings } from '../hooks/useSettings.js';
 import styles from './FeesCard.module.css';
+// PartyWallet fork seam: Resolve fee tickers from each protocol descriptor.
+import { protocolForChain } from '../../../../party/src/fields/protocolFields.js';
+import { counterpartyDescriptor } from '../../../../protocol-counterparty/src/descriptor.ts';
+import { dogepartyDescriptor } from '../../../../protocol-dogeparty/src/descriptor.ts';
 
 const chainRegistry = defaultRegistry();
+const PARTY_PROTOCOL_ASSET_BY_PROTOCOL = Object.freeze({
+    [counterpartyDescriptor.id]: counterpartyDescriptor.protocolAsset,
+    [dogepartyDescriptor.id]: dogepartyDescriptor.protocolAsset,
+});
+
+// PartyWallet fork seam: Return the chain's protocol asset for fee labels.
+export function partyProtocolFeeTicker(chainId) {
+    return PARTY_PROTOCOL_ASSET_BY_PROTOCOL[protocolForChain(chainId)] || PROTOCOL_FEE_TICK;
+}
 
 export function FeesCard(props) {
     if (props.fiat || !props.chainId) return <FeesCardContent {...props} />;
@@ -71,6 +85,8 @@ function FeesCardContent({
     const payInNative = showNativeSwitch && checked;
     const protocolNative = formatCoinBaseUnits(effectiveQuote?.requiredFeeSats);
     const protocolXchain = normalized.free ? '0' : normalized.amount;
+    // PartyWallet fork seam: Label the protocol lane with its real asset.
+    const protocolTicker = partyProtocolFeeTicker(chainId);
     const quoteUnavailable = !pending && (
         !normalized.known
         || (payInNative && !normalized.free && protocolNative === null)
@@ -96,7 +112,7 @@ function FeesCardContent({
         protocolNativeSats: normalized.free ? 0 : effectiveQuote?.requiredFeeSats,
         payInNative,
         fiatText: totalFiat,
-    });
+    })?.replace(PROTOCOL_FEE_TICK, protocolTicker);
     const pendingText = t('flows.feesCard.calculating');
     const reviewText = t('flows.feesCard.pricedAtReview');
     const unresolvedText = quoteUnavailable ? reviewText : pendingText;
@@ -127,7 +143,7 @@ function FeesCardContent({
                         ? unresolvedText
                         : payInNative
                             ? `${normalized.free ? '0' : protocolNative} ${ticker}`
-                            : `${protocolXchain ?? '0'} XCHAIN`}
+                            : `${protocolXchain ?? '0'} ${protocolTicker}`}
                     fiat={protocolFiat}
                     control={showNativeSwitch ? (
                         <Switch
