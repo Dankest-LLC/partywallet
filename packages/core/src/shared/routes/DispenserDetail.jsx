@@ -209,6 +209,7 @@ export function DispenserDetail({
     // distinguishes from a feed that has genuinely gone dark.
     const [oracleQuote, setOracleQuote] = useState(/** @type {any | null} */ (null));
     const [oracleQuoteChecked, setOracleQuoteChecked] = useState(false);
+    const [protocolOracleCurrency, setProtocolOracleCurrency] = useState('');
     // PC-21 trade lifecycle: non-dispense events (refills/edits, closes,
     // expirations) merged with dispenses into one timeline under a tab.
     const [lifecycle, setLifecycle] = useState(/** @type {any[]} */ ([]));
@@ -603,10 +604,32 @@ export function DispenserDetail({
     // a network fee and buys nothing. The explorer already serves `fiat`,
     // `fiat_amount` and `oracle_address` on the dispenser row; read them and say
     // what is actually true instead of quoting a zero as if it were a price.
-    const fiatCode = dispenser?.fiat || dispenser?.fiat_code || '';
-    const fiatAmount = dispenser?.fiat_amount;
     const oracleAddress = dispenser?.oracle_address || '';
-    const isFiatPriced = Boolean(fiatCode) && (Boolean(oracleAddress) || fiatAmount != null);
+    // PartyWallet fork seam: Decode protocol oracle prices from integer cents.
+    const protocolCents = protocolOracleCents(dispenser);
+    const fiatCode = dispenser?.fiat || dispenser?.fiat_code
+        || protocolOracleCurrency || (protocolCents != null ? 'fiat' : '');
+    const fiatAmount = dispenser?.fiat_amount ?? (protocolCents != null
+        ? formatFiatCents(protocolCents)
+        : null);
+    const isFiatPriced = protocolCents != null
+        || (Boolean(fiatCode) && (Boolean(oracleAddress) || fiatAmount != null));
+    useEffect(() => {
+        if (protocolCents == null || dispenser?.fiat || dispenser?.fiat_code
+            || !oracleAddress || typeof messaging?.getBroadcastsForAddress !== 'function') {
+            setProtocolOracleCurrency('');
+            return undefined;
+        }
+        let cancelled = false;
+        messaging.getBroadcastsForAddress({
+            chainId,
+            address: oracleAddress,
+            opts: { page: 1, limit: 20 },
+        }).then((response) => {
+            if (!cancelled) setProtocolOracleCurrency(currencyFromBroadcasts(response, getCoin));
+        }).catch(() => {});
+        return () => { cancelled = true; };
+    }, [protocolCents, dispenser?.fiat, dispenser?.fiat_code, oracleAddress, getCoin, chainId, messaging]);
     // Where a buyer sends payment. The by-action-index read path returns the
     // flattened action row, which carries `get_address`/`source` but no
     // `address` column, so keying only on `address` left the pay-to-buy panel
@@ -724,7 +747,10 @@ export function DispenserDetail({
     // read path serves the drawn-down figure as state.give_remaining, so
     // reading the fixture name alone left this null on every real dispenser
     // (no escrow shown, and Max bounded only by what the buyer could afford).
-    const escrowRemaining = liveState.giveRemaining;
+    // PartyWallet fork seam: Prefer the chain balance over stale nested refill state.
+    const escrowRemaining = dispenser?.escrow_remaining
+        ?? dispenser?.give_remaining
+        ?? liveState.giveRemaining;
     const remainingFills = useMemo(
         () => remainingFillsFrom(escrowRemaining, dispenser?.give_amount),
         [escrowRemaining, dispenser],
@@ -3505,4 +3531,30 @@ function extractRows(resp) {
     if (Array.isArray(resp.data)) return resp.data;
     if (Array.isArray(resp.rows)) return resp.rows;
     return [];
+}
+
+function protocolOracleCents(row) {
+    if (!row?.oracle_address) return null;
+    const value = row.satoshirate ?? row.mainchainrate;
+    const text = value == null ? '' : String(value).trim();
+    return /^\d+$/.test(text) ? text : null;
+}
+
+function formatFiatCents(cents) {
+    const amount = BigInt(cents);
+    return `${amount / 100n}.${String(amount % 100n).padStart(2, '0')}`;
+}
+
+function currencyFromBroadcasts(response, coin) {
+    const prefix = String(coin || '').toUpperCase();
+    if (!prefix) return '';
+    const rows = extractRows(response)
+        .filter((entry) => !entry?.status || String(entry.status).toLowerCase() === 'valid')
+        .sort((a, b) => Number(b.block_index || 0) - Number(a.block_index || 0));
+    for (const entry of rows) {
+        const text = String(entry?.text ?? entry?.message ?? '').trim().toUpperCase();
+        const match = new RegExp(`^${prefix}-([A-Z]{3,8})$`).exec(text);
+        if (match) return match[1];
+    }
+    return '';
 }

@@ -374,12 +374,14 @@ export function DispensersList({
     // This list lane serves ORACLE_ADDRESS but no price for a Mode B row, so
     // its price comes from the oracle's own feeds.
     const oracleEntries = useMemo(
-        () => source.live && view === 'mine'
+        () => source.live
             ? rowsForView.map((row) => ({ chainId: row.chainId, row }))
             : [],
-        [rowsForView, source.live, view],
+        [rowsForView, source.live],
     );
     const oracleFeedsFor = useOracleFeeds(messaging, oracleEntries);
+    // PartyWallet fork seam: Resolve protocol oracle currencies for cent-denominated prices.
+    const protocolOracleCurrencyFor = useProtocolOracleCurrencies(messaging, oracleEntries);
 
     const anyLoading = useMemo(() => {
         const states = Object.values(dispensersByChain);
@@ -755,6 +757,8 @@ export function DispensersList({
                             {view === 'all' ? (
                                 <MarketDispenserRow
                                     row={row}
+                                    oracleFeeds={oracleFeedsFor(row.chainId, row)}
+                                    oracleCurrency={protocolOracleCurrencyFor(row.chainId, row)}
                                     split={showPanel}
                                     selected={showPanel && sameDispenser(row, shownDispenser)}
                                     onSelect={() => {
@@ -769,6 +773,7 @@ export function DispensersList({
                                     split={showPanel}
                                     label={row.address ? dispenserLabels[row.address] : undefined}
                                     oracleFeeds={oracleFeedsFor(row.chainId, row)}
+                                    oracleCurrency={protocolOracleCurrencyFor(row.chainId, row)}
                                     cancelTimestamp={cancelTimes[`${row.chainId}:${row.action_index}`]}
                                     nowMs={nowMs}
                                     chainClock={chainClocks[row.chainId] || null}
@@ -799,9 +804,8 @@ function statusGroup(row) {
     return status === 'open' ? 'open' : 'other';
 }
 
-function MarketDispenserRow({ row, onSelect, selected = false, split = false }) {
+function MarketDispenserRow({ row, oracleFeeds, oracleCurrency, onSelect, selected = false, split = false }) {
     const give = giveAsset(row) || '?';
-    const get = getAsset(row) || '?';
     const stock = stockForRow(row);
     return (
         <ListRow
@@ -813,12 +817,20 @@ function MarketDispenserRow({ row, onSelect, selected = false, split = false }) 
             aria-label={`Open ${give} dispenser #${row.action_index ?? '?'}`}
             chevron
             leading={<TickerIcon chainId={row.chainId} tick={give} />}
-            title={<DispenserRowSummary row={row} stock={stock} give={give} get={get} />}
+            title={(
+                <DispenserRowSummary
+                    row={row}
+                    stock={stock}
+                    give={give}
+                    oracleFeeds={oracleFeeds}
+                    oracleCurrency={oracleCurrency}
+                />
+            )}
         />
     );
 }
 
-function DispenserRow({ row, label, oracleFeeds, cancelTimestamp, nowMs, chainClock, onSelect, allowRemoteImages, selected = false, split = false }) {
+function DispenserRow({ row, label, oracleFeeds, oracleCurrency, cancelTimestamp, nowMs, chainClock, onSelect, allowRemoteImages, selected = false, split = false }) {
     const chainIconUrl = branding.chainIconSmallUrl(row.chainId);
     const tokenImageUrl = isAssetImageSourceAllowed(row.imageUrl, allowRemoteImages)
         ? row.imageUrl
@@ -839,7 +851,6 @@ function DispenserRow({ row, label, oracleFeeds, cancelTimestamp, nowMs, chainCl
         ? (closeEta ? `Closing, ${closeEta.shortCountdown}` : 'Closing')
         : dispenserStatusLabel(status);
     const give = giveAsset(row) || '?';
-    const get = getAsset(row) || '?';
     const stock = stockForRow(row);
     return (
         <ListRow
@@ -886,21 +897,21 @@ function DispenserRow({ row, label, oracleFeeds, cancelTimestamp, nowMs, chainCl
                     row={row}
                     stock={stock}
                     give={give}
-                    get={get}
                     status={status}
                     badge={badge}
                     badgeTitle={closeEta && !closeEta.pastDue ? `Earliest close ${new Date(closeEta.closeAtMs).toLocaleString()}` : undefined}
                     label={label}
                     oracleFeeds={oracleFeeds}
+                    oracleCurrency={oracleCurrency}
                 />
             )}
         />
     );
 }
 
-function DispenserRowSummary({ row, stock, give, get, status, badge, badgeTitle, oracleFeeds }) {
+function DispenserRowSummary({ row, stock, give, status, badge, badgeTitle, oracleFeeds, oracleCurrency }) {
     const mine = status != null;
-    const payText = mine ? dispenserFillPriceLabel(row, oracleFeeds) : `${formatNum(row.get_amount)} ${get}`;
+    const payText = protocolDispenserPriceLabel(row, oracleFeeds, oracleCurrency);
     return (
         <span className={local.rowSummary}>
             <span className={local.primaryLine}>
@@ -939,13 +950,92 @@ function DispenserRowSummary({ row, stock, give, get, status, badge, badgeTitle,
 }
 
 function stockForRow(row) {
+    // PartyWallet fork seam: Prefer the chain balance over stale nested refill state.
+    const remainingEscrow = chainEscrowRemaining(row);
+    const originalEscrow = row.original_give_escrow ?? row.give_escrow;
+    const refillRaisedBalance = Number.isFinite(Number(remainingEscrow))
+        && Number.isFinite(Number(originalEscrow))
+        && Number(remainingEscrow) > Number(originalEscrow);
     return dispenserStock({
-        remainingEscrow: flowsLib.dispenserLiveState(row).giveRemaining,
+        remainingEscrow,
         giveAmount: row.give_amount,
-        originalEscrow: row.original_give_escrow ?? row.give_escrow,
+        originalEscrow,
         totalDispenses: row.total_dispenses ?? row.dispense_total,
-        dispenseCount: row.dispense_count,
+        dispenseCount: row.dispense_count ?? (refillRaisedBalance ? 0 : null),
     });
+}
+
+function chainEscrowRemaining(row) {
+    return row?.escrow_remaining
+        ?? row?.give_remaining
+        ?? flowsLib.dispenserLiveState(row).giveRemaining;
+}
+
+function protocolDispenserPriceLabel(row, oracleFeeds, oracleCurrency) {
+    const cents = protocolOracleCents(row);
+    if (cents == null) return dispenserFillPriceLabel(row, oracleFeeds);
+    return `${formatFiatCents(cents)} ${oracleCurrency || 'fiat'}`;
+}
+
+function protocolOracleCents(row) {
+    if (!row?.oracle_address) return null;
+    const value = row.satoshirate ?? row.mainchainrate;
+    const text = value == null ? '' : String(value).trim();
+    return /^\d+$/.test(text) ? text : null;
+}
+
+function formatFiatCents(cents) {
+    const amount = BigInt(cents);
+    return `${amount / 100n}.${String(amount % 100n).padStart(2, '0')}`;
+}
+
+function protocolOracleKey(chainId, row) {
+    return `${chainId}::${row?.oracle_address || ''}::${row?.get_coin || ''}`;
+}
+
+function currencyFromBroadcasts(response, row) {
+    const coin = String(row?.get_coin || '').toUpperCase();
+    if (!coin) return '';
+    const rows = extractRows(response)
+        .filter((entry) => !entry?.status || String(entry.status).toLowerCase() === 'valid')
+        .sort((a, b) => Number(b.block_index || 0) - Number(a.block_index || 0));
+    for (const entry of rows) {
+        const text = String(entry?.text ?? entry?.message ?? '').trim().toUpperCase();
+        const match = new RegExp(`^${coin}-([A-Z]{3,8})$`).exec(text);
+        if (match) return match[1];
+    }
+    return '';
+}
+
+function useProtocolOracleCurrencies(messaging, entries) {
+    const [currencies, setCurrencies] = useState(/** @type {Record<string, string>} */ ({}));
+    useEffect(() => {
+        if (typeof messaging?.getBroadcastsForAddress !== 'function') return undefined;
+        const reads = new Map();
+        for (const { chainId, row } of entries) {
+            if (protocolOracleCents(row) == null || row.fiat_code || row.fiat) continue;
+            const key = protocolOracleKey(chainId, row);
+            if (!reads.has(key)) reads.set(key, { chainId, row });
+        }
+        if (reads.size === 0) return undefined;
+        let cancelled = false;
+        Promise.all([...reads.entries()].map(async ([key, { chainId, row }]) => {
+            try {
+                const response = await messaging.getBroadcastsForAddress({
+                    chainId,
+                    address: row.oracle_address,
+                    opts: { page: 1, limit: 20 },
+                });
+                return [key, currencyFromBroadcasts(response, row)];
+            } catch {
+                return [key, ''];
+            }
+        })).then((resolved) => {
+            if (!cancelled) setCurrencies((current) => ({ ...current, ...Object.fromEntries(resolved) }));
+        });
+        return () => { cancelled = true; };
+    }, [entries, messaging]);
+    return (chainId, row) => String(row?.fiat_code || row?.fiat || currencies[protocolOracleKey(chainId, row)] || '');
 }
 
 function giveAsset(row) {
