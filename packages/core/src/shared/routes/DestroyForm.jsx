@@ -28,8 +28,13 @@ import {
     registry as registryLib,
     decoder as decoderLib,
 } from '@xchain-wallet/core';
-import '../../i18n/locales/en/send.js';
+import '../../i18n/locales/en/addressList.js';
+import '../../i18n/locales/en/airdrop.js';
+import '../../i18n/locales/en/composeMessage.js';
+import '../../i18n/locales/en/execute.js';
+import '../../i18n/locales/en/issue.js';
 import '../../i18n/locales/en/routes.js';
+import '../../i18n/locales/en/send.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useDemoGuard } from '../hooks/useDemoGuard.jsx';
 import { useSettings } from '../hooks/useSettings.js';
