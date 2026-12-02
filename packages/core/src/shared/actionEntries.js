@@ -68,7 +68,7 @@ export const ACTION_ENTRY_DEFS = Object.freeze([
         handler: 'onIssue',
         targetView: 'wizard',
         label: 'Issue token',
-        description: 'Create a named, subasset, or numeric token and set its initial supply.',
+        description: 'Pick a template: named, subasset, or numeric token.',
     },
     {
         id: 'mint',

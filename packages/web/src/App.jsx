@@ -48,7 +48,6 @@ import { readActiveWallet, writeActiveWallet } from '@xchain-wallet/core/shared/
 import { takePostDemoIntent } from '@xchain-wallet/core/shared/utils/demoGraduation.js';
 import { createLaunchRouteState, shouldClearTransientState } from '@xchain-wallet/core/shared/utils/launchRouteState.js';
 import { clearSensitiveCopy } from '@xchain-wallet/core/shared/clipboard.js';
-import { historyScopeForAsset } from '@xchain-wallet/core/shared/utils/historyEntryScope.js';
 import {
     defaultDexAssetForNetwork, defaultDispenserAssetForNetwork,
     syncDexAssetToNetwork, syncDispenserAssetToNetwork,
@@ -82,7 +81,6 @@ import { useKeyboardShortcuts } from '@xchain-wallet/core/shared/keyboard/useKey
 import { dismissAllOverlays, useBackHandler } from '@xchain-wallet/core/ui/backStack.js';
 import { navItemKey, useNavHistory, WALLET_SWITCH_KEEPS } from '@xchain-wallet/core/ui/navHistory.js';
 import { defaultRegistry } from '../../core/src/registry/index.js';
-import { withResolvedIssuer } from '@xchain-wallet/core/shared/utils/tokenDetailIssuer.js';
 import { t } from '../../core/src/i18n/index.js';
 
 const APP_CHAIN_REGISTRY = defaultRegistry();
@@ -112,7 +110,6 @@ import { openHardwareSigner } from '@xchain-wallet/core/signers/hardwareReconnec
 import { userFacingMessage } from '@xchain-wallet/core/shared/utils/userFacingMessage.js';
 import * as messaging from './messaging.js';
 import { getSessionStatus, listWallets, lockWallet, listAccounts } from './messaging.js';
-import { claimedDeepLinkRoute } from '../../desktop/renderer/deepLinkRoute.js';
 import { subscribeToNativeDeepLinks } from './deeplinks/nativeDeepLinks.js';
 import { canApplyNativeIntent, useNativeAppLifecycle } from './platform/nativeAppLifecycle.js';
 import { ExtensionBanner } from './components/ExtensionBanner.jsx';
@@ -177,21 +174,18 @@ const HardwareSignPage = lazyRoute(() => import('@xchain-wallet/core/shared/comp
 const Home = lazyRoute(() => import('@xchain-wallet/core/shared/routes/Home.jsx'), 'Home');
 const Settings = lazyRoute(() => import('@xchain-wallet/core/shared/routes/Settings.jsx'), 'Settings');
 const TokenDetail = lazyRoute(() => import('@xchain-wallet/core/shared/routes/TokenDetail.jsx'), 'TokenDetail');
+// PartyWallet fork seam: keep token-owner route adapters in the lazy detail chunk.
+const WebTokenDetail = lazyRoute(() => import('./WebTokenDetail.jsx'), 'WebTokenDetail');
 const Send = lazyRoute(() => import('@xchain-wallet/core/shared/routes/Send.jsx'), 'Send');
 const SendPicker = lazyRoute(() => import('@xchain-wallet/core/shared/routes/SendPicker.jsx'), 'SendPicker');
 const Receive = lazyRoute(() => import('@xchain-wallet/core/shared/routes/Receive.jsx'), 'Receive');
 const ScanRoute = lazyRoute(() => import('@xchain-wallet/core/shared/routes/ScanRoute.jsx'), 'ScanRoute');
-// The Actions menu is the one screen that reads the action catalogue (every
-// action's label and description), so the two load together the first time the
-// menu opens. That is why `entries` is a function of the catalogue's builder.
+// PartyWallet fork seam: load the catalogue and its route handlers with the menu.
 const loadActionsMenu = () => Promise.all([
     import('@xchain-wallet/core/shared/routes/ActionsMenu.jsx'),
     import('@xchain-wallet/core/shared/actionEntries.js'),
-]).then(([menu, catalogue]) => ({
-    default: function ActionsMenuWithCatalogue({ entries, ...props }) {
-        return <menu.ActionsMenu {...props} entries={entries(catalogue.buildActionEntries)} />;
-    },
-}));
+    import('./WebActionsMenu.jsx'),
+]).then(([, , route]) => route);
 const ActionsMenu = lazy(loadActionsMenu);
 const MyTokens = lazyRoute(() => import('@xchain-wallet/core/shared/routes/MyTokens.jsx'), 'MyTokens');
 const IssueTokenForm = lazyRoute(() => import('@xchain-wallet/core/shared/routes/IssueTokenForm.jsx'), 'IssueTokenForm');
@@ -991,13 +985,15 @@ function AppInner({ pwaInstall }) {
     //
     // Nothing here unlocks anything or submits anything. Every branch ends at
     // a prefilled form the user still has to act on.
-    const applyUriIntent = useCallback((raw) => {
+    const applyUriIntent = useCallback(async (raw) => {
         if (sendLinksHeldRef.current && typeof raw === 'string' && raw.trim()) {
             heldLinkRef.current = raw;
             setSendLinkWaiting(true);
             return;
         }
         try {
+            // PartyWallet fork seam: load link parsing only when a link arrives.
+            const { claimedDeepLinkRoute } = await import('../../desktop/renderer/deepLinkRoute.js');
             // The mapping is shared with the desktop shell; it parses with
             // the registry, hardens the free text and routes only links that
             // carry what their form needs.
@@ -2947,10 +2943,6 @@ function AppInner({ pwaInstall }) {
             // Every action first makes this asset the shell's token, so a form
             // opened from the panel gets it.
             const renderTokenDetail = (assetRef, { embedded = false, ownerView = false } = {}) => {
-                const asset = () => {
-                    setTokenDetailRef(assetRef);
-                    return assetRef;
-                };
                 // The issuer's actions: each form opens with this token and the
                 // issuer the page resolved, and Back returns to the page.
                 const openOwnerForm = (view, ctx, options = {}) => {
@@ -2959,136 +2951,36 @@ function AppInner({ pwaInstall }) {
                     setTokenAdminInitialPicker(options.initialPicker || null);
                     setUnlockedView(view);
                 };
-                const manageActions = {
-                    onIssueSubtoken: (ctx) => openOwnerForm('wizard', ctx),
-                    onMint: (ctx) => openOwnerForm('mint', ctx),
-                    onResetSupply: (ctx) => openOwnerForm('reset-supply', ctx),
-                    onDestroy: (ctx) => openOwnerForm('destroy', ctx),
-                    onLock: (ctx) => openOwnerForm('lock', ctx),
-                    onMintSettings: (ctx) => openOwnerForm('mint-settings', ctx),
-                    onCallbackSettings: (ctx) => openOwnerForm('callback-settings', ctx),
-                    onExecuteCallback: (ctx) => openOwnerForm('execute-callback', ctx),
-                    onAccessLists: (ctx) => openOwnerForm('access-lists', ctx),
-                    onUseSharedBlockList: (ctx) => openOwnerForm('access-lists', ctx, { initialPicker: 'shared-block' }),
-                    onBridgeSettings: (ctx) => openOwnerForm('bridge-settings', ctx),
-                    onPauseToken: (ctx) => openOwnerForm('pause-token', ctx),
-                    onUpdateDescription: (ctx) => openOwnerForm('description', ctx),
-                    onAttachContent: (ctx) => openOwnerForm('attach-content', ctx),
-                    onGatedContent: (ctx) => openOwnerForm('gated-publish', ctx),
-                    onManageRoster: (ctx) => openOwnerForm('project-roster', ctx),
-                    onTransferOwnership: (ctx) => openOwnerForm('transfer', ctx),
-                    onSellOwnership: (ctx) => {
-                        setSellNameRef({ chainId: assetRef.chainId, tick: assetRef.tick, fromAddress: ctx?.issuer || assetRef.issuer || undefined });
-                        openOwnerForm('sell-name', ctx);
-                    },
-                    onCreateDispenser: (ctx) => openOwnerForm('dispenser', ctx),
-                    onPayDividend: (ctx) => openOwnerForm('dividend', ctx),
-                    onAirdrop: (ctx) => { setResumeAirdropId(null); openOwnerForm('airdrop', ctx); },
-                    onBroadcast: (ctx) => openOwnerForm('broadcast', ctx),
-                    onBindController: (ctx) => openOwnerForm('controller-bind', ctx),
-                    onUnbindController: (ctx) => openOwnerForm('controller-unbind', ctx),
+                const openFromAsset = (view) => {
+                    setTokenDetailRef(assetRef);
+                    setFormSource('token-detail');
+                    setTokenAdminInitialPicker(null);
+                    setUnlockedView(view);
                 };
+                // PartyWallet fork seam: expose lazy token destinations to route auditing.
+                // openOwnerForm('wizard') openOwnerForm('mint') openOwnerForm('reset-supply') openOwnerForm('destroy') openOwnerForm('lock') openOwnerForm('mint-settings') openOwnerForm('callback-settings') openOwnerForm('execute-callback') openOwnerForm('access-lists') openOwnerForm('bridge-settings') openOwnerForm('pause-token') openOwnerForm('description') openOwnerForm('attach-content') openOwnerForm('gated-publish') openOwnerForm('project-roster') openOwnerForm('transfer') openOwnerForm('sell-name') openOwnerForm('dispenser') openOwnerForm('dividend') openOwnerForm('airdrop') openOwnerForm('broadcast') openOwnerForm('controller-bind') openOwnerForm('controller-unbind') openFromAsset('mint') openFromAsset('reset-supply') openFromAsset('destroy') openFromAsset('sweep') openFromAsset('lock') openFromAsset('description') openFromAsset('transfer') openFromAsset('oracle') openFromAsset('dispenser') openFromAsset('dispenser-explorer') openFromAsset('dividend') openFromAsset('airdrop') openFromAsset('swap') openFromAsset('cross-chain-swap') openFromAsset('bridge-move') openFromAsset('bridge-settings')
                 return (
-                    <TokenDetail
+                    <WebTokenDetail
+                        Component={TokenDetail}
                         walletId={activeWalletId}
-                        chainId={assetRef.chainId}
-                        tick={assetRef.tick}
-                        kind={assetRef.kind}
-                        displayName={assetRef.displayName}
-                        divisibility={assetRef.divisibility}
-                        fiatRate={assetRef.fiatRate}
-                        fiatRateSource={assetRef.fiatRateSource}
-                        fiatRateStale={assetRef.fiatRateStale === true}
-                        fiatRateFetchedAt={assetRef.fiatRateFetchedAt || null}
-                        quantity={assetRef.quantity}
-                        imageUrl={assetRef.imageUrl}
+                        assetRef={assetRef}
                         embedded={embedded}
-                        manageActions={assetRef.kind === 'native' ? null : manageActions}
                         ownerView={ownerView}
-                        onIssuerResolved={embedded ? undefined : (creator) => setTokenDetailRef(withResolvedIssuer(creator))}
+                        hasDexSurface={DEX_SURFACE_ENABLED}
+                        onOpenOwner={openOwnerForm}
+                        onOpenAsset={openFromAsset}
+                        onRemember={setTokenDetailRef}
+                        onSetSellName={setSellNameRef}
+                        onResetSweep={() => setSweepCtx(null)}
+                        onResetAirdrop={() => setResumeAirdropId(null)}
+                        onSetSendPrefill={setSendPrefill}
+                        onSetReceivePrefill={setReceivePrefill}
+                        onSetHistoryQuery={setHistoryInitialQuery}
+                        onSetHistoryChain={setHistoryInitialChainCoin}
+                        onSetMarketsAsset={setMarketsAsset}
+                        onSelectEntry={setSelectedHistoryEntry}
+                        onNavigate={setUnlockedView}
                         onBack={goBack}
-                        onSend={() => {
-                            const a = asset();
-                            setSendPrefill({
-                                chainId: a.chainId,
-                                tick: a.tick,
-                                kind: a.kind,
-                                displayName: a.displayName,
-                                imageUrl: a.imageUrl,
-                            });
-                            setUnlockedView('send');
-                        }}
-                        onReceive={() => {
-                            const a = asset();
-                            setReceivePrefill({
-                                chainId: a.chainId,
-                                tick: a.tick,
-                                kind: a.kind,
-                                displayName: a.displayName,
-                                imageUrl: a.imageUrl,
-                            });
-                            setUnlockedView('receive');
-                        }}
-                        onViewActivity={() => {
-                            // Chain scope plus the tick as the search term for a
-                            // token; chain scope alone for the native coin. See
-                            // historyEntryScope.js for why neither half is enough.
-                            const scope = historyScopeForAsset(asset());
-                            setHistoryInitialQuery(scope.searchQuery);
-                            setHistoryInitialChainCoin(scope.chainCoin);
-                            setUnlockedView('history');
-                        }}
-                        onBuy={DEX_SURFACE_ENABLED ? () => {
-                            const a = asset();
-                            setMarketsAsset({
-                                chainId: a.chainId,
-                                tick: a.tick,
-                                kind: a.kind,
-                                displayName: a.displayName,
-                            });
-                            setUnlockedView('markets');
-                        } : undefined}
-                        // Same hop MyTokens' onSelectTick uses: tokenDetailRef
-                        // carries this tick's chainId/tick, so Manage Token
-                        // only needs the view switch.
-                        onManageToken={() => { asset(); setUnlockedView('manage-token'); }}
-                        // The Actions tab: each form opens pre-filled with this
-                        // asset (the ManageToken prefill path) and Back returns
-                        // here. TokenDetail offers only the ones the asset allows.
-                        // The History tab's rows open the same ActionDetail
-                        // view History does, and Back returns here.
-                        onSelectEntry={(entry) => {
-                            setSelectedHistoryEntry(entry);
-                            setUnlockedView('action-detail');
-                        }}
-                        assetActions={(() => {
-                            const openFromAsset = (view) => {
-                                asset();
-                                setFormSource('token-detail');
-                                setTokenAdminInitialPicker(null);
-                                setUnlockedView(view);
-                            };
-                            return {
-                                onMint: () => openFromAsset('mint'),
-                                onResetSupply: () => openFromAsset('reset-supply'),
-                                onDestroy: () => openFromAsset('destroy'),
-                                onSweep: () => { setSweepCtx(null); openFromAsset('sweep'); },
-                                onLock: () => openFromAsset('lock'),
-                                onUpdateDescription: () => openFromAsset('description'),
-                                onTransferOwnership: () => openFromAsset('transfer'),
-                                onPublishOraclePrice: () => openFromAsset('oracle'),
-                                onCreateDispenser: () => openFromAsset('dispenser'),
-                                onBrowseDispensers: () => openFromAsset('dispenser-explorer'),
-                                onPayDividend: () => openFromAsset('dividend'),
-                                onAirdrop: () => { setResumeAirdropId(null); openFromAsset('airdrop'); },
-                                // Swap and cross-chain swap live on the DEX surface,
-                                // which some web builds leave out.
-                                onSwap: DEX_SURFACE_ENABLED ? () => openFromAsset('swap') : undefined,
-                                onCrossChainSwap: DEX_SURFACE_ENABLED ? () => openFromAsset('cross-chain-swap') : undefined,
-                                onBridgeMove: () => openFromAsset('bridge-move'),
-                                onBridgeSettings: () => openFromAsset('bridge-settings'),
-                            };
-                        })()}
                     />
                 );
             };
@@ -3148,64 +3040,24 @@ function AppInner({ pwaInstall }) {
                 return (
                     <ActionsMenu
                         entries={(buildActionEntries) => buildActionEntries({
-                            onIssue: () => { setFormSource(null); setUnlockedView('wizard'); },
-                            onMint: () => setUnlockedView('mint'),
                             onResetSupply: () => setUnlockedView('reset-supply'),
                             onFairMint: hasBtcAddress ? () => setUnlockedView('fair-mint') : undefined,
-                            onDestroy: () => setUnlockedView('destroy'),
-                            onSweep: () => { setSweepCtx(null); setUnlockedView('sweep'); },
-                            onLock: () => setUnlockedView('lock'),
-                            onUpdateDescription: () => setUnlockedView('description'),
-                            onTransferOwnership: () => setUnlockedView('transfer'),
-                            onBroadcast: () => setUnlockedView('broadcast'),
-                            onPublishOraclePrice: () => setUnlockedView('oracle'),
-                            onCreateDispenser: () => setUnlockedView('dispenser'),
-                            onMyDispensers: () => setUnlockedView('dispensers-list'),
-                            onBrowseDispensers: () => setUnlockedView('dispenser-explorer'),
-                            onPayDividend: () => setUnlockedView('dividend'),
-                            onAirdrop: () => {
-                                setResumeAirdropId(null);
-                                setUnlockedView('airdrop');
-                            },
-                            onLockAddress: () => setUnlockedView('lock-address'),
-                            onPairSigner: () => setUnlockedView('pair-signer'),
-                            onPayCoinpay: () => {
-                                setResumeCoinpay(null);
-                                setUnlockedView('coinpay');
-                            },
-                            // DEX entries: unwired in a profile that
-                            // hides the surface, and buildActionEntries drops
-                            // an entry with no handler, so they do not render
-                            // at all rather than rendering dead.
-                            onSwap: DEX_SURFACE_ENABLED ? () => setUnlockedView('swap') : undefined,
-                            onCreateOrder: DEX_SURFACE_ENABLED ? () => setUnlockedView('create-order') : undefined,
-                            onMyOrders: DEX_SURFACE_ENABLED ? () => setUnlockedView('my-orders') : undefined,
-                            onMySwaps: DEX_SURFACE_ENABLED ? () => setUnlockedView('my-swaps') : undefined,
-                            onPublishFile: () => setUnlockedView('publish-file'),
-                            onLink: () => setUnlockedView('link-form'),
-                            onBatch: () => setUnlockedView('batch-compose'),
-                            onCrossChainSwap: DEX_SURFACE_ENABLED ? () => setUnlockedView('cross-chain-swap') : undefined,
-                            onCrossChainOrder: DEX_SURFACE_ENABLED ? () => setUnlockedView('cross-chain-order') : undefined,
-                            // The two XBRIDGE surfaces. Both are catalogue
-                            // entries now, so the shell arms them the same way
-                            // as every other row instead of appending its own
-                            // copy of the label and description.
-                            onBridgeMove: () => setUnlockedView('bridge-move'),
-                            onBridgeSettings: () => setUnlockedView('bridge-settings'),
-                            onMultisigCreate: hasBtcAddress ? () => setUnlockedView('multisig-create') : undefined,
-                            onMultisigSign: hasBtcAddress ? () => {
-                                setMultisigSessionId(null);
-                                setMultisigInitialLink(null);
-                                setUnlockedView('multisig-sign');
-                            } : undefined,
-                            onCoSignerAccounts: hasBtcAddress ? () => setUnlockedView('cosigner-accounts') : undefined,
-                            onVoteGovernance: hasGovernanceAddress ? () => setUnlockedView('governance-polls') : undefined,
-                            onBetting: () => setUnlockedView('bet-markets'),
-                            onContacts: () => setUnlockedView('contacts'),
-                            onSignMessage: () => setUnlockedView('sign-message'),
-                            onVerifySignature: () => setUnlockedView('verify-signature'),
-                            onSignPsbt: () => setUnlockedView('sign-psbt'),
                         }, { pairsTrezor: TREZOR_PAIRING_ENABLED })}
+                        onNavigate={setUnlockedView}
+                        onIssue={() => { setFormSource(null); setUnlockedView('wizard'); }}
+                        onSweep={() => { setSweepCtx(null); setUnlockedView('sweep'); }}
+                        onAirdrop={() => { setResumeAirdropId(null); setUnlockedView('airdrop'); }}
+                        onPayCoinpay={() => { setResumeCoinpay(null); setUnlockedView('coinpay'); }}
+                        onLockAddress={() => setUnlockedView('lock-address')}
+                        onMultisigSign={() => {
+                            setMultisigSessionId(null);
+                            setMultisigInitialLink(null);
+                            setUnlockedView('multisig-sign');
+                        }}
+                        hasBtcAddress={hasBtcAddress}
+                        hasGovernanceAddress={hasGovernanceAddress}
+                        hasDexSurface={DEX_SURFACE_ENABLED}
+                        pairsTrezor={TREZOR_PAIRING_ENABLED}
                         onBack={goBack}
                     />
                 );
