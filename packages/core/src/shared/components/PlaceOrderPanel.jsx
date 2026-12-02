@@ -84,8 +84,11 @@ import { useNativeFee } from '../hooks/useNativeFee.js';
 import { useProtocolFeeQuote } from '../hooks/useProtocolFeeQuote.js';
 import { normalizeProtocolFee } from '../../flows/protocolFeeRow.js';
 import { useTokenInfo } from '../hooks/useTokenInfo.js';
-// PartyWallet fork seam: derive expiration presets from the protocol composer's measured limits.
-import { partyOrderExpirationForChain } from '../../../../party/src/fields/protocolFields.js';
+// PartyWallet fork seam: enforce measured protocol order limits.
+import {
+    partyOrderExpirationForChain,
+    protocolForChain,
+} from '../../../../party/src/fields/protocolFields.js';
 import styles from './MarketTrading.module.css';
 import ownStyles from './PlaceOrderPanel.module.css';
 import { t } from '../../i18n/index.js';
@@ -129,6 +132,20 @@ export function placeOrderExpirationPresets(chainId, termsForChain = orderExpiry
         preset.days == null
         || Math.ceil((preset.days * 86400) / terms.blockSeconds) <= terms.maxBlocks
     ));
+}
+
+const DOGEPARTY_ORDER_MINIMUM_DOGE = '1';
+
+/** PartyWallet fork seam: refuse Dogeparty orders below its native leg minimum. */
+export function dogepartyOrderMinimumError({ chainId, tick1, tick2, size, total }) {
+    if (protocolForChain(chainId) !== 'dogeparty') return null;
+    const nativeAmount = String(tick1).trim().toUpperCase() === 'DOGE'
+        ? size
+        : (String(tick2).trim().toUpperCase() === 'DOGE' ? total : null);
+    if (nativeAmount === null || compareAmounts(nativeAmount, DOGEPARTY_ORDER_MINIMUM_DOGE) !== -1) {
+        return null;
+    }
+    return 'DOGE amount must be at least 1 DOGE.';
 }
 
 /**
@@ -520,6 +537,7 @@ export function PlaceOrderPanel({
             tick: tick2,
             noun: 'Price and size total',
         })) return null;
+        if (dogepartyOrderMinimumError({ chainId, tick1, tick2, size, total })) return null;
         const giveAmount = side === 'buy' ? total : size.trim();
         const giveAsset = side === 'buy' ? totalAsset : sizeAsset;
         if (giveAsset && compareAmounts(giveAmount, giveAsset.available) === 1) return null;
@@ -527,7 +545,7 @@ export function PlaceOrderPanel({
             || (typeof expirationUnix === 'number'
                 && expirationUnix <= Math.floor(Date.now() / 1000))) return null;
         return { action: 'ORDER', params: actionParams };
-    }, [actionParams, assetFor, coinTicker, expirationUnix, fromAddress, price, side,
+    }, [actionParams, assetFor, chainId, coinTicker, expirationUnix, fromAddress, price, side,
         size, tick1, tick1Info?.divisibility, tick2, tick2Info?.divisibility, total]);
     const { quote: protocolFeeQuote, pending: protocolFeePending } = useProtocolFeeQuote({
         messaging,
@@ -686,6 +704,11 @@ export function PlaceOrderPanel({
         });
         if (totalPrecisionError) {
             setFormError(totalPrecisionError);
+            return;
+        }
+        const minimumError = dogepartyOrderMinimumError({ chainId, tick1, tick2, size, total });
+        if (minimumError) {
+            setFormError(minimumError);
             return;
         }
         const giveTick = side === 'buy' ? tick2 : tick1;

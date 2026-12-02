@@ -37,7 +37,7 @@ const MINTERS = [
     { asset: 'CLOSED', status: 'closed', price: '2' },
 ];
 
-function makeMessaging() {
+function makeMessaging(overrides = {}) {
     return {
         getAddressesByChain: vi.fn().mockResolvedValue({
             'bitcoin-mainnet': [BTC_SOURCE],
@@ -48,16 +48,17 @@ function makeMessaging() {
         listWallets: vi.fn().mockResolvedValue([{ id: 'wallet-1', walletMode: 'full' }]),
         signerReady: vi.fn().mockResolvedValue({ ready: true }),
         getOpenFairMinters: vi.fn().mockResolvedValue({ result: MINTERS }),
+        ...overrides,
     };
 }
 
-function mountFairMint(onSubmitAction = vi.fn()) {
-    const messaging = makeMessaging();
+function mountFairMint(onSubmitAction = vi.fn(), messagingOverrides = {}, initialChainId = 'bitcoin-mainnet') {
+    const messaging = makeMessaging(messagingOverrides);
     render(
         <MessagingProvider shell="web" messaging={messaging}>
             <FairMintForm
                 walletId="wallet-1"
-                initialChainId="bitcoin-mainnet"
+                initialChainId={initialChainId}
                 onBack={() => {}}
                 onSubmitAction={onSubmitAction}
             />
@@ -69,9 +70,46 @@ function mountFairMint(onSubmitAction = vi.fn()) {
 afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
 });
 
 describe('PartyWallet fair mint form', () => {
+    it('reads all open fair minters from the configured Counterparty regtest server', async () => {
+        const openMinters = Array.from({ length: 6 }, (_, index) => ({
+            asset: index === 0 ? 'PWFAIRMINTA' : `PWFAIRMINT${index}`,
+            status: 'open',
+            price: '0',
+        }));
+        const fetch = vi.fn().mockResolvedValue(new Response(
+            JSON.stringify({ result: openMinters }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+        ));
+        vi.stubGlobal('fetch', fetch);
+
+        mountFairMint(vi.fn(), {
+            getAddressesByChain: vi.fn().mockResolvedValue({ 'bitcoin-regtest': [BTC_SOURCE] }),
+            getActiveAddresses: vi.fn().mockResolvedValue({ 'bitcoin-regtest': BTC_SOURCE.id }),
+            getOpenFairMinters: undefined,
+            getSettings: vi.fn().mockResolvedValue({
+                sdkEndpoints: {
+                    'bitcoin-regtest': {
+                        custom: true,
+                        explorerUrl: 'http://127.0.0.1:24000',
+                    },
+                },
+            }),
+        }, 'bitcoin-regtest');
+
+        const minter = await screen.findByRole('combobox', { name: 'Fair minter' });
+        await waitFor(() => expect(selectOptionValues(minter)).toHaveLength(6));
+
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(fetch.mock.calls[0][0]).toBe(
+            'http://127.0.0.1:24000/v2/fairminters?status=open',
+        );
+        expect(screen.queryByText('Open fair minters are unavailable.')).not.toBeInTheDocument();
+    });
+
     it('lists only open Counterparty fair minters and emits a paid FAIRMINT action', async () => {
         const { messaging, onSubmitAction } = mountFairMint();
         const minter = await screen.findByRole('combobox', { name: 'Fair minter' });

@@ -129,15 +129,22 @@ function assertVersionZero(actionData) {
     }
 }
 
-async function assetDivisible(query, config, asset) {
-    if ([config.nativeAsset, config.protocolAsset].includes(asset.toUpperCase())) return true;
+async function assetInfo(query, config, asset) {
     const response = config.protocol === 'counterparty'
         ? await query.getAssetInfo(asset)
         : await query.getAssetInfo({ asset });
-    const row = rowsOf(response)[0] ?? response;
+    return rowsOf(response)[0] ?? response;
+}
+
+function assetInfoDivisible(row, asset) {
     if (typeof row?.divisible === 'boolean') return row.divisible;
     if (row?.divisible === 0 || row?.divisible === 1) return row.divisible === 1;
     throw new Error(`PartyWallet could not determine divisibility for ${asset}`);
+}
+
+async function assetDivisible(query, config, asset) {
+    if ([config.nativeAsset, config.protocolAsset].includes(asset.toUpperCase())) return true;
+    return assetInfoDivisible(await assetInfo(query, config, asset), asset);
 }
 
 async function atomicAsset(query, config, asset, value, label, options = {}) {
@@ -225,14 +232,21 @@ async function issuanceRequest({ actionData, query, config, source, normalizeAdd
         if (!locks.supply && !locks.description) {
             throw partyUnsupported(action, 'The selected ISSUE locks have no protocol issuance equivalent');
         }
+        const info = await assetInfo(query, config, asset);
+        const preserveDescription = config.protocol === 'counterparty'
+            && locks.supply && !locks.description
+            && (info?.description_locked === true || info?.description_locked === 1)
+            ? String(info?.description ?? '')
+            : undefined;
         return {
             method: 'issuance',
             params: {
                 asset,
                 quantity: 0n,
-                divisible: await assetDivisible(query, config, asset),
+                divisible: assetInfoDivisible(info, asset),
                 ...(locks.supply ? { lock: true } : {}),
                 ...(locks.description ? { description: 'LOCK_DESCRIPTION' } : {}),
+                ...(preserveDescription !== undefined ? { description: preserveDescription } : {}),
             },
         };
     }
@@ -242,11 +256,15 @@ async function issuanceRequest({ actionData, query, config, source, normalizeAdd
 
     assertOnly(params, [
         'TICK', 'DECIMALS', 'MAX_SUPPLY', 'MINT_SUPPLY', 'DESCRIPTION', 'TRANSFER',
-        'RESET',
+        'MIME_TYPE', 'RESET',
         'LOCK_MAX_SUPPLY', 'LOCK_MINT', 'LOCK_MINT_SUPPLY', 'LOCK_DESCRIPTION',
         'LOCK_MAX_MINT', 'LOCK_SLEEP', 'LOCK_CALLBACK',
     ], action);
     const locks = issueLocks(params, action, config.protocol);
+    const mimeType = String(params.MIME_TYPE ?? '').trim();
+    if (mimeType && config.protocol !== 'counterparty') {
+        throw partyUnsupported(action, 'Dogeparty issuances do not support a MIME type');
+    }
     const divisible = params.DECIMALS !== undefined
         ? String(params.DECIMALS) !== '0'
         : await assetDivisible(query, config, asset);
@@ -268,6 +286,7 @@ async function issuanceRequest({ actionData, query, config, source, normalizeAdd
             ...(locks.description
                 ? { description: 'LOCK_DESCRIPTION' }
                 : (params.DESCRIPTION !== undefined ? { description: String(params.DESCRIPTION) } : {})),
+            ...(!locks.description && mimeType ? { mime_type: mimeType } : {}),
             ...(!locks.description && params.TRANSFER
                 ? { transfer_destination: normalizedAddress(params.TRANSFER, normalizeAddress) }
                 : {}),
@@ -379,6 +398,31 @@ function sweepRequest({ actionData, normalizeAddress }) {
 function sideAsset(params, side, config) {
     const tick = String(params[`${side}_TICK`] ?? '').trim();
     return tick || config.nativeAsset;
+}
+
+function oracleDispenserFee(actionData, composed) {
+    const params = actionData?.params ?? {};
+    const oracleAddress = String(params.ORACLE_ADDRESS ?? '').trim();
+    if (String(actionData?.action ?? '').toUpperCase() !== 'DISPENSER'
+        || String(params.VERSION ?? '0') !== '0' || !oracleAddress) {
+        return null;
+    }
+    const response = composed?.composed ?? {};
+    const fee = parseInteger(
+        response.btc_out ?? response.doge_out,
+        'Oracle dispenser protocol output',
+    );
+    if (fee === 0n) return null;
+    const value = fee <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(fee) : fee.toString();
+    return {
+        output: { address: oracleAddress, value },
+        quote: {
+            valid: true,
+            oracleAddress,
+            requiredFeeSats: value,
+            belowDust: false,
+        },
+    };
 }
 
 function orderExpiration(value, now, config, action) {
@@ -991,6 +1035,8 @@ export async function composePartyActionForConfirm({ sdk, actionData, encoderOpt
         customOutputs: encoderOpts.customOutputs,
     });
     const allowances = partyGuardAllowances({ sdk, actionData, encoderOpts, composed });
+    // Keep the oracle quote for the confirmation; the allowance above already binds its output.
+    const oracleFee = oracleDispenserFee(actionData, composed);
     return {
         actionString: composed.actionString,
         approvedActionString: composed.actionString,
@@ -1007,7 +1053,7 @@ export async function composePartyActionForConfirm({ sdk, actionData, encoderOpt
         revealOpts: null,
         revealPsbt: null,
         envelope: null,
-        oracleFeeQuote: null,
+        oracleFeeQuote: oracleFee?.quote ?? null,
         adsPlan: { canSubmit: false },
         expectedOutputs: buildExpectedOutputs({
             customOutputs: allowances.addressed,

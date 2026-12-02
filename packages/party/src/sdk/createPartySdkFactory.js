@@ -19,6 +19,7 @@ import { createPartySendService } from './partySend.js';
 import { createPartyHistoryMethods } from './history.js';
 import { createPartyMarketMethods } from './markets.js';
 import { createPartyActionIntrospection } from './actionIntrospection.js';
+import { createPartyAddressPreferenceMethods } from './addressPreferences.js';
 import { protocolToWalletAddress } from './addressForms.js';
 import { partyAssetLongname } from '../subassetNames.js';
 
@@ -449,6 +450,13 @@ function createPartySdk(XChainSDKClass, options, config) {
         timeout: options.timeout,
         fetch: globalThis.fetch?.bind(globalThis),
     });
+    const addressPreferences = createPartyAddressPreferenceMethods({
+        config,
+        query,
+        normalizeAddress: (address) => party.protocolAddress(address),
+        fetch: globalThis.fetch?.bind(globalThis),
+        timeoutMs: options.timeout,
+    });
     const getBalances = async (address, opts = {}) => {
         if (config.protocol === 'counterparty') {
             const response = await query.getBalances({ ...opts, address, verbose: true });
@@ -644,6 +652,7 @@ function createPartySdk(XChainSDKClass, options, config) {
         hub: localSurface({ ping: protocolHealth }, ['ping'], 'hub', network),
         getStatus: chainClock,
         getAddress,
+        ...addressPreferences,
         getBalances,
         getBalancesBatch: batchUnsupported,
         getHistory,

@@ -54,6 +54,8 @@ const NETWORK_FAMILIES = ['bitcoin', 'litecoin', 'dogecoin'];
 import wifStyles from './AddressList.wif.module.css';
 // PartyWallet fork seam: source watch-address copy from the fork layer.
 import { WATCH_MESSAGES } from '../../../../party/src/watch/messages.js';
+// PartyWallet fork seam: filter protocol-specific import address types.
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 const ADDRESS_WINDOW_SIZE = 100;
@@ -494,7 +496,11 @@ export function AddressList({
     // '' from the select means "untouched"; resolve the default here so it
     // tracks both the picked chain and the late-arriving wallet format.
     const wifDescriptor = wifChainId ? chainRegistry.get(wifChainId) : null;
-    const wifOfferedTypes = useSupportedAddressTypes(wifDescriptor);
+    const supportedWifAddressTypes = useSupportedAddressTypes(wifDescriptor);
+    const wifOfferedTypes = supportedWifAddressTypes.filter((type) => (
+        type !== 'p2sh-p2wpkh'
+        || partyFieldShown('addresses', 'p2shP2wpkh', wifChainId)
+    ));
     const wifDefaultType = wifDescriptor ? flowsLib.defaultAddressTypeForFormat(wifDescriptor, walletFormat) : '';
     const effectiveWifAddressType = offeredAddressType(wifAddressType || wifDefaultType, wifOfferedTypes, wifDefaultType);
 

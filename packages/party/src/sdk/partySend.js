@@ -402,6 +402,14 @@ function composeRefusal(error) {
     );
 }
 
+function confirmationRequest(action, request) {
+    if (action !== 'BROADCAST') return request;
+    return {
+        ...request,
+        fee_fraction: Math.round(Number(request.fee_fraction) * 100_000_000),
+    };
+}
+
 export function createPartySendService({ config, query, customServer, broadcastServer, timeout, fetch }) {
     const servers = customServer ? [customServer] : config.defaultServers;
     const intents = new Map();
@@ -533,7 +541,11 @@ export function createPartySendService({ config, query, customServer, broadcastS
                 signer: {
                     kind: 'software',
                     publicKey: options.publicKey,
-                    ...(method === 'mpma' ? { encoding: 'multisig' } : {}),
+                    ...((method === 'mpma'
+                        || (method === 'broadcast'
+                            && new TextEncoder().encode(String(actionParams.text ?? '')).length > 52))
+                        ? { encoding: 'multisig' }
+                        : {}),
                 },
                 ...(fetch ? { fetch } : {}),
                 ...(timeout ? { timeoutMs: timeout } : {}),
@@ -571,7 +583,7 @@ export function createPartySendService({ config, query, customServer, broadcastS
             let confirmation = config.protocol === 'counterparty'
                 ? inspectPartyConfirmAction({
                     actionData: options.actionData,
-                    request,
+                    request: confirmationRequest(options.actionData?.action, request),
                     rawtransaction: composed.rawtransaction,
                     transaction: parsedTransaction(composed.rawtransaction),
                     network: config.networkKind === 'regtest' ? 'regtest' : config.network,
@@ -595,7 +607,7 @@ export function createPartySendService({ config, query, customServer, broadcastS
                 && ['broadcast', 'issuance', 'dispenser'].includes(method)) {
                 confirmation = inspectPartyConfirmAction({
                     actionData: options.actionData,
-                    request,
+                    request: confirmationRequest(options.actionData?.action, request),
                     rawtransaction: composed.rawtransaction,
                     transaction: parsedTransaction(composed.rawtransaction),
                     network: config.networkKind === 'regtest' ? 'regtest' : config.network,

@@ -47,6 +47,17 @@ function rawQuantity(value) {
     return BigInt(text).toString();
 }
 
+function atomicQuantity(value, divisibility) {
+    const text = String(value ?? '').trim();
+    if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
+    if (!Number.isInteger(divisibility) || divisibility < 0 || divisibility > 18) {
+        return rawQuantity(text);
+    }
+    const [whole, fraction = ''] = text.split('.');
+    if (fraction.length > divisibility) return null;
+    return BigInt(`${whole}${fraction.padEnd(divisibility, '0')}`).toString();
+}
+
 /** Keep only unlocked tokens whose owner address holds their complete supply. */
 export function resettableOwnedTokens({ batches, balances }) {
     const seen = new Set();
@@ -56,7 +67,7 @@ export function resettableOwnedTokens({ batches, balances }) {
         if (!protocolForChain(chainId) || !source?.address) continue;
         for (const token of batch.rows || []) {
             const tick = String(token?.tick || '').trim();
-            const totalSupply = rawQuantity(token?.totalSupply);
+            const totalSupply = atomicQuantity(token?.totalSupply, token?.divisibility);
             if (!tick || token?.locked !== false || totalSupply === null) continue;
             const held = rawQuantity(sumTickOnChain(balances, chainId, tick, {
                 address: source.address,
@@ -157,12 +168,40 @@ export function ResetSupplyForm({
                 Promise.resolve(messaging.getOwnedTokens({
                     chainId: ownedChainId,
                     address: source.address,
-                })).then((rows) => ({
-                    chainId: ownedChainId,
-                    source,
-                    rows: Array.isArray(rows) ? rows : [],
-                    failed: false,
-                })).catch(() => ({ chainId: ownedChainId, source, rows: [], failed: true }))
+                })).then(async (rows) => {
+                    const listed = Array.isArray(rows) ? rows : [];
+                    let failed = false;
+                    const detailed = await Promise.all(listed.map(async (token) => {
+                        if (token?.totalSupply != null && Number.isInteger(token?.divisibility)) {
+                            return token;
+                        }
+                        if (!token?.tick || typeof messaging?.getTokenInfo !== 'function') {
+                            failed = true;
+                            return token;
+                        }
+                        try {
+                            const info = await messaging.getTokenInfo({
+                                chainId: ownedChainId,
+                                tick: token.tick,
+                            });
+                            if (!info) {
+                                failed = true;
+                                return token;
+                            }
+                            return {
+                                ...token,
+                                totalSupply: token.totalSupply ?? info.totalSupply,
+                                divisibility: Number.isInteger(token.divisibility)
+                                    ? token.divisibility
+                                    : info.divisibility,
+                            };
+                        } catch {
+                            failed = true;
+                            return token;
+                        }
+                    }));
+                    return { chainId: ownedChainId, source, rows: detailed, failed };
+                }).catch(() => ({ chainId: ownedChainId, source, rows: [], failed: true }))
             ))),
         ]).then(([balances, batches]) => {
             if (cancelled) return;

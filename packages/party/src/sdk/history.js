@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
+import { walletToDogepartyAddress } from '../../../protocol-dogeparty/src/addressVersion.ts';
+
 const DEFAULT_PAGE_SIZE = 100;
 const MAX_COUNTERPARTY_PAGES = 100;
 const COUNTERPARTY_PAGE_CACHE_MS = 10_000;
@@ -378,6 +380,9 @@ export function createPartyHistoryMethods(query, protocol) {
         });
         return read;
     };
+    const queryAddress = (address) => protocol === 'dogeparty'
+        ? walletToDogepartyAddress(address)
+        : address;
     return {
         async getHistory(address, opts = {}) {
             if (protocol === 'counterparty') {
@@ -385,14 +390,14 @@ export function createPartyHistoryMethods(query, protocol) {
                 const mapped = mapCounterpartyHistory(result.rows, address);
                 return pageEnvelope(mapped, opts, result.truncated ? { truncated: true } : {});
             }
-            const response = await query.getHistory({ address });
+            const response = await query.getHistory({ address: queryAddress(address) });
             const confirmed = response?.confirmed ?? response;
             const mapped = mapDogepartyHistory(confirmed, address);
             return pageEnvelope(mapped, opts, response?.truncated ? { truncated: true } : {});
         },
         async getUnconfirmed(address, opts = {}) {
             const response = typeof query.getMempool === 'function'
-                ? await query.getMempool({ ...opts, address })
+                ? await query.getMempool({ ...opts, address: queryAddress(address) })
                 : { data: [] };
             return { data: mapPartyMempool(response, address, protocol) };
         },

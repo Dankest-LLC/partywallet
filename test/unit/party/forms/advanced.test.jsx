@@ -126,7 +126,8 @@ describe('PartyWallet Advanced action form', () => {
         await chooseAction('ISSUE');
 
         expect(await screen.findByLabelText('RESET')).toBeInTheDocument();
-        expect(screen.getByLabelText('MIME_TYPE')).toBeInTheDocument();
+        if (descriptionLock) expect(screen.getByLabelText('MIME_TYPE')).toBeInTheDocument();
+        else expect(screen.queryByLabelText('MIME_TYPE')).not.toBeInTheDocument();
         expect(screen.queryByLabelText('MAX_SUPPLY')).not.toBeInTheDocument();
         expect(screen.queryByLabelText('LOCK_MINT')).not.toBeInTheDocument();
         expect(screen.queryByLabelText('LOCK_MINT_SUPPLY')).not.toBeInTheDocument();

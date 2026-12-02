@@ -56,6 +56,7 @@ import { neutralizeControlText, ZERO_WIDTH } from '../utils/textHardening.js';
 import { findLookalike } from '../utils/lookalike.js';
 import { checkPasteIntegrity } from '../utils/pasteIntegrity.js';
 import { humanizeError } from '../utils/humanizeError.js';
+import { tickerReferenceError } from '../utils/tickerGrammar.js';
 import {
     SIGNED_NOT_BROADCAST_TITLE,
     isSpentCoinsRefusal,
@@ -275,6 +276,8 @@ import { useNetworkOffline } from '../hooks/useNetworkOffline.js';
 import { useBalancesHidden } from '../hooks/useBalancesHidden.js';
 // PartyWallet fork seam: Preserve subasset wire ids while displaying stored-case long names.
 import { partyDisplayDecodedAsset, partySubassetDisplayTick } from '../../../../party/src/subassetNames.js';
+// PartyWallet fork seam: Prefill Send from FreeWallet payment links.
+import { parseFreewalletLink } from '../../../../party/src/links/freewalletLinks.js';
 import { BalancesUncheckedState } from '../components/BalancesUncheckedState.jsx';
 import { HideReachabilityNotice } from '../components/hideReachabilityNotice.js';
 import { readBalanceCache } from '../utils/balanceCache.js';
@@ -1290,6 +1293,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         if (typeof text !== 'string' || text.length === 0) return;
         const trimmed = normalizePastedRecipient(text);
         const detected = uriLib.detectQrContent(trimmed, { chainRegistry });
+        const freewalletIntent = parseFreewalletLink(trimmed);
         const applyRecipient = (value, targetChainId = chainId) => {
             const recipient = normalizePastedRecipient(value);
             setToAddress(recipient);
@@ -1304,6 +1308,83 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             setPasteHint(secretKind === 'wif'
                 ? 'That looks like a private key, not a payment address. To import it, open Settings and choose Import private key.'
                 : t('scan.error.mnemonic'));
+        } else if (freewalletIntent?.kind === 'payment'
+            && (freewalletIntent.protocol === 'counterparty' || freewalletIntent.protocol === 'dogeparty')) {
+            // PartyWallet fork seam: Apply FreeWallet protocol links before generic rejection.
+            e.preventDefault();
+            const currentDescriptor = chainId ? chainRegistry.get(chainId) : null;
+            const candidates = chainRegistry.supportedChains().filter((candidate) => (
+                candidate.coin === freewalletIntent.chainFamily
+                && addressesByChain?.[candidate.id]?.length > 0
+                && isValidAddressForChain(
+                    freewalletIntent.address,
+                    candidate.coin,
+                    candidate.networkKind,
+                )
+            ));
+            const requestDescriptor = candidates.find((candidate) => candidate.id === chainId)
+                || candidates.find((candidate) => candidate.networkKind === currentDescriptor?.networkKind)
+                || (candidates.length === 1 ? candidates[0] : null);
+            if (!requestDescriptor) {
+                setPastedRecipient(null);
+                setPasteHint(null);
+                setToError(null);
+                setPasteWarning('This payment request names a network this wallet cannot use.');
+                return;
+            }
+            const nextChainId = requestDescriptor.id;
+            const nativeTick = nativeTickerFor(requestDescriptor) || '';
+            const nextTick = neutralizeControlText(freewalletIntent.asset || nativeTick).toUpperCase();
+            if (!nextTick || tickerReferenceError(nextTick, { allowRef: true })) {
+                setPastedRecipient(null);
+                setPasteHint(null);
+                setToError(null);
+                setPasteWarning('This payment request contains an invalid token.');
+                return;
+            }
+            let nextAmount;
+            try {
+                nextAmount = uriLib.normalizeBip21Amount(
+                    freewalletIntent.amount,
+                    nextTick === nativeTick ? undefined : 18,
+                );
+            } catch {
+                setPastedRecipient(null);
+                setPasteHint(null);
+                setToError(null);
+                setPasteWarning('This payment request contains an invalid amount.');
+                return;
+            }
+            const chainChanged = nextChainId !== chainId;
+            const tokenChanged = nextTick !== tick.trim().toUpperCase();
+            const assetChanged = chainChanged || tokenChanged;
+            applyRecipient(freewalletIntent.address, nextChainId);
+            if (nextAmount || assetChanged) cancelMax();
+            if (nextAmount) setAmount(nextAmount);
+            else if (assetChanged) setAmount('');
+            if (assetChanged) {
+                setFiatAmount('');
+                setAmountInputMode('coin');
+                if (chainChanged) {
+                    setExtraLegs([]);
+                    setPerRecipientToken(false);
+                } else if (!perRecipientToken) {
+                    setExtraLegs((rows) => rows.map((row) => ({ ...row, amount: '' })));
+                }
+                setAssetSwitchNotice(nextAmount ? null : (chainChanged
+                    ? 'Network changed. The amount and network fee were reset because they may not be valid on the new network.'
+                    : 'Token changed. The amount was cleared because the new token may use different decimal places.'));
+            }
+            if (tokenChanged) setTick(nextTick);
+            const safeMemo = freewalletIntent.memo
+                ? neutralizeControlText(freewalletIntent.memo)
+                : '';
+            const safeMessage = freewalletIntent.message ?? freewalletIntent.label ?? '';
+            setRequestMessage(safeMessage ? neutralizeControlText(safeMessage) : '');
+            if (safeMemo) setMemo(safeMemo);
+            else if (memo === requestMessage) setMemo('');
+            if (chainChanged) setChainId(nextChainId);
+            setPasteHint('Payment details filled from the pasted payment link.');
         } else if (detected.type === 'unknown' && /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
             // PartyWallet fork seam: reject payment schemes removed from the bundled registry.
             e.preventDefault();
