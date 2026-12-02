@@ -2863,7 +2863,7 @@ export function DispenserDetail({
                                 icon={<Icon.DownloadIcon />}
                                 title={t('screen.DispenserDetail.refill', {}, "Refill")}
                                 description={refillText}
-                                onClick={() => setRefillStage('confirm')}
+                                onClick={() => /* i18n-ignore: stage id */ setRefillStage('confirm')}
                                 disabled={!isOpen}
                                 disabledReason={/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */ "Dispenser is not open"}
                             />
@@ -2891,7 +2891,7 @@ export function DispenserDetail({
                                 title={t('components.gatedFileViewer.close', {}, "Close")}
                                 description={t('screen.DispenserDetail.stopSalesAndReturnTheEscrow', {}, "Stop sales and return the escrow")}
                                 tone="danger"
-                                onClick={() => setCancelStage('confirm')}
+                                onClick={() => /* i18n-ignore: stage id */ setCancelStage('confirm')}
                                 disabled={!isOpen}
                                 disabledReason={/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */ "Dispenser is not open"}
                             />

@@ -162,7 +162,7 @@ export function CoSignerProvision({ walletId, onBack, onDone }) {
         setAgentPubkey('');
         setName(t('extension.sign.agentAccount', {}, 'Agent account'));
         setPolicyDraft(emptyPolicyDraft());
-        setStage('compose');
+        setStage('compose'); // i18n-ignore: stage id
         setSubmitError(null);
         setReviewPayload(null);
         setResult(null);
@@ -284,7 +284,7 @@ export function CoSignerProvision({ walletId, onBack, onDone }) {
             name: name.trim() || t('extension.sign.agentAccount', {}, 'Agent account'),
         });
         setSubmitError(null);
-        setStage('review');
+        setStage('review'); // i18n-ignore: stage id
     }
 
     async function handleSubmit(event) {
@@ -294,7 +294,7 @@ export function CoSignerProvision({ walletId, onBack, onDone }) {
         const request = requestRef.current;
         const payload = reviewPayload;
         submittingRef.current = true;
-        setStage('submitting');
+        setStage('submitting'); // i18n-ignore: stage id
         setSubmitError(null);
         try {
             const r = await messaging.provisionCoSignerAccount(payload);
@@ -303,12 +303,12 @@ export function CoSignerProvision({ walletId, onBack, onDone }) {
                     throw new Error(t('screen.CoSignerProvision.createdAccountLoadFailed', {}, "The created agent account couldn't be loaded for this wallet and network."));
                 }
                 setResult(r);
-                setStage('done');
+                setStage('done'); // i18n-ignore: stage id
             }
         } catch (err) {
             if (requestRef.current === request) {
                 setSubmitError(userFacingMessage(err, t('screen.CoSignerProvision.createFailed', {}, 'Failed to create the agent account.')));
-                setStage('review');
+                setStage('review'); // i18n-ignore: stage id
             }
         } finally {
             if (requestRef.current === request) submittingRef.current = false;
@@ -318,7 +318,7 @@ export function CoSignerProvision({ walletId, onBack, onDone }) {
     const header = (
         <PageHeader
             nested={stage === 'review' || stage === 'submitting'}
-            onBack={stage === 'review' ? () => setStage('compose') : onBack}
+            onBack={stage === 'review' ? () => /* i18n-ignore: stage id */ setStage('compose') : onBack}
             backLabel={stage === 'review' ? t('screen.CoSignerProvision.backToForm', {}, 'Back to form') : undefined}
             backDisabled={stage === 'submitting'}
             title={stage === 'review' || stage === 'submitting'
