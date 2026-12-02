@@ -160,6 +160,8 @@ export function DestroyForm({ walletId, onBack, initialChainId, initialTick, ini
     const checkingBalanceRef = useRef(false);
     const tokenInfo = useTokenInfo({ chainId, tick: ticker, skip: !ticker.trim() });
     const [amount, setAmount] = useState('');
+    // PartyWallet fork seam: Collect the protocol destruction tag.
+    const [tag, setTag] = useState('');
     const [password, setPassword] = useState('');
     const [sourcePickerOpen, setSourcePickerOpen] = useState(false);
     // The standard sections' open state, held above every early
@@ -249,7 +251,9 @@ export function DestroyForm({ walletId, onBack, initialChainId, initialTick, ini
         VERSION: '0',
         TICK: ticker.trim(),
         AMOUNT: String(amount).trim(),
-    }), [ticker, amount]);
+        // PartyWallet fork seam: Emit the protocol destruction tag.
+        TAG: tag,
+    }), [ticker, amount, tag]);
 
     const decoded = useMemo(() => {
         // residual (§5.6 slice 5): the confirm page renders the intent
@@ -872,6 +876,13 @@ export function DestroyForm({ walletId, onBack, initialChainId, initialTick, ini
                 balanceText={tickAmtBalance != null && (ticker)
                     ? `${formatWithThousands(tickAmtBalance)} ${String(ticker)} available`
                     : (sourceBalance.unreadable && ticker ? t('send.balance.unknown') : null)}
+            />
+            {/* PartyWallet fork seam: Expose the protocol destruction tag. */}
+            <Input
+                label="Tag"
+                help="An optional note stored with this destruction."
+                value={tag}
+                onChange={(event) => setTag(event.target.value)}
             />
             </FormSection>
             {/* The fee selector lives in the Network fee section. */}
