@@ -93,20 +93,22 @@ function liveSdkDouble({
     };
 }
 
+async function generateFakeRows(rows) {
+    const priorFakeSdk = process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK;
+    process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK = '1';
+    try {
+        return (await generateRecipientRows({ rows, runtime: {} })).rows;
+    } finally {
+        if (priorFakeSdk === undefined) delete process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK;
+        else process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK = priorFakeSdk;
+    }
+}
+
 describe('large multi-send proof drive', () => {
     it('reads 45 recipients and the sender within the SDK batch address limit', async () => {
-        const priorFakeSdk = process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK;
-        process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK = '1';
-        let generated;
-        try {
-            generated = await generateRecipientRows({ rows: 46, runtime: {} });
-        } finally {
-            if (priorFakeSdk === undefined) delete process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK;
-            else process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK = priorFakeSdk;
-        }
-
-        const recipients = generated.rows.slice(0, 45);
-        const sender = generated.rows[45].address;
+        const generated = await generateFakeRows(46);
+        const recipients = generated.slice(0, 45);
+        const sender = generated[45].address;
         const quantities = new Map(recipients.map((row) => [row.address, row.amount]));
         quantities.set(sender, '0');
         const calls = [];
@@ -136,6 +138,92 @@ describe('large multi-send proof drive', () => {
         expect(calls.every((addresses) => addresses.length <= 20)).toBe(true);
         expect(maximumActiveCalls).toBe(1);
         expect(result).toMatchObject({ recipients: 45, creditedOnce: 45, failures: [] });
+    });
+
+    it('retries an explorer 429 after the hinted delay plus one second', async () => {
+        const [recipient, sender] = await generateFakeRows(2);
+        const limited = Object.assign(
+            new Error('Explorer returned HTTP 429 for /TBTC/api/balances; retry after 2 seconds'),
+            { name: 'SDKRateLimitedError', status: 429, retryAfterSeconds: 2 },
+        );
+        const getBalancesBatch = vi.fn()
+            .mockRejectedValueOnce(limited)
+            .mockImplementation(async (addresses) => Object.fromEntries(addresses.map((address) => [
+                address,
+                { balances: { data: [{
+                    tick: 'PROOF', quantity: address === recipient.address ? recipient.amount : '0',
+                }] } },
+            ])));
+        const csv = `address,amount\n${recipient.address},${recipient.amount}\n`;
+
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-12-02T00:00:00Z'));
+        const startedAt = Date.now();
+        try {
+            const reconciliation = reconcileRecipients({
+                network: 'regtest', tick: 'PROOF', csv,
+                sdk: { getBalancesBatch }, sender: sender.address, senderBefore: recipient.amount,
+            });
+            await Promise.resolve();
+            await vi.advanceTimersByTimeAsync(2_999);
+            expect(getBalancesBatch).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(1);
+            await expect(reconciliation).resolves.toMatchObject({ creditedOnce: 1, failures: [] });
+            expect(getBalancesBatch).toHaveBeenCalledTimes(2);
+            expect(Date.now() - startedAt).toBe(3_000);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('does not retry a non-429 balance error', async () => {
+        const [recipient, sender] = await generateFakeRows(2);
+        const failure = new Error('explorer connection failed');
+        const getBalancesBatch = vi.fn().mockRejectedValue(failure);
+        const csv = `address,amount\n${recipient.address},${recipient.amount}\n`;
+
+        await expect(reconcileRecipients({
+            network: 'regtest', tick: 'PROOF', csv,
+            sdk: { getBalancesBatch }, sender: sender.address, senderBefore: recipient.amount,
+        })).rejects.toBe(failure);
+        expect(getBalancesBatch).toHaveBeenCalledTimes(1);
+    });
+
+    it('paces sequential balance chunks with XCHAIN_PROOF_BALANCE_PACE_MS', async () => {
+        const generated = await generateFakeRows(21);
+        const recipients = generated.slice(0, 20);
+        const sender = generated[20];
+        const quantities = new Map(recipients.map((row) => [row.address, row.amount]));
+        quantities.set(sender.address, '0');
+        const getBalancesBatch = vi.fn(async (addresses) => Object.fromEntries(
+            addresses.map((address) => [address, {
+                balances: { data: [{ tick: 'PROOF', quantity: quantities.get(address) }] },
+            }]),
+        ));
+        const csv = `address,amount\n${recipients.map((row) => `${row.address},${row.amount}`).join('\n')}\n`;
+        const senderBefore = recipients.reduce(
+            (sum, row) => sum + BigInt(row.amount), 0n,
+        ).toString();
+        const priorPace = process.env.XCHAIN_PROOF_BALANCE_PACE_MS;
+        process.env.XCHAIN_PROOF_BALANCE_PACE_MS = '250';
+        vi.useFakeTimers();
+        try {
+            const reconciliation = reconcileRecipients({
+                network: 'regtest', tick: 'PROOF', csv,
+                sdk: { getBalancesBatch }, sender: sender.address, senderBefore,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+            expect(getBalancesBatch).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(249);
+            expect(getBalancesBatch).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(1);
+            await expect(reconciliation).resolves.toMatchObject({ creditedOnce: 20, failures: [] });
+            expect(getBalancesBatch.mock.calls.map(([addresses]) => addresses.length)).toEqual([20, 1]);
+        } finally {
+            vi.useRealTimers();
+            if (priorPace === undefined) delete process.env.XCHAIN_PROOF_BALANCE_PACE_MS;
+            else process.env.XCHAIN_PROOF_BALANCE_PACE_MS = priorPace;
+        }
     });
 
     it('passes configured localhost regtest endpoints to the live SDK', async () => {
