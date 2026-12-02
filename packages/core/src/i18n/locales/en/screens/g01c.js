@@ -28,6 +28,8 @@ const messages = {
     'screen.OpenOrdersPanel.changeAutoPay': 'change auto pay for this order',
     'screen.OpenOrdersPanel.loadOrders': 'load your orders',
     'screen.OpenOrdersPanel.yourOrders': 'your orders',
+    'screen.OpenOrdersPanel.getAddressesMalformed': 'getAddressesByChain: malformed response',
+    'screen.OpenOrdersPanel.getMarketOrdersMalformed': 'getMarketOrders: malformed response',
 
     'screen.PlaceOrderPanel.defaultWindow': 'Default window',
     'screen.PlaceOrderPanel.priceAndSizeTotal': 'Price and size total',

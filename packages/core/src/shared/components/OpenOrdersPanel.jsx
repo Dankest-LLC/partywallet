@@ -127,13 +127,11 @@ export function OpenOrdersPanel({ walletId, chainId, tick1, tick2, status, query
             .then((byChain) => {
                 if (cancelled) return;
                 if (!byChain || typeof byChain !== 'object' || Array.isArray(byChain)) {
-                    // i18n-ignore: internal developer response validation
-                    throw new Error('getAddressesByChain: malformed response');
+                    throw new Error(t('screen.OpenOrdersPanel.getAddressesMalformed', {}, 'getAddressesByChain: malformed response'));
                 }
                 const nextAddresses = byChain[chainId] || [];
                 if (!Array.isArray(nextAddresses)) {
-                    // i18n-ignore: internal developer response validation
-                    throw new Error('getAddressesByChain: malformed response');
+                    throw new Error(t('screen.OpenOrdersPanel.getAddressesMalformed', {}, 'getAddressesByChain: malformed response'));
                 }
                 setAddresses(nextAddresses);
                 setAddressesLoading(false);
@@ -678,8 +676,7 @@ function extractRows(resp) {
     if (Array.isArray(resp)) return resp;
     if (Array.isArray(resp.data)) return resp.data;
     if (Array.isArray(resp.orders)) return resp.orders;
-    // i18n-ignore: internal developer response validation
-    throw new Error('getMarketOrders: malformed response');
+    throw new Error(t('screen.OpenOrdersPanel.getMarketOrdersMalformed', {}, 'getMarketOrders: malformed response'));
 }
 
 /** One of the user's fills on this market, as a row of the unified My Orders list. */
