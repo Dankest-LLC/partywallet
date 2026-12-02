@@ -43,6 +43,8 @@ import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { offeredAddressType } from '../utils/supportedAddressTypes.js';
 import { useSupportedAddressTypes } from '../hooks/useSupportedAddressTypes.js';
 import styles from './AddAddressModal.module.css';
+// PartyWallet fork seam: Hide address fields unsupported by the selected protocol.
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 const MAX_ADDRESSES = 25;
@@ -165,7 +167,12 @@ export function AddAddressModal({ walletId, accountId, chainIds, addressSource, 
     // Same late-arrival guard as the coin: an untouched type field follows the
     // selected chain's default rather than staying empty.
     // Only the types the installed SDK can generate; a stale pick falls back to the default.
-    const offeredTypes = useSupportedAddressTypes(selected ? chainRegistry.get(selected.chainId) : null);
+    const supportedAddressTypes = useSupportedAddressTypes(selected ? chainRegistry.get(selected.chainId) : null);
+    // PartyWallet fork seam: Remove address types unsupported by the selected protocol.
+    const offeredTypes = supportedAddressTypes.filter((type) => (
+        type !== 'p2sh-p2wpkh'
+        || partyFieldShown('addresses', 'p2shP2wpkh', effectiveChainId)
+    ));
     const effectiveAddressType = offeredAddressType(
         addressType || selected?.defaultAddressType,
         offeredTypes,
@@ -178,6 +185,9 @@ export function AddAddressModal({ walletId, accountId, chainIds, addressSource, 
     const [done, setDone] = useState(0);
     const [error, setError] = useState(/** @type {string | null} */ (null));
     const generateLockRef = useRef(false);
+    const showDispenserPurpose = typeof messaging.generateDispenserAddress === 'function'
+        && partyFieldShown('addresses', 'dispenserPurpose', effectiveChainId);
+    const effectivePurpose = showDispenserPurpose ? purpose : 'receive';
 
     // Changing the coin resets the type to that chain's default, since
     // each chain supports a different address-type set.
@@ -204,7 +214,7 @@ export function AddAddressModal({ walletId, accountId, chainIds, addressSource, 
                 setError(`Enter an address number from 0 to ${MAX_DERIVATION_INDEX}.`);
                 return;
             }
-            if (purpose === 'dispenser') {
+            if (effectivePurpose === 'dispenser') {
                 setError('An address index works with the Receive purpose only.');
                 return;
             }
@@ -247,7 +257,7 @@ export function AddAddressModal({ walletId, accountId, chainIds, addressSource, 
         setDone(0);
         let generated = 0;
         try {
-            const generate = purpose === 'dispenser'
+            const generate = effectivePurpose === 'dispenser'
                 ? messaging.generateDispenserAddress
                 : messaging.generateReceiveAddress;
             for (let i = 0; i < n; i += 1) {
@@ -346,7 +356,8 @@ export function AddAddressModal({ walletId, accountId, chainIds, addressSource, 
                                 );
                             })}
                         </Select>
-                        {typeof messaging.generateDispenserAddress === 'function' ? (
+                        {/* PartyWallet fork seam: Hide the Dispenser purpose when its protocol refuses it. */}
+                        {showDispenserPurpose ? (
                             <Select
                                 label="Purpose"
                                 value={purpose}
