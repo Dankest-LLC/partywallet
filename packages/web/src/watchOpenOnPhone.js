@@ -10,6 +10,12 @@
 
 export const WATCH_OPEN_ON_PHONE_EVENT = 'xc:watch-open-on-phone';
 
+export function dispatchWatchOpenOnPhone(target, route) {
+    if (typeof target?.dispatchEvent !== 'function') return false;
+    target.dispatchEvent(new CustomEvent(WATCH_OPEN_ON_PHONE_EVENT, { detail: { route } }));
+    return true;
+}
+
 export function parseWatchRoute(route) {
     if (typeof route !== 'string') return null;
 
@@ -22,6 +28,9 @@ export function parseWatchRoute(route) {
 }
 
 export function listenWatchOpenOnPhone(target, onOpen) {
+    if (typeof target?.addEventListener !== 'function' || typeof onOpen !== 'function') {
+        return () => {};
+    }
     const listener = (event) => {
         const parsed = parseWatchRoute(event.detail?.route);
         if (parsed !== null) onOpen(parsed);

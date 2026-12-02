@@ -24,6 +24,9 @@ public class XChainWatchPlugin: CAPPlugin, CAPBridgedPlugin {
     lazy var sender = WatchSessionSend()
     var lastSyncAt: Int64?
     var intentPublisher: ((String, [String: Any]) -> Void)?
+    private lazy var noticeRouter = WatchOpenOnPhoneNotificationRouter { [weak self] route in
+        self?.publishNoticeRoute(route)
+    }
     var appIsActive: () -> Bool = {
         UIApplication.shared.applicationState == .active
     }
@@ -61,6 +64,9 @@ public class XChainWatchPlugin: CAPPlugin, CAPBridgedPlugin {
     override public func load() {
         host.onIntent = { [weak self] kind, value in
             self?.publishIntent(kind: kind, value: value)
+        }
+        DispatchQueue.main.async { [weak self] in
+            self?.noticeRouter.install()
         }
     }
 
@@ -132,6 +138,7 @@ public class XChainWatchPlugin: CAPPlugin, CAPBridgedPlugin {
                           appIsActive: appIsActive()
                       )
                 else { return }
+                noticeRouter.install()
                 postNotice(WatchOpenOnPhoneNotice.notice(
                     route: route,
                     storedTitle: storedOpenOnPhoneTitle()
@@ -146,6 +153,19 @@ public class XChainWatchPlugin: CAPPlugin, CAPBridgedPlugin {
             "intent",
             data: ["kind": kind, "value": value],
             retainUntilConsumed: false
+        )
+    }
+
+    private func publishNoticeRoute(_ route: String) {
+        let value: [String: Any] = ["route": route]
+        if let intentPublisher {
+            intentPublisher("openOnPhone", value)
+            return
+        }
+        notifyListeners(
+            "intent",
+            data: ["kind": "openOnPhone", "value": value],
+            retainUntilConsumed: true
         )
     }
 

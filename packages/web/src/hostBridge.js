@@ -203,6 +203,10 @@ import {
     stageEndpointSaveCheck,
     takeEndpointSaveNotice,
 } from './bootCsp.js';
+import {
+    dispatchWatchOpenOnPhone,
+    listenWatchOpenOnPhone,
+} from './watchOpenOnPhone.js';
 
 const chainRegistry = defaultRegistry();
 const inAppApprovals = createInAppApprovals();
@@ -990,13 +994,18 @@ const createShellNotifyAdapter = () => chooseNotifyAdapter({
 let nativeHomeState = {};
 if (isNativeShell(globalThis)) {
     const bridge = createWatchBridge();
+    listenWatchOpenOnPhone(globalThis, ({ kind, id }) => {
+        if (kind === 'request') {
+            notificationService?._handleDeliveryAction({ id, action: 'openOnPhone' });
+        }
+    });
     globalThis.addEventListener?.(HOME_BALANCES_PUBLISHED_EVENT, (event) => {
         nativeHomeState = event?.detail || {};
     });
     void Promise.all([
         import('../../core/src/watch/watchHost.js'),
         import('../../core/src/watch/watchIntents.js'),
-    ]).then(([{ startWatchHost }, { createWatchIntents }]) => {
+    ]).then(([{ clearPendingRequest, startWatchHost }, { createWatchIntents }]) => {
         void startWatchHost({ bridge });
         const intents = createWatchIntents({
             getRows: () => nativeHomeState.rows || [],
@@ -1004,8 +1013,11 @@ if (isNativeShell(globalThis)) {
             getTokenInfo: ({ chainId, tick }) => sdkRegistry.get(chainId)?.getTokenInfo(tick),
             sendDetail: (detail) => bridge.sendDetail(detail),
             refresh: () => globalThis.dispatchEvent?.(new CustomEvent(HOME_BALANCES_PUBLISHED_EVENT, { detail: nativeHomeState })),
-            markRead: (id) => sendMessage('alertInbox.markRead', { id }),
-            openOnPhone: (route) => globalThis.dispatchEvent?.(new CustomEvent('xc:watch-open-on-phone', { detail: { route } })),
+            markRead: (id) => {
+                clearPendingRequest(id);
+                return sendMessage('alertInbox.markRead', { id });
+            },
+            openOnPhone: (route) => dispatchWatchOpenOnPhone(globalThis, route),
         });
         bridge.onIntent(intents.handle);
     });
