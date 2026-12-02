@@ -3492,6 +3492,25 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     ? { utxos: maxUtxosRef.current }
                     : (coinControlEnabled ? { utxos: selectedUtxos } : {})),
                 ...(feePerKb != null ? { feePerKb } : {}),
+                // PartyWallet fork seam: Carry raw hex memos through the confirm action mapper.
+                ...(!isNativeSend && !isMultiSend && sendLegs[0]?.memoIsHex ? {
+                    actionData: {
+                        action: 'SEND',
+                        params: {
+                            TICK: tick.trim(),
+                            AMOUNT: String(amount).trim(),
+                            DESTINATION: toAddress.trim(),
+                            ...sendMemoActionFields(sendLegs[0]?.memo, true),
+                        },
+                    },
+                    encoderOpts: {
+                        ...(feePerKb != null ? { feePerKb } : {}),
+                        rbf: rbfForSend,
+                        ...(maxActive && Array.isArray(maxUtxosRef.current)
+                            ? { utxos: maxUtxosRef.current }
+                            : (coinControlEnabled ? { utxos: selectedUtxos } : {})),
+                    },
+                } : {}),
                 // PC-52: `legs` supersedes to/tick/amount host-side. Sent only for a
                 // real multi-recipient send so a single send composes the identical
                 // v0 bytes it always has.
