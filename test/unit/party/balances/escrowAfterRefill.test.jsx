@@ -14,18 +14,18 @@ import {
 import { createPartyPendingConfirmationWatcher } from '../../../../packages/party/src/pending/PartyPendingConfirmationWatcher.js';
 
 const WALLET = { id: 'party-wallet', name: 'Party Wallet' };
-const CHAIN = 'bitcoin-mainnet';
 const ADDRESS = 'bc1qownerownerownerownerownerownerownerown';
 
-function messagingForRefill() {
+function messagingForRefill(chainId, mempoolRow, confirmedRow) {
     let refillConfirmed = false;
     let pollConfirmation = null;
     const txid = 'ab'.repeat(32);
     const getTransaction = vi.fn()
-        .mockResolvedValueOnce({ tx_hash: txid, block_index: null })
+        .mockResolvedValueOnce({ tx_hash: txid, ...mempoolRow })
+        .mockResolvedValueOnce({ tx_hash: txid, ...mempoolRow })
         .mockImplementationOnce(async () => {
             refillConfirmed = true;
-            return { tx_hash: txid, block_index: 901_234 };
+            return { tx_hash: txid, ...confirmedRow };
         });
     const watcher = createPartyPendingConfirmationWatcher({
         getSdk: () => ({ partyWallet: true, getTransaction }),
@@ -39,10 +39,10 @@ function messagingForRefill() {
     const messaging = {
         listWallets: vi.fn(async () => [WALLET]),
         listAccounts: vi.fn(async () => []),
-        getAddressesByChain: vi.fn(async () => ({ [CHAIN]: [{ address: ADDRESS }] })),
-        getActiveAddresses: vi.fn(async () => ({ [CHAIN]: { address: ADDRESS } })),
+        getAddressesByChain: vi.fn(async () => ({ [chainId]: [{ address: ADDRESS }] })),
+        getActiveAddresses: vi.fn(async () => ({ [chainId]: { address: ADDRESS } })),
         getWalletBalances: vi.fn(async () => ({
-            [CHAIN]: [{
+            [chainId]: [{
                 address: ADDRESS,
                 balances: {
                     native: { tick: 'BTC', quantity: '100000000', divisibility: 8 },
@@ -62,7 +62,7 @@ function messagingForRefill() {
         messaging,
         getTransaction,
         broadcastRefill() {
-            watcher.watchBroadcast({ chainId: CHAIN, result: { txid } });
+            watcher.watchBroadcast({ chainId, result: { txid } });
         },
         async poll() {
             await pollConfirmation();
@@ -94,8 +94,26 @@ afterEach(() => {
 });
 
 describe('PartyWallet Home escrow after refill', () => {
-    it('refreshes the Home balance and escrow after a dispenser refill confirms', async () => {
-        const refill = messagingForRefill();
+    it.each([
+        [
+            'Counterparty',
+            'bitcoin-mainnet',
+            { block_index: 9_999_999, block_hash: 'mempool' },
+            { block_index: 901_234, block_hash: '01'.repeat(32) },
+        ],
+        [
+            'Dogeparty',
+            'dogecoin-mainnet',
+            { status: 'mempool' },
+            { block_index: 6_386_712, block_hash: '02'.repeat(32) },
+        ],
+    ])('refreshes the Home balance and escrow after a %s refill confirms', async (
+        _protocol,
+        chainId,
+        mempoolRow,
+        confirmedRow,
+    ) => {
+        const refill = messagingForRefill(chainId, mempoolRow, confirmedRow);
         const { messaging } = refill;
         mountHome(messaging);
 
@@ -105,6 +123,10 @@ describe('PartyWallet Home escrow after refill', () => {
         refill.broadcastRefill();
         await act(() => refill.poll());
         expect(refill.getTransaction).toHaveBeenCalledTimes(1);
+        expect(screen.getByText('992')).toBeInTheDocument();
+
+        await act(() => refill.poll());
+        expect(refill.getTransaction).toHaveBeenCalledTimes(2);
         expect(screen.getByText('992')).toBeInTheDocument();
 
         await act(() => refill.poll());

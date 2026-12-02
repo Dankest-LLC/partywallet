@@ -4,13 +4,20 @@
 
 export const PARTY_CONFIRMATION_POLL_MS = 10_000;
 export const PARTY_CONFIRMATION_MAX_AGE_MS = 2 * 60 * 60_000;
+// Exclude Counterparty's mempool sentinel from confirmed block indexes.
+const COUNTERPARTY_MEMPOOL_BLOCK_INDEX = 9_999_999;
 
 function confirmedTransaction(row) {
     if (!row || typeof row !== 'object') return false;
-    if (row.confirmed === true || row.status?.confirmed === true) return true;
-    if (Number.isFinite(row.confirmations) && row.confirmations > 0) return true;
+    if (row.confirmed === false || row.status?.confirmed === false) return false;
+    if (row.status === 'mempool') return false;
+    const blockHash = row.block_hash ?? row.blockHash;
+    if (typeof blockHash === 'string' && blockHash.toLowerCase() === 'mempool') return false;
     const blockIndex = row.block_index ?? row.blockIndex;
-    return Number.isSafeInteger(blockIndex) && blockIndex >= 0;
+    if (blockIndex === COUNTERPARTY_MEMPOOL_BLOCK_INDEX) return false;
+    if (Number.isFinite(blockIndex) && blockIndex > 0) return true;
+    if (row.confirmed === true || row.status?.confirmed === true) return true;
+    return Number.isFinite(row.confirmations) && row.confirmations > 0;
 }
 
 /**

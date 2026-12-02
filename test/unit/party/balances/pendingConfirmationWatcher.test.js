@@ -35,8 +35,18 @@ afterEach(() => {
 
 describe('PartyWallet pending confirmation watcher', () => {
     it.each([
-        ['Counterparty', 'bitcoin-regtest', { tx_hash: TXID_A, block_index: null }, { tx_hash: TXID_A, block_index: 901_234 }],
-        ['Dogeparty', 'dogecoin-regtest', { tx_hash: TXID_A }, { tx_hash: TXID_A, block_index: 6_386_712 }],
+        [
+            'Counterparty',
+            'bitcoin-regtest',
+            { tx_hash: TXID_A, block_index: 9_999_999, block_hash: 'mempool' },
+            { tx_hash: TXID_A, block_index: 901_234, block_hash: '01'.repeat(32) },
+        ],
+        [
+            'Dogeparty',
+            'dogecoin-regtest',
+            { tx_hash: TXID_A, status: 'mempool' },
+            { tx_hash: TXID_A, block_index: 6_386_712, block_hash: '02'.repeat(32) },
+        ],
     ])('marks wallet data stale once when a %s broadcast confirms', async (
         _protocol,
         chainId,
@@ -45,7 +55,7 @@ describe('PartyWallet pending confirmation watcher', () => {
     ) => {
         const { getTransaction, markWalletDataStale, watcher } = setupWatcher(
             chainId,
-            [unconfirmed, confirmed],
+            [unconfirmed, unconfirmed, confirmed],
         );
 
         expect(watcher.watchBroadcast({ chainId, result: { txid: TXID_A } })).toBe(true);
@@ -56,10 +66,33 @@ describe('PartyWallet pending confirmation watcher', () => {
 
         await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS);
         expect(getTransaction).toHaveBeenCalledTimes(2);
+        expect(markWalletDataStale).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS);
+        expect(getTransaction).toHaveBeenCalledTimes(3);
         expect(markWalletDataStale).toHaveBeenCalledTimes(1);
         expect(markWalletDataStale).toHaveBeenCalledWith({ chainId, txid: TXID_A });
 
         await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS * 3);
+        expect(getTransaction).toHaveBeenCalledTimes(3);
+        expect(markWalletDataStale).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['top-level false', { confirmed: false, block_index: 123 }],
+        ['nested false', { status: { confirmed: false }, confirmations: 2 }],
+    ])('keeps polling when %s overrides a positive confirmation signal', async (_label, row) => {
+        const { getTransaction, markWalletDataStale, watcher } = setupWatcher(
+            'bitcoin-regtest',
+            [row, { confirmed: true }],
+        );
+
+        watcher.watch({ chainId: 'bitcoin-regtest', txid: TXID_A });
+        await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS);
+        expect(getTransaction).toHaveBeenCalledTimes(1);
+        expect(markWalletDataStale).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS);
         expect(getTransaction).toHaveBeenCalledTimes(2);
         expect(markWalletDataStale).toHaveBeenCalledTimes(1);
     });
