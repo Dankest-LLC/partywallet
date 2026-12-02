@@ -34,7 +34,7 @@ const PROTECTED_NAMES = new Set([
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
-    'WebHID', 'WebUSB', 'MetaMask', 'XChain',
+    'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'JavaScript',
 ]);
 const TRANSLATED_UI_WORDS = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
@@ -146,6 +146,24 @@ describe('Arabic locale', () => {
         const englishNamespaces = new Set(namespaceNames(enNamespaces));
         const extra = namespaceNames(arNamespaces).filter((name) => !englishNamespaces.has(name));
         expect(extra).toEqual([]);
+    });
+
+    it('has no empty namespace file where English has keys', async () => {
+        const englishNamespaces = new Map(Object.entries(enNamespaces).map(([file, load]) => (
+            [file.slice(file.lastIndexOf('/') + 1), load]
+        )));
+        const empty = await Promise.all(Object.entries(arNamespaces).map(async ([file, load]) => {
+            const name = file.slice(file.lastIndexOf('/') + 1);
+            const [arabicModule, englishModule] = await Promise.all([
+                load(),
+                englishNamespaces.get(name)(),
+            ]);
+            return Object.keys(arabicModule.default).length === 0
+                && Object.keys(englishModule.default).length > 0
+                ? name
+                : null;
+        }));
+        expect(empty.filter(Boolean)).toEqual([]);
     });
 
     it('has no extra keys against the current English dictionary', () => {
