@@ -36,6 +36,8 @@ import {
 } from '../components/PanelSplit.jsx';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/routes.js';
+// PartyWallet fork seam: Apply protocol field visibility to dispenser lists.
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 import styles from './ActionsMenu.module.css';
 import local from './DispensersList.module.css';
 
@@ -518,7 +520,10 @@ export function DispensersList({
                 <Select.Option value="soldout" icon={<Icon.CheckIcon />}>Sold out</Select.Option>
                 <Select.Option value="limit" icon={<Icon.MaxIcon />}>Limit reached</Select.Option>
                 <Select.Option value="closed" icon={<Icon.LockIcon />}>Closed</Select.Option>
-                <Select.Option value="expired" icon={<Icon.HistoryIcon />}>Expired</Select.Option>
+                {/* PartyWallet fork seam: Hide the unsupported expired status. */}
+                {partyFieldShown('dispensers-list', 'expiredStatus', marketAsset?.chainId) ? (
+                    <Select.Option value="expired" icon={<Icon.HistoryIcon />}>Expired</Select.Option>
+                ) : null}
             </Select>
             <Select
                 label="Sort"
@@ -564,13 +569,14 @@ export function DispensersList({
     };
     const marketSelector = view === 'all' ? (
         <div className={local.marketChoiceCard} data-market-side={marketSide}>
+            {/* PartyWallet fork seam: Hide the unsupported token payment side. */}
             <GiveGetQuick
                 give={marketCardSide}
                 get={marketCardSide}
                 singleSide
-                onFlip={() => {
-                    setMarketSide((current) => current === 'buy' ? 'sell' : 'buy');
-                }}
+                onFlip={partyFieldShown('dispensers-list', 'tokenPayment', marketAsset?.chainId)
+                    ? () => setMarketSide((current) => current === 'buy' ? 'sell' : 'buy')
+                    : undefined}
                 flipLabel={`Flip to ${marketSide === 'buy' ? 'You pay with' : 'You get'} ${marketTick}`}
             />
         </div>
