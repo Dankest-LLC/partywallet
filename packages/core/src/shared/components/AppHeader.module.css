@@ -56,10 +56,22 @@
 /* Logo is 750×464 (≈1.617:1). Width-only sizing preserves aspect
    ratio. Matches `.brandLogoPopup` in Home.module.css (about 36px tall). */
 .logo {
-    width: 58px;
+    /* PartyWallet fork seam: Size square Wally at 36px beside the product name (operator layout 1). */
+    width: 2.25rem;
     height: auto;
     flex: 0 0 auto;
     display: block;
+}
+
+.productName {
+    font-size: var(--xc-text-xl);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    color: var(--xc-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Short landscape screens keep the persistent controls reachable while
@@ -71,7 +83,11 @@
     }
 
     .logo {
-        width: 44px;
+        width: 28px;
+    }
+
+    .productName {
+        font-size: var(--xc-text-lg);
     }
 }
 

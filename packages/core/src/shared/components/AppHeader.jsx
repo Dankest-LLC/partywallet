@@ -48,11 +48,13 @@ export function AppHeader({
             aria-label={t('shell.header.appHeader')}
         >
             <div className={styles.left}>
+                {/* PartyWallet fork seam: Show Wally at 36px with the product name beside him (operator layout 1). */}
                 <img
                     src={branding.logoUrl()}
                     alt={branding.PRODUCT_NAME}
                     className={styles.logo}
                 />
+                <span className={styles.productName} aria-hidden="true">{branding.PRODUCT_NAME}</span>
             </div>
             <div className={styles.right}>
                 {typeof onNotifications === 'function' ? (

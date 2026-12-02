@@ -13,7 +13,8 @@ import { t } from '../../i18n/index.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { ActionList, ActionListItem } from '../components/ActionList.jsx';
 import { BootHeader } from '../components/BootHeader.jsx';
-import bootLogo from '../../branding/images/xchain-boot-logo-228.png?inline';
+// PartyWallet fork seam: Show the PartyWallet wallet on the loading screen (same bytes as index.html's boot image).
+import bootLogo from '../../branding/images/partywallet-boot-logo-152.png?inline';
 import styles from './Loading.module.css';
 
 /**

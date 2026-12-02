@@ -36,8 +36,8 @@ export const CANONICAL_DOMAIN = 'wallet.partywallet.io';
 export const HOMEPAGE_URL = `https://${CANONICAL_DOMAIN}`;
 // PartyWallet fork seam: Keep public help and source links on PartyWallet properties.
 export const PROJECT_URL = 'https://partywallet.io';
-export const SOURCE_FILE_BASE = 'https://github.com/jdogresorg/partywallet/blob/develop/';
-export const PROBLEM_REPORT_URL = 'https://github.com/jdogresorg/partywallet/issues/new';
+export const SOURCE_FILE_BASE = 'https://github.com/Dankest-LLC/partywallet/blob/develop/';
+export const PROBLEM_REPORT_URL = 'https://github.com/Dankest-LLC/partywallet/issues/new';
 
 // Accent colours sampled from the XChain logo (see ./images/xchain-color-750.png).
 // Blue is the primary interactive accent. Purple is a secondary accent for
@@ -112,7 +112,7 @@ export const FREEWALLET_WALLY_FILE = 'freewallet-wally-180.png';
  * Block-explorer logos, keyed by the `id` of the transaction-explorer entry
  * (registry/coinTicker.js). Each file is the project's own icon, bundled
  * unmodified so no explorer row loads a remote image. Sources:
- *   xchain         favicon.png (this wallet's own XChain logo)
+ *   xchain         explorer-tokenscan.png (TokenScan's chain-link mark, from its own tokenscan-color-500.png)
  *   mempool        https://mempool.space/resources/favicons/apple-touch-icon.png
  *   blockstream    https://blockstream.info/img/favicon.png
  *   litecoinspace  https://litecoinspace.org/resources/favicons/apple-touch-icon.png
@@ -121,7 +121,8 @@ export const FREEWALLET_WALLY_FILE = 'freewallet-wally-180.png';
  *                  because live.blockcypher.com refuses non-browser downloads of its favicon)
  */
 export const EXPLORER_LOGO_FILES = Object.freeze({
-    xchain: FAVICON_FILE,
+    // PartyWallet fork seam: The explorer row links to TokenScan, so it shows the TokenScan mark.
+    xchain: 'explorer-tokenscan.png',
     mempool: 'explorer-mempool.png',
     blockstream: 'explorer-blockstream.png',
     litecoinspace: 'explorer-litecoinspace.png',
