@@ -79,6 +79,7 @@
     <string name="w3_time_just_now">Just now</string>
     <string name="w3_time_minutes">{n} min ago</string>
     <string name="w3_title">Alerts</string>
+    <string name="w4_check_your_i_phone">Check your iPhone</string>
     <string name="w4_check_your_phone">Check your phone</string>
     <string name="w4_dismiss">Dismiss</string>
     <string name="w4_open_on_phone">Open on phone</string>
