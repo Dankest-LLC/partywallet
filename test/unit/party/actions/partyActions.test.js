@@ -119,7 +119,10 @@ function counterpartySdk(calls, options = {}) {
             }] });
         }
         if (url.pathname.endsWith('/dispensers')) {
-            return json({ result: [{ action_index: '9', asset: 'PWFIXTURE', source: CP_SOURCE }] });
+            return json({ result: [{
+                action_index: '9', asset: 'PWFIXTURE', source: CP_SOURCE,
+                give_quantity: 100_000_000, satoshirate: 1234, oracle_address: CP_SOURCE,
+            }] });
         }
         if (url.pathname.startsWith('/v2/assets/')) {
             return json({ result: { asset: 'PWFIXTURE', divisible: true } });
@@ -155,7 +158,10 @@ function dogepartySdk(calls, network = 'dogecoin-testnet') {
             }] });
         }
         if (body.method === 'get_dispensers') {
-            return json({ result: [{ action_index: '9', asset: 'PWFIXTURE', source: DOGE_SOURCE }] });
+            return json({ result: [{
+                action_index: '9', asset: 'PWFIXTURE', source: DOGE_SOURCE,
+                give_quantity: 100_000_000, satoshirate: 1234, oracle_address: DOGE_SOURCE,
+            }] });
         }
         const action = body.method === 'create_send'
             ? (Array.isArray(body.params.asset) ? 'mpma' : 'dispense')
@@ -410,6 +416,77 @@ describe('PartyWallet action routing and capability gates', () => {
             status: 1,
             open_address: DOGE_DESTINATION,
         });
+    });
+
+    it.each([
+        ['Counterparty', counterpartySdk, CP_SOURCE, 'BTC'],
+        ['Dogeparty', dogepartySdk, DOGE_SOURCE, 'DOGE'],
+    ])('encodes a %s oracle dispenser fiat price in cents', async (
+        protocol, sdkFactory, source, coin,
+    ) => {
+        const calls = [];
+        const sdk = sdkFactory(calls);
+
+        await sdk.party.composeAction('dispenser', composeOptions({
+            action: 'DISPENSER',
+            params: {
+                VERSION: '0', GIVE_COIN: coin, GIVE_TICK: 'PWFIXTURE', GIVE_AMOUNT: '1',
+                GIVE_ESCROW: '2', GET_COIN: coin, GET_AMOUNT: '0', FIAT_CODE: 'USD',
+                FIAT_AMOUNT: '12.34', ORACLE_ADDRESS: source,
+            },
+        }, source));
+
+        const actual = protocol === 'Counterparty'
+            ? Object.fromEntries(calls.find((url) => url.pathname.endsWith('/compose/dispenser')).searchParams)
+            : calls.find(({ body }) => body.method === 'create_dispenser').body.params;
+        expect(actual).toMatchObject({ mainchainrate: protocol === 'Counterparty' ? '1234' : 1234 });
+        expect(actual.oracle_address).toBe(source);
+        expect(actual).not.toHaveProperty('fiat_code');
+        expect(actual).not.toHaveProperty('fiat_amount');
+    });
+
+    it.each([
+        ['Counterparty', counterpartySdk, CP_SOURCE],
+        ['Dogeparty', dogepartySdk, DOGE_SOURCE],
+    ])('composes a %s refill as a repeat open with the existing price', async (
+        protocol, sdkFactory, source,
+    ) => {
+        const calls = [];
+        const sdk = sdkFactory(calls);
+
+        await sdk.party.composeAction('dispenser', composeOptions({
+            action: 'DISPENSER',
+            params: { VERSION: '2', DISPENSER_ACTION_INDEX: '9', GIVE_ESCROW: '3' },
+        }, source));
+
+        const actual = protocol === 'Counterparty'
+            ? Object.fromEntries(calls.find((url) => url.pathname.endsWith('/compose/dispenser')).searchParams)
+            : calls.find(({ body }) => body.method === 'create_dispenser').body.params;
+        const expected = protocol === 'Counterparty'
+            ? {
+                asset: 'PWFIXTURE', give_quantity: '100000000', escrow_quantity: '300000000',
+                mainchainrate: '1234', status: '0', oracle_address: source,
+            }
+            : {
+                asset: 'PWFIXTURE', give_quantity: 100000000, escrow_quantity: 300000000,
+                mainchainrate: 1234, status: 0, oracle_address: source,
+            };
+        expect(actual).toMatchObject(expected);
+    });
+
+    it('refuses an oracle fiat price with sub-cent precision before compose', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls);
+
+        await expect(sdk.party.composeAction('dispenser', composeOptions({
+            action: 'DISPENSER',
+            params: {
+                VERSION: '0', GIVE_COIN: 'BTC', GIVE_TICK: 'PWFIXTURE', GIVE_AMOUNT: '1',
+                GIVE_ESCROW: '2', GET_COIN: 'BTC', GET_AMOUNT: '0', FIAT_CODE: 'USD',
+                FIAT_AMOUNT: '12.345', ORACLE_ADDRESS: CP_SOURCE,
+            },
+        }, CP_SOURCE))).rejects.toThrow('Fiat dispenser price has more than 2 decimal places');
+        expect(calls.some((url) => url.pathname.endsWith('/compose/dispenser'))).toBe(false);
     });
 
     it('routes a non-Send confirm compose through the PartyWallet action service', async () => {
@@ -693,15 +770,13 @@ describe('PartyWallet action routing and capability gates', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 
-    it.each([
-        ['ORDER edit', { action: 'ORDER', params: { VERSION: '2', ORDER_ACTION_INDEX: '9' } }],
-        ['DISPENSER refill', { action: 'DISPENSER', params: { VERSION: '2', DISPENSER_ACTION_INDEX: '9' } }],
-    ])('refuses unsupported %s payloads before compose', async (_label, actionData) => {
+    it('refuses unsupported ORDER edit payloads before compose', async () => {
         const calls = [];
         const sdk = dogepartySdk(calls);
+        const actionData = { action: 'ORDER', params: { VERSION: '2', ORDER_ACTION_INDEX: '9' } };
 
         await expect(sdk.party.composeAction(
-            actionData.action === 'ORDER' ? 'order' : 'dispenser',
+            'order',
             composeOptions(actionData, DOGE_SOURCE),
         )).rejects.toMatchObject({ code: 'PARTY_UNSUPPORTED' });
         expect(calls).toEqual([]);

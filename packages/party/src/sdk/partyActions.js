@@ -78,6 +78,17 @@ function parseInteger(value, label, { allowZero = true } = {}) {
     return parsed;
 }
 
+function parseFiatCents(value, label) {
+    const text = String(value ?? '').trim();
+    const match = /^(\d+)(?:\.(\d+))?$/.exec(text);
+    if (!match) throw new TypeError(`${label} must be a non-negative decimal`);
+    const fraction = match[2] ?? '';
+    if (fraction.length > 2) throw new TypeError(`${label} has more than 2 decimal places`);
+    const cents = BigInt(match[1]) * 100n + BigInt(fraction.padEnd(2, '0') || '0');
+    if (cents === 0n) throw new TypeError(`${label} must be positive`);
+    return cents;
+}
+
 function optionalInteger(params, keys, label, options) {
     const key = keys.find((candidate) => params[candidate] !== undefined && params[candidate] !== '');
     return key ? parseInteger(params[key], label, options) : undefined;
@@ -389,7 +400,13 @@ async function resolveDispenser(query, source, reference, action) {
     if (typeof asset !== 'string' || !asset) {
         throw partyUnsupported(action, `PartyWallet dispenser ${reference} has no asset`);
     }
-    return { asset, openAddress: row.open_address ?? row.destination ?? row.address };
+    return {
+        asset,
+        giveQuantity: row.give_quantity,
+        mainchainrate: row.mainchainrate ?? row.satoshirate,
+        openAddress: row.open_address ?? row.destination ?? row.address,
+        oracleAddress: row.oracle_address,
+    };
 }
 
 async function dispenserRequest({ actionData, query, config, source, normalizeAddress }) {
@@ -413,12 +430,46 @@ async function dispenserRequest({ actionData, query, config, source, normalizeAd
             },
         };
     }
+    if (version === '2') {
+        assertOnly(params, ['DISPENSER_ACTION_INDEX', 'GIVE_ESCROW'], actionData.action);
+        const reference = requireText(params.DISPENSER_ACTION_INDEX, 'Dispenser reference');
+        const dispenser = await resolveDispenser(query, source, reference, actionData.action);
+        const openAddress = dispenser.openAddress && dispenser.openAddress !== source
+            ? normalizedAddress(dispenser.openAddress, normalizeAddress)
+            : null;
+        if (config.protocol === 'counterparty' && openAddress) {
+            throw partyUnsupported(
+                actionData.action,
+                'Counterparty requires the dispenser address to match the source address',
+            );
+        }
+        return {
+            method: 'dispenser',
+            params: {
+                asset: dispenser.asset,
+                give_quantity: parseInteger(
+                    dispenser.giveQuantity, 'Existing dispenser give quantity', { allowZero: false },
+                ),
+                escrow_quantity: await atomicAsset(
+                    query, config, dispenser.asset, params.GIVE_ESCROW, 'Refill amount',
+                ),
+                mainchainrate: parseInteger(
+                    dispenser.mainchainrate, 'Existing dispenser price', { allowZero: false },
+                ),
+                status: openAddress ? 1 : 0,
+                ...(openAddress ? { open_address: openAddress } : {}),
+                ...(dispenser.oracleAddress
+                    ? { oracle_address: normalizedAddress(dispenser.oracleAddress, normalizeAddress) }
+                    : {}),
+            },
+        };
+    }
     if (version !== '0') {
         throw partyUnsupported(actionData.action, `PartyWallet does not support DISPENSER version ${version}`);
     }
     assertOnly(params, [
         'GIVE_COIN', 'GIVE_TICK', 'GIVE_AMOUNT', 'GIVE_ESCROW', 'GET_COIN', 'GET_TICK',
-        'GET_AMOUNT', 'GET_ADDRESS', 'ORACLE_ADDRESS',
+        'GET_AMOUNT', 'GET_ADDRESS', 'ORACLE_ADDRESS', 'FIAT_CODE', 'FIAT_AMOUNT',
     ], actionData.action);
     if (String(params.GET_TICK ?? '').trim()) {
         throw partyUnsupported(actionData.action, 'Protocol dispensers accept native coin payments only');
@@ -434,20 +485,27 @@ async function dispenserRequest({ actionData, query, config, source, normalizeAd
             'Counterparty requires the dispenser address to match the source address',
         );
     }
+    const oracleAddress = params.ORACLE_ADDRESS
+        ? normalizedAddress(params.ORACLE_ADDRESS, normalizeAddress)
+        : null;
+    if (!oracleAddress && (String(params.FIAT_CODE ?? '').trim()
+        || String(params.FIAT_AMOUNT ?? '').trim())) {
+        throw partyUnsupported(actionData.action, 'Protocol fiat pricing requires an oracle address');
+    }
     return {
         method: 'dispenser',
         params: {
             asset,
             give_quantity: await atomicAsset(query, config, asset, params.GIVE_AMOUNT, 'Give amount'),
             escrow_quantity: await atomicAsset(query, config, asset, params.GIVE_ESCROW, 'Escrow amount'),
-            mainchainrate: await atomicAsset(
-                query, config, config.nativeAsset, params.GET_AMOUNT, 'Dispenser price', { divisible: true },
-            ),
+            mainchainrate: oracleAddress
+                ? parseFiatCents(params.FIAT_AMOUNT, 'Fiat dispenser price')
+                : await atomicAsset(
+                    query, config, config.nativeAsset, params.GET_AMOUNT, 'Dispenser price', { divisible: true },
+                ),
             status: openAddress ? 1 : 0,
             ...(openAddress ? { open_address: openAddress } : {}),
-            ...(params.ORACLE_ADDRESS
-                ? { oracle_address: normalizedAddress(params.ORACLE_ADDRESS, normalizeAddress) }
-                : {}),
+            ...(oracleAddress ? { oracle_address: oracleAddress } : {}),
         },
     };
 }
