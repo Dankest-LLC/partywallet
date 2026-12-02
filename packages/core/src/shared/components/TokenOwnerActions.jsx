@@ -38,12 +38,17 @@ import '../../i18n/locales/en/ui.js';
 import '../../i18n/locales/en/walletDetails.js';
 // PartyWallet fork seam: hide issuer actions whose destination view is unavailable.
 import { filterPartyTokenOwnerActions } from '../../../../party/src/visibility/tokenDetail.js';
+// PartyWallet fork seam: Block issuance actions after a Counterparty description lock.
+import { descriptionLockedIssuanceReason } from '../../../../party/src/fields/descriptionLock.js';
 
 // The seven independent ISSUE v3 lock flags mirror TokenAdminForm.
 export const LOCK_FLAG_KEYS = ['max_supply', 'max_mint', 'mint', 'mint_supply', 'description', 'sleep', 'callback'];
 
 // The issuer's group actions that spend the token, so they need a balance of it.
 const NEEDS_BALANCE_OWNER_IDS = new Set(['destroy', 'dispenser', 'airdrop']);
+const DESCRIPTION_LOCKED_ISSUANCE_ACTION_IDS = new Set([
+    'lock-settings', 'mint', 'reset-supply', 'description', 'transfer',
+]);
 
 // The /issues endpoint emits rows either as keyed objects (some
 // adapters) or as the explorer's collapsed array
@@ -153,6 +158,17 @@ export function buildTokenOwnerGroups({ assetInfo, sleepState, handlers, owner, 
         disabled: typeof handler !== 'function',
         disabledReason: unavailableReason,
     });
+    const descriptionLockReason = descriptionLockedIssuanceReason(assetInfo?.chainId, assetInfo);
+    const withDescriptionLock = (action) => (
+        descriptionLockReason && DESCRIPTION_LOCKED_ISSUANCE_ACTION_IDS.has(action.id)
+            ? {
+                ...action,
+                disabled: true,
+                disabledReason: descriptionLockReason,
+                onSelect: undefined,
+            }
+            : action
+    );
     const actions = filterPartyTokenOwnerActions([
         ...approvedManageActions({
             ...options,
@@ -165,7 +181,7 @@ export function buildTokenOwnerGroups({ assetInfo, sleepState, handlers, owner, 
             ownerAction,
         }),
         ...extraActions,
-    ]);
+    ]).map(withDescriptionLock);
     const rowReason = (action) => {
         if (!action.disabled) return undefined;
         return action.disabledReason;
