@@ -376,7 +376,9 @@ export function xchainMintAmount(tokenInfo) {
     const row = Array.isArray(tokenInfo) ? tokenInfo[0] : tokenInfo;
     const value = row?.mints?.max ?? row?.mintMax ?? row?.MAX_MINT;
     try {
-        const amount = BigInt(String(value ?? '').trim());
+        const text = String(value ?? '').trim();
+        if (!/^[+-]?\d+(?:\.\d+)?$/.test(text)) throw new TypeError('invalid mint amount');
+        const amount = BigInt(text.split('.')[0]);
         return amount > 0n ? amount.toString() : DEFAULT_XCHAIN_MINT_AMOUNT.toString();
     } catch {
         return DEFAULT_XCHAIN_MINT_AMOUNT.toString();
@@ -446,17 +448,21 @@ export async function liveRuntime({ network, storedJob = null }, dependencies = 
     const sdk = new XChainSDK(sdkOptions);
     let key;
     if (network === 'testnet') {
-        const phrase = (await readFile(path.join(homedir(), '.xchain-release/k51-test-wallet.seed'), 'utf8')).trim();
-        const [{ mnemonicToSeedSync }, { HDKey }, wifModule] = await Promise.all([
-            import('@scure/bip39'), import('@scure/bip32'), import('wif'),
-        ]);
-        const seed = mnemonicToSeedSync(phrase);
-        const child = HDKey.fromMasterSeed(seed).derive("m/44'/1'/0'/0/0");
-        const encode = wifModule.default?.encode ?? wifModule.encode;
-        const wif = encode({ version: 0xef, privateKey: Buffer.from(child.privateKey), compressed: true });
-        key = sdk.wallet.importWIF(wif);
-        key.wif = wif;
-        seed.fill(0);
+        if (typeof dependencies.loadTestnetKey === 'function') {
+            key = await dependencies.loadTestnetKey(sdk);
+        } else {
+            const phrase = (await readFile(path.join(homedir(), '.xchain-release/k51-test-wallet.seed'), 'utf8')).trim();
+            const [{ mnemonicToSeedSync }, { HDKey }, wifModule] = await Promise.all([
+                import('@scure/bip39'), import('@scure/bip32'), import('wif'),
+            ]);
+            const seed = mnemonicToSeedSync(phrase);
+            const child = HDKey.fromMasterSeed(seed).derive("m/44'/1'/0'/0/0");
+            const encode = wifModule.default?.encode ?? wifModule.encode;
+            const wif = encode({ version: 0xef, privateKey: Buffer.from(child.privateKey), compressed: true });
+            key = sdk.wallet.importWIF(wif);
+            key.wif = wif;
+            seed.fill(0);
+        }
     } else if (storedJob?.proof?.regtestWif) {
         key = sdk.wallet.importWIF(storedJob.proof.regtestWif);
         key.wif = storedJob.proof.regtestWif;
@@ -600,6 +606,17 @@ export async function liveRuntime({ network, storedJob = null }, dependencies = 
                         await new Promise((resolve) => setTimeout(resolve, 15_000));
                     }
                     if (!funded) throw new Error('TBTC top-up did not confirm before timeout');
+                }
+                const balances = await sdk.getBalancesBatch([address], { fresh: true });
+                const xchainBalance = Number(tokenQuantity(balances?.[address], 'XCHAIN'));
+                if (!Number.isFinite(xchainBalance) || xchainBalance < 1) {
+                    let tokenInfo = null;
+                    try {
+                        if (typeof sdk.getToken === 'function') tokenInfo = await sdk.getToken('XCHAIN');
+                    } catch {}
+                    await submit('MINT', {
+                        VERSION: '0', TICK: 'XCHAIN', AMOUNT: xchainMintAmount(tokenInfo),
+                    });
                 }
             }
             await submit('ISSUE', {
