@@ -121,6 +121,29 @@ export function classifyEntryAction(entry, walletAddresses) {
     return 'other';
 }
 
+// PartyWallet fork seam: Classify protocol events into precise history filter types.
+/**
+ * Map protocol-specific event names into the detail buckets exposed by
+ * PartyWallet without changing their broader Send, Destroy, or Order buckets.
+ *
+ * @param {HistoryEntry} entry
+ * @returns {string | null}
+ */
+export function classifyEntryDetailAction(entry) {
+    const raw = entry?.raw || {};
+    const value = raw.protocol_event ?? raw.event ?? raw.tx_type ?? entry?.action;
+    const name = String(value || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+    if (['BTC_PAY', 'BTC_PAYS'].includes(name)) return 'btcpay';
+    if (['DOGE_PAY', 'DOGE_PAYS'].includes(name)) return 'dogepay';
+    if (['CANCEL', 'CANCELS', 'ORDER_CANCEL', 'ORDER_CANCELLED', 'CANCEL_ORDER'].includes(name)) return 'cancel';
+    if (['BURN', 'BURNS'].includes(name)) return 'burn';
+    if (['FAIRMINTER', 'FAIRMINTERS', 'NEW_FAIRMINTER', 'FAIRMINTER_UPDATE'].includes(name)) return 'fairminter';
+    if (['FAIRMINT', 'FAIRMINTS', 'NEW_FAIRMINT'].includes(name)) return 'fairmint';
+    if (['ATTACH', 'ATTACHES', 'ATTACH_TO_UTXO'].includes(name)) return 'attach';
+    if (['DETACH', 'DETACHES', 'DETACH_FROM_UTXO'].includes(name)) return 'detach';
+    return null;
+}
+
 /**
  * Pending / confirmed / failed classification.
  * - Failed wins when the row carries an explicit invalid / failed flag
@@ -211,7 +234,10 @@ export function applyHistoryFilters(entries, opts) {
 
     return entries.filter((e) => {
         if (hasActionFilter) {
-            if (!actionTypes.has(classifyEntryAction(e, walletAddresses))) return false;
+            // PartyWallet fork seam: Match precise protocol types alongside broad inherited types.
+            const broadAction = classifyEntryAction(e, walletAddresses);
+            const detailAction = classifyEntryDetailAction(e);
+            if (!actionTypes.has(broadAction) && !actionTypes.has(detailAction)) return false;
         }
         if (hasStatusFilter) {
             if (!statusSet.has(classifyEntryStatus(e))) return false;

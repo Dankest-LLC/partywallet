@@ -7,12 +7,49 @@ const MAX_COUNTERPARTY_PAGES = 100;
 const COUNTERPARTY_PAGE_CACHE_MS = 10_000;
 const BOOKKEEPING_EVENTS = new Set(['NEW_TRANSACTION', 'CREDIT', 'DEBIT']);
 
+const SHARED_HISTORY_ACTION_TYPE_OPTIONS = Object.freeze([
+    Object.freeze({ id: 'cancel', label: 'Cancel' }),
+    Object.freeze({ id: 'burn', label: 'Burn' }),
+]);
+
+const COUNTERPARTY_HISTORY_ACTION_TYPE_OPTIONS = Object.freeze([
+    Object.freeze({ id: 'btcpay', label: 'BTCpay' }),
+    ...SHARED_HISTORY_ACTION_TYPE_OPTIONS,
+    Object.freeze({ id: 'fairminter', label: 'Fairminter' }),
+    Object.freeze({ id: 'fairmint', label: 'Fair mint' }),
+    Object.freeze({ id: 'attach', label: 'Attach' }),
+    Object.freeze({ id: 'detach', label: 'Detach' }),
+]);
+
+const DOGEPARTY_HISTORY_ACTION_TYPE_OPTIONS = Object.freeze([
+    Object.freeze({ id: 'dogepay', label: 'DOGEpay' }),
+    ...SHARED_HISTORY_ACTION_TYPE_OPTIONS,
+]);
+
 export const PARTY_HISTORY_FEATURES = Object.freeze({
     allDatesByDefault: true,
     links: false,
     multisig: false,
     xchainExplorer: false,
 });
+
+export function partyHistoryActionTypeOptions(chainIds) {
+    const options = [];
+    const seen = new Set();
+    for (const chainId of chainIds || []) {
+        const protocolOptions = String(chainId).startsWith('bitcoin-')
+            ? COUNTERPARTY_HISTORY_ACTION_TYPE_OPTIONS
+            : String(chainId).startsWith('dogecoin-')
+                ? DOGEPARTY_HISTORY_ACTION_TYPE_OPTIONS
+                : [];
+        for (const option of protocolOptions) {
+            if (seen.has(option.id)) continue;
+            seen.add(option.id);
+            options.push(option);
+        }
+    }
+    return options;
+}
 
 function rowsOf(payload) {
     if (Array.isArray(payload)) return payload;
@@ -40,6 +77,13 @@ function canonicalAction(value) {
         BURNS: 'BURN',
         DIVIDENDS: 'DIVIDEND',
         BROADCASTS: 'BROADCAST',
+        BTC_PAYS: 'BTC_PAY',
+        DOGE_PAYS: 'DOGE_PAY',
+        CANCELS: 'CANCEL',
+        FAIRMINTERS: 'FAIRMINTER',
+        FAIRMINTS: 'FAIRMINT',
+        ATTACHES: 'ATTACH',
+        DETACHES: 'DETACH',
     };
     const name = plural[original] || original;
     if (!name) return 'ACTION';
@@ -48,6 +92,10 @@ function canonicalAction(value) {
     if (['OPEN_ORDER', 'ORDER'].includes(name)) return 'ORDER';
     if (['ORDER_MATCH', 'ORDER_MATCHED', 'ORDER_FILL', 'ORDER_FILLED'].includes(name)) return 'ORDER_MATCH';
     if (['ORDER_CANCEL', 'ORDER_CANCELLED', 'CANCEL_ORDER'].includes(name)) return 'ORDER_CANCEL';
+    if (['NEW_FAIRMINTER', 'FAIRMINTER_UPDATE'].includes(name)) return 'FAIRMINTER';
+    if (name === 'NEW_FAIRMINT') return 'FAIRMINT';
+    if (name === 'ATTACH_TO_UTXO') return 'ATTACH';
+    if (name === 'DETACH_FROM_UTXO') return 'DETACH';
     if (['OPEN_DISPENSER', 'DISPENSER'].includes(name)) return 'DISPENSER';
     if (['DISPENSE', 'DISPENSER_DISPENSE'].includes(name)) return 'DISPENSE';
     // A Counterparty proof-of-burn is not a token destroy; keep its own name so it reads as Burn.
