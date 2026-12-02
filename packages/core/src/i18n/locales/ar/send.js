@@ -154,6 +154,7 @@ const messages = {
     'send.multi.editRow': 'تحرير المستلم {number}: {amount} إلى {address}',
     'send.multi.removeRow': 'إزالة المستلم {number}',
     'send.multi.addRecipient': 'إضافة مستلم',
+    'send.multi.largeList': 'فتح وضع القائمة الكبيرة',
     'send.multi.total': 'الإجمالي: من {total} إلى {count, plural, one{#المتلقي} other{# مستلمين}}، في معاملة واحدة برسوم شبكة واحدة.',
     'send.multiText.placeholder': 'العنوان، الرمز، المبلغ\nالعنوان، الرمز، المبلغ\nالعنوان، الرمز، المبلغ',
     'send.multiText.help': 'مستلم واحد في كل سطر: العنوان، الرمز المميز، المبلغ.',
