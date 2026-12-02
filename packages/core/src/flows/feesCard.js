@@ -24,6 +24,7 @@ export function formatFeesTotal({
     coinTicker,
     networkFee,
     protocolXchain,
+    protocolFeeTicker = 'XCHAIN',
     protocolNativeSats,
     payInNative,
     fiatText,
@@ -42,7 +43,8 @@ export function formatFeesTotal({
         const protocolText = trimDecimal(String(protocolXchain));
         coinText = `${formatWithThousands(unitsToDecimal(networkUnits))} ${ticker}`;
         // The total is display text, so its amounts group ("12,500 XCHAIN").
-        if (/[1-9]/.test(protocolText)) coinText += ` + ${formatWithThousands(protocolText)} XCHAIN`;
+        // PartyWallet fork seam: Name protocol fees with the active protocol asset.
+        if (/[1-9]/.test(protocolText)) coinText += ` + ${formatWithThousands(protocolText)} ${protocolFeeTicker}`;
     }
 
     const fiat = typeof fiatText === 'string' ? fiatText.trim() : '';
