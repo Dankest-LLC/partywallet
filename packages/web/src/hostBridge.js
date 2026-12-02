@@ -111,8 +111,14 @@ import {
 } from '../../extension/src/background/walletCreate.js';
 import { addHardwareWallet } from '../../core/src/flows/hardwareWallet.js';
 import { WALLET_VERSION } from '@xchain-wallet/core/buildInfo.js';
-import { isWalletDataWriteType } from '@xchain-wallet/core/shared/utils/broadcastRoutes.js';
+// PartyWallet fork seam: Identify successful broadcast replies for protocol confirmation polling.
+import {
+    isBroadcastMessageType,
+    isWalletDataWriteType,
+} from '@xchain-wallet/core/shared/utils/broadcastRoutes.js';
 import { markWalletDataStale } from '@xchain-wallet/core/shared/utils/walletDataFreshness.js';
+// PartyWallet fork seam: Poll protocol transaction rows after successful broadcasts.
+import { createPartyPendingConfirmationWatcher } from '../../party/src/pending/PartyPendingConfirmationWatcher.js';
 import {
     fakeBalanceFor,
     fakeOwnedTokensFor,
@@ -791,6 +797,10 @@ export { DEFAULT_ACTIVE_CHAIN_IDS };
 
 let host = null;
 let vault = null;
+const partyPendingConfirmations = createPartyPendingConfirmationWatcher({
+    getSdk: (chainId) => sdkRegistry.get(chainId),
+    onConfirmed: () => markWalletDataStale(),
+});
 let signerPool = null;
 // One broadcast-queue store for every host this page builds, so a host a lock
 // dropped mid-broadcast cannot write a stale queue over the next one's save.
@@ -2577,6 +2587,8 @@ export async function lockWalletLocal() {
         });
     }
     stopNotifications();
+    // PartyWallet fork seam: Stop confirmation polling when the unlocked session ends.
+    partyPendingConfirmations.stop();
     if (signerPool) {
         try { signerPool.lockAll(); } catch (_err) { /* best-effort */ }
     }
@@ -2607,6 +2619,11 @@ export async function sendMessage(type, request) {
     if (response.ok) {
         // A broadcast or an address write changed this wallet's reads; saved ones are stale.
         if (isWalletDataWriteType(type)) markWalletDataStale();
+        // PartyWallet fork seam: Watch successful protocol broadcasts until their transaction row confirms.
+        if (isBroadcastMessageType(type)) {
+            const chainId = request?.chainId ?? response.result?.chainId;
+            partyPendingConfirmations.watchBroadcast({ chainId, result: response.result });
+        }
         const patch = request && typeof request === 'object' ? request.patch : null;
         if (type === 'settings.update'
             && patch && Object.prototype.hasOwnProperty.call(patch, 'sdkEndpoints')
@@ -2651,6 +2668,8 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 /** Test hook: expose module state without touching real IDB/localStorage. */
 export function __resetForTests() {
     stopNotifications();
+    // PartyWallet fork seam: Stop confirmation polling in test teardown.
+    partyPendingConfirmations.stop();
     vault = null;
     host = null;
     broadcastQueueStore = null;
