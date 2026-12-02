@@ -46,7 +46,10 @@ import { useReportLoadFailure } from './pageLoadFailures.jsx';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/actionDetail.js';
 import '../../i18n/locales/en/components.js';
+import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/market.js';
+import '../../i18n/locales/en/screens/g01c.js';
+import '../../i18n/locales/en/screens/g06.js';
 
 // 30 s: BTC blocks are 10 min apart, so orders change at most once per block.
 const POLL_INTERVAL_MS = 30_000;
@@ -124,10 +127,12 @@ export function OpenOrdersPanel({ walletId, chainId, tick1, tick2, status, query
             .then((byChain) => {
                 if (cancelled) return;
                 if (!byChain || typeof byChain !== 'object' || Array.isArray(byChain)) {
+                    // i18n-ignore: internal developer response validation
                     throw new Error('getAddressesByChain: malformed response');
                 }
                 const nextAddresses = byChain[chainId] || [];
                 if (!Array.isArray(nextAddresses)) {
+                    // i18n-ignore: internal developer response validation
                     throw new Error('getAddressesByChain: malformed response');
                 }
                 setAddresses(nextAddresses);
@@ -135,7 +140,7 @@ export function OpenOrdersPanel({ walletId, chainId, tick1, tick2, status, query
             })
             .catch((err) => {
                 if (cancelled) return;
-                setLoadError(readFailureMessage(err, 'load your open orders'));
+                setLoadError(readFailureMessage(err, t('screen.OpenOrdersPanel.loadOpenOrders', {}, 'load your open orders')));
                 setAddressesLoading(false);
                 setOrdersLoading(false);
             });
@@ -180,7 +185,7 @@ export function OpenOrdersPanel({ walletId, chainId, tick1, tick2, status, query
             await loadAutopay();
         } catch (err) {
             if (mountedRef.current && panelVersion === panelVersionRef.current) {
-                setLoadError(readFailureMessage(err, 'change auto pay for this order'));
+                setLoadError(readFailureMessage(err, t('screen.OpenOrdersPanel.changeAutoPay', {}, 'change auto pay for this order')));
             }
         }
     }
@@ -217,7 +222,7 @@ export function OpenOrdersPanel({ walletId, chainId, tick1, tick2, status, query
                 setOrdersLoading(false);
             } catch (err) {
                 if (!cancelled && currentRequest === requestId) {
-                    setLoadError(readFailureMessage(err, 'load your open orders'));
+                    setLoadError(readFailureMessage(err, t('screen.OpenOrdersPanel.loadOpenOrders', {}, 'load your open orders')));
                     setOrdersLoading(false);
                 }
             }
@@ -255,7 +260,7 @@ export function OpenOrdersPanel({ walletId, chainId, tick1, tick2, status, query
                 if (cancelled) return;
                 const successes = results.filter(({ error }) => !error);
                 if (successes.length === 0) {
-                    setFillsError(readFailureMessage(results[0].error, 'load your orders'));
+                    setFillsError(readFailureMessage(results[0].error, t('screen.OpenOrdersPanel.loadOrders', {}, 'load your orders')));
                 } else {
                     const flat = [];
                     for (const { addr, rows: addrRows } of successes) {
@@ -285,7 +290,10 @@ export function OpenOrdersPanel({ walletId, chainId, tick1, tick2, status, query
     }), [allRows, status, query]);
     // On the Market page the page names a failed load once, with one Try Again.
     const listError = loadError || (unified ? fillsError : null);
-    const pageShowsError = useReportLoadFailure('your orders', unified && Boolean(listError));
+    const pageShowsError = useReportLoadFailure(
+        t('screen.OpenOrdersPanel.yourOrders', {}, 'your orders'),
+        unified && Boolean(listError),
+    );
     const showOwnError = Boolean(listError) && !(unified && pageShowsError);
     const listLoading = addressesLoading || ordersLoading || (unified && fillsLoading);
 
@@ -336,11 +344,11 @@ export function OpenOrdersPanel({ walletId, chainId, tick1, tick2, status, query
             if (mountedRef.current && panelVersion === panelVersionRef.current
                 && !isUserRejection(err)) {
                 setSubmitError(err?.name === 'InvalidPasswordError'
-                    ? 'Incorrect password.'
+                    ? t('composeMessage.incorrectPassword', {}, 'Incorrect password.')
                     : submitFailureMessage(err, {
                         chainId,
                         mandatory: nativeFee.mandatory,
-                        fallback: err?.message || 'Cancel failed.',
+                        fallback: err?.message || t('screen.DispenserDetail.cancelFailed', {}, 'Cancel failed.'),
                     }));
             }
         } finally {
@@ -670,6 +678,7 @@ function extractRows(resp) {
     if (Array.isArray(resp)) return resp;
     if (Array.isArray(resp.data)) return resp.data;
     if (Array.isArray(resp.orders)) return resp.orders;
+    // i18n-ignore: internal developer response validation
     throw new Error('getMarketOrders: malformed response');
 }
 

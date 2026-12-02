@@ -30,6 +30,7 @@ export { rangeWindowStart };
 import { getLocale, t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/routes.js';
+import '../../i18n/locales/en/screens/g01c.js';
 
 // Range definitions. Every wallet, demo or real, offers the same list.
 // CoinGecko's sparkline is 168 hourly points (one week), so 24h slices
@@ -39,14 +40,14 @@ import '../../i18n/locales/en/routes.js';
 // wallets synthesize every range via the same helper TokenDetail uses.
 // Point counts are fixed (YTD included) so captures stay reproducible.
 export const RANGES = [
-    { id: '24h', label: '24h', points: 24,  source: 'hourly' },
-    { id: '1w',  label: '1W',  points: 168, source: 'hourly' },
-    { id: '1m',  label: '1M',  points: 60,  source: 'daily' },
-    { id: '3m',  label: '3M',  points: 90,  source: 'daily' },
-    { id: '6m',  label: '6M',  points: 120, source: 'daily' },
-    { id: '1y',  label: '1Y',  points: 180, source: 'daily' },
-    { id: 'ytd', label: 'YTD', points: 150, source: 'daily' },
-    { id: 'all', label: 'All', points: 240, source: 'daily' },
+    { id: '24h', label: t('screen.PortfolioChart.twentyFourHours', {}, '24h'), points: 24,  source: 'hourly' },
+    { id: '1w',  label: t('screen.PortfolioChart.oneWeek', {}, '1W'), points: 168, source: 'hourly' },
+    { id: '1m',  label: t('screen.PortfolioChart.oneMonth', {}, '1M'), points: 60,  source: 'daily' },
+    { id: '3m',  label: t('screen.PortfolioChart.threeMonths', {}, '3M'), points: 90,  source: 'daily' },
+    { id: '6m',  label: t('screen.PortfolioChart.sixMonths', {}, '6M'), points: 120, source: 'daily' },
+    { id: '1y',  label: t('screen.PortfolioChart.oneYear', {}, '1Y'), points: 180, source: 'daily' },
+    { id: 'ytd', label: t('screen.PortfolioChart.yearToDate', {}, 'YTD'), points: 150, source: 'daily' },
+    { id: 'all', label: t('components.listPickerScreen.tabAll', {}, 'All'), points: 240, source: 'daily' },
 ];
 
 const HISTORY_RETRY_BACKOFF_MS = [2000, 4000, 8000];
@@ -136,7 +137,7 @@ export function PortfolioChart({ rows, walletId, nativePriceMap, nativePricesLoa
         if (typeof messaging?.getNativePricesRequest !== 'function') {
             setPriceMap({});
             setFetchedPriceLoading(false);
-            setFetchedPriceError('Price history is unavailable.');
+            setFetchedPriceError(t('screen.PortfolioChart.priceHistoryUnavailable', {}, 'Price history is unavailable.'));
             return undefined;
         }
         let cancelled = false;
@@ -158,7 +159,7 @@ export function PortfolioChart({ rows, walletId, nativePriceMap, nativePricesLoa
                 if (cancelled) return;
                 setPriceMap({});
                 setFetchedPriceLoading(false);
-                setFetchedPriceError(readFailureMessage(err, 'load portfolio price history'));
+                setFetchedPriceError(readFailureMessage(err, t('screen.PortfolioChart.loadPriceHistory', {}, 'load portfolio price history')));
             });
         return () => { cancelled = true; };
     }, [messaging, nativeChainKey, isDemo, fiatCurrency, nativePriceMap]); // eslint-disable-line react-hooks/exhaustive-deps
