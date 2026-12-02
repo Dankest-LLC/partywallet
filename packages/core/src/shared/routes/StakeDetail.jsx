@@ -65,7 +65,6 @@ import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/stakeNew.js';
 import '../../i18n/locales/en/tokenDetail.js';
 import '../../i18n/locales/en/screens/g06.js';
-import '../../i18n/locales/en/screens/g13.js';
 import '../../i18n/locales/en/screens/g13Staking.js';
 import tokenDetailStyles from './TokenDetail.module.css';
 import local from './StakeDetail.module.css';
@@ -749,6 +748,7 @@ export function StakeDetail({
         </>,
     );
 }
+
 /** One of the two bubbles under the hero: label, amount (no ticker) and fiat, centred. */
 function RewardBubble({ label, amount, fiat, hidden }) {
     return (

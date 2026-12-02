@@ -797,7 +797,7 @@ export function repeatedSecondLinesOf(rows) {
  * @returns {string}
  */
 export function stakeRowLabel(row) {
-    return [t("screen.StakingList.open", {}, "Open ") + row.name, row.subtitle, row.subtitle2].filter(Boolean).join(', ');
+    return [t("screen.StakingList.openStake", { name: row.name }, "Open {name}"), row.subtitle, row.subtitle2].filter(Boolean).join(', ');
 }
 
 /** The row pill's status word: the shared staking labels ("cooldown" -> "Releasing"). */
@@ -1036,7 +1036,7 @@ export function buildRows({
             kind: 'contract',
             chainId,
             asset: tick,
-            name: `Contract #${idx} stake`,
+            name: t("screen.StakingList.contractStake", { index: idx }, "Contract #{index} stake"),
             subtitle: `${fmtAmount(s.amount)} ${tick}`,
             subtitle2: short(addr),
             subtitle2Address: addr || null,
@@ -1076,8 +1076,8 @@ export function buildRows({
             kind: 'contract',
             chainId,
             asset: tick,
-            name: `Contract #${idx} stake`,
-            subtitle: `${fmtAmount(u.amount)} ${tick} releasing`,
+            name: t("screen.StakingList.contractStake", { index: idx }, "Contract #{index} stake"),
+            subtitle: t("screen.StakingList.amountReleasing", { amount: fmtAmount(u.amount), tick }, "{amount} {tick} releasing"),
             subtitle2: u.cooldown_end_block ? t("screen.StakingList.untilBlockValue0", { value0: String(u.cooldown_end_block) }, "until block {value0}") : short(addr),
             // With no cooldown block the line is the address: drawn in full when it fits (G99).
             subtitle2Address: u.cooldown_end_block ? null : (addr || null),

@@ -90,19 +90,6 @@ import '../../i18n/locales/en/screens/g06.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 const NO_ACKNOWLEDGMENTS = new Set();
-const SLEEP_READ_READY = 'ready';
-const SLEEP_READ_LOADING = 'loading';
-const SLEEP_READ_FAILED = 'failed';
-const REFRESH_INVALID_HEIGHT = 'invalid height';
-const REFRESH_NETWORK_CHANGED = 'network changed';
-const STAGE_FORM = 'form';
-const STAGE_REVIEW = 'review';
-const STAGE_SUBMITTING = 'submitting';
-const STAGE_DONE = 'done';
-const CURRENT_BLOCK_REFRESH_FAILED = 'The current block could not be refreshed. Check your connection and try again.'; // i18n-ignore: test/unit/routes/sleep_form_chain_picker.test.jsx pins it
-const TOKEN_STATE_READ_FAILED = "Could not read the token's current state. Try again in a moment."; // i18n-ignore: test/unit/routes/SleepForm.stateRead.test.jsx pins it
-const automaticWakeCopy = (block) => `Automatically at block ${block}. The address cannot wake itself early.`; // i18n-ignore: test/unit/routes/sleep_form_chain_picker.test.jsx pins it
-const invalidSourceCopy = (network) => `The selected source address is not valid for ${network}.`; // i18n-ignore: test/unit/routes/sleep_form_chain_picker.test.jsx pins it
 
 const PROTOCOL_COIN_TICKER = {
     bitcoin: 'BTC',
@@ -256,15 +243,15 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
     // a paused token is running.
     const [sleepRead, setSleepRead] = useState(/** @type {'loading' | 'ready' | 'failed'} */ ('ready'));
     useEffect(() => {
-        if (!chainId || !stateQuery) { setSleepRow(null); setSleepRead(SLEEP_READ_READY); return undefined; }
+        if (!chainId || !stateQuery) { setSleepRow(null); setSleepRead('ready'); return undefined; }
         if (flowsLib.isDemoWallet(walletId)) return undefined;
         if (typeof messaging?.sleepState !== 'function') return undefined;
         let cancelled = false;
         setSleepRow(null);
-        setSleepRead(SLEEP_READ_LOADING);
+        setSleepRead('loading');
         messaging.sleepState({ chainId, query: stateQuery, type: isTick ? 'token' : 'address' })
-            .then((s) => { if (!cancelled) { setSleepRow(s || null); setSleepRead(SLEEP_READ_READY); } })
-            .catch(() => { if (!cancelled) { setSleepRow(null); setSleepRead(SLEEP_READ_FAILED); } });
+            .then((s) => { if (!cancelled) { setSleepRow(s || null); setSleepRead('ready'); } })
+            .catch(() => { if (!cancelled) { setSleepRow(null); setSleepRead('failed'); } });
         return () => { cancelled = true; };
     }, [chainId, stateQuery, isTick, messaging, walletId]);
     const currentState = useMemo(
@@ -350,7 +337,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
                 ? t("screen.SleepForm.enterAValidDurationToCalculateTheWakeBlock", {}, "Enter a valid duration to calculate the wake block.")
                 : isTick
                     ? t("screen.SleepForm.atBlockValue0OrEarlierIfTheTokenOwnerResumesIt", { value0: String(displayedResumeBlock) }, "At block {value0}, or earlier if the token owner resumes it.")
-                    : automaticWakeCopy(String(displayedResumeBlock));
+                    : `Automatically at block ${String(displayedResumeBlock)}. The address cannot wake itself early.`; // i18n-ignore: test/unit/routes/sleep_form_chain_picker.test.jsx pins the copy-rule exception
 
     const actionParams = useMemo(() => {
         /** @type {Record<string, string>} */
@@ -398,7 +385,8 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
             fromAddress.address,
             descriptor.coin,
             descriptor.networkKind,
-        )) return invalidSourceCopy(descriptor.displayName || t("send.rbf.thisChain", {}, "this network"));
+        // i18n-ignore: test/unit/routes/sleep_form_chain_picker.test.jsx pins the copy-rule exception
+        )) return `The selected source address is not valid for ${descriptor.displayName || t("send.rbf.thisChain", {}, "this network")}.`;
         if (!fromAddress.derivationPath && !fromAddress.id) return t("screen.SleepForm.theSelectedSourceAddressIsMissingItsWalletIdentifier", {}, "The selected source address is missing its wallet identifier.");
         if (isTick && sleepLocked) return t("screen.SleepForm.pauseAndResumeArePermanentlyLockedForValue0", { value0: ticker }, "Pause and resume are permanently locked for {value0}.");
         if (effectiveResumeMode === 'until') {
@@ -422,7 +410,8 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
 
     async function refreshHeight({ fresh = false } = {}) {
         if (flowsLib.isDemoWallet(walletId) || typeof messaging?.getIndexerWatermark !== 'function') {
-            throw new Error(CURRENT_BLOCK_REFRESH_FAILED);
+            // i18n-ignore: test/unit/routes/sleep_form_chain_picker.test.jsx pins the copy-rule exception
+            throw new Error('The current block could not be refreshed. Check your connection and try again.');
         }
         const requestedChainId = chainId;
         try {
@@ -432,12 +421,13 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
             });
             const value = response?.watermark;
             const height = value == null ? null : Number(value);
-            if (!Number.isSafeInteger(height) || height < 0) throw new Error(REFRESH_INVALID_HEIGHT);
-            if (chainIdRef.current !== requestedChainId) throw new Error(REFRESH_NETWORK_CHANGED);
+            if (!Number.isSafeInteger(height) || height < 0) throw new Error('invalid height');
+            if (chainIdRef.current !== requestedChainId) throw new Error('network changed');
             setCurrentHeight(height);
             return height;
         } catch {
-            throw new Error(CURRENT_BLOCK_REFRESH_FAILED);
+            // i18n-ignore: test/unit/routes/sleep_form_chain_picker.test.jsx pins the copy-rule exception
+            throw new Error('The current block could not be refreshed. Check your connection and try again.');
         }
     }
 
@@ -555,7 +545,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
             });
             setResult(res);
             setPassword('');
-            setStage(STAGE_DONE);
+            setStage('done');
         } catch (err) {
             if (err && (err.reason === 'user-rejected' || err.name === 'UserRejectedError')) return;
             // The form's own Approve-time refusal is an answer, not a fault.
@@ -642,7 +632,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
             // Address self-lock always uses the legacy review stage so the typed
             // confirm + irreversibility warning sit in front of the signature.
             if (!isWatcherMode && isTick) { await openConfirmModal(params); return; }
-            setStage(STAGE_REVIEW);
+            setStage('review');
         } finally {
             reviewInFlightRef.current = false;
         }
@@ -658,13 +648,13 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
         if (!typedConfirmOk) return;
         submitInFlightRef.current = true;
         try {
-            setStage(STAGE_SUBMITTING);
+            setStage('submitting');
             setSubmitError(null);
             const params = reviewedParams || actionParams;
             const staleError = await signTimeAddressLockRefusal() || await wakeBlockFreshnessError(params);
             if (staleError) {
                 setSubmitError(staleError);
-                setStage(STAGE_REVIEW);
+                setStage('review');
                 return;
             }
             try {
@@ -682,7 +672,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
                 });
                 setResult(res);
                 setPassword('');
-                setStage(STAGE_DONE);
+                setStage('done');
             } catch (err) {
                 const isBadPassword = err?.name === 'InvalidPasswordError';
                 setSubmitError(isBadPassword ? t("composeMessage.incorrectPassword", {}, "Incorrect password.") : submitFailureMessage(err, {
@@ -691,7 +681,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
                     mandatory: nativeFee.mandatory,
                     fallback: humanizeError(err, titleNoun.toLowerCase()).message,
                 }));
-                setStage(STAGE_REVIEW);
+                setStage('review');
                 if (!isWatcherMode && !isHwSource) { passwordRef.current?.focus(); passwordRef.current?.select(); }
             }
         } finally {
@@ -699,19 +689,20 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
         }
     }
 
-    function handleBuildAnother() { setResult(null); setAttempted(false); setSubmitError(null); setReviewedParams(null); setStage(STAGE_FORM); }
+    function handleBuildAnother() { setResult(null); setAttempted(false); setSubmitError(null); setReviewedParams(null); setStage('form'); }
 
     const titleNoun = isTick ? (effectiveResumeMode === 'resume' ? t("routes.manageToken.resumeToken", {}, "Resume token") : t("routes.manageToken.pauseToken", {}, "Pause token")) : t("screen.SleepForm.lockAddress", {}, "Lock address");
     // A picked token's state decides the action: the read must have answered.
     const tokenReadLoading = isTick && !!ticker.trim() && sleepRead === 'loading';
     const tokenReadError = isTick && !!ticker.trim() && sleepRead === 'failed'
-        ? TOKEN_STATE_READ_FAILED
+        // i18n-ignore: test/unit/routes/SleepForm.stateRead.test.jsx pins the copy-rule exception
+        ? 'Could not read the token\'s current state. Try again in a moment.'
         : null;
     const header = (
         <PageHeader
             nested={stage === 'review' || stage === 'submitting'}
             onBack={stage === 'review'
-                ? () => { setSubmitError(null); setReviewedParams(null); setStage(STAGE_FORM); }
+                ? () => { setSubmitError(null); setReviewedParams(null); setStage('form'); }
                 : onBack}
             backDisabled={stage === 'submitting'}
             title={titleCase(stage === 'review' || stage === 'submitting' ? t("screen.SleepForm.reviewValue0", { value0: titleNoun.toLowerCase() }, "Review {value0}") : titleNoun)}
@@ -801,7 +792,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
                 onAcknowledge={() => {}}
                 canApprove={stage === 'review'}
                 onApprove={() => handleSubmit({ preventDefault() {} })}
-                onReject={() => { setSubmitError(null); setReviewedParams(null); setTypedConfirm(''); setStage(STAGE_FORM); }}
+                onReject={() => { setSubmitError(null); setReviewedParams(null); setTypedConfirm(''); setStage('form'); }}
                 decoded={decoded}
                 chainLabel={descriptor?.displayName || chainId}
                 screenVariant={variant}
@@ -853,7 +844,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
                     facts: [
                         { label: t("screen.SleepForm.wakeCondition", {}, "Wake condition"), value: wakeCondition },
                         ...(effectiveResumeMode === 'until'
-                            ? [{ label: t("components.durationSlider.duration", {}, "Duration"), value: `${Number(durationBlocks).toLocaleString('en-US')} blocks` }]
+                            ? [{ label: t("components.durationSlider.duration", {}, "Duration"), value: t("screen.SleepForm.value0Blocks", { value0: Number(durationBlocks).toLocaleString('en-US') }, "{value0} blocks") }]
                             : []),
                     ],
                 }}
