@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import io.xchain.wallet.android.wear.data.Snapshot
-import io.xchain.wallet.android.wear.data.WatchDisplayRules.UnitsMode
 import io.xchain.wallet.android.wear.nav.BalancesDestination
 import io.xchain.wallet.android.wear.nav.WatchNavActions
 import io.xchain.wallet.android.wear.nav.WatchNavGraph
@@ -55,15 +54,8 @@ class WatchNavTest {
                 BalancesDestination(
                     snapshot = snapshot,
                     display = BalancesPresenter.present(snapshot, now = snapshot.builtAt),
-                    mode = UnitsMode.FIAT,
-                    isTestNetwork = false,
-                    unread = 0,
-                    onModeChange = {},
                     onToken = opened::add,
-                    onAlerts = {},
-                    onReceive = {},
-                    onStatus = {},
-                    onRequest = null,
+                    onMenu = {},
                     text = ::testText,
                 )
             }
@@ -78,17 +70,19 @@ class WatchNavTest {
         val routes = mutableListOf<String>()
         val actions = WatchNavActions(routes::add)
 
+        actions.menu()
         actions.tokenDetail("bitcoin-mainnet:T01")
         actions.alerts()
         actions.alertDetail("request/42")
         actions.receive()
         actions.status()
 
-        assertEquals("bitcoin-mainnet:T01", WatchNavRoutes.argument(routes[0], Screen.TOKEN_DETAIL))
-        assertEquals(Screen.ALERTS.route(), routes[1])
-        assertEquals("request/42", WatchNavRoutes.argument(routes[2], Screen.ALERT_DETAIL))
-        assertEquals(Screen.RECEIVE.route(), routes[3])
-        assertEquals(Screen.STATUS.route(), routes[4])
+        assertEquals("menu", routes[0])
+        assertEquals("bitcoin-mainnet:T01", WatchNavRoutes.argument(routes[1], Screen.TOKEN_DETAIL))
+        assertEquals(Screen.ALERTS.route(), routes[2])
+        assertEquals("request/42", WatchNavRoutes.argument(routes[3], Screen.ALERT_DETAIL))
+        assertEquals(Screen.RECEIVE.route(), routes[4])
+        assertEquals(Screen.STATUS.route(), routes[5])
     }
 
     @Test
@@ -102,6 +96,7 @@ class WatchNavTest {
                         actions = it
                         Text("balances destination")
                     },
+                    menu = { Text("menu destination") },
                     tokenDetail = { Text("token destination $it") },
                     alerts = { Text("alerts destination") },
                     alertDetail = { Text("alert destination $it") },
@@ -113,6 +108,8 @@ class WatchNavTest {
         }
 
         compose.onNodeWithText("balances destination").assertIsDisplayed()
+        compose.runOnIdle { actions.menu() }
+        compose.onNodeWithText("menu destination").assertIsDisplayed()
         compose.runOnIdle { actions.tokenDetail("bitcoin-mainnet:T01") }
         compose.onNodeWithText("token destination bitcoin-mainnet:T01").assertIsDisplayed()
         compose.runOnIdle { actions.alerts() }
@@ -132,6 +129,7 @@ class WatchNavTest {
                 WatchNavGraph(
                     startDestination = Screen.NOT_SET_UP.route(),
                     balances = {},
+                    menu = {},
                     tokenDetail = {},
                     alerts = {},
                     alertDetail = {},
@@ -193,6 +191,7 @@ class WatchNavTest {
         "state.ageAmber" to "Updated just now",
         "state.moreOnPhone" to "More on phone",
         "state.status" to "Status",
+        "w1.menu" to "Menu",
         "w1.receive" to "Receive",
         "w3.title" to "Alerts",
     ).getValue(key)
