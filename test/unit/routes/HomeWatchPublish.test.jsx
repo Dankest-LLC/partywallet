@@ -93,6 +93,13 @@ describe('HomeTabs publishes the watch state', () => {
     it('publishes once per change and not again on a rerender with the same inputs', async () => {
         const view = render(tabs());
         await vi.waitFor(() => expect(lastState().nativePriceMap).toEqual(prices));
+        let previousCount;
+        await vi.waitFor(() => {
+            const count = publishHomeState.mock.calls.length;
+            const unchanged = count === previousCount;
+            previousCount = count;
+            expect(unchanged).toBe(true);
+        });
         const settled = publishHomeState.mock.calls.length;
         view.rerender(tabs());
         expect(publishHomeState).toHaveBeenCalledTimes(settled);
