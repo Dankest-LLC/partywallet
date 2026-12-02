@@ -6,6 +6,8 @@
 
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultRegistry } from '../../../../packages/core/src/registry/index.js';
 import { buildExpectedOutputs, checkOutputSet } from '../../../../packages/core/src/flows/confirmChecks.js';
@@ -23,6 +25,8 @@ import { dogepartyToWalletAddress } from '../../../../packages/protocol-dogepart
 const require = createRequire(import.meta.url);
 const { XChainSDK } = require('xchain-sdk');
 const bitcoin = require('bitcoinjs-lib');
+const here = dirname(fileURLToPath(import.meta.url));
+const fixtures = join(here, '..', '..', '..', 'fixtures');
 
 const PUBLIC_KEY = '0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798';
 const PRIVATE_KEY = Uint8Array.from([...new Uint8Array(31), 1]);
@@ -49,7 +53,7 @@ class LocalXChainSDK {
 }
 
 function fixture(path) {
-    return JSON.parse(readFileSync(`/Users/jdog/Sites/partywallet/test/fixtures/${path}`, 'utf8'));
+    return JSON.parse(readFileSync(join(fixtures, path), 'utf8'));
 }
 
 const previous = fixture('dogeparty/getrawtransaction-order.json').response;

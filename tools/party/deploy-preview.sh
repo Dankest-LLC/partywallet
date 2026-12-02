@@ -13,8 +13,19 @@ set -euo pipefail
 REPO="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 COMMIT="$(git -C "$REPO" rev-parse --short "${1:?usage: deploy-preview.sh <commit>}")"
 WORKTREE="$REPO/tmp/lanes/deploy"
-HOST="services01.coindaddy.io"
-SITE="/var/www/virtual/preview.partywallet.io"
+PW_PREVIEW_HOST_FROM_ENV="${PW_PREVIEW_HOST:-}"
+PW_PREVIEW_SITE_FROM_ENV="${PW_PREVIEW_SITE:-}"
+if [[ (-z "$PW_PREVIEW_HOST_FROM_ENV" || -z "$PW_PREVIEW_SITE_FROM_ENV") && -f "$HOME/.partywallet-release/preview.env" ]]; then
+    source "$HOME/.partywallet-release/preview.env"
+fi
+PW_PREVIEW_HOST="${PW_PREVIEW_HOST_FROM_ENV:-${PW_PREVIEW_HOST:-}}"
+PW_PREVIEW_SITE="${PW_PREVIEW_SITE_FROM_ENV:-${PW_PREVIEW_SITE:-}}"
+if [[ -z "$PW_PREVIEW_HOST" || -z "$PW_PREVIEW_SITE" ]]; then
+    echo "PW_PREVIEW_HOST and PW_PREVIEW_SITE must be set" >&2
+    exit 2
+fi
+HOST="$PW_PREVIEW_HOST"
+SITE="$PW_PREVIEW_SITE"
 ARCHIVE="$REPO/tmp/pw-preview-$COMMIT.tgz"
 
 if [[ ! -d "$WORKTREE" ]]; then
