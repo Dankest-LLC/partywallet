@@ -107,6 +107,8 @@ import { ActionsDetailsToggle } from '../components/ActionsDetailsToggle.jsx';
 import { TickerIcon } from '../components/TickerIcon.jsx';
 import { coinToFiatExact } from '../../flows/priceLookup.js';
 import { formatFiatAmount } from '../utils/fiatAmountFormat.js';
+// PartyWallet fork seam: Hide dispenser detail controls refused by protocol composers.
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 
@@ -1908,7 +1910,7 @@ export function DispenserDetail({
             <ResultScreen
                 state="success"
                 title="Refill submitted."
-                message={`${formatWithThousands(refillAmount)} ${giveTick} moves into escrow when the edit confirms.`}
+                message={`${formatWithThousands(refillAmount)} ${giveTick} moves into escrow when the repeat open confirms.`}
                 onDone={() => { setRefillStage('idle'); setRefillAmount(''); setReloadKey((k) => k + 1); }}
             >
                 {txidFact(txid)}
@@ -2829,22 +2831,28 @@ export function DispenserDetail({
                                 disabled={!isOpen}
                                 disabledReason="Dispenser is not open"
                             />
-                            <ActionListItem
-                                icon={<Icon.ClockIcon />}
-                                title="Change expiration"
-                                description={expirationText}
-                                onClick={() => openEditPage('expiration')}
-                                disabled={!isOpen}
-                                disabledReason="Dispenser is not open"
-                            />
-                            <ActionListItem
-                                icon={<Icon.ListIcon />}
-                                title="Allow and block lists"
-                                description={listsText}
-                                onClick={() => openEditPage('lists')}
-                                disabled={!isOpen}
-                                disabledReason="Dispenser is not open"
-                            />
+                            {/* PartyWallet fork seam: Hide unsupported dispenser expiration edits. */}
+                            {partyFieldShown('dispenser-detail', 'changeExpiration', chainId) ? (
+                                <ActionListItem
+                                    icon={<Icon.ClockIcon />}
+                                    title="Change expiration"
+                                    description={expirationText}
+                                    onClick={() => openEditPage('expiration')}
+                                    disabled={!isOpen}
+                                    disabledReason="Dispenser is not open"
+                                />
+                            ) : null}
+                            {/* PartyWallet fork seam: Hide unsupported dispenser list edits. */}
+                            {partyFieldShown('dispenser-detail', 'allowBlockLists', chainId) ? (
+                                <ActionListItem
+                                    icon={<Icon.ListIcon />}
+                                    title="Allow and block lists"
+                                    description={listsText}
+                                    onClick={() => openEditPage('lists')}
+                                    disabled={!isOpen}
+                                    disabledReason="Dispenser is not open"
+                                />
+                            ) : null}
                             <ActionListItem
                                 icon={<Icon.XIcon />}
                                 title="Close"
@@ -2874,7 +2882,7 @@ export function DispenserDetail({
                     {dispenserExplorerUrl ? (
                         <ActionListItem
                             icon={<XChainExplorerIcon />}
-                            title="View on the XChain explorer"
+                            title="View on the PartyWallet explorer"
                             description="See this dispenser and its fills"
                             href={dispenserExplorerUrl}
                             target="_blank"
