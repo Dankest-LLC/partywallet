@@ -151,8 +151,8 @@ export const PENDING_POLL_INTERVAL_MS = 60_000;
 
 // `/address/` returns confirmed and pending as separate decimal strings.
 // Preserve that distinction while converting both to base-unit integer strings
-// at 8-decimal native scale, BigInt-exact. `quantity` remains confirmed and is
-// the only amount spendability and fiat calculations consume.
+// at 8-decimal native scale, BigInt-exact. `quantity` is confirmed minus immature
+// coinbase and remains the only amount spendability and fiat calculations consume.
 function nativeFromAddress(addrResp, nativeTicker) {
     const balances = addrResp && addrResp.balances;
     const confirmed = atomicFromHumanAmount(balances?.confirmed, 8);
@@ -160,12 +160,18 @@ function nativeFromAddress(addrResp, nativeTicker) {
     const pending = balances?.pending == null || !isExactNonnegativeDecimal(balances.pending)
         ? null
         : atomicFromHumanAmount(balances.pending, 8);
+    const parsedImmature = balances?.immature == null || !isExactNonnegativeDecimal(balances.immature)
+        ? null
+        : atomicFromHumanAmount(balances.immature, 8);
+    const immature = parsedImmature == null ? 0n : BigInt(parsedImmature);
+    const spendable = BigInt(confirmed) > immature ? BigInt(confirmed) - immature : 0n;
     const outgoing = pendingOutgoingAtomic(balances?.pending);
     return {
         tick: nativeTicker,
-        quantity: confirmed,
+        quantity: spendable.toString(),
         divisibility: 8,
         ...(pending == null ? {} : { pendingQuantity: pending }),
+        ...(immature === 0n ? {} : { immatureQuantity: immature.toString() }),
         ...(outgoing == null ? {} : { pendingOutgoingQuantity: outgoing }),
     };
 }

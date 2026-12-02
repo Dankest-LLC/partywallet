@@ -108,10 +108,13 @@ function bindingFromEvent(e, kind) {
     return k.length === 1 ? k : null;
 }
 
-export function KeyboardSection() {
+export function KeyboardSection({ hasDexSurface }) {
     const { settings, update, loading, error } = useSettings({ reportsOwnError: true });
     const overrides = settings?.keyboard?.bindings || {};
-    const shortcuts = useMemo(() => resolveBindings(overrides), [overrides]);
+    const shortcuts = useMemo(
+        () => resolveBindings(overrides, { hasDexSurface }),
+        [overrides, hasDexSurface],
+    );
     const mac = isMac();
 
     // id of the shortcut being rebound, plus the captured leader lead key
@@ -141,7 +144,7 @@ export function KeyboardSection() {
                 setStatus({ kind: 'error', text: `"${binding}" isn't a usable ${kind} binding.` });
                 return;
             }
-            const conflict = findBindingConflict(capturingId, binding, overrides);
+            const conflict = findBindingConflict(capturingId, binding, overrides, { hasDexSurface });
             if (conflict) {
                 const other = shortcuts.find((s) => s.id === conflict);
                 setStatus({ kind: 'error', text: `${formatBinding(binding, mac)} is already used by "${other?.label || conflict}".` });

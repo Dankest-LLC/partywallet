@@ -112,6 +112,25 @@ const WEIGHT_MODE_LABEL = {
     time_weighted: 'Time-weighted',
 };
 
+function pollFactsFrom(params) {
+    if (!params) return [];
+    return [
+        { label: 'Maximum selections', value: params.maxSelections },
+        ...(params.deposit ? [{
+            label: 'Creation deposit',
+            value: `${formatWithThousands(params.deposit)} XCHAIN`,
+        }] : []),
+        ...(params.callbackContract ? [
+            { label: 'Contract to call', value: params.callbackContract },
+            { label: 'Method to run', value: params.callbackMethod },
+        ] : []),
+        ...(params.gasEscrow ? [{
+            label: 'Callback escrow',
+            value: `${formatWithThousands(params.gasEscrow)} XCHAIN`,
+        }] : []),
+    ];
+}
+
 /**
  * VOTE v0: create a governance poll. Core fields (token, question, options,
  * close block, tally + weight mode) are always shown; participation gates and
@@ -398,22 +417,6 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
         decoded: legacyDecoded,
         protocolFeeKnownFree: true,
     } : null), [chainId, legacyDecoded]);
-    const pollConfirmFacts = useMemo(() => [
-        { label: 'Maximum selections', value: pollParams.maxSelections },
-        ...(pollParams.deposit ? [{
-            label: 'Creation deposit',
-            value: `${formatWithThousands(pollParams.deposit)} XCHAIN`,
-        }] : []),
-        ...(pollParams.callbackContract ? [
-            { label: 'Contract to call', value: pollParams.callbackContract },
-            { label: 'Method to run', value: pollParams.callbackMethod },
-        ] : []),
-        ...(pollParams.gasEscrow ? [{
-            label: 'Callback escrow',
-            value: `${formatWithThousands(pollParams.gasEscrow)} XCHAIN`,
-        }] : []),
-    ], [pollParams]);
-
     // (§5.6 slice 2): polls go through the single-encode
     // confirm page, hardware included. Watcher mode still
     // branches: it encodes, it never signs.
@@ -703,7 +706,7 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                     direction: 'none',
                     chainId,
                     address: fromAddress?.address,
-                    facts: pollConfirmFacts,
+                    facts: pollFactsFrom(pollParams),
                 }}
                 networkFee={feeEstimate?.coinAmount ? {
                     amount: String(feeEstimate.coinAmount), ticker: coinTicker, estimate: true,
@@ -715,16 +718,17 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
     // confirm page, rendered in place of the form (the overlay modal
     // didn't fit small/mobile viewports); form state stays intact behind it.
     if (actionConfirm.open) {
-        // The poll's question when it has one, else the token it polls.
-        const pollQuestion = String(pollParams.question || '').trim();
+        // Read from the host echo because the editor stays live during compose.
+        const hostPoll = actionConfirm.confirmAction.composed?.voteParams || null;
+        const pollQuestion = String(hostPoll?.question || '').trim();
         const pollSummary = {
             verb: t('components.confirmSummary.verbCreatePoll'),
             ...(pollQuestion ? { target: pollQuestion } : {}),
-            ...(pollParams.tick ? { ticker: String(pollParams.tick).toUpperCase() } : {}),
+            ...(hostPoll?.tick ? { ticker: String(hostPoll.tick).toUpperCase() } : {}),
             direction: 'none',
             chainId,
             address: fromAddress?.address,
-            facts: pollConfirmFacts,
+            facts: pollFactsFrom(hostPoll),
         };
         return (
             <ActionConfirmScreen

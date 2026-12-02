@@ -257,6 +257,8 @@ describe('provider interface conformance', () => {
             .resolves.toMatchObject({ ok: true, address: 'ltc-address', chainId: 'litecoin-regtest' });
         await expect(provider.signIn({ appId: 'example', chains: ['litecoin'] }))
             .resolves.toMatchObject({ ok: true, address: 'ltc-address', chainId: 'litecoin-regtest' });
+        await expect(provider.signIn({ appId: 'example', chains: ['litecoin-regtest'] }))
+            .resolves.toMatchObject({ ok: true, address: 'ltc-address', chainId: 'litecoin-regtest' });
         await expect(provider.signIn({ appId: 'example', chainId: 'dogecoin-regtest' }))
             .resolves.toEqual({ ok: false, error: 'ADDRESS_NOT_AUTHORIZED' });
         const multi = await provider.signIn({ appId: 'example', maxAddresses: 2 });

@@ -49,6 +49,7 @@
 "state.watchDisabled" = "Show wallet on watch is off on your phone";
 "w1.empty" = "No balances yet";
 "w1.receive" = "Receive";
+"w1.refresh" = "Refresh";
 "w1.requestWaiting" = "1 request waiting";
 "w1.title" = "Balances";
 "w2.change24h" = "24 h change";

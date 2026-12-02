@@ -159,7 +159,10 @@ export function useEscrowedBalances({ balances, activeByChain, balancesFetchedAt
         let active = true;
         const poll = () => {
             if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-            const staleAt = readWalletDataStaleAt();
+            // PartyWallet fork seam: Read the stale marker only for freshness-aware Home reads.
+            const staleAt = Number.isFinite(balancesFetchedAtRef.current)
+                ? readWalletDataStaleAt()
+                : 0;
             // Let the balance read triggered by the same confirmed write land
             // before its companion escrow read, so both describe one state.
             if (Number.isFinite(balancesFetchedAtRef.current)

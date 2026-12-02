@@ -22,6 +22,8 @@
 "n2.kind.paydue" = "Payment due";
 "n2.kind.request" = "Request";
 "n2.openOnPhone" = "Open on phone";
+"state.age" = "Updated 12 min ago";
+"state.ageAmber" = "Updated 12 min ago";
 "state.ageHours" = "Updated {n} h ago";
 "state.ageJustNow" = "Updated just now";
 "state.ageMinutes" = "Updated {n} min ago";

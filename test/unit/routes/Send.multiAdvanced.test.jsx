@@ -236,7 +236,7 @@ describe('Send: Advanced tab', () => {
         );
         send();
         expect(messaging.composeForConfirm).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole('button', { name: 'Open large-list mode' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Open Large-List Mode' }));
         expect(screen.getByTestId('current-view')).toHaveTextContent('send-list');
     });
 

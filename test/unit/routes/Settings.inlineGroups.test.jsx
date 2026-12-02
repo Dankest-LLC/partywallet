@@ -478,7 +478,9 @@ describe('Appearance', () => {
         // Theme stays open so the new look shows with the check moved.
         await waitFor(() => expect(current()[0].textContent).toContain('Dark'));
         expect(screen.getByRole('heading', { level: 1, name: 'Theme' })).toBeTruthy();
-        expect(document.querySelectorAll('[data-settings-choice-check]')).toHaveLength(1);
+        expect(document.querySelectorAll('[data-settings-choice-check]')).toHaveLength(2);
+        const colorThemes = screen.getByRole('list', { name: 'Color themes' });
+        expect(within(colorThemes).getByRole('button', { name: 'XChain' }).getAttribute('aria-current')).toBe('true');
         back();
         expect(await appearanceHeading()).toBeTruthy();
         await waitFor(() => expect(screen.getByRole('button', { name: /^Theme/ }).textContent).toContain('Dark'));

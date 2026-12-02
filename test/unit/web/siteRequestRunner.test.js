@@ -45,7 +45,7 @@ describe('web site request runner', () => {
         const chainRegistry = { descriptorFor: (id) => (id === 'bitcoin-regtest' ? { id, coin: 'bitcoin' } : null) };
         const runner = createSiteRequestRunner({ send: h.send, approvals: h.approvals, deliver: h.deliver, navigate: h.navigate, chainRegistry });
         await runner.run(request({ params: { appId: 'a', chains: ['bitcoin-regtest', 'dogecoin'] } })).completed;
-        expect(h.calls.find((c) => c.type === 'bridge.login').body).toMatchObject({ chains: ['bitcoin', 'dogecoin'] });
+        expect(h.calls.find((c) => c.type === 'bridge.login').body).toMatchObject({ chains: ['bitcoin-regtest', 'dogecoin'] });
     });
 
     it('parks the approval, runs the request on approve and navigates to return', async () => {

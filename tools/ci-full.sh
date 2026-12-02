@@ -147,6 +147,14 @@ export XCHAIN_DOCS_ROOT="${XCHAIN_DOCS_ROOT:-$SIB/xchain-documentation}"
 # gate whose sibling is fine.
 need_sib xchain-documentation
 
+# --- job: themes ----------------------------------------------------------
+if [ ! -f tools/themes/validate.mjs ]; then
+  run_tier "themes: validate packages" \
+    echo "Theme validator is not present yet; skipping theme validation."
+else
+  run_tier "themes: validate packages" node tools/themes/validate.mjs themes/
+fi
+
 # --- job: test-shard -------------------------------------------------------
 # GitHub runs this as vitest `--shard` legs of the unit tier plus one leg for
 # the rest of the gate; here it runs unsharded, which is the union of the legs.

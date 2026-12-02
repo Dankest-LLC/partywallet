@@ -19,7 +19,7 @@ const messages = {
     'tokenMarket.volume24h': 'حجم 24 ساعة',
     'tokenMarket.source': 'مصدر السعر',
     'tokenMarket.sourceAge': '{source}, {when}',
-    'tokenMarket.sourceCoinGecko': 'كوين غيكو',
+    'tokenMarket.sourceCoinGecko': 'CoinGecko',
     'tokenMarket.sourceDex': 'XChain DEX الصفقات',
     'tokenMarket.sourceSample': 'بيانات العينة',
     'tokenMarket.loading': 'جاري التحميل',

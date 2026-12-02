@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 const messages = {
-    'transactionStatus.confirmations': '{count, plural, one {# подтверждение} few {# подтверждения} many {# подтверждений} other {# подтверждения}}',
+    'transactionStatus.confirmations': '{count, plural, one {# подтверждение} other {# подтверждений}}',
 };
 
 export default messages;

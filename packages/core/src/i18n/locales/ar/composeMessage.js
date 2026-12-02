@@ -15,7 +15,7 @@ const messages = {
     'composeMessage.recipientPlaceholder': 'عنوان المستلم',
     'composeMessage.messagePlaceholder': 'اكتب رسالتك...',
     'composeMessage.encryptionLabel': 'التشفير',
-    'composeMessage.fromHelp': 'العنوان الذي يرسل هذه الرسالة ويدفع رسوم الشبكة الخاصة به. تعود الردود إليه. دوجكوين هي أسرع وأرخص شبكة للإرسال، وبيتكوين هي الأبطأ والأقوى.',
+    'composeMessage.fromHelp': 'العنوان الذي يرسل هذه الرسالة ويدفع رسوم الشبكة الخاصة به. تعود الردود إليه. Dogecoin هي أسرع وأرخص شبكة للإرسال، وBitcoin هي الأبطأ والأقوى.',
     'composeMessage.recipientHelp': 'العنوان الذي يستقبل الرسالة. اختر واحدًا من جهات الاتصال الخاصة بك التي تحمل الرمز، أو الصق أي عنوان على هذه الشبكة.',
     'composeMessage.messageHelp': 'النص المراد إرساله. يبقى على سلسلة الكتل إلى الأبد، ويتم تشفيره ما لم تختر نصًا عاديًا.',
     'composeMessage.sendMessage': 'أرسل رسالة',

@@ -409,7 +409,9 @@ export class MockXChainProvider implements XChainProvider {
         const candidates = this.opts.activeChains.flatMap((chainId) => (
             this.isChainGranted(chainId) && (!params.chainId || params.chainId === chainId)
                 ? (this.opts.addresses[chainId] ?? [])
-                    .filter((address) => !params.chains?.length || params.chains.includes(address.chain))
+                    .filter((address) => !params.chains?.length
+                        || params.chains.includes(address.chain)
+                        || params.chains.includes(chainId))
                     .filter((address) => !requireAccount || typeof address.accountId === 'string')
                     .map((address) => ({ chainId, address }))
                 : []

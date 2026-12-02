@@ -21,12 +21,6 @@ import {
     recordFailure as recordLockoutFailure,
     recordSuccess as recordLockoutSuccess,
 } from '../../flows/lockoutTracking.js';
-import {
-    isBiometricSupported,
-    isBiometricRegistered,
-    unlockWithBiometric,
-    retireBiometricAfterPasswordChange,
-} from '../../flows/biometricUnlock.js';
 import { tripDuressIfMatch } from '../../flows/duressPassphrase.js';
 import { vaultErrorKind } from '../../storage/backend.js';
 import {
@@ -48,9 +42,7 @@ import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useHaptic } from '../hooks/useHaptic.js';
 import { clearLastView } from '../utils/lastViewMemory.js';
 import { sweepMsgMemoryForWallet } from '../utils/msgReadMemory.js';
-import { wipeWalletStorage } from '../utils/wipeWalletStorage.js';
 import { setForgotPasswordRestoreIntent } from '../utils/forgotPasswordRecovery.js';
-import { restoreLostDemoMarker } from '../utils/demoGraduation.js';
 import { nextPaint } from '../utils/nextPaint.js';
 import {
     readActiveWallet,
@@ -65,6 +57,10 @@ import styles from './Locked.module.css';
 import { t } from '../../i18n/index.js';
 
 const BIOMETRIC_PASSWORD_FALLBACK = 'Biometric unlock is unavailable. Use your wallet password.';
+// PartyWallet fork seam: Load optional biometric and destructive wipe code after first paint.
+const loadBiometricUnlock = () => import('../../flows/biometricUnlock.js');
+const wipeWalletStorage = () => import('../utils/wipeWalletStorage.js')
+    .then((module) => module.wipeWalletStorage());
 const ForgotPassword = onDemandComponent(
     () => import('./ForgotPassword.jsx'),
     'ForgotPassword',
@@ -295,15 +291,22 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
     // field instead of leaving a biometric action that cannot succeed.
     useEffect(() => {
         let cancelled = false;
-        if (!isBiometricRegistered()) {
-            setBiometricAvailable(false);
-            return undefined;
-        }
-        isBiometricSupported().then((ok) => {
+        loadBiometricUnlock().then(async ({ isBiometricRegistered, isBiometricSupported }) => {
+            const initiallyRegistered = isBiometricRegistered();
+            return {
+                initiallyRegistered,
+                ok: initiallyRegistered ? await isBiometricSupported() : false,
+                isBiometricRegistered,
+            };
+        }).then(({ initiallyRegistered, ok, isBiometricRegistered }) => {
             // The native support probe also refreshes its enrollment cache.
             // Re-read it after the asynchronous boundary so an out-of-band
             // fingerprint change cannot leave a stale unlock button visible.
             if (!cancelled) {
+                if (!initiallyRegistered) {
+                    setBiometricAvailable(false);
+                    return;
+                }
                 const available = Boolean(ok) && isBiometricRegistered();
                 setBiometricAvailable(available);
                 if (!available) {
@@ -311,6 +314,8 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
                     inputRef.current?.focus();
                 }
             }
+        }).catch(() => {
+            if (!cancelled) setBiometricAvailable(false);
         });
         return () => { cancelled = true; };
     }, []);
@@ -456,7 +461,10 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
                 : t('locked.forgot.phrase.doneBody'),
         };
         void Promise.resolve()
-            .then(() => retireBiometricAfterPasswordChange({ vaultRekeyed: true }))
+            .then(() => loadBiometricUnlock())
+            .then(({ retireBiometricAfterPasswordChange }) => (
+                retireBiometricAfterPasswordChange({ vaultRekeyed: true })
+            ))
             .catch(() => { /* the enrolment fails closed at its next use */ });
         setForgotOpen(false);
         return afterUnlock(reply, newPassword);
@@ -487,6 +495,8 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
         // A vault the demo password opened while no demo marker exists is a
         // demo whose marker was lost; marking it again restores the demo
         // banner, its synthetic data and its graduation on Add Wallet.
+        // PartyWallet fork seam: Load destructive demo graduation only after unlock.
+        const { restoreLostDemoMarker } = await import('../utils/demoGraduation.js');
         await restoreLostDemoMarker(messaging, opened);
         // Any successful unlock proves the owner is here, so it cancels a
         // scheduled erase and says so. The cancel is awaited: one the store
@@ -607,6 +617,7 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
         setBusy(true);
         setError(null);
         try {
+            const { unlockWithBiometric } = await loadBiometricUnlock();
             const unwrapped = await unlockWithBiometric();
             await nextPaint();
             // Biometrics unwrap the password, never the passphrase, so this

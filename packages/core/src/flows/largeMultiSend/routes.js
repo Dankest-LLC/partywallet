@@ -75,7 +75,7 @@ async function runnerStore(store, jobId) {
                 ...current,
                 params: {
                     ...current.params,
-                    [LARGE_MULTI_SEND_JOB_KIND]: structuredClone(job),
+                    [LARGE_MULTI_SEND_JOB_KIND]: JSON.parse(JSON.stringify(job)),
                 },
             });
         },

@@ -38,6 +38,7 @@ const PARITY_X2 = 'PartyWallet parity row X2 intentionally limits markets to pro
 const PARITY_W1 = 'PartyWallet parity row W1 intentionally wires web-only fork routes and replaces legacy XChain copy.';
 const PARITY_FX25 = 'PartyWallet parity row FX25 intentionally explains that Counterparty refuses issuance changes after a description lock.';
 const PARITY_FX15 = 'PartyWallet parity row FX15 intentionally labels protocol fees with Counterparty and Dogeparty assets.';
+const PARITY_FX16 = 'PartyWallet parity row FX16 intentionally omits the unsupported Automatic Donations onboarding notice.';
 
 function pins(file, reason, tests, { wholeFile = false } = {}) {
     return tests.map((test) => Object.freeze({ file, test, reason, wholeFile }));
@@ -165,6 +166,91 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
     ]),
     ...pins('test/unit/routes/feesCard.liveQuote.contractsAndSwaps.test.jsx', PARITY_FX15, [
         'quotes the canonical BATCH command shown at review',
+    ]),
+    ...pins('test/unit/routes/bridgeMoveForm.test.js', PARITY_FX15, [
+        'warns with the REAL quoted fee, and quotes the bytes it is about to send',
+        'discloses the quoted protocol fee even when it is less than the amount',
+        'shows the flat XBRIDGE fee with no amount entered, never Priced at review',
+    ]),
+    ...pins('test/unit/routes/feesCard.liveQuote.contractsAndSwaps.test.jsx', PARITY_FX15, [
+        'quotes the same-chain SWAP payload',
+        'quotes the validated advanced action payload',
+        'quotes the single-transaction DEPLOY payload',
+        'quotes the DEPOSIT plus EXECUTE wrapper the submit path composes',
+    ]),
+    ...pins('test/unit/routes/feesCard.liveQuote.issueAndDispense.test.jsx', PARITY_FX15, [
+        'quotes the LIST leg of an airdrop and waits for valid recipients',
+        'quotes a dispenser create with the params used by review',
+        'quotes the dispenser owner action shown by its Fees card',
+        'quotes the selected ownership sale action',
+    ]),
+    ...pins('test/unit/routes/feesCard.liveQuote.ordersAndLists.test.jsx', PARITY_FX15, [
+        'quotes CallbackForm with the same CALLBACK params used for review',
+        'quotes CreateOrderForm after both order legs are valid',
+        'quotes CrossChainOrderForm on the give chain',
+        'gates SweepForm until the destination is valid, then quotes SWEEP',
+        'quotes a shared ListRenameForm with its extracted format 5 params',
+        'quotes ListShareForm with its extracted format 2 params',
+        'quotes BetFeedDetail with the BET v2 params produced by the host builder',
+        'quotes PlaceOrderPanel and review composes the exact quoted action data',
+    ]),
+    ...pins('test/unit/routes/feesCard.liveQuote.test.jsx', PARITY_FX15, [
+        'renders a venue quote in a real list form',
+    ]),
+    ...pins('test/unit/routes/listFees.beforeReview.test.jsx', PARITY_FX15, [
+        'shows the protocol fee in Speed and Fees before review, never Priced at review',
+        'shows the fee even while the form cannot be submitted (not the owner)',
+        'Edit of a shared list shows the shared-edit fee before anything is entered',
+        'Edit of a shared list adds the per-item gas for each member added',
+        'Fork by the owner of a shared list pays the shared-edit fee too',
+    ]),
+    ...pins('test/unit/components/onboardingLayoutGuards.test.js', PARITY_FX16, [
+        'ends create and import on the same donation notice page',
+    ]),
+    ...pins('test/unit/popup/App.onboardingHolds.test.jsx', PARITY_FX16, [
+        'keeps a create screen through its own write in flight',
+        'keeps a create screen on its donation notice when its own announcement lands after the reply',
+    ]),
+    ...pins('test/unit/routes/CreateWallet.lifecycle.test.jsx', PARITY_FX16, [
+        'checks each requested position without revealing a wrong answer',
+        'allows only one persistence request while creation is in flight',
+        'clears wallet secrets from component state after persistence',
+    ]),
+    ...pins('test/unit/routes/FreeWalletMigration.flow.test.jsx', PARITY_FX16, [
+        'imports a 12-word legacy phrase through the FreeWallet wallet type',
+    ]),
+    ...pins('test/unit/routes/ImportWallet.backupPointer.test.jsx', PARITY_FX16, [
+        'an add restores the chosen file through the host, never the pointer path, and ends on the notice',
+    ]),
+    ...pins('test/unit/routes/ImportWallet.backupRestore.flow.test.jsx', PARITY_FX16, [
+        'recovers from wrong-password and corrupt-file errors, then lists the restored wallet',
+    ]),
+    ...pins('test/unit/routes/ImportWallet.backupTab.test.jsx', PARITY_FX16, [
+        'shows a Wallet password field in place with its reason, then restores under that password',
+    ]),
+    ...pins('test/unit/routes/ImportWallet.emptyPassphrase.test.jsx', PARITY_FX16, [
+        'shows the notice before restore settles and refreshes Home after a late apply',
+    ]),
+    ...pins('test/unit/routes/ImportWallet.flow.test.jsx', PARITY_FX16, [
+        'imports by recovery phrase and reaches Home with the wallet name',
+        'imports by WIF private key and reaches Home with the wallet name',
+    ]),
+    ...pins('test/unit/routes/ImportWallet.secretLifecycle.test.jsx', PARITY_FX16, [
+        'locks same-tick submissions before the busy render commits',
+        'catches a rejected continuation and makes Continue retryable',
+    ]),
+    ...pins('test/unit/routes/Onboarding.accessibility.test.jsx', PARITY_FX16, [
+        'has no serious violations in every create-wallet step and the confirm grid',
+        'has no serious violations in the import completion step',
+    ]),
+    ...pins('test/unit/routes/Onboarding.keyboard.test.jsx', PARITY_FX16, [
+        'follows the visual tab order and advances on Enter only with valid input',
+        'does not let an iOS swipe bypass the completion notice',
+        'focuses each lane heading, follows tab order, and imports on Enter only when valid',
+        'does not let an iOS swipe bypass the import completion notice',
+    ]),
+    ...pins('test/unit/web/addWalletActivation.flow.test.jsx', PARITY_FX16, [
+        'defaults a second wallet to Wallet 2 and keeps the header reactive while switching',
     ]),
     ...pins('test/unit/components/formStandard.advanced.test.jsx', PARITY_H1, [
         'stays off and locked on Dogecoin, and composes no rbf at all',
