@@ -99,7 +99,7 @@ const messages = {
     "screen.CoSignerProvision.accountValues": "에이전트 계정 값",
     "screen.CoSignerProvision.agentPublicKey": "에이전트 공개 키",
     "screen.CoSignerProvision.agentPublicKeyHelp": "02 또는 03으로 시작하는 66자리 16진수 압축 공개 키를 입력하세요. 지갑 연결을 설정할 때 에이전트가 이 키를 표시합니다.",
-    "screen.CoSignerProvision.agentPublicKeyPlaceholder": "02에이비시디이에프…",
+    "screen.CoSignerProvision.agentPublicKeyPlaceholder": "02abcdef…",
     "screen.CoSignerProvision.allowedOutputError": "허용된 출력 #{number}: {error}",
     "screen.CoSignerProvision.allowedRecipientError": "허용된 수신자 #{number}: {error}",
     "screen.CoSignerProvision.backToForm": "양식으로 돌아가기",
