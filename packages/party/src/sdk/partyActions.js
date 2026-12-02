@@ -381,6 +381,31 @@ function sideAsset(params, side, config) {
     return tick || config.nativeAsset;
 }
 
+function oracleDispenserFee(actionData, composed) {
+    const params = actionData?.params ?? {};
+    const oracleAddress = String(params.ORACLE_ADDRESS ?? '').trim();
+    if (String(actionData?.action ?? '').toUpperCase() !== 'DISPENSER'
+        || String(params.VERSION ?? '0') !== '0' || !oracleAddress) {
+        return null;
+    }
+    const response = composed?.composed ?? {};
+    const fee = parseInteger(
+        response.btc_out ?? response.doge_out,
+        'Oracle dispenser protocol output',
+    );
+    if (fee === 0n) return null;
+    const value = fee <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(fee) : fee.toString();
+    return {
+        output: { address: oracleAddress, value },
+        quote: {
+            valid: true,
+            oracleAddress,
+            requiredFeeSats: value,
+            belowDust: false,
+        },
+    };
+}
+
 function orderExpiration(value, now, config, action) {
     if (value === undefined || value === '') return DEFAULT_ORDER_EXPIRATION;
     const parsed = Number(value);
@@ -947,6 +972,10 @@ export async function composePartyActionForConfirm({ sdk, actionData, encoderOpt
         utxos: encoderOpts.utxos,
         customOutputs: encoderOpts.customOutputs,
     });
+    const oracleFee = oracleDispenserFee(actionData, composed);
+    const expectedOutputs = oracleFee
+        ? [...(composed.expectedOutputs ?? []), oracleFee.output]
+        : composed.expectedOutputs;
     return {
         actionString: composed.actionString,
         approvedActionString: composed.actionString,
@@ -963,10 +992,10 @@ export async function composePartyActionForConfirm({ sdk, actionData, encoderOpt
         revealOpts: null,
         revealPsbt: null,
         envelope: null,
-        oracleFeeQuote: null,
+        oracleFeeQuote: oracleFee?.quote ?? null,
         adsPlan: { canSubmit: false },
         expectedOutputs: buildExpectedOutputs({
-            customOutputs: composed.expectedOutputs,
+            customOutputs: expectedOutputs,
             encoding: composed.encoding,
         }),
         releaseEncoderInputs: undefined,
