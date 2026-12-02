@@ -290,6 +290,15 @@ function canonicalEndpoint(value) {
     }
 }
 
+function endpointFailureNames(failures) {
+    const labels = {
+        explorer: t('settings.endpoints.explorerUrl'),
+        encoder: t('settings.endpoints.encoderUrl'),
+        hub: t('settings.endpoints.hubUrl'),
+    };
+    return failures.map(({ which }) => labels[which]).filter(Boolean).join(', ');
+}
+
 function ChainEndpointBlock({ descriptor, override, onSave }) {
     const defaults = {
         explorerUrl: sdkLib.joinEndpoint(descriptor.explorer),
@@ -333,6 +342,16 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
         defaults.encoderUrl,
         defaults.hubUrl,
     ]);
+
+    useEffect(() => {
+        const failures = globalThis.xchainEndpointSaveBridge?.takeNotice?.(descriptor.id);
+        if (Array.isArray(failures) && failures.length > 0) {
+            form.fail(t('settings.endpoints.endpointCheckFailed', {
+                servers: endpointFailureNames(failures),
+            }));
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [descriptor.id]);
 
     const isCustom = Boolean(override?.custom);
     const networkSuffix = descriptor.networkKind !== 'mainnet'
@@ -388,22 +407,27 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
             hubUrl: next.hubUrl !== persisted.hubUrl ? next.hubUrl : undefined,
             chain: descriptor,
         };
-        setChecking(true);
-        const checked = await checkEndpoints(changed, { fetch: globalThis.fetch });
-        setChecking(false);
-        if (!checked.ok) {
-            const names = checked.failures.map(({ which }) => ({
-                explorer: t('settings.endpoints.explorerUrl'),
-                encoder: t('settings.endpoints.encoderUrl'),
-                hub: t('settings.endpoints.hubUrl'),
-            })[which]).join(', ');
-            form.fail(t('settings.endpoints.endpointCheckFailed', { servers: names }));
-            return;
+        const deferred = globalThis.xchainEndpointSaveBridge?.stage?.({
+            chainId: descriptor.id,
+            previous: override ?? { ...persisted, custom: false },
+            changed,
+        }) === true;
+        if (!deferred) {
+            setChecking(true);
+            const checked = await checkEndpoints(changed, { fetch: globalThis.fetch });
+            setChecking(false);
+            if (!checked.ok) {
+                form.fail(t('settings.endpoints.endpointCheckFailed', {
+                    servers: endpointFailureNames(checked.failures),
+                }));
+                return;
+            }
         }
         setSaving(true);
         try {
             await onSave({ ...next, custom: !matchesDefault });
         } catch (err) {
+            if (deferred) globalThis.xchainEndpointSaveBridge?.cancel?.(descriptor.id);
             setDraft(persisted);
             form.fail(userFacingMessage(err, 'Could not save these endpoints. Try again.'));
         } finally {
