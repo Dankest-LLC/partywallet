@@ -35,6 +35,7 @@ import {
     Textarea,
 } from '@xchain-wallet/core/ui';
 import { detectQrContent } from '../../uri/detectQrContent.js';
+import { normalizeBip21Amount } from '../../uri/bip21.js';
 import { resolvePaymentChain } from '../../uri/paymentChain.js';
 import { parseXchainUri, hardenUriIntentText, safeChainIdParam } from '../../uri/xchainUri.js';
 import { neutralizeControlText } from '../utils/textHardening.js';
@@ -74,13 +75,71 @@ export function ScanRoute({ onClassified, onBack, chainRegistry, embedded = fals
     const [pasteError, setPasteError] = useState(/** @type {string | null} */ (null));
     const pasteRef = useRef(/** @type {HTMLTextAreaElement | null} */ (null));
     const claimedRef = useRef(false);
+    const parsingFreewalletRef = useRef(false);
 
     const classify = useCallback((raw) => {
-        if (claimedRef.current) return;
+        if (claimedRef.current || parsingFreewalletRef.current) return;
         const text = typeof raw === 'string' ? raw.trim() : '';
         if (!text) return;
         const registry = chainRegistry || DEFAULT_CHAIN_REGISTRY;
         const detected = detectQrContent(text, { chainRegistry: registry });
+
+        const freewalletScheme = /^(counterparty|dogeparty):/i.exec(text)?.[1].toLowerCase();
+        if (freewalletScheme) {
+            parsingFreewalletRef.current = true;
+            // PartyWallet fork seam: Route FreeWallet payment QR codes through the shared parser.
+            void import('../../../../party/src/links/freewalletLinks.js').then(({ parseFreewalletLink }) => {
+                const intent = parseFreewalletLink(text);
+                if (claimedRef.current) return;
+                if (intent?.kind !== 'payment') {
+                    setStatus(t('scan.error.paymentRequest'));
+                    return;
+                }
+                const resolved = resolvePaymentChain({
+                    address: intent.address,
+                    scheme: intent.chainFamily,
+                    chainRegistry: registry,
+                });
+                if (!resolved.valid) {
+                    setStatus(t('scan.error.paymentRequest'));
+                    return;
+                }
+                const nativeTick = intent.chainFamily === 'bitcoin' ? 'BTC' : 'DOGE';
+                const tick = neutralizeControlText(intent.asset || nativeTick).toUpperCase();
+                if (!tick || tickerReferenceError(tick, { allowRef: true })) {
+                    setStatus(t('scan.error.paymentRequest'));
+                    return;
+                }
+                let amount;
+                try {
+                    amount = normalizeBip21Amount(intent.amount, tick === nativeTick ? 8 : 18);
+                } catch {
+                    setStatus(t('scan.error.paymentRequest'));
+                    return;
+                }
+                const requestMessage = intent.message ?? intent.label;
+                claimedRef.current = true;
+                setStopped(true);
+                onClassified({
+                    kind: 'send',
+                    address: intent.address,
+                    amount,
+                    tick,
+                    chainId: resolved.chainId,
+                    memo: typeof intent.memo === 'string'
+                        ? neutralizeControlText(intent.memo)
+                        : intent.memo,
+                    requestMessage: typeof requestMessage === 'string'
+                        ? neutralizeControlText(requestMessage)
+                        : requestMessage,
+                });
+            }).catch(() => {
+                setStatus(t('scan.error.paymentRequest'));
+            }).finally(() => {
+                parsingFreewalletRef.current = false;
+            });
+            return;
+        }
 
         // xchain: URIs use the richer parser so we get the send/receive
         // intent split + chainId/tick breakdown that detectQrContent
