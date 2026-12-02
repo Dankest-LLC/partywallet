@@ -21,7 +21,7 @@ serial_for() {
     [ -n "$serial" ] && { printf '%s' "$serial"; return; }
     while read -r serial state _; do
         [ "$state" = device ] || continue
-        characteristics="$(adb_for "$serial" shell getprop ro.build.characteristics 2>/dev/null || true)"
+        characteristics="$(adb_for "$serial" shell getprop ro.build.characteristics </dev/null 2>/dev/null || true)"
         if { [ "$role" = WEAR_WATCH_SERIAL ] && [[ "$characteristics" == *watch* ]]; } \
             || { [ "$role" = WEAR_PHONE_SERIAL ] && [[ "$characteristics" != *watch* ]]; }; then
             printf '%s' "$serial"
