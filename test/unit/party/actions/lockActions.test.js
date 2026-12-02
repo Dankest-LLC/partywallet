@@ -119,7 +119,7 @@ describe('PartyWallet description lock composition', () => {
         expect(calls).toEqual([]);
     });
 
-    it('resends the current description when locking supply after a description lock', async () => {
+    it('omits the locked description when locking supply after a description lock', async () => {
         const calls = [];
         const description = 'PartyWallet proof named asset';
         const sdk = counterpartySdk(calls, { description, description_locked: true });
@@ -134,8 +134,8 @@ describe('PartyWallet description lock composition', () => {
             asset: TICK,
             quantity: '0',
             lock: 'true',
-            description,
         });
+        expect(compose.searchParams.has('description')).toBe(false);
     });
 });
 

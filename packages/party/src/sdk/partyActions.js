@@ -233,11 +233,6 @@ async function issuanceRequest({ actionData, query, config, source, normalizeAdd
             throw partyUnsupported(action, 'The selected ISSUE locks have no protocol issuance equivalent');
         }
         const info = await assetInfo(query, config, asset);
-        const preserveDescription = config.protocol === 'counterparty'
-            && locks.supply && !locks.description
-            && (info?.description_locked === true || info?.description_locked === 1)
-            ? String(info?.description ?? '')
-            : undefined;
         return {
             method: 'issuance',
             params: {
@@ -246,7 +241,6 @@ async function issuanceRequest({ actionData, query, config, source, normalizeAdd
                 divisible: assetInfoDivisible(info, asset),
                 ...(locks.supply ? { lock: true } : {}),
                 ...(locks.description ? { description: 'LOCK_DESCRIPTION' } : {}),
-                ...(preserveDescription !== undefined ? { description: preserveDescription } : {}),
             },
         };
     }
