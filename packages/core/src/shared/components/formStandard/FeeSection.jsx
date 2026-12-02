@@ -15,6 +15,7 @@
 // pay-in-coin switch. The Total lives on the confirm screen, never here.
 
 import { useContext } from 'react';
+import { partyFieldShown } from '../../../../../party/src/fields/protocolFields.js';
 import { formatCoinBaseUnits, formatFeesTotal, selectedNetworkFee } from '../../../flows/feesCard.js';
 import { normalizeProtocolFee } from '../../../flows/protocolFeeRow.js';
 import { formatWithThousands } from '../../utils/amountFormat.js';
@@ -383,13 +384,13 @@ function FeeSectionContent({
         >
             {selector}
             {networkLine}
-            {protocol ? <ProtocolFee protocol={protocol} fiat={fiat} /> : null}
+            {protocol ? <ProtocolFee protocol={protocol} fiat={fiat} chainId={chainId} /> : null}
             {children}
         </FormSection>
     );
 }
 
-function ProtocolFee({ protocol, fiat }) {
+function ProtocolFee({ protocol, fiat, chainId }) {
     const {
         xchain, nativeAmount, ticker, payInNative, pending, unavailable, nativeFeeProps,
     } = protocol;
@@ -429,7 +430,8 @@ function ProtocolFee({ protocol, fiat }) {
                     {t('flows.protocolFee.unverifiedNotice')}
                 </p>
             ) : null}
-            {protocol.showSwitch ? (
+            {/* PartyWallet fork seam: Hide unsupported protocol fee payment controls. */}
+            {protocol.showSwitch && partyFieldShown('fee', 'payProtocolFeeInCoin', chainId) ? (
                 <Switch
                     className={styles.protocolSwitch}
                     label={t('flows.protocolFee.toggleLabel', { ticker })}
