@@ -535,7 +535,7 @@ const messages = {
         "Na extensão de navegador, agrupa as edições de rótulos e contatos em um único pedido de publicação na blockchain por janela de desbloqueio, mantendo disponíveis a publicação e a restauração manuais em Backup.",
     "settings.privacy.hapticFeedback": "Resposta tátil",
     "settings.privacy.allowVibrationForTapSuccess":
-        "Permite vibração em toques, sucessos, avisos e erros quando houver suporte; as configurações de redução de movimento do sistema ou do aplicativo suprimem a resposta tátil.",
+        "Permite vibração em toques, sucessos, avisos e erros quando houver suporte; as configurações de redução de movimento do OS ou do aplicativo suprimem a resposta tátil.",
     "settings.privacy.allowCoingeckoRequestsForNative":
         "Permite requisições à CoinGecko para detalhes da moeda nativa, cotações alternativas em moeda fiduciária e alertas de preço ativados; desativar isto bloqueia essas requisições e oculta os detalhes e o gráfico, mas as cotações de oráculos na blockchain, obtidas pelo explorador, ainda podem aparecer.",
     "settings.privacy.fetchTokenMetadata": "Buscar metadados de tokens",
@@ -919,7 +919,7 @@ const messages = {
     "settings.backup.theLabelsContactsAreEncrypted":
         "Os rótulos e os contatos são criptografados com uma chave derivada da semente desta carteira e guardados na blockchain. Somente quem já tem a sua semente consegue descriptografá-los. A transação paga uma taxa de rede.",
     "settings.backup.decryptsTheLabelsContactsFile":
-        "Descriptografa o ARQUIVO de rótulos e contatos que a semente desta carteira publicou na rede abaixo, se houver, e mescla o que encontrar nesta carteira. Nada do que já está aqui é removido.",
+        "Descriptografa o FILE de rótulos e contatos que a semente desta carteira publicou na rede abaixo, se houver, e mescla o que encontrar nesta carteira. Nada do que já está aqui é removido.",
     "settings.thisWallet.useAtLeastCharactersA":
         "Use pelo menos {MIN_WALLET_PASSWORD_LENGTH} caracteres. Uma senha exclusiva e mais longa é mais forte. Guarde-a em segurança, porque ela não pode ser recuperada.",
     "settings.thisWallet.anExtendedPublicKeyDoes":

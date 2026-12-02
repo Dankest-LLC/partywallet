@@ -17,8 +17,8 @@ const localeUnderTest = 'pt-BR';
 const expectedNamespaces = [
     'accountPicker.js',
     'actionDetail.js',
-    'actionsMenu.js',
     'actionWarnings.js',
+    'actionsMenu.js',
     'addressDiscovery.js',
     'addressList.js',
     'addressPreferences.js',
@@ -31,9 +31,73 @@ const expectedNamespaces = [
     'batch.js',
     'betCreate.js',
     'bridgeOrigin.js',
+    'coSigner.js',
     'commandPalette.js',
     'common.js',
     'components.js',
+    'composeMessage.js',
+    'confirmStandard.js',
+    'createWallet.js',
+    'crossChainOrder.js',
+    'crossChainSwap.js',
+    'demo.js',
+    'desktopUpdate.js',
+    'dispenserExplorer.js',
+    'dispenserForm.js',
+    'errors.js',
+    'execute.js',
+    'extension.js',
+    'firstPaint.js',
+    'flows.js',
+    'gatedPublish.js',
+    'governance.js',
+    'hardwareConnect.js',
+    'hardwareManage.js',
+    'hardwareSign.js',
+    'history.js',
+    'home.js',
+    'importWallet.js',
+    'issue.js',
+    'keyboard.js',
+    'locked.js',
+    'manageToken.js',
+    'market.js',
+    'migration.js',
+    'multisig.js',
+    'mySwaps.js',
+    'onboarding.js',
+    'palette.js',
+    'panic.js',
+    'parallelComposer.js',
+    'pending.js',
+    'preflightCopy.js',
+    'projectRoster.js',
+    'publishFile.js',
+    'pwaInstall.js',
+    'receive.js',
+    'renameAccount.js',
+    'renameWallet.js',
+    'routes.js',
+    'scan.js',
+    'send.js',
+    'settings.js',
+    'shell.js',
+    'signerSelect.js',
+    'siteRequest.js',
+    'stakeNew.js',
+    'tokenDetail.js',
+    'tokenMarket.js',
+    'transactionStatus.js',
+    'txTimeline.js',
+    'ui.js',
+    'unbindForm.js',
+    'undoSend.js',
+    'uploadMethod.js',
+    'verifySignature.js',
+    'walletDetails.js',
+    'walletMenu.js',
+    'walletPicker.js',
+    'watch.js',
 ];
 const sdkActionNames = new Set([
     'ADDRESS', 'AIRDROP', 'BATCH', 'BET', 'BROADCAST', 'CALLBACK', 'COINPAY',
@@ -141,6 +205,13 @@ describe('Portuguese (Brazil) locale', () => {
         await expect(setLocale(localeUnderTest)).resolves.toBe(localeUnderTest);
         expect(getLocale()).toBe(localeUnderTest);
         expect(t('common.back')).toBe(ptBR['common.back']);
+    });
+
+    it('tests every top-level namespace file Portuguese has', () => {
+        const namespaces = Object.keys(portugueseByName)
+            .filter((name) => Object.keys(englishByName[name] ?? {}).length > 0)
+            .sort();
+        expect(expectedNamespaces).toEqual(namespaces);
     });
 
     it('has exactly this row namespace set and every file is non-empty', () => {
