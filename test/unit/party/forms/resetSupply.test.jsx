@@ -84,7 +84,8 @@ function makeMessaging() {
                 { tick: 'PARTIAL', totalSupply: '1000', divisibility: 0, locked: false },
                 { tick: 'LOCKED', totalSupply: '1000', divisibility: 0, locked: true },
             ]
-            : [{ tick: 'BETA', totalSupply: '250000000', divisibility: 8, locked: false }])),
+            : [{ tick: 'BETA', totalSupply: '2.50000000', divisibility: 8, locked: false }])),
+        getTokenInfo: vi.fn(async () => null),
         composeForConfirm: vi.fn(() => new Promise(() => {})),
     };
     return new Proxy(methods, {
@@ -95,8 +96,7 @@ function makeMessaging() {
     });
 }
 
-function mountResetSupply() {
-    const messaging = makeMessaging();
+function mountResetSupply(messaging = makeMessaging()) {
     render(
         <MessagingProvider shell="web" messaging={messaging}>
             <ResetSupplyForm walletId="wallet-1" onBack={() => {}} />
@@ -130,7 +130,7 @@ describe('PartyWallet reset supply form', () => {
                         { tick: 'PARTIAL', totalSupply: '1000', locked: false },
                         { tick: 'LOCKED', totalSupply: '1000', locked: true },
                     ]
-                    : [{ tick: 'BETA', totalSupply: '250000000', locked: false }],
+                    : [{ tick: 'BETA', totalSupply: '2.50000000', divisibility: 8, locked: false }],
             })),
         });
 
@@ -177,5 +177,45 @@ describe('PartyWallet reset supply form', () => {
         expect(screen.getByRole('button', { name: 'BETA' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'PARTIAL' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'LOCKED' })).not.toBeInTheDocument();
+    });
+
+    it('lists the F3 Dogeparty numeric asset when detail supplies the current total', async () => {
+        const chainId = 'dogecoin-regtest';
+        const tick = 'A95428956661684100';
+        const owner = { ...ADDRESSES['dogecoin-mainnet'][0], id: 'doge-regtest-owner' };
+        const messaging = makeMessaging();
+        messaging.getAddressesByChain.mockResolvedValue({ [chainId]: [owner] });
+        messaging.getActiveAddresses.mockResolvedValue({ [chainId]: owner.id });
+        messaging.getOwnedTokens.mockImplementation(async ({ chainId: requestedChainId }) => (
+            requestedChainId === chainId
+                ? [{ tick, totalSupply: null, divisibility: 8, locked: false }]
+                : []
+        ));
+        messaging.getTokenInfo.mockResolvedValue({
+            tick,
+            totalSupply: '10.00000000',
+            divisibility: 8,
+        });
+        messaging.getWalletBalances.mockResolvedValue({
+            [chainId]: [{
+                address: owner.address,
+                balances: {
+                    native: { tick: 'DOGE', quantity: '1' },
+                    tokens: [{ tick, quantity: '1000000000' }],
+                },
+            }],
+        });
+        mountResetSupply(messaging);
+
+        fireEvent.click(await screen.findByRole('button', { name: /Token: Select a token/i }));
+        fireEvent.click(await screen.findByRole('button', { name: tick }));
+
+        expect(await screen.findByLabelText('From address')).toHaveValue(
+            owner.address,
+        );
+        expect(messaging.getTokenInfo).toHaveBeenCalledWith({
+            chainId,
+            tick,
+        });
     });
 });
