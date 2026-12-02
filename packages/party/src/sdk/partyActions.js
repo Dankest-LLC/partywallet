@@ -3,11 +3,11 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import { buildExpectedOutputs } from '../../../core/src/flows/confirmChecks.js';
+import { PARTY_ORDER_EXPIRATION_BY_PROTOCOL } from '../fields/protocolFields.js';
 import { protocolToWalletAddress } from './addressForms.js';
 import { freeFairmintAmountRefusal } from './partyActionRefusals.js';
 
-const MAX_ORDER_EXPIRATION = 8064;
-const DEFAULT_ORDER_EXPIRATION = MAX_ORDER_EXPIRATION;
+const DEFAULT_ORDER_EXPIRATION = 8064;
 
 function partyUnsupported(action, message) {
     const error = new Error(message);
@@ -286,6 +286,26 @@ function broadcastRequest({ actionData, now }) {
     };
 }
 
+function addressPreferencesRequest({ actionData, now }) {
+    const params = actionData.params ?? {};
+    assertOnly(params, [
+        'FEE_PREFERENCE', 'REQUIRE_MEMO', 'DISPENSER_PREFERENCE', 'MEMO',
+    ], actionData.action);
+    const requireMemo = String(params.REQUIRE_MEMO ?? '');
+    if (requireMemo !== '0' && requireMemo !== '1') {
+        throw new TypeError('Require memo preference must be 0 or 1');
+    }
+    return {
+        method: 'broadcast',
+        params: {
+            timestamp: Math.floor(now / 1000),
+            value: -1,
+            fee_fraction: 0,
+            text: `options ${requireMemo}`,
+        },
+    };
+}
+
 async function dividendRequest({ actionData, query, config }) {
     const params = actionData.params ?? {};
     assertOnly(params, ['TICK', 'DIVIDEND_TICK', 'AMOUNT', 'MEMO'], actionData.action);
@@ -334,11 +354,12 @@ function orderExpiration(value, now, config, action) {
     if (value === undefined || value === '') return DEFAULT_ORDER_EXPIRATION;
     const parsed = Number(value);
     if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new TypeError('Order expiration is invalid');
-    const blockSeconds = config.protocol === 'counterparty' ? 600 : 60;
-    const blocks = parsed > MAX_ORDER_EXPIRATION
-        ? Math.ceil((parsed - Math.floor(now / 1000)) / blockSeconds)
+    const limits = PARTY_ORDER_EXPIRATION_BY_PROTOCOL[config.protocol];
+    if (!limits) throw partyUnsupported(action, 'Order expiration has no protocol limit');
+    const blocks = parsed > limits.capBlocks
+        ? Math.ceil((parsed - Math.floor(now / 1000)) / limits.blockSeconds)
         : parsed;
-    if (blocks < 1 || blocks > MAX_ORDER_EXPIRATION) {
+    if (blocks < 1 || blocks > limits.capBlocks) {
         throw partyUnsupported(action, 'Order expiration is outside the protocol limit');
     }
     return blocks;
@@ -812,6 +833,7 @@ export function partyActionRoute(actionData) {
     if (action === 'MINT') return { capabilityAction: 'mint', method: 'issuance' };
     if (action === 'DESTROY') return { capabilityAction: 'destroy', method: 'destroy' };
     if (action === 'BROADCAST') return { capabilityAction: 'broadcast', method: 'broadcast' };
+    if (action === 'ADDRESS') return { capabilityAction: 'broadcast', method: 'broadcast' };
     if (action === 'DIVIDEND') return { capabilityAction: 'dividend', method: 'dividend' };
     if (action === 'SWEEP') return { capabilityAction: 'sweep', method: 'sweep' };
     if (action === 'DISPENSE') return { capabilityAction: 'dispense', method: 'dispense' };
@@ -863,6 +885,7 @@ export async function mapPartyActionRequest({
     case 'MINT': return issuanceRequest(common);
     case 'DESTROY': return destroyRequest(common);
     case 'BROADCAST': return broadcastRequest(common);
+    case 'ADDRESS': return addressPreferencesRequest(common);
     case 'DIVIDEND': return dividendRequest(common);
     case 'SWEEP': return sweepRequest(common);
     case 'ORDER': return orderRequest(common);
@@ -889,6 +912,7 @@ export async function composePartyActionForConfirm({ sdk, actionData, encoderOpt
         change: encoderOpts.change ?? source,
         fee: encoderOpts.fee,
         feePerKb: encoderOpts.feePerKb,
+        rbf: encoderOpts.rbf,
         utxos: encoderOpts.utxos,
         customOutputs: encoderOpts.customOutputs,
     });

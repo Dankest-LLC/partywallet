@@ -220,6 +220,15 @@ const CASES = [
         expected: { timestamp: 1700000000, value: -1, fee_fraction: 0, text: 'PartyWallet fixture' },
     },
     {
+        name: 'require memo preference',
+        route: 'broadcast',
+        actionData: { action: 'ADDRESS', params: {
+            VERSION: '0', FEE_PREFERENCE: '2', REQUIRE_MEMO: '1',
+            DISPENSER_PREFERENCE: '1', MEMO: '',
+        } },
+        expected: { timestamp: 1700000000, value: -1, fee_fraction: 0, text: 'options 1' },
+    },
+    {
         name: 'dividend',
         route: 'dividend',
         actionData: { action: 'DIVIDEND', params: {
@@ -366,6 +375,53 @@ describe.each([
 });
 
 describe('PartyWallet action routing and capability gates', () => {
+    it.each([
+        ['Counterparty', counterpartySdk, CP_SOURCE, 65_535],
+        ['Dogeparty', dogepartySdk, DOGE_SOURCE, 129_600],
+    ])('accepts the measured %s order expiration cap and refuses one block more', async (
+        _protocol, sdkFactory, source, cap,
+    ) => {
+        const actionData = { action: 'ORDER', params: {
+            VERSION: '0', GIVE_TICK: 'PWFIXTURE', GIVE_AMOUNT: '1',
+            GET_TICK: '', GET_AMOUNT: '2', EXPIRATION: String(cap),
+        } };
+        const calls = [];
+        const sdk = sdkFactory(calls);
+
+        await expect(sdk.party.composeAction('order', composeOptions(actionData, source)))
+            .resolves.toMatchObject({ psbt: expect.stringMatching(/^70736274ff/) });
+        actionData.params.EXPIRATION = String(cap + 1);
+        await expect(sdk.party.composeAction('order', composeOptions(actionData, source)))
+            .rejects.toMatchObject({ code: 'PARTY_UNSUPPORTED' });
+    });
+
+    it('signals replace-by-fee on every Counterparty input only when requested', async () => {
+        const actionData = { action: 'BROADCAST', params: {
+            VERSION: '0', MESSAGE: 'replaceable fixture',
+        } };
+        const final = await counterpartySdk([]).party.composeAction(
+            'broadcast', composeOptions(actionData, CP_SOURCE),
+        );
+        const replaceable = await counterpartySdk([]).party.composeAction(
+            'broadcast', { ...composeOptions(actionData, CP_SOURCE), rbf: true },
+        );
+        const sequences = (result) => bitcoin.Psbt.fromHex(result.psbt).data.globalMap
+            .unsignedTx.tx.ins.map((input) => input.sequence);
+
+        expect(sequences(final).every((sequence) => sequence === 0xffff_ffff)).toBe(true);
+        expect(sequences(replaceable).every((sequence) => sequence === 0xffff_fffd)).toBe(true);
+    });
+
+    it('refuses an invalid require-memo preference before compose', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls);
+
+        await expect(sdk.party.composeAction('broadcast', composeOptions({
+            action: 'ADDRESS', params: { REQUIRE_MEMO: '2' },
+        }, CP_SOURCE))).rejects.toThrow('Require memo preference must be 0 or 1');
+        expect(calls).toEqual([]);
+    });
+
     const dispenserAction = (getAddress) => ({
         action: 'DISPENSER',
         params: {
@@ -499,11 +555,15 @@ describe('PartyWallet action routing and capability gates', () => {
             vault: {},
             chainId: 'bitcoin-testnet',
             actionData: { action: 'BROADCAST', params: { VERSION: '0', MESSAGE: 'through seam' } },
-            encoderOpts: { pubkey: PUBLIC_KEY, change: CP_SOURCE, feePerKb: 1000 },
+            encoderOpts: { pubkey: PUBLIC_KEY, change: CP_SOURCE, feePerKb: 1000, rbf: true },
             source: CP_SOURCE,
         });
 
         expect(composed.psbt).toMatch(/^70736274ff/);
+        const transaction = bitcoin.Transaction.fromBuffer(
+            bitcoin.Psbt.fromHex(composed.psbt).data.globalMap.unsignedTx.toBuffer(),
+        );
+        expect(transaction.ins.every((input) => input.sequence === 0xffff_fffd)).toBe(true);
         expect(calls.some((url) => url.pathname.endsWith('/compose/broadcast'))).toBe(true);
     });
 

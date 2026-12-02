@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest';
 import {
     PARTY_FIELD_KEYS_BY_VIEW,
     PARTY_FIELD_PROTOCOLS,
+    PARTY_ORDER_EXPIRATION_BY_PROTOCOL,
     partyFieldShown,
+    partyOrderExpirationForChain,
     protocolForChain,
 } from '../../../../packages/party/src/fields/protocolFields.js';
 
@@ -46,11 +48,8 @@ const EXPECTED_PROTOCOLS = {
     'dispensers-list.tokenPayment': NEITHER,
     'create-order.receiveAt': NEITHER,
     'create-order.ownership': NEITHER,
-    'create-order.longExpirationPresets': NEITHER,
     'create-order.allowBlockLists': NEITHER,
     'create-order.memo': NEITHER,
-    'market.oneWeekExpiration': COUNTERPARTY,
-    'market.oneMonthExpiration': COUNTERPARTY,
     'cancel-order.memo': NEITHER,
     'advanced.issueXchainFields': NEITHER,
     'advanced.lockDescription': COUNTERPARTY,
@@ -74,7 +73,7 @@ const EXPECTED_PROTOCOLS = {
 describe('PartyWallet protocol field table', () => {
     it('lists every audited field with its supported protocols', () => {
         expect(PARTY_FIELD_PROTOCOLS).toEqual(EXPECTED_PROTOCOLS);
-        expect(Object.keys(PARTY_FIELD_PROTOCOLS)).toHaveLength(53);
+        expect(Object.keys(PARTY_FIELD_PROTOCOLS)).toHaveLength(50);
         expect(Object.isFrozen(PARTY_FIELD_PROTOCOLS)).toBe(true);
         for (const protocols of Object.values(PARTY_FIELD_PROTOCOLS)) {
             expect(Object.isFrozen(protocols)).toBe(true);
@@ -88,6 +87,20 @@ describe('PartyWallet protocol field table', () => {
         for (const keys of Object.values(PARTY_FIELD_KEYS_BY_VIEW)) {
             expect(Object.isFrozen(keys)).toBe(true);
         }
+    });
+});
+
+describe('order expiration limits', () => {
+    it('exports measured caps and chain block times per protocol', () => {
+        expect(PARTY_ORDER_EXPIRATION_BY_PROTOCOL).toEqual({
+            counterparty: { capBlocks: 65_535, blockSeconds: 600 },
+            dogeparty: { capBlocks: 129_600, blockSeconds: 60 },
+        });
+        expect(partyOrderExpirationForChain('bitcoin-mainnet'))
+            .toBe(PARTY_ORDER_EXPIRATION_BY_PROTOCOL.counterparty);
+        expect(partyOrderExpirationForChain('dogecoin-testnet'))
+            .toBe(PARTY_ORDER_EXPIRATION_BY_PROTOCOL.dogeparty);
+        expect(partyOrderExpirationForChain('litecoin-mainnet')).toBeNull();
     });
 });
 
