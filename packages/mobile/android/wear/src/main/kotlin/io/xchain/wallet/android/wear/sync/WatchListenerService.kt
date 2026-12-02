@@ -59,7 +59,7 @@ class WatchListenerService : WearableListenerService() {
     internal fun receive(path: String, data: ByteArray) {
         val incoming = WatchPaths.classify(path) ?: return
         when (incoming.kind) {
-            WatchPaths.Kind.SNAPSHOT -> SnapshotStore(this).save(data)
+            WatchPaths.Kind.SNAPSHOT -> SnapshotStore(this).save(WatchRequestActions(this).filter(data))
             WatchPaths.Kind.DETAIL -> file("details", checkNotNull(incoming.key)).writeBytes(data)
             WatchPaths.Kind.IMAGE -> ImageCache(file("images")).receive(path, data)
             WatchPaths.Kind.STATE -> return
