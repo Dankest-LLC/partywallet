@@ -21,7 +21,7 @@
 
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { useEffect, useRef, useState, useMemo } from 'react';
-import { Button, Checkbox, FieldNote, Icon, InfoTip, ListPage, PageHeader, IconSelect, Screen, StatusMessage } from '@xchain-wallet/core/ui';
+import { Button, Checkbox, Icon, InfoTip, ListPage, PageHeader, IconSelect, Screen, StatusMessage } from '@xchain-wallet/core/ui';
 import { registry as registryLib } from '@xchain-wallet/core';
 // The Wallet Form Standard frame. Its
 // FormSection is the collapsible standard one, not ui/FormSection.jsx.
@@ -59,6 +59,7 @@ import styles from './IssueTokenForm.module.css';
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
 import { MAX_MEMO_LENGTH, memoLengthError } from '../utils/memoLimit.js';
 import { explorerReadFailure } from '../../sdk/explorerErrors.js';
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 
 const PROTOCOL_COIN_TICKER = { bitcoin: 'BTC', litecoin: 'LTC', dogecoin: 'DOGE' };
 const chainRegistry = registryLib.defaultRegistry();
@@ -416,7 +417,10 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
     }
 
     if (stage === 'review' || stage === 'submitting') {
-        const rows = writtenRows(actionParams, reviewBaseline);
+        // PartyWallet fork seam: Hide unsupported preferences from review.
+        const rows = writtenRows(actionParams, reviewBaseline, chainId);
+        const writesLegacyPreferences = partyFieldShown('address-preferences', 'protocolFeeHandling', chainId)
+            || partyFieldShown('address-preferences', 'dispenserPermissions', chainId);
         return (
             <ConfirmActionModal
                 phase={stage === 'submitting' || ownerLane.composing ? 'signing' : 'ready'}
@@ -450,7 +454,9 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
                         })),
                         ...(memo.trim() ? [{ label: 'Memo', value: memo.trim() }] : []),
                     ],
-                    notice: 'All three preferences are written together. Unchanged values are re-written with their current setting.',
+                    notice: writesLegacyPreferences
+                        ? 'All three preferences are written together. Unchanged values are re-written with their current setting.'
+                        : 'The incoming memo requirement is written for this address.',
                 }}
                 networkFee={feeEstimate?.coinAmount ? {
                     amount: String(feeEstimate.coinAmount), ticker: coinTicker, estimate: true,
@@ -492,6 +498,9 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
             onSubmit={handleReview}
             status={formError ? (
                 <StatusMessage variant="error" details={formErrorDetail || undefined}>{formError}</StatusMessage>
+            // PartyWallet fork seam: Keep read failures visible when legacy controls are hidden.
+            ) : currentError ? (
+                <StatusMessage variant="error">{currentError}</StatusMessage>
             ) : null}
             action={(
                 <FormAction icon={<Icon.PencilIcon />}>Update Preferences</FormAction>
@@ -527,29 +536,29 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
                 />
             )}
         >
-            <FormSection
-                id="protocol-fee"
-                title="Protocol Fee Handling"
-                icon={Icon.CoinsIcon}
-                {...formSections.bind('protocolFee')}
-                summary={feePref === '1' ? 'Destroy' : 'Donate (default)'}
-            >
-                {currentError ? (
-                    <FieldNote variant="error">{currentError}</FieldNote>
-                ) : null}
-                {/* The choices below start at this address's current settings, so
-                    there is no separate "Currently on the network" line. */}
-                <IconSelect
-                    label="How the protocol fee is handled"
-                    help="When this address pays a protocol fee, donate it to protocol development (the default) or destroy it, which removes it from supply for good."
-                    value={feePref}
-                    onChange={pick('fee', setFeePref)}
-                    options={[
-                        { value: '2', label: 'Donate to protocol development', icon: <Icon.HandshakeIcon /> },
-                        { value: '1', label: 'Destroy (reduces supply)', icon: <Icon.TrashIcon /> },
-                    ]}
-                />
-            </FormSection>
+            {/* PartyWallet fork seam: Hide protocol fee handling where the protocol refuses it. */}
+            {partyFieldShown('address-preferences', 'protocolFeeHandling', chainId) ? (
+                <FormSection
+                    id="protocol-fee"
+                    title="Protocol Fee Handling"
+                    icon={Icon.CoinsIcon}
+                    {...formSections.bind('protocolFee')}
+                    summary={feePref === '1' ? 'Destroy' : 'Donate (default)'}
+                >
+                    {/* The choices below start at this address's current settings, so
+                        there is no separate "Currently on the network" line. */}
+                    <IconSelect
+                        label="How the protocol fee is handled"
+                        help="When this address pays a protocol fee, donate it to protocol development (the default) or destroy it, which removes it from supply for good."
+                        value={feePref}
+                        onChange={pick('fee', setFeePref)}
+                        options={[
+                            { value: '2', label: 'Donate to protocol development', icon: <Icon.HandshakeIcon /> },
+                            { value: '1', label: 'Destroy (reduces supply)', icon: <Icon.TrashIcon /> },
+                        ]}
+                    />
+                </FormSection>
+            ) : null}
 
             <FormSection
                 id="incoming"
@@ -571,18 +580,21 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
                 />
             </FormSection>
 
-            <FormSection id="dispensers" title="Dispensers" icon={Icon.DollarIcon} {...formSections.bind('dispensers')} summary={dispPref === '2' ? 'Anyone' : 'Only me'}>
-                <IconSelect
-                    label="Who may open dispensers"
-                    help="By default only this address can open a dispenser that sells from its balance. Allowing anyone lets other addresses open a dispenser funded by this address."
-                    value={dispPref}
-                    onChange={pick('dispenser', setDispPref)}
-                    options={[
-                        { value: '2', label: 'Anyone', icon: <Icon.UsersIcon /> },
-                        { value: '1', label: 'Only me', icon: <Icon.UserIcon /> },
-                    ]}
-                />
-            </FormSection>
+            {/* PartyWallet fork seam: Hide dispenser permissions where the protocol refuses them. */}
+            {partyFieldShown('address-preferences', 'dispenserPermissions', chainId) ? (
+                <FormSection id="dispensers" title="Dispensers" icon={Icon.DollarIcon} {...formSections.bind('dispensers')} summary={dispPref === '2' ? 'Anyone' : 'Only me'}>
+                    <IconSelect
+                        label="Who may open dispensers"
+                        help="By default only this address can open a dispenser that sells from its balance. Allowing anyone lets other addresses open a dispenser funded by this address."
+                        value={dispPref}
+                        onChange={pick('dispenser', setDispPref)}
+                        options={[
+                            { value: '2', label: 'Anyone', icon: <Icon.UsersIcon /> },
+                            { value: '1', label: 'Only me', icon: <Icon.UserIcon /> },
+                        ]}
+                    />
+                </FormSection>
+            ) : null}
 
             {/* Memo is its own optional section holding only the memo, so the
                 section title names the field and carries its count. The
@@ -599,28 +611,28 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
 }
 // The three write rows the review shows, each compared against the
 // re-fetched baseline (never the load-time snapshot).
-function writtenRows(params, baseline) {
+function writtenRows(params, baseline, chainId) {
     const base = baseline || {};
     const feeNow = Number(base.feePreference);
     const memoNow = Number(base.requireMemo);
     const dispNow = Number(base.dispenserPreference);
     return [
-        {
+        ...(partyFieldShown('address-preferences', 'protocolFeeHandling', chainId) ? [{
             label: 'Protocol fee handling',
             value: feePreferenceLabel(params.FEE_PREFERENCE),
             // 0 and 2 share an effect, so rewriting a 0 as explicit 2 is not a change.
             changed: Number(params.FEE_PREFERENCE) !== (feeNow === 0 ? 2 : feeNow)
                 && Number(params.FEE_PREFERENCE) !== feeNow,
-        },
+        }] : []),
         {
             label: 'Incoming sends',
             value: requireMemoLabel(params.REQUIRE_MEMO),
             changed: Number(params.REQUIRE_MEMO) !== memoNow,
         },
-        {
+        ...(partyFieldShown('address-preferences', 'dispenserPermissions', chainId) ? [{
             label: 'Dispensers',
             value: dispenserPreferenceLabel(params.DISPENSER_PREFERENCE),
             changed: Number(params.DISPENSER_PREFERENCE) !== dispNow,
-        },
+        }] : []),
     ];
 }
