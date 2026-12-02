@@ -75,6 +75,8 @@ import { tickerReferenceError } from '../utils/tickerGrammar.js';
 import { isValidAddressForChain } from '../utils/addressValidation.js';
 // PartyWallet fork seam: Gate inherited mint controls by protocol support.
 import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
+// PartyWallet fork seam: Refuse Counterparty issuance after a description lock.
+import { descriptionLockedIssuanceReason } from '../../../../party/src/fields/descriptionLock.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 
@@ -148,7 +150,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
 
     // PartyWallet fork seam: List only unlocked tokens owned by signing addresses.
     const [ownedTokens, setOwnedTokens] = useState(
-        /** @type {Array<{ chainId: string, tick: string, ownerAddressId: string }> | null} */ (null),
+        /** @type {Array<{ chainId: string, tick: string, ownerAddressId: string, unavailableReason: string | null }> | null} */ (null),
     );
     useEffect(() => {
         if (!addressesByChain) return undefined;
@@ -183,7 +185,12 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                     const key = `${ownedChainId}:${ownedTick.toLowerCase()}`;
                     if (!ownedTick || row?.locked !== false || seen.has(key)) continue;
                     seen.add(key);
-                    merged.push({ chainId: ownedChainId, tick: ownedTick, ownerAddressId: source.id });
+                    merged.push({
+                        chainId: ownedChainId,
+                        tick: ownedTick,
+                        ownerAddressId: source.id,
+                        unavailableReason: descriptionLockedIssuanceReason(ownedChainId, row),
+                    });
                 }
             }
             merged.sort((a, b) => a.tick.localeCompare(b.tick) || a.chainId.localeCompare(b.chainId));
@@ -197,6 +204,14 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
     // cumulative over valid mints authored by this source, regardless of the
     // destination those mints credited.
     const tokenInfo = useTokenInfo({ chainId, tick: ticker, skip: !ticker });
+    // PartyWallet fork seam: Keep a description-locked choice visible but unusable.
+    const selectedOwnedToken = ownedTokens?.find((token) => (
+        token.chainId === chainId
+        && token.tick.toUpperCase() === String(ticker).trim().toUpperCase()
+    ));
+    const descriptionLockReason = selectedOwnedToken?.unavailableReason
+        || descriptionLockedIssuanceReason(chainId, tokenInfo);
+    const tokenInfoPending = Boolean(ticker) && !tokenInfo;
     const addressCap = showMintLimits ? (tokenInfo?.mintAddressMax ?? null) : null;
     const addressReadKey = addressCap && chainId && fromAddress?.address && ticker
         ? `${chainId}\n${fromAddress.address}\n${ticker}`
@@ -522,6 +537,10 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         event.preventDefault();
         setReviewAttempt((n) => n + 1);
         setAttempted(true);
+        if (descriptionLockReason) {
+            setFormError(descriptionLockReason);
+            return;
+        }
         // G22: an empty required field is marked on the field itself and
         // takes the cursor; nothing else is checked until it is filled.
         const firstMissing = !ticker.trim() ? 'mint-token'
@@ -898,6 +917,8 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                     );
                     if (sel.chainId) setChainId(sel.chainId);
                     if (owned) setFromAddressId(owned.ownerAddressId);
+                    setAmount('');
+                    setFormError(null);
                     setTokenPickerOpen(false);
                 }}
                 onBack={() => setTokenPickerOpen(false)}
@@ -964,14 +985,15 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
             demoGuard={demoGuard}
             label="Mint tokens"
             onSubmit={handleReview}
-            status={formError ? (
-                <StatusMessage variant="error">{formError}</StatusMessage>
+            status={descriptionLockReason || formError ? (
+                <StatusMessage variant="error">{descriptionLockReason || formError}</StatusMessage>
             ) : null}
             action={(
                 <FormAction
                     icon={<Icon.MintIcon />}
                     loading={confirmAction.composing}
-                    disabled={confirmAction.composing}
+                    disabled={confirmAction.composing || tokenInfoPending || Boolean(descriptionLockReason)}
+                    title={descriptionLockReason || undefined}
                 >
                     Mint
                 </FormAction>
@@ -1046,6 +1068,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                 id="mint-amount"
                 inputRef={amountInputRef}
                 error={amountError || amountMark}
+                disabled={tokenInfoPending || Boolean(descriptionLockReason)}
                 onValidationError={setAmountPrecisionError}
                 onAmountFieldChange={(rawValue) => {
                     const stripped = String(rawValue).replace(/,/g, '');
