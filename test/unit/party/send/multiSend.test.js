@@ -223,6 +223,103 @@ describe('PartyWallet multi-send compose and signing', () => {
         expect(composed.carrierOutputs).toHaveLength(6);
     });
 
+    it('composes distinct text and hex memos for each recipient', async () => {
+        const requests = [];
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            requests.push(String(input));
+            return json({
+                result: {
+                    ...counterpartySend.response.result,
+                    rawtransaction: counterpartyMpma.rawHex,
+                    lock_scripts: [`0014${'11'.repeat(20)}`],
+                },
+            });
+        }));
+        const counterparty = createPartySdkFactory(XChainSDK)({
+            network: 'bitcoin-testnet',
+            explorerUrl: 'https://counterparty.example',
+        });
+        const memos = {
+            action: 'SEND',
+            params: {
+                TICK: 'XCP',
+                LEGS: [
+                    { AMOUNT: '1', DESTINATION: COUNTERPARTY_SOURCE, MEMO: 'first' },
+                    {
+                        AMOUNT: '2',
+                        DESTINATION: COUNTERPARTY_SOURCE,
+                        MEMO: 'ab'.repeat(34),
+                        MEMO_IS_HEX: true,
+                    },
+                ],
+            },
+        };
+
+        await counterparty.party.composeAction('mpma', {
+            actionData: memos,
+            sourceAddress: COUNTERPARTY_SOURCE,
+            publicKey: MPMA_SOURCE_KEY_HEX,
+            change: COUNTERPARTY_SOURCE,
+            feePerKb: 1000,
+        });
+
+        const counterpartyRequest = new URL(requests[0]);
+        expect(counterpartyRequest.searchParams.getAll('memos')).toEqual([
+            'first', 'ab'.repeat(34),
+        ]);
+        expect(counterpartyRequest.searchParams.getAll('memos_are_hex')).toEqual([
+            'false', 'true',
+        ]);
+
+        const { sdk: dogeparty, calls } = dogepartySdk();
+        await composePartySendForConfirm({
+            sdk: dogeparty,
+            actionData: {
+                ...memos,
+                params: {
+                    ...memos.params,
+                    TICK: 'XDP',
+                    LEGS: memos.params.LEGS.map((leg) => ({
+                        ...leg,
+                        DESTINATION: SOURCE,
+                    })),
+                },
+            },
+            encoderOpts: {
+                pubkey: PUBLIC_KEY_HEX,
+                change: SOURCE,
+                feePerKb: 1_000_000,
+            },
+            source: SOURCE,
+        });
+
+        const dogepartyRequest = calls.find(({ method }) => method === 'create_send');
+        expect(dogepartyRequest.params).toMatchObject({
+            memo: ['first', 'ab'.repeat(34)],
+            memo_is_hex: [false, true],
+        });
+    });
+
+    it('refuses an oversized per-recipient memo before protocol compose', async () => {
+        const fetch = vi.fn();
+        vi.stubGlobal('fetch', fetch);
+        const sdk = createPartySdkFactory(XChainSDK)({
+            network: 'bitcoin-testnet',
+            explorerUrl: 'https://counterparty.example',
+        });
+        const oversized = counterpartyActionData();
+        oversized.params.LEGS[1].MEMO = 'x'.repeat(35);
+
+        await expect(sdk.party.composeAction('mpma', {
+            actionData: oversized,
+            sourceAddress: COUNTERPARTY_SOURCE,
+            publicKey: MPMA_SOURCE_KEY_HEX,
+            change: COUNTERPARTY_SOURCE,
+            feePerKb: 1000,
+        })).rejects.toThrow('Send leg 2 memo exceeds the 34-byte protocol limit');
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
     it('approves and signs a two-asset Dogeparty PSBT with bare-multisig data outputs', async () => {
         const { sdk, calls, composed } = await composeDogepartyMultiSend();
         const approval = assertApproved(sdk, composed);

@@ -13,8 +13,72 @@ import { protocolToWalletAddress, walletToProtocolAddress } from './addressForms
 import { mapPartyActionRequest, partyActionRoute } from './partyActions.js';
 import { partyCarrierPlan } from './partyCarriers.js';
 
+const PARTY_MEMO_MAX_BYTES = 34;
+
 function bytesHex(value) {
     return Array.from(value, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function memoIsHex(value) {
+    return value === true || value === 1 || value === '1';
+}
+
+function partyMemo(value, hexFlag, label) {
+    const memo = String(value ?? '');
+    const isHex = memoIsHex(hexFlag);
+    let bytes;
+    if (isHex) {
+        if (memo.length % 2 !== 0 || !/^[0-9a-f]*$/i.test(memo)) {
+            throw new TypeError(`${label} must be even-length hexadecimal`);
+        }
+        bytes = memo.length / 2;
+    } else {
+        bytes = new TextEncoder().encode(memo).length;
+    }
+    if (bytes > PARTY_MEMO_MAX_BYTES) {
+        throw new RangeError(`${label} exceeds the ${PARTY_MEMO_MAX_BYTES}-byte protocol limit`);
+    }
+    return { memo, isHex };
+}
+
+function withoutMemoHexFields(actionData) {
+    const params = actionData?.params ?? {};
+    if (params.MEMO_IS_HEX === undefined
+        && (!Array.isArray(params.LEGS)
+            || params.LEGS.every((leg) => leg?.MEMO_IS_HEX === undefined))) {
+        return actionData;
+    }
+    const rest = { ...params };
+    delete rest.MEMO_IS_HEX;
+    const legs = rest.LEGS;
+    return {
+        ...actionData,
+        params: {
+            ...rest,
+            ...(Array.isArray(legs) ? {
+                LEGS: legs.map((leg) => {
+                    if (!leg || typeof leg !== 'object' || Array.isArray(leg)) return leg;
+                    const legRest = { ...leg };
+                    delete legRest.MEMO_IS_HEX;
+                    return legRest;
+                }),
+            } : {}),
+        },
+    };
+}
+
+function mpmaMemoParams(params) {
+    const legs = Array.isArray(params.LEGS) ? params.LEGS : [];
+    const memos = legs.map((leg, index) => partyMemo(
+        leg?.MEMO ?? params.MEMO ?? '',
+        leg?.MEMO_IS_HEX ?? params.MEMO_IS_HEX,
+        `Send leg ${index + 1} memo`,
+    ));
+    if (!memos.some(({ memo }) => memo !== '')) return {};
+    return {
+        memos: memos.map(({ memo }) => memo),
+        memos_are_hex: memos.map(({ isHex }) => isHex),
+    };
 }
 
 function hexBytes(value) {
@@ -364,6 +428,7 @@ export function createPartySendService({ config, query, customServer, broadcastS
             const destination = params.DESTINATION;
             const asset = String(params.TICK ?? '').trim();
             if (!destination || !asset) throw new TypeError('PartyWallet Send compose parameters are incomplete');
+            const memo = partyMemo(params.MEMO, params.MEMO_IS_HEX, 'Send memo');
             const divisible = await assetDivisible(
                 query,
                 config.protocol,
@@ -383,7 +448,7 @@ export function createPartySendService({ config, query, customServer, broadcastS
                     destination: protocolDestination,
                     asset,
                     quantity,
-                    ...(params.MEMO ? { memo: params.MEMO, memo_is_hex: false } : {}),
+                    ...(memo.memo ? { memo: memo.memo, memo_is_hex: memo.isHex } : {}),
                     ...(config.protocol === 'counterparty'
                         ? { use_enhanced_send: true, no_dispense: true }
                         : {}),
@@ -393,8 +458,11 @@ export function createPartySendService({ config, query, customServer, broadcastS
                 expectedOutputs = [{ address: dogecoinCoreAddress(destination, config), value: quantity }];
             }
         } else {
+            const mappedActionData = method === 'mpma' || method === 'sweep'
+                ? withoutMemoHexFields(options.actionData)
+                : options.actionData;
             const mapped = await mapPartyActionRequest({
-                actionData: options.actionData,
+                actionData: mappedActionData,
                 query,
                 config,
                 source: protocolSource,
@@ -403,6 +471,16 @@ export function createPartySendService({ config, query, customServer, broadcastS
             });
             method = mapped.method;
             actionParams = mapped.params;
+            if (method === 'mpma') {
+                actionParams = { ...actionParams, ...mpmaMemoParams(params) };
+            } else if (method === 'sweep') {
+                const memo = partyMemo(params.MEMO, params.MEMO_IS_HEX, 'Sweep memo');
+                actionParams = {
+                    ...actionParams,
+                    memo: memo.memo,
+                    flags: actionParams.flags | (memo.isHex ? 4 : 0),
+                };
+            }
             confirmationData = mapped.confirmation ?? null;
             expectedOutputs = mapped.expectedOutputs ?? expectedOutputs;
         }
