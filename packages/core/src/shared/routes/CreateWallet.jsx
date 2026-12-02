@@ -33,9 +33,14 @@ import '../../i18n/locales/en/createWallet.js';
 import '../../i18n/locales/en/importWallet.js';
 import '../../i18n/locales/en/renameWallet.js';
 import '../../i18n/locales/en/settings.js';
+import '../../i18n/locales/en/adsNotice.js';
+import '../../i18n/locales/en/common.js';
+import '../../i18n/locales/en/firstPaint.js';
+import '../../i18n/locales/en/locked.js';
+import '../../i18n/locales/en/onboarding.js';
+import '../../i18n/locales/en/screens/g05.js';
 
 const MIN_PASSWORD_LENGTH = 8;
-const CONFIRM_PASSWORD_MESSAGE = 'Confirm your password.';
 // The "I have saved my recovery phrase" checkbox: its id keys its error entry.
 const SAVED_CHECK_ID = 'create-saved-phrase';
 const REVEAL_PHRASE_ID = 'create-reveal-phrase';
@@ -46,7 +51,7 @@ function numberedWalletName(wallets) {
     );
     let number = Math.max(2, wallets.length + 1);
     while (names.has(`wallet ${number}`)) number += 1;
-    return `Wallet ${number}`;
+    return t('screen.CreateWallet.numberedWalletName', { number }, 'Wallet {number}');
 }
 
 /**
@@ -103,7 +108,9 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
     // The verify step follows the same form error standard: one entry per
     // empty or wrong word, each marked on its own field.
     const quizErrors = useFormErrors();
-    const [name, setName] = useState(mode === 'add' ? 'Wallet 2' : 'Main Wallet');
+    const [name, setName] = useState(mode === 'add'
+        ? t('screen.CreateWallet.walletTwo', {}, 'Wallet 2')
+        : t('screen.CreateWallet.mainWallet', {}, 'Main Wallet'));
     const [password, setPassword] = useState('');
     const [confirm, setConfirm] = useState('');
     // §15.1: 12-word default, 24-word opt-in. 12 words = 128-bit entropy, 24 = 256-bit.
@@ -269,13 +276,14 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
         // runs past the cap would read as nothing in every list.
         const trimmedName = name.trim();
         let nameProblem = null;
-        if (trimmedName.length > 0 && !hasVisibleText(trimmedName)) nameProblem = 'Wallet name must include a visible character.';
-        else if (nameLength(trimmedName) > NAME_MAX_LENGTH) nameProblem = `Wallet name must be ${NAME_MAX_LENGTH} characters or fewer.`;
+        if (trimmedName.length > 0 && !hasVisibleText(trimmedName)) nameProblem = t('screen.CreateWallet.visibleNameRequired', {}, 'Wallet name must include a visible character.');
+        else if (nameLength(trimmedName) > NAME_MAX_LENGTH) nameProblem = t('screen.CreateWallet.nameTooLong', { maxLength: NAME_MAX_LENGTH }, 'Wallet name must be {maxLength} characters or fewer.');
         let passwordProblem = null;
-        if (password.length < MIN_PASSWORD_LENGTH) passwordProblem = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+        if (password.length < MIN_PASSWORD_LENGTH) passwordProblem = t('screen.CreateWallet.passwordTooShort', { minLength: MIN_PASSWORD_LENGTH }, 'Password must be at least {minLength} characters.');
         else if (walletPasswordCollidesWithDuress(password)) passwordProblem = DURESS_PASSWORD_COLLISION_MESSAGE;
         let confirmProblem = null;
-        if (confirm.length === 0) confirmProblem = CONFIRM_PASSWORD_MESSAGE;
+        if (confirm.length === 0) confirmProblem = t('screen.CreateWallet.confirmPassword', {}, 'Confirm your password.');
+        // i18n-ignore: test/unit/routes/Onboarding.keyboard.test.jsx
         else if (password !== confirm) confirmProblem = 'Passwords do not match.';
         // Same rule as the import screen: a checked box with nothing typed
         // is a contradiction, not a wallet without a passphrase.
@@ -301,7 +309,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
             setMnemonic(cryptoLib.generateBip39Mnemonic(requestedWordCount === 24 ? 256 : 128));
         } catch (err) {
             phraseGeneratedRef.current = false;
-            passwordErrors.fail(userFacingMessage(err, 'Failed to generate a recovery phrase. Try again.'));
+            passwordErrors.fail(userFacingMessage(err, t('screen.CreateWallet.generatePhraseFailed', {}, 'Failed to generate a recovery phrase. Try again.')));
             return;
         }
         setStage('mnemonic');
@@ -339,6 +347,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
         if (stage !== 'verify' || !mnemonic || !saved) return;
         if (quizPositions.length === 0) {
             quizErrors.validate({});
+            // i18n-ignore: test/unit/routes/CreateWallet.lifecycle.test.jsx
             quizErrors.fail('Recovery phrase verification could not start. Go back and try again.');
             return;
         }
@@ -348,7 +357,8 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
         for (const p of quizPositions) {
             const expected = (words[p - 1] || '').trim().toLowerCase();
             const got = (quizAnswers[p] || '').trim().toLowerCase();
-            if (got.length === 0) problems[`create-quiz-word-${p}`] = 'Fill in every word.';
+            if (got.length === 0) problems[`create-quiz-word-${p}`] = t('screen.CreateWallet.fillEveryWord', {}, 'Fill in every word.');
+            // i18n-ignore: test/unit/routes/CreateWallet.lifecycle.test.jsx
             else if (got !== expected) problems[`create-quiz-word-${p}`] = `Word ${p} does not match your written copy.`;
         }
         if (!quizErrors.validate(problems)) return;
@@ -372,7 +382,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
             let createdWalletId = null;
             if (mode === 'add') {
                 if (typeof messaging.addImportedWallet !== 'function') {
-                    throw new Error('messaging.addImportedWallet is not available in this shell.');
+                    throw new Error(t('screen.CreateWallet.addWalletUnavailable', {}, "messaging.addImportedWallet isn't available in this shell."));
                 }
                 const r = await messaging.addImportedWallet({ password, mnemonic, name: walletName, bip39Passphrase: passphraseArg, origin: 'created', walletMode: 'full' });
                 createdWalletId = r?.wallet?.id || r?.walletId || null;
@@ -401,7 +411,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
                 goStale();
                 return;
             }
-            setPersistError(userFacingMessage(err, 'Failed to create wallet. Try again.'));
+            setPersistError(userFacingMessage(err, t('screen.CreateWallet.createFailed', {}, 'Failed to create wallet. Try again.')));
             setStage('verify');
         } finally {
             creationInFlightRef.current = false;
@@ -410,16 +420,22 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
 
 
     const headerTitle = stage === 'password'
-        ? (isFull ? 'Create a New Wallet' : 'Create Wallet')
+        ? (isFull
+            ? t('screen.CreateWallet.createNewWallet', {}, 'Create a New Wallet')
+            : t('createWallet.createWallet', {}, 'Create Wallet'))
         : stage === 'mnemonic'
-            ? (isFull ? 'Write Down Your Recovery Phrase' : 'Recovery Phrase')
+            ? (isFull
+                ? t('screen.CreateWallet.writeDownPhrase', {}, 'Write Down Your Recovery Phrase')
+                : t('locked.forgot.phrase.label', {}, 'Recovery Phrase'))
             : stage === 'verify'
-                ? (isFull ? 'Verify Your Recovery Phrase' : 'Verify Phrase')
+                ? (isFull
+                    ? t('screen.CreateWallet.verifyYourPhrase', {}, 'Verify Your Recovery Phrase')
+                    : t('screen.CreateWallet.verifyPhrase', {}, 'Verify Phrase'))
                 : stage === 'persisting'
-                    ? 'Creating Your Wallet'
+                    ? t('screen.CreateWallet.creatingWallet', {}, 'Creating Your Wallet')
                     : stage === 'stale'
-                        ? 'Wallet Already Created'
-                        : 'Automatic Donations';
+                        ? t('screen.CreateWallet.walletAlreadyCreated', {}, 'Wallet Already Created')
+                        : t('adsNotice.title', {}, 'Automatic Donations');
     // The window title names the step the heading shows.
     useDocumentTitleSection(headerTitle);
     // G01: the step count is the header subtitle under the title, never a
@@ -694,14 +710,14 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
                         value: '12',
                         // The closed field shows only the label, so the default reads as a
                         // recommendation the user can change (xchain-wallet#127).
-                        label: '12 words (recommended)',
-                        sub: 'Secure and easier to back up',
+                        label: t('screen.CreateWallet.twelveWords', {}, '12 words (recommended)'),
+                        sub: t('screen.CreateWallet.twelveWordsDesc', {}, 'Secure and easier to back up'),
                         icon: <Icon.ListIcon />,
                     },
                     {
                         value: '24',
-                        label: '24 words',
-                        sub: 'Extra entropy, twice as many words to store',
+                        label: t('screen.CreateWallet.twentyFourWords', {}, '24 words'),
+                        sub: t('screen.CreateWallet.twentyFourWordsDesc', {}, 'Extra entropy, twice as many words to store'),
                         icon: <Icon.ListIcon />,
                     },
                 ]}
