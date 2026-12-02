@@ -19,8 +19,10 @@
 // addresses Home actually shows, and a failed read keeps the last good answer
 // instead of blanking the rows.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { startVisibleInterval } from '../utils/visibleInterval.js';
+// PartyWallet fork seam: Bypass cached escrow when a wallet write confirms.
+import { readWalletDataStaleAt, subscribeWalletDataStale } from '../utils/walletDataFreshness.js';
 
 // 5 min: BTC blocks are 10 min apart, so escrow data changes at most once per block.
 export const ESCROW_REFRESH_MS = 5 * 60_000;
@@ -42,7 +44,7 @@ function trimEscrowReads(reads) {
     }
 }
 
-function sharedEscrowRead(messaging, targetKey, targets) {
+function sharedEscrowRead(messaging, targetKey, targets, minimumStaleAt = 0) {
     let reads = readsByMessaging.get(messaging);
     if (!reads) {
         reads = new Map();
@@ -50,20 +52,31 @@ function sharedEscrowRead(messaging, targetKey, targets) {
     }
     let read = reads.get(targetKey);
     if (!read) {
-        read = { lastStartedAt: null, inFlight: null, result: null };
+        read = { lastStartedAt: null, staleAt: 0, inFlight: null, result: null };
         reads.set(targetKey, read);
         trimEscrowReads(reads);
     } else {
         reads.delete(targetKey);
         reads.set(targetKey, read);
     }
-    if (read.inFlight) return read.inFlight;
+    if (read.inFlight) {
+        if (read.staleAt >= minimumStaleAt) return read.inFlight;
+        return read.inFlight.then(() => sharedEscrowRead(
+            messaging,
+            targetKey,
+            targets,
+            minimumStaleAt,
+        ));
+    }
     const now = Date.now();
-    if (read.lastStartedAt !== null && now - read.lastStartedAt < ESCROW_REFRESH_MS) {
+    if (read.staleAt >= minimumStaleAt
+        && read.lastStartedAt !== null
+        && now - read.lastStartedAt < ESCROW_REFRESH_MS) {
         return Promise.resolve(read.result);
     }
 
     read.lastStartedAt = now;
+    read.staleAt = minimumStaleAt;
     const inFlight = Promise.all(targets.map((target) => messaging.getEscrowedTokens({
         chainId: target.chainId,
         address: target.address,
@@ -133,16 +146,25 @@ export function mergeEscrow(balances, escrowByKey) {
  *           balancesFetchedAt?: number | null, messaging: any }} args
  * @returns {Record<string, any[]> | null} `balances` with escrow merged in
  */
-export function useEscrowedBalances({ balances, activeByChain, messaging }) {
+export function useEscrowedBalances({ balances, activeByChain, balancesFetchedAt, messaging }) {
     const [escrowByKey, setEscrowByKey] = useState(/** @type {Record<string, any[]>} */ ({}));
     const targets = useMemo(() => escrowTargets(balances, activeByChain), [balances, activeByChain]);
     const targetKey = targets.map((t) => `${t.chainId}:${t.address}`).sort().join('|');
+    const balancesFetchedAtRef = useRef(balancesFetchedAt);
+    balancesFetchedAtRef.current = balancesFetchedAt;
+    const pollRef = useRef(/** @type {null | (() => void)} */ (null));
 
     useEffect(() => {
         if (!targetKey || typeof messaging?.getEscrowedTokens !== 'function') return undefined;
         let active = true;
         const poll = () => {
-            sharedEscrowRead(messaging, targetKey, targets).then((pairs) => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            const staleAt = readWalletDataStaleAt();
+            // Let the balance read triggered by the same confirmed write land
+            // before its companion escrow read, so both describe one state.
+            if (Number.isFinite(balancesFetchedAtRef.current)
+                && staleAt > balancesFetchedAtRef.current) return;
+            sharedEscrowRead(messaging, targetKey, targets, staleAt).then((pairs) => {
                 if (!active || !pairs) return;
                 setEscrowByKey((prev) => {
                     const next = {};
@@ -151,16 +173,24 @@ export function useEscrowedBalances({ balances, activeByChain, messaging }) {
                 });
             });
         };
+        pollRef.current = poll;
         if (typeof document === 'undefined' || document.visibilityState !== 'hidden') poll();
         const stopPollInterval = startVisibleInterval(poll, ESCROW_REFRESH_MS);
+        const stopStaleWatch = subscribeWalletDataStale(poll);
         return () => {
             active = false;
             stopPollInterval();
+            stopStaleWatch();
+            if (pollRef.current === poll) pollRef.current = null;
         };
     // `targets` is represented by the canonical targetKey, so balance object
     // replacement with the same address set does not restart the poll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [targetKey, messaging]);
+
+    useEffect(() => {
+        pollRef.current?.();
+    }, [balancesFetchedAt]);
 
     return useMemo(() => mergeEscrow(balances, escrowByKey), [balances, escrowByKey]);
 }
