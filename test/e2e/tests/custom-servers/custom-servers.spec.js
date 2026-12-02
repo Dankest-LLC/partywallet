@@ -32,9 +32,11 @@ async function fillEndpoints(main, endpoints) {
 }
 
 async function saveAndUnlock(page, main) {
-    const loaded = page.waitForEvent('load');
-    await main.getByRole('button', { name: 'Save Endpoints', exact: true }).click();
-    await loaded;
+    const save = main.getByRole('button', { name: 'Save Endpoints', exact: true });
+    await save.click();
+    await expect(save).toBeEnabled();
+    await expect(main.getByRole('alert').filter({ hasText: /failed their checks/i })).toHaveCount(0);
+    await page.reload();
     await unlockAfterReload(page, WALLET_UNLOCK);
 }
 
