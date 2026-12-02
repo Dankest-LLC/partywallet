@@ -18,6 +18,8 @@ import { NATIVE_FEE_WARNING } from '../../sdk/nativeFeePreflight.js';
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
 // PartyWallet fork seam: Attach allowlisted protocol refusals to their Advanced fields.
 import { partyActionFieldRefusal } from '../../../../party/src/sdk/partyActionRefusals.js';
+// PartyWallet fork seam: Hide inherited raw fields that protocol composers cannot map.
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 import { Button, FieldNote, FormNotice, Icon, Input, ListPage, PageHeader, Screen, Select, StatusMessage, Textarea } from '@xchain-wallet/core/ui';
 // The Wallet Form Standard frame.
 import { FeeSection, FormAction, FormFrame, FormSection, FromSection, useFormSections } from '../components/formStandard/index.js';
@@ -132,6 +134,35 @@ export function rawFieldHelp(fieldName) {
 // VERSION is auto-selected by the SDK's FormatSelector, never
 // user-provided in the form.
 const AUTO_FIELDS = new Set(['VERSION']);
+
+const PARTY_ADVANCED_FIELD_IDS = Object.freeze({
+    ISSUE: Object.freeze({
+        MAX_SUPPLY: 'issueXchainFields',
+        LOCK_MINT: 'issueXchainFields',
+        LOCK_MINT_SUPPLY: 'issueXchainFields',
+        LOCK_DESCRIPTION: 'lockDescription',
+        LOCK_MAX_MINT: 'issueXchainFields',
+        LOCK_SLEEP: 'issueXchainFields',
+        LOCK_CALLBACK: 'issueXchainFields',
+    }),
+    MINT: Object.freeze({ DESTINATION: 'unsupportedActionFields' }),
+    DIVIDEND: Object.freeze({ MEMO: 'unsupportedActionFields' }),
+    SWEEP: Object.freeze({
+        ORDERS: 'unsupportedActionFields',
+        SWAPS: 'unsupportedActionFields',
+        DISPENSERS: 'unsupportedActionFields',
+    }),
+    DISPENSER: Object.freeze({
+        GET_TICK: 'unsupportedActionFields',
+        GET_ADDRESS: 'dispenserAddress',
+    }),
+});
+
+/** Show a raw action field only where the active protocol can compose it. */
+export function advancedActionFieldShown(action, field, chainId) {
+    const fieldId = PARTY_ADVANCED_FIELD_IDS[String(action).toUpperCase()]?.[field];
+    return !fieldId || partyFieldShown('advanced', fieldId, chainId);
+}
 
 /**
  * Name the actions that have a dedicated form: the registry's authorable set
@@ -324,7 +355,10 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
             .then(([fmts, fls]) => {
                 if (cancelled) return;
                 setFormats(fmts || {});
-                const filtered = (fls || []).filter((f) => !AUTO_FIELDS.has(baseFieldName(f)));
+                const filtered = (fls || []).filter((f) => (
+                    !AUTO_FIELDS.has(baseFieldName(f))
+                    && advancedActionFieldShown(action, baseFieldName(f), chainId)
+                ));
                 // Deduplicate: multi-version formats repeat rest-field
                 // slots across versions; we only want one input per
                 // canonical name.
@@ -982,7 +1016,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
             >
             <Select
                 label="Action"
-                help="Pick any XChain action to compose it from its raw fields."
+                help="Pick any available protocol action to compose it from its raw fields."
                 className={styles.picker}
                 value={action}
                 onChange={(e) => handleActionChange(e.target.value)}
