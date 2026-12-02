@@ -768,7 +768,7 @@ async function prepareWorker(options) {
     });
 }
 
-async function resumeWorker(options) {
+export async function resumeWorker(options, dependencies = {}) {
     const started = Date.now();
     const { jobs, snapshots } = storesFor(options.store);
     const listed = await jobs.list();
@@ -790,12 +790,18 @@ async function resumeWorker(options) {
         network: options.network, chain: options.chain, csv, sdk: runtime.sdk,
         sender: stored.from, senderBefore: stored.proof.senderBefore, tick: stored.proof.tick,
     };
-    let reconciliation = await reconcileRecipients(reconcileOptions);
-    const deadline = Date.now() + 600_000;
-    while (reconciliation.failures.length && Date.now() < deadline
-        && process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK !== '1') {
-        await new Promise((resolve) => setTimeout(resolve, 5_000));
-        reconciliation = await reconcileRecipients(reconcileOptions);
+    const reconcile = dependencies.reconcile ?? reconcileRecipients;
+    let reconciliation = await reconcile(reconcileOptions);
+    const indexTimeoutMs = positiveInteger(
+        process.env.XCHAIN_PROOF_INDEX_TIMEOUT_MS
+            || (options.network === 'regtest' ? 600_000 : TESTNET_INDEX_TIMEOUT_MS),
+        'XCHAIN_PROOF_INDEX_TIMEOUT_MS',
+    );
+    const intervalMs = options.network === 'regtest' ? 5_000 : 30_000;
+    const deadline = Date.now() + indexTimeoutMs;
+    while (reconciliation.failures.length && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, intervalMs));
+        reconciliation = await reconcile(reconcileOptions);
     }
     const finalJob = await snapshots.get(stored.jobId);
     const txids = finalJob.batches.flatMap((batch) => batch.txids ?? []).filter(Boolean);

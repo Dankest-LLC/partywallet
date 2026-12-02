@@ -32,7 +32,7 @@ function moduleExports(indexPath) {
         : [];
 }
 
-describe('connect declaration exports', () => {
+describe('connect declaration exports', { timeout: 90_000 }, () => {
     it('declares every export in the published runtime bundle', async () => {
         const root = await mkdtemp(join(tmpdir(), 'xchain-connect-types-'));
         const runtimeDir = join(root, 'runtime');

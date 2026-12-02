@@ -53,7 +53,7 @@ const messages = {
     'walletMenu.row.scan': "스캔",
     'walletMenu.row.myTokens': "내 토큰",
     'walletMenu.row.addresses': "주소",
-    'walletMenu.row.dex': "덱스",
+    'walletMenu.row.dex': "DEX",
     'walletMenu.row.marketplace': "마켓플레이스",
     'walletMenu.row.dispensers': "디스펜서",
     'walletMenu.row.browseDispensers': "디스펜서 둘러보기",

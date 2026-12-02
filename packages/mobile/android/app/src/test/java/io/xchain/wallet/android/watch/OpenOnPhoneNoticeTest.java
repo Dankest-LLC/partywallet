@@ -19,11 +19,15 @@ import org.robolectric.RobolectricTestRunner;
 public final class OpenOnPhoneNoticeTest {
 
     @Test
-    public void validatesRoutesWithoutChangingThem() throws Exception {
-        assertEquals("/request/req-01", OpenOnPhoneNotice.route(
-                new JSONObject("{\"route\":\"/request/req-01\"}")));
-        assertEquals("/asset/BTC:XCHAIN", OpenOnPhoneNotice.route(
-                new JSONObject("{\"route\":\"/asset/BTC:XCHAIN\"}")));
+    public void routeReturnsValidRoutesVerbatim() throws Exception {
+        assertEquals("/request/req-01",
+                OpenOnPhoneNotice.route(new JSONObject("{\"route\":\"/request/req-01\"}")));
+        assertEquals("/asset/BTC:XCHAIN",
+                OpenOnPhoneNotice.route(new JSONObject("{\"route\":\"/asset/BTC:XCHAIN\"}")));
+    }
+
+    @Test
+    public void routeRejectsMissingInvalidAndBlankRoutes() throws Exception {
         assertNull(OpenOnPhoneNotice.route(new JSONObject("{\"route\":\"\"}")));
         assertNull(OpenOnPhoneNotice.route(new JSONObject("{\"route\":\"   \"}")));
         assertNull(OpenOnPhoneNotice.route(new JSONObject("{\"route\":42}")));
@@ -32,20 +36,25 @@ public final class OpenOnPhoneNoticeTest {
     }
 
     @Test
-    public void selectsBackgroundNoticeAndNormalizesTitle() {
+    public void noticePostsOnlyForBackgroundOpenOnPhone() {
         assertTrue(OpenOnPhoneNotice.shouldPostNotice("openOnPhone", false));
         assertFalse(OpenOnPhoneNotice.shouldPostNotice("openOnPhone", true));
         assertFalse(OpenOnPhoneNotice.shouldPostNotice("markRead", false));
-        assertEquals("Abrir en el teléfono", OpenOnPhoneNotice.title("  Abrir en el teléfono "));
+    }
+
+    @Test
+    public void titleTrimsStoredTitleAndFallsBack() {
+        assertEquals("Abrir en el teléfono",
+                OpenOnPhoneNotice.title("  Abrir en el teléfono "));
         assertEquals("Open on phone", OpenOnPhoneNotice.title(null));
         assertEquals("Open on phone", OpenOnPhoneNotice.title("   "));
     }
 
     @Test
-    public void readsOnlyNonBlankRouteExtras() {
-        assertEquals(
-                "/alerts/notification:tx-confirmed:send-01",
-                OpenOnPhoneNotice.routeFromExtra("/alerts/notification:tx-confirmed:send-01"));
+    public void routeExtraPreservesNonBlankValue() {
+        assertEquals("/alerts/notification:tx-confirmed:send-01",
+                OpenOnPhoneNotice.routeFromExtra(
+                        "/alerts/notification:tx-confirmed:send-01"));
         assertNull(OpenOnPhoneNotice.routeFromExtra(null));
         assertNull(OpenOnPhoneNotice.routeFromExtra(""));
     }

@@ -38,8 +38,7 @@ public final class OpenOnPhoneNotice {
         if (value == null) return null;
         Object route = value.opt("route");
         return route instanceof String && !((String) route).trim().isEmpty()
-                ? (String) route
-                : null;
+                ? (String) route : null;
     }
 
     public static boolean shouldPostNotice(String kind, boolean appInForeground) {
@@ -47,8 +46,9 @@ public final class OpenOnPhoneNotice {
     }
 
     public static String title(String storedTitle) {
-        if (storedTitle == null || storedTitle.trim().isEmpty()) return FALLBACK_TITLE;
-        return storedTitle.trim();
+        if (storedTitle == null) return FALLBACK_TITLE;
+        String title = storedTitle.trim();
+        return title.isEmpty() ? FALLBACK_TITLE : title;
     }
 
     public static String routeFromExtra(String extra) {
