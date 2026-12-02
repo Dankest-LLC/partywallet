@@ -8,6 +8,8 @@ import { Input } from '../../ui/Input.jsx';
 import { Select } from '../../ui/Select.jsx';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
+// PartyWallet fork seam: use the protocol composer's measured expiry limits.
+import { partyOrderExpirationForChain } from '../../../../party/src/fields/protocolFields.js';
 
 /**
  * The Expiration choice on the trade forms' terms (Swap, Create Order,
@@ -25,6 +27,12 @@ const DAY_SECONDS = 86400;
 
 const PRESET_DAYS = Object.freeze({ default: 90, '6m': 180, '9m': 270, '1y': 365 });
 
+/** PartyWallet fork seam: preserve the shared terms shape over the C3 export. */
+export function orderExpirationLimit(chainId) {
+    const limit = partyOrderExpirationForChain(chainId);
+    return limit ? { maxBlocks: limit.capBlocks, blockSeconds: limit.blockSeconds } : null;
+}
+
 export const EXPIRATION_OPTIONS = Object.freeze([
     { value: 'default', label: t('components.expiration.threeMonths'), icon: <ClockIcon /> },
     { value: '6m', label: t('components.expiration.sixMonths'), icon: <ClockIcon /> },
@@ -32,13 +40,6 @@ export const EXPIRATION_OPTIONS = Object.freeze([
     { value: '1y', label: t('components.expiration.oneYear'), icon: <ClockIcon /> },
     { value: 'custom', label: t('components.expiration.specificTime'), icon: <PencilIcon /> },
 ]);
-
-/** PartyWallet fork seam: Isolate measured limits until the protocol export lands. */
-export function orderExpirationLimit(chainId) {
-    if (String(chainId).startsWith('bitcoin-')) return { maxBlocks: 65535, blockSeconds: 600 };
-    if (String(chainId).startsWith('dogecoin-')) return { maxBlocks: 129600, blockSeconds: 60 };
-    return null;
-}
 
 /** Keep only named expiry presets that fit the protocol's block ceiling. */
 export function expirationOptionsForLimit(limit) {

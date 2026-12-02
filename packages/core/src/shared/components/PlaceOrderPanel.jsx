@@ -84,8 +84,8 @@ import { useNativeFee } from '../hooks/useNativeFee.js';
 import { useProtocolFeeQuote } from '../hooks/useProtocolFeeQuote.js';
 import { normalizeProtocolFee } from '../../flows/protocolFeeRow.js';
 import { useTokenInfo } from '../hooks/useTokenInfo.js';
-// PartyWallet fork seam: derive expiration presets from each protocol's measured limits.
-import { protocolForChain } from '../../../../party/src/fields/protocolFields.js';
+// PartyWallet fork seam: derive expiration presets from the protocol composer's measured limits.
+import { partyOrderExpirationForChain } from '../../../../party/src/fields/protocolFields.js';
 import styles from './MarketTrading.module.css';
 import ownStyles from './PlaceOrderPanel.module.css';
 import { t } from '../../i18n/index.js';
@@ -114,13 +114,9 @@ const EXPIRATION_PRESETS = [
     { id: 'default', label: 'Default window', days: null },
 ];
 
-const ORDER_EXPIRY_TERMS_BY_PROTOCOL = Object.freeze({
-    counterparty: Object.freeze({ maxBlocks: 65_535, blockSeconds: 600 }),
-    dogeparty: Object.freeze({ maxBlocks: 129_600, blockSeconds: 60 }),
-});
-
 function orderExpiryTermsForChain(chainId) {
-    return ORDER_EXPIRY_TERMS_BY_PROTOCOL[protocolForChain(chainId)] ?? null;
+    const limit = partyOrderExpirationForChain(chainId);
+    return limit ? { maxBlocks: limit.capBlocks, blockSeconds: limit.blockSeconds } : null;
 }
 
 export function placeOrderExpirationPresets(chainId, termsForChain = orderExpiryTermsForChain) {

@@ -53,4 +53,14 @@ describe('brandEnglishMessages', () => {
     it('preserves non-string catalog metadata', () => {
         expect(brandEnglishMessages({ count: 2 })).toEqual({ count: 2 });
     });
+
+    it('brands legacy explorer and raw-action literals through the fork catalog', () => {
+        expect(brandEnglishMessages({
+            explorer: 'View on the XChain explorer',
+            advanced: 'Pick any XChain action to compose it from its raw fields.',
+        })).toEqual({
+            explorer: 'View on the PartyWallet explorer',
+            advanced: 'Pick any available protocol action to compose it from its raw fields.',
+        });
+    });
 });

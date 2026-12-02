@@ -27,9 +27,6 @@ import {
 } from '../crypto/counterwallet.js';
 import { normalizeRecoveryPhrase } from '../crypto/recoveryPhrase.js';
 import { persistHdWallet } from './_persistHdWallet.js';
-// PartyWallet fork seam: adapt FreeWallet BIP39 entropy to the raw-seed import path.
-import { adaptFreeWalletBip39Import } from '../../../party/src/onboarding/freewalletBip39.js';
-
 export class InvalidMnemonicError extends Error {
     constructor(format, errors) {
         super(
@@ -151,6 +148,8 @@ export async function importMnemonic({
     }
 
     let normalized = normalizeMnemonic(mnemonic);
+    // PartyWallet fork seam: load the FreeWallet adapter only during an import.
+    const { adaptFreeWalletBip39Import } = await import('../../../party/src/onboarding/freewalletBip39.js');
     ({ mnemonic: normalized, format, origin } = adaptFreeWalletBip39Import({
         mnemonic: normalized,
         format,

@@ -30,8 +30,6 @@ const MANAGE_ACTION_NAMES = [
 ];
 
 const HIDDEN_OWNER_SECTIONS = [
-    'Token page',
-    'Ownership',
     'Rules and automation',
 ];
 
@@ -153,6 +151,12 @@ describe('PartyWallet token detail controls', () => {
         const distribute = within(screen.getByRole('region', { name: 'Distribute' }));
         expect(distribute.getAllByRole('button').map((button) => button.dataset.actionId))
             .toEqual(['broadcast', 'dispenser', 'dividend']);
+        const page = within(screen.getByRole('region', { name: 'Token page' }));
+        expect(page.getAllByRole('button').map((button) => button.dataset.actionId))
+            .toEqual(['description']);
+        const ownership = within(screen.getByRole('region', { name: 'Ownership' }));
+        expect(ownership.getAllByRole('button').map((button) => button.dataset.actionId))
+            .toEqual(['transfer']);
         for (const section of HIDDEN_OWNER_SECTIONS) {
             expect(screen.queryByRole('region', { name: section })).toBeNull();
         }

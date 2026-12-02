@@ -21,6 +21,9 @@ const GROUPED_ROUTES = {
         ['wizard', 'TokenWizard'],
         ['issue', 'IssueTokenForm'],
         ['mint', 'MintForm'],
+        // PartyWallet fork seam: register fork forms without loading their modules at startup.
+        ['reset-supply', 'ResetSupplyForm'],
+        ['fair-mint', 'FairMintForm'],
         ['destroy', 'DestroyForm'],
         ['sweep', 'SweepForm'],
         ['lock', 'TokenAdminForm', { mode: 'lock' }],

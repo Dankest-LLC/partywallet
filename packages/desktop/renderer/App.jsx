@@ -184,6 +184,11 @@ import { withResolvedIssuer } from '@xchain-wallet/core/shared/utils/tokenDetail
 const lazyRoute = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })));
 
 const TokenWizard = lazyRoute(() => import('@xchain-wallet/core/shared/routes/TokenWizard.jsx'), 'TokenWizard');
+// PartyWallet fork seam: keep fork-only action forms out of the startup bundle.
+const ResetSupplyForm = lazy(() => import('../../party/src/forms/ResetSupplyForm.jsx')
+    .then((module) => module.loadResetSupplyForm()));
+const FairMintForm = lazy(() => import('../../party/src/forms/FairMintForm.jsx')
+    .then((module) => module.loadFairMintForm()));
 const OracleForm = lazyRoute(() => import('@xchain-wallet/core/shared/routes/OracleForm.jsx'), 'OracleForm');
 const MarketActivity = lazyRoute(() => import('@xchain-wallet/core/shared/routes/MarketActivity.jsx'), 'MarketActivity');
 const MarketsList = lazyRoute(() => import('@xchain-wallet/core/shared/routes/MarketsList.jsx'), 'MarketsList');
@@ -1486,6 +1491,27 @@ function AppInner() {
                         initialTick={prefillTick}
                         initialFromAddress={prefillFromAddress}
                         onBack={formBack}
+                    />
+                );
+            }
+            // PartyWallet fork seam: render the lazy protocol supply forms.
+            if (unlockedView === 'reset-supply' && activeWalletId) {
+                return (
+                    <ResetSupplyForm
+                        walletId={activeWalletId}
+                        onBack={formBack}
+                        initialChainId={prefillChainId}
+                        initialTick={prefillTick}
+                        initialFromAddress={prefillFromAddress}
+                    />
+                );
+            }
+            if (unlockedView === 'fair-mint' && activeWalletId) {
+                return (
+                    <FairMintForm
+                        walletId={activeWalletId}
+                        onBack={formBack}
+                        initialChainId={prefillChainId}
                     />
                 );
             }
@@ -3017,6 +3043,8 @@ function AppInner() {
                 const manageActions = {
                     onIssueSubtoken: (ctx) => openOwnerForm('wizard', ctx),
                     onMint: (ctx) => openOwnerForm('mint', ctx),
+                    // PartyWallet fork seam: expose supply reset from owned tokens.
+                    onResetSupply: (ctx) => openOwnerForm('reset-supply', ctx),
                     onDestroy: (ctx) => openOwnerForm('destroy', ctx),
                     onLock: (ctx) => openOwnerForm('lock', ctx),
                     onMintSettings: (ctx) => openOwnerForm('mint-settings', ctx),
@@ -3121,6 +3149,8 @@ function AppInner() {
                             };
                             return {
                                 onMint: () => openFromAsset('mint'),
+                                // PartyWallet fork seam: expose supply reset from token actions.
+                                onResetSupply: () => openFromAsset('reset-supply'),
                                 onDestroy: () => openFromAsset('destroy'),
                                 onSweep: () => { setSweepCtx(null); openFromAsset('sweep'); },
                                 onLock: () => openFromAsset('lock'),
@@ -3210,6 +3240,9 @@ function AppInner() {
                         entries={buildActionEntries({
                             onIssue: () => { setFormSource(null); setUnlockedView('wizard'); },
                             onMint: () => setUnlockedView('mint'),
+                            // PartyWallet fork seam: expose the protocol supply actions.
+                            onResetSupply: () => setUnlockedView('reset-supply'),
+                            onFairMint: hasBtcAddress ? () => setUnlockedView('fair-mint') : undefined,
                             onDestroy: () => setUnlockedView('destroy'),
                             onSweep: () => { setSweepCtx(null); setUnlockedView('sweep'); },
                             onLock: () => setUnlockedView('lock'),

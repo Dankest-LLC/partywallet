@@ -52,6 +52,7 @@ import { isPartyViewVisible } from '../../../party/src/visibility/index.js';
  * @property {string} handler       Name of the handler prop that arms it.
  * @property {string} [label]       Button label.
  * @property {string} [labelKey]    Translation key used in place of label.
+ * @property {string} [targetView]  Route checked by the PartyWallet allowlist.
  * @property {string} description   One-line explanation under the label.
  */
 
@@ -61,17 +62,31 @@ import { isPartyViewVisible } from '../../../party/src/visibility/index.js';
  * @type {readonly ActionEntryDef[]}
  */
 export const ACTION_ENTRY_DEFS = Object.freeze([
+    // PartyWallet fork seam: expose protocol actions with accurate menu copy.
     {
         id: 'issue',
         handler: 'onIssue',
+        targetView: 'wizard',
         label: 'Issue token',
-        description: 'Choose a template for a new token, including full custom settings.',
+        description: 'Pick a template: named, subasset, or numeric token.',
     },
     {
         id: 'mint',
         handler: 'onMint',
         label: 'Mint',
         description: 'Mint additional supply of a token you own.',
+    },
+    {
+        id: 'reset-supply',
+        handler: 'onResetSupply',
+        label: 'Reset supply',
+        description: 'Replace the supply of an unlocked token you own.',
+    },
+    {
+        id: 'fair-mint',
+        handler: 'onFairMint',
+        label: 'Fair mint',
+        description: 'Mint from an open Counterparty fair minter.',
     },
     {
         id: 'destroy',
@@ -83,13 +98,13 @@ export const ACTION_ENTRY_DEFS = Object.freeze([
         id: 'sweep',
         handler: 'onSweep',
         label: 'Sweep address',
-        description: 'Move every token balance and ownership from one address to a destination, optionally force-closing its open offers.',
+        description: 'Move every token balance and ownership from one address to a destination.',
     },
     {
         id: 'lock',
         handler: 'onLock',
         label: 'Lock',
-        description: 'Permanently lock one or more settings on a token you own (supply, minting, description, and more).',
+        description: 'Permanently lock a token supply and, on Counterparty, its description.',
     },
     {
         id: 'description',
@@ -107,7 +122,7 @@ export const ACTION_ENTRY_DEFS = Object.freeze([
         id: 'broadcast',
         handler: 'onBroadcast',
         label: 'Announce',
-        description: 'Publish text, oracle value, or feed reference on-chain.',
+        description: 'Publish a message or price feed update on-chain.',
     },
     {
         id: 'oracle',
@@ -119,7 +134,7 @@ export const ACTION_ENTRY_DEFS = Object.freeze([
         id: 'dispenser',
         handler: 'onCreateDispenser',
         label: 'Create dispenser',
-        description: 'Open a vending machine that sells your token for coin or fiat.',
+        description: 'Sell your token for the network coin at a fixed or oracle price.',
     },
     {
         id: 'dispensers-list',
@@ -161,13 +176,13 @@ export const ACTION_ENTRY_DEFS = Object.freeze([
         id: 'create-order',
         handler: 'onCreateOrder',
         label: 'Create order',
-        description: 'Place an order to trade at the price you set, token for token or token for coin (such as BTC), with an optional expiry and allow/block lists.',
+        description: 'Place an order to trade at the price and expiry you set, token for token or token for coin.',
     },
     {
         id: 'my-orders',
         handler: 'onMyOrders',
         label: 'My orders',
-        description: 'View, edit, and cancel your open orders across every pair.',
+        description: 'View and cancel your open orders across every pair.',
     },
     {
         id: 'my-swaps',
@@ -297,7 +312,7 @@ export const ACTION_GROUPS = Object.freeze([
         id: 'tokens',
         label: 'Tokens',
         entryIds: Object.freeze([
-            'issue', 'mint', 'destroy', 'sweep', 'lock', 'description',
+            'issue', 'mint', 'reset-supply', 'fair-mint', 'destroy', 'sweep', 'lock', 'description',
             'transfer', 'broadcast', 'oracle', 'dispenser', 'dispensers-list',
             'dispenser-explorer', 'dividend', 'airdrop',
         ]),
@@ -380,5 +395,6 @@ export function buildActionEntries(handlers = {}, capabilities = {}) {
             groupLabel: group.label,
             onSelect: handlers[def.handler],
         }))
-        .filter((e) => typeof e.onSelect === 'function' && isPartyViewVisible(e.id));
+        .filter((e) => typeof e.onSelect === 'function'
+            && isPartyViewVisible(definitions.get(e.id)?.targetView || e.id));
 }
