@@ -268,7 +268,7 @@ function items(src, open) {
 
 /** Property names of an object-literal vars argument, or null when unreadable. */
 function suppliedVars(text) {
-    if (text === undefined) return new Set();
+    if (text === undefined || text === 'undefined') return new Set();
     if (!text.startsWith('{')) return null;
     const names = new Set();
     for (const entry of items(text, 0)) {
@@ -387,11 +387,18 @@ for (const key of ['pending.detail.firstSeen', 'pending.detail.sendOutput', 'pen
 // check fails a key written in a style the regex cannot read, so the scan is
 // never partial.
 
+const screensDir = join(wsRoot, 'packages', 'core', 'src', 'i18n', 'locales', 'en', 'screens');
+const namespaceSources = englishNamespaceSources().concat(readdirSync(screensDir)
+    .filter((name) => name.endsWith('.js') && !name.endsWith('.test-only.js'))
+    .map((name) => ({
+        name: `screens/${name.slice(0, -'.js'.length)}`,
+        source: readFileSync(join(screensDir, name), 'utf8'),
+    })));
 const scannedKeys = [];
-for (const { name, source } of englishNamespaceSources()) {
-    const literal = messagesLiteral(source);
-    assert.ok(literal, `en/${name}.js keeps its \`const messages = { ... };\` literal`);
-    scannedKeys.push(...[...literal.matchAll(/^\s*'([^'\n]+)'\s*:/gm)].map((m) => m[1]));
+for (const { name, source } of namespaceSources) {
+    const literal = messagesLiteral(source) ?? /\bexport default\s+(\{[\s\S]*\});\s*$/.exec(source)?.[1];
+    assert.ok(literal, `en/${name}.js keeps an object literal export`);
+    scannedKeys.push(...[...literal.matchAll(/^\s*(['"])([^'"\n]+)\1\s*:/gm)].map((m) => m[2]));
 }
 const repeatedKeys = [...new Set(scannedKeys.filter((k, i) => scannedKeys.indexOf(k) !== i))];
 assert.deepEqual(repeatedKeys, [], `the en namespace files repeat keys: ${repeatedKeys.join(', ')}`);

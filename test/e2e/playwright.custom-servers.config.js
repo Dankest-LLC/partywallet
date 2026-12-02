@@ -25,6 +25,7 @@ export default defineConfig({
         : 'list',
     use: {
         baseURL: `http://localhost:${PREVIEW_PORT}`,
+        ignoreHTTPSErrors: true,
         outboundStubHosts: XCHAIN_SERVICE_HOSTS,
         freshReadsOnLoad: true,
         actionTimeout: 60_000,

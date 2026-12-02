@@ -48,10 +48,16 @@
 "state.version" = "Version";
 "state.watchDisabled" = "Show wallet on watch is off on your phone";
 "w1.empty" = "No balances yet";
+"w1.menu" = "Menu";
+"w1.noUsdTestNetworks" = "No USD price on test networks";
 "w1.receive" = "Receive";
 "w1.refresh" = "Refresh";
 "w1.requestWaiting" = "1 request waiting";
+"w1.requests" = "Requests";
+"w1.showAmountsIn" = "Show amounts in";
 "w1.title" = "Balances";
+"w1.units" = "Units";
+"w1.usd" = "USD";
 "w2.change24h" = "24 h change";
 "w2.creator" = "Creator";
 "w2.description" = "Description";
@@ -71,6 +77,9 @@
 "w3.timeJustNow" = "Just now";
 "w3.timeMinutes" = "{n} min ago";
 "w3.title" = "Alerts";
+"w4.checkYourIPhone" = "Check your iPhone";
+"w4.checkYourPhone" = "Check your phone";
+"w4.dismiss" = "Dismiss";
 "w4.openOnPhone" = "Open on phone";
 "w4.requestAmount" = "Amount";
 "w4.requestExpired" = "This request expired.";
