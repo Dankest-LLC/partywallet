@@ -25,7 +25,7 @@ import { partyOrderExpirationForChain } from '../../../../party/src/fields/proto
 export const EXPIRATION_FREE_DAYS = 90;
 const DAY_SECONDS = 86400;
 
-const PRESET_DAYS = Object.freeze({ default: 90, '6m': 180, '9m': 270, '1y': 365 });
+const PRESET_DAYS = Object.freeze({ default: 90, '1m': 30, '3m': 90, '6m': 180, '9m': 270, '1y': 365 });
 
 /** PartyWallet fork seam: preserve the shared terms shape over the C3 export. */
 export function orderExpirationLimit(chainId) {
@@ -41,11 +41,22 @@ export const EXPIRATION_OPTIONS = Object.freeze([
     { value: 'custom', label: t('components.expiration.specificTime'), icon: <PencilIcon /> },
 ]);
 
+// PartyWallet fork seam: fill the longer Dogeparty window with useful choices.
+const DOGEPARTY_EXPIRATION_OPTIONS = Object.freeze([
+    EXPIRATION_OPTIONS[0],
+    { value: '1m', label: t('components.durationSlider.oneMonth'), icon: <ClockIcon /> },
+    { value: '3m', label: t('components.expiration.threeMonths'), icon: <ClockIcon /> },
+    ...EXPIRATION_OPTIONS.slice(1),
+]);
+
 /** Keep only named expiry presets that fit the protocol's block ceiling. */
 export function expirationOptionsForLimit(limit) {
     const maxSeconds = Number(limit?.maxBlocks) * Number(limit?.blockSeconds);
     if (!Number.isFinite(maxSeconds) || maxSeconds <= 0) return EXPIRATION_OPTIONS;
-    return EXPIRATION_OPTIONS
+    const options = Number(limit?.maxBlocks) === 129_600 && Number(limit?.blockSeconds) === 60
+        ? DOGEPARTY_EXPIRATION_OPTIONS
+        : EXPIRATION_OPTIONS;
+    return options
         .filter((option) => {
             const days = PRESET_DAYS[option.value];
             return days === undefined || option.value === 'default' || days * DAY_SECONDS <= maxSeconds;
