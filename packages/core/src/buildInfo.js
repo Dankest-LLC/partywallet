@@ -24,7 +24,7 @@
 // test/smoke/audits/version-lockstep.smoke.js now holds it to the ROOT.
 
 // PartyWallet fork seam: PartyWallet's own release number; tools/party/merge-upstream.mjs keeps it on merges.
-export const WALLET_VERSION = '0.2.1';
+export const WALLET_VERSION = '0.2.2';
 
 // License identifiers matching repo metadata.
 export const LICENSE_NAME = 'GNU Affero General Public License v3.0 (AGPL-3.0)';
