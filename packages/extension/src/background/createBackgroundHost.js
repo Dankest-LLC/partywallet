@@ -1115,7 +1115,7 @@ async function softwarePsbtAddress({ vault, addressId, walletId, signerId }) {
  * BIP44-style derivation path. Skips imported WIFs because those have no
  * "receive next" concept.
  *
- * @param {{ walletId: string, chainId: string, addressType?: string }} req
+ * @param {{ walletId: string, accountId?: string, chainId: string, addressType?: string }} req
  * @param {{ vault: import('@xchain-wallet/core').storage.Vault, chainRegistry: import('@xchain-wallet/core').registry.ChainRegistry }} deps
  * @returns {Promise<import('@xchain-wallet/core').schemas.Address | null>}
  */
@@ -1134,16 +1134,12 @@ async function newestAddress(req, { vault, chainRegistry }) {
     if (!descriptor) {
         throw new Error(`addresses.newest: unknown chain "${chainId}"`);
     }
-    // Not `descriptor.defaultAddressType`: a counterwallet-legacy wallet
-    // stores p2pkh addresses, so the chain default matches none of them
-    // and Receive would report the wallet as having no address at all
-    const type = addressType
-        ?? await flows.defaultAddressTypeForWallet(vault, walletId, descriptor);
-
     const accounts = await vault.accounts.findBy('walletId', walletId);
+    let account = null;
     let accountIds;
     if (typeof accountId === 'string' && accountId.length > 0) {
-        if (!accounts.some((a) => a.id === accountId)) {
+        account = accounts.find((a) => a.id === accountId) ?? null;
+        if (!account) {
             throw new Error(`addresses.newest: account "${accountId}" does not belong to wallet "${walletId}"`);
         }
         accountIds = new Set([accountId]);
@@ -1153,9 +1149,17 @@ async function newestAddress(req, { vault, chainRegistry }) {
     if (accountIds.size === 0) return null;
 
     const all = await vault.addresses.list();
+    const type = addressType ?? (account
+        ? flows.defaultAddressTypeForAccount(
+            descriptor,
+            (await vault.wallets.get(walletId))?.format,
+            { account, addresses: all },
+        )
+        : await flows.defaultAddressTypeForWallet(vault, walletId, descriptor));
     let winner = null;
     let winnerIdx = -1;
     for (const a of all) {
+        if (a.role === 'dispenser') continue;
         if (!accountIds.has(a.accountId)) continue;
         if (a.chain !== descriptor.coin) continue;
         if (a.network !== descriptor.networkKind) continue;

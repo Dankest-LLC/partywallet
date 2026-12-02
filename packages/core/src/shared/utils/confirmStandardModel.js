@@ -444,7 +444,9 @@ export function confirmHeadline({ variant = 'action', actionName = '', decoded =
     const decodedRecipient = bareValue((Array.isArray(decoded?.details) ? decoded.details : [])
         .find((detail) => ADDRESS_LABEL.test(String(detail?.label || '')))?.value);
     const source = form.address || sourceAddress || null;
-    const preferDecodedRecipient = kind === 'sweep' || kind === 'message';
+    // Treat the composed envelope as truth for actions whose destination is
+    // the confirmation headline, using the caller summary only as fallback.
+    const preferDecodedRecipient = kind === 'sweep' || kind === 'message' || kind === 'listTransfer';
     const recipient = preferDecodedRecipient
         ? (decodedRecipient || form.recipient)
         : (form.recipient || decodedRecipient);

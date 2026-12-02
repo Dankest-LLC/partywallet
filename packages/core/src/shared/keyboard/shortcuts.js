@@ -42,7 +42,7 @@ export const SHORTCUTS = /** @type {const} */ ([
     { id: 'go-history', binding: 'g h', label: 'Go to history', action: 'nav:history', group: 'Go to', dispatch: true },
     { id: 'go-send', binding: 'g s', label: 'Go to send', action: 'nav:send', group: 'Go to', dispatch: true },
     { id: 'go-receive', binding: 'g r', label: 'Go to receive', action: 'nav:receive', group: 'Go to', dispatch: true },
-    { id: 'go-dex', binding: 'g d', label: 'Go to DEX', action: 'nav:markets', group: 'Go to', dispatch: true },
+    { id: 'go-dex', binding: 'g d', label: 'Go to DEX', action: 'nav:markets', group: 'Go to', dispatch: true, surface: 'dex' },
     { id: 'go-contacts', binding: 'g c', label: 'Go to contacts', action: 'nav:contacts', group: 'Go to', dispatch: true },
     // §34.2 context-sensitive shortcuts. dispatch: false - each lives in its
     // route component (via useScreenShortcuts), listed here so the help modal
@@ -145,11 +145,12 @@ export function isValidBinding(binding, kind) {
  * an override applies (the override IS the binding).
  *
  * @param {Record<string, string> | null | undefined} overrides  settings.keyboard.bindings
+ * @param {{ hasDexSurface?: boolean }} [gates]
  * @returns {Array<(typeof SHORTCUTS)[number] & { binding: string, altBinding?: string, overridden: boolean }>}
  */
-export function resolveBindings(overrides) {
+export function resolveBindings(overrides, { hasDexSurface } = {}) {
     const map = overrides && typeof overrides === 'object' ? overrides : {};
-    return SHORTCUTS.map((s) => {
+    return SHORTCUTS.filter((s) => s.surface !== 'dex' || hasDexSurface !== false).map((s) => {
         const o = map[s.id];
         if (isRebindable(s) && typeof o === 'string' && o !== s.binding
             && isValidBinding(o, bindingFamily(s))) {
@@ -186,10 +187,11 @@ function bindingsCollide(a, b) {
  * @param {string} id        the shortcut being rebound
  * @param {string} binding   the candidate binding
  * @param {Record<string, string> | null | undefined} overrides
+ * @param {{ hasDexSurface?: boolean }} [gates]
  * @returns {string | null}
  */
-export function findBindingConflict(id, binding, overrides) {
-    for (const s of resolveBindings(overrides)) {
+export function findBindingConflict(id, binding, overrides, gates) {
+    for (const s of resolveBindings(overrides, gates)) {
         if (s.id === id) continue;
         if ([s.binding, s.altBinding].some((other) => other && bindingsCollide(other, binding))) return s.id;
     }

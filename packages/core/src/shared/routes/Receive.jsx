@@ -141,6 +141,7 @@ function newestAddressOfType(addresses, addressType) {
     let newest = null;
     let newestIndex = -1;
     for (const candidate of addresses || []) {
+        if (candidate?.role === 'dispenser') continue;
         if (candidate?.addressType !== addressType) continue;
         if (!['hd', 'watch-only'].includes(candidate.source || 'hd')
             && !isDeviceAddressSource(candidate.source)) continue;

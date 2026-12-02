@@ -4429,6 +4429,7 @@ function ListTransferBody({ cfg, walletId, listRef, actionField = null, shared, 
     const formErrors = useFormErrors();
     const [result, setResult] = useState(/** @type {any | null} */ (null));
     const submitInFlightRef = useRef(false);
+    const transferConfirmSnapshotRef = useRef(/** @type {{ destination: string } | null} */ (null));
     // The standard sections' open state, held above the picker
     // early returns so it survives them; a counter of Transfer attempts
     // reopens the section that holds the error on every attempt.
@@ -4561,6 +4562,7 @@ function ListTransferBody({ cfg, walletId, listRef, actionField = null, shared, 
             DESTINATION: newOwner,
             MEMO: trimmedMemo,
         };
+        transferConfirmSnapshotRef.current = { destination: params.DESTINATION };
         try {
             if (typeof messaging.getListByActionIndex === 'function') {
                 const ownerCheck = await recheckListOwner({
@@ -4611,13 +4613,14 @@ function ListTransferBody({ cfg, walletId, listRef, actionField = null, shared, 
     );
 
     if (lane.open) {
+        const snapshot = transferConfirmSnapshotRef.current;
         return (
             <ActionConfirmScreen
                 {...lane.confirmProps}
                 summary={{
                     // The kind is named so the page reads "Transfer list
                     // <name> to the new owner" over the new owner's address
-                    // whatever the host decoded; the list's name and member
+                    // frozen at submit; the list's name and member
                     // count are the facts, and the id shows only when the
                     // list has no name.
                     kind: 'listTransfer',
@@ -4628,7 +4631,7 @@ function ListTransferBody({ cfg, walletId, listRef, actionField = null, shared, 
                     direction: 'none',
                     chainId: listRef.chainId,
                     address: fromRecord?.address,
-                    ...(newOwner ? { recipient: newOwner } : {}),
+                    ...(snapshot?.destination ? { recipient: snapshot.destination } : {}),
                     // Only sharing or editing a shared list pays a protocol
                     // fee (listFeeSchedule.js), so a transfer's is known: none.
                     protocolFee: { amount: '0', ticker: 'XCHAIN' },

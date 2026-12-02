@@ -286,6 +286,16 @@ export const SETTINGS_SEARCH_ROWS = Object.freeze({
     ],
 });
 
+function settingsSearchRows(sectionId, hasDexSurface) {
+    if (sectionId !== 'keyboard') return SETTINGS_SEARCH_ROWS[sectionId] || [];
+    return [
+        ...resolveBindings({}, { hasDexSurface }).map((shortcut) => (
+            row(shortcut.label, `${shortcut.group} shortcut hotkey keys`)
+        )),
+        row('Reset all shortcuts', 'restore defaults bindings'),
+    ];
+}
+
 // A search target of this form names a row on a row-list group page by id.
 const ROW_TARGET = 'row:';
 
@@ -443,6 +453,7 @@ function searchRowPage(sectionId, title) {
  * @param {() => void} [props.onNavigateToActionQueue]
  * @param {() => void} [props.onOpenBackupInTab]
  * @param {() => void} [props.onPairAnotherPhone]   Advanced's "Use another phone as a signer" row: opens the two-phone pairing page
+ * @param {boolean} [props.hasDexSurface]
  * @param {{ standalone?: boolean, install?: () => void | Promise<void>, iosBrowser?: 'safari'|'chrome'|null }} [props.pwaInstall]
  * @param {() => void} [props.reload]
  */
@@ -462,6 +473,7 @@ export function Settings({
     onNavigateToActionQueue,
     onOpenBackupInTab,
     onPairAnotherPhone,
+    hasDexSurface,
     pwaInstall,
     reload = reloadPage,
 }) {
@@ -633,9 +645,10 @@ export function Settings({
             id: 'keyboard',
             title: t('settings.page.keyboard'),
             description: t('settings.page.viewAndRebindShortcuts'),
-            keywords: 'keyboard shortcuts rebind reset keys hotkeys bindings open command palette lock wallet settings new send go balances history receive dex contacts filter export pin hide focused token submit form',
+            keywords: `keyboard shortcuts rebind reset keys hotkeys bindings open command palette lock wallet settings new send go balances history receive ${hasDexSurface !== false ? 'dex ' : ''}contacts filter export pin hide focused token submit form`,
             kind: 'internal-drill',
             Component: KeyboardSection,
+            props: { hasDexSurface },
             summary: keyboardSummary(settings),
             visible: variant !== 'small',
         },
@@ -804,7 +817,7 @@ export function Settings({
             props: { balancesFetchedAt, appVersion },
             summary: appVersion,
         },
-    ]), [openChildPage, openLogsPage, walletLabel, onOpenWalletPicker, onOpenAccountPicker, onActiveNetworkChange, activeWallet, activeAccount, settings, balancesFetchedAt, appVersion, siteCount, siteSearchTerms, onNavigateToMint, onNavigateToAdvanced, onNavigateToActionQueue, handleWalletRemoved, reload, variant, watchAvailable, getLocale()]);
+    ]), [openChildPage, openLogsPage, walletLabel, onOpenWalletPicker, onOpenAccountPicker, onActiveNetworkChange, activeWallet, activeAccount, settings, balancesFetchedAt, appVersion, siteCount, siteSearchTerms, onNavigateToMint, onNavigateToAdvanced, onNavigateToActionQueue, handleWalletRemoved, reload, variant, watchAvailable, hasDexSurface, getLocale()]);
 
     // The Settings groups under two headings (2026-11-13), each a page
     // built from one or more sections: Connected Sites joined Privacy, and
@@ -860,10 +873,11 @@ export function Settings({
             onReturnTo: returnToPage,
             onOpenToken,
             pwaInstall,
+            hasDexSurface,
             // Hide Small Balances previews this wallet and account's balances.
             balancesScope: { walletId: activeWallet?.id || null, accountId: activeAccount?.id || null },
         });
-    }, [sections, activeWallet, activeAccount, reload, onOpenBackupInTab, onNavigateToAdvanced, onNavigateToActionQueue, onPairAnotherPhone, siteCount, blockedCount, shell, messaging, openChildPage, closeSubpage, returnToPage, onOpenToken, pwaInstall]);
+    }, [sections, activeWallet, activeAccount, reload, onOpenBackupInTab, onNavigateToAdvanced, onNavigateToActionQueue, onPairAnotherPhone, siteCount, blockedCount, shell, messaging, openChildPage, closeSubpage, returnToPage, onOpenToken, pwaInstall, hasDexSurface]);
     // Every row anywhere on a group page, including the rows of a page a row
     // opens (Developer options).
     const allRows = useMemo(() => {
@@ -1033,7 +1047,7 @@ export function Settings({
             for (const it of grp.items) {
                 if (matches(`${it.title} ${it.summary}`)) groupsHit.push({ ...it, key: it.id, match: { title: it.title, target: null }, sub: grp.label });
                 for (const part of it.parts) {
-                    for (const item of (SETTINGS_SEARCH_ROWS[part.id] || [])) {
+                    for (const item of settingsSearchRows(part.id, hasDexSurface)) {
                         if (searchItemMatches(item, terms)) pushHit(it, { ...item, partId: part.id });
                     }
                 }
@@ -1073,7 +1087,7 @@ export function Settings({
             const terms = q.split(' ');
             const sectionWords = searchable.split(' ');
             return terms.every((term) => sectionWords.some((word) => searchWordMatches(word, term)))
-                || SETTINGS_SEARCH_ROWS[s.id]?.some((item) => searchItemMatches(item, terms));
+                || settingsSearchRows(s.id, hasDexSurface).some((item) => searchItemMatches(item, terms));
         });
     }, [sections, query]);
 
@@ -1260,7 +1274,7 @@ export function Settings({
                     </ul>
                 ) : null}
                 {true ? null : filtered.map((section) => {
-                    const matchedRow = findMatchingSearchRow(section.id, query);
+                    const matchedRow = findMatchingSearchRow(section.id, query, { hasDexSurface });
                     if (section.kind === 'external-drill') {
                         if (section.visible === false) return null;
                         return (
@@ -1383,10 +1397,10 @@ function searchWordMatches(word, term) {
     return word.startsWith(term) || `${word}s` === term;
 }
 
-export function findMatchingSearchRow(sectionId, query) {
+export function findMatchingSearchRow(sectionId, query, { hasDexSurface } = {}) {
     const terms = normalizeSearchText(query).split(' ').filter(Boolean);
     if (terms.length === 0) return null;
-    const rows = SETTINGS_SEARCH_ROWS[sectionId] || [];
+    const rows = settingsSearchRows(sectionId, hasDexSurface);
     const normalizedQuery = terms.join(' ');
     return rows.find((item) => normalizeSearchText(item.title) === normalizedQuery)
         || rows.find((item) => searchItemMatches(item, terms))
@@ -1796,7 +1810,7 @@ const safeRead = (read) => { try { return read(); } catch { return null; } };
  * page renders, and a summary read from settings when the list renders. A row
  * with `navigate` opens a page outside Settings instead of a Settings page.
  */
-function settingsRowGroups({ password, backup, sections = new Map(), onNavigateToAdvanced, onNavigateToActionQueue, onPairAnotherPhone, pwaInstall, sitesSummary = '-', shell = 'web', holdAvailable = false, onOpen = () => {}, onClosePage = () => {}, onReturnTo = () => {}, onOpenToken, balancesScope = null }) {
+function settingsRowGroups({ password, backup, sections = new Map(), onNavigateToAdvanced, onNavigateToActionQueue, onPairAnotherPhone, pwaInstall, sitesSummary = '-', shell = 'web', holdAvailable = false, onOpen = () => {}, onClosePage = () => {}, onReturnTo = () => {}, onOpenToken, balancesScope = null, hasDexSurface }) {
     const row = (id, title, icon, Component, props, summary) => ({ id, title, icon, Component, props, summary });
     const navRow = (id, title, icon, navigate, summary) => ({ id, title, icon, navigate, summary: () => summary });
     const sectionProps = (id) => sections.get(id)?.props || {};
@@ -1880,7 +1894,7 @@ function settingsRowGroups({ password, backup, sections = new Map(), onNavigateT
                             () => t('pwaInstall.manualStepsSummary'),
                         )
                 )] : []),
-                ...(sections.has('keyboard') ? [row('keyboard', 'Keyboard shortcuts', Icon.GridIcon, KeyboardSection, {}, keyboardSummary)] : []),
+                ...(sections.has('keyboard') ? [row('keyboard', 'Keyboard shortcuts', Icon.GridIcon, KeyboardSection, { hasDexSurface }, keyboardSummary)] : []),
             ] },
         ].filter((grp) => grp.rows.length > 0),
         'g-security': securityRowGroups({ password, row, shell, holdAvailable, onOpen, onReturnTo }),

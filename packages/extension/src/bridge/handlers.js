@@ -2338,14 +2338,22 @@ async function findAddressByString(vault, address, chainId, chainRegistry) {
 
 // List the addresses a site may sign in with, each with the chain it resolves
 // to: inside the site's account and chain grants (an empty list is "all", per
-// §43.3), narrowed by the request's optional `chains` coin list and `chainId`.
+// §43.3), narrowed by optional coin-family or exact-chain filters and `chainId`.
 async function signInCandidates(deps, site, req, requireAccount = false) {
     const accountIds = new Set(site?.permissions?.accounts ?? []);
     const grantedChains = site?.permissions?.chains ?? [];
     const grantedAddresses = Array.isArray(site?.permissions?.addresses)
         ? new Set(site.permissions.addresses)
         : null;
-    const coins = Array.isArray(req.chains) && req.chains.length > 0 ? new Set(req.chains) : null;
+    const hasChainFilter = Array.isArray(req.chains) && req.chains.length > 0;
+    const coins = hasChainFilter ? new Set() : null;
+    const chainIds = hasChainFilter ? new Set() : null;
+    if (hasChainFilter) {
+        for (const entry of req.chains) {
+            if (typeof entry === 'string' && deps.chainRegistry.get(entry)) chainIds.add(entry);
+            else coins.add(entry);
+        }
+    }
     /** @type {{ address: string, chainId: string }[]} */
     const out = [];
     for (const a of await deps.vault.addresses.list()) {
@@ -2358,8 +2366,8 @@ async function signInCandidates(deps, site, req, requireAccount = false) {
         // Skip a chain the site was not granted
         if (grantedChains.length > 0 && !grantedChains.includes(chainId)) continue;
         if (grantedAddresses && !grantedAddresses.has(a.address)) continue;
-        // Skip a coin the site did not ask for, and any chain but the one it named
-        if (coins && !coins.has(a.chain)) continue;
+        // Match a coin family across networks or a full id on its exact network.
+        if (coins && !coins.has(a.chain) && !chainIds.has(chainId)) continue;
         if (req.chainId && chainId !== req.chainId) continue;
         if (out.some((c) => c.address === a.address && c.chainId === chainId)) continue;
         out.push({ address: a.address, chainId });

@@ -748,6 +748,7 @@ function AppInner({ pwaInstall }) {
     useKeyboardShortcuts({
         enabled: status.state === 'unlocked' && !palette.open && !shortcutHelpOpen,
         overrides: settings?.keyboard?.bindings,
+        hasDexSurface: DEX_SURFACE_ENABLED,
         handlers: {
             // A go-to shortcut is a nav pick like the palette's: a root page.
             navigate: openRootView,
@@ -3193,6 +3194,7 @@ function AppInner({ pwaInstall }) {
                         onBack={() => { setSettingsInitialSection(null); goBack(); }}
                         activeWallet={activeWallet}
                         activeAccount={headerAccounts.find((account) => account.id === activeAccountId) || null}
+                        hasDexSurface={DEX_SURFACE_ENABLED}
                         onOpenWalletPicker={() => openWalletPicker('settings')}
                         onOpenAccountPicker={
                             activeWalletId ? () => {
@@ -3825,7 +3827,7 @@ function AppInner({ pwaInstall }) {
                     ) : null}
                     {shortcutHelpMounted.current ? (
                         <Suspense fallback={null}>
-                            <ShortcutHelp open={shortcutHelpOpen} onClose={() => setShortcutHelpOpen(false)} overrides={settings?.keyboard?.bindings} />
+                            <ShortcutHelp open={shortcutHelpOpen} onClose={() => setShortcutHelpOpen(false)} overrides={settings?.keyboard?.bindings} hasDexSurface={DEX_SURFACE_ENABLED} />
                         </Suspense>
                     ) : null}
                     {/* One sign page per shell: it shows itself while a hardware wallet signs. */}

@@ -394,33 +394,7 @@ export async function importBackupFile({
     const decoded = /** @type {BackupPayload} */ (
         await decodeBackupEnvelope({ password, envelope })
     );
-
-    if (!decoded || typeof decoded !== 'object') {
-        throw new Error('importBackupFile: decoded payload is not an object');
-    }
-    if (
-        decoded.payloadVersion !== LEGACY_BACKUP_PAYLOAD_VERSION
-        && decoded.payloadVersion !== BACKUP_PAYLOAD_VERSION
-    ) {
-        throw new Error(
-            `importBackupFile: unsupported payloadVersion ${decoded.payloadVersion} `
-            + `(expected ${LEGACY_BACKUP_PAYLOAD_VERSION} or ${BACKUP_PAYLOAD_VERSION})`,
-        );
-    }
-    if (
-        decoded.payloadVersion === BACKUP_PAYLOAD_VERSION
-        && decoded.wallet
-        && decoded.wallet.schemaVersion === undefined
-    ) {
-        throw new Error(
-            `importBackupFile: unsupported payloadVersion ${decoded.payloadVersion} record `
-            + '(wallet has no schemaVersion)',
-        );
-    }
-    decoded.payloadVersion = BACKUP_PAYLOAD_VERSION;
-    if (!decoded.wallet || typeof decoded.wallet.id !== 'string' || decoded.wallet.id.length === 0) {
-        throw new Error('importBackupFile: payload missing wallet record');
-    }
+    normalizeReadablePayload(decoded, 'importBackupFile');
 
     // Migrate and scope-check every record before the first vault write.
     // Migration or scope errors in a later collection must not turn a restore
@@ -1231,17 +1205,7 @@ export async function verifyBackupFileForRestore({
     const decoded = /** @type {BackupPayload} */ (
         await decodeBackupEnvelope({ password, envelope })
     );
-    if (!decoded || typeof decoded !== 'object') {
-        throw new Error('importBackupFile: decoded payload is not an object');
-    }
-    if (decoded.payloadVersion !== BACKUP_PAYLOAD_VERSION) {
-        throw new Error(
-            `importBackupFile: unsupported payloadVersion ${decoded.payloadVersion} (expected ${BACKUP_PAYLOAD_VERSION})`,
-        );
-    }
-    if (!decoded.wallet || typeof decoded.wallet.id !== 'string' || decoded.wallet.id.length === 0) {
-        throw new Error('importBackupFile: payload missing wallet record');
-    }
+    normalizeReadablePayload(decoded, 'verifyBackupFileForRestore');
     prepareDecodedPayload(decoded, { chainRegistry });
     const opener = typeof walletPassword === 'string' && walletPassword.length > 0 ? walletPassword : password;
     // The re-seal proves every seal opens; its result is a copy nobody keeps.
@@ -1253,4 +1217,33 @@ export async function verifyBackupFileForRestore({
         walletName: typeof decoded.wallet.name === 'string' ? decoded.wallet.name : '',
         belongsToVault,
     };
+}
+
+function normalizeReadablePayload(decoded, functionName) {
+    if (!decoded || typeof decoded !== 'object') {
+        throw new Error(`${functionName}: decoded payload is not an object`);
+    }
+    if (
+        decoded.payloadVersion !== LEGACY_BACKUP_PAYLOAD_VERSION
+        && decoded.payloadVersion !== BACKUP_PAYLOAD_VERSION
+    ) {
+        throw new Error(
+            `${functionName}: unsupported payloadVersion ${decoded.payloadVersion} `
+            + `(expected ${LEGACY_BACKUP_PAYLOAD_VERSION} or ${BACKUP_PAYLOAD_VERSION})`,
+        );
+    }
+    if (
+        decoded.payloadVersion === BACKUP_PAYLOAD_VERSION
+        && decoded.wallet
+        && decoded.wallet.schemaVersion === undefined
+    ) {
+        throw new Error(
+            `${functionName}: unsupported payloadVersion ${decoded.payloadVersion} record `
+            + '(wallet has no schemaVersion)',
+        );
+    }
+    decoded.payloadVersion = BACKUP_PAYLOAD_VERSION;
+    if (!decoded.wallet || typeof decoded.wallet.id !== 'string' || decoded.wallet.id.length === 0) {
+        throw new Error(`${functionName}: payload missing wallet record`);
+    }
 }

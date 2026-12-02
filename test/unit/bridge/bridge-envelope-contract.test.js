@@ -15,6 +15,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import handlersSource from '../../../packages/extension/src/bridge/handlers.js?raw';
 import specSource from '../../../packages/connect/src/index.ts?raw';
+import walletRequests from '../../../packages/connect/wallet-requests.json';
+import { BUNDLED_DESCRIPTORS } from '../../../packages/core/src/registry/descriptors/index.js';
 import providerSource from '../../../packages/extension/src/inject/xchainProvider.js?raw';
 import { SIGN_ACTION_ENABLED } from '../../../packages/extension/src/bridge/signActionEnabled.js';
 
@@ -488,6 +490,22 @@ describe('the signing methods answer their published success shapes', () => {
         expect(result.ok).toBe(false);
         expect(result.error).toBe('UNSUPPORTED_ACTION');
         expect(result.supportedActions).toEqual(SIGN_ACTION_ENABLED.slice());
+    });
+
+    it('signAction eligibility refusals omit the enabled-action list', async () => {
+        const prompt = vi.fn();
+        const host = buildHost(makeVault({ site: connectedSite() }), {
+            sdkRegistry: { get: () => ({}) },
+            approvalHandlers: { ...approvals, signAction: prompt },
+        });
+        const response = await host.handle({
+            type: 'bridge.signAction',
+            request: { origin: ORIGIN, chainId: CHAIN, action: 'ISSUE', from: FROM, params: {} },
+        });
+        expect(response).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED_ACTION' } });
+        expect(response.error.message).toContain('ISSUE validation is unavailable');
+        expect(response.error).not.toHaveProperty('supportedActions');
+        expect(prompt).not.toHaveBeenCalled();
     });
 
     it.each(['COLLECT', 'DELEGATE', 'STAKE', 'UNSTAKE', 'XBRIDGE'])(
@@ -1039,6 +1057,66 @@ describe('bridge.signIn offers and enforces the site grant', () => {
         expect(result.ok).toBe(true);
         expect(signIn.mock.calls[0][0].payload.addresses).toEqual([{ address: LTC_ADDR, chainId: LTC }]);
         expect(result.address).toBe(LTC_ADDR);
+    });
+
+    it('the request chains list accepts exact chain ids', async () => {
+        const signIn = pickFrom((list) => list[0]);
+        const testnetId = 'bitcoin-testnet';
+        const testnetAddress = 'tb1qtestnetaddress';
+        const registry = {
+            ...scopedRegistry,
+            get: (id) => (id === testnetId
+                ? { ...DESCRIPTORS[CHAIN], id, networkKind: 'testnet' }
+                : scopedRegistry.get(id)),
+            chainIdFor: (coin, network) => (coin === 'bitcoin' && network === 'testnet'
+                ? testnetId
+                : scopedRegistry.chainIdFor(coin, network)),
+        };
+        const vault = scopedVault({ chains: [], accounts: [] });
+        vault.addresses.list = async () => [...ADDRS, {
+            ...ADDRS[0], id: 'addr-testnet', address: testnetAddress, network: 'testnet',
+        }];
+        const host = new MessageHost({ vault, chainRegistry: registry, sdkRegistry: {} });
+        registerBridgeHandlers(host, { approvals: { ...approvals, signIn }, signThrottle: okThrottle });
+        const { result } = await call(host, { chains: [testnetId] });
+        expect(result).toMatchObject({ ok: true, address: testnetAddress, chainId: testnetId });
+        expect(signIn.mock.calls[0][0].payload.addresses).toEqual([
+            { address: testnetAddress, chainId: testnetId },
+        ]);
+    });
+
+    it('runs the published login example through the real handler', async () => {
+        const params = walletRequests.methods.login.example.params;
+        const testnetId = 'bitcoin-testnet';
+        const testnetAddress = 'tb1qpublishedexample';
+        const registry = {
+            ...scopedRegistry,
+            get: (id) => (id === testnetId
+                ? { ...DESCRIPTORS[CHAIN], id, networkKind: 'testnet' }
+                : scopedRegistry.get(id)),
+            chainIdFor: (coin, network) => (coin === 'bitcoin' && network === 'testnet'
+                ? testnetId
+                : scopedRegistry.chainIdFor(coin, network)),
+        };
+        const vault = scopedVault({ chains: [], accounts: [] });
+        vault.addresses.list = async () => [...ADDRS, {
+            ...ADDRS[0], id: 'addr-published', address: testnetAddress, network: 'testnet',
+        }];
+        const signIn = pickFrom((list) => list[0]);
+        const host = new MessageHost({ vault, chainRegistry: registry, sdkRegistry: {} });
+        registerBridgeHandlers(host, { approvals: { ...approvals, signIn }, signThrottle: okThrottle });
+        const { result } = await host.handle({
+            type: 'bridge.login', request: { origin: ORIGIN, ...params },
+        });
+        expect(result).toMatchObject({ ok: true, address: testnetAddress, chainId: testnetId });
+        expect(signIn.mock.calls[0][0].payload.addresses).toEqual([
+            { address: testnetAddress, chainId: testnetId },
+        ]);
+    });
+
+    it('keeps bundled chain ids distinct from coin family names', () => {
+        const coins = new Set(BUNDLED_DESCRIPTORS.map((descriptor) => descriptor.coin));
+        expect(BUNDLED_DESCRIPTORS.filter((descriptor) => coins.has(descriptor.id))).toEqual([]);
     });
 
     it('the request chainId narrows what is offered and reaches the approval', async () => {
