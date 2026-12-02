@@ -14,7 +14,7 @@ import { t } from '../../i18n/index.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // Network, From and the fee selector come from the standard
 // FromSection and FeeSection.
-import { Button, CopyButton, FormNotice, FormPage, Icon, PageHeader, Screen, StatusMessage, Textarea } from '@xchain-wallet/core/ui';
+import { Button, CopyButton, FormNotice, FormPage, Icon, Input, PageHeader, Screen, StatusMessage, Textarea } from '@xchain-wallet/core/ui';
 // Broadcast sits on the Wallet Form Standard frame.
 import {
     FeeSection,
@@ -67,8 +67,30 @@ const NO_ACKNOWLEDGMENTS = new Set();
 // letting the compose call fail with the protocol's field names.
 const RESERVED_DELIMITERS = /[|;]/;
 
-// BROADCAST MESSAGE is measured with JavaScript String.length by the indexer.
-const MAX_BROADCAST_MESSAGE_LENGTH = 250;
+// PartyWallet fork seam: expose protocol broadcast feed fields.
+function currentLocalMinute() {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function localInputToUnix(value) {
+    const milliseconds = Date.parse(String(value));
+    return Number.isFinite(milliseconds) ? Math.floor(milliseconds / 1000) : null;
+}
+
+function decimalError(value, label, { minimum = -Infinity, maximum = Infinity } = {}) {
+    const text = String(value).trim();
+    if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return `${label} must be a decimal number.`;
+    const number = Number(text);
+    if (!Number.isFinite(number) || number < minimum || number > maximum) {
+        return `${label} must be between ${minimum} and ${maximum}.`;
+    }
+    return null;
+}
+
+function utf8ByteLength(value) {
+    return new TextEncoder().encode(String(value)).length;
+}
 /**
  * Publishes a plain BROADCAST format 0 message tied to the source address.
  *
@@ -100,6 +122,10 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
     );
 
     const [message, setMessage] = useState('');
+    // PartyWallet fork seam: collect the protocol feed terms instead of fixing announcement defaults.
+    const [feedValue, setFeedValue] = useState('-1');
+    const [feeFraction, setFeeFraction] = useState('0');
+    const [timestampInput, setTimestampInput] = useState(currentLocalMinute);
     const [password, setPassword] = useState('');
     const [sourcePickerOpen, setSourcePickerOpen] = useState(false);
     // The standard sections' open state, held above the early
@@ -218,10 +244,22 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
         ? displayRateToSettingsCustom(feeEstimate.unit, feeEstimate.rateValue)
         : null;
 
-    const actionParams = useMemo(() => ({ VERSION: '0', MESSAGE: message }), [message]);
-    const messageLengthError = actionTextSafetyError(message, 'Message') || (message.length > MAX_BROADCAST_MESSAGE_LENGTH
-        ? `Message is ${message.length} characters; the network accepts at most ${MAX_BROADCAST_MESSAGE_LENGTH} characters.`
-        : null);
+    const timestampUnix = localInputToUnix(timestampInput);
+    // PartyWallet fork seam: emit the upstream BROADCAST action field names for protocol mapping.
+    const actionParams = useMemo(() => ({
+        VERSION: '0',
+        MESSAGE: message,
+        VALUE: feedValue.trim(),
+        FEE_FRACTION: feeFraction.trim(),
+        TIMESTAMP: timestampUnix == null ? '' : String(timestampUnix),
+    }), [message, feedValue, feeFraction, timestampUnix]);
+    const messageLengthError = actionTextSafetyError(message, 'Message')
+        || (utf8ByteLength(message) > 52 && !fromAddress?.publicKey
+            ? 'Messages over 52 bytes need the source public key. Choose an address with a known public key.'
+            : null);
+    const feedValueError = decimalError(feedValue, 'Feed value');
+    const feeFractionError = decimalError(feeFraction, 'Fee fraction', { minimum: 0, maximum: 1 });
+    const timestampError = timestampUnix == null ? 'Enter a valid broadcast date and time.' : null;
 
     // (§5.6 slice 2): software broadcasts go through the
     // single-encode confirm page; hardware + watcher keep the legacy
@@ -274,6 +312,12 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
         if (messageLengthError) {
             setErrorSection('message');
             setFormError(messageLengthError);
+            return;
+        }
+        // PartyWallet fork seam: validate protocol feed terms before composing.
+        if (feedValueError || feeFractionError || timestampError) {
+            setErrorSection('message');
+            setFormError(feedValueError || feeFractionError || timestampError);
             return;
         }
         // Refuse protocol separators with a field-level explanation.
@@ -435,6 +479,9 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
         setResult(null);
         setSubmitError(null);
         setMessage('');
+        setFeedValue('-1');
+        setFeeFraction('0');
+        setTimestampInput(currentLocalMinute());
         setStage('form');
     }
     const header = (
@@ -691,10 +738,9 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
             >
             <Textarea
                 label="Message"
-                help="Plain text recorded on-chain with this transaction. Anyone can read it, and it cannot be edited or removed later."
+                help="Plain text recorded on-chain. Text over 52 UTF-8 bytes uses multisig data and requires the source public key."
                 required
                 rows={4}
-                maxLength={MAX_BROADCAST_MESSAGE_LENGTH}
                 error={messageError || messageLengthError || undefined}
                 value={message}
                 onChange={(e) => {
@@ -704,6 +750,42 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
                 }}
                 autoComplete="off"
                 autoCapitalize="sentences"
+            />
+            {/* PartyWallet fork seam: expose feed value, fee fraction, and timestamp. */}
+            <Input
+                label="Feed value"
+                help="Numeric value published by this feed. Keep -1 for a text-only announcement."
+                value={feedValue}
+                error={feedValueError || undefined}
+                onChange={(e) => {
+                    setFeedValue(e.target.value);
+                    if (formError) setFormError(null);
+                }}
+                inputMode="decimal"
+                autoComplete="off"
+            />
+            <Input
+                label="Fee fraction"
+                help="Share of bets paid to the feed operator, from 0 to 1. Use 0 for no feed fee."
+                value={feeFraction}
+                error={feeFractionError || undefined}
+                onChange={(e) => {
+                    setFeeFraction(e.target.value);
+                    if (formError) setFormError(null);
+                }}
+                inputMode="decimal"
+                autoComplete="off"
+            />
+            <Input
+                label="Timestamp"
+                help="Date and time attached to the broadcast. It defaults to the current local time."
+                type="datetime-local"
+                value={timestampInput}
+                error={timestampError || undefined}
+                onChange={(e) => {
+                    setTimestampInput(e.target.value);
+                    if (formError) setFormError(null);
+                }}
             />
             </FormSection>
         </FormFrame>,
