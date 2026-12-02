@@ -23,6 +23,9 @@ const STORE_KIND = LARGE_MULTI_SEND_JOB_KIND;
 const WALLET_ID = 'large-multisend-proof';
 // The SDK accepts at most 20 addresses per batch balance read.
 const SDK_BATCH_ADDRESS_LIMIT = 20;
+const MAX_BALANCE_READ_ATTEMPTS = 20;
+const DEFAULT_BALANCE_RETRY_MS = 10_000;
+const BALANCE_RETRY_PADDING_MS = 1_000;
 const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const REGTEST_UTXO_INTERVAL_MS = 5_000;
 const REGTEST_UTXO_TIMEOUT_MS = 180_000;
@@ -304,6 +307,12 @@ function positiveInteger(value, label) {
     if (!Number.isSafeInteger(number) || number <= 0) {
         throw new Error(`${label} must be a positive integer`);
     }
+    return number;
+}
+
+function nonNegativeNumber(value, label) {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < 0) throw new Error(`${label} must be a non-negative number`);
     return number;
 }
 
@@ -676,15 +685,71 @@ function tokenQuantity(slot, tick) {
     return String(row?.quantity ?? row?.amount ?? row?.balance ?? '0');
 }
 
+function rateLimitDelayMs(error) {
+    if (!error || typeof error !== 'object') return null;
+    const message = String(error.message ?? '');
+    const status = Number(error.status ?? error.statusCode ?? error.response?.status);
+    const limited = error.name === 'SDKRateLimitedError'
+        || error.code === 'RATE_LIMITED'
+        || status === 429
+        || /\bHTTP 429\b/i.test(message);
+    if (!limited) return null;
+    if (error.retryAfterSeconds !== null && error.retryAfterSeconds !== undefined) {
+        const seconds = Number(error.retryAfterSeconds);
+        if (Number.isFinite(seconds) && seconds >= 0) {
+            return (seconds * 1000) + BALANCE_RETRY_PADDING_MS;
+        }
+    }
+    if (error.retryAfterMs !== null && error.retryAfterMs !== undefined) {
+        const milliseconds = Number(error.retryAfterMs);
+        if (Number.isFinite(milliseconds) && milliseconds >= 0) {
+            return milliseconds + BALANCE_RETRY_PADDING_MS;
+        }
+    }
+    const match = /retry after\s+(\d+(?:\.\d+)?)\s*seconds?/i.exec(message);
+    if (match) return (Number(match[1]) * 1000) + BALANCE_RETRY_PADDING_MS;
+    const headers = error.response?.headers ?? error.headers;
+    const header = typeof headers?.get === 'function'
+        ? headers.get('retry-after')
+        : headers?.['retry-after'] ?? headers?.['Retry-After'];
+    if (header !== null && header !== undefined) {
+        const seconds = Number(header);
+        if (Number.isFinite(seconds) && seconds >= 0) {
+            return (seconds * 1000) + BALANCE_RETRY_PADDING_MS;
+        }
+    }
+    return DEFAULT_BALANCE_RETRY_MS;
+}
+
+async function getBalanceChunk(sdk, chunk) {
+    for (let attempt = 1; attempt <= MAX_BALANCE_READ_ATTEMPTS; attempt += 1) {
+        try {
+            return await sdk.getBalancesBatch(chunk, { fresh: true });
+        } catch (error) {
+            const delayMs = rateLimitDelayMs(error);
+            if (delayMs === null || attempt === MAX_BALANCE_READ_ATTEMPTS) throw error;
+            await new Promise((resolve) => setTimeout(resolve, delayMs));
+        }
+    }
+    throw new Error('balance chunk retry loop exhausted');
+}
+
 async function bulkQuantities(sdk, addresses, tick) {
     if (typeof sdk?.getBalancesBatch !== 'function') {
         throw new Error('the SDK has no bulk balance read; refusing a per-recipient fallback');
     }
+    const paceMs = nonNegativeNumber(
+        process.env.XCHAIN_PROOF_BALANCE_PACE_MS ?? 0,
+        'XCHAIN_PROOF_BALANCE_PACE_MS',
+    );
     const quantities = new Map();
     for (let start = 0; start < addresses.length; start += SDK_BATCH_ADDRESS_LIMIT) {
         const chunk = addresses.slice(start, start + SDK_BATCH_ADDRESS_LIMIT);
-        const response = await sdk.getBalancesBatch(chunk, { fresh: true });
+        const response = await getBalanceChunk(sdk, chunk);
         for (const address of chunk) quantities.set(address, tokenQuantity(response?.[address], tick));
+        if (paceMs > 0 && start + SDK_BATCH_ADDRESS_LIMIT < addresses.length) {
+            await new Promise((resolve) => setTimeout(resolve, paceMs));
+        }
     }
     return quantities;
 }
