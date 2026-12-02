@@ -143,7 +143,7 @@ describe('PartyWallet token detail controls', () => {
         }
 
         expect(Boolean(screen.queryByRole('button', { name: /^Send\b/ }))).toBe(isPartyViewVisible('send'));
-        expect(screen.queryByRole('button', { name: /^Exchange\b/ })).toBeNull();
+        expect(actions.getByRole('button', { name: /^Exchange\b/ })).toBeTruthy();
         expect(screen.getByRole('tab', { name: /History/ })).toBeTruthy();
         expect(screen.getByRole('tab', { name: /Files/ })).toBeTruthy();
         expect(screen.queryByText('No balance to send.')).toBeNull();

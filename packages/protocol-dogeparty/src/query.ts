@@ -18,6 +18,7 @@ type Network = keyof typeof dogepartyDescriptor.defaultServers;
 export const EXPLORER_STALE_BLOCKS = 60;
 export const EXPLORER_MAX_PAGES = 20;
 export const NATIVE_BALANCE_COOLDOWN_MS = 300_000;
+const ASSET_INFO_BATCH = 250;
 
 export interface NativeBalanceSource {
   readonly id: "trezor-blockbook" | "sochain";
@@ -822,6 +823,19 @@ export class DogepartyQueryClient implements QueryClient {
     return match ? this.#withIconUrl(match, asset) : null;
   }
 
+  /** Read many assets' node info in one get_asset_info call per 250 assets; unknown assets are left out. */
+  async getAssetsInfo(params: ProtocolParams): Promise<unknown[]> {
+    const value = params.assets;
+    if (!Array.isArray(value)) throw new TypeError("assets must be an array");
+    const assets = [...new Set(value.map((asset) => String(asset).trim()).filter(Boolean))];
+    const found: unknown[] = [];
+    for (let start = 0; start < assets.length; start += ASSET_INFO_BATCH) {
+      const result = await this.#rpc("get_asset_info", { assets: assets.slice(start, start + ASSET_INFO_BATCH) });
+      found.push(...rows(result));
+    }
+    return found;
+  }
+
   getAssetIconUrl(asset: string): string | null {
     if (asset.trim() === "") throw new TypeError("asset must be a non-empty string");
     if (this.explorerUrls.length === 0) return null;
@@ -868,6 +882,21 @@ export class DogepartyQueryClient implements QueryClient {
       nodeFilterParams(filters),
     );
     return rows;
+  }
+
+  async #latestNodeRows(
+    method: "get_order_matches",
+    filters: readonly NodeFilter[],
+    limit: number,
+  ): Promise<unknown[]> {
+    const result = await this.#rpc(method, {
+      ...(filters.length > 0 ? nodeFilterParams(filters) : {}),
+      order_by: "block_index",
+      order_dir: "DESC",
+      limit,
+    });
+    if (!Array.isArray(result)) throw new DogepartyQueryError(`${method} returned an invalid result`);
+    return result;
   }
 
   async getIssuances(params: ProtocolParams): Promise<unknown[]> {
@@ -1008,6 +1037,27 @@ export class DogepartyQueryClient implements QueryClient {
           && ((row as JsonObject).tx0_address === protocolAddress
             || (row as JsonObject).tx1_address === protocolAddress))
         : pair;
+    }
+    const asset = optionalString(params, "asset");
+    const latest = Number(params.latest);
+    // Read only the newest matches, one request per filter, when the caller asks for a bounded page.
+    if (!protocolAddress && Number.isSafeInteger(latest) && latest > 0) {
+      const sides = asset
+        ? [[nodeFilter("forward_asset", asset)], [nodeFilter("backward_asset", asset)]]
+        : [[]];
+      const pages = await Promise.all(sides.map((side) => this.#latestNodeRows(
+        "get_order_matches",
+        [...side, ...statusFilters],
+        latest,
+      )));
+      return newestOrderMatches(uniqueNodeRows(pages.flat())).slice(0, latest);
+    }
+    if (!protocolAddress && asset) {
+      const [forward, backward] = await Promise.all([
+        this.#nodeRows("get_order_matches", [nodeFilter("forward_asset", asset), ...statusFilters]),
+        this.#nodeRows("get_order_matches", [nodeFilter("backward_asset", asset), ...statusFilters]),
+      ]);
+      return newestOrderMatches(uniqueNodeRows([...forward, ...backward]));
     }
     if (!protocolAddress) return this.#nodeRows("get_order_matches", statusFilters);
     const [first, second] = await Promise.all([

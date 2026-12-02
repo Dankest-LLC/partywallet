@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
     messagingContext: { messaging: {}, shell: 'web' },
@@ -44,7 +44,8 @@ const chainRegistry = {
 afterEach(cleanup);
 
 describe('PartyWallet Home controls', () => {
-    it('renders Receive while hiding the Buy Coins empty-state action', () => {
+    it('renders Receive and the Buy Coins empty-state action that opens the Exchange', () => {
+        const onBuy = vi.fn();
         render(
             <HomeTabs
                 chainRegistry={chainRegistry}
@@ -55,11 +56,12 @@ describe('PartyWallet Home controls', () => {
                 onNetworkFilterChange={() => {}}
                 onTokenQueryChange={() => {}}
                 onReceive={vi.fn()}
-                onBuy={vi.fn()}
+                onBuy={onBuy}
             />,
         );
 
         expect(screen.getByRole('button', { name: 'Receive' })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'Buy Coins' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Buy Coins' }));
+        expect(onBuy).toHaveBeenCalledTimes(1);
     });
 });

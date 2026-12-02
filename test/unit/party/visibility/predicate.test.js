@@ -49,6 +49,8 @@ const REGISTERED_VISIBLE_IDS = [
     'obligations',
     'advanced',
     'market',
+    'markets',
+    'markets-picker',
     'order-detail',
     'cancel-order',
     'settings',
@@ -74,7 +76,6 @@ describe('PartyWallet view allowlist', () => {
         for (const id of [
             'edit-order',
             'create-swap',
-            'markets',
             'contract-execute',
             'sign-psbt',
             'future-view',
@@ -92,6 +93,8 @@ describe('PartyWallet view allowlist', () => {
             'destroy',
             'broadcast',
             'sweep',
+            'markets',
+            'markets-picker',
         ]) {
             expect(isPartyViewVisible(id), id).toBe(true);
             expect(partyViewOrHome(id), id).toBe(id);
