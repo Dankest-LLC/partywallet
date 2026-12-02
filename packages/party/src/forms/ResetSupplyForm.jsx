@@ -33,7 +33,7 @@ export function resetSupplyAction(tick, amount) {
     return {
         action: 'ISSUE',
         params: {
-            VERSION: '2',
+            VERSION: '0',
             TICK: String(tick || '').trim(),
             MINT_SUPPLY: String(amount || '').trim(),
             RESET: '1',
@@ -67,7 +67,9 @@ export function resettableOwnedTokens({ batches, balances }) {
         if (!protocolForChain(chainId) || !source?.address) continue;
         for (const token of batch.rows || []) {
             const tick = String(token?.tick || '').trim();
-            const totalSupply = atomicQuantity(token?.totalSupply, token?.divisibility);
+            const totalSupply = token?.totalSupplyAtomic
+                ? rawQuantity(token?.totalSupply)
+                : atomicQuantity(token?.totalSupply, token?.divisibility);
             if (!tick || token?.locked !== false || totalSupply === null) continue;
             const held = rawQuantity(sumTickOnChain(balances, chainId, tick, {
                 address: source.address,
@@ -191,6 +193,8 @@ export function ResetSupplyForm({
                             return {
                                 ...token,
                                 totalSupply: token.totalSupply ?? info.totalSupply,
+                                totalSupplyAtomic: token.totalSupply == null
+                                    && protocolForChain(ownedChainId) === 'dogeparty',
                                 divisibility: Number.isInteger(token.divisibility)
                                     ? token.divisibility
                                     : info.divisibility,
