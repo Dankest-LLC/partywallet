@@ -1,105 +1,53 @@
-# @xchain-wallet/desktop
+# `@xchain-wallet/desktop`
 
-**Phase 2 - in progress.**
-
-Electron desktop shell for XChain Wallet. Main-process signing isolation
-(§9.3.2) scaffold landed at v0.55.0 (Step 16). Native hardware transports
-and packaging follow in Steps 17–19.
+This package is the Electron desktop shell for PartyWallet. The internal package name remains unchanged to keep the fork compatible with XChain Wallet.
 
 ## Architecture
 
-Two processes (§9.3.2):
+The application has two process boundaries:
 
-- **Main process** (`main/`) owns the Vault, the SDK instance, and all
-  signers. Keys never cross the IPC boundary into the renderer. Reuses
-  the same `createBackgroundHost` factory the extension service worker
-  uses - the wallet's flows, handlers, and error envelopes are
-  identical across shells.
-- **Renderer process** (`renderer/`) runs the same React app from
-  `@xchain-wallet/core`. Talks to main via preload-exposed
-  `window.xchainWalletBridge.sendMessage(message)`.
+- The Electron main process owns desktop storage, the wallet message host, application windows, updates, and native integrations.
+- The renderer runs the shared React wallet from `@xchain-wallet/core`.
+- `preload.cjs` exposes the narrow bridges used by the renderer while Electron context isolation remains enabled.
 
-```
-Electron main
-  Vault (file-backed, encrypted)
-     ↑
-  createBackgroundHost(deps)
-     ↑
-  MessageHost.handle(message)
-     ↑
-  ipcMain.handle('xchain-wallet:message', …)
+PartyWallet behavior is shared with the other application shells. Protocol-specific behavior belongs in `packages/party/src`.
 
-preload.cjs
-  contextBridge.exposeInMainWorld(
-    'xchainWalletBridge',
-    { fileTokenOf(file), sendMessage(message), wipeStorage(), saveBackupFile(request) },
-  )
-  … and the other worlds pinned in BRIDGE_WORLDS
-    (xchainWalletWindow, xchainWalletUpdater,
-     xchainWalletRegistry, xchainWalletSignerBridge,
-     xchainWalletDeepLink, xchainWalletTrezorBridge)
+## Development
 
-Electron renderer
-  messaging.js (popup/web parity helpers)
-     ↑
-  React app - same shared routes as popup + web
+Install dependencies from the repository root, then start the desktop application:
+
+```bash
+pnpm install
+pnpm --filter @xchain-wallet/desktop start
 ```
 
-## Step 16 - what's in place
+Build only the renderer:
 
-- `main/index.js` - Electron entry. `app.whenReady` → vault init + IPC
-  wiring + BrowserWindow creation. `contextIsolation: true`,
-  `nodeIntegration: false`, `sandbox: true`.
-- `main/storage.js` - `FileStorageBackend` for the encrypted vault blob
-  under `app.getPath('userData')/vault.bin`. Atomic writes (write to
-  `.tmp`, rename into place).
-- `main/messageHost.js` - `createDesktopMessageHost(deps)` - thin
-  adapter around `createBackgroundHost` so Step 17 (OS keychain) and
-  Step 18 (native HW transports) hook into the same host surface the
-  extension uses.
-- `preload.cjs` - exposes exactly the function-only worlds pinned in
-  `BRIDGE_WORLDS`
-  (`test/integration/shells/desktop-preload-contract.test.js`) and nothing
-  else: `xchainWalletBridge` (`fileTokenOf`, `sendMessage`, `wipeStorage`,
-  `saveBackupFile`), `xchainWalletWindow`, `xchainWalletUpdater`,
-  `xchainWalletRegistry`, `xchainWalletSignerBridge`, `xchainWalletDeepLink`
-  (`onUri`, `takePending`), `xchainWalletTrezorBridge` (`call`, `close`).
-  The header of `preload.cjs` is the per-method reference.
-- `renderer/main.jsx` + `renderer/App.jsx` - mounts the shared React
-  app under `shell="desktop"`. Every route from popup/web renders
-  unchanged.
-- `renderer/bridgeMessaging.js` + `renderer/messaging.js` - bridge
-  wrapper + popup/web parity helpers.
-- `renderer/signerFactories/{ledgerFactory,trezorFactory}.js` -
-  hardware-wallet pairing from the renderer. Ledger runs over WebHID
-  (`@ledgerhq/hw-transport-webhid`); Trezor runs Trezor Connect from
-  Trezor's hosted build in an isolated bridge window. `main/permissions.js`
-  grants the WebHID access. There is no native node-HID / node-usb.
+```bash
+pnpm --filter @xchain-wallet/desktop build
+```
 
-## Step 16 - what's NOT here yet
+## Packaging
 
-- **OS keychain integration** (Step 17) - Electron `safeStorage` wired
-  into the unlock flow so users don't enter their password every launch.
-- **electron-builder packaging** (Step 19) - Windows Authenticode,
-  macOS notarization, Linux AppImage/deb/rpm. Also URI scheme
-  registration for `xchain:` + `bitcoin:` / `dogecoin:` / `litecoin:`.
+Create desktop packages or an unpacked application:
 
-## Running in dev
+```bash
+pnpm --filter @xchain-wallet/desktop dist
+pnpm --filter @xchain-wallet/desktop dist:unpacked
+```
 
-Not yet wired for live runs - the package declares `electron` as a
-devDep but launching requires `pnpm install` (which pulls Electron's
-~200 MB bundle). Until Step 19's packaging pipeline lands, the
-recommended way to exercise the desktop code path is via the
-`desktop-shell.smoke.js` smoke (static wiring + storage round-trip
-against the file backend).
+Run the reproducible-build workflow:
 
-## Why Phase 2 is the right time
+```bash
+pnpm --filter @xchain-wallet/desktop reproduce
+```
 
-The desktop shell's headline differentiators over extension + web are:
+These commands build application artifacts. They do not state that a desktop release is published or available through a store.
 
-- **OS keychain integration** (macOS Keychain, Windows Credential
-  Manager, libsecret) - Step 17.
-- **Native USB/HID hardware-wallet transports** - Step 18.
+## Tests
 
-Both need the Phase 2 hardware-signer work (`TrezorSigner` /
-`LedgerSigner`, shipped at v0.53.0).
+Desktop changes that affect shared PartyWallet behavior should pass the fork suites from the repository root:
+
+```bash
+pnpm test:party
+```
