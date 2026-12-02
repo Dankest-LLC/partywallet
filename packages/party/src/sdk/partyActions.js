@@ -1010,7 +1010,13 @@ function partyGuardAllowances({ sdk, actionData, encoderOpts, composed }) {
             dogeparty ? response.doge_out : response.btc_out,
             'the oracle dispenser usage fee',
         );
-        if (BigInt(fee) > 0n) addressed.push({ address: oracleAddress, value: fee });
+        const oracleOutputAddress = dogeparty
+            ? protocolToWalletAddress(oracleAddress, {
+                protocol: 'dogeparty',
+                networkKind: network.replace(/^dogecoin-/, ''),
+            })
+            : oracleAddress;
+        if (BigInt(fee) > 0n) addressed.push({ address: oracleOutputAddress, value: fee });
     }
 
     return {

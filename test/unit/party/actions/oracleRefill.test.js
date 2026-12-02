@@ -9,12 +9,35 @@ import { checkOutputSet } from '../../../../packages/core/src/flows/confirmCheck
 import { composeForConfirm } from '../../../../packages/core/src/flows/composeForConfirm.js';
 import { defaultRegistry } from '../../../../packages/core/src/registry/index.js';
 
-const SOURCE = 'mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW';
-const ORACLE = 'neVatF3PnJ55aKqNEaHK64CyE4S2m6hpaZ';
-const ORACLE_FEE = 1028;
+const COUNTERPARTY_SOURCE = 'mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW';
+const COUNTERPARTY_ORACLE = 'neVatF3PnJ55aKqNEaHK64CyE4S2m6hpaZ';
+const DOGEPARTY_SOURCE = 'mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW';
+const DOGEPARTY_ORACLE = 'nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi';
+const DOGECOIN_ORACLE = 'mjhmwsnGRjnu3kyantFW4gzJbRWwYQAug4';
 
-describe('Counterparty oracle dispenser refill confirmation', () => {
-    it('approves the resolved repeat-open oracle fee through the app compose path', async () => {
+describe('Oracle dispenser refill confirmation', () => {
+    it.each([
+        {
+            protocol: 'Counterparty',
+            chainId: 'bitcoin-testnet',
+            source: COUNTERPARTY_SOURCE,
+            requestOracle: COUNTERPARTY_ORACLE,
+            outputOracle: COUNTERPARTY_ORACLE,
+            outputField: 'btc_out',
+            fee: 1028,
+        },
+        {
+            protocol: 'Dogeparty',
+            chainId: 'dogecoin-regtest',
+            source: DOGEPARTY_SOURCE,
+            requestOracle: DOGEPARTY_ORACLE,
+            outputOracle: DOGECOIN_ORACLE,
+            outputField: 'doge_out',
+            fee: 308_500_000,
+        },
+    ])('approves the resolved $protocol repeat-open oracle fee through the app compose path', async ({
+        chainId, source, requestOracle, outputOracle, outputField, fee,
+    }) => {
         const actionData = {
             action: 'DISPENSER',
             params: { VERSION: '2', DISPENSER_ACTION_INDEX: '9', GIVE_ESCROW: '3' },
@@ -24,12 +47,12 @@ describe('Counterparty oracle dispenser refill confirmation', () => {
             psbt: '70736274ff',
             encoding: 'OP_RETURN',
             carrierOutputs: [],
-            request: { oracle_address: ORACLE },
-            composed: { btc_out: ORACLE_FEE },
+            request: { oracle_address: requestOracle },
+            composed: { [outputField]: fee },
         }));
         const sdk = {
             partyWallet: true,
-            network: 'bitcoin-testnet',
+            network: chainId,
             encoder: {},
             party: { composeAction },
         };
@@ -38,19 +61,19 @@ describe('Counterparty oracle dispenser refill confirmation', () => {
             sdkRegistry: { get: () => sdk },
             chainRegistry: defaultRegistry(),
             vault: {},
-            chainId: 'bitcoin-testnet',
+            chainId,
             actionData,
-            encoderOpts: { pubkey: '02'.padEnd(66, '1'), change: SOURCE, feePerKb: 1000 },
-            source: SOURCE,
+            encoderOpts: { pubkey: '02'.padEnd(66, '1'), change: source, feePerKb: 1000 },
+            source,
         });
         const checked = checkOutputSet({
             psbtHex: composed.psbt,
             expected: composed.expectedOutputs,
-            ownAddresses: [SOURCE],
+            ownAddresses: [source],
             decomposePsbt: vi.fn(() => ({
                 outputs: [{
-                    address: ORACLE,
-                    value: ORACLE_FEE,
+                    address: outputOracle,
+                    value: fee,
                     scriptPubKeyHex: '76a914',
                     scriptType: 'p2pkh',
                 }],
@@ -59,11 +82,11 @@ describe('Counterparty oracle dispenser refill confirmation', () => {
         const changedFee = checkOutputSet({
             psbtHex: composed.psbt,
             expected: composed.expectedOutputs,
-            ownAddresses: [SOURCE],
+            ownAddresses: [source],
             decomposePsbt: vi.fn(() => ({
                 outputs: [{
-                    address: ORACLE,
-                    value: ORACLE_FEE + 1,
+                    address: outputOracle,
+                    value: fee + 1,
                     scriptPubKeyHex: '76a914',
                     scriptType: 'p2pkh',
                 }],
@@ -72,7 +95,7 @@ describe('Counterparty oracle dispenser refill confirmation', () => {
 
         expect(composeAction).toHaveBeenCalledWith('dispenser', expect.objectContaining({ actionData }));
         expect(composed.expectedOutputs.addressed).toEqual([
-            { address: ORACLE, value: ORACLE_FEE, isAds: false },
+            { address: outputOracle, value: fee, isAds: false },
         ]);
         expect(checked).toMatchObject({ ok: true, unexpected: [], missing: [] });
         expect(changedFee).toMatchObject({ ok: false });
