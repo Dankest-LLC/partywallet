@@ -90,8 +90,12 @@ import { chainRegistry, peerCacheKey, OFFLINE_ACTION_REASON, DoubleChevron, coin
 import filterPanel from './HistoryFilterPanel.module.css';
 import { EntryRow } from './HistoryEntryRow.jsx';
 import { ActionDetail } from './ActionDetail.jsx';
-// PartyWallet fork seam: Disable explorer features that its protocol reads cannot serve.
-import { PARTY_HISTORY_FEATURES } from '../../../../party/src/sdk/history.js';
+// PartyWallet fork seam: Disable unsupported features and expose protocol history types.
+import {
+    PARTY_HISTORY_FEATURES,
+    partyHistoryActionTypeOptions,
+} from '../../../../party/src/sdk/history.js';
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 
 export { DetailCard, detailTransferDirection, detailActionLabel } from './HistoryDetailCard.jsx';
 export { isGeneratedAddressLabel, EntryRow } from './HistoryEntryRow.jsx';
@@ -105,6 +109,22 @@ const GROUPING_MODE_STORAGE_KEY = 'xc:historyGroupingMode';
 const HISTORY_VIEW_STATE_STORAGE_KEY = 'xc:historyViewState';
 
 const HISTORY_PAGE_SIZE = 100;
+
+const XCHAIN_ACTION_TYPE_IDS = new Set(['swap', 'message', 'link', 'crosschain']);
+
+// PartyWallet fork seam: Build protocol action filters and remove inherited XChain-only types.
+export function historyActionTypeOptions(chainIds) {
+    const ids = Array.from(chainIds || []);
+    const showXchainTypes = ids.some((chainId) => (
+        partyFieldShown('history', 'xchainActionTypes', chainId)
+    ));
+    return [
+        ...ACTION_TYPE_OPTIONS.filter((option) => (
+            showXchainTypes || !XCHAIN_ACTION_TYPE_IDS.has(option.id)
+        )),
+        ...partyHistoryActionTypeOptions(ids),
+    ];
+}
 
 const EMPTY_PEER_CACHE = Object.freeze({});
 
@@ -1723,6 +1743,10 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
     // filter button still showing that a filter is on.
     const coinOfActiveChain = (cid) => chainRegistry.get(cid)?.coin || coinOfChainId(cid);
     const historyCoinFamilies = [...new Set(activeChainIds.map(coinOfActiveChain).filter(Boolean))];
+    // PartyWallet fork seam: Scope protocol action types to the selected history chains.
+    const historyActionTypes = historyActionTypeOptions(
+        enabledChains.size > 0 ? enabledChains : activeChainIds,
+    );
     let historyNetworkFilter = 'all';
     if (chainFilterActive && enabledChains.size > 0) {
         const fams = new Set([...enabledChains].map(coinOfActiveChain));
@@ -1761,7 +1785,7 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
                 onNetworkFilterChange={setHistoryNetworkFilter}
             >
                 <CheckboxPicker
-                    options={ACTION_TYPE_OPTIONS}
+                    options={historyActionTypes}
                     selected={actionTypeFilter}
                     onToggle={toggleSetMember(setActionTypeFilter)}
                     allLabel={t('history.filters.allActionTypes')}
