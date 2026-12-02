@@ -59,6 +59,8 @@ import { WantReachabilityNotice } from '../components/hideReachabilityNotice.js'
 import { NetworkEndpointsSection, endpointsNetworkSectionFor } from '../components/settings/NetworkEndpointsSection.jsx';
 // PartyWallet fork seam: the Servers page name.
 import { PARTY_SERVERS_PAGE } from '../../../../party/src/sdk/serverSettings.js';
+// PartyWallet fork seam: Hide settings fields unsupported by either protocol.
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 import { NetworkSection } from '../components/settings/NetworkSection.jsx';
 import { activeNetworkLabel, normalizeActiveNetwork } from '../utils/activeNetworkSwitch.js';
 import { titleCase } from '../utils/titleCase.js';
@@ -179,7 +181,8 @@ export const SETTINGS_SEARCH_ROWS = Object.freeze({
         row('Tor routing', 'proxy onion network privacy'),
         row('Change-address rotation', 'change address privacy'),
         row('Blur sensitive data on blur', 'hide conceal window focus'),
-        row('Labels survive restore', 'backup recovery metadata'),
+        // PartyWallet fork seam: Exclude unsupported label backup from search.
+        ...(partyFieldShown('settings', 'onchainLabelBackup', null) ? [row('Labels survive restore', 'backup recovery metadata')] : []),
         row('Haptic feedback', 'vibration touch'),
         row('Native coin price data', 'prices market third party'),
         row('Fetch token metadata', 'token information third party'),
@@ -201,8 +204,11 @@ export const SETTINGS_SEARCH_ROWS = Object.freeze({
         row('Export encrypted backup', 'backup file password'),
         row('Back up recovery phrase', 'seed mnemonic words reveal'),
         row('Test backup (dry-run restore)', 'verify seed recovery phrase'),
-        row('Publish labels on-chain', 'backup metadata contacts blockchain'),
-        row('Restore contacts', 'check network chain backed up labels address book'),
+        // PartyWallet fork seam: Exclude unsupported label backup from search.
+        ...(partyFieldShown('settings', 'onchainLabelBackup', null) ? [
+            row('Publish labels on-chain', 'backup metadata contacts blockchain'),
+            row('Restore contacts', 'check network chain backed up labels address book'),
+        ] : []),
     ],
     fees: [
         row('Fee strategy', 'fee fees network fee rate priority'),
@@ -221,10 +227,11 @@ export const SETTINGS_SEARCH_ROWS = Object.freeze({
         row('Transaction confirmations', 'confirmed sent transaction alert'),
         row('Incoming receipts', 'received payment alert'),
         row('Incoming pending payments', 'mempool unconfirmed payment alert'),
-        row('Incoming messages', 'message alert'),
-        row('Governance polls', 'vote proposal alert'),
-        row('Deadlines', 'expiry expiration alert'),
-        row('Dispenser running low', 'escrow stock alert'),
+        // PartyWallet fork seam: Exclude disabled watcher events from search.
+        ...(partyFieldShown('settings', 'notificationsMessages', null) ? [row('Incoming messages', 'message alert')] : []),
+        ...(partyFieldShown('settings', 'notificationsGovernancePolls', null) ? [row('Governance polls', 'vote proposal alert')] : []),
+        ...(partyFieldShown('settings', 'notificationsDeadlines', null) ? [row('Deadlines', 'expiry expiration alert')] : []),
+        ...(partyFieldShown('settings', 'notificationsDispenserEscrow', null) ? [row('Dispenser running low', 'escrow stock alert')] : []),
         row('Dispenser fills', 'sale purchase alert'),
         row('Order fills', 'dex trade matched alert'),
         row('Price alerts', 'market price target'),
@@ -256,19 +263,22 @@ export const SETTINGS_SEARCH_ROWS = Object.freeze({
     ],
     developer: [
         row('Advanced action', 'raw fields action authoring'),
-        row('Action queue', 'parallel compose cross chain actions'),
+        // PartyWallet fork seam: Exclude unsupported developer tools from search.
+        ...(partyFieldShown('settings', 'developerTools', null) ? [row('Action queue', 'parallel compose cross chain actions')] : []),
         row('Developer Mode', 'development advanced regtest'),
         row('Learn Mode', 'education explain'),
         row('Show variant popover', 'layout preview'),
         row('Auto-approve localhost dApps', 'local dapp connect permission'),
         row('Localhost auto-sign', 'cache password local dapp signing timeout'),
         row('Logs and diagnostics console', 'debug log console'),
-        row('Test networks', 'regtest local custom network development activate add'),
-        row('Regtest faucet', 'mint test coins miner history'),
-        row('Miner URL', 'faucet endpoint'),
-        row('Amount', 'faucet mint test coins'),
-        row('Add Custom Network', 'custom network fork descriptor endpoints'),
-        row('Descriptor JSON', 'add network paste custom'),
+        ...(partyFieldShown('settings', 'developerTools', null) ? [
+            row('Test networks', 'regtest local custom network development activate add'),
+            row('Regtest faucet', 'mint test coins miner history'),
+            row('Miner URL', 'faucet endpoint'),
+            row('Amount', 'faucet mint test coins'),
+            row('Add Custom Network', 'custom network fork descriptor endpoints'),
+            row('Descriptor JSON', 'add network paste custom'),
+        ] : []),
     ],
     about: [
         row('Version', 'app release'),
@@ -778,6 +788,7 @@ export function Settings({
             kind: 'internal-drill',
             Component: AdsSection,
             summary: adsSummary(settings),
+            visible: partyFieldShown('settings', 'automaticDonations', null),
         },
         {
             id: 'developer',
@@ -837,7 +848,8 @@ export function Settings({
                 g('g-appearance', 'Appearance', Icon.PaletteIcon, 'Theme, language, currency, balances', ['appearance', 'display', 'language-region']),
                 g('g-notifications', 'Notifications', Icon.BellIcon, 'Events, sounds, quiet hours, price alerts', ['notifications']),
                 g('g-watch', t('watch.title'), Icon.ClockIcon, 'Settings, alerts, and connection status', ['watch']),
-                g('g-network', 'Network and Fees', Icon.BroadcastIcon, 'Network, fee strategy, donations', ['network', 'network-endpoints', 'fees', 'ads']),
+                // PartyWallet fork seam: Omit the hidden donations feature from the summary.
+                g('g-network', 'Network and Fees', Icon.BroadcastIcon, 'Network and fee strategy', ['network', 'network-endpoints', 'fees', 'ads']),
                 g('g-advanced', 'Advanced', Icon.GearIcon, 'Developer mode and tools', ['developer', 'keyboard']),
             ] },
         ].map((grp) => ({ ...grp, items: grp.items.filter((it) => it.parts.length || it.id === 'g-wallets') }));
@@ -998,7 +1010,8 @@ export function Settings({
             variant,
         })
         || endpointsNetworkSectionFor(id)
-        || testNetworkSectionFor(id, testNetworkPageProps);
+        // PartyWallet fork seam: Block direct access to unsupported developer network pages.
+        || (partyFieldShown('settings', 'developerTools', null) ? testNetworkSectionFor(id, testNetworkPageProps) : null);
     // Search results work like the menu search: each matching setting is a
     // row; a group whose own name or summary matches comes first.
     const groupResults = useMemo(() => {
@@ -1835,8 +1848,9 @@ function settingsRowGroups({ password, backup, sections = new Map(), onNavigateT
                     id: 'advanced-developer',
                     title: 'Developer mode',
                     icon: Icon.GearIcon,
-                    line: 'Regtest, endpoints, preview tools',
-                    help: t('settings.developer.unlocksTestNetworksEndpointOverrides'),
+                    // PartyWallet fork seam: Describe only supported developer controls.
+                    line: 'Endpoint, preview and diagnostic tools',
+                    help: 'Unlocks endpoint overrides, preview tools and diagnostics.',
                     control: {
                         kind: 'switch',
                         checked: (st) => st.developerMode === true,
@@ -1857,12 +1871,13 @@ function settingsRowGroups({ password, backup, sections = new Map(), onNavigateT
                     icon: Icon.ContractIcon,
                     Component: SettingsRowGroupsPage,
                     props: { label: 'Developer options', groups: developerOptionGroups({ row, developerProps: sectionProps('developer'), onOpen, onClosePage, onReturnTo }), onOpen },
-                    summary: () => 'Test networks, faucet, logs',
+                    summary: () => 'Preview tools and diagnostics',
                     // Dimmed, no chevron and not clickable until Developer mode is on (2026-11-14).
                     disabledWhen: (st) => st?.developerMode !== true,
                 }] : []),
                 ...(typeof onNavigateToAdvanced === 'function' ? [navRow('advanced-action', t('settings.developer.advancedAction'), Icon.DocumentIcon, onNavigateToAdvanced, 'Any action from raw fields')] : []),
-                ...(typeof onNavigateToActionQueue === 'function' ? [navRow('advanced-queue', t('settings.developer.actionQueue'), Icon.ListIcon, onNavigateToActionQueue, 'Compose actions across networks')] : []),
+                // PartyWallet fork seam: Hide the unsupported cross-network action queue.
+                ...(partyFieldShown('settings', 'developerTools', null) && typeof onNavigateToActionQueue === 'function' ? [navRow('advanced-queue', t('settings.developer.actionQueue'), Icon.ListIcon, onNavigateToActionQueue, 'Compose actions across networks')] : []),
             ] },
             { label: 'App', rows: [
                 ...(pwaInstall && pwaInstall.standalone !== true ? [(
@@ -1940,7 +1955,16 @@ function notificationRowGroups({ row, notificationProps, onOpen = () => {} }) {
                 : `The browser or system asks once whether ${branding.PRODUCT_NAME} may show notifications; the alerts below need it.`,
             control: { kind: 'custom', Component: NotificationsPermissionInlineRow },
         }] }] : []),
-        { label: 'Events', rows: EVENT_ROWS.map(([key, icon, line, help]) => ({
+        // PartyWallet fork seam: Hide events whose watchers are disabled.
+        { label: 'Events', rows: EVENT_ROWS.filter(([key]) => {
+            const fieldId = {
+                messages: 'notificationsMessages',
+                governancePolls: 'notificationsGovernancePolls',
+                deadlines: 'notificationsDeadlines',
+                dispenserEscrow: 'notificationsDispenserEscrow',
+            }[key];
+            return !fieldId || partyFieldShown('settings', fieldId, null);
+        }).map(([key, icon, line, help]) => ({
             id: `notifications-${key}`,
             title: flagLabel(key),
             icon,
@@ -1985,9 +2009,12 @@ function developerOptionGroups({ row, developerProps, onOpen, onClosePage, onRet
         }),
         // Regtest networks and Custom networks are one page (operator picks
         // 2026-11-14): the networks this wallet uses, and Add Network.
-        row(TEST_NETWORKS_PAGE_ID, 'Test networks', Icon.BroadcastIcon, TestNetworksPage, pageProps, () => 'Active regtest and custom networks'),
+        // PartyWallet fork seam: Hide protocol-incompatible developer network tools.
+        ...(partyFieldShown('settings', 'developerTools', null) ? [
+            row(TEST_NETWORKS_PAGE_ID, 'Test networks', Icon.BroadcastIcon, TestNetworksPage, pageProps, () => 'Active regtest and custom networks'),
         // The faucet draws its own header, whose filter searches its History.
-        { ...row(FAUCET_PAGE_ID, 'Regtest faucet', Icon.CoinsIcon, FaucetPage, pageProps, () => 'Get test coins, history'), ownsScreen: true },
+            { ...row(FAUCET_PAGE_ID, 'Regtest faucet', Icon.CoinsIcon, FaucetPage, pageProps, () => 'Get test coins, history'), ownsScreen: true },
+        ] : []),
         switchRow('developer-localhost', 'Auto-approve localhost dApps', Icon.CheckIcon, 'autoApproveLocalhost', {
             line: 'Local apps connect without asking',
             help: t('settings.developer.letLocalDevelopmentAppsConnect'),
@@ -2167,6 +2194,8 @@ function backupRowGroups({ backup, row }) {
             row('backup-test', 'Test backup', Icon.VerifyIcon, BackupSection, { ...backup, only: 'test', direct: true }, () => 'Check a phrase against this wallet'),
         ] },
         { label: 'Labels and contacts', rows: [
+            // PartyWallet fork seam: Hide unsupported on-chain label backup controls.
+            ...(partyFieldShown('settings', 'onchainLabelBackup', null) ? [
             // Moved here from Privacy and Sites, beside Publish labels (2026-11-13).
             switchRow('privacy-labels', 'Labels survive restore', Icon.BookIcon, ['privacy', 'labelsSurviveRestore'], {
                 line: 'Back up label edits on-chain',
@@ -2179,6 +2208,7 @@ function backupRowGroups({ backup, row }) {
                 // the page's top notice carries the full explanation.
                 row('backup-restore', 'Restore contacts', Icon.DownloadIcon, BackupSection, { ...backup, only: 'restore', direct: true }, () => 'Find labels and contacts saved on-chain'),
             ]),
+            ] : []),
             // A chevron row that opens the Export contacts page (JSON or CSV).
             row('backup-contacts-export', 'Export contacts', Icon.UsersIcon, ContactsExportPage, {}, () => 'As JSON or CSV'),
             // A chevron row that opens the file picker on this page.
