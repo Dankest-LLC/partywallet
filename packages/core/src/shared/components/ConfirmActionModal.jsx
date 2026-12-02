@@ -28,7 +28,7 @@
 import { useState, useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { Notice, NoticeList, Screen, PageHeader, StatusMessage } from '@xchain-wallet/core/ui';
 import { LearnNote } from './LearnNote.jsx';
-import { xchainProtocolFeeLine } from '../../flows/protocolFeeDisclosure.js';
+import { PROTOCOL_FEE_TICK, xchainProtocolFeeLine } from '../../flows/protocolFeeDisclosure.js';
 import { FEE_BEARING_ACTIONS, isFeeBearingAction } from '../../flows/feeBearingActions.js';
 import { oracleUsageFeeLine } from '../../flows/oracleFeeDisclosure.js';
 import { envelopeTransactionLines } from '../../flows/envelopeFeeDisclosure.js';
@@ -61,6 +61,8 @@ import { readActiveWallet } from '../utils/activeWalletMemory.js';
 import styles from './ConfirmActionModal.module.css';
 import { t } from '../../i18n/index.js';
 import { useSuppressSpamToastsOnConfirm } from './ToastHost.jsx';
+// PartyWallet fork seam: Reuse the descriptor-backed protocol fee ticker.
+import { partyProtocolFeeTicker } from './FeesCard.jsx';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/confirmStandard.js';
 import '../../i18n/locales/en/extension.js';
@@ -380,6 +382,8 @@ export function ConfirmActionModal({
         ? Number(composed?.protocolFeeSats || composed?.quote?.requiredFeeSats)
         : null;
     const descriptor = composed?.chainId ? chainRegistry.get(composed.chainId) : null;
+    // PartyWallet fork seam: Label protocol fees with the composed chain's asset.
+    const protocolTicker = partyProtocolFeeTicker(composed?.chainId);
     const nativeProtocolFeeAmount = Number.isFinite(nativeProtocolFeeSats)
         ? formatNativeBaseUnits(nativeProtocolFeeSats, descriptor)
         : null;
@@ -667,18 +671,19 @@ export function ConfirmActionModal({
         const formProtocolFee = summary?.protocolFee?.amount ? summary.protocolFee : null;
         const protocolLabel = t('execute.protocolFee');
         if (protocolFee) {
-            fees.push({ key: 'protocol', label: protocolLabel, amount: String(protocolFee.amount), ticker: 'XCHAIN', fiat: protocolFeeFiat });
+            fees.push({ key: 'protocol', label: protocolLabel, amount: String(protocolFee.amount), ticker: protocolTicker, fiat: protocolFeeFiat });
         } else if (nativeProtocolFeeAmount) {
             fees.push({ key: 'protocol', label: protocolLabel, amount: String(nativeProtocolFeeAmount), ticker: nativeTicker, fiat: nativeProtocolFeeFiat, notRefunded: true });
         } else if (formProtocolFee && isPositiveDecimal(formProtocolFee.amount)) {
-            const tick = String(formProtocolFee.ticker || 'XCHAIN').toUpperCase();
+            const formTicker = String(formProtocolFee.ticker || protocolTicker).toUpperCase();
+            const tick = formTicker === PROTOCOL_FEE_TICK ? protocolTicker : formTicker;
             const isCoin = tick === String(nativeTicker).toUpperCase();
             const fiat = isCoin
                 ? (typeof formatNativeFee === 'function' ? formatNativeFee(formProtocolFee.amount) : null)
                 : (typeof formatProtocolFee === 'function' ? formatProtocolFee(formProtocolFee.amount) : null);
             fees.push({ key: 'protocol', label: protocolLabel, amount: String(formProtocolFee.amount), ticker: tick, fiat });
         } else if (protocolFeeUnavailable) {
-            fees.push({ key: 'protocol', label: protocolLabel, amount: null, ticker: 'XCHAIN' });
+            fees.push({ key: 'protocol', label: protocolLabel, amount: null, ticker: protocolTicker });
         }
         if (oracleFee) {
             fees.push({
