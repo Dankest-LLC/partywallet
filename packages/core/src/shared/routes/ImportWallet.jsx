@@ -70,6 +70,14 @@ import {
 // Which role refused a restore's password, read from the bare message the
 // shell boundary leaves, so the screen can ask for exactly one more password.
 import { restoreFailureKind } from '../../flows/restorePasswordCopy.js';
+// PartyWallet fork seam: Resolve FreeWallet BIP39 derivations before import.
+import {
+    FreewalletSourceChoice,
+    probeFreewalletPhraseSource,
+} from '../../../../party/src/onboarding/FreewalletSourceChoice.jsx';
+import {
+    resolveFreeWalletBip39Format,
+} from '../../../../party/src/onboarding/freewalletBip39.js';
 import styles from './ImportWallet.module.css';
 import { formatOrList, getFormatLocale, t } from '../../i18n/index.js';
 import '../../i18n/locales/en/adsNotice.js';
@@ -282,6 +290,7 @@ export function ImportWallet({
     // rejects a passphrase, so we don't expose the toggle there.
     const [showPassphrase, setShowPassphrase] = useState(false);
     const [bip39Passphrase, setBip39Passphrase] = useState('');
+    const [freewalletSourceChoice, setFreewalletSourceChoice] = useState(false);
     // §20: the imported wallet's mode, chosen once here; Normal by default.
     // A restored backup carries its own wallet's mode instead.
     // A failure that names no field (a refused scan or drop, the vault refusing the
@@ -295,6 +304,9 @@ export function ImportWallet({
     // of which fire the field's own change handler, so its entry leaves here.
     const clearFormError = formErrors.clear;
     useEffect(() => { clearFormError('xc-mnemonic'); }, [mnemonic, clearFormError]);
+    useEffect(() => {
+        setFreewalletSourceChoice(false);
+    }, [mnemonic, walletType, showPassphrase, bip39Passphrase, name, password, confirm]);
     const [validationAttempt, setValidationAttempt] = useState(0);
     const [busy, setBusy] = useState(false);
     const [continuing, setContinuing] = useState(false);
@@ -435,6 +447,7 @@ export function ImportWallet({
         setConfirm('');
         setShowPassphrase(false);
         setBip39Passphrase('');
+        setFreewalletSourceChoice(false);
         setBackupContent('');
         setBackupFile(null);
         setBackupPassword('');
@@ -796,6 +809,57 @@ export function ImportWallet({
         return null;
     }
 
+    async function importValidatedPhrase({ trimmed, passphraseArg, format }) {
+        const formatArg = format ? { format } : {};
+        let result;
+        if (mode === 'add') {
+            if (typeof messaging.addImportedWallet !== 'function') {
+                throw new Error('messaging.addImportedWallet is not available in this shell.');
+            }
+            result = await messaging.addImportedWallet({ password, mnemonic: trimmed, name: walletName, bip39Passphrase: passphraseArg, walletMode: 'full', ...formatArg });
+        } else {
+            result = await messaging.importMnemonic({ password, mnemonic: trimmed, name: walletName, bip39Passphrase: passphraseArg, walletMode: 'full', ...formatArg });
+        }
+        finishWalletImport(result, { discover: true });
+        const showRestoredLabels = (labelSync) => {
+            const restoredMessage = labelSyncRestoredMessage(labelSync);
+            if (restoredMessage) showToast({ message: restoredMessage });
+            // Home reads labels when it mounts. If the user has already
+            // continued past the notice, refresh it after the vault write.
+            if (labelSync?.restored && adsContinuedRef.current) {
+                void Promise.resolve().then(() => onImported()).catch(() => {});
+            }
+        };
+        if (result?.labelSyncToken && typeof messaging.labelSyncRestoreResult === 'function') {
+            void messaging.labelSyncRestoreResult({ token: result.labelSyncToken })
+                .then(showRestoredLabels)
+                .catch(() => { /* the import already succeeded */ });
+        } else {
+            showRestoredLabels(result?.labelSync);
+        }
+    }
+
+    function handlePhraseImportError(err) {
+        if (takeWalletElsewhere(err)) return;
+        setError(userFacingMessage(
+            err,
+            'Could not import the wallet. Check the recovery phrase and try again.',
+        ));
+        endBusy();
+    }
+
+    async function handleFreewalletSourceChoice(walletSource) {
+        if (!freewalletSourceChoice || !beginBusy()) return;
+        const { trimmed, passphraseArg } = freewalletSourceChoice;
+        setFreewalletSourceChoice(false);
+        try {
+            const selection = resolveFreeWalletBip39Format({ walletSource });
+            await importValidatedPhrase({ trimmed, passphraseArg, format: selection.format });
+        } catch (err) {
+            handlePhraseImportError(err);
+        }
+    }
+
     async function handleSubmit(event) {
         event.preventDefault();
         setValidationAttempt((attempt) => attempt + 1);
@@ -854,40 +918,30 @@ export function ImportWallet({
             // re-detects the phrase as the other format: about 1 in 30,000
             // FreeWallet phrases also passes the BIP39 checksum, and a BIP39
             // phrase with a typo can still parse as FreeWallet.
-            const formatArg = importPhraseFormatArg(acceptedFormat);
-            let result;
-            if (mode === 'add') {
-                if (typeof messaging.addImportedWallet !== 'function') {
-                    throw new Error('messaging.addImportedWallet is not available in this shell.');
+            let format = importPhraseFormatArg(acceptedFormat).format;
+            const bitcoinMainnet = supportedChains.find(
+                (descriptor) => descriptor.coin === 'bitcoin' && descriptor.networkKind === 'mainnet',
+            );
+            if (acceptedFormat === 'bip39'
+                && wordCount === 12
+                && passphraseArg.length === 0
+                && bitcoinMainnet
+                && typeof messaging.getWalletHistoryBatch === 'function') {
+                const selection = await probeFreewalletPhraseSource({
+                    mnemonic: trimmed,
+                    descriptor: bitcoinMainnet,
+                    getWalletHistoryBatch: messaging.getWalletHistoryBatch,
+                });
+                if (selection.needsWalletSource) {
+                    setFreewalletSourceChoice({ trimmed, passphraseArg });
+                    endBusy();
+                    return;
                 }
-                result = await messaging.addImportedWallet({ password, mnemonic: trimmed, name: walletName, bip39Passphrase: passphraseArg, walletMode: 'full',...formatArg });
-            } else {
-                result = await messaging.importMnemonic({ password, mnemonic: trimmed, name: walletName, bip39Passphrase: passphraseArg, walletMode: 'full',...formatArg });
+                format = selection.format;
             }
-            finishWalletImport(result, { discover: true });
-            const showRestoredLabels = (labelSync) => {
-                const restoredMessage = labelSyncRestoredMessage(labelSync);
-                if (restoredMessage) showToast({ message: restoredMessage });
-                // Home reads labels when it mounts. If the user has already
-                // continued past the notice, refresh it after the vault write.
-                if (labelSync?.restored && adsContinuedRef.current) {
-                    void Promise.resolve().then(() => onImported()).catch(() => {});
-                }
-            };
-            if (result?.labelSyncToken && typeof messaging.labelSyncRestoreResult === 'function') {
-                void messaging.labelSyncRestoreResult({ token: result.labelSyncToken })
-                    .then(showRestoredLabels)
-                    .catch(() => { /* the import already succeeded */ });
-            } else {
-                showRestoredLabels(result?.labelSync);
-            }
+            await importValidatedPhrase({ trimmed, passphraseArg, format });
         } catch (err) {
-            if (takeWalletElsewhere(err)) return;
-            setError(userFacingMessage(
-                err,
-                'Could not import the wallet. Check the recovery phrase and try again.',
-            ));
-            endBusy();
+            handlePhraseImportError(err);
         }
     }
 
@@ -1334,6 +1388,12 @@ export function ImportWallet({
                         {detectedPhraseFormat === 'bip39' ? <span>{t('importWallet.phrase.bip39Detected')}</span> : null}
                         {detectedPhraseFormat === 'counterwallet' ? <span>{t('importWallet.phrase.legacyDetected')}</span> : null}
                     </div>
+                ) : null}
+                {freewalletSourceChoice ? (
+                    <FreewalletSourceChoice
+                        disabled={busy}
+                        onChoose={handleFreewalletSourceChoice}
+                    />
                 ) : null}
                 {wordSuggestions.length > 0 ? (
                     /* The transient word-completion group has no style-guide list primitive. */
