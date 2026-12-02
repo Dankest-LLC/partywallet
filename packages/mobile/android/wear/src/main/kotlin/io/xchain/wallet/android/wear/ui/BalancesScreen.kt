@@ -60,30 +60,36 @@ internal fun BalancesScreen(
     val labels = AccessibilityLabels.balanceLines(display, resolvedLabelText::getValue)
     val menu = text("w1.menu")
     ScreenScaffold(scrollState = state) { padding ->
-        TransformingLazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = state,
-            contentPadding = padding,
-            rotaryScrollableBehavior = RotaryScrollableDefaults.behavior(state),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                display.header?.let { header ->
+                    Text(
+                        resolved(header, text),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
                 Button(
                     onClick = onMenu,
                     modifier = Modifier.semantics { contentDescription = menu },
                 ) { Text("⚙") }
             }
-            display.header?.let { header ->
-                item {
-                    Text(
-                        resolved(header, text),
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+            TransformingLazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                state = state,
+                rotaryScrollableBehavior = RotaryScrollableDefaults.behavior(state),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                itemsIndexed(display.lines) { index, line ->
+                    BalanceLine(line, labels[index], onLineClick?.let { { it(index) } }, text)
                 }
-            }
-            itemsIndexed(display.lines) { index, line ->
-                BalanceLine(line, labels[index], onLineClick?.let { { it(index) } }, text)
             }
         }
     }

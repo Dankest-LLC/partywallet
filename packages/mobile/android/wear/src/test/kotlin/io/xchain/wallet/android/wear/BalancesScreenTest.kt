@@ -6,8 +6,10 @@ package io.xchain.wallet.android.wear
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -48,7 +50,7 @@ class BalancesScreenTest {
         activity.setContent { screen { menuTaps += 1 } }
 
         compose.onNodeWithContentDescription("Menu").assertIsDisplayed().performClick()
-        compose.onNodeWithText("\$64,000.00").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("\$64,000.00").assertIsDisplayed()
         compose.onNodeWithText("Bitcoin").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("\$63,000.00").assertIsDisplayed()
         listOf("Alerts", "Receive", "Status", "1 request waiting").forEach { label ->
@@ -73,6 +75,16 @@ class BalancesScreenTest {
                     """RotaryScrollableDefaults\.behavior\(state\)""",
             ).containsMatchIn(source),
         )
+    }
+
+    @Test
+    fun onlyTokenRowsBelongToScrollableList() {
+        activity.setContent { screen() }
+        val insideScrollableList = hasAnyAncestor(hasScrollToNodeAction())
+
+        compose.onNodeWithContentDescription("Menu").assert(!insideScrollableList)
+        compose.onNodeWithText("\$64,000.00").assert(!insideScrollableList)
+        compose.onNodeWithText("Bitcoin").assert(insideScrollableList)
     }
 
     @Composable
