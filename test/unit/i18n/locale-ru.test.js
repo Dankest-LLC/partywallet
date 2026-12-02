@@ -33,7 +33,7 @@ const protectedNames = [
     'Safe 3', 'Safe 5', 'Model T', 'Model One', 'Nano S Plus', 'Nano X', 'Flex',
     'Trezor Suite', 'Ledger Live', 'Trezor Connect',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain Platform', 'XChain Wallet', 'XChain', 'BBQr',
-    'Punycode',
+    'Punycode', 'JavaScript',
 ].sort((left, right) => right.length - left.length);
 
 const englishNamespaceModules = import.meta.glob(
