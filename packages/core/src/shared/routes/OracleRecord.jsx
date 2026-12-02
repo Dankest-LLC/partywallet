@@ -460,16 +460,16 @@ export function OracleRecord({ chainId, address, onOpenMarket, onBack, walletId,
             onOpenMarket(chainId, openRows[0].action_index);
             return;
         }
-        setQuery(() => '');
-        setStatusFilter(() => 'open');
-        setView(() => 'markets');
+        setQuery('');
+        setStatusFilter('open'); // i18n-ignore: internal market status value
+        setView('markets'); // i18n-ignore: internal section identifier
         setTimeout(() => listRef.current?.querySelector('button')?.focus(), 0);
     };
     const onCopy = async () => {
         const { ok } = await copyText(address);
         setCopied(ok ? 'copied' : 'failed');
         clearTimeout(copyTimerRef.current);
-        copyTimerRef.current = setTimeout(() => setCopied(() => 'idle'), 1500);
+        copyTimerRef.current = setTimeout(() => setCopied('idle'), 1500); // i18n-ignore: internal copy state value
     };
     const actionsPanel = (
         <ActionList label={t('screen.OracleRecord.oracleActionsLabel', {}, 'Oracle actions')}>
