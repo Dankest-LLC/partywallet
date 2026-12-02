@@ -70,7 +70,7 @@ const messages = {
     'components.leftNav.groupNetwork': 'ネットワーク',
     'components.leftNav.groupBuild': '作成',
     'components.leftNav.groupSocial': '交流',
-    'components.leftNav.exchangeDex': '取引所（分散型）',
+    'components.leftNav.exchangeDex': '取引所（DEX）',
     'components.leftNav.myTokens': '自分のトークン',
     'components.leftNav.governance': 'ガバナンス',
     'components.leftNav.bettingMarkets': '予測市場',
@@ -80,7 +80,7 @@ const messages = {
     'components.leftNav.hideSideMenu': 'サイドメニューを隠す',
     'components.leftNav.showSideMenu': 'サイドメニューを表示',
     'components.leftNav.resizeSideMenu': 'サイドメニューの幅を変更',
-    'components.leftNav.resizeSideMenuHint': 'ドラッグして幅を変更します。Homeキーを押すと元に戻ります。',
+    'components.leftNav.resizeSideMenuHint': 'ドラッグして幅を変更します。ホームキーを押すと元に戻ります。',
     'components.bottomTabBar.bottomNavigation': '下部ナビゲーション',
     'components.bottomTabBar.switchWallet': 'ウォレットを切り替え',
     'components.contactsPickerScreen.contacts': '連絡先',
@@ -106,7 +106,7 @@ const messages = {
     'components.demoExitConfirm.exitDemoAndDeleteIts': 'デモを終了して、そのデータを削除しますか？',
     'components.watchOnlyBadge.watchOnlyWallet': 'このウォレットの署名は別のスマートフォンで行います',
     'components.watchOnlyBadge.watchOnly': '別のスマートフォンで署名',
-    'ui.input.capsLockIsOn': 'Caps Lockがオンです',
+    'ui.input.capsLockIsOn': 'キャプスロックがオンです',
     'ui.pageHeader.backToPreviousScreen': '前の画面に戻る',
 };
 
