@@ -71,7 +71,7 @@ describe.each(CHAINS)('PartyWallet %s create order form', (_name, chainId, addre
         expect(expirationOptionsForLimit(limit)[0].label).toBe('Protocol default');
         expect(values).toContain('custom');
         if (chainId.startsWith('bitcoin-')) expect(values).toEqual(['default', '6m', '9m', '1y', 'custom']);
-        else expect(values).toEqual(['default', 'custom']);
+        else expect(values).toEqual(['default', '1m', '3m', 'custom']);
     });
 
     it('shows the corrected default label in Order Terms', async () => {
