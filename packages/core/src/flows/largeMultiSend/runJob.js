@@ -8,6 +8,7 @@ import { matchFundingOutputs } from '../multipartFundingMatch.js';
 import { isAlreadyOnNetworkRejection } from '../broadcastPermanence.js';
 import { checkEnvelopeReveal } from '../envelopeRevealCheck.js';
 import { inclusionOf } from '../txInclusionProbe.js';
+import { sendBatchEncoderOptions } from '../sendBatchCapacity.js';
 
 const MAX_FUNDING_OUTPUTS = 24;
 const CONFIRMATION_POLL_MS = 15_000;
@@ -133,6 +134,27 @@ function sourceOf(job) {
         return { address: job.from, publicKey: job.publicKey };
     }
     return job.from;
+}
+
+function sourceAddressType(ctx) {
+    const declared = ctx.source.addressType ?? ctx.source.type;
+    if (typeof declared === 'string' && declared.length > 0) return declared.toLowerCase();
+    const owner = typeof ctx.sdk?.wallet?.validateAddress === 'function' ? ctx.sdk.wallet : ctx.sdk;
+    const validate = owner?.validateAddress;
+    if (typeof validate !== 'function') {
+        const address = String(ctx.source.address || '').toLowerCase();
+        if (/^(bc|tb|bcrt|ltc|tltc)1q/.test(address)) return 'p2wpkh';
+        if (/^(bc|tb|bcrt|ltc|tltc)1p/.test(address)) return 'p2tr';
+        return 'unknown';
+    }
+    try {
+        const checked = validate.call(owner, ctx.source.address);
+        return checked?.valid === true && typeof checked.type === 'string' && checked.type.length > 0
+            ? checked.type.toLowerCase()
+            : 'unknown';
+    } catch {
+        return 'unknown';
+    }
 }
 
 async function highFeeRate(sdk) {
@@ -422,7 +444,14 @@ function assertPlannedAction(ctx, batch, encoded) {
     assertDataAction(ctx, batch, encoded);
 }
 
-function batchEncoderOpts(ctx, batch) {
+function batchEncoderOpts(ctx, batch, envelopeCommitHex) {
+    let options = sendBatchEncoderOptions({
+        carrier: ctx.job.carrier,
+        addressType: ctx.job.carrier === 'envelope' ? sourceAddressType(ctx) : undefined,
+    });
+    if (envelopeCommitHex) {
+        options = { envelopeCommitHex, signerSupportsTapscript: true };
+    }
     return {
         data: batch.actionString,
         pubkey: ctx.source.address,
@@ -434,13 +463,26 @@ function batchEncoderOpts(ctx, batch) {
         feePerKb: ctx.rate * 1000,
         ...(ctx.job.carrier === 'envelope' ? {
             encoding: 'TAPROOT',
-            options: { exactInputs: true, signerSupportsTapscript: true },
-        } : { options: { exactInputs: true } }),
+            options,
+        } : { options }),
     };
 }
 
 async function composeAndSign(ctx, batch) {
-    const encoded = await ctx.sdk.encoder.createTx(batchEncoderOpts(ctx, batch));
+    const request = batchEncoderOpts(ctx, batch);
+    let encoded = await ctx.sdk.encoder.createTx(request);
+    let commit = null;
+    if (request.options.twoStepEnvelope === true) {
+        commit = await sign(ctx, encoded.psbt);
+        const reveal = await ctx.sdk.encoder.createTx(
+            batchEncoderOpts(ctx, batch, commit.txHex),
+        );
+        encoded = {
+            ...encoded,
+            envelope: reveal.envelope ?? encoded.envelope,
+            revealPsbt: reveal.psbt,
+        };
+    }
     try {
         assertPlannedAction(ctx, batch, encoded);
     } catch (error) {
@@ -449,7 +491,7 @@ async function composeAndSign(ctx, batch) {
         return null;
     }
 
-    const commit = await sign(ctx, encoded.psbt);
+    commit ??= await sign(ctx, encoded.psbt);
     let carrier = commit;
     if (encoded.revealPsbt) {
         carrier = await sign(ctx, encoded.revealPsbt, { envelopeReveal: true });
