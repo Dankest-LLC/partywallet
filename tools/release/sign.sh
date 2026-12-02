@@ -946,6 +946,12 @@ fi
 xr_write_manifest "$INPUT_DIR" "$TAG" "$TAG_COMMIT" "$BUILT_AT" "$DEV_MOCK_STATE" \
     "$GATE_EXPECTED" "$COVERAGE_LANES" "$STAGING_OS" "$SIGNING_PROVENANCE" \
     "$PAYLOAD_UNCHECKED"
+# PartyWallet fork seam: Brand the signed manifest for PartyWallet.
+BRANDED_MANIFEST="$(mktemp "$INPUT_DIR/.RELEASE_HASHES.txt.partywallet.XXXXXX")"
+awk 'NR == 1 { print "# PartyWallet release manifest"; next } { print }' \
+    "$MANIFEST" > "$BRANDED_MANIFEST"
+chmod 644 "$BRANDED_MANIFEST"
+mv "$BRANDED_MANIFEST" "$MANIFEST"
 
 echo "sign.sh: signing manifest with key $XCHAIN_RELEASE_GPG_KEY ..." >&2
 # Loopback pinentry ONLY when a passphrase file was supplied. The array

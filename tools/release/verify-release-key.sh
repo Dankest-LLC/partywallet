@@ -18,11 +18,12 @@
 # against a throwaway tag and a throwaway artifact set.
 #
 # Usage:
-#     bash tools/release/verify-release-key.sh --key <FINGERPRINT>
+#     bash tools/release/verify-release-key.sh --key <FINGERPRINT> [--passphrase-file <path>]
 #
 # Options:
 #     --key <fpr>         signing key fingerprint            (required)
 #     --gnupghome <dir>   GNUPGHOME holding it   (default: ~/.xchain-release)
+#     --passphrase-file <path>  pass a file path to sign.sh for unattended signing
 #     --keep              leave the scratch dirs behind for inspection
 #
 # WHY THIS EXISTS RATHER THAN A LIST OF COMMANDS IN THE RUNBOOK.
@@ -56,9 +57,11 @@ CONTRACT="$SCRIPT_DIR/expected-artifacts.txt"
 
 KEY=""
 GNUPGHOME_DIR="$HOME/.xchain-release"
+PASSPHRASE_FILE=""
 KEEP=0
 WRITE_PIN=1
-TAG="v0.0.0-key-verify"
+# PartyWallet fork seam: Use a throwaway tag sign.sh accepts (it now requires a store-representable version).
+TAG="v0.0.0-rc.1"
 
 die() { echo "verify-release-key.sh: $*" >&2; exit 1; }
 
@@ -69,11 +72,13 @@ driving the real signing pipeline end to end against a throwaway tag and a
 throwaway artifact set (key ceremony).
 
 Usage:
-  bash tools/release/verify-release-key.sh --key <FINGERPRINT>
+  bash tools/release/verify-release-key.sh --key <FINGERPRINT> [--passphrase-file <path>]
 
 Options:
   --key <fpr>         signing key fingerprint            (required)
   --gnupghome <dir>   GNUPGHOME holding it   (default: ~/.xchain-release)
+  --passphrase-file <path>
+                      pass a file path to sign.sh with --unattended
   --keep              leave the scratch dirs behind for inspection
   --no-pin            do not record tools/release/pins/release-key-pin.json
   -h, --help          print this and exit 0
@@ -108,6 +113,11 @@ while [ $# -gt 0 ]; do
         -h|--help)   usage; exit 0 ;;
         --key)       KEY="${2:-}"; shift 2 ;;
         --gnupghome) GNUPGHOME_DIR="${2:-}"; shift 2 ;;
+        --passphrase-file)
+            PASSPHRASE_FILE="${2:-}"
+            [ -n "$PASSPHRASE_FILE" ] || die "--passphrase-file <path> requires a path"
+            shift 2
+            ;;
         --keep)      KEEP=1; shift ;;
         --no-pin)    WRITE_PIN=0; shift ;;
         *) die "unknown argument: $1 (try --help)" ;;
@@ -195,9 +205,9 @@ while read -r kind pattern _profile arches || [ -n "${kind:-}" ]; do
 
     for arch in $arch_list; do
         if [ "$arch" = "none" ]; then
-            stem="0.0.0-key-verify"
+            stem="0.0.0-rc.1"
         else
-            stem="xchain-wallet-0.0.0-key-verify-$arch"
+            stem="xchain-wallet-0.0.0-rc.1-$arch"
         fi
         name="$pattern"
         name="${name/\*/$stem}"      # first * carries the stem
@@ -214,11 +224,15 @@ echo "==> signing"
 # SIGN_SKIP_DEV_MOCK_CHECK is correct here and only here: this directory
 # holds empty placeholder files rather than a real dist tree, which is
 # the documented use of that escape hatch. A real release never sets it.
+# PartyWallet fork seam: Forward a passphrase file only when explicitly requested.
+SIGN_ARGS=(--tag "$TAG" --input "$ARTIFACTS" --repo "$CLONE")
+if [ -n "$PASSPHRASE_FILE" ]; then
+    SIGN_ARGS+=(--passphrase-file "$PASSPHRASE_FILE" --unattended)
+fi
 GNUPGHOME="$GNUPGHOME_DIR" \
 XCHAIN_RELEASE_GPG_KEY="$KEY" \
 SIGN_SKIP_DEV_MOCK_CHECK=1 \
-    bash "$CLONE/tools/release/sign.sh" \
-        --tag "$TAG" --input "$ARTIFACTS" --repo "$CLONE"
+    bash "$CLONE/tools/release/sign.sh" "${SIGN_ARGS[@]}"
 
 [ -f "$ARTIFACTS/RELEASE_HASHES.txt" ]     || die "sign.sh produced no RELEASE_HASHES.txt"
 [ -f "$ARTIFACTS/RELEASE_HASHES.txt.asc" ] || die "sign.sh produced no detached signature"

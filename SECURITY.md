@@ -17,6 +17,8 @@ Use [GitHub private vulnerability reporting](https://github.com/Dankest-LLC/part
 
 Include the affected PartyWallet version or commit, the application you tested, reproduction steps, impact, and any suggested mitigation. Attach a minimal proof of concept when it is safe to do so.
 
+Release signing PGP fingerprint: E408475F63159FF61EA06A74FA47076E2723B47B
+
 ## Scope
 
 Reports may cover any code in this repository, including:

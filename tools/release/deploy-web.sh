@@ -19,6 +19,7 @@
 #   bash tools/release/deploy-web.sh --tarball xchain-wallet-web-vX.Y.Z.tar.gz \
 #     --manifest RELEASE_HASHES/vX.Y.Z.txt --tag vX.Y.Z --webroot /srv/www/wallet
 #   bash tools/release/deploy-web.sh ... --dry-run
+#   --key <fpr> overrides the observed release-key pin.
 #
 # Deploys from the SAME tarball that was signed and published, never
 # from a fresh local build. A rebuild is a different artifact: it would
@@ -77,12 +78,15 @@ WEBROOT=""
 KEEP=5
 DRY_RUN=0
 NO_SIG=0
+# PartyWallet fork seam: Forward explicit web verification key overrides.
+VERIFY_KEY=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --tarball) TARBALL="$2"; shift 2 ;;
         --manifest|-m) MANIFEST="$2"; shift 2 ;;
         --tag|-t) TAG="$2"; shift 2 ;;
+        --key|-k) VERIFY_KEY="$2"; shift 2 ;;
         --webroot|-w) WEBROOT="$2"; shift 2 ;;
         --keep) KEEP="$2"; shift 2 ;;
         --no-sig) NO_SIG=1; shift ;;
@@ -168,6 +172,9 @@ VERIFY_ARGS=(
     --artifact "$(basename "$TARBALL")"
     --tag "$TAG"
 )
+if [[ -n "$VERIFY_KEY" ]]; then
+    VERIFY_ARGS+=(--key "$VERIFY_KEY")
+fi
 if [[ "$NO_SIG" -eq 1 ]]; then
     VERIFY_ARGS+=(--no-sig)
     echo "deploy-web.sh: --no-sig, so this checks the bytes and NOT who signed them." >&2
