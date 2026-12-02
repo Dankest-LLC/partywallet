@@ -64,6 +64,7 @@ import { tickerForDescriptor } from '../../registry/coinTicker.js';
 import { useSettings } from '../hooks/useSettings.js';
 import { explorerPageUrl } from '../utils/explorerLinks.js';
 import { fmtDate } from '../utils/orderView.js';
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 import F from './IssueTokenForm.module.css';
 import facts from './FactRows.module.css';
 
@@ -501,17 +502,18 @@ export function TradeOwnerActionForm({
                     </>
                 )}
             </FormSection>
-            {/* Memo, closed and optional as on every other form; Advanced and
-                Speed and Fees follow it (FeeSection draws both). */}
-            <MemoSection
-                {...sections.bind('memo')}
-                inputId={`${isCancel ? 'cancel' : 'edit'}-${kind.lowerNoun}-memo`}
-                maxLength={MAX_MEMO_LENGTH}
-                revealKey={revealKey('memo')}
-                value={memo}
-                error={errorSection === 'memo' && memoProblem ? memoProblem : undefined}
-                onChange={(e) => { setMemo(e.target.value); setError(null); }}
-            />
+            {/* PartyWallet fork seam: Hide protocol-refused memo controls. */}
+            {partyFieldShown(`${isCancel ? 'cancel' : 'edit'}-${kind.lowerNoun}`, 'memo', chainId) ? (
+                <MemoSection
+                    {...sections.bind('memo')}
+                    inputId={`${isCancel ? 'cancel' : 'edit'}-${kind.lowerNoun}-memo`}
+                    maxLength={MAX_MEMO_LENGTH}
+                    revealKey={revealKey('memo')}
+                    value={memo}
+                    error={errorSection === 'memo' && memoProblem ? memoProblem : undefined}
+                    onChange={(e) => { setMemo(e.target.value); setError(null); }}
+                />
+            ) : null}
         </FormFrame>,
     );
 }
