@@ -256,6 +256,23 @@ export async function reconcilePendingEndpointSave({
     });
 }
 
+function applyEndpointSettingsUpdate({
+    type,
+    request,
+    settings,
+    storage = storageIfAvailable('localStorage'),
+    reload = globalThis.location?.reload?.bind(globalThis.location),
+} = {}) {
+    const patch = request && typeof request === 'object' ? request.patch : null;
+    if (type !== 'settings.update'
+        || !patch || !Object.prototype.hasOwnProperty.call(patch, 'sdkEndpoints')
+        || usingNativeVault()
+        || !saveBootCspSettings(settings, storage)
+        || typeof reload !== 'function') return false;
+    reload();
+    return true;
+}
+
 /**
  * Token-ticker price source for the price-alert watcher, or null when the
  * core build has no lookup. The price-data setting is read once per poll,
@@ -2662,14 +2679,7 @@ export async function sendMessage(type, request) {
     if (response.ok) {
         // A broadcast or an address write changed this wallet's reads; saved ones are stale.
         if (isWalletDataWriteType(type)) markWalletDataStale();
-        const patch = request && typeof request === 'object' ? request.patch : null;
-        if (type === 'settings.update'
-            && patch && Object.prototype.hasOwnProperty.call(patch, 'sdkEndpoints')
-            && !usingNativeVault()
-            && saveBootCspSettings(response.result)
-            && typeof globalThis.location?.reload === 'function') {
-            globalThis.location.reload();
-        }
+        applyEndpointSettingsUpdate({ type, request, settings: response.result });
         return response.result;
     }
     // Keeps `code` and the THROTTLED hints the envelope now carries; rebuilding

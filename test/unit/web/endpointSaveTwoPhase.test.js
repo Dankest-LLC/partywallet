@@ -3,40 +3,103 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react';
 import {
     BOOT_CSP_SETTINGS_KEY,
     ENDPOINT_SAVE_PENDING_KEY,
-    finishEndpointSaveCheck,
-    saveBootCspSettings,
-    stageEndpointSaveCheck,
-    takeEndpointSaveNotice,
 } from '../../../packages/web/src/bootCsp.js';
+
+const updateSettings = vi.fn();
+const checkEndpoints = vi.fn();
+let settingsRecord;
+
+vi.mock('../../../packages/core/src/shared/hooks/useSettings.js', () => ({
+    useSettings: () => ({
+        settings: settingsRecord,
+        loading: false,
+        error: null,
+        update: updateSettings,
+    }),
+}));
+vi.mock('../../../packages/core/src/flows/endpointReachability.js', () => ({
+    checkEndpoints: (...args) => checkEndpoints(...args),
+}));
+
+const { NetworkEndpointsNetworkPage } = await import(
+    '../../../packages/core/src/shared/components/settings/NetworkEndpointsSection.jsx'
+);
+const {
+    __resetForTests,
+    __setHostForTests,
+    reconcilePendingEndpointSave,
+    sendMessage,
+} = await import('../../../packages/web/src/hostBridge.js');
 
 function fakeStorage(initial = {}) {
     const values = new Map(Object.entries(initial));
     return {
+        get length() { return values.size; },
         getItem: (key) => values.get(key) ?? null,
         setItem: (key, value) => values.set(key, String(value)),
         removeItem: (key) => values.delete(key),
+        clear: () => values.clear(),
+        key: (index) => [...values.keys()][index] ?? null,
     };
 }
 
-const chain = { id: 'bitcoin-mainnet', coin: 'BTC' };
-const previous = {
-    explorerUrl: 'https://explorer.xchain.io',
-    encoderUrl: 'https://encoder.xchain.io',
-    hubUrl: 'https://hub.xchain.io',
-    custom: false,
-};
+const chainId = 'bitcoin-mainnet';
 
-function candidate(origin) {
-    return {
-        ...previous,
-        explorerUrl: `${origin}/explorer`,
-        custom: true,
-    };
+function renderEndpointPage() {
+    render(React.createElement(NetworkEndpointsNetworkPage, { chainId }));
+    return screen.getByRole('region', { name: 'Bitcoin' });
 }
+
+function saveExplorer(block, value) {
+    fireEvent.change(within(block).getByRole('textbox', { name: 'Explorer URL' }), {
+        target: { value },
+    });
+    fireEvent.click(within(block).getByRole('button', { name: 'Save Endpoints' }));
+}
+
+function installSettingsUpdate() {
+    __setHostForTests({
+        handle: vi.fn(async ({ type, request }) => {
+            expect(type).toBe('settings.update');
+            const { patch } = request;
+            settingsRecord = {
+                ...settingsRecord,
+                sdkEndpoints: {
+                    ...settingsRecord.sdkEndpoints,
+                    ...patch.sdkEndpoints,
+                },
+            };
+            return { ok: true, result: settingsRecord };
+        }),
+    });
+    updateSettings.mockImplementation((patch) => sendMessage('settings.update', { patch }));
+}
+
+beforeEach(() => {
+    settingsRecord = { developerMode: true, sdkEndpoints: {} };
+    updateSettings.mockReset();
+    checkEndpoints.mockReset();
+    checkEndpoints.mockResolvedValue({ ok: true, failures: [] });
+});
+
+afterEach(() => {
+    cleanup();
+    __resetForTests();
+    vi.unstubAllGlobals();
+});
 
 describe('web endpoint save under the boot CSP', () => {
     it('saves a new origin without a pre-save probe and checks it after reload', async () => {
@@ -45,102 +108,108 @@ describe('web endpoint save under the boot CSP', () => {
         });
         const noticeStorage = fakeStorage();
         const reload = vi.fn();
-        const check = vi.fn().mockResolvedValue({ ok: true, failures: [] });
-        const next = candidate('https://new-node.example');
+        vi.stubGlobal('localStorage', storage);
+        vi.stubGlobal('sessionStorage', noticeStorage);
+        vi.stubGlobal('location', { origin: 'https://wallet.example', reload });
+        installSettingsUpdate();
 
-        const deferred = stageEndpointSaveCheck({
-            chainId: chain.id,
-            previous,
-            changed: { explorerUrl: next.explorerUrl, chain },
-        }, { storage, noticeStorage, pageOrigin: 'https://wallet.example' });
-        if (!deferred) await check({ explorerUrl: next.explorerUrl, chain });
-        saveBootCspSettings({ sdkEndpoints: { [chain.id]: next } }, storage);
-        reload();
+        const block = renderEndpointPage();
+        saveExplorer(block, 'https://new-node.example/explorer');
 
-        expect(deferred).toBe(true);
-        expect(check).not.toHaveBeenCalled();
+        await waitFor(() => expect(updateSettings).toHaveBeenCalledOnce());
+        expect(checkEndpoints).not.toHaveBeenCalled();
         expect(reload).toHaveBeenCalledOnce();
+        expect(storage.getItem(ENDPOINT_SAVE_PENDING_KEY)).not.toBeNull();
 
-        await finishEndpointSaveCheck({
-            settings: { sdkEndpoints: { [chain.id]: next } },
-            chain,
+        const result = await reconcilePendingEndpointSave({
+            settings: settingsRecord,
             storage,
             noticeStorage,
-            check,
+            check: checkEndpoints,
             update: vi.fn(),
         });
 
-        expect(check).toHaveBeenCalledOnce();
-        expect(check.mock.calls[0][0]).toMatchObject({
-            explorerUrl: next.explorerUrl,
+        expect(result.status).toBe('accepted');
+        expect(checkEndpoints).toHaveBeenCalledOnce();
+        expect(checkEndpoints.mock.calls[0][0]).toMatchObject({
+            explorerUrl: 'https://new-node.example/explorer',
             encoderUrl: undefined,
             hubUrl: undefined,
-            chain,
+            chain: expect.objectContaining({ id: chainId }),
         });
         expect(storage.getItem(ENDPOINT_SAVE_PENDING_KEY)).toBeNull();
     });
 
-    it('restores the previous endpoints and exposes the failed-server notice', async () => {
+    it('restores a failed candidate and raises the notice on the chain page', async () => {
         const storage = fakeStorage({
             [BOOT_CSP_SETTINGS_KEY]: JSON.stringify({ sdkEndpoints: {} }),
         });
         const noticeStorage = fakeStorage();
         const reload = vi.fn();
-        const next = candidate('https://bad-node.example');
-        const update = vi.fn(async (patch) => {
-            saveBootCspSettings({ sdkEndpoints: patch.sdkEndpoints }, storage);
-            reload();
-        });
-        stageEndpointSaveCheck({
-            chainId: chain.id,
-            previous,
-            changed: { explorerUrl: next.explorerUrl, chain },
-        }, { storage, noticeStorage, pageOrigin: 'https://wallet.example' });
+        vi.stubGlobal('localStorage', storage);
+        vi.stubGlobal('sessionStorage', noticeStorage);
+        vi.stubGlobal('location', { origin: 'https://wallet.example', reload });
+        installSettingsUpdate();
 
-        const result = await finishEndpointSaveCheck({
-            settings: { sdkEndpoints: { [chain.id]: next } },
-            chain,
+        const firstPage = renderEndpointPage();
+        saveExplorer(firstPage, 'https://bad-node.example/explorer');
+        await waitFor(() => expect(updateSettings).toHaveBeenCalledOnce());
+        const previous = JSON.parse(storage.getItem(ENDPOINT_SAVE_PENDING_KEY)).previous;
+        checkEndpoints.mockResolvedValueOnce({
+            ok: false,
+            failures: [{ which: 'explorer', reason: 'unreachable' }],
+        });
+
+        const result = await reconcilePendingEndpointSave({
+            settings: settingsRecord,
             storage,
             noticeStorage,
-            check: vi.fn().mockResolvedValue({
-                ok: false,
-                failures: [{ which: 'explorer', reason: 'unreachable' }],
-            }),
-            update,
+            check: checkEndpoints,
+            update: updateSettings,
         });
 
         expect(result.status).toBe('restored');
-        expect(update).toHaveBeenCalledWith({
-            sdkEndpoints: { [chain.id]: previous },
-        });
-        expect(reload).toHaveBeenCalledOnce();
+        expect(settingsRecord.sdkEndpoints[chainId]).toEqual(previous);
         expect(storage.getItem(ENDPOINT_SAVE_PENDING_KEY)).toBeNull();
-        expect(takeEndpointSaveNotice(chain.id, noticeStorage)).toEqual([
-            { which: 'explorer', reason: 'unreachable' },
-        ]);
-        expect(takeEndpointSaveNotice(chain.id, noticeStorage)).toBeNull();
+        expect(reload).toHaveBeenCalledTimes(2);
+
+        cleanup();
+        const restoredPage = renderEndpointPage();
+        expect(await within(restoredPage).findByRole('alert')).toHaveTextContent(
+            "Couldn't save because these servers failed their checks: Explorer URL.",
+        );
     });
 
     it('checks before saving when the changed origin is already projected', async () => {
-        const existing = candidate('https://saved-node.example');
+        const existing = {
+            explorerUrl: 'https://saved-node.example/explorer',
+            encoderUrl: 'https://api.xchain.io',
+            hubUrl: 'https://hub.xchain.io',
+            custom: true,
+        };
+        settingsRecord = {
+            developerMode: true,
+            sdkEndpoints: { [chainId]: existing },
+        };
         const storage = fakeStorage({
             [BOOT_CSP_SETTINGS_KEY]: JSON.stringify({
-                sdkEndpoints: { [chain.id]: existing },
+                sdkEndpoints: { [chainId]: existing },
             }),
         });
         const noticeStorage = fakeStorage();
-        const check = vi.fn().mockResolvedValue({ ok: true, failures: [] });
-        const changedUrl = 'https://saved-node.example/another-path';
+        const reload = vi.fn();
+        vi.stubGlobal('localStorage', storage);
+        vi.stubGlobal('sessionStorage', noticeStorage);
+        vi.stubGlobal('location', { origin: 'https://wallet.example', reload });
+        installSettingsUpdate();
 
-        const deferred = stageEndpointSaveCheck({
-            chainId: chain.id,
-            previous: existing,
-            changed: { explorerUrl: changedUrl, chain },
-        }, { storage, noticeStorage, pageOrigin: 'https://wallet.example' });
-        if (!deferred) await check({ explorerUrl: changedUrl, chain });
+        const block = renderEndpointPage();
+        saveExplorer(block, 'https://saved-node.example/another-path');
 
-        expect(deferred).toBe(false);
-        expect(check).toHaveBeenCalledOnce();
+        await waitFor(() => expect(updateSettings).toHaveBeenCalledOnce());
+        expect(checkEndpoints).toHaveBeenCalledOnce();
+        expect(checkEndpoints.mock.invocationCallOrder[0])
+            .toBeLessThan(updateSettings.mock.invocationCallOrder[0]);
         expect(storage.getItem(ENDPOINT_SAVE_PENDING_KEY)).toBeNull();
     });
 });
