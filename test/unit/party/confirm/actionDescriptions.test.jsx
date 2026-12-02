@@ -4,6 +4,8 @@
 
 import React from 'react';
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ConfirmStandard } from '../../../../packages/core/src/shared/components/ConfirmStandard.jsx';
@@ -21,6 +23,8 @@ import {
 import { createPartySendService } from '../../../../packages/party/src/sdk/partySend.js';
 import { counterpartyDescriptor } from '../../../../packages/protocol-counterparty/src/descriptor.ts';
 
+const here = dirname(fileURLToPath(import.meta.url));
+const fixtures = join(here, '..', '..', '..', 'fixtures');
 const TXID = '11'.repeat(32);
 const OUTPOINT = `${TXID}:2`;
 const DESTINATION = 'bcrt1qexampledestination000000000000000000000';
@@ -220,7 +224,7 @@ describe('PartyWallet confirmation descriptions', () => {
         protocol, network, fixture, transaction, request,
     }) => {
         const response = JSON.parse(readFileSync(
-            `/Users/jdog/Sites/partywallet/test/fixtures/${fixture}`,
+            join(fixtures, fixture),
             'utf8',
         )).response;
         const inspected = inspectPartyConfirmAction({
@@ -305,11 +309,11 @@ describe('PartyWallet confirmation descriptions', () => {
 
     it('binds a composed protocol mismatch into the existing PSBT tamper check', async () => {
         const fixture = JSON.parse(readFileSync(
-            '/Users/jdog/Sites/partywallet/test/fixtures/counterparty/compose/fairmint.json',
+            join(fixtures, 'counterparty', 'compose', 'fairmint.json'),
             'utf8',
         )).response;
         const previous = JSON.parse(readFileSync(
-            '/Users/jdog/Sites/partywallet/test/fixtures/dogeparty/getrawtransaction-order.json',
+            join(fixtures, 'dogeparty', 'getrawtransaction-order.json'),
             'utf8',
         )).response;
         const fetch = async (input) => {
