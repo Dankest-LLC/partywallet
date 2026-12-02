@@ -17,6 +17,7 @@ import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/routes.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/execute.js';
+import '../../i18n/locales/en/governance.js';
 import '../../i18n/locales/en/publishFile.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/stakeNew.js';

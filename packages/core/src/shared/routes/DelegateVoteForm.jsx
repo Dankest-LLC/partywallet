@@ -46,7 +46,13 @@ import { tickerReferenceError } from '../utils/tickerGrammar.js';
 import { MAX_MEMO_LENGTH, memoLengthError } from '../utils/memoLimit.js';
 import { readFailureMessage } from '../utils/readFailureMessage.js';
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/airdrop.js';
+import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/components.js';
+import '../../i18n/locales/en/execute.js';
+import '../../i18n/locales/en/governance.js';
+import '../../i18n/locales/en/send.js';
+import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/screens/g06.js';
 
 const chainRegistry = registryLib.defaultRegistry();

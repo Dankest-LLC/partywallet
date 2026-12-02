@@ -31,9 +31,16 @@ import { withAdvancedOptions } from '../components/formStandard/advancedOptions.
 import { TypedNameContext, TypedNameListPage } from './CreateOrderForm.jsx';
 import { formatLocalDateTime } from '../utils/dateTime.js';
 import { decoder as decoderLib, registry as registryLib } from '@xchain-wallet/core';
+import '../../i18n/locales/en/addressList.js';
+import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/crossChainOrder.js';
 import '../../i18n/locales/en/crossChainSwap.js';
+import '../../i18n/locales/en/issue.js';
+import '../../i18n/locales/en/palette.js';
+import '../../i18n/locales/en/receive.js';
+import '../../i18n/locales/en/send.js';
+import '../../i18n/locales/en/ui.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useDemoGuard } from '../hooks/useDemoGuard.jsx';
 import { useSettings } from '../hooks/useSettings.js';
