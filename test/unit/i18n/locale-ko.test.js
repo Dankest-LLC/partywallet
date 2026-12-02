@@ -31,7 +31,7 @@ const PROTECTED_NAMES = new Set([
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'DeFi', 'NFT', 'FreeWallet',
-    'PartyWallet', 'Counterparty', 'Counterwallet', 'Taproot', 'dApp',
+    'PartyWallet', 'Counterparty', 'Counterwallet', 'Taproot', 'dApp', 'JavaScript',
 ]);
 const TRANSLATED_UI_WORDS = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
@@ -181,6 +181,15 @@ describe('Korean locale', () => {
         });
 
         expect(extra).toEqual([]);
+    });
+
+    it('has no empty namespace file where English has keys', () => {
+        const empty = presentNamespaces.filter((name) => (
+            Object.keys(englishByName[name] ?? {}).length > 0
+            && Object.keys(koreanByName[name] ?? {}).length === 0
+        ));
+
+        expect(empty).toEqual([]);
     });
 
     it('keeps every ICU argument type, selector, and branch key', () => {
