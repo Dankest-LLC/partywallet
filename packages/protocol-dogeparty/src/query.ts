@@ -627,7 +627,7 @@ export class DogepartyQueryClient implements QueryClient {
       }
       throw explorerError ?? error;
     }
-    const data = result.rows.map(nodeBalanceRow);
+    const data = (await this.#withAssetLongnames(result.rows)).map(nodeBalanceRow);
     return {
       payload: { data, total: data.length, ...(result.truncated ? { truncated: true } : {}) },
       truncated: result.truncated,
@@ -836,6 +836,38 @@ export class DogepartyQueryClient implements QueryClient {
     return found;
   }
 
+  async #withAssetLongnames(values: readonly unknown[]): Promise<unknown[]> {
+    const assets = [...new Set(values.flatMap((row) => {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return [];
+      const record = row as JsonObject;
+      return typeof record.asset === "string" && /^A\d+$/.test(record.asset)
+        && !(typeof record.asset_longname === "string" && record.asset_longname !== "")
+        ? [record.asset]
+        : [];
+    }))];
+    if (assets.length === 0) return [...values];
+    let infoRows: unknown[];
+    try {
+      infoRows = await this.getAssetsInfo({ assets });
+    } catch {
+      return [...values];
+    }
+    const longnameByAsset = new Map<string, string>();
+    for (const info of infoRows) {
+      if (!info || typeof info !== "object" || Array.isArray(info)) continue;
+      const { asset, asset_longname: longname } = info as JsonObject;
+      if (typeof asset === "string" && typeof longname === "string" && longname !== "") {
+        longnameByAsset.set(asset, longname);
+      }
+    }
+    return values.map((row) => {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return row;
+      const record = row as JsonObject;
+      const longname = typeof record.asset === "string" ? longnameByAsset.get(record.asset) : undefined;
+      return longname ? { ...record, asset_longname: longname } : row;
+    });
+  }
+
   getAssetIconUrl(asset: string): string | null {
     if (asset.trim() === "") throw new TypeError("asset must be a non-empty string");
     if (this.explorerUrls.length === 0) return null;
@@ -901,7 +933,9 @@ export class DogepartyQueryClient implements QueryClient {
 
   async getIssuances(params: ProtocolParams): Promise<unknown[]> {
     const issuer = requiredString(params, "issuer");
-    return this.#nodeRows("get_issuances", [nodeFilter("issuer", issuer)]);
+    return this.#withAssetLongnames(
+      await this.#nodeRows("get_issuances", [nodeFilter("issuer", issuer)]),
+    );
   }
 
   async getAssetHolders(params: ProtocolParams): Promise<unknown[]> {
