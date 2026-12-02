@@ -202,6 +202,34 @@ const CASES = [
         expected: { asset: 'PWFIXTURE', quantity: 0, divisible: true, lock: true },
     },
     {
+        name: 'supply reset issuance',
+        route: 'issuance',
+        actionData: { action: 'ISSUE', params: {
+            VERSION: '0', TICK: 'PWFIXTURE', MINT_SUPPLY: '4.5', RESET: '1',
+        } },
+        expected: { asset: 'PWFIXTURE', quantity: 450000000, divisible: true, reset: true },
+    },
+    {
+        name: 'description update issuance',
+        route: 'issuance',
+        actionData: { action: 'ISSUE', params: {
+            VERSION: '1', TICK: 'PWFIXTURE', DESCRIPTION: 'Updated by PartyWallet',
+        } },
+        expected: {
+            asset: 'PWFIXTURE', quantity: 0, divisible: true, description: 'Updated by PartyWallet',
+        },
+    },
+    {
+        name: 'ownership transfer issuance',
+        route: 'issuance',
+        actionData: { action: 'ISSUE', params: {
+            VERSION: '0', TICK: 'PWFIXTURE', TRANSFER: DOGE_DESTINATION,
+        } },
+        expected: {
+            asset: 'PWFIXTURE', quantity: 0, divisible: true, transfer_destination: DOGE_DESTINATION,
+        },
+    },
+    {
         name: 'mint more',
         route: 'issuance',
         actionData: { action: 'MINT', params: { VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '2.5' } },
@@ -216,8 +244,13 @@ const CASES = [
     {
         name: 'broadcast',
         route: 'broadcast',
-        actionData: { action: 'BROADCAST', params: { VERSION: '0', MESSAGE: 'PartyWallet fixture' } },
-        expected: { timestamp: 1700000000, value: -1, fee_fraction: 0, text: 'PartyWallet fixture' },
+        actionData: { action: 'BROADCAST', params: {
+            VERSION: '0', MESSAGE: 'PartyWallet fixture', VALUE: '12.5',
+            FEE_FRACTION: '0.125', TIMESTAMP: '1700000123',
+        } },
+        expected: {
+            timestamp: 1700000123, value: 12.5, fee_fraction: 0.125, text: 'PartyWallet fixture',
+        },
     },
     {
         name: 'require memo preference',
@@ -310,7 +343,7 @@ describe.each([
         const sdk = sdkFactory(calls);
         const protocolActionData = structuredClone(actionData);
         if (protocol === 'Counterparty') {
-            for (const key of ['DESTINATION', 'DISPENSER']) {
+            for (const key of ['DESTINATION', 'DISPENSER', 'TRANSFER']) {
                 if (protocolActionData.params[key] === DOGE_DESTINATION) {
                     protocolActionData.params[key] = CP_SOURCE;
                 }
@@ -343,6 +376,9 @@ describe.each([
         }
         if (route === 'sweep') {
             protocolExpected.destination = protocol === 'Counterparty' ? CP_SOURCE : DOGE_DESTINATION;
+        }
+        if (protocolExpected.transfer_destination === DOGE_DESTINATION && protocol === 'Counterparty') {
+            protocolExpected.transfer_destination = CP_SOURCE;
         }
         if (route === 'dispense' && protocol === 'Counterparty') {
             protocolExpected.dispenser = CP_SOURCE;
@@ -565,6 +601,87 @@ describe('PartyWallet action routing and capability gates', () => {
         );
         expect(transaction.ins.every((input) => input.sequence === 0xffff_fffd)).toBe(true);
         expect(calls.some((url) => url.pathname.endsWith('/compose/broadcast'))).toBe(true);
+    });
+
+    it('routes a fair mint through the shared confirm composer', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls);
+
+        const composed = await composeForConfirm({
+            sdkRegistry: { get: () => sdk },
+            chainRegistry: defaultRegistry(),
+            vault: {},
+            chainId: 'bitcoin-testnet',
+            actionData: { action: 'FAIRMINT', params: {
+                VERSION: '0', TICK: 'PWFIXTURE', AMOUNT: '1.5',
+            } },
+            encoderOpts: { pubkey: PUBLIC_KEY, change: CP_SOURCE, feePerKb: 1000 },
+            source: CP_SOURCE,
+        });
+
+        expect(composed.psbt).toMatch(/^70736274ff/);
+        const request = calls.find((url) => url.pathname.endsWith('/compose/fairmint'));
+        expect(Object.fromEntries(request.searchParams)).toMatchObject({
+            asset: 'PWFIXTURE',
+            quantity: '150000000',
+        });
+    });
+
+    it.each([
+        ['Counterparty', counterpartySdk, CP_SOURCE],
+        ['Dogeparty', dogepartySdk, DOGE_SOURCE],
+    ])('passes the %s source public key for broadcast text over 52 bytes', async (
+        protocol, sdkFactory, source,
+    ) => {
+        const calls = [];
+        const sdk = sdkFactory(calls);
+        await sdk.party.composeAction('broadcast', composeOptions({
+            action: 'BROADCAST',
+            params: { VERSION: '0', MESSAGE: 'x'.repeat(53) },
+        }, source));
+
+        if (protocol === 'Counterparty') {
+            const request = calls.find((url) => url.pathname.endsWith('/compose/broadcast'));
+            expect(request.searchParams.get('multisig_pubkey')).toBe(PUBLIC_KEY);
+        } else {
+            const request = calls.find(({ body }) => body.method === 'create_broadcast');
+            expect(request.body.params.pubkey).toBe(PUBLIC_KEY);
+        }
+    });
+
+    it('composes a Counterparty broadcast MIME type and refuses it on Dogeparty', async () => {
+        const cpCalls = [];
+        const cpSdk = counterpartySdk(cpCalls);
+        const actionData = { action: 'BROADCAST', params: {
+            VERSION: '0', MESSAGE: '{"price":12.5}', MIME_TYPE: 'application/json',
+        } };
+
+        await cpSdk.party.composeAction('broadcast', composeOptions(actionData, CP_SOURCE));
+        const request = cpCalls.find((url) => url.pathname.endsWith('/compose/broadcast'));
+        expect(request.searchParams.get('mime_type')).toBe('application/json');
+
+        const dogeCalls = [];
+        const dogeSdk = dogepartySdk(dogeCalls);
+        await expect(dogeSdk.party.composeAction(
+            'broadcast',
+            composeOptions(actionData, DOGE_SOURCE),
+        )).rejects.toMatchObject({ code: 'PARTY_UNSUPPORTED', action: 'BROADCAST' });
+        expect(dogeCalls).toEqual([]);
+    });
+
+    it.each([
+        ['fee fraction at one', { FEE_FRACTION: '1' }, 'Broadcast fee fraction must be less than 1'],
+        ['negative fee fraction', { FEE_FRACTION: '-0.1' }, 'Broadcast fee fraction must be at least 0'],
+        ['fractional timestamp', { TIMESTAMP: '1.5' }, 'Broadcast timestamp must be a finite integer'],
+        ['non-finite value', { VALUE: 'Infinity' }, 'Broadcast value must be a finite number'],
+    ])('refuses an invalid broadcast %s before compose', async (_label, extra, message) => {
+        const calls = [];
+        const sdk = counterpartySdk(calls);
+
+        await expect(sdk.party.composeAction('broadcast', composeOptions({
+            action: 'BROADCAST', params: { VERSION: '0', MESSAGE: 'fixture', ...extra },
+        }, CP_SOURCE))).rejects.toThrow(message);
+        expect(calls).toEqual([]);
     });
 
     it.each([
