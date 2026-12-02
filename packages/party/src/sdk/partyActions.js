@@ -125,15 +125,23 @@ function normalizedAddress(value, normalizeAddress) {
     return normalizeAddress(requireText(value, 'Address'));
 }
 
-function issueLock(params, action) {
+function issueLocks(params, action, protocol) {
     const supplyLocks = ['LOCK_MAX_SUPPLY', 'LOCK_MAX_MINT', 'LOCK_MINT', 'LOCK_MINT_SUPPLY'];
+    const descriptionLock = enabled(params.LOCK_DESCRIPTION);
     const otherLocks = Object.keys(params).filter((key) => (
-        key.startsWith('LOCK_') && !supplyLocks.includes(key) && enabled(params[key])
+        key.startsWith('LOCK_') && key !== 'LOCK_DESCRIPTION'
+        && !supplyLocks.includes(key) && enabled(params[key])
     ));
     if (otherLocks.length > 0) {
         throw partyUnsupported(action, `PartyWallet cannot map ${action} fields: ${otherLocks.join(', ')}`);
     }
-    return supplyLocks.some((key) => enabled(params[key]));
+    if (descriptionLock && protocol === 'dogeparty') {
+        throw partyUnsupported(action, 'Dogeparty has no description lock');
+    }
+    return {
+        supply: supplyLocks.some((key) => enabled(params[key])),
+        description: descriptionLock,
+    };
 }
 
 async function issuanceRequest({ actionData, query, config, source, normalizeAddress }) {
@@ -187,7 +195,8 @@ async function issuanceRequest({ actionData, query, config, source, normalizeAdd
             'TICK', 'LOCK_MAX_SUPPLY', 'LOCK_MINT', 'LOCK_MINT_SUPPLY',
             'LOCK_DESCRIPTION', 'LOCK_MAX_MINT', 'LOCK_SLEEP', 'LOCK_CALLBACK',
         ], action);
-        if (!issueLock(params, action)) {
+        const locks = issueLocks(params, action, config.protocol);
+        if (!locks.supply && !locks.description) {
             throw partyUnsupported(action, 'The selected ISSUE locks have no protocol issuance equivalent');
         }
         return {
@@ -196,7 +205,8 @@ async function issuanceRequest({ actionData, query, config, source, normalizeAdd
                 asset,
                 quantity: 0n,
                 divisible: await assetDivisible(query, config, asset),
-                lock: true,
+                ...(locks.supply ? { lock: true } : {}),
+                ...(locks.description ? { description: 'LOCK_DESCRIPTION' } : {}),
             },
         };
     }
@@ -209,6 +219,7 @@ async function issuanceRequest({ actionData, query, config, source, normalizeAdd
         'LOCK_MAX_SUPPLY', 'LOCK_MINT', 'LOCK_MINT_SUPPLY', 'LOCK_DESCRIPTION',
         'LOCK_MAX_MINT', 'LOCK_SLEEP', 'LOCK_CALLBACK',
     ], action);
+    const locks = issueLocks(params, action, config.protocol);
     const divisible = params.DECIMALS !== undefined
         ? String(params.DECIMALS) !== '0'
         : await assetDivisible(query, config, asset);
@@ -221,11 +232,15 @@ async function issuanceRequest({ actionData, query, config, source, normalizeAdd
         method: 'issuance',
         params: {
             asset,
-            quantity: parseDecimal(quantityText, 'Issuance quantity', { divisible, allowZero: true }),
+            quantity: locks.description
+                ? 0n
+                : parseDecimal(quantityText, 'Issuance quantity', { divisible, allowZero: true }),
             divisible,
-            lock: issueLock(params, action),
-            ...(params.DESCRIPTION !== undefined ? { description: String(params.DESCRIPTION) } : {}),
-            ...(params.TRANSFER
+            lock: locks.supply,
+            ...(locks.description
+                ? { description: 'LOCK_DESCRIPTION' }
+                : (params.DESCRIPTION !== undefined ? { description: String(params.DESCRIPTION) } : {})),
+            ...(!locks.description && params.TRANSFER
                 ? { transfer_destination: normalizedAddress(params.TRANSFER, normalizeAddress) }
                 : {}),
         },

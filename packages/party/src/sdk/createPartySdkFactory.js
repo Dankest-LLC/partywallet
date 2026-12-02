@@ -216,7 +216,7 @@ function requiredRows(response, label) {
     throw new Error(`${label} returned no balance rows`);
 }
 
-function tokenInfoRow(tick, raw, addressMapper = (value) => value) {
+function tokenInfoRow(tick, raw, protocol, addressMapper = (value) => value) {
     if (!raw || typeof raw !== 'object') return raw;
     const divisible = raw.divisible === true || raw.divisible === 1;
     const supply = raw.supply && typeof raw.supply === 'object' ? raw.supply : {};
@@ -225,10 +225,22 @@ function tokenInfoRow(tick, raw, addressMapper = (value) => value) {
         ?? (raw.supply && typeof raw.supply !== 'object' ? raw.supply : null)
         ?? raw.quantity
         ?? null;
-    const mintLocked = raw.locks?.mint === true
+    const supplyLocked = raw.locks?.max_supply === true
+        || raw.locks?.max_supply === 1
+        || raw.locks?.max_mint === true
+        || raw.locks?.max_mint === 1
+        || raw.locks?.mint === true
         || raw.locks?.mint === 1
+        || raw.locks?.mint_supply === true
+        || raw.locks?.mint_supply === 1
         || raw.locked === true
         || raw.locked === 1;
+    const descriptionLocked = protocol === 'counterparty' && (
+        raw.locks?.description === true
+        || raw.locks?.description === 1
+        || raw.description_locked === true
+        || raw.description_locked === 1
+    );
     const owner = raw.issuer ?? raw.owner ?? raw.info?.owner ?? null;
     const mappedOwner = owner === null ? null : addressMapper(owner);
     return {
@@ -243,11 +255,15 @@ function tokenInfoRow(tick, raw, addressMapper = (value) => value) {
         supply: {
             ...supply,
             current: currentSupply,
-            max: mintLocked ? currentSupply : null,
+            max: supplyLocked ? currentSupply : null,
         },
         locks: {
             ...(raw.locks && typeof raw.locks === 'object' ? raw.locks : {}),
-            mint: mintLocked,
+            max_supply: supplyLocked,
+            max_mint: supplyLocked,
+            mint: supplyLocked,
+            mint_supply: supplyLocked,
+            description: descriptionLocked,
         },
         divisibility: divisible ? 8 : 0,
     };
@@ -493,6 +509,7 @@ function createPartySdk(XChainSDKClass, options, config) {
         config.protocol === 'counterparty'
             ? await query.getAssetInfo(tick)
             : await query.getAssetInfo({ asset: tick }),
+        config.protocol,
         (address) => walletAddress(address, config),
     );
 
