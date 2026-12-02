@@ -483,6 +483,26 @@ function createPartySdk(XChainSDKClass, options, config) {
         fetch: globalThis.fetch?.bind(globalThis),
         timeoutMs: options.timeout,
     });
+    const feeActionData = (value) => {
+        if (value && typeof value === 'object') return value;
+        if (typeof value !== 'string') return null;
+        const parsed = party.decoder.parse(value);
+        return parsed?.ok ? { action: parsed.action, params: parsed.params } : null;
+    };
+    const quoteNativeFee = async (value) => issuanceFeeQuote(feeActionData(value), config);
+    const preflight = async (actionString) => {
+        const actionData = feeActionData(actionString);
+        if (!actionData) throw new Error('PartyWallet could not read the composed action');
+        const quote = issuanceFeeQuote(actionData, config);
+        return {
+            verdict: 'pass',
+            restricted: false,
+            findings: [],
+            unverified: [],
+            stateHeight: null,
+            ...(quote ? { quote } : {}),
+        };
+    };
     const getBalances = async (address, opts = {}) => {
         if (config.protocol === 'counterparty') {
             const response = await query.getBalances({ ...opts, address, verbose: true });
@@ -687,7 +707,8 @@ function createPartySdk(XChainSDKClass, options, config) {
         getToken,
         getTokens,
         getUnconfirmed,
-        quoteNativeFee: async (actionData) => issuanceFeeQuote(actionData, config),
+        quoteNativeFee,
+        preflight,
         ...actionIntrospection,
         ...markets,
         connectWs: async () => null,
