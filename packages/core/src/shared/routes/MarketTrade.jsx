@@ -9,14 +9,10 @@
 // contact legal@dankest.llc.
 
 // The Trade page (route `market-trade`), opened by the Market page's Buy and Sell buttons
-// or a tapped book price. The page is one Form Standard form (PlaceOrderPanel layout="trade"):
-// From, Trade Details with the Buy | Sell and Swap | Limit | Market toggles, Fees, then a
-// summary line and the one Place Order action. The page owns the side and the mode; Swap,
-// Limit and Market are one panel, so a typed order survives a mode switch and every mode
-// submits through the panel's own guard, confirm and sign path. The page polls the best
-// bid and ask and reads the last trade for Market orders, Fill now and the start price.
+// or a tapped book price. Limit and Market both compose protocol limit orders; the fork
+// hides the unrelated Swap ticket while retaining the shared order form and signing path.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ListPage, PageHeader, Screen, StatusMessage } from '@xchain-wallet/core/ui';
 import { flows as flowsLib } from '@xchain-wallet/core';
 import { t } from '../../i18n/index.js';
@@ -42,18 +38,32 @@ const QUOTE_POLL_MS = 30_000;
  * @param {string} props.tick1
  * @param {string} props.tick2
  * @param {'buy' | 'sell'} [props.side]
- * @param {'swap' | 'market'} [props.mode]   'market' opens the toggle at Limit
- * @param {string | null} [props.price]      a picked order-book price (opens the toggle at Limit)
+ * @param {'swap' | 'market'} [props.mode]   Swap is normalized to the order form
+ * @param {string | null} [props.price]      a picked order-book price (opens Limit)
  * @param {number} [props.pick]              counts book picks, so the same price picked again refills
  * @param {() => void} props.onBack
  */
-export function MarketTrade({ walletId, chainId, tick1, tick2, side: initialSide = 'buy', mode: initialMode = 'swap', price: pickedPrice = null, pick, onBack }) {
+// PartyWallet fork seam: Render protocol markets as limit orders only.
+export function MarketTrade({ walletId, chainId, tick1, tick2, side: initialSide = 'buy', price: pickedPrice = null, pick, onBack }) {
     const { messaging, shell } = useMessaging();
     const variant = screenVariantFor(shell);
     const demo = flowsLib.isDemoWallet(walletId);
     const [side, setSide] = useState(/** @type {'buy' | 'sell'} */ (initialSide === 'sell' ? 'sell' : 'buy'));
-    const [mode, setMode] = useState(/** @type {'swap' | 'market'} */ (pickedPrice ? 'market' : (initialMode === 'market' ? 'market' : 'swap')));
     const [quoteKey, setQuoteKey] = useState(0);
+    const panelRoot = useRef(null);
+
+    // Disable and hide the inherited Swap segment without changing the shared panel.
+    useEffect(() => {
+        const groups = panelRoot.current?.querySelectorAll('[role="radiogroup"]') || [];
+        const orderType = [...groups].find((group) => (
+            group.getAttribute('aria-label') === t('components.placeOrderPanel.orderType')
+        ));
+        const swap = orderType?.querySelector('[role="radio"]');
+        if (!swap) return;
+        swap.hidden = true;
+        swap.disabled = true;
+        swap.setAttribute('aria-hidden', 'true');
+    });
 
     // The best bid and ask, polled like the order book itself so Market
     // orders and Fill now take a current quote.
@@ -129,29 +139,28 @@ export function MarketTrade({ walletId, chainId, tick1, tick2, side: initialSide
                     </StatusMessage>
                 ) : null}
 
-                {/* No price tiles above the form: the Swap | Limit | Market
-                    toggle and every field live in the form's Trade Details
-                    section, under From. */}
-                <RouteErrorBoundary variant="compact" resetKey={`${chainId}:${tick1}:${tick2}:trade`}>
-                    <PlaceOrderPanel
-                        key={`${chainId}:${tick1}:${tick2}`}
-                        walletId={walletId}
-                        chainId={chainId}
-                        tick1={tick1}
-                        tick2={tick2}
-                        layout="trade"
-                        view={mode}
-                        onViewChange={setMode}
-                        side={side}
-                        onSideChange={setSide}
-                        bestBid={book.bid}
-                        bestAsk={book.ask}
-                        lastPrice={lastPrice}
-                        prefillPrice={pickedPrice}
-                        prefillPick={pick}
-                        initialOrderType="limit"
-                    />
-                </RouteErrorBoundary>
+                <div ref={panelRoot}>
+                    <RouteErrorBoundary variant="compact" resetKey={`${chainId}:${tick1}:${tick2}:trade`}>
+                        <PlaceOrderPanel
+                            key={`${chainId}:${tick1}:${tick2}`}
+                            walletId={walletId}
+                            chainId={chainId}
+                            tick1={tick1}
+                            tick2={tick2}
+                            layout="trade"
+                            view="market"
+                            onViewChange={() => {}}
+                            side={side}
+                            onSideChange={setSide}
+                            bestBid={book.bid}
+                            bestAsk={book.ask}
+                            lastPrice={lastPrice}
+                            prefillPrice={pickedPrice}
+                            prefillPick={pick}
+                            initialOrderType="limit"
+                        />
+                    </RouteErrorBoundary>
+                </div>
             </ListPage>
         </Screen>
     );
