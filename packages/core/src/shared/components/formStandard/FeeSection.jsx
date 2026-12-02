@@ -36,6 +36,8 @@ import { usePickedFieldError } from '../../../ui/formErrors.js';
 import { MessagingContext } from '../../MessagingContext.js';
 import { useFeeFiat } from '../../hooks/useFeeFiat.js';
 import { useSettings } from '../../hooks/useSettings.js';
+// PartyWallet fork seam: Reuse the descriptor-backed protocol fee ticker.
+import { partyProtocolFeeTicker } from '../FeesCard.jsx';
 import styles from './FeeSection.module.css';
 import { AdvancedSlot } from './AdvancedSection.jsx';
 import { FormSection } from './FormSection.jsx';
@@ -138,6 +140,7 @@ export function protocolFeeState(fees, coinTicker) {
  */
 export function feeSummaryParts({
     tiers, value, customEstimate = null, fixedFee, coinTicker = '', protocol = null, fiat = null,
+    protocolFeeTicker = 'XCHAIN',
 }) {
     const fixed = fixedFee !== undefined;
     const mode = fixed ? 'normal' : (value?.mode || 'normal');
@@ -181,11 +184,12 @@ export function feeSummaryParts({
         coinTicker: ticker,
         networkFee,
         protocolXchain: protocol?.xchain ?? '0',
+        protocolFeeTicker,
         protocolNativeSats: protocol?.free ? 0 : protocol?.quote?.requiredFeeSats,
         payInNative: Boolean(protocol?.payInNative && !protocol?.nativeUnpriced),
     });
     return {
-        text: join(coins || `${networkCoin} ${ticker} + ${shownDecimal(xchainProtocol || '0')} XCHAIN`.trim()),
+        text: join(coins || `${networkCoin} ${ticker} + ${shownDecimal(xchainProtocol || '0')} ${protocolFeeTicker}`.trim()),
         unit: undefined,
         loading: false,
     };
@@ -313,8 +317,11 @@ function FeeSectionContent({
     const error = errorProp || feeEntry.error || null;
     const revealKey = !errorProp && feeEntry.error ? `fee-entry:${feeEntry.errorKey}` : revealKeyProp;
     const ticker = String(coinTicker || protocol?.ticker || '').trim();
+    // PartyWallet fork seam: Label summaries with the chain's protocol asset.
+    const protocolFeeTicker = partyProtocolFeeTicker(chainId);
     const summary = feeSummaryParts({
         tiers: fixed ? null : tiers, value, customEstimate, fixedFee, coinTicker: ticker, protocol, fiat,
+        protocolFeeTicker,
     });
     const summaryNode = summary.loading ? (
         <>
@@ -398,12 +405,13 @@ function ProtocolFee({ protocol, fiat, chainId }) {
     const placeholder = protocol.free
         ? t('flows.feesCard.free')
         : (unavailable || protocol.waiting ? t('flows.feesCard.pricedAtReview') : t('flows.feesCard.calculating'));
-    // The line names the fee in XCHAIN; paid in coin, the converted amount
+    // The line names the fee in the protocol asset; paid in coin, the converted amount
     // sits under the switch label instead.
     const inXchain = xchain !== null;
     const rawAmount = unresolved ? null : (inXchain ? xchain : nativeAmount);
     const amount = rawAmount == null ? null : shownDecimal(rawAmount);
-    const unit = inXchain ? 'XCHAIN' : ticker;
+    // PartyWallet fork seam: Name the fee with the chain's protocol asset.
+    const unit = inXchain ? partyProtocolFeeTicker(chainId) : ticker;
     const amountFiat = unresolved ? null : (inXchain
         ? fiat?.formatProtocolFee?.(xchain)
         : fiat?.formatNativeFee?.(nativeAmount));
