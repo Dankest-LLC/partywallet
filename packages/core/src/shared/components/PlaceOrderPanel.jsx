@@ -84,6 +84,8 @@ import { useNativeFee } from '../hooks/useNativeFee.js';
 import { useProtocolFeeQuote } from '../hooks/useProtocolFeeQuote.js';
 import { normalizeProtocolFee } from '../../flows/protocolFeeRow.js';
 import { useTokenInfo } from '../hooks/useTokenInfo.js';
+// PartyWallet fork seam: derive expiration presets from each protocol's measured limits.
+import { protocolForChain } from '../../../../party/src/fields/protocolFields.js';
 import styles from './MarketTrading.module.css';
 import ownStyles from './PlaceOrderPanel.module.css';
 import { t } from '../../i18n/index.js';
@@ -111,6 +113,27 @@ const EXPIRATION_PRESETS = [
     { id: '1m', label: '1 month', days: 30 },
     { id: 'default', label: 'Default window', days: null },
 ];
+
+const ORDER_EXPIRY_TERMS_BY_PROTOCOL = Object.freeze({
+    counterparty: Object.freeze({ maxBlocks: 65_535, blockSeconds: 600 }),
+    dogeparty: Object.freeze({ maxBlocks: 129_600, blockSeconds: 60 }),
+});
+
+function orderExpiryTermsForChain(chainId) {
+    return ORDER_EXPIRY_TERMS_BY_PROTOCOL[protocolForChain(chainId)] ?? null;
+}
+
+export function placeOrderExpirationPresets(chainId, termsForChain = orderExpiryTermsForChain) {
+    const terms = termsForChain(chainId);
+    if (!Number.isSafeInteger(terms?.maxBlocks) || terms.maxBlocks < 1
+        || !Number.isFinite(terms?.blockSeconds) || terms.blockSeconds <= 0) {
+        return EXPIRATION_PRESETS;
+    }
+    return EXPIRATION_PRESETS.filter((preset) => (
+        preset.days == null
+        || Math.ceil((preset.days * 86400) / terms.blockSeconds) <= terms.maxBlocks
+    ));
+}
 
 /**
  * @param {object} props
@@ -171,6 +194,10 @@ export function PlaceOrderPanel({
     const gatedGiveNotice = side === 'sell' ? gatedTick1 : gatedTick2;
     const [price, setPrice] = useState('');
     const [size, setSize] = useState('');
+    const expirationPresets = useMemo(
+        () => placeOrderExpirationPresets(chainId),
+        [chainId],
+    );
     const [expirationId, setExpirationId] = useState('1w');
     const [customExpiration, setCustomExpiration] = useState('');
     const [addressesByChain, setAddressesByChain] = useState(
@@ -423,7 +450,7 @@ export function PlaceOrderPanel({
             if (!Number.isFinite(ms)) return undefined;
             return Math.floor(ms / 1000);
         }
-        const preset = EXPIRATION_PRESETS.find((e) => e.id === expirationId);
+        const preset = expirationPresets.find((e) => e.id === expirationId);
         if (!preset) return undefined;
         if (preset.days == null) return null;
         return Math.floor(Date.now() / 1000) + preset.days * 86400;
@@ -898,7 +925,7 @@ export function PlaceOrderPanel({
             ? 'Default window'
             : (typeof expirationUnix === 'number'
                 ? new Date(expirationUnix * 1000).toLocaleString()
-                : (EXPIRATION_PRESETS.find((e) => e.id === expirationId)?.label ?? expirationId));
+                : (expirationPresets.find((e) => e.id === expirationId)?.label ?? expirationId));
         return (
             <ConfirmActionModal
                 phase={stage === 'submitting' ? 'signing' : 'ready'}
@@ -1230,7 +1257,7 @@ export function PlaceOrderPanel({
                     value={expirationId}
                     onChange={setExpirationId}
                     options={[
-                        ...EXPIRATION_PRESETS.map((p) => ({
+                        ...expirationPresets.map((p) => ({
                             value: p.id,
                             label: p.label,
                             icon: p.days == null ? <Icon.HistoryIcon /> : <Icon.ClockIcon />,
@@ -1588,7 +1615,7 @@ export function PlaceOrderPanel({
                 value={expirationId}
                 onChange={(e) => setExpirationId(e.target.value)}
             >
-                {EXPIRATION_PRESETS.map((p) => (
+                {expirationPresets.map((p) => (
                     <Select.Option key={p.id} value={p.id} icon={p.days == null ? <Icon.HistoryIcon /> : <Icon.ClockIcon />}>{p.label}</Select.Option>
                 ))}
                 <Select.Option value="custom" icon={<Icon.PencilIcon />}>{t('components.placeOrderPanel.custom')}</Select.Option>
