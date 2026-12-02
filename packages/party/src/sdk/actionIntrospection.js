@@ -103,6 +103,11 @@ function versionOf(params) {
     return /^\d+$/.test(version) ? version : null;
 }
 
+function protocolFormat(descriptor, action, format) {
+    if (descriptor.id !== 'dogeparty' || action !== 'ISSUE') return format;
+    return format.split('|').filter((field) => field !== 'MIME_TYPE').join('|');
+}
+
 function supportedFormats(descriptor, action) {
     const formats = FORMATS[action];
     if (!formats) return {};
@@ -116,7 +121,7 @@ function supportedFormats(descriptor, action) {
         } catch {
             return false;
         }
-    }));
+    }).map(([version, format]) => [version, protocolFormat(descriptor, action, format)]));
 }
 
 function validateShape(action, params, formats) {

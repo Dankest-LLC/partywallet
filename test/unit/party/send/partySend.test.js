@@ -218,6 +218,36 @@ describe('PartyWallet Send protocol compose requests', () => {
         expect(url.searchParams.get('memo_is_hex')).toBe('true');
     });
 
+    it.each([
+        ['Counterparty', counterpartySdk, CP_SOURCE, CP_SOURCE],
+        ['Dogeparty', dogepartySdk, DOGE_SOURCE, DOGE_DESTINATION],
+    ])('sends the %s proof memo as raw hex', async (_protocol, sdkFactory, source, destination) => {
+        const calls = [];
+        const sdk = sdkFactory(calls);
+        const options = composeOptions({
+            source,
+            destination,
+            asset: _protocol === 'Counterparty' ? 'XCP' : 'XDP',
+            amount: '1',
+        });
+        options.actionData.params.MEMO = 'deadbeef0102030405';
+        options.actionData.params.MEMO_IS_HEX = true;
+
+        await sdk.party.composeSend(options);
+
+        if (_protocol === 'Counterparty') {
+            const request = new URL(calls[0]);
+            expect(request.searchParams.get('memo')).toBe('deadbeef0102030405');
+            expect(request.searchParams.get('memo_is_hex')).toBe('true');
+        } else {
+            const request = calls.find(({ body }) => body.method === 'create_send');
+            expect(request.body.params).toMatchObject({
+                memo: 'deadbeef0102030405',
+                memo_is_hex: true,
+            });
+        }
+    });
+
     it('counts UTF-8 bytes when enforcing the text memo cap', async () => {
         const requests = [];
         const sdk = counterpartySdk(requests);
