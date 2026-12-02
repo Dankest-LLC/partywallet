@@ -23,6 +23,9 @@ export const BALANCE_CHECK_INTERVAL_MS = 60_000;
 // Under the balance cache prefix so the wallet wipe and the quota trim clear it.
 export const WALLET_DATA_STALE_KEY = 'xc:balanceCache:staleAt';
 
+// PartyWallet fork seam: Recognize the live notification raised for a confirmed wallet transaction.
+export const WALLET_CONFIRMATION_EVENT = 'xchain:notification';
+
 /** @type {Set<() => void>} */
 const listeners = new Set();
 // Kept in memory as well, for a realm whose storage refuses the write.
@@ -110,6 +113,16 @@ export function subscribeWalletDataStale(listener) {
         listeners.delete(listener);
         if (listeners.size === 0) globalThis.removeEventListener?.('storage', onStorage);
     };
+}
+
+/** Hear confirmations after the indexer has observed this wallet's transaction. */
+export function subscribeWalletConfirmations(listener) {
+    if (typeof listener !== 'function') return () => {};
+    const onNotification = (event) => {
+        if (event?.detail?.kind === 'tx-confirmed') listener();
+    };
+    globalThis.addEventListener?.(WALLET_CONFIRMATION_EVENT, onNotification);
+    return () => globalThis.removeEventListener?.(WALLET_CONFIRMATION_EVENT, onNotification);
 }
 
 /** Test hook: forget the in-memory stale time. */

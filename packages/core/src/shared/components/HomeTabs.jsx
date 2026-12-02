@@ -56,6 +56,8 @@ import { useSettings } from '../hooks/useSettings.js';
 import { publishHomeState } from '../../watch/watchHost.js';
 import { buildWatchInbox } from '../../watch/buildWatchInbox.js';
 import { NOTIFICATIONS_CHANGED_EVENT } from '../alertInbox.js';
+// PartyWallet fork seam: Invalidate Home reads when the live feed confirms a wallet transaction.
+import { markWalletDataStale, subscribeWalletConfirmations } from '../utils/walletDataFreshness.js';
 import {
     useNativeFiatRates,
     useTokenFiatRates,
@@ -300,6 +302,7 @@ export const HomeTabs = memo(function HomeTabs({ onWideChange, walletName = '', 
         persistBalanceSort(walletId, value);
     }, [walletId]);
     const { messaging } = useMessaging();
+    useEffect(() => subscribeWalletConfirmations(() => markWalletDataStale()), []);
     const [watchSession, setWatchSession] = useState(() => (
         typeof messaging?.getSessionStatus === 'function' ? null : 'unlocked'
     ));

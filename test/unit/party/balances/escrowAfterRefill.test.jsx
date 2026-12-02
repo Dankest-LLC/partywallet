@@ -7,11 +7,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MessagingProvider } from '../../../../packages/core/src/shared/MessagingProvider.jsx';
 import { Home } from '../../../../packages/core/src/shared/routes/Home.jsx';
-import { isWalletDataWriteType } from '../../../../packages/core/src/shared/utils/broadcastRoutes.js';
-import {
-    _resetWalletDataStale,
-    markWalletDataStale,
-} from '../../../../packages/core/src/shared/utils/walletDataFreshness.js';
+import { _resetWalletDataStale } from '../../../../packages/core/src/shared/utils/walletDataFreshness.js';
 
 const WALLET = { id: 'party-wallet', name: 'Party Wallet' };
 const CHAIN = 'bitcoin-mainnet';
@@ -45,8 +41,13 @@ function messagingForRefill() {
         messaging,
         confirmRefill() {
             refillConfirmed = true;
-            expect(isWalletDataWriteType('action.dispenser')).toBe(true);
-            markWalletDataStale();
+            globalThis.dispatchEvent(new CustomEvent('xchain:notification', {
+                detail: {
+                    kind: 'tx-confirmed',
+                    title: 'Transaction confirmed',
+                    body: 'Your Bitcoin transaction is confirmed.',
+                },
+            }));
         },
     };
 }
@@ -74,14 +75,12 @@ afterEach(() => {
 describe('PartyWallet Home escrow after refill', () => {
     it('refreshes the Home balance and escrow after a dispenser refill confirms', async () => {
         const { messaging, confirmRefill } = messagingForRefill();
-        const firstHome = mountHome(messaging);
+        mountHome(messaging);
 
         expect(await screen.findByText('992')).toBeInTheDocument();
         expect(await screen.findByText('+ 5 in escrow')).toBeInTheDocument();
 
-        firstHome.unmount();
         act(() => confirmRefill());
-        mountHome(messaging);
 
         await waitFor(() => expect(messaging.getWalletBalances).toHaveBeenCalledTimes(2));
         expect(await screen.findByText('989')).toBeInTheDocument();
