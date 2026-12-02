@@ -1,0 +1,79 @@
+{
+  "_meta": {
+    "copyright": "Copyright (C) 2026 Dankest, LLC",
+    "license": "SPDX-License-Identifier: AGPL-3.0-or-later",
+    "layer": "PartyWallet fork layer (not part of upstream xchain-wallet)."
+  },
+  "vectors": [
+    {
+      "name": "FreeWallet Counterwallet Bitcoin mainnet P2PKH",
+      "wallet": "freewallet",
+      "format": "counterwallet-legacy",
+      "phrase": "patience flicker silence situation suppose frustrate plain flower clay difference space brother",
+      "chainId": "bitcoin-mainnet",
+      "addressType": "p2pkh",
+      "addresses": [
+        "1HxoArG9sY4js3kiEiao1JAhzx7c36CLSv",
+        "1BLP29xwvSNHx7xqCs6Dka3RyrwkW7RpGY",
+        "1UcpZYxTFHR34NZXDkm4BQxcRLYK41Ufn"
+      ],
+      "producedBy": "FreeWallet vendored mnemonic.js converted the fresh phrase to entropy 549d3534bb1f22001744e3a5da0b1614; FreeWallet vendored bitcore-lib v0.13.19 derived m/0'/0/0 through m/0'/0/2 and encoded livenet P2PKH addresses."
+    },
+    {
+      "name": "FreeWallet Counterwallet Bitcoin testnet P2PKH",
+      "wallet": "freewallet",
+      "format": "counterwallet-legacy",
+      "phrase": "patience flicker silence situation suppose frustrate plain flower clay difference space brother",
+      "chainId": "bitcoin-testnet",
+      "addressType": "p2pkh",
+      "addresses": [
+        "mxUkTuM8gZVzeAEKxHZAqDP2rwiJtiQZ4o",
+        "mqrLKD3vjToYjESSvS4baVFkqrYTQrL7K6",
+        "mfza7cdwGGifpArBEnj8t6dHUQwFBQWsX9"
+      ],
+      "producedBy": "FreeWallet vendored mnemonic.js converted the fresh phrase to entropy 549d3534bb1f22001744e3a5da0b1614; FreeWallet vendored bitcore-lib v0.13.19 derived m/0'/0/0 through m/0'/0/2 and encoded testnet P2PKH addresses."
+    },
+    {
+      "name": "FreeWallet BIP39 Bitcoin mainnet P2PKH",
+      "wallet": "freewallet",
+      "format": "freewallet-bip39",
+      "phrase": "submit can jungle kitchen right asset nominee child engine crater cherry phrase",
+      "chainId": "bitcoin-mainnet",
+      "addressType": "p2pkh",
+      "addresses": [
+        "1LsQw9nMrX6DcAqEHecdsdGxfWsBE5udrm",
+        "12H4c6qoYdAvhz6ZhxeL32VvTTLm5D8AKJ",
+        "14yu6aihwyLVEUaV9gChVDLQL6r5Z8LcVN"
+      ],
+      "producedBy": "FreeWallet vendored bip39.min.js converted the fresh phrase to raw entropy d8041de43d8b9c1b65793f4a66509dd1; FreeWallet vendored bitcore-lib v0.13.19 derived m/0'/0/0 through m/0'/0/2 and encoded livenet P2PKH addresses."
+    },
+    {
+      "name": "FreeWallet BIP39 Bitcoin mainnet P2WPKH",
+      "wallet": "freewallet",
+      "format": "freewallet-bip39",
+      "phrase": "submit can jungle kitchen right asset nominee child engine crater cherry phrase",
+      "chainId": "bitcoin-mainnet",
+      "addressType": "p2wpkh",
+      "addresses": [
+        "bc1qm8ej4v36r6d60cymh74wmdh2tktqspwy89lj2k",
+        "bc1qpcqu5e423z95d0yncd8nq70th8242aqrsxnrv8",
+        "bc1q9w4j3v2qv2pqmzalg09fn0rhmp32zwhdmhvcwt"
+      ],
+      "producedBy": "FreeWallet vendored bip39.min.js converted the fresh phrase to raw entropy d8041de43d8b9c1b65793f4a66509dd1; FreeWallet vendored bitcore-lib v0.13.19 derived m/0'/0/0 through m/0'/0/2 and FreeWallet vendored bitcoinjs-lib encoded bitcoin P2WPKH addresses."
+    },
+    {
+      "name": "DogeWallet Counterwallet Dogecoin mainnet P2PKH",
+      "wallet": "dogewallet",
+      "format": "counterwallet-legacy",
+      "phrase": "chair pink weary chair future blanket hug taught girl hopefully house yearn",
+      "chainId": "dogecoin-mainnet",
+      "addressType": "p2pkh",
+      "addresses": [
+        "DQARVUGMx5osF5VZ6UipksqRLf6wKGk5bg",
+        "DQukhMygU3SrmTgnqJLTyXYT19Dw1GYTYr",
+        "D6Z1xKRag23DsF85EcJ4wRtnqR6ACqQLDs"
+      ],
+      "producedBy": "DogeWallet vendored mnemonic.js converted the fresh phrase to entropy 87b139fb41b0bd4f9a9ea5739c0e4872; DogeWallet vendored bitcore-lib v0.13.19 used util.dogecore.js dogemainnet parameters, derived m/0'/0/0 through m/0'/0/2, and encoded P2PKH addresses."
+    }
+  ]
+}

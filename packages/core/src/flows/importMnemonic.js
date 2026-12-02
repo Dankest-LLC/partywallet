@@ -27,6 +27,8 @@ import {
 } from '../crypto/counterwallet.js';
 import { normalizeRecoveryPhrase } from '../crypto/recoveryPhrase.js';
 import { persistHdWallet } from './_persistHdWallet.js';
+// PartyWallet fork seam: adapt FreeWallet BIP39 entropy to the raw-seed import path.
+import { adaptFreeWalletBip39Import } from '../../../party/src/onboarding/freewalletBip39.js';
 
 export class InvalidMnemonicError extends Error {
     constructor(format, errors) {
@@ -90,7 +92,7 @@ export function detectMnemonicFormat(normalized) {
  * @property {import('../registry/index.js').ChainRegistry} chainRegistry
  * @property {import('../sdk/SDKRegistry.js').SDKRegistry} sdkRegistry
  * @property {string[]} activeChainIds
- * @property {'bip39' | 'counterwallet-legacy'} [format]       auto-detect if omitted
+ * @property {'bip39' | 'counterwallet-legacy' | 'freewallet-bip39'} [format] auto-detect if omitted
  * @property {string} [name]                                   default 'Imported Wallet'
  * @property {string} [bip39Passphrase]                        BIP39 only; rejected on Counterwallet
  * @property {'created' | 'demo' | 'imported-mnemonic' | 'imported-freewallet' | 'imported-xchain-backup'} [origin]  default derived from format
@@ -148,7 +150,13 @@ export async function importMnemonic({
         throw new Error(`importMnemonic: unsupported origin "${origin}"`);
     }
 
-    const normalized = normalizeMnemonic(mnemonic);
+    let normalized = normalizeMnemonic(mnemonic);
+    ({ mnemonic: normalized, format, origin } = adaptFreeWalletBip39Import({
+        mnemonic: normalized,
+        format,
+        origin,
+        bip39Passphrase,
+    }));
 
     // Resolve format: explicit caller request takes precedence and is
     // validated against the normalized input; otherwise auto-detect.
