@@ -288,7 +288,10 @@ function descriptionFor(actionData, decoded, request, confirmationData, expected
             summary: `${action === 'MINT' ? 'Mint' : 'Issue'} ${decoded.asset}`,
             details: [
                 { label: 'Token', value: decoded.asset },
-                { label: 'Quantity', value: comparable(decoded.quantity) },
+                {
+                    label: 'Quantity',
+                    value: decimalFromAtomic(decoded.quantity, decoded.divisible === true),
+                },
                 ...(request.transfer_destination
                     ? [{ label: 'New owner', value: request.transfer_destination }]
                     : []),
