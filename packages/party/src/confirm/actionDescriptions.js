@@ -19,6 +19,9 @@ const PARTY_CONFIRM_KINDS = Object.freeze({
 });
 
 const PROTOCOL_TYPES = Object.freeze({
+    ISSUE: 'issuance',
+    MINT: 'issuance',
+    DISPENSER: 'dispenser',
     FAIRMINTER: 'fairminter',
     FAIRMINT: 'fairmint',
     ATTACH: 'attach',
@@ -176,6 +179,25 @@ function validateFairminter(decoded, request) {
     requireOptionalMatch(decoded.divisible, request.divisible, 'Divisibility');
 }
 
+function validateIssuance(decoded, request) {
+    requireMatch(decoded.asset, request.asset, 'Asset');
+    requireMatch(decoded.quantity, request.quantity, 'Quantity');
+    requireMatch(decoded.divisible, request.divisible, 'Divisibility');
+    requireOptionalMatch(decoded.lock, request.lock, 'Supply lock');
+    requireOptionalMatch(decoded.reset, request.reset, 'Supply reset');
+    requireOptionalMatch(decoded.description, request.description, 'Description');
+}
+
+function validateDispenser(decoded, request) {
+    requireMatch(decoded.asset, request.asset, 'Asset');
+    requireMatch(decoded.giveQuantity, request.give_quantity, 'Give quantity');
+    requireMatch(decoded.escrowQuantity, request.escrow_quantity, 'Escrow quantity');
+    requireMatch(decoded.mainchainRate, request.mainchainrate, 'Price');
+    requireMatch(decoded.status, request.status, 'Status');
+    requireMatch(decoded.actionAddress, request.open_address ?? null, 'Open address');
+    requireMatch(decoded.oracleAddress, request.oracle_address ?? null, 'Oracle address');
+}
+
 function isOpReturn(output) {
     return output?.scriptPubKey instanceof Uint8Array && output.scriptPubKey[0] === 0x6a;
 }
@@ -261,6 +283,30 @@ function detachBalances(confirmationData) {
 function descriptionFor(actionData, decoded, request, confirmationData, expectedOutputs, nativeAsset) {
     const action = text(actionData?.action).toUpperCase();
     const params = actionData?.params || {};
+    if (action === 'ISSUE' || action === 'MINT') {
+        return {
+            summary: `${action === 'MINT' ? 'Mint' : 'Issue'} ${decoded.asset}`,
+            details: [
+                { label: 'Token', value: decoded.asset },
+                { label: 'Quantity', value: comparable(decoded.quantity) },
+                ...(request.transfer_destination
+                    ? [{ label: 'New owner', value: request.transfer_destination }]
+                    : []),
+            ],
+        };
+    }
+    if (action === 'DISPENSER') {
+        return {
+            summary: `Open dispenser for ${decoded.asset}`,
+            details: [
+                { label: 'Token', value: decoded.asset },
+                { label: 'Escrow quantity', value: comparable(decoded.escrowQuantity) },
+                ...(decoded.oracleAddress
+                    ? [{ label: 'Oracle', value: decoded.oracleAddress }]
+                    : []),
+            ],
+        };
+    }
     if (action === 'FAIRMINTER') return fairminterDescription(actionData, decoded);
     if (action === 'FAIRMINT') {
         const asset = text(params.TICK) || decoded.asset;
@@ -376,7 +422,9 @@ export function inspectPartyConfirmAction({
             }));
         requireMatch(decoded.type, expectedType, 'Protocol action');
         let described = decoded;
-        if (action === 'FAIRMINTER') validateFairminter(decoded, request);
+        if (action === 'ISSUE' || action === 'MINT') validateIssuance(decoded, request);
+        else if (action === 'DISPENSER') validateDispenser(decoded, request);
+        else if (action === 'FAIRMINTER') validateFairminter(decoded, request);
         else if (action === 'FAIRMINT') {
             requireMatch(decoded.asset, request.asset, 'Asset');
             requireOptionalMatch(decoded.quantity, request.quantity, 'Quantity');

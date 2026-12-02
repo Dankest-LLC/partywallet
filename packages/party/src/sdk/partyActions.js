@@ -978,6 +978,49 @@ export async function mapPartyActionRequest({
     }
 }
 
+function exactOutputValue(value, label) {
+    const text = String(value ?? '').trim();
+    if (!/^\d+$/.test(text)) throw new Error(`PartyWallet could not verify ${label}`);
+    const amount = BigInt(text);
+    return amount <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(amount) : amount.toString();
+}
+
+function partyGuardAllowances({ sdk, actionData, encoderOpts, composed }) {
+    const action = String(actionData?.action ?? '').toUpperCase();
+    const params = actionData?.params ?? {};
+    const network = String(sdk?.network ?? '');
+    const dogeparty = network.startsWith('dogecoin-');
+    const counterparty = network.startsWith('bitcoin-');
+    if (!dogeparty && !counterparty) {
+        throw new Error(`PartyWallet cannot select protocol allowances for ${network || 'this network'}`);
+    }
+
+    const payment = action === 'BTCPAY' || action === 'COINPAY';
+    const addressed = payment && Array.isArray(composed?.expectedOutputs)
+        ? composed.expectedOutputs.slice()
+        : (Array.isArray(encoderOpts?.customOutputs) ? encoderOpts.customOutputs.slice() : []);
+
+    const transfer = String(params.TRANSFER ?? '').trim();
+    if ((action === 'ISSUE' || action === 'MINT') && transfer) {
+        addressed.push({ address: transfer, value: dogeparty ? 1_000_000 : 330 });
+    }
+
+    const oracleAddress = String(params.ORACLE_ADDRESS ?? '').trim();
+    if (action === 'DISPENSER' && String(params.VERSION ?? '0') === '0' && oracleAddress) {
+        const response = composed?.composed ?? {};
+        const fee = exactOutputValue(
+            dogeparty ? response.doge_out : response.btc_out,
+            'the oracle dispenser usage fee',
+        );
+        if (BigInt(fee) > 0n) addressed.push({ address: oracleAddress, value: fee });
+    }
+
+    return {
+        addressed,
+        carrierOutputs: Array.isArray(composed?.carrierOutputs) ? composed.carrierOutputs : undefined,
+    };
+}
+
 export async function composePartyActionForConfirm({ sdk, actionData, encoderOpts, source }) {
     const route = partyActionRoute(actionData);
     const composed = await sdk.party.composeAction(route.capabilityAction, {
@@ -991,10 +1034,9 @@ export async function composePartyActionForConfirm({ sdk, actionData, encoderOpt
         utxos: encoderOpts.utxos,
         customOutputs: encoderOpts.customOutputs,
     });
+    const allowances = partyGuardAllowances({ sdk, actionData, encoderOpts, composed });
+    // Keep the oracle quote for the confirmation; the allowance above already binds its output.
     const oracleFee = oracleDispenserFee(actionData, composed);
-    const expectedOutputs = oracleFee
-        ? [...(composed.expectedOutputs ?? []), oracleFee.output]
-        : composed.expectedOutputs;
     return {
         actionString: composed.actionString,
         approvedActionString: composed.actionString,
@@ -1014,8 +1056,9 @@ export async function composePartyActionForConfirm({ sdk, actionData, encoderOpt
         oracleFeeQuote: oracleFee?.quote ?? null,
         adsPlan: { canSubmit: false },
         expectedOutputs: buildExpectedOutputs({
-            customOutputs: expectedOutputs,
+            customOutputs: allowances.addressed,
             encoding: composed.encoding,
+            carrierOutputs: allowances.carrierOutputs,
         }),
         releaseEncoderInputs: undefined,
         encoderOpts,

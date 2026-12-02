@@ -63,6 +63,7 @@ describe('PartyWallet oracle dispenser composition', () => {
             composed: { [outputField]: fee },
         }));
         const sdk = {
+            network: outputField === 'doge_out' ? 'dogecoin-regtest' : 'bitcoin-regtest',
             party: { composeAction },
         };
 
