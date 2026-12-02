@@ -83,6 +83,8 @@ import { useProtocolFeeQuote } from '../hooks/useProtocolFeeQuote.js';
 import { normalizeProtocolFee } from '../../flows/protocolFeeRow.js';
 // PartyWallet fork seam: Preserve subasset wire ids while displaying stored-case long names.
 import { partySubassetDisplayTick } from '../../../../party/src/subassetNames.js';
+// PartyWallet fork seam: Gate inherited controls by protocol support.
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 const NO_ACKNOWLEDGMENTS = new Set();
@@ -1091,7 +1093,7 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
     if (tokenPickerOpen) {
         return (
             <TokenPicker
-                purpose="receive"
+                purpose="send"
                 walletId={walletId}
                 // Holders are counted from the token ledger, which never holds the network coin.
                 kindFilter="tokens"
@@ -1317,16 +1319,17 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
             ) : null}
             </FormSection>
 
-            {/* Memo holds only the memo: the section title names the field
-                and carries its count. */}
-            <MemoSection
-                {...formSections.bind('memo')}
-                revealKey={sectionErrorKey('memo')}
-                aria-required="false"
-                maxLength={MAX_MEMO_LENGTH}
-                value={memo}
-                onChange={(e) => setMemo(e.target.value)}
-            />
+            {/* PartyWallet fork seam: Hide dividend memo where the protocol refuses it. */}
+            {partyFieldShown('dividend', 'memo', chainId) ? (
+                <MemoSection
+                    {...formSections.bind('memo')}
+                    revealKey={sectionErrorKey('memo')}
+                    aria-required="false"
+                    maxLength={MAX_MEMO_LENGTH}
+                    value={memo}
+                    onChange={(e) => setMemo(e.target.value)}
+                />
+            ) : null}
             {/* The FeesCard (network fee selector, protocol fee and the
                 pay-in-native switch) opens from the one Network fee section. */}
         </FormFrame>,
