@@ -13,6 +13,7 @@ import {
     liveRuntime,
     reconcileRecipients,
     waitForEncoderUtxo,
+    xchainMintAmount,
 } from '../../../tools/regtest/largeMultiSendProof.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -66,6 +67,7 @@ fi
 function liveSdkDouble({
     onConstruct = () => {},
     onDerive = () => {},
+    getBalancesBatch = async () => ({}),
     getToken = async () => null,
     getUTXOs = async () => [],
     submitAction = async () => {},
@@ -82,6 +84,7 @@ function liveSdkDouble({
                     return 'fake-regtest-address';
                 },
             };
+            this.getBalancesBatch = getBalancesBatch;
             this.getToken = getToken;
             this.getUTXOs = getUTXOs;
             this.submitAction = submitAction;
@@ -307,6 +310,50 @@ describe('large multi-send proof drive', () => {
             params: { VERSION: '0', TICK: 'XCHAIN', AMOUNT: '37' },
         }]);
         expect(BigInt(submissions[0].params.AMOUNT)).toBeLessThanOrEqual(37n);
+    });
+
+    it.each([
+        { balance: '0', expectedActions: ['MINT', 'ISSUE'] },
+        { balance: '5', expectedActions: ['ISSUE'] },
+    ])('funds a testnet sender holding $balance XCHAIN before ISSUE', async ({ balance, expectedActions }) => {
+        const submissions = [];
+        const XChainSDK = liveSdkDouble({
+            getBalancesBatch: async (addresses) => Object.fromEntries(addresses.map((address) => [address, {
+                balances: { data: [{ tick: 'XCHAIN', quantity: balance }] },
+            }])),
+            getToken: async () => ({ mints: { max: '10000.00000000' } }),
+            getUTXOs: async () => [{ txid: 'funding-tx', value: 100_000_000 }],
+            async submitAction(request) {
+                submissions.push(request);
+                if (request.action === 'ISSUE') throw new Error('stop after issue');
+            },
+        });
+        const runtime = await liveRuntime({ network: 'testnet' }, {
+            XChainSDK,
+            env: {},
+            loadTestnetKey: async () => ({
+                publicKeyHex: `02${'11'.repeat(32)}`,
+                wif: 'fake-testnet-wif',
+            }),
+        });
+        const plan = {
+            chain: 'bitcoin-testnet',
+            carrier: 'data',
+            batches: [{ actionString: 'SEND|0|PROOF|1|destination' }],
+        };
+
+        await expect(runtime.prepare({ total: '1', plan })).rejects.toThrow('stop after issue');
+        expect(submissions.map(({ action }) => action)).toEqual(expectedActions);
+        if (balance === '0') {
+            expect(submissions[0]).toEqual({
+                action: 'MINT',
+                params: { VERSION: '0', TICK: 'XCHAIN', AMOUNT: '10000' },
+            });
+        }
+    });
+
+    it('uses the integer part of a decimal hub MAX_MINT', () => {
+        expect(xchainMintAmount({ mints: { max: '10000.00000000' } })).toBe('10000');
     });
 
     it('refuses a fresh run when its named store already holds a job', async () => {
