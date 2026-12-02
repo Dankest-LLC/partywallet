@@ -92,7 +92,7 @@ assert.ok(/supportedActions\.includes\('DEPLOY'\)/.test(formSrc),
     'DeployContractForm derives its chain list from supportedActions, not a pinned coin');
 assert.ok(!/VM_COIN/.test(formSrc),
     'DeployContractForm keeps no second hard-coded copy of the contract chain gate');
-assert.ok(/Contracts can only be published on \$\{where\}/.test(formSrc),
+assert.ok(/(?:Contracts can only be published on \$\{where\}|t\('screen\.DeployContractForm\.contractsCanOnlyBePublishedOnUseReceive', \{ where: where \}, "Contracts can only be published on \{where\}\. Use Receive on one of those networks to generate an address before publishing\."\))/.test(formSrc),
     'DeployContractForm names the allowed chains from the registry in the no-address state');
 
 // The code checks run by themselves after typing pauses (operator ruling
@@ -103,7 +103,7 @@ for (const label of ['Validate Code', 'Estimate Size', 'Suggest Gas']) {
 }
 assert.ok(/setTimeout\(\(\) => \{ runCodeChecks\(\); \}, CODE_CHECK_DELAY_MS\)/.test(formSrc),
     'DeployContractForm runs validation, size and gas once typing pauses');
-assert.ok(formSrc.includes('label="Use Suggested Gas"'),
+assert.ok(/label=(?:"Use Suggested Gas"|\{t\('screen\.DeployContractForm\.useSuggestedGas', \{\}, "Use Suggested Gas"\)\})/.test(formSrc),
     'DeployContractForm puts the gas suggestion back from an icon inside the Gas limit field');
 assert.ok(/<FormAction\s+icon=\{<Icon\.UploadIcon \/>\}[\s\S]*?>\s*Publish Contract\s*<\/FormAction>/.test(formSrc),
     'DeployContractForm labels its main action Publish Contract, the standard green full-width action, in every mode');
