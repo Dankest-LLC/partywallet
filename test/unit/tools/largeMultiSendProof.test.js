@@ -5,13 +5,14 @@
 import { spawn } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
     buildTestnetTopUpRemoteCommand,
     generateRecipientRows,
     liveRuntime,
     reconcileRecipients,
+    resumeWorker,
     waitForEncoderUtxo,
     xchainMintAmount,
 } from '../../../tools/regtest/largeMultiSendProof.mjs';
@@ -410,5 +411,62 @@ describe('large multi-send proof drive', () => {
         expect(job).toBeTruthy();
         expect(job.approvedPlan.proof.preparePid).toBe(preparePid);
         expect(job.batches.every((batch) => ['broadcast', 'confirmed'].includes(batch.state))).toBe(true);
+    }, 120_000);
+
+    it('waits beyond 11 minutes for a testnet resume to reach indexed balances', async () => {
+        const scratchRoot = path.join(ROOT, 'tmp');
+        await mkdir(scratchRoot, { recursive: true });
+        const scratch = await mkdtemp(path.join(scratchRoot, 'large-multisend-testnet-index-'));
+        const report = path.join(scratch, 'report.md');
+        const store = path.join(scratch, 'store.json');
+        const csv = path.join(scratch, 'recipients.csv');
+        const env = {
+            XCHAIN_LARGE_MULTISEND_FAKE_SDK: '1',
+            XCHAIN_LARGE_MULTISEND_INTERNAL_PHASE: 'prepare',
+        };
+        const prepared = await run([
+            '--network', 'testnet', '--rows', '1', '--chain', 'BTC',
+            '--interrupt-after', '1', '--report', report, '--store', store, '--csv', csv,
+        ], env);
+        expect(prepared, prepared.output).toMatchObject({ code: 75, signal: null });
+
+        const priorFakeSdk = process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK;
+        const priorTimeout = process.env.XCHAIN_PROOF_INDEX_TIMEOUT_MS;
+        process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK = '1';
+        process.env.XCHAIN_PROOF_INDEX_TIMEOUT_MS = '720000';
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-12-02T00:00:00Z'));
+        const indexedAt = Date.now() + 11 * 60_000;
+        let firstReadResolve;
+        const firstRead = new Promise((resolve) => { firstReadResolve = resolve; });
+        let reads = 0;
+        try {
+            const resumed = resumeWorker({
+                network: 'testnet', chain: 'BTC', report, store, csv, interruptAfter: null,
+            }, {
+                async reconcile(options) {
+                    reads += 1;
+                    const sdk = Date.now() < indexedAt
+                        ? { async getBalancesBatch() { return {}; } }
+                        : options.sdk;
+                    const result = await reconcileRecipients({ ...options, sdk });
+                    if (reads === 1) firstReadResolve();
+                    return result;
+                },
+            });
+            await firstRead;
+            await Promise.resolve();
+            await vi.advanceTimersByTimeAsync(11 * 60_000);
+            await resumed;
+        } finally {
+            vi.useRealTimers();
+            if (priorFakeSdk === undefined) delete process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK;
+            else process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK = priorFakeSdk;
+            if (priorTimeout === undefined) delete process.env.XCHAIN_PROOF_INDEX_TIMEOUT_MS;
+            else process.env.XCHAIN_PROOF_INDEX_TIMEOUT_MS = priorTimeout;
+        }
+
+        expect(reads).toBe(23);
+        expect(await readFile(report, 'utf8')).toContain('large multisend testnet: PASS');
     }, 120_000);
 });
