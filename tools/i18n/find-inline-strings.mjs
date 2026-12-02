@@ -137,6 +137,12 @@ function scanSource(file, source) {
         if (ancestors.some(isConsoleCall)) return true;
         const start = node.loc?.start.line ?? 1;
         const end = node.loc?.end.line ?? start;
+        const previousLine = lines[start - 2]?.trim() ?? '';
+        const commentPrefixes = ['//', '/*', '*', '{/*'];
+        if (previousLine.includes('i18n-ignore')
+            && commentPrefixes.some((prefix) => previousLine.startsWith(prefix))) {
+            return true;
+        }
         for (let line = start; line <= end; line += 1) {
             if (lines[line - 1]?.includes('i18n-ignore')) return true;
         }
