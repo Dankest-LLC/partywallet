@@ -21,6 +21,8 @@ import { resolvePaymentChain } from '../../core/src/uri/paymentChain.js';
 import { isValidAddressForChain } from '../../core/src/shared/utils/addressValidation.js';
 import { tickerReferenceError } from '../../core/src/shared/utils/tickerGrammar.js';
 import { parseMultisigSessionLink } from '../../core/src/uri/multisigSessionLink.js';
+// PartyWallet fork seam: accept the payment and signing links used by FreeWallet.
+import { parseFreewalletLink } from '../../party/src/links/freewalletLinks.js';
 
 const COIN_SCHEMES = Object.freeze({
     bitcoin: { coin: 'bitcoin', tick: 'BTC' },
@@ -39,6 +41,58 @@ function descriptorAcceptsAddress(descriptor, address) {
 
 function invalidRoute() {
     return { view: 'deep-link-error', message: INVALID_DEEP_LINK_MESSAGE };
+}
+
+function freewalletRoute(intent, chainRegistry) {
+    if (intent.kind === 'payment') {
+        const coin = intent.chainFamily;
+        const chainId = coinLinkChainId(coin, intent.address, undefined, chainRegistry);
+        if (!chainId) return invalidRoute();
+        const nativeTick = COIN_SCHEMES[coin]?.tick;
+        const tick = String(intent.asset || nativeTick || '').trim().toUpperCase();
+        if (!tick || tickerReferenceError(tick, { allowRef: true })) return invalidRoute();
+        let amount = intent.amount;
+        try {
+            amount = normalizeBip21Amount(amount, tick === nativeTick ? undefined : 18);
+        } catch {
+            return invalidRoute();
+        }
+        return {
+            view: 'send',
+            sendPrefill: {
+                address: intent.address,
+                amount,
+                tick,
+                chainId,
+                memo: intent.memo,
+                requestMessage: intent.message ?? intent.label,
+            },
+        };
+    }
+    if (intent.kind === 'sign') {
+        return {
+            view: 'sign-message',
+            signMessagePrefill: {
+                message: intent.message,
+                address: intent.address,
+                icon: intent.icon,
+            },
+            ...(intent.callback ? {
+                callbackConfirmation: {
+                    url: intent.callback,
+                    method: 'POST',
+                    required: true,
+                },
+            } : {}),
+        };
+    }
+    if (intent.kind === 'broadcast') {
+        return { view: 'broadcast', broadcastPrefill: { message: intent.message } };
+    }
+    if (intent.kind === 'signTransaction') {
+        return { view: 'sign-psbt', psbtPrefill: intent.tx };
+    }
+    return invalidRoute();
 }
 
 const NETWORK_KINDS = ['mainnet', 'testnet', 'regtest'];
@@ -84,6 +138,14 @@ export function deepLinkRoute(raw, chainRegistry) {
     const colon = normalized.indexOf(':');
     const scheme = colon > 0 ? normalized.slice(0, colon).toLowerCase() : '';
     const coinScheme = COIN_SCHEMES[scheme];
+
+    const freewalletClaimed = scheme === 'counterparty'
+        || scheme === 'dogeparty'
+        || /(?:^|[?&])action=/.test(normalized.slice(colon + 1));
+    if (freewalletClaimed) {
+        const intent = parseFreewalletLink(normalized);
+        return intent ? freewalletRoute(intent, chainRegistry) : invalidRoute();
+    }
 
     if (normalized.toLowerCase().startsWith('xchain://multisig-sign')) {
         try {

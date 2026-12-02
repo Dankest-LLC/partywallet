@@ -12,7 +12,7 @@ describe('PartyWallet desktop renderer policy', () => {
         expect(appSource).toContain('const nav = useNavHistory({');
         expect(appSource).toContain('const setUnlockedView = nav.navigate;');
         expect(partyViewOrHome('send')).toBe('send');
-        expect(partyViewOrHome('sign-psbt')).toBe('home');
+        expect(partyViewOrHome('sign-psbt')).toBe('sign-psbt');
         expect(partyViewOrHome('watch-address')).toBe('watch-address');
     });
 

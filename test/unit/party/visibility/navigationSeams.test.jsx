@@ -17,7 +17,7 @@ afterEach(cleanup);
 
 describe('PartyWallet navigation seams', () => {
     it('redirects every hidden navigation operation to Home', () => {
-        const { result } = renderHook(() => useNavHistory({ initialView: 'sign-psbt' }));
+        const { result } = renderHook(() => useNavHistory({ initialView: 'edit-order' }));
         expect(result.current.view).toBe('home');
 
         act(() => result.current.navigate('receive'));
@@ -40,7 +40,11 @@ describe('PartyWallet navigation seams', () => {
         expect(result.current.view).toBe('home');
     });
 
-    it.each(['actions', 'wizard', 'mint', 'destroy', 'broadcast', 'sweep'])(
+    it.each([
+        'actions', 'wizard', 'mint', 'destroy', 'broadcast', 'sweep',
+        'description', 'transfer', 'reset-supply', 'fair-mint',
+        'sign-message', 'verify-signature', 'sign-psbt', 'market-trade',
+    ])(
         'allows navigation to the reviewed %s screen',
         (view) => {
             const { result } = renderHook(() => useNavHistory());
@@ -58,7 +62,7 @@ describe('PartyWallet navigation seams', () => {
         }).flatMap((group) => group.rows.map((row) => row.id));
         expect(menuIds).toEqual([
             'home', 'send', 'receive', 'history', 'addresses', 'settings', 'wizard',
-            'broadcast', 'markets', 'my-orders', 'obligations', 'coinpay', 'dispensers-list', 'dispenser', 'dispenser-explorer', 'alerts', 'wallet-picker', 'account-picker', 'add-wallet',
+            'broadcast', 'markets', 'my-orders', 'obligations', 'coinpay', 'dispensers-list', 'dispenser', 'dispenser-explorer', 'alerts', 'sign-message', 'verify-signature', 'sign-psbt', 'wallet-picker', 'account-picker', 'add-wallet',
             'add-account', 'advanced', 'actions', 'create-order',
         ]);
 
@@ -115,14 +119,12 @@ describe('PartyWallet navigation seams', () => {
             'create-destroy': 'destroy',
             'create-broadcast': 'broadcast',
             'create-sweep': 'sweep',
+            'sign-psbt': 'sign-psbt',
         };
         for (const [commandId, view] of Object.entries(reviewedCommands)) {
             navigate.mockClear();
             commands.find((command) => command.id === commandId)?.run();
             expect(navigate).toHaveBeenCalledWith(view);
-        }
-        for (const commandId of ['sign-psbt']) {
-            expect(commands.some((command) => command.id === commandId), commandId).toBe(false);
         }
     });
 });

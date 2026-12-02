@@ -196,6 +196,11 @@ const ActionsMenu = lazy(loadActionsMenu);
 const MyTokens = lazyRoute(() => import('@xchain-wallet/core/shared/routes/MyTokens.jsx'), 'MyTokens');
 const IssueTokenForm = lazyRoute(() => import('@xchain-wallet/core/shared/routes/IssueTokenForm.jsx'), 'IssueTokenForm');
 const MintForm = lazyRoute(() => import('@xchain-wallet/core/shared/routes/MintForm.jsx'), 'MintForm');
+// PartyWallet fork seam: keep fork-only action forms out of the startup bundle.
+const ResetSupplyForm = lazy(() => import('../../party/src/forms/ResetSupplyForm.jsx')
+    .then((module) => module.loadResetSupplyForm()));
+const FairMintForm = lazy(() => import('../../party/src/forms/FairMintForm.jsx')
+    .then((module) => module.loadFairMintForm()));
 const DestroyForm = lazyRoute(() => import('@xchain-wallet/core/shared/routes/DestroyForm.jsx'), 'DestroyForm');
 const SweepForm = lazyRoute(() => import('@xchain-wallet/core/shared/routes/SweepForm.jsx'), 'SweepForm');
 const TokenAdminForm = lazyRoute(() => import('@xchain-wallet/core/shared/routes/TokenAdminForm.jsx'), 'TokenAdminForm');
@@ -1670,6 +1675,27 @@ function AppInner({ pwaInstall }) {
                     />
                 );
             }
+            // PartyWallet fork seam: render the lazy protocol supply forms.
+            if (unlockedView === 'reset-supply' && activeWalletId) {
+                return (
+                    <ResetSupplyForm
+                        walletId={activeWalletId}
+                        onBack={formBack}
+                        initialChainId={prefillChainId}
+                        initialTick={prefillTick}
+                        initialFromAddress={prefillFromAddress}
+                    />
+                );
+            }
+            if (unlockedView === 'fair-mint' && activeWalletId) {
+                return (
+                    <FairMintForm
+                        walletId={activeWalletId}
+                        onBack={formBack}
+                        initialChainId={prefillChainId}
+                    />
+                );
+            }
             if (unlockedView === 'destroy' && activeWalletId) {
                 return (
                     <DestroyForm
@@ -2936,6 +2962,7 @@ function AppInner({ pwaInstall }) {
                 const manageActions = {
                     onIssueSubtoken: (ctx) => openOwnerForm('wizard', ctx),
                     onMint: (ctx) => openOwnerForm('mint', ctx),
+                    onResetSupply: (ctx) => openOwnerForm('reset-supply', ctx),
                     onDestroy: (ctx) => openOwnerForm('destroy', ctx),
                     onLock: (ctx) => openOwnerForm('lock', ctx),
                     onMintSettings: (ctx) => openOwnerForm('mint-settings', ctx),
@@ -3043,6 +3070,7 @@ function AppInner({ pwaInstall }) {
                             };
                             return {
                                 onMint: () => openFromAsset('mint'),
+                                onResetSupply: () => openFromAsset('reset-supply'),
                                 onDestroy: () => openFromAsset('destroy'),
                                 onSweep: () => { setSweepCtx(null); openFromAsset('sweep'); },
                                 onLock: () => openFromAsset('lock'),
@@ -3122,6 +3150,8 @@ function AppInner({ pwaInstall }) {
                         entries={(buildActionEntries) => buildActionEntries({
                             onIssue: () => { setFormSource(null); setUnlockedView('wizard'); },
                             onMint: () => setUnlockedView('mint'),
+                            onResetSupply: () => setUnlockedView('reset-supply'),
+                            onFairMint: hasBtcAddress ? () => setUnlockedView('fair-mint') : undefined,
                             onDestroy: () => setUnlockedView('destroy'),
                             onSweep: () => { setSweepCtx(null); setUnlockedView('sweep'); },
                             onLock: () => setUnlockedView('lock'),

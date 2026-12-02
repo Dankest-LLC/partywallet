@@ -33,7 +33,11 @@ const REGISTERED_VISIBLE_IDS = [
     'send-picker',
     'actions',
     'wizard',
+    'description',
+    'transfer',
     'mint',
+    'reset-supply',
+    'fair-mint',
     'destroy',
     'broadcast',
     'sweep',
@@ -48,7 +52,11 @@ const REGISTERED_VISIBLE_IDS = [
     'coinpay',
     'obligations',
     'advanced',
+    'sign-message',
+    'verify-signature',
+    'sign-psbt',
     'market',
+    'market-trade',
     'markets',
     'markets-picker',
     'order-detail',
@@ -77,7 +85,6 @@ describe('PartyWallet view allowlist', () => {
             'edit-order',
             'create-swap',
             'contract-execute',
-            'sign-psbt',
             'future-view',
         ]) {
             expect(isPartyViewVisible(id), id).toBe(false);
@@ -93,8 +100,16 @@ describe('PartyWallet view allowlist', () => {
             'destroy',
             'broadcast',
             'sweep',
+            'description',
+            'transfer',
+            'reset-supply',
+            'fair-mint',
+            'sign-message',
+            'verify-signature',
+            'sign-psbt',
             'markets',
             'markets-picker',
+            'market-trade',
         ]) {
             expect(isPartyViewVisible(id), id).toBe(true);
             expect(partyViewOrHome(id), id).toBe(id);

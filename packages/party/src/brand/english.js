@@ -13,6 +13,8 @@ const MESSAGE_OVERRIDES = Object.freeze({
     'A self-custodial wallet for the XChain Platform.': 'A self-custodial wallet for Counterparty and Dogeparty.',
     'XChain': 'PartyWallet',
     'Open {tick} on the XChain explorer': 'Open {tick} on Tokenscan',
+    'View on the XChain explorer': 'View on the PartyWallet explorer',
+    'Pick any XChain action to compose it from its raw fields.': 'Pick any available protocol action to compose it from its raw fields.',
     'The encoder this wallet asks to build XChain actions into transactions on this network. Leave it empty to use the default.': 'The encoder this wallet asks to build Counterparty and Dogeparty actions into transactions on this network. Leave it empty to use the default.',
 });
 
