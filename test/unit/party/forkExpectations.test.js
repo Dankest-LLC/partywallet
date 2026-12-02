@@ -14,7 +14,7 @@ describe('PartyWallet upstream expectation catalog', () => {
         )).map(([reason, entries]) => [reason, entries.length]));
 
         expect(new Set(keys).size).toBe(keys.length);
-        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(1119);
+        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(1121);
         expect(counts).toEqual({
             'PartyWallet intentionally replaces upstream product identity and association metadata.': 104,
             'PartyWallet intentionally hides this XChain-only navigation surface.': 263,
