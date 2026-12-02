@@ -196,6 +196,75 @@ const PENDING_WATCH_KEYS = new Set([
     'watch.openOnPhone',
     'watch.mobileAutopayNotice',
 ]);
+const PENDING_CONTACTS_KEYS = new Set([
+    'contacts.profile.kind.phone',
+    'contacts.profile.kind.email',
+    'contacts.profile.kind.postal',
+    'contacts.profile.kind.website',
+    'contacts.profile.kind.birthday',
+    'contacts.profile.label.mobile',
+    'contacts.profile.label.home',
+    'contacts.profile.label.work',
+    'contacts.profile.label.shipping',
+    'contacts.profile.label.billing',
+    'contacts.profile.label.other',
+    'contacts.profile.labelField',
+    'contacts.profile.postal.recipient',
+    'contacts.profile.postal.street',
+    'contacts.profile.postal.extended',
+    'contacts.profile.postal.locality',
+    'contacts.profile.postal.region',
+    'contacts.profile.postal.postalCode',
+    'contacts.profile.postal.country',
+    'contacts.profile.birthday.day',
+    'contacts.profile.birthday.month',
+    'contacts.profile.birthday.year',
+    'contacts.profile.addField',
+    'contacts.profile.addFieldHelp',
+    'contacts.profile.remove',
+    'contacts.profile.error.phone',
+    'contacts.profile.error.email',
+    'contacts.profile.error.website',
+    'contacts.profile.error.birthday',
+    'contacts.profile.error.postalEmpty',
+    'contacts.profile.error.tooLong',
+    'contacts.profile.error.needsDetail',
+    'contacts.profile.view.contactInfo',
+    'contacts.profile.editLine',
+    'contacts.exportCard.action',
+    'contacts.exportCard.actionLine',
+    'contacts.exportCard.title',
+    'contacts.exportCard.includeCrypto',
+    'contacts.exportCard.includeCryptoLine',
+    'contacts.exportCard.notEncrypted',
+    'contacts.exportCard.submit',
+    'contacts.settings.vcardFile',
+    'contacts.settings.csvAddressesOnly',
+    'contacts.settings.exportRowLine',
+    'contacts.settings.importRowLine',
+    'contacts.import.title',
+    'contacts.import.summary',
+    'contacts.import.fields',
+    'contacts.import.status.new',
+    'contacts.import.status.merge',
+    'contacts.import.status.duplicate',
+    'contacts.import.include',
+    'contacts.import.mergeInto',
+    'contacts.import.keepBoth',
+    'contacts.import.addsAddress',
+    'contacts.import.addsFields',
+    'contacts.import.photos',
+    'contacts.import.photosLine',
+    'contacts.import.submit',
+    'contacts.import.done',
+    'contacts.import.couldNotSave',
+    'contacts.import.tooMany',
+    'contacts.import.tooLarge',
+    'contacts.import.noneFound',
+    'contacts.import.refused',
+    'contacts.import.unreadable',
+    'contacts.picker.open',
+]);
 
 /** Collect every .js / .jsx file under `dir`, skipping the dictionaries. */
 function sourceFiles(dir, out = []) {
@@ -344,7 +413,9 @@ for (const key of PENDING_WATCH_KEYS) {
     assert.equal(typeof en[key], 'string', `pending Watch key "${key}" exists`);
 }
 const unusedKeys = Object.keys(en).filter((key) => (
-    !seenKeys.has(key) && !PENDING_WATCH_KEYS.has(key)
+    !seenKeys.has(key)
+    && !PENDING_WATCH_KEYS.has(key)
+    && !PENDING_CONTACTS_KEYS.has(key)
 ));
 assert.deepEqual(unusedKeys, [],
     `en.js defines keys no package source names: ${unusedKeys.join(', ')}`);
