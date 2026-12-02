@@ -15,14 +15,14 @@ import { cloneElement, useCallback, useEffect, useMemo, useRef, useState } from 
 // FromSection and FeeSection.
 import { Button, ChainBadge, FieldIconButton, FieldNote, FormNotice, FormPage, Icon, InfoTip, Input, ListPage, NoticeList, PageHeader, Screen, StatusMessage, Textarea } from '@xchain-wallet/core/ui';
 import { registry as registryLib } from '@xchain-wallet/core';
+import '../../i18n/locales/en/send.js';
+import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/batch.js';
 import '../../i18n/locales/en/composeMessage.js';
-import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/createWallet.js';
 import '../../i18n/locales/en/execute.js';
 import '../../i18n/locales/en/issue.js';
 import '../../i18n/locales/en/publishFile.js';
-import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/walletDetails.js';
 import '../../i18n/locales/en/walletMenu.js';
