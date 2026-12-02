@@ -27,6 +27,7 @@ import {
     EmptyState,
     Icon,
     InfoTip,
+    IconSelect,
     StatusMessage,
     useFormErrors,
     Tabs,
@@ -314,7 +315,6 @@ import {
     FormFrame,
     FormSection,
     FromSection,
-    MemoSection,
     selectedUtxosOf,
     joinSummaryParts,
     summaryLineWithAddress,
@@ -333,7 +333,12 @@ import {
     WATCH_ONLY_SIGNING_MESSAGE,
 } from '../addressSelection.js';
 import { pickDefaultChainId, recordLastUsedChain } from '../chainSelection.js';
-import { MAX_MEMO_LENGTH, memoCharacterError, memoLengthError } from '../utils/memoLimit.js';
+import {
+    MAX_MEMO_LENGTH,
+    MAX_SEND_MEMO_BYTES,
+    sendMemoByteLength,
+    sendMemoError,
+} from '../utils/memoLimit.js';
 
 // §30.5 user-initiated cancel detection. HW-device libraries surface a
 // rejection as an Error whose message contains words like "cancelled",
@@ -342,6 +347,19 @@ import { MAX_MEMO_LENGTH, memoCharacterError, memoLengthError } from '../utils/m
 // cancel rather than a Send failure so the UI returns to the composing
 // form with a calm "Transaction cancelled." toast instead of a red error.
 const USER_CANCEL_RE = /cancel|reject|denied/i;
+
+// PartyWallet fork seam: Emit protocol memo fields for the parallel composer mapper.
+export function sendMemoActionFields(value, isHex = false) {
+    const memo = String(value ?? '').trim();
+    if (!memo) return {};
+    return { MEMO: memo, ...(isHex ? { MEMO_IS_HEX: true } : {}) };
+}
+
+function sendMemoRequestFields(value, isHex = false) {
+    const memo = String(value ?? '').trim();
+    if (!memo) return {};
+    return { memo, memoIsHex: Boolean(isHex) };
+}
 
 // How long the first balance check may hold the Send form back.
 const FIRST_BALANCE_GATE_MS = 1500;
@@ -394,7 +412,13 @@ function restoredRecipients(values) {
     if ((values?.sendMode === 'multi' || values?.sendMode === 'advanced') && Array.isArray(values.multiRecipients)) {
         return values.multiRecipients.flatMap((row) => (
             row && typeof row.id === 'string'
-                ? [{ id: row.id, to: text(row.to), tick: text(row.tick).toUpperCase(), amount: text(row.amount) }]
+                ? [{
+                    id: row.id,
+                    to: text(row.to),
+                    tick: text(row.tick).toUpperCase(),
+                    amount: text(row.amount),
+                    memo: text(row.memo),
+                }]
                 : []
         ));
     }
@@ -402,12 +426,19 @@ function restoredRecipients(values) {
     if (legs.length === 0) return [];
     const firstTick = text(values.tick).toUpperCase();
     return [
-        { id: newRecipientId(), to: text(values.toAddress), tick: firstTick, amount: text(values.amount) },
+        {
+            id: newRecipientId(),
+            to: text(values.toAddress),
+            tick: firstTick,
+            amount: text(values.amount),
+            memo: text(values.memo),
+        },
         ...legs.map((leg) => ({
             id: leg.id,
             to: text(leg.to),
             tick: (values.perRecipientToken === true && text(leg.tick).trim() ? text(leg.tick) : firstTick).toUpperCase(),
             amount: text(leg.amount),
+            memo: text(leg.memo),
         })),
     ];
 }
@@ -498,7 +529,7 @@ function pastedSecretKind(text, detected, chainRegistry) {
  * @param {string} props.walletId
  * @param {string} [props.accountId]   active BIP44 account; when set, scopes source addresses to that account
  * @param {() => void} props.onBack
- * @param {{ address?: string, amount?: string, tick?: string, chainId?: string, memo?: string, requestMessage?: string, feePriority?: 'low' | 'normal' | 'fast', feeSelection?: { mode: 'low' | 'normal' | 'fast' | 'custom', customRate?: number }, assetSwitchNotice?: string }} [props.prefill]
+ * @param {{ address?: string, amount?: string, tick?: string, chainId?: string, memo?: string, memoIsHex?: boolean, requestMessage?: string, feePriority?: 'low' | 'normal' | 'fast', feeSelection?: { mode: 'low' | 'normal' | 'fast' | 'custom', customRate?: number }, assetSwitchNotice?: string }} [props.prefill]
  *        §47 Cluster L FOLLOWUP 1: initial form values from a deep-link
  *        intent (parseXchainUri). Each field is applied once on mount;
  *        the user can override before submitting. Address comes from
@@ -780,6 +811,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         setMaxBusy(false);
     }, []);
     const [memo, setMemo] = useState(prefill?.memo || '');
+    const [memoIsHex, setMemoIsHex] = useState(prefill?.memoIsHex === true);
     const [requestMessage, setRequestMessage] = useState(
         prefill?.requestMessage || prefill?.memo || '',
     );
@@ -795,7 +827,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     // Only the Multi and Advanced tabs fill them, from their recipient list
     // (see the projection below); the Single tab sends one leg.
     const [extraLegs, setExtraLegs] = useState(
-        /** @type {Array<{ id: string, to: string, amount: string, tick: string }>} */ ([]),
+        /** @type {Array<{ id: string, to: string, amount: string, tick: string, memo?: string }>} */ ([]),
     );
     const [perRecipientToken, setPerRecipientToken] = useState(false);
     // The Payment section's Single, Multi and Advanced tabs. Multi keeps a
@@ -806,13 +838,13 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     // not take are never dropped by a switch.
     const [sendMode, setSendMode] = useState(/** @type {'single' | 'multi' | 'advanced'} */ ('single'));
     const [multiRecipients, setMultiRecipients] = useState(
-        /** @type {Array<{ id: string, to: string, tick: string, amount: string }>} */ ([]),
+        /** @type {Array<{ id: string, to: string, tick: string, amount: string, memo?: string }>} */ ([]),
     );
     const [multiDraft, setMultiDraft] = useState(
-        /** @type {{ editingId: string, to: string, tick: string, amount: string, errors?: Record<string, string> } | null} */ (null),
+        /** @type {{ editingId: string, to: string, tick: string, amount: string, memo?: string, errors?: Record<string, string> } | null} */ (null),
     );
     const [multiAddDraft, setMultiAddDraft] = useState(
-        /** @type {{ editingId: null, to: string, tick: string, amount: string, errors?: Record<string, string> } | null} */ (null),
+        /** @type {{ editingId: null, to: string, tick: string, amount: string, memo?: string, errors?: Record<string, string> } | null} */ (null),
     );
     const [advancedText, setAdvancedText] = useState('');
     const [advancedFileName, setAdvancedFileName] = useState('');
@@ -917,6 +949,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             tick,
             amount,
             memo,
+            memoIsHex,
             amountInputMode,
             fiatAmount,
             fiatCurrency: settings?.fiatCurrency || 'USD',
@@ -932,7 +965,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         else draft.clear();
     }, [
         stage, draftPending, draft, chainId, fromAddressId, pickedSourceChain,
-        toAddress, typedToAddress, tick, amount, memo, amountInputMode, fiatAmount, extraLegs,
+        toAddress, typedToAddress, tick, amount, memo, memoIsHex, amountInputMode, fiatAmount, extraLegs,
         perRecipientToken, settings?.fiatCurrency, sendMode, multiRecipients, advancedText,
     ]);
     const restoreDraft = useCallback(() => {
@@ -944,6 +977,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         if (typeof v.tick === 'string') setTick(v.tick);
         if (typeof v.amount === 'string') setAmount(v.amount);
         if (typeof v.memo === 'string') setMemo(v.memo);
+        if (typeof v.memoIsHex === 'boolean') setMemoIsHex(v.memoIsHex);
         if (typeof v.fromAddressId === 'string') setFromAddressId(v.fromAddressId);
         if (typeof v.pickedSourceChain === 'string') setPickedSourceChain(v.pickedSourceChain);
         // Typed fiat text belongs to the currency it was typed in. Under a
@@ -1566,20 +1600,21 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     // extras) in the shape the flows take; `isMultiSend` is what switches the
     // payload from the flat to/tick/amount fields to `legs`.
     const isMultiSend = extraLegs.length > 0;
+    const primaryMemo = sendMode === 'multi' ? (multiRecipients[0]?.memo || memo) : memo;
     const sendLegs = useMemo(() => [
         {
             to: toAddress.trim(),
             tick: tick.trim(),
             amount: String(amount).trim(),
-            ...(isNativeSend || !memo.trim() ? {} : { memo: memo.trim() }),
+            ...(isNativeSend ? {} : sendMemoRequestFields(primaryMemo, memoIsHex)),
         },
         ...extraLegs.map((leg) => ({
             to: leg.to.trim(),
             tick: (perRecipientToken && leg.tick.trim()) ? leg.tick.trim() : tick.trim(),
             amount: String(leg.amount).trim(),
-            ...(isNativeSend || !memo.trim() ? {} : { memo: memo.trim() }),
+            ...(isNativeSend ? {} : sendMemoRequestFields(leg.memo || memo, memoIsHex)),
         })),
-    ], [toAddress, tick, amount, memo, isNativeSend, extraLegs, perRecipientToken]);
+    ], [toAddress, tick, amount, primaryMemo, memo, memoIsHex, isNativeSend, extraLegs, perRecipientToken]);
     // Per-token totals, so the form can show what the whole send costs rather
     // than only the first row's amount.
     const sendTotals = useMemo(() => totalsByTick(sendLegs), [sendLegs]);
@@ -1971,8 +2006,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         ? `${selectedUtxos.length} selected input${selectedUtxos.length === 1 ? '' : 's'}`
         : 'Automatic input selection';
     const trimmedMemo = memo.trim();
-    // The first problem with the memo as sent: its length, then unsafe characters.
-    const memoTooLong = memoLengthError(trimmedMemo) || memoCharacterError(trimmedMemo);
+    const memoProblem = sendMemoError(trimmedMemo, { hex: memoIsHex });
 
     const decoded = useMemo(() => {
         if (stage !== 'review' && stage !== 'submitting') return null;
@@ -1995,12 +2029,12 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 TICK: tick.trim(),
                 AMOUNT: String(amount).trim(),
                 DESTINATION: toAddress.trim(),
-                MEMO: memo.trim() || undefined,
+                ...sendMemoActionFields(primaryMemo, memoIsHex),
             },
             chainId: chainId || undefined,
             chainRegistry,
         }));
-    }, [stage, tick, amount, toAddress, memo, chainId, isMultiSend, sendLegs]);
+    }, [stage, tick, amount, toAddress, primaryMemo, memoIsHex, chainId, isMultiSend, sendLegs]);
 
     // §21.2 balance-change preview. Fetched on entering review against
     // the source address; the result feeds `decoder.simulateAction` and
@@ -2606,8 +2640,12 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     });
     // One transaction's ceiling, said before review and never met by
     // splitting or dropping recipients.
-    const recipientFitError = activeRecipients
-        ? recipientListFitError(activeRecipients, isNativeSend ? '' : memo.trim(), {
+    const recipientsWithMemos = activeRecipients?.map((row) => ({
+        ...row,
+        ...(isNativeSend ? {} : sendMemoRequestFields(row.memo || memo, memoIsHex)),
+    }));
+    const recipientFitError = recipientsWithMemos
+        ? recipientListFitError(recipientsWithMemos, '', {
             capacity: multiSendCapacity,
         })
         : null;
@@ -2628,7 +2666,13 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         setToAddress(first ? first.to : '');
         if (first) setTick(first.tick);
         setAmount(first ? first.amount : '');
-        setExtraLegs(rest.map((row) => ({ id: row.id, to: row.to, tick: row.tick, amount: row.amount })));
+        setExtraLegs(rest.map((row) => ({
+            id: row.id,
+            to: row.to,
+            tick: row.tick,
+            amount: row.amount,
+            memo: row.memo || '',
+        })));
         setPerRecipientToken(rest.length > 0);
     }, [cancelMax]);
     useEffect(() => {
@@ -2646,8 +2690,9 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         sendLegs.length === list.length
         && list.every((row, index) => sendLegs[index].to === row.to
             && sendLegs[index].tick.toUpperCase() === row.tick
-            && sendLegs[index].amount === row.amount)
-    ), [sendLegs]);
+            && sendLegs[index].amount === row.amount
+            && (sendLegs[index].memo || '') === String(row.memo || memo).trim())
+    ), [sendLegs, memo]);
 
     // A change to the list or the text, or a tab switch, takes the list's
     // entries (and each bad line or row) out of the form's error notice; the
@@ -2666,11 +2711,17 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     // Single's recipient, when it is a complete token payment, opens as the
     // first row of an empty list.
     const singleAsRecipients = useCallback(() => {
-        const row = { to: toAddress, tick, amount };
+        const row = { to: toAddress, tick, amount, memo };
         return Object.keys(validateRecipient(row, recipientRules)).length === 0
-            ? [{ id: newRecipientId(), to: toAddress.trim(), tick: tick.trim().toUpperCase(), amount: String(amount).trim() }]
+            ? [{
+                id: newRecipientId(),
+                to: toAddress.trim(),
+                tick: tick.trim().toUpperCase(),
+                amount: String(amount).trim(),
+                memo: memo.trim(),
+            }]
             : [];
-    }, [toAddress, tick, amount, recipientRules]);
+    }, [toAddress, tick, amount, memo, recipientRules]);
     const switchSendMode = useCallback((next) => {
         if (next === sendMode) return;
         let list = multiRecipients;
@@ -2711,14 +2762,21 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     const startAddRecipient = useCallback(() => {
         // A new row starts on the asset the last one used.
         const lastTick = multiRecipients.length > 0 ? multiRecipients[multiRecipients.length - 1].tick : '';
-        setMultiAddDraft({ editingId: null, to: '', tick: lastTick, amount: '', errors: {} });
+        setMultiAddDraft({ editingId: null, to: '', tick: lastTick, amount: '', memo: '', errors: {} });
     }, [multiRecipients]);
     const toggleEditRecipient = useCallback((id) => {
         const row = multiRecipients.find((item) => item.id === id);
         if (!row) return;
         setMultiDraft((current) => (current?.editingId === id
             ? null
-            : { editingId: id, to: row.to, tick: row.tick, amount: row.amount, errors: {} }));
+            : {
+                editingId: id,
+                to: row.to,
+                tick: row.tick,
+                amount: row.amount,
+                memo: row.memo || '',
+                errors: {},
+            }));
     }, [multiRecipients]);
     const changeMultiDraft = useCallback((patch) => {
         setMultiDraft((current) => {
@@ -2739,27 +2797,40 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     const commitMultiDraft = useCallback(() => {
         if (!multiDraft) return;
         const errors = validateRecipient(multiDraft, recipientRules);
+        const rowMemoError = sendMemoError(String(multiDraft.memo || '').trim(), { hex: memoIsHex });
+        if (rowMemoError) errors.memo = rowMemoError;
         if (Object.keys(errors).length > 0) {
             setMultiDraft({ ...multiDraft, errors });
             return;
         }
-        setMultiRecipients((list) => updateMultiRecipient(list, multiDraft.editingId, multiDraft));
+        setMultiRecipients((list) => updateMultiRecipient(list, multiDraft.editingId, multiDraft)
+            .map((row) => (row.id === multiDraft.editingId
+                ? { ...row, memo: String(multiDraft.memo || '').trim() }
+                : row)));
         multiListEditedRef.current = true;
         setMultiDraft(null);
         clearListEntries();
-    }, [multiDraft, recipientRules, clearListEntries]);
+    }, [multiDraft, recipientRules, memoIsHex, clearListEntries]);
     const commitMultiAddDraft = useCallback(() => {
         if (!multiAddDraft) return;
         const errors = validateRecipient(multiAddDraft, recipientRules);
+        const rowMemoError = sendMemoError(String(multiAddDraft.memo || '').trim(), { hex: memoIsHex });
+        if (rowMemoError) errors.memo = rowMemoError;
         if (Object.keys(errors).length > 0) {
             setMultiAddDraft({ ...multiAddDraft, errors });
             return;
         }
-        setMultiRecipients((list) => addMultiRecipient(list, multiAddDraft));
+        setMultiRecipients((list) => {
+            const next = addMultiRecipient(list, multiAddDraft);
+            const last = next.length - 1;
+            return next.map((row, index) => (index === last
+                ? { ...row, memo: String(multiAddDraft.memo || '').trim() }
+                : row));
+        });
         multiListEditedRef.current = true;
         setMultiAddDraft(null);
         clearListEntries();
-    }, [multiAddDraft, recipientRules, clearListEntries]);
+    }, [multiAddDraft, recipientRules, memoIsHex, clearListEntries]);
     const removeMultiRow = useCallback((id) => {
         setMultiRecipients((list) => removeMultiRecipient(list, id));
         multiListEditedRef.current = true;
@@ -3127,7 +3198,8 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         const multiRowProblems = sendMode === 'multi'
             ? multiRecipients.flatMap((row, index) => {
                 const rowErrors = validateRecipient(row, recipientRules);
-                const first = rowErrors.to || rowErrors.tick || rowErrors.amount;
+                const first = rowErrors.to || rowErrors.tick || rowErrors.amount
+                    || sendMemoError(String(row.memo || '').trim(), { hex: memoIsHex });
                 return first ? [`Recipient ${index + 1}: ${first}`] : [];
             })
             : [];
@@ -3208,11 +3280,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         // form, so the inline warning alone would not be enough (same reasoning as the
         // test-send gate below). Only Single can send the coin.
         if (sendMode === 'single' && !problems['send-amount'] && dustBlock) problems['send-amount'] = dustBlock;
-        if (/[|;]/.test(memo)) {
-            problems['send-memo'] = t('send.memoForbiddenChars');
-        } else if (memoTooLong) {
-            problems['send-memo'] = memoTooLong;
-        }
+        if (memoProblem) problems['send-memo'] = memoProblem;
         if (coinControlEnabled && selectedUtxos.length === 0) {
             problems['form:inputs'] = 'Choose at least one payment input.';
         }
@@ -3336,7 +3404,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 to: toAddress.trim(),
                 tick: tick.trim(),
                 amount: String(amount).trim(),
-                memo: isNativeSend ? undefined : (memo.trim() || undefined),
+                ...(isNativeSend ? {} : sendMemoRequestFields(sendLegs[0]?.memo, sendLegs[0]?.memoIsHex)),
                 rbf: rbfForSend,
                 ...(changeAddress ? { change: changeAddress.address } : {}),
                 ...(maxActive && Array.isArray(maxUtxosRef.current)
@@ -3509,7 +3577,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             confirmLaunchRef.current = false;
         }
     }, [
-        chainId, fromAddress, walletId, toAddress, tick, displayTick, amount, memo, rbfForSend,
+        chainId, fromAddress, walletId, toAddress, tick, displayTick, amount, memo, memoIsHex, rbfForSend,
         feePerKb, settings, messaging, confirmAction, draft, haptic,
         isNativeSend, isHwSource, isMultiSend, sendLegs, sendTotals, startUndoSend,
         clearUndoHold, resetUndoSend, reportUndoHandoffOutcome, showToast, changeAddress, coinControlEnabled, selectedUtxos, maxActive,
@@ -3569,7 +3637,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 to: toAddress.trim(),
                 tick: tick.trim(),
                 amount: String(amount).trim(),
-                memo: isNativeSend ? undefined : (memo.trim() || undefined),
+                ...(isNativeSend ? {} : sendMemoRequestFields(sendLegs[0]?.memo, sendLegs[0]?.memoIsHex)),
                 rbf: rbfForSend,
                 ...(changeAddress ? { change: changeAddress.address } : {}),
                 ...(maxActive && Array.isArray(maxUtxosRef.current)
@@ -4878,6 +4946,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     onOpenContactsPicker={openContactsPicker}
                     divisibilityFor={recipientRules.decimalsFor || undefined}
                     maxFor={multiMaxFor}
+                    memoMaxLength={MAX_MEMO_LENGTH}
                     overTransactionLimit={Boolean(recipientFitError)}
                     onOpenLargeList={onOpenSendList}
                     // The limit and the balance speak while the list is
@@ -5080,17 +5149,43 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 which the chain rejects for a native tick, so the input would do nothing.
                 Token sends keep it, as its own optional section. */}
             {isNativeSend ? null : (
-                // The section holds only the memo: its title names the field
-                // and carries its count.
-                <MemoSection
+                // PartyWallet fork seam: Offer text and raw hex protocol memos.
+                <FormSection
+                    id="memo"
+                    title={t('send.memo')}
+                    icon={Icon.MessageIcon}
+                    optional
                     {...formSections.bind('memo')}
-                    revealKey={sectionErrorKey(sendFormErrorIds.has('send-memo') || Boolean(memoTooLong))}
-                    inputId="send-memo"
-                    maxLength={MAX_MEMO_LENGTH}
-                    value={memo}
-                    onChange={(e) => setMemo(e.target.value)}
-                    error={memoTooLong || (/[|;]/.test(memo) ? t('send.memoForbiddenChars') : undefined)}
-                />
+                    revealKey={sectionErrorKey(sendFormErrorIds.has('send-memo') || Boolean(memoProblem))}
+                    summary={trimmedMemo || t('send.advanced.none')}
+                    count={(
+                        <span data-memo-count="">
+                            {sendMemoByteLength(trimmedMemo, { hex: memoIsHex })} / {MAX_SEND_MEMO_BYTES} bytes
+                        </span>
+                    )}
+                >
+                    <Input
+                        id="send-memo"
+                        label={t('send.memo')}
+                        help="A public note stored with this send. Text and raw hex both allow up to 34 bytes."
+                        value={memo}
+                        onChange={(event) => setMemo(event.target.value)}
+                        maxLength={MAX_MEMO_LENGTH}
+                        error={memoProblem || undefined}
+                        autoComplete="off"
+                        spellCheck={false}
+                    />
+                    <IconSelect
+                        label="Memo format"
+                        help="Text stores what you type. Raw hex stores the bytes represented by pairs of hexadecimal characters."
+                        value={memoIsHex ? 'hex' : 'text'}
+                        onChange={(value) => setMemoIsHex(value === 'hex')}
+                        options={[
+                            { value: 'text', label: 'Text', icon: <Icon.DocumentIcon /> },
+                            { value: 'hex', label: 'Raw hex', icon: <Icon.KeyIcon /> },
+                        ]}
+                    />
+                </FormSection>
             )}
             </>)}
             {/* Advanced (fee bumping, coin control, change address) is the
