@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import Capacitor
+import UIKit
+import UserNotifications
 import WatchConnectivity
 
 @objc(XChainWatchPlugin)
@@ -22,6 +24,29 @@ public class XChainWatchPlugin: CAPPlugin, CAPBridgedPlugin {
     lazy var sender = WatchSessionSend()
     var lastSyncAt: Int64?
     var intentPublisher: ((String, [String: Any]) -> Void)?
+    var appIsActive: () -> Bool = {
+        UIApplication.shared.applicationState == .active
+    }
+    var storedOpenOnPhoneTitle: () -> String? = {
+        guard let store = try? ActivityCheckStore(),
+              let json = ActivityCheckFiles(directory: store.directory).readConfig(),
+              let data = json.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return nil }
+        return object["openOnPhoneTitle"] as? String
+    }
+    var postNotice: (WatchOpenOnPhoneNotice.Notice) -> Void = { notice in
+        let content = UNMutableNotificationContent()
+        content.title = notice.title
+        content.sound = .default
+        content.userInfo = WatchOpenOnPhoneNotice.userInfo(for: notice)
+        let request = UNNotificationRequest(
+            identifier: notice.id,
+            content: content,
+            trigger: nil
+        )
+        UNUserNotificationCenter.current().add(request) { _ in }
+    }
     var appInfoBundle = Bundle.main
 
     static func readAppInfo(bundle: Bundle) -> [String: Any]? {
@@ -99,6 +124,20 @@ public class XChainWatchPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     func publishIntent(kind: String, value: [String: Any]) {
+        if let route = WatchOpenOnPhoneNotice.route(from: value) {
+            DispatchQueue.main.async { [weak self] in
+                guard let self,
+                      WatchOpenOnPhoneNotice.shouldPostNotice(
+                          kind: kind,
+                          appIsActive: appIsActive()
+                      )
+                else { return }
+                postNotice(WatchOpenOnPhoneNotice.notice(
+                    route: route,
+                    storedTitle: storedOpenOnPhoneTitle()
+                ))
+            }
+        }
         if let intentPublisher {
             intentPublisher(kind, value)
             return
