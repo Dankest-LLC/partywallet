@@ -71,6 +71,8 @@ import { NOTIFICATION_EVENT } from './notifications/webNotifyAdapter.js';
 import { createNotificationToastGate } from './notifications/notificationToastGate.js';
 import { ReachabilityBanner } from '@xchain-wallet/core/shared/components/ReachabilityBanner.jsx';
 import { useWaitingLinkDropped } from '@xchain-wallet/core/shared/components/WaitingLinkDroppedNotice.jsx';
+import { listenWatchOpenOnPhone } from './watchOpenOnPhone.js';
+import { watchOpenTarget } from './watchOpenTarget.js';
 // §6 / D4. Renders nothing unless a shell installed a direct-update
 // provider, which only a sideloaded Android APK does; see flows/directUpdate.js.
 import { UpdateNoticeBanner } from '@xchain-wallet/core/shared/components/UpdateNoticeBanner.jsx';
@@ -1031,6 +1033,22 @@ function AppInner({ pwaInstall }) {
             // The shared router returns an error route for malformed input;
             // this remains defensive against an unexpected parser failure.
         }
+    }, []);
+
+    useEffect(() => {
+        const onOpen = (parsed) => {
+            const target = watchOpenTarget(parsed, APP_CHAIN_REGISTRY);
+            if (!target) return;
+            if (target.tokenRef) setTokenDetailRef(target.tokenRef);
+            launchRouteState.current.remember(target.view, statusStateRef.current);
+            if (canApplyNativeIntent(statusStateRef.current, nativeSuspendedRef.current)) {
+                setGlobalScannerOpen(false);
+                setUnlockedView(target.view);
+            } else if (statusStateRef.current === 'unlocked') {
+                launchRouteState.current.remember(target.view, 'suspended');
+            }
+        };
+        return listenWatchOpenOnPhone(globalThis, onOpen);
     }, []);
 
     // §47 / Cluster L FOLLOWUP 1: consume `?uri=` from location.search
