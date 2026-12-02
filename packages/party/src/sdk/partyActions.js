@@ -78,6 +78,21 @@ function parseInteger(value, label, { allowZero = true } = {}) {
     return parsed;
 }
 
+function parseNumber(value, label, { integer = false, minimum, maximum } = {}) {
+    const text = String(value ?? '').trim();
+    const parsed = Number(text);
+    if (!text || !Number.isFinite(parsed) || (integer && !Number.isSafeInteger(parsed))) {
+        throw new TypeError(`${label} must be a finite ${integer ? 'integer' : 'number'}`);
+    }
+    if (minimum !== undefined && parsed < minimum) {
+        throw new TypeError(`${label} must be at least ${minimum}`);
+    }
+    if (maximum !== undefined && parsed >= maximum) {
+        throw new TypeError(`${label} must be less than ${maximum}`);
+    }
+    return parsed;
+}
+
 function parseFiatCents(value, label) {
     const text = String(value ?? '').trim();
     const match = /^(\d+)(?:\.(\d+))?$/.exec(text);
@@ -227,6 +242,7 @@ async function issuanceRequest({ actionData, query, config, source, normalizeAdd
 
     assertOnly(params, [
         'TICK', 'DECIMALS', 'MAX_SUPPLY', 'MINT_SUPPLY', 'DESCRIPTION', 'TRANSFER',
+        'RESET',
         'LOCK_MAX_SUPPLY', 'LOCK_MINT', 'LOCK_MINT_SUPPLY', 'LOCK_DESCRIPTION',
         'LOCK_MAX_MINT', 'LOCK_SLEEP', 'LOCK_CALLBACK',
     ], action);
@@ -248,6 +264,7 @@ async function issuanceRequest({ actionData, query, config, source, normalizeAdd
                 : parseDecimal(quantityText, 'Issuance quantity', { divisible, allowZero: true }),
             divisible,
             lock: locks.supply,
+            ...(enabled(params.RESET) ? { reset: true } : {}),
             ...(locks.description
                 ? { description: 'LOCK_DESCRIPTION' }
                 : (params.DESCRIPTION !== undefined ? { description: String(params.DESCRIPTION) } : {})),
@@ -272,16 +289,30 @@ async function destroyRequest({ actionData, query, config }) {
     };
 }
 
-function broadcastRequest({ actionData, now }) {
+function broadcastRequest({ actionData, config, now }) {
     const params = actionData.params ?? {};
-    assertOnly(params, ['MESSAGE'], actionData.action);
+    assertOnly(params, ['MESSAGE', 'VALUE', 'FEE_FRACTION', 'TIMESTAMP', 'MIME_TYPE'], actionData.action);
+    const mimeType = String(params.MIME_TYPE ?? '').trim();
+    if (mimeType && config.protocol !== 'counterparty') {
+        throw partyUnsupported(actionData.action, 'Dogeparty broadcasts do not support a MIME type');
+    }
     return {
         method: 'broadcast',
         params: {
-            timestamp: Math.floor(now / 1000),
-            value: -1,
-            fee_fraction: 0,
+            timestamp: params.TIMESTAMP === undefined || params.TIMESTAMP === ''
+                ? Math.floor(now / 1000)
+                : parseNumber(params.TIMESTAMP, 'Broadcast timestamp', { integer: true, minimum: 0 }),
+            value: params.VALUE === undefined || params.VALUE === ''
+                ? -1
+                : parseNumber(params.VALUE, 'Broadcast value'),
+            fee_fraction: params.FEE_FRACTION === undefined || params.FEE_FRACTION === ''
+                ? 0
+                : parseNumber(params.FEE_FRACTION, 'Broadcast fee fraction', {
+                    minimum: 0,
+                    maximum: 1,
+                }),
             text: requireText(params.MESSAGE, 'Broadcast message'),
+            ...(mimeType ? { mime_type: mimeType } : {}),
         },
     };
 }
