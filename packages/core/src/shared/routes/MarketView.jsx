@@ -55,6 +55,8 @@ import {
     sumDecimalStrings,
 } from '../utils/amountFormat.js';
 import styles from './MarketView.module.css';
+// PartyWallet fork seam: Give demo wallets the fork's offline market source.
+import { PartyWalletSourceMessaging } from '../../../../party/src/demo/WalletSourceMessaging.jsx';
 
 /**
  * Market view (§41.3). Trading surface for a single market.
@@ -79,7 +81,12 @@ import styles from './MarketView.module.css';
  * @param {() => void} [props.onWatchlistChange] called after the star changes the watchlist,
  *   so a market list shown beside this panel reads it again
  */
-export function MarketView({ walletId, chainId, tick1, tick2, onBack, onSwap, onTrade, embedded = false, onWatchlistChange }) {
+// PartyWallet fork seam: Read a demo wallet's market panels from its offline source.
+export function MarketView(props) {
+    return <PartyWalletSourceMessaging walletId={props.walletId}><MarketViewScreen {...props} /></PartyWalletSourceMessaging>;
+}
+
+function MarketViewScreen({ walletId, chainId, tick1, tick2, onBack, onSwap, onTrade, embedded = false, onWatchlistChange }) {
     const dexHeaderSlot = useContext(DexHeaderSlot);
     const { messaging, shell } = useMessaging();
     const variant = screenVariantFor(shell);

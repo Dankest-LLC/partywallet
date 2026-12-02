@@ -49,6 +49,8 @@ export const PARTY_VISIBLE_VIEW_IDS = Object.freeze([
     'obligations',
     'advanced',
     'market',
+    'markets',
+    'markets-picker',
 ]);
 
 const PARTY_VISIBLE_VIEWS = new Set(PARTY_VISIBLE_VIEW_IDS);

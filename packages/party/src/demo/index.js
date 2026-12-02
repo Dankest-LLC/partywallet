@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
+import { sampleMatchesFor } from '../../../core/src/market/sampleMarketData.js';
+
 function icon(label, from, to) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${from}"/><stop offset="100%" stop-color="${to}"/></linearGradient></defs><rect width="200" height="200" fill="url(#g)"/><text x="100" y="118" font-family="system-ui,sans-serif" font-size="38" font-weight="800" fill="#fff" text-anchor="middle">${label}</text></svg>`;
     return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
@@ -190,12 +192,98 @@ function partyOrders(chainId, sourceAddress, now = Date.now()) {
     }));
 }
 
+// Exchange pairs for the demo tokens, keyed by the chain id's coin.
+const MARKETS_BY_COIN = Object.freeze({
+    bitcoin: Object.freeze([
+        { tick1: 'XCP', tick2: 'BTC', depth: 22 },
+        { tick1: 'PEPECASH', tick2: 'XCP', depth: 14 },
+        { tick1: 'PEPECASH', tick2: 'BTC', depth: 11 },
+        { tick1: 'RAREPEPE', tick2: 'BTC', depth: 6 },
+        { tick1: 'RUSTBITS', tick2: 'XCP', depth: 5 },
+    ]),
+    dogecoin: Object.freeze([
+        { tick1: 'XDP', tick2: 'DOGE', depth: 12 },
+        { tick1: 'DOGEPEPE', tick2: 'XDP', depth: 9 },
+        { tick1: 'DOGEPEPE', tick2: 'DOGE', depth: 7 },
+        { tick1: 'DOGECARD', tick2: 'DOGE', depth: 3 },
+    ]),
+});
+
+function plainDecimal(value) {
+    const text = value.toFixed(10).replace(/0+$/, '').replace(/\.$/, '');
+    return text === '0' ? value.toPrecision(4) : text;
+}
+
+// Price a demo pair from the sample trades its market view and row chart draw, so all three agree.
+function samplePriceFields(tick1, tick2) {
+    const dayAgo = Math.floor(Date.now() / 1000) - 86_400;
+    let last = null;
+    let first = null;
+    for (const match of sampleMatchesFor(tick1, tick2)) {
+        const sellsBase = match.give_tick === tick1;
+        const price = Number(sellsBase ? match.get_amount : match.give_amount)
+            / Number(sellsBase ? match.give_amount : match.get_amount);
+        if (!(price > 0)) continue;
+        if (!last || match.timestamp > last.timestamp) last = { price, timestamp: match.timestamp };
+        if (match.timestamp >= dayAgo && (!first || match.timestamp < first.timestamp)) {
+            first = { price, timestamp: match.timestamp };
+        }
+    }
+    if (!last) return {};
+    return {
+        last_price: plainDecimal(last.price),
+        ...(first ? { change_24h: (((last.price - first.price) / first.price) * 100).toFixed(2) } : {}),
+    };
+}
+
+/** List the demo Exchange pairs on a chain, optionally only those trading one asset. */
+export function partyDemoMarkets(chainId, tick) {
+    const coin = String(chainId || '').split('-')[0];
+    const selected = String(tick || '').toUpperCase();
+    return (MARKETS_BY_COIN[coin] || [])
+        .filter((row) => !selected || row.tick1 === selected || row.tick2 === selected)
+        .map((row) => ({
+            ...row,
+            ...samplePriceFields(row.tick1, row.tick2),
+            name: `${row.tick1}/${row.tick2}`,
+            order_count: row.depth,
+        }));
+}
+
+// Give a demo order the price, amount and side a market's My Orders reads.
+function partyMarketOrders(chainId, address, tick1, tick2) {
+    return partyOrders(chainId, address).flatMap((row) => {
+        const give = row.give_tick || row.give_coin;
+        const get = row.get_tick || row.get_coin;
+        if (!((give === tick1 && get === tick2) || (give === tick2 && get === tick1))) return [];
+        const sellingBase = give === tick1;
+        const base = Number(sellingBase ? row.give_amount : row.get_amount);
+        const quote = Number(sellingBase ? row.get_amount : row.give_amount);
+        if (!(base > 0) || !(quote > 0)) return [];
+        return [{
+            ...row,
+            price: String(quote / base),
+            amount: sellingBase ? row.give_amount : row.get_amount,
+            type: sellingBase ? 'sell' : 'buy',
+        }];
+    });
+}
+
 /** Restrict visible demo position reads to PartyWallet protocols. */
 export function applyPartyDemoMessaging(messaging) {
     const rows = (data) => Promise.resolve({ data });
     const none = () => rows([]);
     return {
         ...messaging,
+        // Answer the Exchange locally; empty book and trades show the market's own demo samples.
+        getMarkets: ({ chainId, tick } = {}) => rows(partyDemoMarkets(chainId, tick)),
+        getMarket: ({ chainId, tick1, tick2 } = {}) => Promise.resolve(partyDemoMarkets(chainId)
+            .find((row) => row.tick1 === tick1 && row.tick2 === tick2) ?? null),
+        getMarketHistory: none,
+        getOrderbook: async () => ({ bids: [], asks: [] }),
+        getMarketOrders: ({ chainId, tick1, tick2, address } = {}) => (
+            rows(address ? partyMarketOrders(chainId, address, tick1, tick2) : [])
+        ),
         getEscrowedTokens: async () => ({ rows: [], partial: false }),
         getDispensersForSource: ({ chainId, address } = {}) => rows(partyDispensers(chainId, address)),
         getDispensersForToken: ({ chainId, token, tick } = {}) => {

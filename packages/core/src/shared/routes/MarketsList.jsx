@@ -37,6 +37,8 @@ import { bucketizeMatches } from '../../market/bucketize.js';
 import { normalizeMarket } from '../../market/marketRow.js';
 import { sampleMatchesFor } from '../../market/sampleMarketData.js';
 import marketsStyles from './MarketsList.module.css';
+// PartyWallet fork seam: Give demo wallets the fork's offline market source.
+import { PartyWalletSourceMessaging } from '../../../../party/src/demo/WalletSourceMessaging.jsx';
 import { percentChangeDisplay } from '../utils/percentFormat.js';
 import { formatDecimalAmount } from '../utils/amountFormat.js';
 import { withRequestTimeout } from '../utils/requestTimeout.js';
@@ -127,7 +129,12 @@ function samePair(market, tick1, tick2) {
  * @param {(market: { chainId: string, tick1: string, tick2: string }, panel: { onWatchlistChange: () => void }) => import('react').ReactNode} [props.renderMarket]
  *   the right panel's market (an embedded MarketView); without it the list never splits
  */
-export function MarketsList({
+// PartyWallet fork seam: Read a demo wallet's markets from its offline source.
+export function MarketsList(props) {
+    return <PartyWalletSourceMessaging walletId={props.walletId}><MarketsListScreen {...props} /></PartyWalletSourceMessaging>;
+}
+
+function MarketsListScreen({
     walletId,
     selectedAsset,
     onChangeAsset,
@@ -236,7 +243,8 @@ export function MarketsList({
                 setMarkets(filtered);
             }
         };
-        withRequestTimeout(messaging.getMarkets({ chainId: selectedAsset.chainId }))
+        // PartyWallet fork seam: Scope the protocol markets read to the picked asset.
+        withRequestTimeout(messaging.getMarkets({ chainId: selectedAsset.chainId, tick: selectedAsset.tick }))
             .then((resp) => applyResult(extractRows(resp)))
             .catch(() => {
                 if (!cancelled) setLoadError('Could not load markets. Try again.');

@@ -431,10 +431,12 @@ export class CounterpartyQueryClient implements QueryClient {
     const orderHash = stringParam(params, "orderHash") ?? stringParam(params, "order_hash");
     const asset1 = stringParam(params, "asset1");
     const asset2 = stringParam(params, "asset2");
+    const asset = stringParam(params, "asset");
     if (address && !(asset1 && asset2)) return this.addressMatches(address, params);
     let path = "/v2/order_matches";
     if (orderHash) path = `/v2/orders/${encodeURIComponent(orderHash)}/matches`;
     else if (asset1 && asset2) path = `/v2/orders/${encodeURIComponent(asset1)}/${encodeURIComponent(asset2)}/matches`;
+    else if (asset) path = `/v2/assets/${encodeURIComponent(asset)}/matches`;
     const url = new URL(path, "https://query.invalid");
     addQuery(url, params, ["status", "blockIndex", "block_index", "cursor", "limit", "offset", "sort"]);
     addVerbose(url, params);

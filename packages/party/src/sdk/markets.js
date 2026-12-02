@@ -6,6 +6,9 @@ import { protocolToWalletAddress } from './addressForms.js';
 import { partyCoinpayBlockDeadline } from '../coinpayDeadline.js';
 
 const PAGE_LIMIT = 100;
+// Bound the Exchange list's reads: Counterparty serves up to 1000 rows a page.
+const MARKET_PAGE_SIZE = 1000;
+const MARKET_ORDER_PAGES = 5;
 const DISPENSER_STATUS = Object.freeze({
     0: 'open',
     10: 'closed',
@@ -653,27 +656,156 @@ export function createPartyMarketMethods(query, config) {
         }
     }
 
-    async function getMarkets(tick) {
-        const response = await query.getOrders({
-            ...(tick ? { asset: tick } : {}),
-            status: 'open',
-            verbose: true,
-            limit: PAGE_LIMIT,
-        });
-        const rows = (await mapRows(response, orderRow)).filter(isOpen);
-        const pairs = new Map();
-        for (const row of rows) {
-            const give = row.give_tick || row.give_coin;
-            const get = row.get_tick || row.get_coin;
-            if (!give || !get || give === get) continue;
-            const { tick1, tick2 } = orientPair(give, get);
-            const key = `${tick1}/${tick2}`;
-            const current = pairs.get(key) ?? { name: key, tick1, tick2, order_count: 0, depth: 0 };
-            current.order_count += 1;
-            current.depth += 1;
-            pairs.set(key, current);
+    // Read every open order on the chain (or on one asset) in at most MARKET_ORDER_PAGES pages.
+    async function readOpenMarketOrders(tick) {
+        const params = { ...(tick ? { asset: tick } : {}), status: 'open', verbose: true };
+        if (config.protocol !== 'counterparty') return rowsOf(await query.getOrders(params));
+        const rows = [];
+        let cursor = null;
+        for (let page = 0; page < MARKET_ORDER_PAGES; page += 1) {
+            const response = await query.getOrders({
+                ...params,
+                limit: MARKET_PAGE_SIZE,
+                ...(cursor !== null ? { cursor } : {}),
+            });
+            const pageRows = rowsOf(response);
+            rows.push(...pageRows);
+            cursor = response?.next_cursor ?? null;
+            if (cursor === null || pageRows.length === 0) break;
         }
-        return [...pairs.values()].sort((a, b) => b.depth - a.depth || a.name.localeCompare(b.name));
+        return rows;
+    }
+
+    // Read one asset's newest completed matches: one Counterparty request, one Dogeparty request per side.
+    async function readCompletedMarketMatches(tick) {
+        if (!tick || typeof query.getOrderMatches !== 'function') return [];
+        const response = await query.getOrderMatches({
+            asset: tick,
+            status: 'completed',
+            verbose: true,
+            limit: MARKET_PAGE_SIZE,
+            latest: MARKET_PAGE_SIZE,
+        });
+        return rowsOf(response);
+    }
+
+    // Read divisibility for assets the rows do not describe, in one bulk request.
+    async function readMarketDivisibility(assets) {
+        const unknown = [...new Set(assets)].filter((asset) => !divisibleByAsset.has(asset));
+        if (unknown.length === 0 || typeof query.getAssetsInfo !== 'function') return;
+        let found = [];
+        try {
+            found = rowsOf(await query.getAssetsInfo({ assets: unknown }));
+        } catch {
+            return;
+        }
+        for (const row of found) {
+            if (typeof row?.asset !== 'string') continue;
+            divisibleByAsset.set(row.asset, row.divisible === true || row.divisible === 1);
+        }
+    }
+
+    function matchQuantity(raw, side) {
+        const asset = String(raw?.[`${side}_asset`] ?? '');
+        const served = raw?.[`${side}_quantity_normalized`];
+        if (served !== undefined && served !== null && served !== '') return { asset, amount: String(served) };
+        const info = raw?.[`${side}_asset_info`];
+        const divisible = typeof info?.divisible === 'boolean' ? info.divisible : divisibleByAsset.get(asset);
+        if (divisible === undefined) return { asset, amount: null };
+        return { asset, amount: decimalFromAtomic(raw?.[`${side}_quantity`], divisible) };
+    }
+
+    // Price a completed match as quote units per base unit, or null when its amounts are unknown.
+    function matchPrice(raw, tick1) {
+        const forward = matchQuantity(raw, 'forward');
+        const backward = matchQuantity(raw, 'backward');
+        const [base, quote] = forward.asset === tick1 ? [forward, backward] : [backward, forward];
+        if (base.amount === null || quote.amount === null) return null;
+        return decimalRatio(quote.amount, base.amount, 12);
+    }
+
+    function matchTime(raw) {
+        const time = Number(raw?.block_time ?? raw?.timestamp);
+        return Number.isSafeInteger(time) && time > 0 ? time : null;
+    }
+
+    function hasRemaining(raw) {
+        const remaining = String(raw?.give_remaining ?? '').trim();
+        if (!/^\d+$/.test(remaining)) return true;
+        return BigInt(remaining) > 0n;
+    }
+
+    // Give the 24h change as MarketView derives it: last price against the first trade in the window.
+    function changeOver24h(matches, tick1, lastPrice) {
+        const dayAgo = Math.floor(Date.now() / 1000) - 86_400;
+        let first = null;
+        let firstTime = Infinity;
+        for (const raw of matches) {
+            const time = matchTime(raw);
+            if (time === null || time < dayAgo || time >= firstTime) continue;
+            const price = matchPrice(raw, tick1);
+            if (price === null) continue;
+            first = price;
+            firstTime = time;
+        }
+        if (first === null || Number(first) <= 0) return undefined;
+        const change = ((Number(lastPrice) - Number(first)) / Number(first)) * 100;
+        return Number.isFinite(change) ? change.toFixed(2) : undefined;
+    }
+
+    // List the pairs with resting orders or recent trades; prices only for a picked asset.
+    // (orders: capped pages; matches: one newest page per side; Dogeparty divisibility: one.)
+    async function getMarkets(tick) {
+        const scope = typeof tick === 'string' && tick.trim() ? tick.trim() : null;
+        const [orders, matches] = await Promise.all([
+            readOpenMarketOrders(scope),
+            readCompletedMarketMatches(scope),
+        ]);
+        const pairs = new Map();
+        const pairFor = (a, b) => {
+            if (!a || !b || a === b) return null;
+            if (scope && a !== scope && b !== scope) return null;
+            const { tick1, tick2 } = orientPair(a, b);
+            const key = `${tick1}/${tick2}`;
+            if (!pairs.has(key)) {
+                pairs.set(key, { name: key, tick1, tick2, order_count: 0, depth: 0, matches: [] });
+            }
+            return pairs.get(key);
+        };
+        for (const raw of orders) {
+            if (protocolStatus(raw?.status) !== 'open' || !hasRemaining(raw)) continue;
+            const pair = pairFor(String(raw?.give_asset ?? ''), String(raw?.get_asset ?? ''));
+            if (!pair) continue;
+            pair.order_count += 1;
+            pair.depth += 1;
+        }
+        for (const raw of matches) {
+            if (protocolStatus(raw?.status) !== 'completed') continue;
+            const pair = pairFor(String(raw?.forward_asset ?? ''), String(raw?.backward_asset ?? ''));
+            if (pair) pair.matches.push(raw);
+        }
+        const newestFirst = (a, b) => (Number(b?.block_index) || 0) - (Number(a?.block_index) || 0)
+            || (Number(b?.tx1_index) || 0) - (Number(a?.tx1_index) || 0);
+        const lastMatches = [...pairs.values()]
+            .map((pair) => pair.matches.sort(newestFirst)[0])
+            .filter(Boolean);
+        await readMarketDivisibility(lastMatches.flatMap((raw) => (
+            ['forward', 'backward']
+                .filter((side) => raw?.[`${side}_quantity_normalized`] == null
+                    && typeof raw?.[`${side}_asset_info`]?.divisible !== 'boolean')
+                .map((side) => String(raw?.[`${side}_asset`] ?? ''))
+        )).filter(Boolean));
+        const markets = [...pairs.values()].map(({ matches: pairMatches, ...pair }) => {
+            const lastPrice = pairMatches.length > 0 ? matchPrice(pairMatches[0], pair.tick1) : null;
+            if (lastPrice === null) return pair;
+            const change = changeOver24h(pairMatches, pair.tick1, lastPrice);
+            return {
+                ...pair,
+                last_price: lastPrice,
+                ...(change !== undefined ? { change_24h: change } : {}),
+            };
+        });
+        return markets.sort((a, b) => b.depth - a.depth || a.name.localeCompare(b.name));
     }
 
     async function getMarket(tick1, tick2) {
