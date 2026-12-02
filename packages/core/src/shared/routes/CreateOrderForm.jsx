@@ -12,7 +12,12 @@ import { createContext, useContext, useEffect, useId, useMemo, useRef, useState 
 import { AddressField, Button, FormNotice, FormPage, Icon, ListPage, PageHeader, Screen, StatusMessage, Switch } from '@xchain-wallet/core/ui';
 import { ListField } from '../components/ListField.jsx';
 import { WarningCard, WarningLine } from '../components/WarningCard.jsx';
-import { ExpirationFields, expirationWithinFreePeriod } from '../components/expirationChoice.jsx';
+import {
+    ExpirationFields,
+    expirationOptionsForLimit,
+    expirationWithinFreePeriod,
+    orderExpirationLimit,
+} from '../components/expirationChoice.jsx';
 // Create order renders through the shared Give/Get standard (Quick and Full views of one state).
 import {
     GiveGetQuick,
@@ -66,6 +71,8 @@ import { MAX_MEMO_LENGTH, memoCharacterError, memoLengthError } from '../utils/m
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
 // PartyWallet fork seam: Keep order discovery and funding reads chain-specific.
 import { orderAssetSearchScoped, useOrderGiveBalance } from '../../../../party/src/order/orderForm.js';
+// PartyWallet fork seam: Hide order fields refused by both protocol composers.
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 import { AmountField } from '../components/AmountField.jsx';
 import { useTokenInfo } from '../hooks/useTokenInfo.js';
 import { compareAmounts, multiplyAmounts } from '../../market/orderMath.js';
@@ -170,6 +177,12 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     });
 
     const coinTicker = descriptor ? (PROTOCOL_COIN_TICKER[descriptor.coin] || '') : '';
+    // PartyWallet fork seam: Resolve composer-supported order fields for this chain.
+    const showReceiveAt = partyFieldShown('create-order', 'receiveAt', chainId);
+    const showOwnership = partyFieldShown('create-order', 'ownership', chainId);
+    const showLists = partyFieldShown('create-order', 'allowBlockLists', chainId);
+    const showMemo = partyFieldShown('create-order', 'memo', chainId);
+    const expirationOptions = expirationOptionsForLimit(orderExpirationLimit(chainId));
 
     // PC-51: native-coin protocol fee (ORDER is quotable); the
     // authoritative price check runs at submit via applyNativeFeePreflight.
@@ -190,7 +203,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     const [getAddress, setGetAddress] = useState('');
     const [receiveEdited, setReceiveEdited] = useState(false);
     const [receiveError, setReceiveError] = useState(/** @type {string | null} */ (null));
-    // 'default' is 3 months; the presets fill expInput, which Expires shows.
+    // 'default' leaves the expiry to the protocol; named presets fill expInput.
     const [expMode, setExpMode] = useState(/** @type {'default' | '6m' | '9m' | '1y' | 'custom'} */ ('default'));
     const [expInput, setExpInput] = useState('');
     const [allowListIdx, setAllowListIdx] = useState('');
@@ -297,32 +310,35 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     // Build the ORDER v0 params. Blank optional fields are omitted (the
     // wire encodes an omitted positional field as "unset").
     const actionParams = useMemo(() => {
+        // PartyWallet fork seam: Keep hidden fields off the protocol wire.
         /** @type {Record<string, string>} */
         const p = { VERSION: '0', GIVE_COIN: coinTicker, GET_COIN: coinTicker };
         if (giveType === 'token') {
             p.GIVE_TICK = giveTick.trim().toUpperCase();
-            if (giveOwnership) p.GIVE_OWNERSHIP = '1'; else p.GIVE_AMOUNT = wireAmount(giveAmount);
+            if (showOwnership && giveOwnership) p.GIVE_OWNERSHIP = '1'; else p.GIVE_AMOUNT = wireAmount(giveAmount);
         } else {
             p.GIVE_TICK = '';
             p.GIVE_AMOUNT = wireAmount(giveAmount);
         }
         if (getType === 'token') {
             p.GET_TICK = getTick.trim().toUpperCase();
-            if (getOwnership) p.GET_OWNERSHIP = '1'; else p.GET_AMOUNT = wireAmount(getAmount);
+            if (showOwnership && getOwnership) p.GET_OWNERSHIP = '1'; else p.GET_AMOUNT = wireAmount(getAmount);
         } else {
             p.GET_TICK = '';
             p.GET_AMOUNT = wireAmount(getAmount);
         }
-        if (getAddress.trim()) p.GET_ADDRESS = getAddress.trim();
+        if (showReceiveAt && getAddress.trim()) p.GET_ADDRESS = getAddress.trim();
         if (expMode !== 'default' && expInput.trim()) {
             const unix = localInputToUnix(expInput.trim());
             if (unix) p.EXPIRATION = String(unix);
         }
-        if (allowListIdx) p.ALLOW_LIST = allowListIdx;
-        if (blockListIdx) p.BLOCK_LIST = blockListIdx;
-        if (memo.trim()) p.MEMO = memo.trim();
+        if (showLists && allowListIdx) p.ALLOW_LIST = allowListIdx;
+        if (showLists && blockListIdx) p.BLOCK_LIST = blockListIdx;
+        if (showMemo && memo.trim()) p.MEMO = memo.trim();
         return p;
-    }, [coinTicker, giveType, giveTick, giveAmount, giveOwnership, getType, getTick, getAmount, getOwnership, getAddress, expMode, expInput, allowListIdx, blockListIdx, memo]);
+    }, [coinTicker, giveType, giveTick, giveAmount, giveOwnership, getType, getTick, getAmount, getOwnership,
+        getAddress, expMode, expInput, allowListIdx, blockListIdx, memo, showLists, showMemo, showOwnership,
+        showReceiveAt]);
 
     const quoteActionData = useMemo(() => {
         if (!chainId || !fromAddress || !coinTicker) return null;
@@ -965,10 +981,10 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
         : 'Enter both amounts to see the rate';
     const rateLine = <RateLine text={rateText} help="The price this order asks: how much of the get asset you want for one of the give asset." />;
 
-    // Order Terms reads the expiry ("3 months" or "Expires <time>") and
+    // Order Terms reads the expiry (protocol default or "Expires <time>") and
     // auto-pay; Lists names the lists set, else "None".
     const termsParts = [];
-    if (expMode === 'default') termsParts.push('3 months');
+    if (expMode === 'default') termsParts.push('Protocol default');
     else {
         const unix = localInputToUnix(expInput.trim());
         termsParts.push(expInput.trim() && unix ? `Expires ${formatLocalDateTime(unix)}` : 'Custom expiry');
@@ -1097,7 +1113,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
             }}
             onFlip={flipSides}
             notice={coinForCoinNotice}
-            rate={<>{receiveField}{rateLine}</>}
+            rate={<>{showReceiveAt ? receiveField : null}{rateLine}</>}
         />
     );
 
@@ -1137,7 +1153,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                         />
                         {coinForCoinNotice}
                         {/* The receive address sits right under the get side. */}
-                        {receiveField}
+                        {showReceiveAt ? receiveField : null}
                         {rateLine}
         </>
     );
@@ -1153,6 +1169,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                             name="order-exp"
                             mode={expMode}
                             input={expInput}
+                            options={expirationOptions}
                             onChange={(mode, input) => { setExpMode(mode); setExpInput(input); }}
                             help="How long the order stays open for matching. When it expires, what is still escrowed returns to you."
                             expiresHelp="The order is valid until this time. Set by the Expiration choice, or pick a time to expire at a specific time."
@@ -1293,8 +1310,8 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 <ViewSwitch value={view} onChange={setView} label="Order input style" inSection />
                 {view === 'quick' ? quickOrder : fullOrder}
             </FormSection>
-            {/* Both ownership switches live in one optional section in both styles. */}
-            <FormSection
+            {/* PartyWallet fork seam: Omit ownership that protocol composers refuse. */}
+            {showOwnership ? <FormSection
                 id="ownership"
                 title="Ownership"
                 icon={Icon.KeyIcon}
@@ -1305,7 +1322,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 {/* Ownership is a token-side choice: a coin side carries no switch. */}
                 {giveType === 'token' ? giveOwnershipToggle : null}
                 {getType === 'token' ? getOwnershipToggle : null}
-            </FormSection>
+            </FormSection> : null}
             <FormSection
                 id="options"
                 title="Order Terms"
@@ -1316,7 +1333,8 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
             >
                 {termsFields}
             </FormSection>
-            <FormSection
+            {/* PartyWallet fork seam: Omit allow and block lists that protocol composers refuse. */}
+            {showLists ? <FormSection
                 id="lists"
                 title="Lists"
                 icon={Icon.ListIcon}
@@ -1325,13 +1343,14 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 summary={listsSummary}
             >
                 {listsFields}
-            </FormSection>
-            <MemoSection
+            </FormSection> : null}
+            {/* PartyWallet fork seam: Omit the memo that protocol composers refuse. */}
+            {showMemo ? <MemoSection
                 {...bind('memo')}
                 maxLength={MAX_MEMO_LENGTH}
                 value={memo}
                 onChange={(e) => setMemo(e.target.value)}
-            />
+            /> : null}
         </FormFrame>,
     );
 }
