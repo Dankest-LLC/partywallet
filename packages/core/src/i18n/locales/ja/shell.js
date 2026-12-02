@@ -24,8 +24,8 @@ const messages = {
     'shell.devVariantBadge.autoByViewport': '自動 · ビューポート基準',
     'shell.devVariantBadge.smallMobile': '小 · モバイル',
     'shell.devVariantBadge.fullDesktop': 'フル · デスクトップ',
-    'shell.devVariantBadge.sidebarChromePanel': 'サイドバー · Chromeパネル',
-    'shell.devVariantBadge.extensionChromePopup': '拡張機能 · Chromeポップアップ',
+    'shell.devVariantBadge.sidebarChromePanel': 'サイドバー · クロームパネル',
+    'shell.devVariantBadge.extensionChromePopup': '拡張機能 · クロームポップアップ',
 };
 
 export default messages;

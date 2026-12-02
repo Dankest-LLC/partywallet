@@ -33,7 +33,7 @@ const messages = {
     'unbindForm.actionClass': 'アクションクラス',
     'unbindForm.actionClassHelp': 'コントローラーを外すクラスです。1回のバインド解除で1つのクラスを削除します。',
     'unbindForm.allNote': 'すべてを対象とするバインドを削除します。クラス固有のバインドは残ります。',
-    'unbindForm.ownershipNote': 'ownership: トークン自体の移転（スイープを含む）です。トークン残高の移転ではありません。',
+    'unbindForm.ownershipNote': '所有権: トークン自体の移転（スイープを含む）です。トークン残高の移転ではありません。',
     'unbindForm.watcherNote': 'このウォレットは別のスマートフォンで署名するため、未署名トランザクションが作成され、ここでは署名できません。',
     'unbindForm.memo': 'メモ',
     'unbindForm.none': 'なし',

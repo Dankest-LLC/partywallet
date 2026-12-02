@@ -7,7 +7,7 @@ const messages = {
     'balances.unchecked.title': '残高を確認できませんでした',
     'balances.unchecked.body': '残高が最新でない可能性があります。もう一度更新してください。',
     'balances.noBalancesYet': '残高はまだありません',
-    'balances.xchainPlatformCoinsAndTokens': 'このウォレットが Bitcoin、Litecoin、Dogecoin 上で資金を受け取ると、XChain プラットフォームのコインとトークンがここに表示されます。',
+    'balances.xchainPlatformCoinsAndTokens': 'このウォレットが Bitcoin、Litecoin、Dogecoin 上で資金を受け取ると、XChain Platformのコインとトークンがここに表示されます。',
     'balances.balances': '残高',
     'balances.balanceHidden': '残高は非表示です',
     'balances.unavailable': '利用できません',

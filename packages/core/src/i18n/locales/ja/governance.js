@@ -119,7 +119,7 @@ const messages = {
     'governance.detail.ballotChooseUpTo': '最大{count}個選択',
     'governance.detail.ballotSplit': '選択肢ごとに重みを配分',
     'governance.resizeList': 'ガバナンス一覧の幅を変更',
-    'governance.resizeListHint': 'ドラッグしてガバナンス一覧の幅を変更します。Enterキーを押すと元に戻ります。',
+    'governance.resizeListHint': 'ドラッグしてガバナンス一覧の幅を変更します。エンターキーを押すと元に戻ります。',
 };
 
 export default messages;

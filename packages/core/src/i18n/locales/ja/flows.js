@@ -77,7 +77,7 @@ const messages = {
     'flows.signRisk.firstRecipient':
         '初めての受取人です。端末に表示されたアドレスがここに表示されているものと一致するか確認してください。',
     'flows.signRisk.largeAmount':
-        '高額です（{amount} sats）。端末上でパスとアドレスの両方を確認してください。',
+        '高額です（{amount} サトシ）。端末上でパスとアドレスの両方を確認してください。',
 
     'flows.pasteIntegrity.changed': '貼り付けてから再読み込みするまでに、クリップボードの内容が変わりました。',
 

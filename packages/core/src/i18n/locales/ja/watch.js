@@ -10,7 +10,7 @@ const messages = {
     'watch.startIn': '起動時の表示',
     'watch.startIn.fiat': '法定通貨',
     'watch.startIn.units': '単位',
-    'watch.showTotal': '文字盤とタイルに合計を表示',
+    'watch.showTotal': '文字盤とTileに合計を表示',
     'watch.backgroundActivityCheck': 'バックグラウンドのアクティビティ確認',
     'watch.backgroundActivityCheck.help': 'このウォレットの公開アドレスを1日に数回確認し、アクティビティに変化があると通知します。',
     'watch.backgroundActivityRuns': '最近の実行（{count}件）',

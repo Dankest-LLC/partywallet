@@ -12,7 +12,6 @@ import {
     setLocale,
     t,
 } from '../../../packages/core/src/i18n/index.js';
-import en from '../../../packages/core/src/i18n/locales/en/index.js';
 import ja from '../../../packages/core/src/i18n/locales/ja/index.js';
 
 const localeUnderTest = 'ja';
@@ -30,18 +29,40 @@ const translatedUiLabels = new Set([
     'DUE', 'SENT', 'FAILED', 'PENDING',
 ]);
 const protectedNames = [
+    'Apple Watch', 'BarcodeDetector', 'Counterparty', 'Counterwallet', 'DevTools',
+    'FreeWallet', 'Google Play', 'PartyWallet', 'Replace-by-Fee', 'getUserMedia',
+    'Android', 'Chromium', 'Forkcoin', 'Mainnet', 'Regtest', 'Taproot', 'Testnet',
+    'DeFi', 'iOS', 'localhost', 'Tile', 'xchain-wallet',
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
-    'WebHID', 'WebUSB', 'MetaMask', 'XChain Wallet', 'XChain',
-    'BBQr', 'Punycode',
-];
+    'Safe 3', 'Safe 5', 'Model T', 'Model One', 'Nano S Plus', 'Nano X', 'Flex',
+    'Trezor Suite', 'Ledger Live', 'Trezor Connect',
+    'WebHID', 'WebUSB', 'MetaMask', 'XChain Platform', 'XChain Wallet', 'XChain',
+    'JavaScript', 'BBQr', 'Punycode',
+].sort((left, right) => right.length - left.length);
 const requiredNamespaceFiles = [
     'accountPicker.js', 'actionDetail.js', 'actionsMenu.js', 'actionWarnings.js',
     'addressDiscovery.js', 'addressList.js', 'addressPreferences.js',
     'adsNotice.js', 'airdrop.js', 'alerts.js', 'backupReminder.js',
     'balanceList.js', 'balances.js', 'batch.js', 'betCreate.js',
-    'bridgeOrigin.js', 'commandPalette.js', 'common.js', 'components.js',
+    'bridgeOrigin.js', 'coSigner.js', 'commandPalette.js', 'common.js',
+    'components.js', 'composeMessage.js', 'confirmStandard.js', 'createWallet.js',
+    'crossChainOrder.js', 'crossChainSwap.js', 'demo.js', 'desktopUpdate.js',
+    'dispenserExplorer.js', 'dispenserForm.js', 'errors.js', 'execute.js',
+    'extension.js', 'firstPaint.js', 'flows.js', 'gatedPublish.js',
+    'governance.js', 'hardwareConnect.js', 'hardwareManage.js', 'hardwareSign.js',
+    'history.js', 'home.js', 'importWallet.js', 'issue.js', 'keyboard.js',
+    'locked.js', 'manageToken.js', 'market.js', 'migration.js', 'multisig.js',
+    'mySwaps.js', 'onboarding.js', 'palette.js', 'panic.js',
+    'parallelComposer.js', 'pending.js', 'preflightCopy.js', 'projectRoster.js',
+    'publishFile.js', 'pwaInstall.js', 'receive.js', 'renameAccount.js',
+    'renameWallet.js', 'routes.js', 'scan.js', 'send.js', 'settings.js',
+    'shell.js', 'signerSelect.js', 'siteRequest.js', 'stakeNew.js',
+    'tokenDetail.js', 'tokenMarket.js', 'transactionStatus.js', 'txTimeline.js',
+    'ui.js', 'unbindForm.js', 'undoSend.js', 'uploadMethod.js',
+    'verifySignature.js', 'walletDetails.js', 'walletMenu.js', 'walletPicker.js',
+    'watch.js',
 ];
 
 const englishNamespaceModules = import.meta.glob(
@@ -71,12 +92,12 @@ function modulesByName(modules) {
 
 const englishByName = modulesByName(englishNamespaceModules);
 const japaneseByName = modulesByName(japaneseNamespaceModules);
-const testedNamespaces = requiredNamespaceFiles.filter((name) => (
-    Object.hasOwn(japaneseByName, name)
-));
+const testedNamespaces = requiredNamespaceFiles;
 const translationEntries = testedNamespaces.flatMap((name) =>
     Object.entries(japaneseByName[name]).flatMap(([key, japanese]) => (
-        typeof en[key] === 'string' ? [{ english: en[key], japanese, key }] : []
+        typeof englishByName[name]?.[key] === 'string'
+            ? [{ english: englishByName[name][key], japanese, key }]
+            : []
     )),
 );
 
@@ -128,20 +149,33 @@ function escapeRegExp(value) {
 }
 
 function removeAllowedLatin(japanese, english) {
+    const englishText = literalText(english);
     const englishCaps = new Set(allCapitalTokens(english));
-    let text = literalText(japanese)
-        .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s]*/giu, ' ')
-        .replace(/\bwww\.[^\s]+/giu, ' ')
-        .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?/giu, ' ');
+    const exactLiteralPatterns = [
+        /\b[a-z][a-z0-9+.-]*:(?:\/\/)?[^\s]*/giu,
+        /\bwww\.[^\s]+/giu,
+        /\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?/giu,
+        /#[A-F0-9]{3,8}\b/gu,
+        /\.(?:csv|json|txt)\b/giu,
+        /console\.\*/giu,
+        /\b(?:base64|forkcoin-regtest|regtest|https?|ipfs)\b/giu,
+    ];
+    let text = literalText(japanese);
+    for (const pattern of exactLiteralPatterns) {
+        text = text.replace(pattern, (token) => (
+            englishText.includes(token) ? ' ' : token
+        ));
+    }
 
-    for (const name of protectedNames) {
+    for (const name of protectedNames.filter((entry) => englishText.includes(entry))) {
         text = text.replace(new RegExp(escapeRegExp(name), 'gu'), ' ');
     }
 
     text = text.replace(/\b[A-Z][A-Z0-9]*\b/gu, (token) => (
-        sdkActionNames.has(token)
-        || /^[A-Z]{2,6}$/u.test(token)
-        || englishCaps.has(token)
+        englishText.includes(token)
+        && (sdkActionNames.has(token)
+            || englishCaps.has(token)
+            || /^[A-Z][A-Z0-9]{1,5}$/u.test(token))
             ? ' '
             : token
     ));
@@ -172,6 +206,13 @@ describe('Japanese locale', () => {
         await expect(setLocale(localeUnderTest)).resolves.toBe(localeUnderTest);
         expect(getLocale()).toBe(localeUnderTest);
         expect(t('common.back')).toBe(ja['common.back']);
+    });
+
+    it('tests every top-level namespace file Japanese has', () => {
+        const presentWithEnglishCopy = Object.keys(japaneseByName)
+            .filter((name) => Object.keys(englishByName[name] ?? {}).length > 0)
+            .sort();
+        expect([...testedNamespaces].sort()).toEqual(presentWithEnglishCopy);
     });
 
     it('has every required namespace with no extra keys or empty namespace', () => {
