@@ -73,6 +73,8 @@ import { useFeeFiat } from '../hooks/useFeeFiat.js';
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
 import { tickerReferenceError } from '../utils/tickerGrammar.js';
 import { isValidAddressForChain } from '../utils/addressValidation.js';
+// PartyWallet fork seam: Gate inherited mint controls by protocol support.
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 
@@ -141,13 +143,61 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
 
 
     const [ticker, setTicker] = useState(initialTick || '');
+    const showMintLimits = partyFieldShown('mint', 'mintLimits', chainId);
+    const showDestination = partyFieldShown('mint', 'destination', chainId);
+
+    // PartyWallet fork seam: List only unlocked tokens owned by signing addresses.
+    const [ownedTokens, setOwnedTokens] = useState(
+        /** @type {Array<{ chainId: string, tick: string, ownerAddressId: string }> | null} */ (null),
+    );
+    useEffect(() => {
+        if (!addressesByChain) return undefined;
+        setOwnedTokens(null);
+        if (typeof messaging?.getOwnedTokens !== 'function') {
+            setOwnedTokens([]);
+            return undefined;
+        }
+        const calls = [];
+        for (const [ownedChainId, addresses] of Object.entries(addressesByChain)) {
+            for (const source of addresses || []) {
+                if (!source?.address) continue;
+                calls.push(Promise.resolve(messaging.getOwnedTokens({
+                    chainId: ownedChainId,
+                    address: source.address,
+                })).then((rows) => ({ ownedChainId, source, rows: Array.isArray(rows) ? rows : [] }))
+                    .catch(() => ({ ownedChainId, source, rows: [] })));
+            }
+        }
+        if (calls.length === 0) {
+            setOwnedTokens([]);
+            return undefined;
+        }
+        let cancelled = false;
+        Promise.all(calls).then((batches) => {
+            if (cancelled) return;
+            const seen = new Set();
+            const merged = [];
+            for (const { ownedChainId, source, rows } of batches) {
+                for (const row of rows) {
+                    const ownedTick = String(row?.tick || '').trim();
+                    const key = `${ownedChainId}:${ownedTick.toLowerCase()}`;
+                    if (!ownedTick || row?.locked !== false || seen.has(key)) continue;
+                    seen.add(key);
+                    merged.push({ chainId: ownedChainId, tick: ownedTick, ownerAddressId: source.id });
+                }
+            }
+            merged.sort((a, b) => a.tick.localeCompare(b.tick) || a.chainId.localeCompare(b.chainId));
+            setOwnedTokens(merged);
+        });
+        return () => { cancelled = true; };
+    }, [addressesByChain, messaging]);
 
     // What a MINT can carry is the token's remaining transaction, supply and
     // source-address headroom, never the minter's balance. The address cap is
     // cumulative over valid mints authored by this source, regardless of the
     // destination those mints credited.
     const tokenInfo = useTokenInfo({ chainId, tick: ticker, skip: !ticker });
-    const addressCap = tokenInfo?.mintAddressMax ?? null;
+    const addressCap = showMintLimits ? (tokenInfo?.mintAddressMax ?? null) : null;
     const addressReadKey = addressCap && chainId && fromAddress?.address && ticker
         ? `${chainId}\n${fromAddress.address}\n${ticker}`
         : '';
@@ -223,7 +273,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
     // tip, which the wizard already reads the same way for its callback rail.
     const [tipHeight, setTipHeight] = useState(/** @type {number | null} */ (null));
     useEffect(() => {
-        if (!chainId) return undefined;
+        if (!showMintLimits || !chainId) return undefined;
         if (typeof messaging?.getIndexerWatermark !== 'function') return undefined;
         let cancelled = false;
         messaging.getIndexerWatermark({ chainId })
@@ -232,7 +282,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
             })
             .catch(() => { if (!cancelled) setTipHeight(null); });
         return () => { cancelled = true; };
-    }, [chainId, ticker, messaging, walletId]);
+    }, [chainId, ticker, messaging, showMintLimits, walletId]);
 
     const mintWindow = useMemo(
         () => mintWindowState({
@@ -242,13 +292,14 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         }),
         [tokenInfo, tipHeight],
     );
-    const windowShut = mintWindow.state === 'before' || mintWindow.state === 'closed';
+    const windowShut = showMintLimits
+        && (mintWindow.state === 'before' || mintWindow.state === 'closed');
     // D-167: LOCK_MINT outranks the window, because the two say different
     // things - a window opens or closed on a schedule, and this never changes.
     // Same object, same read, third bound.
     const lockNotice = mintLockMessage(tokenInfo?.locks, ticker);
     const mintBlocked = !!lockNotice || windowShut;
-    const blockedNotice = lockNotice || mintWindowMessage(mintWindow, ticker);
+    const blockedNotice = lockNotice || (showMintLimits ? mintWindowMessage(mintWindow, ticker) : null);
     const [amount, setAmount] = useState('');
     const [destination, setDestination] = useState('');
     const [password, setPassword] = useState('');
@@ -358,9 +409,9 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
             TICK: ticker.trim(),
             AMOUNT: String(amount).trim(),
         };
-        if (destination.trim()) p.DESTINATION = destination.trim();
+        if (showDestination && destination.trim()) p.DESTINATION = destination.trim();
         return p;
-    }, [ticker, amount, destination]);
+    }, [ticker, amount, destination, showDestination]);
 
     const decoded = useMemo(() => {
         // residual (§5.6 slice 5): the confirm page renders the intent
@@ -434,7 +485,10 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                         return null;
                     }
                     if (!fresh || fresh.loadError) return null;
-                    if (!tokenRecordsDiffer(reviewedRecord, fresh, [...TOKEN_RECORD_GATE_KEYS, 'totalSupply'])) {
+                    const recordGateKeys = showMintLimits
+                        ? [...TOKEN_RECORD_GATE_KEYS, 'totalSupply']
+                        : ['locks', 'divisibility'];
+                    if (!tokenRecordsDiffer(reviewedRecord, fresh, recordGateKeys)) {
                         return null;
                     }
                     invalidateTokenInfo(chainId, reviewedTick);
@@ -510,7 +564,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
             return;
         }
         setAmountError(null);
-        if (destination.trim() && !isValidAddressForChain(
+        if (showDestination && destination.trim() && !isValidAddressForChain(
             destination.trim(), descriptor?.coin, descriptor?.networkKind,
         )) {
             setFormError(`Destination is not valid for ${descriptor?.displayName || 'this chain'}.`);
@@ -529,7 +583,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
             setFormError(blockedNotice);
             return;
         }
-        if (exceedsHeadroom(amt, headroom)) {
+        if (showMintLimits && exceedsHeadroom(amt, headroom)) {
             const TICK = ticker.trim();
             setFormError(addressRoom === '0'
                 ? 'This address has reached its per-address cap.'
@@ -543,12 +597,15 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         // the user to a confirm page for an action the network refuses.
         reviewInFlightRef.current = true;
         try {
+            const recordGateKeys = showMintLimits
+                ? [...TOKEN_RECORD_GATE_KEYS, 'totalSupply']
+                : ['locks', 'divisibility'];
             if (await tokenRecordChangedSince({
                 messaging,
                 chainId,
                 tick: ticker.trim(),
                 current: tokenInfo,
-                keys: [...TOKEN_RECORD_GATE_KEYS, 'totalSupply'],
+                keys: recordGateKeys,
             })) {
                 setFormError(tokenRecordChangedMessage(ticker.trim()));
                 return;
@@ -784,7 +841,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
             chainId,
             direction: 'in',
             address: fromAddress?.address,
-            recipient: destination.trim() || undefined,
+            recipient: showDestination && destination.trim() ? destination.trim() : undefined,
             changes: supplyBefore ? [{
                 label: t('components.confirmSummary.totalSupply'),
                 before: formatDisplayAmount(supplyBefore),
@@ -822,25 +879,25 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
     if (tokenPickerOpen) {
         return (
             <TokenPicker
-                // 'receive', not 'send': the send list is spendable balances,
-                // which is the wrong question for MINT - you mint precisely
-                // what you do NOT hold. With the send list this form could not
-                // reach a mint-by-anyone token (XCHAIN on regtest/testnet), nor
-                // let an issuer top up a supply they had spent to zero: the
-                // picker answered "No matching balances" and there was no other
-                // way in. 'receive' runs the platform-wide token discovery,
-                // which is the same "meaningful at zero balance" case (D-41).
-                purpose="receive"
+                // PartyWallet fork seam: Restrict minting to owned unlocked tokens.
+                purpose="send"
                 walletId={walletId}
                 // MINT adds token supply; the network coin cannot be minted.
                 kindFilter="tokens"
                 kindLocked
                 title="Select Token"
+                rows={ownedTokens === null
+                    ? null
+                    : ownedTokens.map((token) => ({ chainId: token.chainId, tick: token.tick }))}
+                emptyTitle="No mintable tokens"
+                emptyBody="Unlocked tokens owned by this wallet appear here."
                 onSelect={(sel) => {
                     setTicker(String(sel.tick || ''));
-                    // The Token field is live with a preset token too, so a
-                    // pick on another chain re-targets the form.
+                    const owned = ownedTokens?.find(
+                        (token) => token.chainId === sel.chainId && token.tick === sel.tick,
+                    );
                     if (sel.chainId) setChainId(sel.chainId);
+                    if (owned) setFromAddressId(owned.ownerAddressId);
                     setTokenPickerOpen(false);
                 }}
                 onBack={() => setTokenPickerOpen(false)}
@@ -898,7 +955,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
     const tickUpper = String(ticker || '').trim().toUpperCase();
     const mintSummary = joinSummaryParts([
         [amount ? formatWithThousands(amount) : null, tickUpper].filter(Boolean).join(' ') || null,
-        destination.trim() ? <>to <SummaryAddress address={destination} /></> : null,
+        showDestination && destination.trim() ? <>to <SummaryAddress address={destination} /></> : null,
     ]) || null;
     const sourceMissing = Boolean(addressesByChain) && !fromAddress
         && (addressesByChain[chainId] || []).length === 0;
@@ -935,7 +992,8 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                     address={fromAddress?.address || null}
                     onOpenPicker={() => setSourcePickerOpen(true)}
                     pickerLabel="Choose source address"
-                    addressHelp="The address that signs and pays for this mint. What it mints counts toward the token's per-address cap."
+                    // PartyWallet fork seam: Describe the issuer without XChain caps.
+                    addressHelp="The address that owns the token, signs the issuance, and pays its network fee."
                     missing={sourceMissing ? (
                         <FormNotice variant="error">
                             {t('send.source.noAddress')}
@@ -973,7 +1031,8 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                     id="mint-token"
                     error={tokenMark}
                     label="Token"
-                    help="The token you are minting more of. Only tokens with public minting open are listed."
+                    // PartyWallet fork seam: Describe issuer reissuance eligibility.
+                    help="The token you are issuing more of. Only unlocked tokens owned by this wallet are listed."
                     value={ticker && chainId ? { chainId, tick: ticker } : null}
                     onOpenPicker={() => setTokenPickerOpen(true)}
                 />
@@ -997,15 +1056,17 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                 // Max is min(MAX_MINT, supply room, this address's room). While
                 // the address's mint history is still loading the third cap is
                 // unknown, so Max waits rather than fill an amount it may refuse.
-                onMax={!mintBlocked && !maxWaitsOnAddress && headroom !== null && Number(headroom) > 0
+                onMax={showMintLimits && !mintBlocked && !maxWaitsOnAddress && headroom !== null && Number(headroom) > 0
                     ? () => { setAmount(headroom); setFormError(null); setAmountError(null); }
                     : undefined}
-                maxDisabled={mintBlocked || maxWaitsOnAddress || headroom === null || Number(headroom) <= 0}
+                maxDisabled={!showMintLimits || mintBlocked || maxWaitsOnAddress || headroom === null || Number(headroom) <= 0}
                 // D-164: the window outranks the quantity. "10 available to
                 // mint" over a closed window is a claim the network refuses on
                 // the same screen, so the window's own sentence replaces it
                 // rather than sitting beside it.
-                balanceText={blockedNotice || (addressRoom === '0'
+                balanceText={blockedNotice || (!showMintLimits
+                    ? (tokenInfo && ticker ? 'No supply cap' : null)
+                    : (addressRoom === '0'
                     ? 'This address has reached its per-address cap.'
                     : (headroom !== null && ticker
                         ? `${formatWithThousands(headroom)} ${String(ticker)} available to mint`
@@ -1018,17 +1079,20 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                                         : '')))
                         : (addressMintStatus === 'loading'
                             ? `${formatWithThousands(addressCap)} per address in total (mint history loading)`
-                            : (uncapped && ticker ? 'No supply cap' : null))))}
+                            : (uncapped && ticker ? 'No supply cap' : null)))))}
             />
-            <AddressField
-                label="Destination"
-                optional
-                icon="contacts"
-                help="Leave blank to mint to the fee-paying address."
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-                onIconClick={() => setContactsPickerOpen(true)}
-            />
+            {/* PartyWallet fork seam: Hide unsupported mint destinations. */}
+            {showDestination ? (
+                <AddressField
+                    label="Destination"
+                    optional
+                    icon="contacts"
+                    help="Leave blank to mint to the fee-paying address."
+                    value={destination}
+                    onChange={(e) => setDestination(e.target.value)}
+                    onIconClick={() => setContactsPickerOpen(true)}
+                />
+            ) : null}
             </FormSection>
             {/* The fee selector lives in the Network fee section. */}
         </FormFrame>,
