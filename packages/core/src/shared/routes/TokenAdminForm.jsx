@@ -67,6 +67,7 @@ import { blockDateEstimateText } from '../utils/blockDateEstimate.js';
 import { bridgeChainsList, isReachableBridgeChain, coinDisplay as bridgeCoinDisplay } from './BridgeTick.js';
 import { detectAddressCoin, isValidAddressForChain } from '../utils/addressValidation.js';
 import { LOCK_FLAGS } from '../utils/issueAdvancedFields.js';
+import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 import { lockIconFor } from './lockIcons.js';
 import { nativeFeeForFeelessAction } from '../../flows/feeBearingActions.js';
 import styles from './IssueTokenForm.module.css';
@@ -492,8 +493,11 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
     // session; a flag already set on the token (tokenLocks[key]) is never
     // written here; it renders checked-and-disabled straight off tokenLocks.
     const [lockChecks, setLockChecks] = useState(/** @type {Record<string, boolean>} */ ({}));
-    const hasAnyNewLock = LOCK_FLAGS.some((f) => lockChecks[f.key] && !tokenLocks[f.key]);
-    const allLocksSet = LOCK_FLAGS.every((f) => !!tokenLocks[f.key]);
+    // PartyWallet fork seam: Limit lock state to controls supported by the active protocol.
+    const hasAnyNewLock = LOCK_FLAGS.some((f) => partyFieldShown('lock', f.partyFieldId, chainId)
+        && lockChecks[f.key] && !tokenLocks[f.key]);
+    const allLocksSet = LOCK_FLAGS.every((f) => !partyFieldShown('lock', f.partyFieldId, chainId)
+        || !!tokenLocks[f.key]);
     // The token's lock state is read as soon as a token is set. While that read
     // runs, or after it fails, no switch can move: the state is not known.
     const lockStateLoading = mode === 'lock' && tokenInfoPending;
@@ -777,6 +781,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
             mintSupply,
             transferSupply,
             lockChecks,
+            chainId,
             currentLocks: currentAssetInfo?.locks || null,
             callbackBlock,
             callbackTick,
@@ -792,7 +797,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
             bridgeLock,
         }),
         [mode, ticker, description, transferTo, maxMint, mintAddressMax,
-         mintStartBlock, mintStopBlock, mintSupply, transferSupply, lockChecks,
+         mintStartBlock, mintStopBlock, mintSupply, transferSupply, lockChecks, chainId,
          callbackBlock, callbackTick, callbackAmount,
          allowListIdx, blockListIdx, assetInfo?.allowList, assetInfo?.blockList,
          pickedBridgeChains, currentBridgeChains, bridgeMinDepth, bridgeLock,
@@ -1731,7 +1736,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
             {mode === 'lock' ? (
                 <>
                     {allLocksSet ? (
-                        <p className={styles.hint}>Everything is already locked.</p>
+                        <p className={styles.hint}>Everything is already locked for this protocol.</p>
                     ) : null}
                     {/* The same lock switches as the Issue form: each row's icon
                         names the thing locked; the switch shows the state. The
@@ -1743,7 +1748,8 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                         aria-busy={lockStateLoading ? 'true' : undefined}
                         className={styles.lockFlagList}
                     >
-                        {LOCK_FLAGS.map((f) => {
+                        {/* PartyWallet fork seam: Show only protocol-supported token locks. */}
+                        {LOCK_FLAGS.filter((f) => partyFieldShown('lock', f.partyFieldId, chainId)).map((f) => {
                             const isLocked = !!tokenLocks[f.key];
                             const checked = isLocked || !!lockChecks[f.key];
                             const ItemIcon = lockIconFor(f.field);
@@ -1756,9 +1762,11 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                                     <Switch
                                         icon={<ItemIcon />}
                                         id={`token-admin-lock-${f.key}`}
-                                        label={`${f.label}${isLocked ? ' (already locked)' : ''}`}
-                                        description={isLocked ? 'Already locked' : f.hint}
-                                        help={f.help}
+                                        label={`${f.partyLabel || f.label}${isLocked ? ' (already locked)' : ''}`}
+                                        description={isLocked
+                                            ? (f.partyLockedHint || 'Already locked.')
+                                            : (f.partyHint || f.hint)}
+                                        help={f.partyHelp || f.help}
                                         checked={checked}
                                         disabled={isLocked || lockStateUnknown}
                                         onChange={(e) => setLockChecks((prev) => ({
@@ -2098,6 +2106,7 @@ function composeAdminParams(mode, form) {
         const p = { VERSION: '3', TICK };
         const checks = form.lockChecks || {};
         for (const f of LOCK_FLAGS) {
+            if (!partyFieldShown('lock', f.partyFieldId, form.chainId)) continue;
             if (checks[f.key] && !form.currentLocks?.[f.key]) p[f.field] = '1';
         }
         return p;
@@ -2181,7 +2190,7 @@ const MODE_NETWORK_HELP = {
 
 /** The Token field's help tip, written for what the token is in each mode. */
 const MODE_TOKEN_HELP = {
-    lock: "The token you are locking. Only the flags you tick below are locked, and a lock can never be undone.",
+    lock: "The token whose supply you are locking. Counterparty also lets you lock its description. Each lock is permanent.",
     description: "The token whose description you are replacing. Your From address must be its owner.",
     transfer: "The token whose ownership you are handing over. Your From address must be its owner.",
     'mint-settings': "The token whose mint settings you are changing. Your From address must be its owner.",
