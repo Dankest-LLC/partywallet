@@ -74,6 +74,8 @@ import { userFacingMessage } from '../../utils/userFacingMessage.js';
 // PartyWallet fork seam: Brand notification permission copy through the shared product name.
 import { PRODUCT_NAME } from '../../../branding/branding.js';
 import '../../../i18n/locales/en/settings.js';
+// PartyWallet fork seam: Hide notification fields whose watchers are disabled.
+import { partyFieldShown } from '../../../../../party/src/fields/protocolFields.js';
 import '../../../i18n/locales/en/alerts.js';
 
 const LazyCustomSoundIconField = lazy(() => import('./CustomSoundIconField.jsx').then((module) => ({
@@ -331,6 +333,18 @@ export const NOTIFICATION_FLAGS = /** @type {const} */ ([
     },
 ]);
 
+const PARTY_NOTIFICATION_FIELDS = Object.freeze({
+    messages: 'notificationsMessages',
+    governancePolls: 'notificationsGovernancePolls',
+    deadlines: 'notificationsDeadlines',
+    dispenserEscrow: 'notificationsDispenserEscrow',
+});
+
+const visibleNotificationFlags = () => NOTIFICATION_FLAGS.filter((flag) => {
+    const fieldId = PARTY_NOTIFICATION_FIELDS[flag.key];
+    return !fieldId || partyFieldShown('settings', fieldId, null);
+});
+
 /**
  * @param {object} props
  * @param {'quiet' | 'sounds' | 'priceAlerts' | null} [props.only]
@@ -387,7 +401,7 @@ export function NotificationsSection({ only = null, onOpenPage = null } = {}) {
     if (only === 'quiet') return <QuietHoursRow settings={settings} update={update} />;
     if (only === 'sounds') return <SoundsBlock settings={settings} update={update} onOpenPage={onOpenPage} />;
     if (only === 'priceAlerts') {
-        return <div style={STACK}>{NOTIFICATION_FLAGS.filter((f) => f.key === 'priceAlerts').map(renderFlag)}</div>;
+        return <div style={STACK}>{visibleNotificationFlags().filter((f) => f.key === 'priceAlerts').map(renderFlag)}</div>;
     }
 
     // The Price alerts switch stays last; the alert list is its own page
@@ -395,10 +409,10 @@ export function NotificationsSection({ only = null, onOpenPage = null } = {}) {
     return (
         <div style={STACK}>
             <PermissionRow access={access} />
-            {NOTIFICATION_FLAGS.filter((f) => f.key !== 'priceAlerts').map(renderFlag)}
+            {visibleNotificationFlags().filter((f) => f.key !== 'priceAlerts').map(renderFlag)}
             <QuietHoursRow settings={settings} update={update} />
             <SoundsBlock settings={settings} update={update} onOpenPage={onOpenPage} />
-            {NOTIFICATION_FLAGS.filter((f) => f.key === 'priceAlerts').map(renderFlag)}
+            {visibleNotificationFlags().filter((f) => f.key === 'priceAlerts').map(renderFlag)}
         </div>
     );
 }

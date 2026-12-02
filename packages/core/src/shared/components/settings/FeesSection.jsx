@@ -46,6 +46,8 @@ import {
 import { NetworkRowList } from './NetworkRowsPage.jsx';
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/settings.js';
+// PartyWallet fork seam: Hide fee fields unsupported by the active protocol.
+import { partyFieldShown } from '../../../../../party/src/fields/protocolFields.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 
@@ -171,7 +173,7 @@ export function FeesNetworkPage({ chainId }) {
                 // Custom is chosen. Explanations live in each field's '?' tip (U57).
                 return (
                     <div key={chainId} style={FEE_PAGE} role="group" aria-label={displayName} data-fee-page={chainId}>
-                        <Switch
+                        {partyFieldShown('settings', 'replaceByFee', chainId) ? <Switch
                             label={t('settings.fees.allowFeeBumpReplaceBy')}
                             help={rbfSupported
                                 ? t('settings.help.fees.rbf')
@@ -183,7 +185,7 @@ export function FeesNetworkPage({ chainId }) {
                             })}
                             disabled={!descriptor?.feeStrategy?.rbfSupported}
                             data-testid="fee-bump-switch"
-                        />
+                        /> : null}
 
                         <Select
                             label={t('settings.fees.feeStrategy')}
