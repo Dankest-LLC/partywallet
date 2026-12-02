@@ -36,6 +36,7 @@ const PARITY_H19 = 'PartyWallet parity row H19 intentionally adds the destroy ta
 const PARITY_H20 = 'PartyWallet parity row H20 intentionally uses protocol broadcast fields and limits.';
 const PARITY_X2 = 'PartyWallet parity row X2 intentionally limits markets to protocol order flows.';
 const PARITY_W1 = 'PartyWallet parity row W1 intentionally wires web-only fork routes and replaces legacy XChain copy.';
+const PARITY_FX25 = 'PartyWallet parity row FX25 intentionally explains that Counterparty refuses issuance changes after a description lock.';
 const PARITY_FX15 = 'PartyWallet parity row FX15 intentionally labels protocol fees with Counterparty and Dogeparty assets.';
 
 function pins(file, reason, tests, { wholeFile = false } = {}) {
@@ -147,6 +148,9 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
         'shows the slider, the Network fee line, a rule, the Protocol fee line and the switch, in that order',
         'shows the converted amount under its label while on',
         'shows on and locked where the native output is the protocol fee',
+    ]),
+    ...pins('test/unit/routes/TokenAdminForm.interactions.test.jsx', PARITY_FX25, [
+        'refuses a description update after the description is locked',
     ]),
     ...pins('test/unit/components/FeeSection.test.jsx', PARITY_FX15, [
         'falls back to coin amounts with no price',
