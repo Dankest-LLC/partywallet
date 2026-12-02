@@ -163,6 +163,7 @@ const ADDRESS_CELL_STYLE = {
  * @param {string} props.actionIndex
  * @param {() => void} props.onBack
  * @param {() => void} [props.onCanceled]           called after a successful cancel broadcast
+ * @param {() => void} [props.onRefillConfirmed]    refreshes an enclosing dispenser list
  * @param {(terms: object) => void} [props.onOpenAgain]  opens DispenserForm prefilled with these
  *   terms; a shell that does not pass it gets no Open again button
  * @param {boolean} [props.embedded] drawn inside the wide Dispensers detail panel
@@ -174,6 +175,7 @@ export function DispenserDetail({
     actionIndex,
     onBack,
     onCanceled,
+    onRefillConfirmed,
     onOpenAgain,
     embedded = false,
     measureRef,
@@ -427,7 +429,12 @@ export function DispenserDetail({
         Promise.all([
             isDemo
                 ? Promise.resolve(null)
-                : messaging.getDispenserByActionIndex({ chainId, actionIndex })
+                // PartyWallet fork seam: Bypass cached state after an owner refresh.
+                : messaging.getDispenserByActionIndex({
+                    chainId,
+                    actionIndex,
+                    ...(reloadKey > 0 ? { fresh: true } : {}),
+                })
                     .then((resp) => (cancelled ? null : resp))
                     .catch((err) => { if (!cancelled) throw err; }),
             messaging.getAddressesByChain(walletId)
@@ -1615,6 +1622,12 @@ export function DispenserDetail({
             setError: setRefillError,
             setResult: setRefillResult,
             fallback: 'Refill failed.',
+            // PartyWallet fork seam: Refresh detail and list reads after a refill broadcasts.
+            onSigned: (res) => {
+                if (!(res.txid || res.broadcast?.txid)) return;
+                setReloadKey((key) => key + 1);
+                onRefillConfirmed?.();
+            },
         });
     }
 
@@ -1937,7 +1950,7 @@ export function DispenserDetail({
                 state="success"
                 title="Refill submitted."
                 message={`${formatWithThousands(refillAmount)} ${giveTick} moves into escrow when the repeat open confirms.`}
-                onDone={() => { setRefillStage('idle'); setRefillAmount(''); setReloadKey((k) => k + 1); }}
+                onDone={() => { setRefillStage('idle'); setRefillAmount(''); }}
             >
                 {txidFact(txid)}
             </ResultScreen>,

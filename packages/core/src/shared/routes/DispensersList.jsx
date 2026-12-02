@@ -8,11 +8,12 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { cloneElement, Fragment, isValidElement, useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, EmptyState, Icon, ListPage, ListRow, PageHeader, Screen, SegmentedControl, Select, Skeleton, StatusMessage } from '@xchain-wallet/core/ui';
 import { registry as registryLib, flows as flowsLib } from '@xchain-wallet/core';
 import * as branding from '../../branding/branding.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
+import { DispenserDetail } from './DispenserDetail.jsx';
 import { useWalletSource } from '../hooks/useDemoGuard.jsx';
 // The standard list filter, on the title line.
 import { ListFilterMenu } from '../components/ListFilterMenu.jsx';
@@ -121,6 +122,16 @@ export function DispensersList({
     const [addressesReload, setAddressesReload] = useState(0);
     const [dispensersReload, setDispensersReload] = useState(0);
     const [marketReload, setMarketReload] = useState(0);
+    const refreshDispenserRows = useCallback(() => {
+        if (view === 'all') setMarketReload((value) => value + 1);
+        else setDispensersReload((value) => value + 1);
+    }, [view]);
+    // PartyWallet fork seam: Carry refill refreshes through the app's detail render seam.
+    const withRefillRefresh = useCallback((element) => (
+        isValidElement(element) && element.type === DispenserDetail
+            ? cloneElement(element, { onRefillConfirmed: refreshDispenserRows })
+            : element
+    ), [refreshDispenserRows]);
     const [marketState, setMarketState] = useState(
         /** @type {{ key: string, loading: boolean, rows: any[], error: string | null }} */ (
             { key: '', loading: false, rows: [], error: null }
@@ -183,6 +194,8 @@ export function DispensersList({
         messaging.getDispensersForToken({
             chainId: marketAsset.chainId,
             token: String(marketAsset.tick).toUpperCase(),
+            // PartyWallet fork seam: Bypass cached rows after a detail refill.
+            ...(marketReload > 0 ? { opts: { fresh: true } } : {}),
         }).then((response) => {
             if (cancelled) return;
             setMarketState({
@@ -270,7 +283,12 @@ export function DispensersList({
             }
 
             Promise.all(addrs.map((addr) =>
-                messaging.getDispensersForSource({ chainId: cid, address: addr })
+                messaging.getDispensersForSource({
+                    chainId: cid,
+                    address: addr,
+                    // PartyWallet fork seam: Bypass cached rows after a detail refill.
+                    ...(dispensersReload > 0 ? { opts: { fresh: true } } : {}),
+                })
                     .then((resp) => ({ addr, rows: extractRows(resp) }))
                     .catch((err) => ({ addr, error: userFacingMessage(err, 'Failed to load dispensers.') }))
             )).then((results) => {
@@ -643,7 +661,7 @@ export function DispensersList({
                     detailFallback={detailSkeleton}
                     detail={shownDispenser ? (
                         <Fragment key={`${shownDispenser.chainId}:${shownDispenser.actionIndex}`}>
-                            {renderDispenser(shownDispenser)}
+                            {withRefillRefresh(renderDispenser(shownDispenser))}
                         </Fragment>
                     ) : detailPlaceholder}
                 />
@@ -659,7 +677,7 @@ export function DispensersList({
                 </Screen>
             );
         }
-        return renderDispenserPage(selectedDispenser, { measureRef: layoutRef });
+        return withRefillRefresh(renderDispenserPage(selectedDispenser, { measureRef: layoutRef }));
     }
 
     if (view === 'mine' && addressesError) {
