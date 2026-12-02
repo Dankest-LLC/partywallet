@@ -22,6 +22,7 @@ import { TokenPicker } from '../../../core/src/shared/routes/TokenPicker.jsx';
 import { screenVariantFor, useMessaging } from '../../../core/src/shared/useMessaging.js';
 import { sumTickOnChain } from '../../../core/src/shared/utils/walletBalanceShape.js';
 import { protocolForChain } from '../fields/protocolFields.js';
+import { descriptionLockedIssuanceReason } from '../fields/descriptionLock.js';
 
 const SUBMIT_METHODS = Object.freeze({
     hardware: 'advancedActionHw',
@@ -83,6 +84,7 @@ export function resettableOwnedTokens({ batches, balances }) {
                 ownerAddressId: source.id,
                 divisibility: Number.isInteger(token.divisibility) ? token.divisibility : null,
                 totalSupply,
+                unavailableReason: descriptionLockedIssuanceReason(chainId, token),
             });
         }
     }
@@ -174,7 +176,10 @@ export function ResetSupplyForm({
                     const listed = Array.isArray(rows) ? rows : [];
                     let failed = false;
                     const detailed = await Promise.all(listed.map(async (token) => {
-                        if (token?.totalSupply != null && Number.isInteger(token?.divisibility)) {
+                        const needsDescriptionLock = protocolForChain(ownedChainId) === 'counterparty';
+                        if (!needsDescriptionLock
+                            && token?.totalSupply != null
+                            && Number.isInteger(token?.divisibility)) {
                             return token;
                         }
                         if (!token?.tick || typeof messaging?.getTokenInfo !== 'function') {
@@ -190,6 +195,8 @@ export function ResetSupplyForm({
                                 failed = true;
                                 return token;
                             }
+                            const hasSupplyLock = info?.locks
+                                && Object.hasOwn(info.locks, 'max_supply');
                             return {
                                 ...token,
                                 totalSupply: token.totalSupply ?? info.totalSupply,
@@ -198,6 +205,8 @@ export function ResetSupplyForm({
                                 divisibility: Number.isInteger(token.divisibility)
                                     ? token.divisibility
                                     : info.divisibility,
+                                locked: hasSupplyLock ? !!info.locks.max_supply : token.locked,
+                                locks: info.locks ?? token.locks,
                             };
                         } catch {
                             failed = true;
@@ -249,12 +258,17 @@ export function ResetSupplyForm({
         software: SUBMIT_METHODS.software,
         hardware: SUBMIT_METHODS.hardware,
     });
+    const unavailableReason = selected?.unavailableReason || null;
 
     async function handleSubmit(event) {
         event.preventDefault();
         setFormError(null);
         if (!selected || !owner) {
             setFormError('Select an eligible token.');
+            return;
+        }
+        if (unavailableReason) {
+            setFormError(unavailableReason);
             return;
         }
         const problem = amountProblem(amount, selected.divisibility);
@@ -357,13 +371,18 @@ export function ResetSupplyForm({
             label="Reset token supply"
             intro="Destroy the current supply and issue a new total amount. This cannot be undone."
             onSubmit={handleSubmit}
-            status={formError || tokensError ? (
-                <StatusMessage variant={formError ? 'error' : 'warning'}>
-                    {formError || tokensError}
+            status={unavailableReason || formError || tokensError ? (
+                <StatusMessage variant={unavailableReason || formError ? 'error' : 'warning'}>
+                    {unavailableReason || formError || tokensError}
                 </StatusMessage>
             ) : null}
             actions={(
-                <Button type="submit" variant="primary" loading={ownerLane.composing}>
+                <Button
+                    type="submit"
+                    variant="primary"
+                    loading={ownerLane.composing}
+                    disabled={Boolean(unavailableReason)}
+                >
                     Reset Supply
                 </Button>
             )}
@@ -392,7 +411,7 @@ export function ResetSupplyForm({
                 onChange={(event) => { setAmount(event.target.value); setFormError(null); }}
                 inputMode="decimal"
                 autoComplete="off"
-                disabled={!selected}
+                disabled={!selected || Boolean(unavailableReason)}
             />
             <p>
                 <strong>Network fee:</strong>{' '}

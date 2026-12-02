@@ -68,6 +68,8 @@ import { bridgeChainsList, isReachableBridgeChain, coinDisplay as bridgeCoinDisp
 import { detectAddressCoin, isValidAddressForChain } from '../utils/addressValidation.js';
 import { LOCK_FLAGS } from '../utils/issueAdvancedFields.js';
 import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
+// PartyWallet fork seam: Block issuance actions after a Counterparty description lock.
+import { descriptionLockedIssuanceReason } from '../../../../party/src/fields/descriptionLock.js';
 import { lockIconFor } from './lockIcons.js';
 import { nativeFeeForFeelessAction } from '../../flows/feeBearingActions.js';
 import styles from './IssueTokenForm.module.css';
@@ -457,14 +459,14 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
         sourceAddress: fromAddress?.address,
     });
     const ownershipError = ownerEligibility.error;
-    const descriptionLocked = mode === 'description' && !!tokenLocks.description;
-    const eligibilityError = descriptionLocked
-        ? `Description is permanently locked for ${ticker} and cannot be updated.`
-        : ownershipError;
+    // PartyWallet fork seam: Refuse every Counterparty issuance once its description is locked.
+    const descriptionLockReason = descriptionLockedIssuanceReason(chainId, currentAssetInfo);
+    const descriptionLocked = mode === 'description' && !!descriptionLockReason;
+    const eligibilityError = descriptionLockReason || ownershipError;
     // A non-owner is told at submit (handleReview), never as soon as the token
     // is picked. Only an unconfirmed issuer and a locked description show early.
-    const eagerEligibilityError = descriptionLocked
-        ? eligibilityError
+    const eagerEligibilityError = descriptionLockReason
+        ? descriptionLockReason
         : (ownerEligibility.issuerAddress ? null : ownershipError);
     // Callback config gate (PC-03): the indexer only allows CALLBACK_BLOCK
     // /TICK/AMOUNT edits while LOCK_CALLBACK is unset AND supply is
@@ -1597,7 +1599,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
         && (addressesByChain[chainId] || []).filter((a) => a.role !== 'dispenser').length === 0;
     const mainSummary = ticker ? String(ticker).trim().toUpperCase() : null;
     const ModeIcon = MODE_ACTION_ICON[mode] || Icon.GearIcon;
-    const actionUnavailable = tokenInfoPending || tokenInfoFailed
+    const actionUnavailable = tokenInfoPending || tokenInfoFailed || !!descriptionLockReason
         || (mode === 'mint-settings' && nothingMintEditable)
         || (mode === 'callback-settings' && callbackFieldsDisabled)
         || (mode === 'lock' && (allLocksSet || lockStateUnknown));
@@ -1735,6 +1737,11 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
 
             {mode === 'lock' ? (
                 <>
+                    {partyFieldShown('lock', 'description', chainId) ? (
+                        <p className={styles.hint}>
+                            Lock the description last. Counterparty will not allow any more token changes after it is locked.
+                        </p>
+                    ) : null}
                     {allLocksSet ? (
                         <p className={styles.hint}>Everything is already locked for this protocol.</p>
                     ) : null}
@@ -1768,7 +1775,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                                             : (f.partyHint || f.hint)}
                                         help={f.partyHelp || f.help}
                                         checked={checked}
-                                        disabled={isLocked || lockStateUnknown}
+                                        disabled={isLocked || lockStateUnknown || !!descriptionLockReason}
                                         onChange={(e) => setLockChecks((prev) => ({
                                             ...prev,
                                             [f.key]: e.target.checked,
