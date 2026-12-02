@@ -118,6 +118,25 @@ describe('PartyWallet description lock composition', () => {
         });
         expect(calls).toEqual([]);
     });
+
+    it('resends the current description when locking supply after a description lock', async () => {
+        const calls = [];
+        const description = 'PartyWallet proof named asset';
+        const sdk = counterpartySdk(calls, { description, description_locked: true });
+
+        await sdk.party.composeAction('issuance', composeOptions({
+            action: 'ISSUE',
+            params: { VERSION: '3', TICK, LOCK_MAX_SUPPLY: '1' },
+        }, CP_SOURCE));
+
+        const compose = calls.find((url) => url.pathname.endsWith('/compose/issuance'));
+        expect(Object.fromEntries(compose.searchParams)).toMatchObject({
+            asset: TICK,
+            quantity: '0',
+            lock: 'true',
+            description,
+        });
+    });
 });
 
 describe('PartyWallet token lock state', () => {

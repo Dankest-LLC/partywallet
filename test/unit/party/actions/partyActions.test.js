@@ -38,6 +38,12 @@ const CORE_DOGE_SOURCE = 'mjhmwsnGRjnu3kyantFW4gzJbRWwYQAug4';
 const OFFER_HASH = '7ec284bc09243d48d8a2167f9fc9d4491f6fd5dabf7700fac11c083bcd23e3e9';
 const MATCH_ID = `${'11'.repeat(32)}_${'22'.repeat(32)}`;
 const UTXO = `${'33'.repeat(32)}:1`;
+const PROOF_BROADCAST_TEXT = 'PartyWallet proof broadcast 40 bytes ok';
+const PROOF_BROADCAST_RAW = '0200000001f6f776a5485c04f7c8a8ee39ba690a1a93bf4a22eee11d241fabaf86a4df7c000100000000ffffffff020000000000000000496a470fea4158d7cc4b983fac661a1be1bb713f9dad7ed7f46d5b44f53849906d6a7b2dd0d094b42715921207d919ace39d8ce3210ddbf3a91b1c828b165ae72d228929197d1f3969f8cad4f50500000000160014f21653b26e5549beacbc7e9c76f032d5b077fd3800000000';
+const PROOF_BROADCAST_PSBT = 'cHNidP8BAKQCAAAAAfb3dqVIXAT3yKjuObppChqTv0oi7uEdJB+rr4ak33wAAQAAAAD/////AgAAAAAAAAAASWpHD+pBWNfMS5g/rGYaG+G7cT+drX7X9G1bRPU4SZBtanst0NCUtCcVkhIH2Rms452M4yEN2/OpGxyCixZa5y0iiSkZfR85afjK1PUFAAAAABYAFPIWU7JuVUm+rLx+nHbwMtWwd/04AAAAAAAAAAA=';
+const PROOF_DOGE_PUBLIC_KEY = '02d1d21df59ab1636da662342606ddd71e0b8ec5ba356f6aabbf3967b2857b23e9';
+const PROOF_DOGE_BROADCAST_TEXT = 'PartyWallet proof broadcast message that is longer than fifty-two bytes: abcdefghij';
+const PROOF_DOGE_BROADCAST_RAW = '0100000004239372a6a9bc1983a533246ed74071aa490a182f7961dc167ebe37d997cc8be2010000001976a914f21653b26e5549beacbc7e9c76f032d5b077fd3888acffffffffc703b40345d6a16c6162415432654ff6338073aa1a9a1e6531ca2b13e43fee6c010000001976a914f21653b26e5549beacbc7e9c76f032d5b077fd3888acffffffff439dd3e13a0f2f8ef768da4dc132d0dcbbefdf5a15f2a39f0f79493de95b5c2b010000001976a914f21653b26e5549beacbc7e9c76f032d5b077fd3888acffffffff0b3a87fe036cf3d68a7a6363ec308c037617d81b732ca7a56de709cb010989a2010000001976a914f21653b26e5549beacbc7e9c76f032d5b077fd3888acffffffff0340420f00000000006951210366a0929e1d1ad21798d883fa526dc08fabbbddc75a24872c0d07ec9da7328d0a2103cb2a9f23c3d4c5c0d70934ccf2e398ab36d4df0f4e675c3a1e21499404f3b39a2102d1d21df59ab1636da662342606ddd71e0b8ec5ba356f6aabbf3967b2857b23e953ae40420f00000000006951210263a092a0027d260b8749f0da3e02aee8cec6bff36115887e1f17dd88b2739cbd2102c865cf33d5cfc6938f5b3acff5e49cbe259cdb003d143d5d7b21499404f3b3562102d1d21df59ab1636da662342606ddd71e0b8ec5ba356f6aabbf3967b2857b23e953ae8013d202470000001976a914f21653b26e5549beacbc7e9c76f032d5b077fd3888ac00000000';
 
 class LocalXChainSDK {
     constructor() {
@@ -642,11 +648,53 @@ describe('PartyWallet action routing and capability gates', () => {
 
         if (protocol === 'Counterparty') {
             const request = calls.find((url) => url.pathname.endsWith('/compose/broadcast'));
+            expect(request.searchParams.get('encoding')).toBe('multisig');
             expect(request.searchParams.get('multisig_pubkey')).toBe(PUBLIC_KEY);
         } else {
             const request = calls.find(({ body }) => body.method === 'create_broadcast');
             expect(request.body.params.pubkey).toBe(PUBLIC_KEY);
         }
+    });
+
+    it('approves the proof Dogeparty multisig outputs for long broadcast text', async () => {
+        const calls = [];
+        vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+            const body = JSON.parse(String(init?.body));
+            calls.push({ url: String(input), body });
+            if (body.method === 'getrawtransaction') return json(previous);
+            return json({ result: {
+                doge_in: 304_994_000_000,
+                doge_out: 2_000_000,
+                doge_change: 304_990_000_000,
+                doge_fee: 2_000_000,
+                tx_hex: PROOF_DOGE_BROADCAST_RAW,
+            } });
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'dogecoin-testnet',
+            explorerUrl: 'https://dogeparty.example/rpc',
+        });
+        const composed = await sdk.party.composeAction('broadcast', {
+            ...composeOptions({
+                action: 'BROADCAST', params: {
+                    VERSION: '0', MESSAGE: PROOF_DOGE_BROADCAST_TEXT, VALUE: '1.5',
+                    FEE_FRACTION: '0.01', TIMESTAMP: '1796183400',
+                },
+            }, DOGE_SOURCE),
+            publicKey: PROOF_DOGE_PUBLIC_KEY,
+        });
+
+        const request = calls.find(({ body }) => body.method === 'create_broadcast');
+        expect(request.body.params.pubkey).toBe(PROOF_DOGE_PUBLIC_KEY);
+        expect(composed.encoding).toBe('MULTISIGN');
+        expect(composed.carrierOutputs).toHaveLength(2);
+        expect(sdk.decoder.describe(sdk.decoder.parse(composed.actionString))).toMatchObject({
+            summary: 'Broadcast a message',
+            details: expect.arrayContaining([
+                { label: 'Message', value: PROOF_DOGE_BROADCAST_TEXT },
+                { label: 'Fee fraction', value: '0.01' },
+            ]),
+        });
     });
 
     it('composes a Counterparty broadcast MIME type and refuses it on Dogeparty', async () => {
@@ -667,6 +715,35 @@ describe('PartyWallet action routing and capability gates', () => {
             composeOptions(actionData, DOGE_SOURCE),
         )).rejects.toMatchObject({ code: 'PARTY_UNSUPPORTED', action: 'BROADCAST' });
         expect(dogeCalls).toEqual([]);
+    });
+
+    it('composes a Counterparty issuance MIME type and refuses it on Dogeparty', async () => {
+        const actionData = { action: 'ISSUE', params: {
+            VERSION: '0', TICK: 'PWFIXTURE', DECIMALS: '8', MINT_SUPPLY: '1',
+            DESCRIPTION: 'Proof asset', MIME_TYPE: 'application/json',
+        } };
+        const cpCalls = [];
+        await counterpartySdk(cpCalls).party.composeAction(
+            'issuance', composeOptions(actionData, CP_SOURCE),
+        );
+
+        const request = cpCalls.find((url) => url.pathname.endsWith('/compose/issuance'));
+        expect(request.searchParams.get('mime_type')).toBe('application/json');
+
+        const dogeCalls = [];
+        await expect(dogepartySdk(dogeCalls).party.composeAction(
+            'issuance', composeOptions(actionData, DOGE_SOURCE),
+        )).rejects.toMatchObject({ code: 'PARTY_UNSUPPORTED', action: 'ISSUE' });
+        expect(dogeCalls).toEqual([]);
+    });
+
+    it('hides Dogeparty ISSUE MIME_TYPE from advanced action introspection', () => {
+        const sdk = dogepartySdk([]);
+
+        expect(sdk.getActionFields('ISSUE', 0)).not.toContain('MIME_TYPE');
+        expect(sdk.validateAction('ISSUE', {
+            VERSION: '0', TICK: 'PWFIXTURE', MIME_TYPE: 'text/plain',
+        })).toMatchObject({ valid: false, errors: [{ field: 'MIME_TYPE' }] });
     });
 
     it.each([
@@ -1054,6 +1131,41 @@ function softwareSigner(chainId, wifVersion) {
 }
 
 describe('PartyWallet action composed PSBT signing', () => {
+    it('composes, confirms, and signs the proof broadcast fee fraction', async () => {
+        const witnessScript = bitcoin.payments.p2wpkh({
+            pubkey: Buffer.from(PUBLIC_KEY, 'hex'),
+            network: bitcoin.networks.testnet,
+        }).output.toString('hex');
+        vi.stubGlobal('fetch', vi.fn(async () => json({ result: {
+            rawtransaction: PROOF_BROADCAST_RAW,
+            psbt: PROOF_BROADCAST_PSBT,
+            lock_scripts: [witnessScript],
+            inputs_values: [99_998_026],
+            btc_fee: 1152,
+        } })));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'bitcoin-testnet',
+            explorerUrl: 'https://counterparty.example',
+        });
+        const composed = await sdk.party.composeAction('broadcast', composeOptions({
+            action: 'BROADCAST', params: {
+                VERSION: '0', MESSAGE: PROOF_BROADCAST_TEXT, VALUE: '1.5',
+                FEE_FRACTION: '0.01', TIMESTAMP: '1796181660',
+            },
+        }, CP_SOURCE));
+
+        expect(sdk.decoder.describe(sdk.decoder.parse(composed.actionString))).toMatchObject({
+            summary: 'Broadcast a message',
+            details: expect.arrayContaining([{ label: 'Fee fraction', value: '0.01' }]),
+        });
+        const signed = await softwareSigner('bitcoin-testnet', 0xef).signPsbt({
+            psbtHex: composed.psbt,
+            chainId: 'bitcoin-testnet',
+            signingPaths: [{ inputIndex: 0, addressId: 'fixture-key' }],
+        });
+        expect(signed.txHex).toMatch(/^[0-9a-f]+$/);
+    });
+
     it('signs a Counterparty-composed multi-send PSBT with the real software signer', async () => {
         const tx = composedTransaction(bitcoin.networks.testnet);
         vi.stubGlobal('fetch', vi.fn(async () => json({ result: {
