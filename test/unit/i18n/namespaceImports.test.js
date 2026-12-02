@@ -175,7 +175,9 @@ if (!isProbeImport) describe('English namespace files', () => {
     it('register themselves into the shared store', () => {
         for (const [path, source] of Object.entries(namespaceSources)) {
             const storePath = path.includes('/screens/') ? '../../../store.js' : '../../store.js';
-            expect(source, short(path)).toContain(`import { addEnglish } from '${storePath}';`);
+            expect(source, short(path)).toMatch(
+                new RegExp(`^import \\{ addEnglish \\} from '${storePath.replaceAll('.', '\\.')}';$`, 'm'),
+            );
             expect(source, short(path)).toMatch(/^addEnglish\(messages\);$/m);
         }
     });
