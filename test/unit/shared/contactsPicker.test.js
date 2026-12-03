@@ -71,7 +71,7 @@ describe('contacts picker', () => {
                 phones: [{ label: '_$!<Mobile>!$_', value: '+1 555 0100' }],
                 emails: [{ label: '_$!<Work>!$_', value: 'ada@example.com' }],
                 postalAddresses: [{ label: '_$!<Home>!$_', street: '1 Main St', country: 'United States' }],
-                urls: ['https://example.com', 'https://other.example'],
+                urls: [{ label: '_$!<HomePage>!$_', value: 'https://example.com' }],
                 birthday: { month: 4, day: 12 },
                 image: png(64, 64),
             });
@@ -84,6 +84,7 @@ describe('contacts picker', () => {
                 website: 'https://example.com',
                 birthday: '--04-12',
                 photo: png(64, 64),
+                dropped: 0,
             });
         });
 
@@ -92,11 +93,13 @@ describe('contacts picker', () => {
                 name: 'Bo',
                 phones: [{ label: 'mobile', value: '555 0101' }, { label: 'custom', value: '555 0102' }],
                 postalAddresses: [{ label: 'work', locality: 'Paris', countryCode: 'fr' }],
+                urls: ['https://android.example'],
                 birthday: { year: 1990, month: 1, day: 5 },
                 image: png(5000, 10),
             });
             expect(candidate.phones.map((phone) => phone.label)).toEqual(['mobile', 'other']);
             expect(candidate.postalAddresses).toEqual([{ label: 'other', locality: 'Paris', countryCode: 'FR' }]);
+            expect(candidate.website).toBe('https://android.example');
             expect(candidate.birthday).toBe('1990-01-05');
             expect(candidate.photo).toBeNull();
         });
