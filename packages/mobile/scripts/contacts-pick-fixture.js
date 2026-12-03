@@ -35,6 +35,18 @@ export function rawContactInsertArgs() {
     ];
 }
 
+export function rawContactQueryArgs() {
+    return [
+        'shell',
+        'content',
+        'query',
+        '--uri',
+        RAW_CONTACTS_URI,
+        '--projection',
+        '_id',
+    ];
+}
+
 export function rawContactIdsFrom(output) {
     const ids = [];
     for (const line of output.split(/\r?\n/)) {
@@ -81,6 +93,38 @@ export function rawContactDeleteArgs(rawContactId) {
         '--where',
         deviceShellQuote(`_id=${rawContactId}`),
     ];
+}
+
+export async function seedPickContact(run, contact = PICK_FIXTURE_CONTACT) {
+    const idsBefore = new Set(rawContactIdsFrom(await run(rawContactQueryArgs())));
+
+    await run(rawContactInsertArgs());
+
+    const newIds = rawContactIdsFrom(await run(rawContactQueryArgs()))
+        .filter((id) => !idsBefore.has(id));
+    if (newIds.length !== 1) {
+        throw new Error(`Expected one new raw contact id, found: [${newIds.join(', ')}]`);
+    }
+
+    const [rawContactId] = newIds;
+    try {
+        for (const args of dataInsertArgs(rawContactId, contact)) {
+            await run(args);
+        }
+    } catch (error) {
+        try {
+            await removePickContact(run, rawContactId);
+        } catch {
+            throw error;
+        }
+        throw error;
+    }
+
+    return rawContactId;
+}
+
+export async function removePickContact(run, rawContactId) {
+    await run(rawContactDeleteArgs(rawContactId));
 }
 
 export function hasReadContactsPermission(output) {
