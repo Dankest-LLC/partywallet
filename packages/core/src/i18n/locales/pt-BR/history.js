@@ -114,6 +114,9 @@ const messages = {
     "history.resizeList": "Redimensionar a lista do histórico",
     "history.resizeListHint": "Arraste para redimensionar a lista do histórico ou pressione Enter para redefinir.",
     "history.listLabel": "Entradas do histórico",
+    "history.filters.typeDispense": "Distribuição",
+    "history.filters.typeAnnouncement": "Anúncio",
+    "history.filters.typeCrossChainLink": "Vínculo entre redes",
 };
 
 export default messages;

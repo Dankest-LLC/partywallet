@@ -14,7 +14,6 @@ import { logConsole } from '../utils/logConsole.js';
 import { isChunkLoadError } from '../utils/chunkLoadError.js';
 import styles from './RouteErrorBoundary.module.css';
 import { t } from '../../i18n/index.js';
-import '../../i18n/locales/en/screens/g01d.js';
 
 /**
  * Keeps a failed route from replacing the application with a blank screen.
@@ -38,7 +37,7 @@ export class RouteErrorBoundary extends Component {
         logConsole.record({
             level: 'error',
             source: 'ui:route',
-            message: t('screen.RouteErrorBoundary.routeRenderFailed', {}, 'Route render failed'),
+            message: 'Route render failed', // i18n-ignore: diagnostic log line, like every other logConsole.record message
         });
         this.props.onError?.(error, info);
     }

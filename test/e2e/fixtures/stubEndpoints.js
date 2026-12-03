@@ -126,6 +126,59 @@ function balanceEntry(confirmed = STUB_BALANCE) {
     };
 }
 
+export const DEFAULT_REGTEST_ORIGIN = /^http:\/\/localhost:(18080|10000|3123|3223)\//;
+
+function coinFromPath(pathname) {
+    return /^\/([A-Z]+)\//.exec(pathname)?.[1] ?? STUB_COIN;
+}
+
+function defaultRegtestAnswer(method, pathname, body) {
+    const coin = coinFromPath(pathname);
+    if (method === 'GET' && pathname === '/status') {
+        return { status: 'healthy', tracker_reachable: true, tracker_synced: true, tracker_lag: 0 };
+    }
+    if (method === 'GET' && /(?:\/api)?\/status$|\/api\/(?:available-coins|available)$/.test(pathname)) {
+        return Object.fromEntries(Object.entries(statusBody()).map(([key, value]) => (
+            [key, { [coin]: value[STUB_COIN] }]
+        )));
+    }
+    if (method === 'POST' && pathname === `/${coin}/api/balances`) {
+        const addresses = Array.isArray(body?.addresses) ? body.addresses : [];
+        return Object.fromEntries(addresses.map((address) => [address, balanceEntry('0')]));
+    }
+    if (method === 'GET' && pathname.startsWith(`/${coin}/api/address/`)) return balanceEntry('0').address;
+    if (method === 'GET' && pathname.startsWith(`/${coin}/api/balances/`)) return { total: 0, data: [] };
+    if (method === 'POST' && body?.method === 'ping') return { jsonrpc: '2.0', id: body.id ?? 1, result: true };
+    return null;
+}
+
+/**
+ * Answers the default regtest service ports for the other regtest networks with
+ * empty balances. Anything it cannot answer falls through to the refusing route
+ * registered before it.
+ */
+export async function serveDefaultRegtestEndpoints(page) {
+    await page.route(DEFAULT_REGTEST_ORIGIN, async (route) => {
+        const request = route.request();
+        if (request.method() === 'OPTIONS') {
+            await route.fulfill({ status: 204, headers: responseHeaders });
+            return;
+        }
+        let body = null;
+        try {
+            body = request.postDataJSON();
+        } catch {
+            body = null;
+        }
+        const answer = defaultRegtestAnswer(request.method(), new URL(request.url()).pathname, body);
+        if (answer === null) {
+            await route.fallback();
+            return;
+        }
+        await route.fulfill({ status: 200, headers: responseHeaders, body: JSON.stringify(answer) });
+    });
+}
+
 export async function startStubEndpoints() {
     const requests = [];
     const server = createServer({ key: testServerKeyPem, cert: testCertificate() }, async (request, response) => {

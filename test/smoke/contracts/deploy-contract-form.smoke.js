@@ -107,7 +107,7 @@ assert.ok(/setTimeout\(\(\) => \{ runCodeChecks\(\); \}, CODE_CHECK_DELAY_MS\)/.
     'DeployContractForm runs validation, size and gas once typing pauses');
 assert.ok(/label=(?:"Use Suggested Gas"|\{t\('screen\.DeployContractForm\.useSuggestedGas', \{\}, "Use Suggested Gas"\)\})/.test(formSrc),
     'DeployContractForm puts the gas suggestion back from an icon inside the Gas limit field');
-assert.ok(/<FormAction\s+icon=\{<Icon\.UploadIcon \/>\}[\s\S]*?>\s*Publish Contract\s*<\/FormAction>/.test(formSrc),
+assert.ok(/<FormAction\s+icon=\{<Icon\.UploadIcon \/>\}[\s\S]*?>\s*\{t\('screen\.DeployContractForm\.publishContract', \{\}, 'Publish Contract'\)\}\s*<\/FormAction>/.test(formSrc),
     'DeployContractForm labels its main action Publish Contract, the standard green full-width action, in every mode');
 assert.ok(formSrc.includes('Contract published.'),
     'DeployContractForm confirms a successful publication');

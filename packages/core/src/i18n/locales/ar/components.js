@@ -208,7 +208,7 @@ const messages = {
     'components.watcherResultPanel.copyHex': 'نسخ الرمز',
     'components.watcherResultPanel.copyUnsignedTransactionHex': 'انسخ رمز المعاملة غير الموقعة',
     'components.watcherResultPanel.qrFormat': 'QR الشكل',
-    'components.watcherResultPanel.qrFormatHelp': 'يقرأ هاتف التوقيع أو التطبيق رمز QR المتحرك. يناسب XCW محفظة XChain Wallet أخرى؛ ويناسب بي بي كيو آر تطبيقات Sparrow وColdcard وSeedSigner.',
+    'components.watcherResultPanel.qrFormatHelp': 'يقرأ هاتف التوقيع أو التطبيق رمز QR المتحرك. يناسب XCW محفظة XChain Wallet أخرى؛ ويناسب BBQr تطبيقات Sparrow وColdcard وSeedSigner.',
     'components.watcherResultPanel.animatedQr': 'الرسوم المتحركة QR (',
     'components.watcherResultPanel.unsignedTransactionAnimatedQr': 'الرسوم المتحركة للمعاملة غير الموقعة QR',
     'components.watcherResultPanel.plainTextChunks': 'قطع النص العادي',

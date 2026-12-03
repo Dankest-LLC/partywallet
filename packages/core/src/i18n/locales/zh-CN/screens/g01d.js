@@ -88,7 +88,6 @@ const messages = {
     "screen.ContactsSection.unsupportedAddressNetwork": "地址网络必须是 bitcoin、litecoin 或 dogecoin，不能是“{chain}”。",
     "screen.ResultScreen.yourTransaction": "您的交易",
     "screen.ResultScreen.yourWhat": "您的{what}",
-    "screen.RouteErrorBoundary.routeRenderFailed": "路由渲染失败",
     "screen.settingsPrimitives.settingsLoadFallback": "无法加载设置。请关闭并重新打开钱包，然后再试一次。",
     "screen.settingsPrimitives.settingsUnavailableWithReason": "设置不可用：{text}",
 };

@@ -145,8 +145,8 @@ const OUTCOME_BAD_CHARS = /[,|;]|[\u0000-\u001f\u007f]/;
 // on a field nobody can see; From and Memo open in place in both views.
 const FIELD_SECTION = {
     from: 'from',
-    label: 'question',
-    description: 'question',
+    label: 'question', // i18n-ignore: section id
+    description: 'question', // i18n-ignore: section id
     category: 'question',
     outcomes: 'outcomes',
     notes: 'outcomes',

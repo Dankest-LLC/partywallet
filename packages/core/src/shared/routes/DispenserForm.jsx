@@ -2483,9 +2483,8 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                     <>
                         {/* Allow and block lists are picker fields like Token, never grey buttons
                             (the order and swap forms' pattern); the clear action sits inside the field. */}
-                        {/* i18n-ignore: test/unit/routes/sharedButtonUsage.test.js */}
                         <ListField
-                            label="Allow list"
+                            label="Allow list" // i18n-ignore: test/unit/routes/sharedButtonUsage.test.js
                             help={t(
                                 'screen.DispenserForm.allowListHelp',
                                 undefined,
@@ -2508,9 +2507,8 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                             onClear={() => { setAllowListIdx(''); setAllowListCount(null); }}
                             clearLabel={t('screen.CreateBetFeedForm.clearAllowList', undefined, 'Clear allow list')}
                         />
-                        {/* i18n-ignore: test/unit/routes/sharedButtonUsage.test.js */}
                         <ListField
-                            label="Block list"
+                            label="Block list" // i18n-ignore: test/unit/routes/sharedButtonUsage.test.js
                             help={t(
                                 'screen.DispenserForm.blockListHelp',
                                 undefined,
@@ -2585,14 +2583,13 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
             lead={draftBanner}
             status={closedTermsNotes}
             action={(
-                // i18n-ignore: test/unit/routes/mainActionGreen.contractsDispensersStaking.test.js
                 <FormAction
                     icon={<Icon.PlusIcon />}
                     loading={derivingGetAddress || actionConfirm.composing}
                     aria-disabled={outsideBlocked ? 'true' : undefined}
                 >
                     Create Dispenser
-                </FormAction>
+                </FormAction> // i18n-ignore: test/unit/routes/mainActionGreen.contractsDispensersStaking.test.js
             )}
             from={(
                 // The standard From section, first in both views. The

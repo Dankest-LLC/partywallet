@@ -5,7 +5,15 @@ const modules = import.meta.glob(
     ['./*.js', '!./index.js'],
     { eager: true, import: 'default' },
 );
+const screenModules = import.meta.glob('./screens/*.js', {
+    eager: true,
+    import: 'default',
+});
 
-const ptBR = Object.assign({}, ...Object.values(modules));
+const ptBR = Object.assign(
+    {},
+    ...Object.values(modules),
+    ...Object.values(screenModules),
+);
 
 export default ptBR;

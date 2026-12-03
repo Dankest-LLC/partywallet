@@ -93,6 +93,11 @@ import walletMenu from './walletMenu.js';
 import walletPicker from './walletPicker.js';
 import watch from './watch.js';
 
+const screenModules = import.meta.glob('./screens/*.js', {
+    eager: true,
+    import: 'default',
+});
+
 const ar = {
     ...accountPicker,
     ...actionDetail,
@@ -178,6 +183,7 @@ const ar = {
     ...walletMenu,
     ...walletPicker,
     ...watch,
+    ...Object.assign({}, ...Object.values(screenModules)),
 };
 
 export { ar };

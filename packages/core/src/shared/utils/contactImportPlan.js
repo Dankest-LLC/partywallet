@@ -215,7 +215,7 @@ export function recordsForImport(plan, options = {}) {
     }
 
     if (JSON.stringify(records).length > RECORDS_TEXT_LIMIT) {
-        const error = new Error('Contact import is too large.');
+        const error = new Error('Contact import is too large.'); // i18n-ignore: rejection reason, the screen shows copy chosen by error.code
         error.code = 'tooLarge';
         throw error;
     }
