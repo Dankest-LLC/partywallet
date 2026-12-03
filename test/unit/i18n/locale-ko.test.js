@@ -36,7 +36,6 @@ const PROTECTED_NAMES = new Set([
     'PartyWallet', 'Counterparty', 'Counterwallet', 'Taproot', 'dApp', 'JavaScript',
     'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ]);
-const PRESERVED_LATIN_LITERALS = new Set(['BBQr', 'abcdef', 'meta', 'psbt', 'cHNid']);
 const TRANSLATED_UI_WORDS = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
@@ -163,6 +162,30 @@ function protectedNamesAndTokens(message) {
     ])].sort();
 }
 
+function technicalIdentifiers(message) {
+    const text = literalText(message);
+    const dotted = text.match(/\b[a-z][A-Za-z0-9]*(?:\.[a-z][A-Za-z0-9]*)+\b/g) ?? [];
+    const argumentNames = new Set();
+    const visit = (nodes) => {
+        for (const node of nodes) {
+            if (![TYPE.literal, TYPE.pound, TYPE.tag].includes(node.type)) {
+                argumentNames.add(node.value);
+            }
+            if (node.type === TYPE.tag) visit(node.children);
+            for (const option of Object.values(node.options ?? {})) visit(option.value);
+        }
+    };
+    visit(parse(message));
+
+    return [...new Set([
+        ...dotted,
+        ...(text.match(/\.[a-z][a-z0-9]*\b/g) ?? []),
+        ...(text.match(/\b(?:\d+[a-z][a-z0-9]*|[a-z]+[A-Z][A-Za-z0-9]*|[A-Z]{2,}[a-z][A-Za-z0-9]*)\b/g) ?? []),
+        ...(text.match(/\b[A-Z][a-z]+\b/g) ?? [])
+            .filter((word) => argumentNames.has(word.toLowerCase())),
+    ])].sort((a, b) => b.length - a.length);
+}
+
 function withoutAllowedLiterals(message, english = message) {
     let text = literalText(message)
         .replace(/\b[a-z][a-z0-9+.-]*:(?:\/\/)?\S*/gi, ' ')
@@ -170,8 +193,8 @@ function withoutAllowedLiterals(message, english = message) {
     for (const name of [...PROTECTED_NAMES].sort((a, b) => b.length - a.length)) {
         text = text.replaceAll(name, ' ');
     }
-    for (const literal of PRESERVED_LATIN_LITERALS) {
-        text = text.replaceAll(literal, ' ');
+    for (const identifier of technicalIdentifiers(english)) {
+        text = text.replaceAll(identifier, ' ');
     }
     const allowedTokens = new Set(protectedNamesAndTokens(english));
     return text
