@@ -183,6 +183,7 @@ const messages = {
     'screen.StakingForm.noBitcoinAddress': 'No hay ninguna dirección de Bitcoin disponible desde la que hacer staking.',
     'screen.StakingForm.noExistingStake': '✓ No hay ningún staking para esta clave pública. Se ha seleccionado Nuevo staking.',
     'screen.StakingForm.noKeyYet': 'Todavía no hay ninguna clave',
+    'screen.StakingForm.notStakeableBody': 'No se puede hacer staking en el contrato n.º {index}. Su transacción de despliegue no estableció ningún periodo de espera. El staking solo está disponible en contratos en los que se habilitó explícitamente esta función durante el despliegue.',
     'screen.StakingForm.notYetParenthetical': ' (todavía no)',
     'screen.StakingForm.oneBlock': '{blocks} bloque',
     'screen.StakingForm.oraclePublishing': 'Publicación de oráculos',

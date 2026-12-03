@@ -808,6 +808,8 @@ describe('translations', () => {
             ['routes.manageToken.unbindController', 'unbindForm.label'],
             // The wallet menu reuses the label the same destination carries elsewhere.
             ['scan.title', 'walletMenu.row.scan'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.ConnectedSitesSection.justNow', 'shell.queuedBroadcastBanner.justNow'],
             // The contact menu edits a saved contact while the trade terms row edits a trade's terms.
             ['screen.ContactsList.edit', 'screen.GiveGetQuick.edit'],
             // Clearing delegation uses the same wording on the form and in the route title.
@@ -818,6 +820,8 @@ describe('translations', () => {
             ['screen.routeRegistry.verifySignature', 'walletMenu.row.verifySignature'],
             // The Settings action and its route title use the same signer-pairing wording.
             ['screen.Settings.useAnotherPhoneAsSigner', 'screen.routeRegistry.pairPartner'],
+            // A network status line naming an unrecognised chain and a staking list cell.
+            ['screen.StakingList.unknown', 'shell.reachabilityLine.unknown'],
             // An empty value on Send's advanced options and in the unbind form's summary.
             ['send.advanced.none', 'unbindForm.none'],
             // The From address picker title on Send and on the unbind form.

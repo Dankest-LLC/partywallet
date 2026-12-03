@@ -30,6 +30,19 @@ const messages = {
     'onboarding.connectHardwareWallet': 'ハードウェアウォレットを接続',
     'onboarding.settingUpDemo': 'デモを設定中…',
     'onboarding.tryInDemoMode': 'デモを試す',
+    'onboarding.OnboardingYourWallet': 'あなたのウォレット',
+    'onboarding.OnboardingYourWalletBody': 'XChain Platformは自己管理型ウォレットを提供します。資産はそれぞれのブロックチェーン上にあり、各トランザクションはあなたの鍵で承認されます。XChain Platformは資金へのアクセスも凍結もできません。',
+    'onboarding.OnboardingRecoveryPhraseBody': 'ウォレットを作成すると、リカバリーフレーズが作成されます。オフラインで保管し、決して他人に教えないでください。新しいデバイスでウォレットを復元するために使用できます。',
+    'onboarding.OnboardingReviewFirst': '先に確認',
+    'onboarding.OnboardingReviewFirstBody': '確定したブロックチェーンのトランザクションは取り消せません。送信を承認する前に、ネットワーク、アドレス、金額を確認してください。',
+    'onboarding.OnboardingSupportedNetworks': '対応ネットワーク',
+    'onboarding.OnboardingSupportedNetworksBody': '現在対応しているBitcoin、Litecoin、Dogecoinの各ネットワークでXChain Platformを利用できます。ここではネットワークごとに固有のアドレスがあり、操作対象が常に分かるように分けて管理されます。',
+    'onboarding.OnboardingReviewTermsError': '続行するには、ライセンス条項をすべて確認してください。',
+    'onboarding.OnboardingAcceptTermsError': '続行するには、「これらの条項を読み、同意します」にチェックを入れてください。',
+    'onboarding.OnboardingDemoUnavailableError': 'このアプリ環境ではデモモードを利用できません。',
+    'onboarding.OnboardingStartDemoError': 'デモモードを開始できませんでした。',
+    'onboarding.OnboardingConfirmDemoClearedError': 'デモウォレットが消去されたことを確認できませんでした。再読み込みして、もう一度お試しください。',
+    'onboarding.OnboardingClearDemoError': 'デモウォレットを消去できませんでした。',
 };
 
 export default messages;
