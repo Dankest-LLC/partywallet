@@ -200,6 +200,34 @@ describe('LargeMultiSend confirmation and progress', () => {
         });
     });
 
+    it('offers Resume for a job a reload interrupted, then resumes exactly once', async () => {
+        const interrupted = {
+            state: 'running',
+            batchIndex: 0,
+            batchCount: 1,
+            chainId: CHAIN,
+            batches: [{ index: 0, state: 'signed', txids: [] }],
+            stoppedReason: null,
+        };
+        const messaging = host({
+            jobs: [{ jobId: 'job-old', ...interrupted }],
+            statuses: { 'job-old': interrupted },
+        });
+        mount(messaging);
+
+        expect(await screen.findByText('Large Send Waiting')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Open Job' }));
+
+        expect(await screen.findByText('Sending batch 1 of 1.')).toBeInTheDocument();
+        expect(messaging.largeMultiSendResume).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+        await waitFor(() => expect(messaging.largeMultiSendResume).toHaveBeenCalledOnce());
+        expect(messaging.largeMultiSendResume).toHaveBeenCalledWith({
+            walletId: 'wallet-a',
+            jobId: 'job-old',
+        });
+    });
+
     it('shows the done state after an opened job completes', async () => {
         const listed = {
             jobId: 'job-old',

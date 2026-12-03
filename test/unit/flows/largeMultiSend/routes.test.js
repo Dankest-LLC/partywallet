@@ -197,6 +197,30 @@ describe('large multi-send host routes', () => {
         ]);
     });
 
+    it('joins a resume to the run already going for that job instead of starting a second', async () => {
+        const h = harness();
+        let release;
+        const held = new Promise((resolve) => { release = resolve; });
+        const sign = h.signer.signPsbt.getMockImplementation();
+        let holding = false;
+        h.signer.signPsbt.mockImplementation(async (input) => {
+            if (input.psbtHex.startsWith('action-psbt') && !holding) {
+                holding = true;
+                await held;
+            }
+            return sign(input);
+        });
+        const started = handleLargeMultiSendStart(request(), h.deps);
+        await vi.waitFor(() => expect(holding).toBe(true));
+        const { jobs: [{ jobId }] } = await handleLargeMultiSendList({ walletId: 'wallet-1' }, h.deps);
+
+        const resumed = handleLargeMultiSendResume({ walletId: 'wallet-1', jobId }, h.deps);
+        release();
+        await expect(Promise.all([started, resumed])).resolves.toEqual([{ jobId }, { jobId }]);
+        expect(h.signer.signPsbt).toHaveBeenCalledTimes(2);
+        expect(h.broadcasts).toEqual(['signed-funding-psbt', 'signed-action-psbt-0']);
+    });
+
     it('dispatches largeMultiSend.list through the real background host', async () => {
         const host = backgroundHost(fakeVault());
         expect(host.types()).toEqual(expect.arrayContaining([
