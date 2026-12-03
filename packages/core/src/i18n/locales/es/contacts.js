@@ -64,7 +64,7 @@ const messages = {
     'contacts.import.include': 'Importar este contacto',
     'contacts.import.mergeInto': 'Combinar con {name}',
     'contacts.import.keepBoth': 'Conservar ambos',
-    'contacts.import.addsAddress': 'Añade una dirección',
+    'contacts.import.addsAddress': 'Añade una dirección de criptomonedas',
     'contacts.import.addsFields': 'Añade {count, plural, one {# campo} other {# campos}}',
     'contacts.import.photos': 'Fotos de contactos',
     'contacts.import.photosLine': 'Conservar la foto que incluye cada contacto',
