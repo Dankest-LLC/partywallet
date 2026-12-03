@@ -90,22 +90,48 @@ const OFFERS_ESCAPE = new Set(['corrupt', 'evicted', 'incomplete']);
 /** The escape panel's copy, per kind: what is being removed and why. */
 const WIPE_COPY = {
     corrupt: {
-        region: 'Remove the damaged wallet data',
-        note: 'This removes the damaged wallet data from this device so'
-            + ' you can import your wallet again. It changes nothing on'
-            + ' the blockchain. Without your recovery phrase it cannot be'
-            + ' undone.',
-        button: 'Remove Damaged Data',
-        failed: 'Could not remove the damaged wallet data. Try again, or restart the app and try once more.',
+        region: t(
+            'vaultUnavailable.removeDamagedDataRegion',
+            undefined,
+            'Remove the damaged wallet data',
+        ),
+        note: t(
+            'vaultUnavailable.removeDamagedDataBody',
+            undefined,
+            "This removes the damaged wallet data from this device so you can import your wallet again. It changes nothing on the blockchain. Without your recovery phrase it can't be undone.",
+        ),
+        button: t(
+            'vaultUnavailable.removeDamagedDataAction',
+            undefined,
+            'Remove Damaged Data',
+        ),
+        failed: t(
+            'vaultUnavailable.removeDamagedDataFailed',
+            undefined,
+            "Couldn't remove the damaged wallet data. Try again, or restart the app and try once more.",
+        ),
     },
     evicted: {
-        region: 'Clear what is left of the old wallet',
-        note: 'This clears the remaining record of the old wallet on this'
-            + ' device so you can import your wallet again from its recovery'
-            + ' phrase. It changes nothing on the blockchain. If you would'
-            + ' rather check first whether the data comes back, use Try Again.',
-        button: 'Clear and Start Over',
-        failed: 'Could not clear the old wallet data. Try again, or restart the app and try once more.',
+        region: t(
+            'vaultUnavailable.clearOldWalletRegion',
+            undefined,
+            'Clear what is left of the old wallet',
+        ),
+        note: t(
+            'vaultUnavailable.clearOldWalletBody',
+            undefined,
+            'This clears the remaining record of the old wallet on this device so you can import your wallet again from its recovery phrase. It changes nothing on the blockchain. If you would rather check first whether the data comes back, use Try Again.',
+        ),
+        button: t(
+            'vaultUnavailable.clearOldWalletAction',
+            undefined,
+            'Clear and Start Over',
+        ),
+        failed: t(
+            'vaultUnavailable.clearOldWalletFailed',
+            undefined,
+            "Couldn't clear the old wallet data. Try again, or restart the app and try once more.",
+        ),
     },
 };
 
@@ -152,6 +178,7 @@ export function VaultUnavailable({ kind, onRetry, wipe = wipeWalletStorage }) {
             else if (typeof window !== 'undefined') window.location.reload();
             return true;
         } catch {
+            // i18n-ignore: test/unit/routes/VaultUnavailable.test.jsx pins this copy
             setRetryError('Could not try again. Check your connection, then retry.');
             return false;
         }
@@ -162,7 +189,11 @@ export function VaultUnavailable({ kind, onRetry, wipe = wipeWalletStorage }) {
         if (!wipeErrors.validate({
             [wipeConfirmId]: isExactTypedConfirmation(confirmText, 'WIPE')
                 ? null
-                : 'Type WIPE exactly to continue.',
+                : t(
+                    'locked.forgot.typeWipe',
+                    undefined,
+                    'Type WIPE exactly to continue.',
+                ),
         })) return;
         setBusy(true);
         setWipeError(null);

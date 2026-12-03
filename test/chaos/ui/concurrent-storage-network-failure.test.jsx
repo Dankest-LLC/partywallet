@@ -71,7 +71,7 @@ describe('chaos/ui/concurrent-storage-network-failure', () => {
         const savings = await screen.findByRole('button', { name: /Savings/ });
         fireEvent.click(savings);
 
-        expect(await screen.findByRole('alert')).toHaveTextContent('Could not switch wallets. Try again.');
+        expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't switch wallets. Try again.");
         expect(failure.storage).toHaveBeenCalledOnce();
         expect(failure.network).toHaveBeenCalledOnce();
         expect(screen.getByRole('button', { name: /Primary/ })).toHaveAttribute('aria-current', 'true');
