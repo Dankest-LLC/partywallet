@@ -829,7 +829,7 @@ function CosignerRow({ index, row, addresses, networkKind, onChange, onRemove, c
                     <Input
                         id={`${row.id}:xpub`}
                         label={t('multisig.share.xpub', {}, 'Account public key')}
-                        help={t('screen.MultisigCreate.helpEnterTheXpubFromTheOtherWallet', {}, 'Enter the xpub from the other wallet.')}
+                        help={t('screen.MultisigCreate.helpEnterTheXpubFromTheOtherWallet', {}, 'Enter the account public key from the other wallet.')}
                         onBlur={() => onTouch('xpub')}
                         value={row.xpub}
                         onChange={(e) => onChange({ xpub: e.target.value.trim() })}
