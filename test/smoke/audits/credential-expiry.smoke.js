@@ -76,8 +76,10 @@ assert.ok(declared.credentials.length >= 4,
 for (const c of declared.credentials) {
     assert.ok(c.id && c.what && c.expires && c.verifyFrom && c.breaks,
         `credential ${c.id || '(unnamed)'} is missing a required field`);
-    assert.ok(!Number.isNaN(Date.parse(c.expires)),
-        `credential ${c.id} declares an unparseable date`);
+    // PartyWallet fork seam: Require yearly review dates when a credential never expires.
+    const clockValue = c.expires === 'never' ? c.reviewBy : c.expires;
+    assert.ok(!Number.isNaN(Date.parse(clockValue)),
+        `credential ${c.id} declares an unparseable expiry or review date`);
     // A row that names no artifact can never be measured, only believed, which
     // is the state this whole tool exists to leave behind.
     assert.match(c.verifyFrom, /^(~\/|\/|\.\/)/, `credential ${c.id} must name a real path to verify from`);
@@ -326,6 +328,8 @@ assert.equal(resolveVerifyFrom('/a/b', '/home/x', '/repo'), '/a/b');
 
     const undated = readOpenPgpExpiry(DECL, opts(colons('', '')));
     assert.equal(undated.date, null);
+    // PartyWallet fork seam: Treat a verified key without expiry as a measurement.
+    assert.equal(undated.never, true);
     assert.match(undated.reason, /carries an expiry/);
 
     const broken = readOpenPgpExpiry(DECL, { run: () => { throw new Error('ENOENT'); },
@@ -345,13 +349,12 @@ assert.equal(resolveVerifyFrom('/a/b', '/home/x', '/repo'), '/a/b');
 if (spawnSync('gpg', ['--version'], { encoding: 'utf8' }).status === 0) {
     const real = readActualExpiry(resolveVerifyFrom(k1.verifyFrom),
         { fingerprint: k1.fingerprint, signingSubkey: k1.signingSubkey });
-    assert.ok(real.date, `gpg could not read the committed K1 key: ${real.reason}`);
-    assert.ok(Math.abs(real.date.getTime() - Date.parse(k1.expires)) <= 1000,
-        `the committed K1 key carries ${real.date.toISOString()}, the row declares ${k1.expires}`);
+    // PartyWallet fork seam: Confirm committed PartyWallet keys carry no expiry.
+    assert.equal(real.date, null, `the committed K1 key carries ${real.date?.toISOString()}`);
+    assert.equal(real.never, true, `gpg could not measure the committed K1 key: ${real.reason}`);
     const tag = readActualExpiry(resolveVerifyFrom(tagKey.verifyFrom), { fingerprint: tagKey.fingerprint });
-    assert.ok(tag.date, `gpg could not read the committed tag-signing key: ${tag.reason}`);
-    assert.ok(Math.abs(tag.date.getTime() - Date.parse(tagKey.expires)) <= 1000,
-        `the committed tag-signing key carries ${tag.date.toISOString()}, the row declares ${tagKey.expires}`);
+    assert.equal(tag.date, null, `the committed tag-signing key carries ${tag.date?.toISOString()}`);
+    assert.equal(tag.never, true, `gpg could not measure the committed tag-signing key: ${tag.reason}`);
 } else {
     console.log('credential-expiry smoke: gpg is not installed, so the real reads of the committed K1 and tag-signing keys '
         + 'did not run (the fake-gpg cases above still did).');

@@ -71,7 +71,7 @@ export function resolveVerifyFrom(p, home = homedir(), root = repoRoot) {
  * the EARLIEST expiry wins, since whichever runs out first stops signing.
  * A throwaway GNUPGHOME keeps the caller's own keyring and trustdb untouched.
  *
- * @returns {{date: Date|null, reason: string|null}}
+ * @returns {{date: Date|null, reason: string|null, never?: boolean}}
  */
 export function readOpenPgpExpiry(file, { run = execFileSync, fingerprint, signingSubkey } = {}) {
     if (!fingerprint) return { date: null, reason: 'the row declares no fingerprint to pick the key by' };
@@ -103,7 +103,12 @@ export function readOpenPgpExpiry(file, { run = execFileSync, fingerprint, signi
         return { date: null, reason: `the key file does not hold signing subkey ${signingSubkey}` };
     }
     const dated = [primary, ...subs].map((k) => Number(k.expires)).filter((e) => Number.isFinite(e) && e > 0);
-    if (dated.length === 0) return { date: null, reason: 'neither the primary nor its signing subkey carries an expiry' };
+    // PartyWallet fork seam: Distinguish measured non-expiry from an unreadable OpenPGP key.
+    if (dated.length === 0) return {
+        date: null,
+        reason: 'neither the primary nor its signing subkey carries an expiry',
+        never: true,
+    };
     return { date: new Date(Math.min(...dated) * 1000), reason: null };
 }
 
@@ -177,20 +182,35 @@ export function readActualExpiry(file, { run = execFileSync, fingerprint, signin
  * @param {Object} io      injectable `run` and `home`; `requireMeasured` refuses unmeasured rows
  */
 export function assessOne(cred, now, leadDays, io = {}) {
-    const declared = new Date(cred.expires);
+    // PartyWallet fork seam: Drive never-expiring keys from their required yearly review date.
+    const review = cred.expires === 'never';
+    const clockValue = review ? cred.reviewBy : cred.expires;
+    const declared = new Date(clockValue);
     if (Number.isNaN(declared.getTime())) {
-        return { id: cred.id, state: 'config', detail: `unparseable declared date "${cred.expires}"` };
+        const detail = review
+            ? `missing or unparseable reviewBy "${cred.reviewBy}" for a never-expiring credential`
+            : `unparseable declared date "${cred.expires}"`;
+        return { id: cred.id, state: 'config', detail };
     }
 
     const file = resolveVerifyFrom(cred.verifyFrom, io.home);
-    const { date: actual, reason } = readActualExpiry(file,
+    const { date: actual, reason, never: measuredNever = false } = readActualExpiry(file,
         { run: io.run, fingerprint: cred.fingerprint, signingSubkey: cred.signingSubkey });
     // A row may carry its own lead time, for a credential whose renewal takes longer to reach users.
     const lead = typeof cred.renewalLeadDays === 'number' ? cred.renewalLeadDays : leadDays;
 
     // Drift beats the calendar: if the declaration and the artifact disagree,
     // every day-count below is computed from a number nobody can trust.
-    if (actual && Math.abs(actual.getTime() - declared.getTime()) > 1000) {
+    if (review && actual) {
+        return {
+            id: cred.id,
+            state: 'drift',
+            measured: true,
+            review,
+            detail: `declares never but ${cred.verifyFrom} carries ${actual.toISOString()}`,
+        };
+    }
+    if (!review && actual && Math.abs(actual.getTime() - declared.getTime()) > 1000) {
         return {
             id: cred.id,
             state: 'drift',
@@ -200,12 +220,15 @@ export function assessOne(cred, now, leadDays, io = {}) {
     }
 
     const days = Math.floor((declared.getTime() - now.getTime()) / DAY_MS);
-    const measured = Boolean(actual);
+    const measured = review ? measuredNever : Boolean(actual);
+    const reviewField = review ? { review: true } : {};
     // Where measuring is required, an unreadable artifact is a finding, not a pass on the declared date.
-    if (!measured && io.requireMeasured) return { id: cred.id, state: 'unmeasured', days, measured, reason };
-    if (days < 0) return { id: cred.id, state: 'expired', days, measured, reason };
-    if (days <= lead) return { id: cred.id, state: 'due', days, measured, reason };
-    return { id: cred.id, state: 'current', days, measured, reason };
+    if (!measured && io.requireMeasured) {
+        return { id: cred.id, state: 'unmeasured', days, measured, reason, ...reviewField };
+    }
+    if (days < 0) return { id: cred.id, state: 'expired', days, measured, reason, ...reviewField };
+    if (days <= lead) return { id: cred.id, state: 'due', days, measured, reason, ...reviewField };
+    return { id: cred.id, state: 'current', days, measured, reason, ...reviewField };
 }
 
 export function assess(declaration, now, { requireMeasured = false } = {}) {
@@ -269,14 +292,18 @@ export async function main(argv, { now = new Date(), log = console.log, err = co
             err(`CONFIG    ${f.id}  ${f.detail}`);
         } else if (f.state === 'unmeasured') {
             err(`UNMEASURED ${f.id}  ${f.reason} (${c.verifyFrom})`);
+        // PartyWallet fork seam: Label review deadlines separately from credential expiries.
         } else if (f.state === 'expired') {
-            err(`EXPIRED   ${f.id}  ${-f.days} day(s) ago [${how}] - ${c.what}`);
+            const when = f.review ? `review overdue by ${-f.days} day(s)` : `${-f.days} day(s) ago`;
+            err(`EXPIRED   ${f.id}  ${when} [${how}] - ${c.what}`);
             err(`          breaks: ${c.breaks}`);
         } else if (f.state === 'due') {
-            err(`DUE       ${f.id}  in ${f.days} day(s) [${how}] - ${c.what}`);
+            const when = f.review ? `review due in ${f.days} day(s)` : `in ${f.days} day(s)`;
+            err(`DUE       ${f.id}  ${when} [${how}] - ${c.what}`);
             err(`          breaks: ${c.breaks}`);
         } else {
-            log(`ok        ${f.id}  ${f.days} day(s) left [${how}]`);
+            const when = f.review ? `review in ${f.days} day(s)` : `${f.days} day(s) left`;
+            log(`ok        ${f.id}  ${when} [${how}]`);
         }
         if (c.note && f.state !== 'current') err(`          note: ${c.note}`);
     }
