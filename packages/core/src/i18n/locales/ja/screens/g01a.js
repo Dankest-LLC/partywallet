@@ -50,7 +50,7 @@ const messages = {
     'screen.AmountField.approximateAmount': '≈ {amount} {unit}',
     'screen.AmountField.approximateDexAmount': '≈ {amount} {unit}・DEX価格',
     'screen.BalanceList.openDetails': '{name}の詳細を開く',
-    'screen.BalanceList.quantitySpeech': '{partial, select, true {少なくとも} other {}}{amount} {ticker}{pending, select, true {（承認済み）} other {}}',
+    'screen.BalanceList.quantitySpeech': '{partial, select, true {少なくとも} other {}}{amount} {ticker}{pending, select, true {（確認済み）} other {}}',
     'screen.BalanceList.pendingSpeech': '{amount} {ticker} 保留中',
     'screen.BalanceList.fiatSpeech': '{partial, select, true {少なくとも} other {}}{amount}{market, select, true {、DEX価格} other {}}',
     'screen.BalanceList.balanceHidden': '残高は非表示',
