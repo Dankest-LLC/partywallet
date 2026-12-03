@@ -106,6 +106,7 @@ const messages = {
     'components.demoExitConfirm.exitDemoAndDeleteIts': 'デモを終了して、そのデータを削除しますか？',
     'components.watchOnlyBadge.watchOnlyWallet': 'このウォレットの署名は別のスマートフォンで行います',
     'components.watchOnlyBadge.watchOnly': '別のスマートフォンで署名',
+    'tokenDetail.tabs.actions': '操作',
     'ui.input.capsLockIsOn': 'キャプスロックがオンです',
     'ui.pageHeader.backToPreviousScreen': '前の画面に戻る',
 };

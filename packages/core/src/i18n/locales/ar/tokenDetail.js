@@ -11,7 +11,6 @@
 const messages = {
     'tokenDetail.rangeChange': '{range} التغيير. {change}',
     'tokenDetail.tabs.label': 'عرض العملة أو الرمز المميز',
-    'tokenDetail.tabs.actions': 'الإجراءات',
     'tokenDetail.tabs.details': 'التفاصيل',
     'tokenDetail.tabs.files': 'ملفات',
     'tokenDetail.tabs.history': 'التاريخ',

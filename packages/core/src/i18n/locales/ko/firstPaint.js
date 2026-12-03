@@ -114,6 +114,7 @@ const messages = {
     'components.demoExitConfirm.exitDemoAndDeleteIts': "데모를 종료하고 데이터를 삭제하시겠습니까?",
     'components.watchOnlyBadge.watchOnlyWallet': "다른 휴대전화가 이 지갑의 거래에 서명함",
     'components.watchOnlyBadge.watchOnly': "다른 휴대전화에서 서명",
+    'tokenDetail.tabs.actions': "작업",
     'ui.input.capsLockIsOn': "대문자 잠금이 켜져 있습니다.",
     'ui.pageHeader.backToPreviousScreen': "이전 화면으로 돌아가기",
 };

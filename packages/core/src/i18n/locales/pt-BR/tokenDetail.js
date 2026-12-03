@@ -1,7 +1,6 @@
 const messages = {
     'tokenDetail.rangeChange': 'Variação em {range}. {change}',
     'tokenDetail.tabs.label': 'Visualização de moeda ou token',
-    'tokenDetail.tabs.actions': 'Ações',
     'tokenDetail.tabs.details': 'Detalhes',
     'tokenDetail.tabs.files': 'Arquivos',
     'tokenDetail.tabs.history': 'Histórico',

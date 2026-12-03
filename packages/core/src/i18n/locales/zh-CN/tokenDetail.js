@@ -11,7 +11,6 @@
 const messages = {
     'tokenDetail.rangeChange': '{range}变化：{change}',
     'tokenDetail.tabs.label': '币种或代币视图',
-    'tokenDetail.tabs.actions': '操作',
     'tokenDetail.tabs.details': '详情',
     'tokenDetail.tabs.files': '文件',
     'tokenDetail.tabs.history': '历史',

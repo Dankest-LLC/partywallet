@@ -99,6 +99,7 @@ const messages = {
     'components.demoExitConfirm.exitDemoAndDeleteIts': 'هل تريد الخروج من العرض التوضيحي وحذف بياناته؟',
     'components.watchOnlyBadge.watchOnlyWallet': 'هاتف آخر يوقع لهذه المحفظة',
     'components.watchOnlyBadge.watchOnly': 'علامات على هاتف آخر',
+    'tokenDetail.tabs.actions': 'الإجراءات',
     'ui.input.capsLockIsOn': 'مفتاح تثبيت الأحرف الكبيرة قيد التشغيل',
     'ui.pageHeader.backToPreviousScreen': 'العودة إلى الشاشة السابقة',
 };

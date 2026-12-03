@@ -12,7 +12,6 @@ const messages = {
 
     'tokenDetail.rangeChange': "{range} 변동. {change}",
     'tokenDetail.tabs.label': "코인 또는 토큰 보기",
-    'tokenDetail.tabs.actions': "작업",
     'tokenDetail.tabs.details': "세부 정보",
     'tokenDetail.tabs.files': "파일",
     'tokenDetail.tabs.history': "내역",
