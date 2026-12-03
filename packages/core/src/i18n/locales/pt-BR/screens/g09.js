@@ -284,7 +284,7 @@ const messages = {
     "screen.MultisigCreate.labelSharedCosignerSetup": "Configuração compartilhada do cossignatário",
     "screen.MultisigCreate.helpPasteTheSetupAnotherWalletSharedTo": "Cole a configuração compartilhada por outra carteira para preencher os campos abaixo.",
     "screen.MultisigCreate.importSharedSetup": "Importar configuração compartilhada",
-    "screen.MultisigCreate.helpEnterTheXpubFromTheOtherWallet": "Informe a xpub da outra carteira.",
+    "screen.MultisigCreate.helpEnterTheXpubFromTheOtherWallet": "Informe a chave pública da conta da outra carteira.",
     "screen.MultisigCreate.placeholderXpub6cugruonzsq4": "xpub6CUGRUonZSQ4…",
     "screen.MultisigCreate.helpEnterTheCosignersCompressedPublicKey": "Informe a chave pública compactada do cossignatário.",
     "screen.MultisigCreate.helpEnterThe8CharacterFingerprintOfThe": "Informe a impressão digital de 8 caracteres da carteira do cossignatário, usada pelos signatários para localizar a chave deles.",

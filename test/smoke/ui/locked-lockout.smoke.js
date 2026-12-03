@@ -90,7 +90,7 @@ assert.match(
 );
 assert.match(
     lockedSrc,
-    /nextRemaining > 0\s*\? null\s*: 'Incorrect password\.'/,
+    /nextRemaining > 0\s*\? null\s*\/\/ i18n-ignore: test\/unit\/components\/Locked\.lockoutCopy\.test\.jsx\s*: 'Incorrect password\.'/,
     'field error yields to the live banner during lockout',
 );
 

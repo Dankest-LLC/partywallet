@@ -293,7 +293,7 @@ const messages = {
     "screen.MultisigCreate.labelSharedCosignerSetup": "Shared cosigner setup",
     "screen.MultisigCreate.helpPasteTheSetupAnotherWalletSharedTo": "Paste the setup another wallet shared to fill the fields below.",
     "screen.MultisigCreate.importSharedSetup": "Import Shared Setup",
-    "screen.MultisigCreate.helpEnterTheXpubFromTheOtherWallet": "Enter the xpub from the other wallet.",
+    "screen.MultisigCreate.helpEnterTheXpubFromTheOtherWallet": "Enter the account public key from the other wallet.",
     "screen.MultisigCreate.placeholderXpub6cugruonzsq4": "xpub6CUGRUonZSQ4…",
     "screen.MultisigCreate.helpEnterTheCosignersCompressedPublicKey": "Enter the cosigner's compressed public key.",
     "screen.MultisigCreate.helpEnterThe8CharacterFingerprintOfThe": "Enter the 8-character fingerprint of the cosigner's wallet, used by signers to find their key.",
