@@ -331,7 +331,7 @@ export function LargeMultiSend({
             .then((byChain) => {
                 const chainId = chainIdProp || Object.keys(byChain || {})[0];
                 const from = fixedFrom || byChain?.[chainId]?.[0]?.address;
-                if (!chainId || !from) throw new Error('missing source');
+                if (!chainId || !from) throw new Error('missing source'); // i18n-ignore: internal error the catch below replaces
                 return useConfiguration(chainId, from);
             })
             .catch(() => {
