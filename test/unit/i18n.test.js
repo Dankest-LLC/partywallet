@@ -840,6 +840,8 @@ describe('translations', () => {
             ['settings.notifications.soundName', 'walletDetails.name'],
             // The Settings Wallets page and the wallet menu's Wallets group.
             ['settings.page.walletsList', 'walletMenu.group.wallets'],
+            // Browser Never and desktop or native Never have different auto-lock lifetimes.
+            ['settings.safety.never', 'settings.safety.neverUntilAppCloses'],
             // The Hide Small Balances page's Options tab and the icon dropdown's list of options.
             ['settings.smallBalances.tabOptions', 'ui.iconSelect.options'],
             // The This wallet remove button and the Wallet Details remove page title name the same action.

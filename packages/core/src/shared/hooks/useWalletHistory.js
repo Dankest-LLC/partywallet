@@ -187,7 +187,7 @@ async function walkTokenBatch(messaging, chainId, addresses, chain, { sinceMs, u
             until: untilMs === null ? undefined : Math.floor(untilMs / 1000),
             limit: WALLET_HISTORY_PAGE_LIMIT,
         });
-        if (!answer || !Array.isArray(answer.actions)) throw new Error('history: unexpected answer');
+        if (!answer || !Array.isArray(answer.actions)) throw new Error('history: unexpected answer'); // i18n-ignore: developer-only response error
         let reachedHeld = false;
         for (const action of answer.actions) {
             const index = String(action?.action_index ?? '');
@@ -244,7 +244,7 @@ async function walkNativeBatch(messaging, chainId, addresses, target, { sinceMs,
                     to_height: toHeight === null ? undefined : toHeight,
                     limit: NATIVE_HISTORY_PAGE_LIMIT,
                 });
-                if (!answer || !Array.isArray(answer.transactions)) throw new Error('native history: unexpected answer');
+                if (!answer || !Array.isArray(answer.transactions)) throw new Error('native history: unexpected answer'); // i18n-ignore: developer-only response error
                 const count = Number(answer.sync?.reorg_count);
                 if (Number.isFinite(count)) {
                     if (reorgCount !== null && count !== reorgCount) { restart = true; break; }
@@ -288,7 +288,7 @@ async function walkNativeBatch(messaging, chainId, addresses, target, { sinceMs,
         }
         return { reorgCount, truncatedAtMs: oldestMs, backfilling, historyFromHeight };
     }
-    throw new Error('native history: the tracker reorganized twice during one read');
+    throw new Error('native history: the tracker reorganized twice during one read'); // i18n-ignore: developer-only consistency error
 }
 
 // Whether a route that failed is still resting: a failed or refused read

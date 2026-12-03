@@ -1322,17 +1322,17 @@ function FaucetRequest({ settings, startChainId, activeWallet, activeAccount, on
         let cancelled = false;
         setAddress(null);
         if (!descriptor || !walletId || !accountId || typeof messaging?.getNewestAddress !== 'function') {
-            setAddressState('none');
+            setAddressState('none'); // i18n-ignore: address state identifier
             return undefined;
         }
-        setAddressState('loading');
+        setAddressState('loading'); // i18n-ignore: address state identifier
         Promise.resolve(messaging.getNewestAddress(walletId, descriptor.id, accountId))
             .then((r) => {
                 if (cancelled) return;
                 setAddress(r?.address || null);
                 setAddressState(r?.address ? 'ready' : 'none');
             })
-            .catch(() => { if (!cancelled) setAddressState('none'); });
+            .catch(() => { if (!cancelled) setAddressState('none'); }); // i18n-ignore: address state identifier
         return () => { cancelled = true; };
     }, [messaging, walletId, accountId, descriptor?.id]);
 
