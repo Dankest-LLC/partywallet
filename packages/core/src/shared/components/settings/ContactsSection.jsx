@@ -40,6 +40,7 @@ import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/history.js';
 import '../../../i18n/locales/en/settings.js';
 import '../../../i18n/locales/en/screens/g06.js';
+import '../../../i18n/locales/en/screens/g12.js';
 import '../../../i18n/locales/en/screens/g01d.js';
 
 const CONTACT_ACTIONS = {
@@ -186,7 +187,7 @@ export function useContactsTransfer({ readCount = true } = {}) {
                     {},
                     "Contacts with the same ID will be replaced by the imported records. This can't be undone.",
                 ),
-                confirmLabel: t('screen.ContactsSection.importContacts', {}, 'Import contacts'),
+                confirmLabel: t('screen.Settings.importContacts', {}, 'Import contacts'),
                 danger: true,
             });
             if (!confirmed) return;

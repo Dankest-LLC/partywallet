@@ -79,7 +79,6 @@ const messages = {
     "screen.ContactsSection.empty": "empty",
     "screen.ContactsSection.expectedJsonArray": "Expected a JSON array of contact records.",
     "screen.ContactsSection.fileTooLarge": "File is too large ({size}; max {max}).",
-    "screen.ContactsSection.importContacts": "Import contacts",
     "screen.ContactsSection.importContactsMessage": "Contacts with the same ID will be replaced by the imported records. This can't be undone.",
     "screen.ContactsSection.importContactsTitle": "Import contacts?",
     "screen.ContactsSection.importFile": "Import file",
