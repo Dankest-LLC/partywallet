@@ -514,7 +514,7 @@ jobs:
     needs: [e2e-shard, e2e-custom-servers]
     if: ${{ always() }}
     steps:
-      - name: Every e2e job passed
+      - name: Every e2e shard and leg passed
         env:
           SHARDS: ${{ needs.e2e-shard.result }}
           CUSTOM_SERVERS: ${{ needs.e2e-custom-servers.result }}
