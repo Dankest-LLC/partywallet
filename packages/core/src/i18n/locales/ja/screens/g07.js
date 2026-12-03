@@ -309,7 +309,7 @@ const messages = {
     "screen.HistoryDetailCard.cancelTransactionQuestion": "このトランザクションをキャンセルしますか？",
     "screen.HistoryDetailCard.confirmations": "承認数",
     "screen.HistoryDetailCard.copyReceiptDescription": "貼り付けられるテキスト形式の同じ領収書",
-    "screen.HistoryDetailCard.counterparty": "Counterparty",
+    "screen.HistoryDetailCard.counterparty": "取引相手",
     "screen.HistoryDetailCard.direction": "方向",
     "screen.HistoryDetailCard.dividendHoldersName": "{action} #{index}{tickPart}の保有者",
     "screen.HistoryDetailCard.explorerDescription": "{explorer}エクスプローラー上のこのトランザクション",
