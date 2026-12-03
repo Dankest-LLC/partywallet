@@ -1943,7 +1943,7 @@ function settingsRowGroups({ password, backup, sections = new Map(), onNavigateT
                 ...(typeof onNavigateToAdvanced === 'function' ? [navRow('advanced-action', t('settings.developer.advancedAction'), Icon.DocumentIcon, onNavigateToAdvanced, t('screen.Settings.anyActionFromRawFields', undefined, 'Any action from raw fields'))] : []),
                 ...(typeof onNavigateToActionQueue === 'function' ? [navRow('advanced-queue', t('settings.developer.actionQueue'), Icon.ListIcon, onNavigateToActionQueue, t('commandPalette.actionQueue.subtitle', undefined, 'Compose actions across networks'))] : []),
             ] },
-            { label: t('screen.Settings.app', undefined, 'App'), rows: [
+            { label: t('screen.Settings.appSection', undefined, 'App'), rows: [
                 ...(pwaInstall && pwaInstall.standalone !== true ? [(
                     typeof pwaInstall.install === 'function'
                         ? navRow(
