@@ -32,7 +32,7 @@ const protectedNames = [
     'Apple Watch', 'BarcodeDetector', 'Counterparty', 'Counterwallet', 'DevTools',
     'FreeWallet', 'Google Play', 'PartyWallet', 'Replace-by-Fee', 'getUserMedia',
     'Android', 'Chromium', 'Forkcoin', 'Mainnet', 'Regtest', 'Taproot', 'Testnet',
-    'DeFi', 'iOS', 'localhost', 'Tile', 'xchain-wallet',
+    'DeFi', 'iOS', 'iPhone', 'localhost', 'Tile', 'xchain-wallet',
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',

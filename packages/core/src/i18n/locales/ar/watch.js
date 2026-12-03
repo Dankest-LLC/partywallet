@@ -43,6 +43,8 @@ const messages = {
     'watch.torUnavailable': 'غير متاح أثناء تشغيل توجيه Tor.',
     'watch.openOnPhone': 'فتح على الهاتف',
     'watch.mobileAutopayNotice': 'يعمل الدفع التلقائي فقط عندما يكون XChain Wallet مفتوحًا على هذا الهاتف. لإبقاء الدفع التلقائي قيد التشغيل أثناء غيابك، اترك تطبيق XChain Wallet لسطح المكتب أو ملحق المتصفح قيد التشغيل.',
+    'watch.checkYourPhone': 'تحقق من iPhone الخاص بك',
+    'watch.dismissRequest': 'تجاهل',
 };
 
 export default messages;

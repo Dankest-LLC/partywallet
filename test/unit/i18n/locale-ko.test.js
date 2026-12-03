@@ -26,7 +26,7 @@ const actionNames = new Set([
 ]);
 const staticTickers = new Set(['BTC', 'MYTOKEN', 'TICK1', 'TICK2', 'XCHAIN']);
 const PROTECTED_NAMES = new Set([
-    'XChain Wallet', 'XChain Platform',
+    'XChain Wallet', 'XChain Platform', 'iPhone',
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
