@@ -30,6 +30,8 @@ const TRANSLATION_KEY = /^[a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+$/;
 const TRANSLATION_LITERAL = /['"`][a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+['"`]/;
 const URL_HOST = /^(?:[a-z0-9-]+\.)+(?:com|io|org)$/i;
 const pendingWatchKeys = new Map([
+    ['watch.checkYourPhone', 'WD-266'],
+    ['watch.dismissRequest', 'WD-266'],
     ['watch.title', 'WD-067'],
     ['watch.showWallet', 'WD-064'],
     ['watch.tokens', 'WD-064'],
