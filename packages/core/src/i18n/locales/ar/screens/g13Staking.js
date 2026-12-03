@@ -189,6 +189,7 @@ const messages = {
     'screen.StakingForm.noBitcoinAddress': 'لا يتوفر عنوان Bitcoin لإيداع الحصة منه.',
     'screen.StakingForm.noExistingStake': '✓ لا توجد حصة لهذا المفتاح العام. تم اختيار حصة جديدة.',
     'screen.StakingForm.noKeyYet': 'لا يوجد مفتاح بعد',
+    'screen.StakingForm.notStakeableBody': 'العقد رقم {index} غير قابل للحصة. لم تحدد معاملة نشره مدة تهدئة. لا تتوفر الحصة إلا في العقود التي فُعّلت فيها صراحة عند النشر.',
     'screen.StakingForm.notYetParenthetical': ' (ليس بعد)',
     'screen.StakingForm.oneBlock': '{blocks} كتلة',
     'screen.StakingForm.oraclePublishing': 'نشر بيانات أوراكل',
