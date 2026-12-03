@@ -595,6 +595,7 @@ const messages = {
     'settings.duress.notSaved': '该设备没有保存胁迫密码。它会一直工作，直到应用程序关闭为止，然后就消失了。再次尝试保留它。',
     'settings.duress.couldNotRemove': '该设备没有删除胁迫密码，因此它保持设置状态。再次尝试将其删除。',
     'settings.safety.autoLockTimeout': '自动锁定超时',
+    'settings.safety.never': '绝不',
     'settings.safety.neverUntilAppCloses': '绝不',
     'settings.safety.minutesCustom': '{autolockMinutes}分钟（自定义）',
     'settings.safety.newRecipientTestSendWarning': '新收件人测试发送',
