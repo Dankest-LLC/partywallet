@@ -88,7 +88,6 @@ const messages = {
     "screen.ContactsSection.unsupportedAddressNetwork": "сетью адреса должна быть Bitcoin, Litecoin или Dogecoin, а не \"{chain}\".",
     "screen.ResultScreen.yourTransaction": "Ваша транзакция",
     "screen.ResultScreen.yourWhat": "Ваша {what}",
-    "screen.RouteErrorBoundary.routeRenderFailed": "Не удалось отобразить маршрут",
     "screen.settingsPrimitives.settingsLoadFallback": "Не удалось загрузить настройки. Закройте и снова откройте кошелёк, затем повторите попытку.",
     "screen.settingsPrimitives.settingsUnavailableWithReason": "Настройки недоступны: {text}",
 };

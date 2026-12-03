@@ -81,7 +81,6 @@ const messages = {
     "screen.ContactsSection.unsupportedAddressNetwork": "アドレスのネットワークは「{chain}」ではなく、ビットコイン、ライトコイン、ドージコインのいずれかである必要があります。",
     "screen.ResultScreen.yourTransaction": "あなたのトランザクション",
     "screen.ResultScreen.yourWhat": "あなたの{what}",
-    "screen.RouteErrorBoundary.routeRenderFailed": "ルートの表示に失敗しました",
     "screen.settingsPrimitives.settingsLoadFallback": "設定を読み込めませんでした。ウォレットを閉じて再度開き、もう一度お試しください。",
     "screen.settingsPrimitives.settingsUnavailableWithReason": "設定を利用できません: {text}",
 };
