@@ -22,6 +22,10 @@ const messages = {
     'contacts.profile.birthday.day': '日',
     'contacts.profile.birthday.month': '月',
     'contacts.profile.birthday.year': '年',
+    'contacts.profile.help.website': 'この連絡先のウェブサイトアドレスを入力してください。',
+    'contacts.profile.help.birthdayDay': 'この連絡先が生まれた日を選択してください。',
+    'contacts.profile.help.birthdayMonth': 'この連絡先が生まれた月を選択してください。',
+    'contacts.profile.help.birthdayYear': 'この連絡先が生まれた年を入力するか、空欄のままにしてください。',
     'contacts.profile.addField': '項目を追加',
     'contacts.profile.addFieldHelp':
         '電話番号、メールアドレス、郵便住所、ウェブサイト、または誕生日を追加します。追加した項目はそれぞれ削除できます。',
