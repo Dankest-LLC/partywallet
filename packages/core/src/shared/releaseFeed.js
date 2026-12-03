@@ -32,11 +32,11 @@ export const UPDATE_HOSTS = Object.freeze({
 
 export function parseReleaseFeed(body) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
-        throw new Error('invalid update feed');
+        throw new Error('invalid update feed'); // i18n-ignore: developer-only feed validation error
     }
     const latest = cleanVersion(body.latest);
     if (!SEMVER.test(latest) || !body.channels || typeof body.channels !== 'object' || Array.isArray(body.channels)) {
-        throw new Error('invalid update feed');
+        throw new Error('invalid update feed'); // i18n-ignore: developer-only feed validation error
     }
     const channels = {};
     for (const channel of UPDATE_CHANNELS) {
@@ -44,10 +44,10 @@ export function parseReleaseFeed(body) {
         const entry = body.channels[channel];
         const version = cleanVersion(entry?.version);
         if (!SEMVER.test(version) || isNewerVersion(version, latest)) {
-            throw new Error('invalid update channel');
+            throw new Error('invalid update channel'); // i18n-ignore: developer-only feed validation error
         }
         const url = validUpdateUrl(channel, entry?.url);
-        if (!url) throw new Error('invalid update target');
+        if (!url) throw new Error('invalid update target'); // i18n-ignore: developer-only feed validation error
         channels[channel] = { version, url };
     }
     return { latest, channels };
