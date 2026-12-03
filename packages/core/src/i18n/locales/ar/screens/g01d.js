@@ -88,7 +88,6 @@ const messages = {
     "screen.ContactsSection.unsupportedAddressNetwork": "يجب أن تكون شبكة العنوان Bitcoin أو Litecoin أو Dogecoin، وليس \"{chain}\".",
     "screen.ResultScreen.yourTransaction": "معاملتك",
     "screen.ResultScreen.yourWhat": "{what} الخاص بك",
-    "screen.RouteErrorBoundary.routeRenderFailed": "فشل عرض المسار",
     "screen.settingsPrimitives.settingsLoadFallback": "تعذر تحميل الإعدادات. أغلق المحفظة وأعد فتحها، ثم حاول مرة أخرى.",
     "screen.settingsPrimitives.settingsUnavailableWithReason": "الإعدادات غير متاحة: {text}",
 };

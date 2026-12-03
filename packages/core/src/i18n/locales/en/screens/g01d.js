@@ -90,7 +90,6 @@ const messages = {
     "screen.ContactsSection.unsupportedAddressNetwork": "address network must be bitcoin, litecoin, or dogecoin, not \"{chain}\".",
     "screen.ResultScreen.yourTransaction": "Your transaction",
     "screen.ResultScreen.yourWhat": "Your {what}",
-    "screen.RouteErrorBoundary.routeRenderFailed": "Route render failed",
     "screen.settingsPrimitives.settingsLoadFallback": "Settings couldn't be loaded. Close and reopen the wallet, then try again.",
     "screen.settingsPrimitives.settingsUnavailableWithReason": "Settings unavailable: {text}",
 };

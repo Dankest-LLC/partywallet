@@ -88,7 +88,6 @@ const messages = {
     "screen.ContactsSection.unsupportedAddressNetwork": "주소 네트워크는 \"{chain}\"이(가) 아니라 Bitcoin, Litecoin 또는 Dogecoin이어야 합니다.",
     "screen.ResultScreen.yourTransaction": "내 거래",
     "screen.ResultScreen.yourWhat": "내 {what}",
-    "screen.RouteErrorBoundary.routeRenderFailed": "경로 렌더링 실패",
     "screen.settingsPrimitives.settingsLoadFallback": "설정을 불러오지 못했습니다. 지갑을 닫았다가 다시 열고 다시 시도하세요.",
     "screen.settingsPrimitives.settingsUnavailableWithReason": "설정을 사용할 수 없음: {text}",
 };

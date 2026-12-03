@@ -88,7 +88,6 @@ const messages = {
     "screen.ContactsSection.unsupportedAddressNetwork": "la red de la dirección debe ser Bitcoin, Litecoin o Dogecoin, no \"{chain}\".",
     "screen.ResultScreen.yourTransaction": "Tu transacción",
     "screen.ResultScreen.yourWhat": "Tu {what}",
-    "screen.RouteErrorBoundary.routeRenderFailed": "No se pudo mostrar la ruta",
     "screen.settingsPrimitives.settingsLoadFallback": "No se pudo cargar la configuración. Cierra y vuelve a abrir la cartera e inténtalo de nuevo.",
     "screen.settingsPrimitives.settingsUnavailableWithReason": "Configuración no disponible: {text}",
 };
