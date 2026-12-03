@@ -3,12 +3,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { execFile, spawn } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import bitcoin from 'bitcoinjs-lib';
 
 import { createJobStore, LARGE_MULTI_SEND_JOB_KIND } from '../../packages/core/src/flows/largeMultiSend/jobStore.js';
 import { parseSendCsv } from '../../packages/core/src/flows/largeMultiSend/parseSendCsv.js';
@@ -179,12 +180,31 @@ function storesFor(file) {
     return { jobs, snapshots };
 }
 
-function fakePsbt(request) {
-    return Buffer.from(JSON.stringify(request)).toString('base64url');
-}
-
-function decodeFakePsbt(psbt) {
-    return JSON.parse(Buffer.from(psbt, 'base64url').toString('utf8'));
+function fakePsbt(request, requests) {
+    const txid = request.utxos?.[0]?.txid ?? sha256(JSON.stringify(request)).toString('hex');
+    const network = bitcoin.networks.testnet;
+    const psbt = new bitcoin.Psbt({ network });
+    psbt.addInput({
+        hash: txid,
+        index: request.utxos?.[0]?.vout ?? 0,
+        witnessUtxo: {
+            script: bitcoin.address.toOutputScript(request.sourceAddress, network),
+            value: request.utxos?.[0]?.value ?? 100_000_000,
+        },
+    });
+    if (request.customOutputs) {
+        for (const output of request.customOutputs) psbt.addOutput(output);
+    } else {
+        const inner = bitcoin.script.compile([Buffer.from(request.data, 'utf8')]);
+        const plain = Buffer.concat([Buffer.from('XCHN'), inner]);
+        const cipher = createCipheriv('aes-128-ctr', txid.slice(0, 16), txid.slice(16, 32));
+        const payload = Buffer.concat([cipher.update(plain), cipher.final()]);
+        psbt.addOutput({ script: bitcoin.script.compile([bitcoin.opcodes.OP_RETURN, payload]), value: 0 });
+        psbt.addOutput({ address: request.change, value: 1 });
+    }
+    const encoded = psbt.toHex();
+    requests.set(encoded, request);
+    return encoded;
 }
 
 function actionRows(actionString) {
@@ -201,6 +221,19 @@ function actionRows(actionString) {
 }
 
 function fakeRuntime({ network, storedJob = null }) {
+    const requests = new Map();
+    for (const batch of storedJob?.batches ?? []) {
+        const carried = { data: batch.actionString };
+        for (const encoded of [batch.signedHex, batch.txHex, batch.revealTxHex]) {
+            if (encoded) requests.set(encoded, carried);
+        }
+        if (batch.fundingTxHex) requests.set(batch.fundingTxHex, {});
+    }
+    const decodeFakePsbt = (psbt) => {
+        const request = requests.get(psbt);
+        if (!request) throw new Error('unknown fake PSBT');
+        return request;
+    };
     const balances = new Map();
     const source = storedJob?.from ?? deterministicP2pkh('large-proof-source');
     const total = storedJob?.proof?.total ?? '0';
@@ -224,13 +257,13 @@ function fakeRuntime({ network, storedJob = null }) {
             async createTx(request) {
                 if (request.customOutputs) {
                     return {
-                        psbt: fakePsbt(request),
+                        psbt: fakePsbt(request, requests),
                         outputs: request.customOutputs.map((output, vout) => ({
                             ...output, vout, scriptPubKey: `fake-script-${vout}`,
                         })),
                     };
                 }
-                return { psbt: fakePsbt(request), encoding: 'OP_RETURN' };
+                return { psbt: fakePsbt(request, requests), encoding: 'OP_RETURN' };
             },
             async broadcastTx(txHex) {
                 broadcasts.push(txHex);
@@ -241,9 +274,16 @@ function fakeRuntime({ network, storedJob = null }) {
         wallet: {
             decomposePsbt(psbt) {
                 const request = decodeFakePsbt(psbt);
+                const funding = request.utxos?.[0];
                 return {
-                    inputs: [{}],
-                    outputs: (request.customOutputs ?? []).map((output, vout) => ({ ...output, vout })),
+                    // A batch spends exactly its funding output and pays a data output plus change.
+                    inputs: [funding ? { prevTxHash: funding.txid, prevTxIndex: funding.vout } : {}],
+                    outputs: request.customOutputs
+                        ? request.customOutputs.map((output, vout) => ({ ...output, vout }))
+                        : [
+                            { address: null, value: 0, scriptPubKeyHex: '6a00', vout: 0 },
+                            { address: request.change, value: 1, vout: 1 },
+                        ],
                 };
             },
         },

@@ -454,6 +454,66 @@ describe('SignApproval signPsbt intent', () => {
         ));
         closeSpy.mockRestore();
     });
+
+    it('does not treat an address in a memo as explaining a payment output', async () => {
+        const attacker = 'bcrt1qattackeraddress';
+        messaging.parsePsbt.mockResolvedValue({
+            decomposed: {
+                inputs: [{ address: 'bcrt1qownaddressownaddress', value: 150000 }],
+                outputs: [
+                    { address: attacker, value: 149000, scriptType: 'p2wpkh' },
+                    { address: 'bcrt1qownaddressownaddress', value: 500, scriptType: 'p2wpkh' },
+                ],
+            },
+            action: { actionString: 'MINT|1|JDOG|1', action: 'MINT', version: 1 },
+            actionDecodeReason: null,
+        });
+        messaging.describeAction.mockResolvedValue({
+            summary: 'Mint 1 JDOG.',
+            details: [{ label: 'Memo', value: `send proceeds to ${attacker}` }],
+            warnings: [],
+        });
+
+        render(<SignApproval id="memo-output" kind="signPsbt" payload={{
+            chainId: 'bitcoin-regtest', payload: { psbtHex: 'deadbeefcafe' },
+        }} onReject={() => {}} />);
+
+        const status = await screen.findByTestId('confirm-status');
+        expect(status).toHaveAttribute('data-tone', 'danger');
+        expect(status).toHaveTextContent('does not explain');
+    });
+
+    it('shows the native amount paid to a decoded destination', async () => {
+        render(<SignApproval id="shown-output" kind="signPsbt" payload={{
+            chainId: 'bitcoin-regtest', payload: { psbtHex: 'deadbeefcafe' },
+        }} onReject={() => {}} />);
+
+        const facts = await screen.findByTestId('confirm-facts');
+        expect(facts).toHaveTextContent('Pays to bcrt1qrecipientrecipient');
+        expect(facts).toHaveTextContent('0.001 BTC');
+    });
+
+    it('lists a valued script output by its position and leaves out the zero-value data output', async () => {
+        messaging.parsePsbt.mockResolvedValue({
+            ...DEFAULT_PARSED_PSBT,
+            decomposed: {
+                ...DEFAULT_PARSED_PSBT.decomposed,
+                outputs: [
+                    { address: null, value: 0, scriptPubKeyHex: '6a04deadbeef' },
+                    { address: 'bcrt1qrecipientrecipient', value: 100000 },
+                    { address: 'bcrt1qownaddressownaddress', value: 49000 },
+                    { address: null, value: 500, scriptPubKeyHex: '5121' },
+                ],
+            },
+        });
+        render(<SignApproval id="data-output" kind="signPsbt" payload={{
+            chainId: 'bitcoin-regtest', payload: { psbtHex: 'deadbeefcafe' },
+        }} onReject={() => {}} />);
+
+        const facts = await screen.findByTestId('confirm-facts');
+        expect(facts).toHaveTextContent('Pays to unidentified script 4');
+        expect(facts).not.toHaveTextContent('unidentified script 1');
+    });
 });
 
 describe('SignApproval 360x600 layout', () => {

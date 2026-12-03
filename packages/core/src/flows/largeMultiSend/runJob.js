@@ -4,13 +4,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { multipartFundingEncoderOpts } from '../multipartFundingOpts.js';
-import { assertCarrierBinding } from 'xchain-sdk/src/carrier/bind_action_carrier.js';
+import {
+    assertCarrierBinding,
+    assertPhaseFundingBound,
+} from 'xchain-sdk/src/carrier/bind_action_carrier.js';
 import { assertRevealInputsBound } from 'xchain-sdk/src/carrier/bind_reveal_inputs.js';
+import { hexToBytes } from '@noble/hashes/utils';
 import { matchFundingOutputs } from '../multipartFundingMatch.js';
 import { isAlreadyOnNetworkRejection } from '../broadcastPermanence.js';
 import { checkEnvelopeReveal } from '../envelopeRevealCheck.js';
 import { inclusionOf, utxoListOf } from '../txInclusionProbe.js';
 import { sendBatchEncoderOptions } from '../sendBatchCapacity.js';
+import { assertSelfFundingBuild, assertSpendBound } from '../buildGuards/ownSpend.js';
 
 const MAX_FUNDING_OUTPUTS = 24;
 const CONFIRMATION_POLL_MS = 15_000;
@@ -379,6 +384,13 @@ async function ensureFunding(ctx) {
         const values = wave.map((batch) => valueByIndex.get(batch.index));
         const request = multipartFundingEncoderOpts({ source: ctx.source, pieceValues: values, rate });
         const encoded = await ctx.sdk.encoder.createTx(request);
+        assertSelfFundingBuild({
+            decomposePsbt: (hex) => ctx.sdk.wallet.decomposePsbt(hex),
+            psbtHex: encoded.psbt,
+            expectedOutputs: request.customOutputs,
+            ownAddress: ctx.source.address,
+            label: 'large multi-send funding',
+        });
         const signed = await sign(ctx, encoded.psbt);
         const outputs = matchFundingOutputs(
             request.customOutputs,
@@ -540,17 +552,71 @@ function assertDataAction(ctx, batch, encoded, { reveal = false } = {}) {
             label: `large multi-send batch ${batch.index}`,
             ...(reveal ? { allowRevealTag: true } : {}),
         });
+        const encoding = String(encoded.encoding || '').toUpperCase();
+        const carrierType = encoding === 'P2SH' ? 'p2sh' : 'p2wsh';
+        const phaseFunding = ['P2SH', 'P2WSH'].includes(encoding)
+            ? (ctx.sdk.wallet.decomposePsbt(encoded.psbt)?.outputs || [])
+                .filter((output) => output?.scriptType === carrierType
+                    && output?.address !== ctx.source.address)
+                .map((output) => ({
+                    script: hexToBytes(String(output.scriptPubKeyHex || '')),
+                    value: output.value,
+                }))
+            : [];
+        assertPhaseFundingBound({
+            phaseFunding,
+            carrierScripts: encoded.carrierScripts,
+            encoding,
+            network: carrierNetwork(ctx),
+            label: `large multi-send batch ${batch.index}`,
+        });
     } catch {
         throw mismatch(batch);
     }
 }
 
-function assertPlannedAction(ctx, batch, encoded) {
-    if (ctx.job.carrier === 'envelope') {
-        assertEnvelopeAction(ctx, batch, encoded);
-        return;
+// Bind the batch's inputs to its funding output (a reveal's inputs are bound
+// by assertRevealInputsBound) and refuse any output that is not change, a
+// zero-value data output, or this lane's carrier.
+function assertBatchSpend(ctx, batch, encoded, { reveal = false, twoStepCommit = false } = {}) {
+    const encoding = String(encoded?.encoding || '').toUpperCase();
+    const carrierType = encoding === 'P2SH' ? 'p2sh' : 'p2wsh';
+    const bound = (out, index) => {
+        if (reveal) return false;
+        if (isChunkEncoding(encoding)) return out?.scriptType === carrierType;
+        if (twoStepCommit) return out?.scriptType === 'p2tr';
+        return ctx.job.carrier === 'envelope' && index === encoded?.envelope?.commitVout;
+    };
+    try {
+        assertSpendBound({
+            decomposePsbt: (hex) => ctx.sdk.wallet.decomposePsbt(hex),
+            psbtHex: encoded?.psbt,
+            outpoint: reveal ? null : batch.fundingOutpoint,
+            ownAddresses: [ctx.source.address],
+            label: `large multi-send batch ${batch.index}`,
+            bound,
+            ...(twoStepCommit ? { boundCount: 1 } : {}),
+        });
+    } catch {
+        throw mismatch(batch);
     }
-    assertDataAction(ctx, batch, encoded);
+}
+
+async function stopUnless(ctx, batch, check) {
+    try {
+        check();
+        return true;
+    } catch (error) {
+        await patchBatch(ctx, batch.index, { state: 'stopped', stopReason: error.code });
+        await report(ctx.onProgress, 'stopped', { batchIndex: batch.index, reason: error.code });
+        return false;
+    }
+}
+
+function assertPlannedAction(ctx, batch, encoded) {
+    if (ctx.job.carrier === 'envelope') assertEnvelopeAction(ctx, batch, encoded);
+    else assertDataAction(ctx, batch, encoded);
+    assertBatchSpend(ctx, batch, encoded);
 }
 
 function batchEncoderOpts(ctx, batch, envelopeCommitHex) {
@@ -582,6 +648,10 @@ async function composeAndSign(ctx, batch) {
     let encoded = await ctx.sdk.encoder.createTx(request);
     let commit = null;
     if (request.options.twoStepEnvelope === true) {
+        const twoStepCommit = encoded;
+        if (!await stopUnless(ctx, batch, () => assertBatchSpend(ctx, batch, twoStepCommit, {
+            twoStepCommit: true,
+        }))) return null;
         commit = await sign(ctx, encoded.psbt);
         const reveal = await ctx.sdk.encoder.createTx(
             batchEncoderOpts(ctx, batch, commit.txHex),
@@ -592,13 +662,8 @@ async function composeAndSign(ctx, batch) {
             revealPsbt: reveal.psbt,
         };
     }
-    try {
-        assertPlannedAction(ctx, batch, encoded);
-    } catch (error) {
-        await patchBatch(ctx, batch.index, { state: 'stopped', stopReason: error.code });
-        await report(ctx.onProgress, 'stopped', { batchIndex: batch.index, reason: error.code });
-        return null;
-    }
+    const planned = encoded;
+    if (!await stopUnless(ctx, batch, () => assertPlannedAction(ctx, batch, planned))) return null;
 
     commit ??= await sign(ctx, encoded.psbt);
     let carrier = commit;
@@ -686,6 +751,7 @@ async function composeAndSignChunkReveal(ctx, batch) {
             ...encoded,
             encoding: current.encoding,
         }, { reveal: true });
+        assertBatchSpend(ctx, current, encoded, { reveal: true });
         assertRevealInputsBound({
             psbt: encoded.psbt,
             commitTxHex: current.commitTxHex ?? current.txHex,

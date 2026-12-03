@@ -81,6 +81,7 @@ import {
     getTokenInfo,
 } from './index.js';
 import { signingPathLines } from './signingPathLines.js';
+import { explainedOutputAddresses } from './psbtOutputExplain.js';
 import shared from './approval.module.css';
 import styles from './SignApproval.module.css';
 
@@ -771,18 +772,16 @@ export function SignApproval({ id, kind, payload, onReject }) {
                 : `Input ${Number(path.inputIndex) + 1} asks for a signature that leaves part of the transaction open to change after you sign.`;
         }).find(Boolean) || null
         : null;
-    const explainedOutputAddresses = new Set((formattedIntent?.details || []).flatMap((detail) => {
-        const value = String(detail?.value || '');
-        return (psbtIntent.decomposed?.outputs || [])
-            .map((output) => output?.address)
-            .filter((address) => address && value.includes(address));
-    }));
+    const explainedAddresses = explainedOutputAddresses(
+        formattedIntent?.details,
+        psbtIntent.decomposed?.outputs,
+    );
     const unexplainedOutput = kind === 'signPsbt' && psbtIntent.action && formattedIntent
         ? (psbtIntent.decomposed?.outputs || []).find((output) => (
             output?.address
             && !psbtIntent.ownAddresses.has(output.address)
             && output.address !== psbtIntent.feeDestination
-            && !explainedOutputAddresses.has(output.address)
+            && !explainedAddresses.has(output.address)
             && output.scriptType !== 'p2sh'
             && output.scriptType !== 'p2wsh'
         )) || null
@@ -1026,6 +1025,26 @@ export function SignApproval({ id, kind, payload, onReject }) {
         value: shownFeeText,
         testId: 'confirm-fee-network',
     }] : [];
+    const psbtPaymentFacts = kind === 'signPsbt' && psbtIntent.action
+        ? (psbtIntent.decomposed?.outputs || [])
+            .map((output, index) => ({ output, index }))
+            // A zero-value output with no address (the action's data output) moves no coin.
+            .filter(({ output }) => (output?.address
+                ? !psbtIntent.ownAddresses.has(output.address)
+                : String(output?.value ?? '') !== '0'))
+            .map(({ output, index }) => {
+                const destination = output?.address || `unidentified script ${index + 1}`;
+                return {
+                    key: `psbt-payment-${index}`,
+                    label: output?.address === psbtIntent.feeDestination
+                        ? `Service fee to ${destination}`
+                        : `Pays to ${destination}`,
+                    value: output?.value === undefined || output?.value === null
+                        ? 'Unknown amount'
+                        : amountLabel(output.value, descriptor),
+                };
+            })
+        : [];
     const signedText = kind === 'signMessage'
         ? String(resolvedPayload?.payload?.message ?? '')
         : '';
@@ -1112,6 +1131,7 @@ export function SignApproval({ id, kind, payload, onReject }) {
             label: 'Confirmation',
             value: t('extension.sign.confirmThreshold'),
         }] : []),
+        ...psbtPaymentFacts,
         ...feeFactRows,
     ];
     const confirmationFacts = messageSigningFacts || generalConfirmationFacts;

@@ -58,6 +58,7 @@ import {
     cleanVersion,
     isNewerVersion,
     parseReleaseFeed,
+    updateDestinationFor,
 } from '../../releaseFeed.js';
 import '../../../i18n/locales/en/history.js';
 import '../../../i18n/locales/en/settings.js';
@@ -440,7 +441,7 @@ export async function checkShellForUpdates(shell, env = globalThis) {
         return {
             status: 'available',
             version: release.version,
-            getUpdate: updateActionFor(channel, release.url, env),
+            getUpdate: updateActionFor(channel, release.version, env),
         };
     }
 
@@ -511,7 +512,7 @@ async function fetchReleaseFeed(env) {
     return parseReleaseFeed(JSON.parse(text));
 }
 
-function updateActionFor(channel, url, env) {
+function updateActionFor(channel, version, env) {
     if (channel === 'desktop-direct') {
         return async () => {
             if (typeof env.xchainWalletUpdater?.install !== 'function') {
@@ -529,7 +530,9 @@ function updateActionFor(channel, url, env) {
             }
         };
     }
-    return () => openExternal(url, env);
+    // Keep destinations in the build and accept only versions from the feed.
+    const destination = updateDestinationFor(channel, version) || WEB_WALLET_URL;
+    return () => openExternal(destination, env);
 }
 
 function openExternal(url, env) {

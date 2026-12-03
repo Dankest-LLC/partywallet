@@ -44,6 +44,7 @@ const shellRequires = SDK_ANCHOR_SHELLS.map((shell) =>
  * @type {Record<string, string[]>}
  */
 export const SDK_DEEP_PATHS = {
+    actionCarrierBinding: ['src/carrier/bind_action_carrier.js'],
     coins: ['src/coins/index.js'],
     decoder: ['src/decoder/index.js'],
     derivation: ['src/protocol/derivation.js', 'src/derivation.js'],
@@ -65,6 +66,7 @@ export const SDK_DEEP_PATHS = {
     protocolConstants: ['src/protocol/constants.js'],
     protocolNetworks: ['src/protocol/networks.js', 'src/networks.js'],
     protocolValidator: ['src/protocol/validator.js', 'src/validator.js'],
+    revealInputsBinding: ['src/carrier/bind_reveal_inputs.js'],
     utility: ['src/utils/utility.js', 'src/utility.js'],
     wallet: ['src/wallet.js'],
     xchainSdkIndex: ['index.js'],

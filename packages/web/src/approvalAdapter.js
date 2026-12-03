@@ -43,6 +43,18 @@ const SITE_METHODS = Object.freeze({
 });
 
 const MAX_PASSWORD_ATTEMPTS = 3;
+const TRANSPORT_OWNED_PARAMS = new Set([
+    'origin', 'appName', 'appIcon', 'siteIcon', 'requesterTabId', 'linkOrigin',
+]);
+
+function linkRequestParams(params) {
+    const safe = Object.create(null);
+    if (!params || typeof params !== 'object') return safe;
+    for (const key of Object.keys(params)) {
+        if (!TRANSPORT_OWNED_PARAMS.has(key)) safe[key] = params[key];
+    }
+    return safe;
+}
 
 function requestOrigin(request) {
     try {
@@ -105,9 +117,10 @@ export function createSiteRequestRunner({
 
             const attempt = async () => {
                 const outcome = await send(method, {
-                    ...request.params,
+                    ...linkRequestParams(request.params),
                     origin,
                     appName: request.app?.name,
+                    linkOrigin: true,
                 }).then(
                     (result) => ({ ok: true, result }),
                     (err) => ({ failure: err }),

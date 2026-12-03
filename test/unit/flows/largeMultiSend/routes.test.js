@@ -4,12 +4,20 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { assertCarrierBinding, carrierActions } = vi.hoisted(() => ({
+vi.mock('../../../../packages/core/src/flows/buildGuards/ownSpend.js',
+    async () => (await import('../buildGuards/guardStubs.js')).ownSpendStub());
+vi.mock('../../../../packages/core/src/flows/buildGuards/multipartPiece.js',
+    async () => (await import('../buildGuards/guardStubs.js')).multipartPieceStub());
+
+const { assertCarrierBinding, assertPhaseFundingBound, carrierActions } = vi.hoisted(() => ({
     assertCarrierBinding: vi.fn(),
+    assertPhaseFundingBound: vi.fn(),
     carrierActions: new Map(),
 }));
 
-vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({ assertCarrierBinding }));
+vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({
+    assertCarrierBinding, assertPhaseFundingBound,
+}));
 vi.mock('xchain-sdk/src/carrier/bind_reveal_inputs.js', () => ({
     assertRevealInputsBound: vi.fn(),
 }));

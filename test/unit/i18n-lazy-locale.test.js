@@ -81,24 +81,19 @@ describe('lazy locale loading', () => {
         expect(document.documentElement.dir).toBe('ltr');
     });
 
-    test('a pick after a failed chunk load imports a fresh URL and applies the locale', async () => {
+    test('a pick after a failed chunk load retries the pinned loader URL', async () => {
         const i18n = await import('../../packages/core/src/i18n/index.js');
-        // A retry URL must share the i18n module's scheme and host. The base
-        // is a variable so Vite does not rewrite this into an asset URL.
-        const testModuleUrl = import.meta.url;
-        const chunkUrl = new URL('../../packages/core/src/i18n/locales/xx-retry/index.js', testModuleUrl).href;
         const dictionary = { 'common.back': 'Retour' };
         let calls = 0;
         // Rejects once then resolves, the way a network blip behaves.
         const loader = vi.fn(() => {
             calls += 1;
             if (calls === 1) {
-                return Promise.reject(new TypeError(`Failed to fetch dynamically imported module: ${chunkUrl}`));
+                return Promise.reject(new TypeError('Failed to fetch dynamically imported module'));
             }
             return Promise.resolve(dictionary);
         });
-        const freshImport = vi.fn(async () => ({ default: dictionary }));
-        i18n.__setLazyLocaleLoadersForTests({ './locales/xx-retry/index.js': loader }, freshImport);
+        i18n.__setLazyLocaleLoadersForTests({ './locales/xx-retry/index.js': loader });
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         document.documentElement.dir = 'ltr';
 
@@ -109,69 +104,20 @@ describe('lazy locale loading', () => {
         expect(await i18n.setLocale('xx-retry')).toBe('xx-retry');
         expect(i18n.getLocale()).toBe('xx-retry');
         expect(i18n.t('common.back')).toBe('Retour');
-        // The browser replays a failed module URL, so the retry never goes
-        // back through the same importer: it imports the chunk URL under a
-        // fresh query.
-        expect(loader).toHaveBeenCalledTimes(1);
-        expect(freshImport).toHaveBeenCalledTimes(1);
-        const retried = new URL(freshImport.mock.calls[0][0]);
-        expect(retried.searchParams.get('locale-retry')).toBeTruthy();
-        retried.search = '';
-        expect(retried.href).toBe(chunkUrl);
-        warn.mockRestore();
-    });
-
-    test('a chunk that keeps failing keeps English and each retry uses a new URL', async () => {
-        const i18n = await import('../../packages/core/src/i18n/index.js');
-        // A browser that cached the failure: the importer never resolves again.
-        const loader = vi.fn(() => Promise.reject(new TypeError('Importing a module script failed.')));
-        const seen = [];
-        let online = false;
-        const freshImport = vi.fn(async (url) => {
-            seen.push(url);
-            if (!online) throw new TypeError(`Failed to fetch dynamically imported module: ${url}`);
-            return { default: { 'common.back': 'Zurück' } };
-        });
-        i18n.__setLazyLocaleLoadersForTests({ './locales/xx-sticky/index.js': loader }, freshImport);
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-        expect(await i18n.setLocale('xx-sticky')).toBe('en');
-        expect(await i18n.setLocale('xx-sticky')).toBe('en');
-        online = true;
-        expect(await i18n.setLocale('xx-sticky')).toBe('xx-sticky');
-        expect(i18n.t('common.back')).toBe('Zurück');
-        expect(loader).toHaveBeenCalledTimes(1);
-        expect(seen).toHaveLength(2);
-        expect(seen[0]).not.toBe(seen[1]);
-        // With no URL in the message, the glob path resolves against the
-        // i18n module, and a retry URL never stacks a second retry query.
-        for (const url of seen) {
-            const parsed = new URL(url);
-            expect(parsed.pathname.endsWith('/i18n/locales/xx-sticky/index.js')).toBe(true);
-            expect(parsed.searchParams.getAll('locale-retry')).toHaveLength(1);
-        }
-        warn.mockRestore();
-    });
-
-    test('a failed chunk named on another origin is never imported by URL', async () => {
-        const i18n = await import('../../packages/core/src/i18n/index.js');
-        let calls = 0;
-        const loader = vi.fn(() => {
-            calls += 1;
-            if (calls === 1) {
-                return Promise.reject(new TypeError('Failed to fetch dynamically imported module: https://cdn.example.net/locales/xx-remote/index.js'));
-            }
-            return Promise.resolve({ 'common.back': 'Atrás' });
-        });
-        const freshImport = vi.fn(async () => ({ default: {} }));
-        i18n.__setLazyLocaleLoadersForTests({ './locales/xx-remote/index.js': loader }, freshImport);
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-        expect(await i18n.setLocale('xx-remote')).toBe('en');
-        expect(await i18n.setLocale('xx-remote')).toBe('xx-remote');
-        // The retry goes back through the bundler's own loader instead.
-        expect(freshImport).not.toHaveBeenCalled();
         expect(loader).toHaveBeenCalledTimes(2);
+        warn.mockRestore();
+    });
+
+    test('a chunk that keeps failing keeps English without a variable importer', async () => {
+        const i18n = await import('../../packages/core/src/i18n/index.js');
+        const loader = vi.fn(() => Promise.reject(new TypeError('Importing a module script failed.')));
+        i18n.__setLazyLocaleLoadersForTests({ './locales/xx-sticky/index.js': loader });
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        expect(await i18n.setLocale('xx-sticky')).toBe('en');
+        expect(await i18n.setLocale('xx-sticky')).toBe('en');
+        expect(loader).toHaveBeenCalledTimes(2);
+        expect(i18n.enableLocaleChunkRetry).toBeUndefined();
         warn.mockRestore();
     });
 

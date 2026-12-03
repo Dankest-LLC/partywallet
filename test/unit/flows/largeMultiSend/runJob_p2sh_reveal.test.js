@@ -6,12 +6,15 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { assertCarrierBinding, assertRevealInputsBound } = vi.hoisted(() => ({
+const { assertCarrierBinding, assertPhaseFundingBound, assertRevealInputsBound } = vi.hoisted(() => ({
     assertCarrierBinding: vi.fn(),
+    assertPhaseFundingBound: vi.fn(),
     assertRevealInputsBound: vi.fn(),
 }));
 
-vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({ assertCarrierBinding }));
+vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({
+    assertCarrierBinding, assertPhaseFundingBound,
+}));
 vi.mock('xchain-sdk/src/carrier/bind_reveal_inputs.js', () => ({ assertRevealInputsBound }));
 
 import { runJob } from '../../../../packages/core/src/flows/largeMultiSend/runJob.js';
@@ -76,7 +79,15 @@ function harness(initial = job()) {
     const sdk = {
         encoder,
         wallet: {
-            decomposePsbt: vi.fn(() => ({ inputs: [{}], outputs: [] })),
+            // The commit spends its funding output into one P2SH carrier plus change;
+            // the reveal returns the carrier value to the source.
+            decomposePsbt: vi.fn((psbt) => (psbt === 'commit-psbt' ? {
+                inputs: [{ prevTxHash: FUNDING.txid, prevTxIndex: FUNDING.vout }],
+                outputs: [
+                    { address: null, scriptPubKeyHex: `a914${'11'.repeat(20)}87`, scriptType: 'p2sh', value: 546 },
+                    { address: SOURCE.address, value: 9000 },
+                ],
+            } : { inputs: [{}], outputs: [{ address: SOURCE.address, value: 500 }] })),
         },
         decoder: {
             assertCarrierBinding: vi.fn(() => {
@@ -102,6 +113,7 @@ function harness(initial = job()) {
 describe('runJob P2SH reveal lifecycle', () => {
     beforeEach(() => {
         assertCarrierBinding.mockClear();
+        assertPhaseFundingBound.mockReset();
         assertRevealInputsBound.mockClear();
     });
 
@@ -207,5 +219,47 @@ describe('runJob P2SH reveal lifecycle', () => {
             allowRevealTag: true,
         }));
         expect(h.sdk.decoder.assertCarrierBinding).not.toHaveBeenCalled();
+    });
+
+    it('stops before signing a reveal that pays an output beside change', async () => {
+        const h = harness();
+        const honest = h.sdk.wallet.decomposePsbt.getMockImplementation();
+        h.sdk.wallet.decomposePsbt.mockImplementation((psbt) => (psbt === 'reveal-psbt' ? {
+            inputs: [{}],
+            outputs: [
+                { address: SOURCE.address, value: 500 },
+                { address: 'nAttackerAddress', value: 9000 },
+            ],
+        } : honest(psbt)));
+
+        const result = await runJob(h.options);
+
+        expect(result.status).toBe('stopped');
+        expect(h.signer.signPsbt.mock.calls.map(([args]) => args.psbtHex)).toEqual(['commit-psbt']);
+        expect(h.broadcasts).toEqual(['commit-hex']);
+    });
+
+    it('stops before signing when a carrier-shaped output is not bound', async () => {
+        const h = harness();
+        h.sdk.wallet.decomposePsbt.mockReturnValue({
+            inputs: [{}],
+            outputs: [
+                { address: null, scriptPubKeyHex: `a914${'11'.repeat(20)}87`, scriptType: 'p2sh', value: 546 },
+                { address: null, scriptPubKeyHex: `a914${'ff'.repeat(20)}87`, scriptType: 'p2sh', value: 90000 },
+            ],
+        });
+        assertPhaseFundingBound.mockImplementationOnce(() => {
+            throw new Error('unbound phase funding');
+        });
+
+        const result = await runJob(h.options);
+
+        expect(result.status).toBe('stopped');
+        expect(assertPhaseFundingBound).toHaveBeenCalledWith(expect.objectContaining({
+            encoding: 'P2SH',
+            phaseFunding: expect.any(Array),
+        }));
+        expect(assertPhaseFundingBound.mock.calls[0][0].phaseFunding).toHaveLength(2);
+        expect(h.signer.signPsbt).not.toHaveBeenCalled();
     });
 });

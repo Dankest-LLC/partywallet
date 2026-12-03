@@ -35,6 +35,7 @@ import {
     parseManifest,
     parseUpdateInfo,
     RELEASE_FEED_BASE_URL,
+    RELEASE_LISTING_URLS,
     releaseFeedRejection,
     sweep,
     verifyManifestSignature,
@@ -51,6 +52,7 @@ import {
     UPDATE_CHANNELS as ABOUT_CHANNELS,
     UPDATE_FEED_MAX_BYTES as ABOUT_FEED_MAX_BYTES,
     UPDATE_HOSTS as ABOUT_HOSTS,
+    UPDATE_LISTING_URLS as ABOUT_LISTING_URLS,
 } from '../../../packages/core/src/shared/releaseFeed.js';
 import { UPDATE_FEED_BASE_URL as DESKTOP_FEED_BASE_URL }
     from '../../../packages/desktop/main/updater.js';
@@ -808,6 +810,8 @@ function clientVerdict(pointerText, manifests, artifacts) {
 {
     assert.equal(RELEASE_FEED_BASE_URL, DESKTOP_FEED_BASE_URL,
         'the standalone sweep maps the same public feed root as the desktop updater');
+    assert.deepEqual(RELEASE_LISTING_URLS, ABOUT_LISTING_URLS,
+        'the standalone sweep pins the same store listings as About');
 
     const base = {
         latest: '1.2.3',
@@ -869,7 +873,7 @@ function clientVerdict(pointerText, manifests, artifacts) {
 }
 
 {
-    const apk = 'wallet-0.333.1.apk';
+    const apk = 'xchain-wallet-v0.333.1.apk';
     const releaseBody = (url = `${DESKTOP_FEED_BASE_URL}android/${apk}`, version = '0.333.1') => JSON.stringify({
         latest: '0.333.1',
         channels: { 'android-direct': { version, url } },
@@ -912,7 +916,25 @@ function clientVerdict(pointerText, manifests, artifacts) {
 }
 
 {
-    const apk = 'wallet-0.333.1.apk';
+    const body = JSON.stringify({
+        latest: '0.333.1',
+        channels: {
+            chrome: {
+                version: '0.333.1',
+                url: `https://${ABOUT_HOSTS.chrome[0]}/detail/attacker-extension-id`,
+            },
+        },
+    });
+    buildFeed(root, {
+        rootFiles: { 'releases.json': body },
+        manifests: { 'v0.333.1': [] },
+    });
+    assert.deepEqual(codes(sweep(root)), ['FEED-TARGET-UNPINNED'],
+        'a feed cannot choose a different listing on an allowed host');
+}
+
+{
+    const apk = 'xchain-wallet-v0.333.1.apk';
     const feedAt = (path) => JSON.stringify({
         latest: '0.333.1',
         channels: { 'android-direct': { version: '0.333.1', url: `${DESKTOP_FEED_BASE_URL}${path}` } },
@@ -929,11 +951,14 @@ function clientVerdict(pointerText, manifests, artifacts) {
     };
 
     const altered = shadowFeed('altered-apk');
-    assert.deepEqual(codes(altered), ['POINTER-HASH'],
-        'a release-feed target in an unswept directory under a signed name is hashed, not trusted by name');
-    assert.match(altered.findings[0].detail, /v0\.333\.1 manifest does not record/);
-    assert.deepEqual(codes(shadowFeed('signed-apk')), [],
-        'the same path holding the signed bytes is clean');
+    assert.deepEqual(codes(altered), ['FEED-TARGET-UNPINNED', 'POINTER-HASH'],
+        'a noncanonical target is reported and its bytes are still checked against the manifest');
+    assert.match(
+        altered.findings.find((finding) => finding.code === 'POINTER-HASH')?.detail || '',
+        /v0\.333\.1 manifest does not record/,
+    );
+    assert.deepEqual(codes(shadowFeed('signed-apk')), ['FEED-TARGET-UNPINNED'],
+        'signed bytes do not make a noncanonical update destination acceptable');
 
     buildFeed(root, {
         androidArtifacts: { [apk]: 'signed-apk' },

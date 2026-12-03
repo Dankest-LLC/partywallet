@@ -15,7 +15,6 @@
 import './bootCsp.js';
 import { createRoot } from 'react-dom/client';
 import { defaultRegistry } from '../../core/src/registry/index.js';
-import { enableLocaleChunkRetry } from '../../core/src/i18n/index.js';
 import { logConsole } from '@xchain-wallet/core/shared/utils/logConsole.js';
 import '@xchain-wallet/core/ui/tokens.css';
 import { App } from './App.jsx';
@@ -40,11 +39,6 @@ logConsole.attach();
 installShellErrorCapture();
 installNativeFontScale();
 installNativeFold();
-
-// The web app fetches its locale chunks over the network, so a chunk that
-// failed offline is retried under a fresh URL. Core hands this importer only
-// a same-origin .js chunk URL; the packaged extension never registers one.
-enableLocaleChunkRetry((url) => import(/* @vite-ignore */ url));
 
 // Install before React mounts so every mobile KDF entry uses the native
 // provider, including callers that do not request session status first.
@@ -131,12 +125,47 @@ function failedChunkUrl(error) {
 }
 
 const waitForChunkRetry = (delayMs) => new Promise((resolve) => setTimeout(resolve, delayMs));
+const CHUNK_RELOAD_KEY = 'xc:chunk-reload';
+const CHUNK_RELOAD_WINDOW_MS = 60_000;
 let preloadRecoveryRunning = false;
+
+/** Return the page's integrity pin for a chunk, or fail closed on a missing pin. */
+function chunkIntegrity(chunkUrl) {
+    const map = document.querySelector('script[type="importmap"]');
+    if (!map) return null;
+    try {
+        const integrity = JSON.parse(map.textContent || '{}').integrity || {};
+        for (const [key, pin] of Object.entries(integrity)) {
+            if (new URL(key, document.baseURI).href === chunkUrl) return pin;
+        }
+    } catch { /* reject malformed import maps below */ }
+    throw new Error('Refusing to retry a JavaScript chunk without an integrity pin');
+}
+
+/** Refuse a second reload for the same chunk during one recovery window. */
+function recentlyReloaded(chunkUrl) {
+    try {
+        const record = JSON.parse(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 'null');
+        return record?.url === chunkUrl && Date.now() - record.time < CHUNK_RELOAD_WINDOW_MS;
+    } catch {
+        return true;
+    }
+}
+
+/** Record a reload guard, returning false when storage is unavailable. */
+function rememberReload(chunkUrl) {
+    try {
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, JSON.stringify({ url: chunkUrl, time: Date.now() }));
+        return true;
+    } catch {
+        return false;
+    }
+}
 
 // Vite emits this event when a lazy chunk or one of its preload dependencies
 // fails. A brief host-side rate limit should not immediately strand the app on
-// an error screen: request the failed asset again on a fresh module URL, then
-// restart boot after the browser has proved the chunk is available.
+// an error screen: verify the failed asset without executing it, then restart
+// boot so the browser imports JavaScript through the page's pinned URL.
 window.addEventListener('vite:preloadError', (event) => {
     event.preventDefault();
     if (preloadRecoveryRunning) return;
@@ -144,21 +173,31 @@ window.addEventListener('vite:preloadError', (event) => {
     const chunkUrl = failedChunkUrl(event.payload);
     void (async () => {
         if (!chunkUrl) throw event.payload || new Error('Failed chunk URL unavailable');
+        const bareUrl = new URL(chunkUrl, location.href);
+        if (bareUrl.origin !== location.origin) {
+            throw new Error('Refusing to retry a chunk from another origin');
+        }
+        bareUrl.search = '';
+        bareUrl.hash = '';
+        const isJavaScript = /\.m?js$/i.test(bareUrl.pathname);
+        const integrity = isJavaScript ? chunkIntegrity(bareUrl.href) : null;
+        if (recentlyReloaded(bareUrl.href)) throw new Error('Chunk reload already attempted');
         let lastError = event.payload;
         for (let attempt = 0; attempt < CHUNK_RETRY_DELAYS_MS.length; attempt += 1) {
             await waitForChunkRetry(CHUNK_RETRY_DELAYS_MS[attempt]);
             try {
-                const retryUrl = new URL(chunkUrl, location.href);
-                if (retryUrl.origin !== location.origin) {
-                    throw new Error('Refusing to retry a chunk from another origin');
-                }
-                retryUrl.searchParams.set('xchain-preload-retry', String(attempt + 1));
-                if (retryUrl.pathname.endsWith('.css')) {
+                if (!isJavaScript) {
+                    const retryUrl = new URL(bareUrl);
+                    retryUrl.searchParams.set('xchain-preload-retry', String(attempt + 1));
                     const response = await fetch(retryUrl, { cache: 'no-store' });
                     if (!response.ok) throw new Error(`Chunk retry returned HTTP ${response.status}`);
                 } else {
-                    await import(/* @vite-ignore */ retryUrl.href);
+                    const options = { cache: 'reload', credentials: 'same-origin' };
+                    if (integrity) options.integrity = integrity;
+                    const response = await fetch(bareUrl.href, options);
+                    if (!response.ok) throw new Error(`Chunk retry returned HTTP ${response.status}`);
                 }
+                if (!rememberReload(bareUrl.href)) throw new Error('Chunk reload guard unavailable');
                 location.reload();
                 return;
             } catch (error) {
