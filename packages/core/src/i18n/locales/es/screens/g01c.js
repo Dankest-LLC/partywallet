@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const messages = {
-    'screen.NativeFeeToggle.paymentChoice': 'Al activarlo, envía el equivalente en {ticker} de la comisión del protocolo como una salida en cadena; al desactivarlo, deduce la comisión de tu saldo de XCHAIN. {hint}',
+    'screen.NativeFeeToggle.paymentChoice': 'Al activarlo, envía el equivalente en {ticker} de la comisión del protocolo como una salida en cadena; al desactivarlo, la comisión se descuenta de tu saldo de XCHAIN. {hint}',
 
     'screen.NetworkStatusIndicator.unreachable': 'inaccesible',
     'screen.NetworkStatusIndicator.someServicesUnavailable': 'algunos servicios no están disponibles',
