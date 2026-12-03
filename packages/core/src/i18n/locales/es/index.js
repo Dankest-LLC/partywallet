@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 const modules = import.meta.glob(
-    ['./*.js', '!./index.js'],
+    ['./*.js', './screens/*.js', '!./index.js'],
     { eager: true, import: 'default' },
 );
 

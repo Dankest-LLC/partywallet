@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const modules = import.meta.glob(
-    ['./*.js', '!./index.js'],
+    ['./*.js', './screens/*.js', '!./index.js'],
     { eager: true, import: 'default' },
 );
 
