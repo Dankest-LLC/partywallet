@@ -37,6 +37,19 @@ const messages = {
     'onboarding.connectHardwareWallet': "하드웨어 지갑 연결",
     'onboarding.settingUpDemo': "데모 설정 중…",
     'onboarding.tryInDemoMode': "데모 체험",
+    'onboarding.OnboardingYourWallet': "내 지갑",
+    'onboarding.OnboardingYourWalletBody': "XChain Platform은 사용자가 직접 관리하는 지갑을 제공합니다. 자산은 각 블록체인에 그대로 있으며, 각 거래는 사용자의 키로 승인됩니다. XChain Platform은 사용자의 자금에 접근하거나 자금을 동결할 수 없습니다.",
+    'onboarding.OnboardingRecoveryPhraseBody': "지갑을 만들면 복구 문구를 받게 됩니다. 인터넷에 연결되지 않은 곳에 보관하고 절대 다른 사람과 공유하지 마세요. 새 기기에서 지갑을 복원할 때 사용할 수 있습니다.",
+    'onboarding.OnboardingReviewFirst': "먼저 검토하기",
+    'onboarding.OnboardingReviewFirstBody': "확정된 블록체인 거래는 되돌릴 수 없습니다. 보내기를 승인하기 전에 네트워크, 주소, 금액을 확인하세요.",
+    'onboarding.OnboardingSupportedNetworks': "지원되는 네트워크",
+    'onboarding.OnboardingSupportedNetworksBody': "현재 지원되는 Bitcoin, Litecoin, Dogecoin 네트워크에서 XChain Platform을 사용할 수 있습니다. 이 지갑에서는 각 네트워크의 주소가 서로 분리되어 있어 어느 네트워크를 사용 중인지 언제나 알 수 있습니다.",
+    'onboarding.OnboardingReviewTermsError': "계속하려면 라이선스 약관을 모두 검토하세요.",
+    'onboarding.OnboardingAcceptTermsError': "계속하려면 \"이 약관을 읽었으며 동의합니다\" 확인란을 선택하세요.",
+    'onboarding.OnboardingDemoUnavailableError': "이 앱 실행 환경에서는 데모 모드를 사용할 수 없습니다.",
+    'onboarding.OnboardingStartDemoError': "데모 모드를 시작할 수 없습니다.",
+    'onboarding.OnboardingConfirmDemoClearedError': "데모 지갑이 지워졌는지 확인할 수 없습니다. 새로고침한 후 다시 시도하세요.",
+    'onboarding.OnboardingClearDemoError': "데모 지갑을 지울 수 없습니다.",
 };
 
 export default messages;
