@@ -44,6 +44,30 @@ const TRANSLATED_UI_WORDS = new Set([
     'DUE', 'SENT', 'FAILED', 'PENDING', 'NOT',
 ]);
 const LATIN_IDENTIFIER_EXEMPTIONS = new Map([
+    ['contacts.exportCard.actionLine', {
+        identifiers: ['vCard'],
+        reason: 'vCard is the English source file format name.',
+    }],
+    ['contacts.profile.error.email', {
+        identifiers: ['name'],
+        reason: 'name is part of the English source email-address example.',
+    }],
+    ['contacts.settings.csvAddressesOnly', {
+        identifiers: ['vCard'],
+        reason: 'vCard is the English source file format name.',
+    }],
+    ['contacts.settings.exportRowLine', {
+        identifiers: ['vCard'],
+        reason: 'vCard is the English source file format name.',
+    }],
+    ['contacts.settings.importRowLine', {
+        identifiers: ['vCard'],
+        reason: 'vCard is the English source file format name.',
+    }],
+    ['contacts.settings.vcardFile', {
+        identifiers: ['vCard'],
+        reason: 'vCard is the English source file format name.',
+    }],
     ['screen.WatcherExport.bbqrCompatibleWallets', {
         identifiers: ['BBQr'],
         reason: 'BBQr is the English source format name.',
