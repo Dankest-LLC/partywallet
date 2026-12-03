@@ -5,6 +5,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it, vi } from 'vitest';
+
+const { assertCarrierBinding } = vi.hoisted(() => ({
+    assertCarrierBinding: vi.fn(),
+}));
+
+vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({ assertCarrierBinding }));
+vi.mock('xchain-sdk/src/carrier/bind_reveal_inputs.js', () => ({
+    assertRevealInputsBound: vi.fn(),
+}));
+
 import { runJob } from '../../../../packages/core/src/flows/largeMultiSend/runJob.js';
 import { createFakeLargeMultiSendHost } from '../../../helpers/fakeLargeMultiSendHost.js';
 
@@ -90,9 +100,7 @@ async function harness({ batchCount = 25, getUTXOs } = {}) {
         wallet: {
             decomposePsbt: vi.fn(() => ({ inputs: [{}], outputs: [] })),
         },
-        decoder: {
-            assertCarrierBinding: vi.fn(),
-        },
+        decoder: {},
     };
     const signer = {
         signPsbt: vi.fn(async ({ psbtHex }) => ({

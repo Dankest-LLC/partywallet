@@ -3,6 +3,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it, vi } from 'vitest';
+
+const { assertCarrierBinding, carrierActions } = vi.hoisted(() => ({
+    carrierActions: new Map(),
+    assertCarrierBinding: vi.fn(({ psbt, actionString }) => {
+        if (carrierActions.get(psbt) !== actionString) throw new Error('mismatch');
+    }),
+}));
+
+vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({ assertCarrierBinding }));
+vi.mock('xchain-sdk/src/carrier/bind_reveal_inputs.js', () => ({
+    assertRevealInputsBound: vi.fn(),
+}));
+
 import { runJob } from '../../../../packages/core/src/flows/largeMultiSend/runJob.js';
 
 const PUBLIC_KEY = `02${'11'.repeat(32)}`;
@@ -34,6 +47,7 @@ function harness({ carrier, addressType, chain }) {
     const decomposed = new Map();
     const createTx = vi.fn(async (request) => {
         if (request.encoding !== 'TAPROOT') {
+            carrierActions.set('data-psbt', request.data);
             decomposed.set('data-psbt', { actionString: request.data, inputs: [{}], outputs: [] });
             return { psbt: 'data-psbt', encoding: 'OP_RETURN' };
         }
@@ -86,9 +100,6 @@ function harness({ carrier, addressType, chain }) {
             decomposePsbt: vi.fn((psbt) => decomposed.get(psbt) ?? { inputs: [{}], outputs: [] }),
         },
         decoder: {
-            assertCarrierBinding: vi.fn(({ psbt, actionString }) => {
-                if (decomposed.get(psbt)?.actionString !== actionString) throw new Error('mismatch');
-            }),
             decodeActionFromPsbt: vi.fn((psbt) => ({
                 ok: true,
                 actionString: decomposed.get(psbt)?.actionString,

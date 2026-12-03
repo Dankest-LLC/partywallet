@@ -2,7 +2,18 @@
 // Copyright © 2025–2026 Dankest, LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { assertCarrierBinding, carrierActions } = vi.hoisted(() => ({
+    assertCarrierBinding: vi.fn(),
+    carrierActions: new Map(),
+}));
+
+vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({ assertCarrierBinding }));
+vi.mock('xchain-sdk/src/carrier/bind_reveal_inputs.js', () => ({
+    assertRevealInputsBound: vi.fn(),
+}));
+
 import { defaultRegistry } from '../../../../packages/core/src/registry/index.js';
 import {
     handleLargeMultiSendList,
@@ -65,6 +76,7 @@ function fakeRuntime() {
             }
             const psbt = `action-psbt-${composed.size}`;
             composed.set(psbt, request.data);
+            carrierActions.set(psbt, request.data);
             return { psbt, encoding: 'OP_RETURN' };
         }),
         broadcastTx: vi.fn(async (hex) => {
@@ -82,11 +94,7 @@ function fakeRuntime() {
     const sdk = {
         encoder,
         wallet: { decomposePsbt: vi.fn(() => ({ inputs: [{}], outputs: [] })) },
-        decoder: {
-            assertCarrierBinding: vi.fn(({ psbt, actionString }) => {
-                if (composed.get(psbt) !== actionString) throw new Error('carrier mismatch');
-            }),
-        },
+        decoder: {},
         transaction: vi.fn(async (txid) => (
             network.has(txid) ? { block_index: 10 } : null
         )),
@@ -138,6 +146,14 @@ function backgroundHost(vault) {
 }
 
 describe('large multi-send host routes', () => {
+    beforeEach(() => {
+        carrierActions.clear();
+        assertCarrierBinding.mockReset();
+        assertCarrierBinding.mockImplementation(({ psbt, actionString }) => {
+            if (carrierActions.get(psbt) !== actionString) throw new Error('carrier mismatch');
+        });
+    });
+
     it('plans, stores, signs and broadcasts a start through the real flow modules', async () => {
         const h = harness();
         const result = await handleLargeMultiSendStart(request(), h.deps);
@@ -162,7 +178,7 @@ describe('large multi-send host routes', () => {
 
     it('lists only unfinished jobs for the requested wallet', async () => {
         const h = harness();
-        h.sdk.decoder.assertCarrierBinding.mockImplementation(() => {
+        assertCarrierBinding.mockImplementation(() => {
             throw new Error('changed carrier');
         });
         const { jobId } = await handleLargeMultiSendStart(request(), h.deps);
