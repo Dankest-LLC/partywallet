@@ -82,15 +82,7 @@ import { basename } from 'node:path';
 import * as openpgp from 'openpgp';
 
 /**
- * The maintainer's release public key (K1), ASCII-armored.
- *
- * EMPTY UNTIL THE KEY CEREMONY RUNS (S3). While it is empty every
- * verification fails with `update-key-not-pinned`, so the desktop app
- * cannot self-update. That is correct rather than unfortunate: there are
- * no signed releases to update to yet either (G180), and the ordering is
- * ceremony, then pin, then build, then first release. Shipping a build
- * with this empty and an install path that ignored it would be the
- * actual bug.
+ * PartyWallet's release public key (K1), ASCII-armored.
  *
  * Paste the output of `gpg --armor --export <fingerprint>` here. It must
  * include the signing subkey: K1's primary key is certify-only and lives
@@ -100,18 +92,19 @@ import * as openpgp from 'openpgp';
  * Rotating this key means shipping a wallet update. That is what pinning
  * costs and what it buys.
  */
-export const UPDATE_PINNED_PUBKEY_ARMORED = '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmDMEanQNkhYJKwYBBAHaRw8BAQdAJRcbWezADtAe44CMZDuthZ3B5kZp+LyqxCsS\ny5iSM9+0NFhDaGFpbiBXYWxsZXQgUmVsZWFzZSBTaWduaW5nIDxyZWxlYXNlc0Bk\nYW5rZXN0LmxsYz6ItQQTFgoAXRYhBBop58TCKPDlXUCow7Ww5a2v2nznBQJqdA2S\nGxSAAAAAAAQADm1hbnUyLDIuNSsxLjEyLDAsMwIbAQUJA8JnAAULCQgHAgIiAgYV\nCgkICwIEFgIDAQIeBwIXgAAKCRC1sOWtr9p85zWCAQC+MgPXFdCRpMEDkcqeJypa\n9fxTsJPb3cUJKPsfHN0yIwEAxYmjQ2Syu8uxPRUIOn2tIOL9NR54ZHatrMb+dN5N\n7wu4MwRqdA2bFgkrBgEEAdpHDwEBB0B9igf82CjFb/Lzz/FwMIhPlyLqgwMGKxwn\nhiH6LEX5SYkBEQQYFgoAQhYhBBop58TCKPDlXUCow7Ww5a2v2nznBQJqdA2bGxSA\nAAAAAAQADm1hbnUyLDIuNSsxLjEyLDAsMwIbAgUJA8JnAACBCRC1sOWtr9p853Yg\nBBkWCgAdFiEEJ6FZNgfIKJA+9n2tEK33mJm0FXMFAmp0DZsACgkQEK33mJm0FXNr\n+gD9FJRaj0xvax+379J08dxoyswgCdiSJ2JFXJm54dyiPh0A/3cZAJRZK4qBIFer\n/i1XsEZz9yGYTyZ05hVwWoNE/M8B2EoBAJ9P/Fzuj9V+bI+KqxugnuqG7/d+qWlm\ny7XRQuGi81pbAQCTIZQe/aM+Ph+jzExxMDAqX91DORgoS3fqaOiC/rxZAw==\n=jPNC\n-----END PGP PUBLIC KEY BLOCK-----\n';
+// PartyWallet fork seam: Pin PartyWallet's published release key.
+export const UPDATE_PINNED_PUBKEY_ARMORED = '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmDMEaryHLhYJKwYBBAHaRw8BAQdAmPI7Dq5RQgzQpl9Ad4LHXPxnu4QSFQXISBKQ\ni3c5snm0NVBhcnR5V2FsbGV0IFJlbGVhc2UgU2lnbmluZyA8cmVsZWFzZXNAcGFy\ndHl3YWxsZXQuaW8+iK8EExYKAFcWIQTkCEdfYxWf9h6ganT6RwduJyO0ewUCaryH\nLhsUgAAAAAAEAA5tYW51MiwyLjUrMS4xMiwwLDMCGwEFCwkIBwICIgIGFQoJCAsC\nBBYCAwECHgcCF4AACgkQ+kcHbicjtHtW4AEAxgRM+iZWiSyY5wQ0jQ/HESSZOFZN\nD9MvXGkoy7a2TdEA/is+Kqx9fiHZTtA7K3hUI+EYMf+Fd+LQIrHi1n9iO1wIuDME\naryHNBYJKwYBBAHaRw8BAQdA9ebfZPYgLbacD9mJrpDURM+bU6BIbw6h25Mvj77i\n6TyJAQsEGBYKADwWIQTkCEdfYxWf9h6ganT6RwduJyO0ewUCaryHNBsUgAAAAAAE\nAA5tYW51MiwyLjUrMS4xMiwwLDMCGwIAgQkQ+kcHbicjtHt2IAQZFgoAHRYhBNRP\nNlGYsp3C0KaR7oa+eVjF4CWsBQJqvIc0AAoJEIa+eVjF4CWscBAA/2citmH0u+l1\n8UkxEtocQfbBvvQU3Ax6zlkLAblEMuAtAQDA5GlMJGmGn9pS5S3Ic1631gOqUSC/\nHHSp/Qw2wDU1CEhAAQCgwpjKtVFh5badc5kgLVa9iQF7rInxWYYBZ8XYkGiDsQEA\n9rJ7MsH9eCJZBAsc1XopJtChu+nHMJ2yuLolyiDDwwQ=\n=Yceh\n-----END PGP PUBLIC KEY BLOCK-----\n';
 
 /**
  * K1's PRIMARY key fingerprint, uppercase hex, no spaces.
  *
  * Cross-checks the armored block above against the fingerprint published
- * in SECURITY.md and on xchain.io. Pinning the key alone would be
+ * in SECURITY.md. Pinning the key alone would be
  * enough cryptographically; pinning the fingerprint too means a swapped
  * armored block fails loudly here instead of silently trusting whatever
  * key someone pasted in.
  */
-export const UPDATE_PINNED_FINGERPRINT = '1A29E7C4C228F0E55D40A8C3B5B0E5ADAFDA7CE7';
+export const UPDATE_PINNED_FINGERPRINT = 'E408475F63159FF61EA06A74FA47076E2723B47B';
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const HEX128 = /^[0-9a-f]{128}$/;
