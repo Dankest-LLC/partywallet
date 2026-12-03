@@ -68,6 +68,7 @@ import '../../i18n/locales/en/balances.js';
 import '../../i18n/locales/en/coSigner.js';
 import '../../i18n/locales/en/commandPalette.js';
 import '../../i18n/locales/en/components.js';
+import '../../i18n/locales/en/contacts.js';
 import '../../i18n/locales/en/extension.js';
 import '../../i18n/locales/en/history.js';
 import '../../i18n/locales/en/home.js';
@@ -2289,14 +2290,13 @@ function backupRowGroups({ backup, row }) {
                 // the page's top notice carries the full explanation.
                 row('backup-restore', t('screen.Settings.restoreContacts', undefined, 'Restore contacts'), Icon.DownloadIcon, BackupSection, { ...backup, only: 'restore', direct: true }, () => t('screen.Settings.findSavedLabelsAndContacts', undefined, 'Find labels and contacts saved on-chain')),
             ]),
-            // A chevron row that opens the Export contacts page (JSON or CSV).
-            row('backup-contacts-export', t('settings.contacts.exportContactsPage', undefined, 'Export contacts'), Icon.UsersIcon, ContactsExportPage, {}, () => t('screen.Settings.asJsonOrCsv', undefined, 'As JSON or CSV')),
+            row('backup-contacts-export', t('settings.contacts.exportContactsPage', undefined, 'Export contacts'), Icon.UsersIcon, ContactsExportPage, {}, () => t('contacts.settings.exportRowLine', undefined, t('screen.Settings.asJsonOrCsv', undefined, 'As JSON or CSV'))),
             // A chevron row that opens the file picker on this page.
             {
                 id: 'backup-contacts-import',
                 title: t('screen.Settings.importContacts', undefined, 'Import contacts'),
                 icon: Icon.UsersIcon,
-                line: t('screen.Settings.contactFileLimit', undefined, 'JSON or CSV file, up to 2 MB'),
+                line: t('contacts.settings.importRowLine', undefined, t('screen.Settings.contactFileLimit', undefined, 'JSON or CSV file, up to 2 MB')),
                 control: { kind: 'custom', Component: ContactsImportInlineRow },
             },
         ] },
