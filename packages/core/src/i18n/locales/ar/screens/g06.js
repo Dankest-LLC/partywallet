@@ -172,6 +172,7 @@ const messages = {
     "screen.DeployContractForm.or": " أو ",
     "screen.DeployContractForm.publishContract": "نشر العقد",
     "screen.DeployContractForm.publishing": "جارٍ النشر",
+    "screen.DeployContractForm.resumePublishing": "استئناف نشر العقد",
     "screen.DeployContractForm.rule": "القاعدة",
     "screen.DeployContractForm.sizeCheckFailed": "فشل التحقق من الحجم.",
     "screen.DeployContractForm.slashDestination": "وجهة الاقتطاع",
