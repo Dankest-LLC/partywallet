@@ -12,7 +12,7 @@ const messages = {
     "screen.SwapActionForms.loadingSwap": "正在加载兑换…",
     "screen.SwapForm.addressesOnThisListCannotMatchTheSwap": "此列表中的地址不能参与此兑换。请选择您在“我的列表”中发布的地址列表。",
     "screen.SwapForm.cannotGetNativeCoin": "{swap}无法获得{coinTicker}。请使用{dispenser}将代币兑换为原生币。",
-    "screen.SwapForm.cannotGiveNativeCoin": "{swap}无法提供{coinTicker}。请使用{dispenser}将代币兑换为原生币。",
+    "screen.SwapForm.cannotGiveNativeCoin": "{swap}无法提供{coinTicker}。请使用{dispenser}以原生币购买代币。",
     "screen.SwapForm.createSwap": "创建兑换",
     "screen.SwapForm.enterTheGiveAndGetTickersAndAmounts": "请先输入付出和获得代币的代码及数量，再进行检查。",
     "screen.SwapForm.escrowTokenOwnership": "将代币名称的所有权记录托管为一次性全部成交的兑换，而不是提供代币余额。此操作会转移{token}的完整所有权（一次性全部成交，不允许部分匹配）。",
