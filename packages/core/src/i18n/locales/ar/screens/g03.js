@@ -31,7 +31,7 @@ const messages = {
     'screen.AttachContentForm.fileTransaction': 'معاملة الملف',
     'screen.AttachContentForm.fileTypeEmpty': 'لا يمكن أن يكون نوع محتوى الملف فارغا. اختر الملف مرة أخرى.',
     'screen.AttachContentForm.fileUploadFailed': 'فشل رفع الملف.',
-    'screen.AttachContentForm.hardwareStep': 'تؤكد كل خطوة على جهازك المادي.',
+    'screen.AttachContentForm.hardwareStep': 'تؤكد كل خطوة على جهاز توقيع محفظتك المادية.',
     'screen.AttachContentForm.invalidFileActionNumber': 'أرجعت الشبكة رقم إجراء غير صالح للملف. ستواصل المحفظة التحقق.',
     'screen.AttachContentForm.largerArtworkAdvice': ' بالنسبة إلى الأعمال الفنية الأكبر، ضع URL لصورة في وصف الرمز المميز بدلا من ذلك.',
     'screen.AttachContentForm.linkArtworkTo': 'ربط العمل الفني بـ {tick}',
