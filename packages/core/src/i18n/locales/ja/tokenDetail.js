@@ -4,7 +4,6 @@
 const messages = {
     'tokenDetail.rangeChange': '{range}の変動。{change}',
     'tokenDetail.tabs.label': 'コインまたはトークンの表示',
-    'tokenDetail.tabs.actions': '操作',
     'tokenDetail.tabs.details': '詳細',
     'tokenDetail.tabs.files': 'ファイル',
     'tokenDetail.tabs.history': '履歴',

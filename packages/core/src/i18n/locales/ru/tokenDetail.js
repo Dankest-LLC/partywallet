@@ -11,7 +11,6 @@
 const messages = {
     'tokenDetail.rangeChange': 'Изменение за {range}. {change}',
     'tokenDetail.tabs.label': 'Вид монеты или токена',
-    'tokenDetail.tabs.actions': 'Действия',
     'tokenDetail.tabs.details': 'Сведения',
     'tokenDetail.tabs.files': 'Файлы',
     'tokenDetail.tabs.history': 'История',

@@ -37,6 +37,18 @@ const messages = {
     'vaultUnavailable.wipeWarning':
         'リカバリーフレーズまたは暗号化済みのバックアップファイルをすぐ使える状態で用意していない場合は、実行しないでください。',
     'vaultUnavailable.wipeConfirm': '確認するには「WIPE」と入力してください',
+    'vaultUnavailable.removeDamagedDataRegion': '破損したウォレットデータを削除',
+    'vaultUnavailable.removeDamagedDataBody':
+        'この端末から破損したウォレットデータを削除し、ウォレットをもう一度インポートできるようにします。ブロックチェーン上のデータは一切変わりません。リカバリーフレーズがなければ、この操作は取り消せません。',
+    'vaultUnavailable.removeDamagedDataAction': '破損したデータを削除',
+    'vaultUnavailable.removeDamagedDataFailed':
+        '破損したウォレットデータを削除できませんでした。もう一度試すか、アプリを再起動して再度お試しください。',
+    'vaultUnavailable.clearOldWalletRegion': '以前のウォレットに残っているデータを消去',
+    'vaultUnavailable.clearOldWalletBody':
+        'この端末に残っている以前のウォレットの記録を消去し、そのリカバリーフレーズからウォレットをもう一度インポートできるようにします。ブロックチェーン上のデータは一切変わりません。データが戻るか先に確認する場合は、「もう一度試す」を使用してください。',
+    'vaultUnavailable.clearOldWalletAction': '消去して最初からやり直す',
+    'vaultUnavailable.clearOldWalletFailed':
+        '以前のウォレットデータを消去できませんでした。もう一度試すか、アプリを再起動して再度お試しください。',
 
     'vaultUnavailable.incomplete.title': 'このウォレットのデータは不完全です',
     'vaultUnavailable.incomplete.body':
