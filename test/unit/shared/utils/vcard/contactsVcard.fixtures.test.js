@@ -53,7 +53,7 @@ function section(text, name, next) {
     return text.slice(start, end);
 }
 
-function expectParseScaling(buildInput, parse) {
+function expectParseScaling(buildInput, parse, expectedName) {
     const smallInput = buildInput(350 * 1024);
     const largeInput = buildInput(1_400 * 1024);
     const retained = [parse(smallInput)];
@@ -72,6 +72,11 @@ function expectParseScaling(buildInput, parse) {
 
     const largeElapsed = medianOfSeven(largeInput);
     const smallElapsed = medianOfSeven(smallInput);
+    for (const result of retained) {
+        expect(result.refused).toEqual([]);
+        expect(result.candidates).toHaveLength(1);
+        expect(result.candidates[0].name).toBe(expectedName);
+    }
     expect(largeElapsed / Math.max(smallElapsed, 1)).toBeLessThan(12);
 }
 
@@ -244,6 +249,7 @@ describe('vCard parser complexity bounds', () => {
         expectParseScaling(
             (size) => card(`FN${';a='.repeat(Math.floor(size / 3))}:Parameter Runner`),
             contactsFromVcard,
+            'Parameter Runner',
         );
     }, 20_000);
 
@@ -251,6 +257,7 @@ describe('vCard parser complexity bounds', () => {
         expectParseScaling(
             (size) => card('FN:Escape Runner', `NOTE:${'\\,'.repeat(Math.floor(size / 2))}`),
             contactsFromVcard,
+            'Escape Runner',
         );
     }, 20_000);
 
