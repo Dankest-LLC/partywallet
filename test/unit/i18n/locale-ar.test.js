@@ -34,7 +34,7 @@ const PROTECTED_NAMES = new Set([
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
-    'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'JavaScript', 'Ed25519', 'Unix',
+    'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'JavaScript', 'Ed25519', 'Unix', 'BBQr',
     'meta.name', 'meta.description', ' meta ',
     'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ]);
