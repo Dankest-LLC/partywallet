@@ -15,7 +15,7 @@ const messages = {
     'screen.routeRegistry.manageToken': '代币',
     'screen.routeRegistry.marketTrade': '交易',
     'screen.routeRegistry.pairPartner': '使用另一部手机作为签名设备',
-    'screen.routeRegistry.pairSigner': '硬件钱包',
+    'screen.routeRegistry.pairSigner': '连接硬件钱包',
     'screen.routeRegistry.signPsbt': '签署交易',
     'screen.routeRegistry.tokenDetail': '代币',
     'screen.routeRegistry.verifySignature': '验证签名',
