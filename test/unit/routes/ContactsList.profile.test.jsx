@@ -4,9 +4,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MessagingProvider } from '../../../packages/core/src/shared/MessagingProvider.jsx';
 import { ContactsList } from '../../../packages/core/src/shared/routes/ContactsList.jsx';
+
+const saveContactCard = vi.hoisted(() => vi.fn());
+
+vi.mock('../../../packages/core/src/shared/utils/contactsFileSave.js', async (importOriginal) => ({
+    ...await importOriginal(),
+    saveContactCard,
+}));
 
 const BTC = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
 const STAMP = '2026-11-01T00:00:00.000Z';
@@ -33,7 +40,7 @@ function contact(extra = {}) {
     };
 }
 
-function mount(initial = []) {
+function mount(initial = [], props = {}) {
     const messaging = {
         listContacts: vi.fn(async () => initial),
         saveContact: vi.fn(async ({ record, input }) => record || input),
@@ -41,7 +48,7 @@ function mount(initial = []) {
     };
     render(
         <MessagingProvider shell="web" messaging={messaging}>
-            <ContactsList walletId="w1" onBack={() => {}} />
+            <ContactsList walletId="w1" onBack={() => {}} {...props} />
         </MessagingProvider>,
     );
     return messaging;
@@ -58,7 +65,10 @@ function addField(label) {
     fireEvent.click(screen.getByRole('option', { name: label }));
 }
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    saveContactCard.mockReset();
+});
 
 describe('ContactsList profile forms', () => {
     it('saves postal addresses, a phone and an email through the edit form', async () => {
@@ -124,5 +134,83 @@ describe('ContactsList profile forms', () => {
             entries: [],
             phones: [{ label: 'mobile', value: '+1 212 555 0100' }],
         });
+    });
+
+    it('shows a phone and postal card between the facts and notes in Details', async () => {
+        mount([contact({ ...PROFILE, notes: 'Analytical engine collaborator' })]);
+        fireEvent.click(await screen.findByRole('button', { name: 'Ada Lovelace' }));
+        fireEvent.click(screen.getByRole('tab', { name: /Details/ }));
+
+        const facts = document.querySelector('[data-contact-facts]');
+        const info = document.querySelector('[data-contact-info]');
+        const postal = document.querySelector('[data-contact-postal-card]');
+        const notes = screen.getByRole('region', { name: 'Notes' });
+        expect(info).toHaveTextContent('Mobile+1 415 555 0100');
+        expect(postal).toHaveTextContent('Postal addressHome1 First StreetLondonUnited Kingdom');
+        expect(facts.compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(info.compareDocumentPosition(postal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(postal.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('keeps the existing Details facts for a contact with no profile', async () => {
+        mount([contact()]);
+        fireEvent.click(await screen.findByRole('button', { name: 'Ada Lovelace' }));
+        fireEvent.click(screen.getByRole('tab', { name: /Details/ }));
+
+        const facts = document.querySelector('[data-contact-facts]');
+        expect(facts).toHaveTextContent('NameAda Lovelace');
+        expect(facts).toHaveTextContent('NetworksBitcoin');
+        expect(facts).toHaveTextContent('Addresses1');
+        expect(facts).toHaveTextContent('Added');
+        expect(document.querySelector('[data-contact-info]')).toBeNull();
+        expect(document.querySelector('[data-contact-postal-card]')).toBeNull();
+    });
+
+    it('opens Export Contact Card and returns to the detail on Back and after export', async () => {
+        saveContactCard.mockResolvedValue(true);
+        mount([contact(PROFILE)]);
+        fireEvent.click(await screen.findByRole('button', { name: 'Ada Lovelace' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Export contact card/ }));
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Export Contact Card');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Back to previous screen' }));
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('View Contact');
+        fireEvent.click(screen.getByRole('button', { name: /^Export contact card/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+
+        await waitFor(() => expect(saveContactCard).toHaveBeenCalledOnce());
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('View Contact');
+    });
+
+    it('lists, filters and edits a zero-entry contact without coin icons', async () => {
+        const onSend = vi.fn();
+        const onSendMessage = vi.fn();
+        const grace = contact({ id: 'grace', name: 'Grace Hopper', entries: [], avatarSeed: '' });
+        mount([contact(), grace], { onSend, onSendMessage });
+
+        await screen.findByRole('button', { name: 'Ada Lovelace' });
+        const graceRow = screen.getByRole('button', { name: 'Grace Hopper' });
+        expect(within(graceRow).queryByRole('img')).toBeNull();
+        expect(within(graceRow).queryByLabelText('Unknown network')).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Filter contacts' }));
+        const search = screen.getByLabelText('Search contacts');
+        fireEvent.change(search, { target: { value: 'grace' } });
+        expect(screen.getByRole('button', { name: 'Grace Hopper' })).toBeInTheDocument();
+        fireEvent.change(search, { target: { value: '' } });
+        expect(screen.getByRole('button', { name: 'Grace Hopper' })).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /Filter by network: All networks/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Select Bitcoin' }));
+        expect(screen.queryByRole('button', { name: 'Grace Hopper' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Filter by network: Bitcoin' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Select All networks' }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Grace Hopper' }));
+        const actions = screen.getByRole('list', { name: 'Contact actions' });
+        expect(within(actions).getByRole('button', { name: /^Send/ })).toHaveAttribute('aria-disabled', 'true');
+        expect(within(actions).getByRole('button', { name: /^Message/ })).toHaveAttribute('aria-disabled', 'true');
+        fireEvent.click(within(actions).getByRole('button', { name: /^Edit/ }));
+        expect(await screen.findByLabelText('Name')).toHaveValue('Grace Hopper');
     });
 });

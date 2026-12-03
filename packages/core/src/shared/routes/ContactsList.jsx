@@ -22,7 +22,9 @@ import { ConfirmModal } from '../components/ConfirmModal.jsx';
 import { ActionList, ActionListItem } from '../components/ActionList.jsx';
 import { ActionsDetailsToggle } from '../components/ActionsDetailsToggle.jsx';
 import { ContactAvatar, contactDefaultTone } from '../components/WalletIdentity.jsx';
+import { ContactCardExportPage } from '../components/contactProfile/ContactCardExportPage.jsx';
 import { ContactProfileFields } from '../components/contactProfile/ContactProfileFields.jsx';
+import { ContactProfileView } from '../components/contactProfile/ContactProfileView.jsx';
 import {
     profileFormState,
     profileFromForm,
@@ -158,6 +160,7 @@ function addedOn(createdAt) {
  *                     Add Address
  *   - 'add-address' - Add Address page: the address (typed, pasted or
  *                     scanned; its network read from it) and a Label
+ *   - 'export-card' - Export Contact Card page for the active contact
  *
  * On send-message the parent App.jsx navigates to ComposeMessage with
  * the contact's primary entry pre-filled.
@@ -212,7 +215,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
     const [contacts, setContacts] = useState(/** @type {any[] | null} */ (null));
     const [loadError, setLoadError] = useState(/** @type {string | null} */ (null));
     const [mode, setMode] = useState(
-        /** @type {'list' | 'detail' | 'edit' | 'scan' | 'add-address'} */ ('list'),
+        /** @type {'list' | 'detail' | 'edit' | 'scan' | 'add-address' | 'export-card'} */ ('list'),
     );
     const [activeId, setActiveId] = useState(/** @type {string | null} */ (null));
     // View Contact's chosen tab; Add Address returns to the Addresses tab it
@@ -342,7 +345,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
 
     // A contact deleted in another window leaves its pages for the list.
     useEffect(() => {
-        if (contacts && (mode === 'detail' || mode === 'add-address') && !active) setMode('list');
+        if (contacts && (mode === 'detail' || mode === 'add-address' || mode === 'export-card') && !active) setMode('list');
     }, [contacts, mode, active]);
 
     const contactFormDirty = useMemo(() => {
@@ -908,6 +911,8 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                     // Back to the Addresses tab Add Address opened from.
                     setDetailView('addresses');
                     setMode('detail');
+                } else if (mode === 'export-card') {
+                    setMode('detail');
                 } else {
                     setMode('list');
                 }
@@ -915,6 +920,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
             title={twoPanel ? t('components.contactsPickerScreen.contacts', {}, "Contacts") : ({
                 edit: active ? t('screen.ContactsList.editContact', {}, "Edit Contact") : t('screen.ContactsList.newContact', {}, "New Contact"),
                 detail: t('screen.ContactsList.viewContact', {}, "View Contact"),
+                'export-card': t('contacts.exportCard.title'),
                 // i18n-ignore: test/unit/components/overlayScrimCoverage.test.js
                 'add-address': 'Add Address',
             })[mode] || t('components.contactsPickerScreen.contacts', {}, "Contacts")}
@@ -1054,6 +1060,12 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                     autoComplete="off"
                 />
             </FormPage>,
+        );
+    }
+
+    if (mode === 'export-card' && active) {
+        return wrap(
+            <ContactCardExportPage contact={active} onDone={() => setMode('detail')} />,
         );
     }
 
@@ -1313,6 +1325,12 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                                     onClick={handleShareContact}
                                 />
                                 <ActionListItem
+                                    icon={<Icon.DownloadIcon />}
+                                    title={t('contacts.exportCard.action')}
+                                    description={t('contacts.exportCard.actionLine')}
+                                    onClick={() => setMode('export-card')}
+                                />
+                                <ActionListItem
                                     icon={<Icon.TrashIcon />}
                                     title={deleting === `contact:${active.id}` ? t('addressList.detail.deleting', {}, "Deleting…") : t('addressList.detail.delete', {}, "Delete")}
                                     description={t('screen.ContactsList.deleteDesc', {}, "Remove this contact from the wallet")}
@@ -1346,8 +1364,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                         </div>
                     )}
                     details={(
-                        // G14: the facts card, then the notes (moved here out
-                        // of the header, operator 2026-11-15).
+                        // G14: the facts card, profile and notes.
                         <div className={picker.panelStack}>
                             <dl className={facts.list} data-contact-facts="">
                                 <dt className={facts.label}>{t('walletDetails.name', {}, "Name")}</dt>
@@ -1359,6 +1376,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                                 <dt className={facts.label}>{t('issue.summary.descriptionAdded', {}, "Added")}</dt>
                                 <dd className={facts.value}>{addedOn(active.createdAt)}</dd>
                             </dl>
+                            <ContactProfileView contact={active} />
                             {active.notes ? (
                                 <section className={`${picker.infoCard} ${picker.addressCardRow}`} aria-label={t('screen.ContactsList.notes', {}, "Notes")} data-contact-notes="">
                                     <span className={picker.factLabel}>{t('screen.ContactsList.notes', {}, "Notes")}</span>
