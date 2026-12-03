@@ -34,11 +34,12 @@ import {
     unlockAfterReload,
     waitForTokenBalance,
 } from '../../fixtures/regtest.js';
+import { GAS_ISSUE } from '../../fixtures/gasToken.js';
 
 const WALLET_UNLOCK = ['large-list-regtest', 'pass', 'word'].join('-');
 const ROW_COUNT = 2_000;
 const FUNDING_BTC = 1;
-const MINT_XCHAIN = 3_000_000;
+const MINT_XCHAIN = 300_000;
 const PROOF_MODULE = '../../../../tools/regtest/largeMultiSendProof.mjs';
 const REGTEST_NETWORK = {
     bech32: 'bcrt',
@@ -143,7 +144,7 @@ function plantDuplicate(csv) {
 }
 
 async function openLargeList(page) {
-    await openPaletteCommand(page, 'send list', {
+    await openPaletteCommand(page, 'large send', {
         option: /^(?:Send (?:a )?list|Large.*send)\b/i,
     });
     await expect(page.getByRole('main').getByRole('heading', { name: /send.*list|large.*send/i }))
@@ -187,7 +188,14 @@ test.describe('large multi-send on regtest', () => {
             sender = await readReceiveAddress(page);
             expect(sender, 'the imported wallet opened a different funded address')
                 .toBe(wallet.address);
-            await mintXchain(page, MINT_XCHAIN);
+            for (
+                let minted = Number(GAS_ISSUE.MAX_MINT);
+                minted <= MINT_XCHAIN;
+                minted += Number(GAS_ISSUE.MAX_MINT)
+            ) {
+                await mintXchain(page, GAS_ISSUE.MAX_MINT);
+                await waitForTokenBalance(sender, 'XCHAIN', minted);
+            }
             await waitForTokenBalance(sender, 'XCHAIN', MINT_XCHAIN);
             await page.reload();
             await unlockAfterReload(page, WALLET_UNLOCK);
