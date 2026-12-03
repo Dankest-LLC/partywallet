@@ -35,6 +35,7 @@ import '../../i18n/locales/en/home.js';
 import '../../i18n/locales/en/palette.js';
 import '../../i18n/locales/en/screens/g03.js';
 import '../../i18n/locales/en/screens/g10a.js';
+import '../../i18n/locales/en/screens/g10b.js';
 import '../../i18n/locales/en/screens/g10c.js';
 import '../../i18n/locales/en/screens/g13.js';
 import '../../i18n/locales/en/send.js';
@@ -95,7 +96,7 @@ function emptyViewState(view, openOnly, hasBets) {
         title: t('screen.OracleRecord.noMarketsTitle', {}, 'No markets yet'),
         body: openOnly
             ? t('screen.BetFeedsList.walletMarketsAppearHereOpen', {}, 'Prediction markets created by this wallet appear here. Set Status to All markets to see settled ones.')
-            : t('screen.BetFeedsList.walletMarketsAppearHere', {}, 'Prediction markets created by this wallet appear here.'),
+            : t('screen.OracleConsole.emptyBody', {}, 'Prediction markets created by this wallet appear here.'),
     };
 }
 
@@ -275,7 +276,7 @@ export function BetFeedsList({
             .catch(() => null)))
             .then((answers) => {
                 if (answers.length > 0 && answers.every((a) => a === null)) {
-                    throw new Error(t('screen.BetFeedsList.noMarketSourceAnswered', {}, 'No market source answered.'));
+                    throw new Error(t('screen.OracleConsole.noMarketSourceError', {}, 'No market source answered.'));
                 }
                 const seen = new Set();
                 const all = [];
@@ -413,7 +414,7 @@ export function BetFeedsList({
                             value={statusFilter}
                             onChange={(event) => setStatusFilter(event.target.value)}
                         >
-                            <Select.Option value="open" icon={<Icon.PlayIcon />}>{t('screen.BetFeedDetail.positionsAvailable', {}, 'Positions available')}</Select.Option>
+                            <Select.Option value="open" icon={<Icon.PlayIcon />}>{t('screen.OracleConsole.positionsAvailable', {}, 'Positions available')}</Select.Option>
                             <Select.Option value="all" icon={<Icon.ListIcon />}>{t('screen.BetFeedsList.allMarkets', {}, 'All markets')}</Select.Option>
                         </Select>
                         <Select

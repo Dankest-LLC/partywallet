@@ -93,6 +93,8 @@ import '../../i18n/locales/en/publishFile.js';
 import '../../i18n/locales/en/routes.js';
 import '../../i18n/locales/en/screens/g03.js';
 import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/g07.js';
+import '../../i18n/locales/en/screens/g10b.js';
 import '../../i18n/locales/en/screens/g10c.js';
 import '../../i18n/locales/en/screens/g11.js';
 import '../../i18n/locales/en/screens/g13.js';
@@ -218,12 +220,12 @@ function betReadStatus(resp, rows) {
 }
 
 function statusLabel(status) {
-    if (status === 'open') return t('screen.BetFeedDetail.positionsAvailable', {}, 'Positions available');
+    if (status === 'open') return t('screen.OracleConsole.positionsAvailable', {}, 'Positions available');
     if (status === 'closed') return t('screen.BetFeedDetail.purchasesClosedWaiting', {}, 'Purchases closed, waiting on the result');
     if (status === 'resolved') return t('mySwaps.status.settled', {}, 'Settled');
-    if (status === 'resolved_void') return t('screen.BetFeedDetail.voidRefunded', {}, 'Void, everyone refunded');
-    if (status === 'cancelled') return t('screen.BetFeedDetail.cancelledRefunded', {}, 'Cancelled, everyone refunded');
-    if (status === 'expired') return t('screen.BetFeedDetail.expiredRefunded', {}, 'Expired unresolved, everyone refunded');
+    if (status === 'resolved_void') return t('screen.OracleConsole.voidRefunded', {}, 'Void, everyone refunded');
+    if (status === 'cancelled') return t('screen.OracleConsole.cancelledRefunded', {}, 'Cancelled, everyone refunded');
+    if (status === 'expired') return t('screen.OracleConsole.expiredRefunded', {}, 'Expired unresolved, everyone refunded');
     return status ? String(status) : t('screen.StakingList.unknown', {}, 'Unknown');
 }
 
@@ -1405,7 +1407,7 @@ export function BetFeedDetail({
                             : undefined}
                         maxDisabled={stakeBalance === null}
                         balanceText={stakeBalance !== null && feed.tick
-                            ? t('screen.BetFeedDetail.balanceAvailable', { balance: formatWithThousands(stakeBalance), tick: String(feed.tick).toUpperCase() }, '{balance} {tick} available')
+                            ? t('screen.DispenserForm.balanceAvailable', { balance: formatWithThousands(stakeBalance), tick: String(feed.tick).toUpperCase() }, '{balance} {tick} available')
                             : null}
                     />
                     <div className={local.portions} role="group" aria-label={t('screen.BetFeedDetail.quickAmounts', {}, 'Quick amounts')}>
@@ -1590,15 +1592,15 @@ export function BetFeedDetail({
                     ...(legality.canResolve ? [{
                         id: 'resolve',
                         title: t('screen.BetFeedDetail.postResult', {}, 'Post result'),
-                        description: t('screen.BetFeedDetail.postResultDescription', {}, 'Publish the winning outcome so the market pays out'),
+                        description: t('screen.OracleConsole.resolveDesc', {}, 'Publish the winning outcome so the market pays out'),
                         icon: <Icon.CheckIcon />,
                         open: openMode === 'resolve',
                         onClick: () => oracle.begin(ownerFeed, 'resolve'),
                     }] : []),
                     ...(legality.canCancel ? [{
                         id: 'cancel',
-                        title: t('screen.BetFeedDetail.cancelAndRefund', {}, 'Cancel and refund'),
-                        description: t('screen.BetFeedDetail.cancelDescription', {}, 'End the market and refund every position'),
+                        title: t('screen.OracleConsole.cancelAndRefund', {}, 'Cancel and refund'),
+                        description: t('screen.OracleConsole.cancelAndRefundDesc', {}, 'End the market and refund every position'),
                         icon: <Icon.XIcon />,
                         tone: 'danger',
                         open: openMode === 'cancel',
@@ -1606,8 +1608,8 @@ export function BetFeedDetail({
                     }] : []),
                     ...(legality.canEdit ? [{
                         id: 'edit',
-                        title: t('screen.BetFeedDetail.editLists', {}, 'Edit lists'),
-                        description: t('screen.BetFeedDetail.editListsDescription', {}, 'Change the allow and block lists for participants'),
+                        title: t('screen.OracleConsole.editLists', {}, 'Edit lists'),
+                        description: t('screen.OracleConsole.editListsDesc', {}, 'Change the allow and block lists for participants'),
                         icon: <Icon.PencilIcon />,
                         open: openMode === 'edit',
                         onClick: () => oracle.begin(ownerFeed, 'edit'),
@@ -1615,8 +1617,8 @@ export function BetFeedDetail({
                     // Terms stay immutable; this copies them into a new market.
                     ...(onDuplicate ? [{
                         id: 'copy',
-                        title: t('screen.BetFeedDetail.copyToNewMarket', {}, 'Copy to a new market'),
-                        description: t('screen.BetFeedDetail.copyDescription', {}, 'Start a new market from these terms'),
+                        title: t('screen.OracleConsole.copyMarket', {}, 'Copy to a new market'),
+                        description: t('screen.OracleConsole.copyMarketDesc', {}, 'Start a new market from these terms'),
                         icon: <Icon.CopyIcon />,
                         onClick: () => onDuplicate(chainId, feed.action_index),
                     }] : []),
