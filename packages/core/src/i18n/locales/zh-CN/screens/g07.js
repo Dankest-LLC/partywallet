@@ -316,7 +316,7 @@ const messages = {
     'screen.HistoryDetailCard.cancelTransactionQuestion': '取消此交易？',
     'screen.HistoryDetailCard.confirmations': '确认数',
     'screen.HistoryDetailCard.copyReceiptDescription': '将同一份收据复制为可粘贴的文本',
-    'screen.HistoryDetailCard.counterparty': 'Counterparty对手方',
+    'screen.HistoryDetailCard.counterparty': '对手方',
     'screen.HistoryDetailCard.direction': '方向',
     'screen.HistoryDetailCard.dividendHoldersName': '{action} #{index}{tickPart}的持有者',
     'screen.HistoryDetailCard.explorerDescription': '{explorer}区块浏览器上的此交易',
