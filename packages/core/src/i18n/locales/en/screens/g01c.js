@@ -90,7 +90,6 @@ const messages = {
     'screen.ReachabilityLine.seconds': '{value}s',
     'screen.ReachabilityLine.minutes': '{value}m',
     'screen.ReachabilityLine.hours': '{value}h',
-    'screen.ReachabilityLine.unknown': 'Unknown',
 };
 
 addEnglish(messages);
