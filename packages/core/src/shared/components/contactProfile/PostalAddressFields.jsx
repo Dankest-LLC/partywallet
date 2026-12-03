@@ -49,6 +49,7 @@ export function PostalAddressFields({ row, index = 0, onChange, onRemove }) {
             <IconSelect
                 id={fieldId('label')}
                 label={t('addressList.detail.type')}
+                help={t('contacts.profile.help.postalType')}
                 value={row.label}
                 options={labelOptions}
                 onChange={(label) => change({ label })}
@@ -58,6 +59,7 @@ export function PostalAddressFields({ row, index = 0, onChange, onRemove }) {
                     key={part}
                     id={fieldId(part)}
                     label={label}
+                    help={t('contacts.profile.help.postalLine')}
                     optional={optional}
                     value={row[part]}
                     autoComplete="off"
@@ -74,6 +76,7 @@ export function PostalAddressFields({ row, index = 0, onChange, onRemove }) {
             <Select
                 id={fieldId('country')}
                 label={t('contacts.profile.postal.country')}
+                help={t('contacts.profile.help.postalCountry')}
                 value={postalCountryValue(row)}
                 options={postalCountryOptions(row)}
                 onChange={(event) => {
