@@ -60,6 +60,8 @@
 		XC1060B00000000000000001 /* XChainAppPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1060A00000000000000001 /* XChainAppPlugin.swift */; };
 		XC1070B00000000000000001 /* PickedContactMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1070A00000000000000001 /* PickedContactMapper.swift */; };
 		XC1070B00000000000000002 /* PickedContactMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1070A00000000000000002 /* PickedContactMapperTests.swift */; };
+		XC1071B00000000000000001 /* XChainContactsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1071A00000000000000001 /* XChainContactsPlugin.swift */; };
+		XC1071B00000000000000002 /* ContactCardExportFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = XC1071A00000000000000002 /* ContactCardExportFile.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -186,6 +188,8 @@
 		XC1060A00000000000000001 /* XChainAppPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XChainAppPlugin.swift; sourceTree = "<group>"; };
 		XC1070A00000000000000001 /* PickedContactMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = contacts/PickedContactMapper.swift; sourceTree = "<group>"; };
 		XC1070A00000000000000002 /* PickedContactMapperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickedContactMapperTests.swift; sourceTree = "<group>"; };
+		XC1071A00000000000000001 /* XChainContactsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = contacts/XChainContactsPlugin.swift; sourceTree = "<group>"; };
+		XC1071A00000000000000002 /* ContactCardExportFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = contacts/ContactCardExportFile.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -363,6 +367,8 @@
 				XC1000A00000000000000001 /* MainViewController.swift */,
 				XC1060A00000000000000001 /* XChainAppPlugin.swift */,
 				XC1070A00000000000000001 /* PickedContactMapper.swift */,
+				XC1071A00000000000000001 /* XChainContactsPlugin.swift */,
+				XC1071A00000000000000002 /* ContactCardExportFile.swift */,
 				XC1037A00000000000000001 /* DisabledCapacitorPlugins.swift */,
 				XC1000A00000000000000002 /* XChainVaultPlugin.swift */,
 				XC1000A00000000000000003 /* VaultStore.swift */,
@@ -740,6 +746,8 @@
 				XC1014B00000000000000001 /* XChainClipboardPlugin.swift in Sources */,
 				XC1060B00000000000000001 /* XChainAppPlugin.swift in Sources */,
 				XC1070B00000000000000001 /* PickedContactMapper.swift in Sources */,
+				XC1071B00000000000000001 /* XChainContactsPlugin.swift in Sources */,
+				XC1071B00000000000000002 /* ContactCardExportFile.swift in Sources */,
 				XC1000B00000000000000006 /* XChainLinksPlugin.swift in Sources */,
 				XC1000B00000000000000007 /* CallbackAddressRule.swift in Sources */,
 				XC1000B00000000000000008 /* CallbackPostRule.swift in Sources */,
