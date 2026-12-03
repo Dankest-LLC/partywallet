@@ -15,6 +15,7 @@ import { removeProfileRow, updateProfileRow } from './profileFormRows.js';
 
 const WEBSITE_KIND = 'website';
 const BIRTHDAY_KIND = 'birthday';
+const BIRTHDAY_ICON = <Icon.CalendarIcon />;
 const BIRTHDAY_ROW = {
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 0.7fr) minmax(0, 1.4fr) minmax(0, 1fr)',
@@ -48,14 +49,20 @@ export function WebsiteBirthdayFields({ state, onChange, locale = 'en' }) {
                         id="profile-birthday"
                         label={t('contacts.profile.birthday.day')}
                         value={birthdayRow.day}
-                        options={[{ value: '', label: t('contacts.profile.birthday.day'), disabled: true }, ...birthdayDayOptions()]}
+                        options={[
+                            { value: '', label: t('contacts.profile.birthday.day'), icon: BIRTHDAY_ICON, disabled: true },
+                            ...birthdayDayOptions().map((option) => ({ ...option, icon: BIRTHDAY_ICON })),
+                        ]}
                         onChange={(event) => change(BIRTHDAY_KIND, birthdayRow.key, { day: event.target.value })}
                     />
                     <Select
                         id="profile-birthday-month"
                         label={t('contacts.profile.birthday.month')}
                         value={birthdayRow.month}
-                        options={[{ value: '', label: t('contacts.profile.birthday.month'), disabled: true }, ...birthdayMonthOptions(locale)]}
+                        options={[
+                            { value: '', label: t('contacts.profile.birthday.month'), icon: BIRTHDAY_ICON, disabled: true },
+                            ...birthdayMonthOptions(locale).map((option) => ({ ...option, icon: BIRTHDAY_ICON })),
+                        ]}
                         onChange={(event) => change(BIRTHDAY_KIND, birthdayRow.key, { month: event.target.value })}
                     />
                     <Input
