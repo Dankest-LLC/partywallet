@@ -64,6 +64,7 @@ const allowedLatinWordsByKey = new Map([
 // A common noun here, not the Counterparty protocol name.
 const translatedNameKeys = new Map([
     ['screen.HistoryDetailCard.counterparty', new Set(['Counterparty'])],
+    ['screen.MessagingInbox.counterpartyPublicKey', new Set(['Counterparty'])],
 ]);
 // "US Dollar" reads as 美元, so the capital token is translated.
 const translatedCapitalTokenKeys = new Map([
