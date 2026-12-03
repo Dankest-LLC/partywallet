@@ -36,6 +36,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { surfacesEntry } from '../_action-entries.js';
+import { withEnglishCopy } from '../_localized-source.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const wsRoot = join(here, '..', '..', '..');
@@ -49,7 +50,7 @@ const explorerPath = join(sharedRoutes, 'DispenserExplorer.jsx');
 const detailPath = join(sharedRoutes, 'DispenserDetail.jsx');
 assert.ok(existsSync(explorerPath), 'DispenserExplorer.jsx exists');
 
-const explorerSrc = readFileSync(explorerPath, 'utf8');
+const explorerSrc = withEnglishCopy(readFileSync(explorerPath, 'utf8'));
 const detailSrc = readFileSync(detailPath, 'utf8');
 const actionConfirmSrc = readFileSync(
     join(core, 'src', 'shared', 'components', 'ActionConfirmScreen.jsx'),
