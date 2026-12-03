@@ -34,12 +34,72 @@ const PROTECTED_NAMES = new Set([
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'DeFi', 'NFT', 'FreeWallet',
     'PartyWallet', 'Counterparty', 'Counterwallet', 'Taproot', 'dApp', 'JavaScript',
+    'Discord', 'Facebook', 'GitHub', 'Instagram', 'LinkedIn', 'Medium', 'Reddit', 'Telegram', 'Twitter', 'YouTube',
+    'Unix', 'meta',
     'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ]);
 const TRANSLATED_UI_WORDS = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
     'DUE', 'SENT', 'FAILED', 'PENDING', 'NOT',
+]);
+const LATIN_IDENTIFIER_EXEMPTIONS = new Map([
+    ['screen.WatcherExport.bbqrCompatibleWallets', {
+        identifiers: ['BBQr'],
+        reason: 'BBQr is the English source format name.',
+    }],
+    ['screen.WatcherExport.bbqrHex', {
+        identifiers: ['BBQr'],
+        reason: 'BBQr is the English source format name.',
+    }],
+    ['screen.CoSignerProvision.agentPublicKeyPlaceholder', {
+        identifiers: ['02abcdef'],
+        reason: '02abcdef is the English source public-key example.',
+    }],
+    ['screen.psbtSignForm.bbqrIncomplete', {
+        identifiers: ['BBQr'],
+        reason: 'BBQr is the English source format name.',
+    }],
+    ['screen.psbtSignForm.pasteOrImport', {
+        identifiers: ['psbt'],
+        reason: 'psbt is the English source file extension.',
+    }],
+    ['screen.psbtSignForm.bbqrReadFailed', {
+        identifiers: ['BBQr'],
+        reason: 'BBQr is the English source format name.',
+    }],
+    ['screen.psbtSignForm.bbqrMixed', {
+        identifiers: ['BBQr'],
+        reason: 'BBQr is the English source format name.',
+    }],
+    ['screen.psbtSignForm.bbqrAssemblyFailed', {
+        identifiers: ['BBQr'],
+        reason: 'BBQr is the English source format name.',
+    }],
+    ['screen.psbtSignForm.fileTooLarge', {
+        identifiers: ['psbt'],
+        reason: 'psbt is the English source file extension.',
+    }],
+    ['screen.psbtSignForm.fileReadFailed', {
+        identifiers: ['psbt'],
+        reason: 'psbt is the English source file extension.',
+    }],
+    ['screen.psbtSignForm.codeRequired', {
+        identifiers: ['psbt'],
+        reason: 'psbt is the English source file extension.',
+    }],
+    ['screen.psbtSignForm.codeHelp', {
+        identifiers: ['cHNid', 'psbt'],
+        reason: 'cHNid and psbt are English source code and extension examples.',
+    }],
+    ['screen.psbtSignForm.codePlaceholder', {
+        identifiers: ['cHNid', 'psbt'],
+        reason: 'cHNid and psbt are English source code and extension examples.',
+    }],
+    ['screen.psbtSignForm.filePlaceholder', {
+        identifiers: ['psbt'],
+        reason: 'psbt is the English source file extension.',
+    }],
 ]);
 
 const englishNamespaceModules = import.meta.glob(
@@ -153,46 +213,17 @@ function literalText(message) {
     return literals.join(' ');
 }
 
-const technicalIdentifierRoots = new Set(
-    translationEntries.flatMap(({ english }) => (
-        literalText(english)
-            .match(/\b[a-z][A-Za-z0-9]*(?:\.[a-z][A-Za-z0-9]*)+\b/g) ?? []
-    )).map((identifier) => identifier.split('.')[0]),
-);
-
 function protectedNamesAndTokens(message) {
     const text = literalText(message);
     return [...new Set([
-        ...[...PROTECTED_NAMES].filter((name) => text.includes(name)),
+        ...[...PROTECTED_NAMES].filter((name) => (
+            name === 'meta'
+                ? /(?<![\p{L}\p{N}_])meta(?![\p{L}\p{N}_])/u.test(text)
+                : text.includes(name)
+        )),
         ...(text.match(/\b(?=[A-Z0-9]*[A-Z])[A-Z0-9]{2,}\b/g) ?? [])
             .filter((word) => !TRANSLATED_UI_WORDS.has(word)),
     ])].sort();
-}
-
-function technicalIdentifiers(message) {
-    const text = literalText(message);
-    const dotted = text.match(/\b[a-z][A-Za-z0-9]*(?:\.[a-z][A-Za-z0-9]*)+\b/g) ?? [];
-    const words = new Set(text.match(/\b[a-z][A-Za-z0-9]*\b/g) ?? []);
-    const argumentNames = new Set();
-    const visit = (nodes) => {
-        for (const node of nodes) {
-            if (![TYPE.literal, TYPE.pound, TYPE.tag].includes(node.type)) {
-                argumentNames.add(node.value);
-            }
-            if (node.type === TYPE.tag) visit(node.children);
-            for (const option of Object.values(node.options ?? {})) visit(option.value);
-        }
-    };
-    visit(parse(message));
-
-    return [...new Set([
-        ...dotted,
-        ...[...technicalIdentifierRoots].filter((identifier) => words.has(identifier)),
-        ...(text.match(/\.[a-z][a-z0-9]*\b/g) ?? []),
-        ...(text.match(/\b(?:\d+[a-z][a-z0-9]*|[a-z]+[A-Z][A-Za-z0-9]*|[A-Z]{2,}[a-z][A-Za-z0-9]*)\b/g) ?? []),
-        ...(text.match(/\b[A-Z][a-z]+\b/g) ?? [])
-            .filter((word) => argumentNames.has(word.toLowerCase())),
-    ])].sort((a, b) => b.length - a.length);
 }
 
 function withoutAllowedLiterals(message, english = message) {
@@ -200,10 +231,9 @@ function withoutAllowedLiterals(message, english = message) {
         .replace(/\b[a-z][a-z0-9+.-]*:(?:\/\/)?\S*/gi, ' ')
         .replace(/(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?/gi, ' ');
     for (const name of [...PROTECTED_NAMES].sort((a, b) => b.length - a.length)) {
-        text = text.replaceAll(name, ' ');
-    }
-    for (const identifier of technicalIdentifiers(english)) {
-        text = text.replaceAll(identifier, ' ');
+        text = name === 'meta'
+            ? text.replace(/(?<![\p{L}\p{N}_])meta(?![\p{L}\p{N}_])/gu, ' ')
+            : text.replaceAll(name, ' ');
     }
     const allowedTokens = new Set(protectedNamesAndTokens(english));
     return text
@@ -223,8 +253,14 @@ function protectedIdentifiers(message) {
         .sort();
 }
 
-function latinWords(message, english) {
-    return withoutAllowedLiterals(message, english).match(/\p{Script=Latin}{3,}/gu) ?? [];
+function latinWords(message, english, key) {
+    let text = withoutAllowedLiterals(message, english);
+    const englishText = literalText(english);
+    const exemption = LATIN_IDENTIFIER_EXEMPTIONS.get(key);
+    for (const identifier of exemption?.identifiers ?? []) {
+        if (englishText.includes(identifier)) text = text.replaceAll(identifier, ' ');
+    }
+    return text.match(/\p{Script=Latin}{3,}/gu) ?? [];
 }
 
 describe('Korean locale', () => {
@@ -334,12 +370,33 @@ describe('Korean locale', () => {
         ).toBeLessThan(0.05);
     });
 
+    it('limits Latin identifier exemptions to documented English source tokens', () => {
+        const entriesByKey = new Map(translationEntries.map((entry) => [entry.key, entry]));
+        const invalid = [...LATIN_IDENTIFIER_EXEMPTIONS].flatMap(([
+            key,
+            { identifiers, reason },
+        ]) => {
+            const entry = entriesByKey.get(key);
+            if (!entry) return [`${key}: missing translation entry`];
+            if (reason.trim() === '') return [`${key}: missing reason`];
+            const englishText = literalText(entry.english);
+            const koreanText = literalText(entry.korean);
+            return identifiers.flatMap((identifier) => (
+                englishText.includes(identifier) && koreanText.includes(identifier)
+                    ? []
+                    : [`${key}: ${identifier}`]
+            ));
+        });
+
+        expect(invalid).toEqual([]);
+    });
+
     it('rejects Latin-letter words for every locale that requires a non-Latin script', () => {
         expect([...latinFreeLocales].sort()).toEqual(['ar', 'ja', 'ko', 'ru', 'zh-CN']);
         if (!latinFreeLocales.has(localeUnderTest)) return;
 
         const untranslated = translationEntries.flatMap(({ english, key, korean }) => {
-            const words = latinWords(korean, english);
+            const words = latinWords(korean, english, key);
             return words.length === 0 ? [] : [`${key}: ${words.join(', ')}`];
         });
 
