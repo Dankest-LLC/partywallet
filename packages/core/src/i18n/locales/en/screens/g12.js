@@ -17,7 +17,7 @@ const messages = {
     'screen.Settings.advancedSummary': 'Developer mode and tools',
     'screen.Settings.alertPermissionNeeded': 'Needed before any alert below',
     'screen.Settings.anyActionFromRawFields': 'Any action from raw fields',
-    'screen.Settings.app': 'App',
+    'screen.Settings.appSection': 'App',
     'screen.Settings.appearanceSummary': 'Theme, language, currency, balances',
     'screen.Settings.asJsonOrCsv': 'As JSON or CSV',
     'screen.Settings.autoLock': 'Auto-lock',
