@@ -165,6 +165,7 @@ const messages = {
     "screen.DeployContractForm.or": " または ",
     "screen.DeployContractForm.publishContract": "コントラクトを公開",
     "screen.DeployContractForm.publishing": "公開中",
+    "screen.DeployContractForm.resumePublishing": "公開を再開",
     "screen.DeployContractForm.rule": "ルール",
     "screen.DeployContractForm.sizeCheckFailed": "サイズ確認に失敗しました。",
     "screen.DeployContractForm.slashDestination": "スラッシュ先",
