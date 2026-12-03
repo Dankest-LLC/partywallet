@@ -44,7 +44,7 @@ const messages = {
     "screen.AddressList.deleteTitle": "删除此地址？",
     "screen.AddressList.deleted": "已删除 {label}",
     "screen.AddressList.formatWithPrefix": "{format}（以 {prefix} 开头）",
-    "screen.AddressList.hardwareKeySafe": "其密钥仍保留在硬件钱包中，因此不会丢失：在生成任何新地址前，“添加地址”>“生成”会重新派生编号最小的缺失地址。",
+    "screen.AddressList.hardwareKeySafe": "其密钥仍保留在硬件签名设备中，因此不会丢失：在生成任何新地址前，“添加地址”>“生成”会重新派生编号最小的缺失地址。",
     "screen.AddressList.holdsAmounts": "其中持有 {amounts}。",
     "screen.AddressList.holdsFunds": "其中持有资金。",
     "screen.AddressList.importFailed": "无法导入该私钥。请检查密钥和网络后重试。",
