@@ -946,10 +946,9 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
             ? t('screen.CrossChainOrderForm.receiveAddressOnIsRequired', { network: getDescriptor?.displayName || t('screen.CrossChainOrderForm.theGetNetwork', {}, "the get network") }, "Receive address on {network} is required.")
             : null);
     const receiveField = (
-        /* i18n-ignore: test/unit/routes/tokenIssuance.mobileLayout.test.js */
         <AddressField
             id="cross-chain-order-receive"
-            label="Receive at"
+            label={t('screen.CrossChainOrderForm.receiveAt2', {}, 'Receive at')}
             help={receiveHelp}
             value={getAddress}
             onChange={(e) => setGetAddress(e.target.value)}

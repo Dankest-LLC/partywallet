@@ -87,6 +87,7 @@ import '../../i18n/locales/en/tokenMarket.js';
 import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/walletMenu.js';
 import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/g06.js';
 
 // A classified failure (offline, rejected fee) keeps its own copy; an unclassified one gets plain order copy.
 function orderFailureFallback(err) {
@@ -1063,9 +1064,8 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     // Receive at: a normal address field right under You get, in both views,
     // prefilled with From. Editing sets a custom address; clearing uses From.
     const receiveField = (
-        // i18n-ignore: test/unit/routes/sharedButtonUsage.test.js
         <AddressField
-            label="Receive at"
+            label={t('screen.CrossChainOrderForm.receiveAt2', {}, 'Receive at')}
             help={receiveHelp}
             value={receiveEdited ? getAddress : (fromAddress?.address || '')}
             onChange={(e) => { setGetAddress(e.target.value); setReceiveEdited(true); setReceiveError(null); }}
@@ -1216,9 +1216,8 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     const listsFields = (
         <>
                         {/* Allow and block lists are picker fields like Token, never grey buttons. */}
-                        {/* i18n-ignore: test/unit/routes/sharedButtonUsage.test.js */}
                         <ListField
-                            label="Allow list"
+                            label={t('issue.allowList', {}, 'Allow list')}
                             help={t('screen.CreateOrderForm.allowListHelp', {}, 'Only addresses on this list can match the order. Pick an address list you published in My Lists.')}
                             placeholder={t('issue.listNoneSet', {}, 'None set')}
                             valueText={allowListIdx ? t('screen.CreateOrderForm.listValue', {
@@ -1229,9 +1228,8 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                             onClear={() => { setAllowListIdx(''); setAllowListCount(null); }}
                             clearLabel={t('screen.CreateBetFeedForm.clearAllowList', {}, 'Clear allow list')}
                         />
-                        {/* i18n-ignore: test/unit/routes/sharedButtonUsage.test.js */}
                         <ListField
-                            label="Block list"
+                            label={t('issue.blockList', {}, 'Block list')}
                             help={t('screen.CreateOrderForm.blockListHelp', {}, "Addresses on this list can't match the order. Pick an address list you published in My Lists.")}
                             placeholder={t('issue.listNoneSet', {}, 'None set')}
                             valueText={blockListIdx ? t('screen.CreateOrderForm.listValue', {

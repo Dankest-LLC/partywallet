@@ -200,6 +200,7 @@ const messages = {
     "screen.DeployContractForm.or": " or ",
     "screen.DeployContractForm.publishContract": "Publish Contract",
     "screen.DeployContractForm.publishing": "Publishing",
+    "screen.DeployContractForm.resumePublishing": "Resume Publishing",
     "screen.DeployContractForm.rule": "Rule",
     "screen.DeployContractForm.sizeCheckFailed": "Size check failed.",
     "screen.DeployContractForm.slashDestination": "Slash destination",

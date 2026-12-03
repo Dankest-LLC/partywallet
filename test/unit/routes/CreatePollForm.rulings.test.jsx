@@ -27,12 +27,12 @@ describe('CreatePollForm UI rulings', () => {
         expect(source).not.toContain('(optional)');
         // The Optional pill now sits on the closed section that holds these
         // fields, so the fields drop their own tags; Question is required.
-        for (const [title, id] of [
-            ['Rules to Pass', 'rules'],
-            ['Deposit', 'deposit'],
-            ['Run a Contract When It Ends', 'contract'],
+        for (const [title, key, id] of [
+            ['Rules to Pass', 'screen.CreatePollForm.rulesToPass', 'rules'],
+            ['Deposit', 'execute.deposit', 'deposit'],
+            ['Run a Contract When It Ends', 'screen.CreatePollForm.runContractWhenItEnds', 'contract'],
         ]) {
-            expect(source).toMatch(new RegExp(`id="${id}"\\s+title="${title}"\\s+icon=\\{[^}]+\\}\\s+optional`));
+            expect(source).toMatch(new RegExp(`id="${id}"\\s+title=\\{t\\('${key.replaceAll('.', '\\.')}', \\{\\}, '${title}'\\)\\}\\s+icon=\\{[^}]+\\}\\s+optional`));
         }
         for (const label of [
             'Quorum',
@@ -43,11 +43,12 @@ describe('CreatePollForm UI rulings', () => {
             'Contract to call',
             'Extra arguments',
             'Escrow to fund the call',
-            'Delay before the call runs',
         ]) {
             expect(source).toMatch(new RegExp(`label="${label}"`));
             expect(source).not.toMatch(new RegExp(`label="${label}"[^>]*optional`));
         }
+        expect(source).toMatch(/label=\{t\('screen\.CreatePollForm\.delayBeforeCallRuns', \{\}, 'Delay before the call runs'\)\}/);
+        expect(source).not.toMatch(/label=\{t\('screen\.CreatePollForm\.delayBeforeCallRuns'[^>]*optional/);
         expect(source).not.toMatch(/label="Question"[^>]*optional/);
     });
 
