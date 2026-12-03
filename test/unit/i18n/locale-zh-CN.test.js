@@ -34,7 +34,7 @@ const allowedLatinTechnicalTokens = new Set([
 ]);
 const protectedNames = [
     'Apple Watch', 'BarcodeDetector', 'Counterparty', 'Counterwallet', 'FreeWallet',
-    'Google Play', 'PartyWallet', 'getUserMedia', 'Android', 'Chromium', 'Forkcoin',
+    'PartyWallet', 'getUserMedia', 'Android', 'Chromium', 'Forkcoin',
     'iOS',
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
@@ -43,7 +43,7 @@ const protectedNames = [
     'Ledger Live', 'Trezor Connect', 'JavaScript',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'XChain Wallet',
     'XChain Platform', 'BBQr',
-    'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
+    'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ];
 const expectedNamespaces = [
     'accountPicker.js', 'actionDetail.js', 'actionsMenu.js', 'actionWarnings.js',
