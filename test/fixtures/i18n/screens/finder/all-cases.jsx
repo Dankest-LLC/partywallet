@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 export function InlineFixture() {
     const [, setStatus] = useState('');
+    const [, setStage] = useState('');
     const copy = {
         label: 'Object label',
         title: `Object title`,
@@ -13,6 +14,8 @@ export function InlineFixture() {
     };
     setStatus('State setter text');
     setStatus(`State setter template`);
+    setStage('review');
+    setStage('wait-index');
     const failure = new Error('Visible error text');
 
     return (

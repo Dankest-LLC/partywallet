@@ -61,6 +61,20 @@ function placeholderNames(message, locale) {
     return names.sort();
 }
 
+const PLURAL_CATEGORIES = new Set([
+    ...new Intl.PluralRules('ar').resolvedOptions().pluralCategories,
+    ...new Intl.PluralRules('en').resolvedOptions().pluralCategories,
+]);
+
+function branchKeys(element) {
+    const keys = Object.keys(element.options);
+    if (element.type !== TYPE.plural) return keys.sort().join(',');
+    const exact = keys.filter((key) => key.startsWith('=')).sort();
+    const named = keys.filter((key) => !key.startsWith('='));
+    const valid = named.includes('other') && named.every((key) => PLURAL_CATEGORIES.has(key));
+    return `plural[${exact.join(',')}]${valid ? '' : `:${named.sort().join(',')}`}`;
+}
+
 function icuContract(message) {
     const argumentsAndTypes = [];
     const selectors = [];
@@ -73,7 +87,7 @@ function icuContract(message) {
                 argumentsAndTypes.push(`${element.value}:${argumentType}`);
             }
             if (element.type === TYPE.select || element.type === TYPE.plural) {
-                selectors.push(`${element.value}:${Object.keys(element.options).sort().join(',')}`);
+                selectors.push(`${element.value}:${branchKeys(element)}`);
                 for (const option of Object.values(element.options)) visit(option.value);
             }
             if (element.children) visit(element.children);
