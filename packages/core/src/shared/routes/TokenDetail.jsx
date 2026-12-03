@@ -90,6 +90,7 @@ import { useConfirmModal } from '../hooks/useConfirmModal.js';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g04.js';
+import '../../i18n/locales/en/screens/g07.js';
 import '../../i18n/locales/en/screens/g14.js';
 import '../../i18n/locales/en/screens/g13.js';
 import '../../i18n/locales/en/composeMessage.js';
@@ -509,7 +510,7 @@ function TokenDetailContent({
             })
             .catch((err) => {
                 if (cancelled) return;
-                setHoldersError(readFailureMessage(err, t('screen.TokenDetail.loadTheHolders', {}, 'load the holders')));
+                setHoldersError(readFailureMessage(err, t('screen.DividendForm.loadHolders', {}, 'load the holders')));
             })
             .finally(() => { if (!cancelled) setHoldersLoading(false); });
         return () => { cancelled = true; };

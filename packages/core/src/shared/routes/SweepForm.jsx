@@ -10,6 +10,7 @@
 
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/screens/g14.js';
+import '../../i18n/locales/en/screens/g11.js';
 import '../../i18n/locales/en/issue.js';
 import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/migration.js';
@@ -82,9 +83,9 @@ const PROTOCOL_COIN_TICKER = {
     dogecoin: 'DOGE',
 };
 const COIN_DISPLAY = {
-    bitcoin: t('screen.SweepForm.bitcoinName', {}, 'Bitcoin'),
-    litecoin: t('screen.SweepForm.litecoinName', {}, 'Litecoin'),
-    dogecoin: t('screen.SweepForm.dogecoinName', {}, 'Dogecoin'),
+    bitcoin: t('screen.send.bitcoin', {}, 'Bitcoin'),
+    litecoin: t('screen.send.litecoin', {}, 'Litecoin'),
+    dogecoin: t('screen.send.dogecoin', {}, 'Dogecoin'),
 };
 
 // Mirrors Send.jsx's checksum-level destination validation: a SWEEP

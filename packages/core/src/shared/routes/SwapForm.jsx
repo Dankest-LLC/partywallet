@@ -52,6 +52,7 @@ import { actionDisplayLabel } from '../utils/actionDisplayLabel.js';
 import { pickedListText } from '../utils/listLabel.js';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/screens/g14.js';
+import '../../i18n/locales/en/screens/g07.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/gatedPublish.js';
@@ -995,7 +996,7 @@ export function SwapForm({ walletId, onBack, initialChainId, initialGiveTick, in
     const expParam = expirationParam(expMode, expInput);
     if (expMode === 'default') termsParts.push(t('components.expiration.threeMonths', {}, '3 months'));
     else termsParts.push(expParam
-        ? t('screen.SwapForm.expiresAt', { time: formatLocalDateTime(Number(expParam)) }, 'Expires {time}')
+        ? t('screen.DispenserForm.expiresAt', { time: formatLocalDateTime(Number(expParam)) }, 'Expires {time}')
         : t('screen.CreateOrderForm.customExpiry', {}, 'Custom expiry'));
     if (getAddress.trim()) termsParts.push(t('screen.SwapForm.receiveAtSet', {}, 'Receive at set'));
     // The standard's summaries join their parts with ", ".

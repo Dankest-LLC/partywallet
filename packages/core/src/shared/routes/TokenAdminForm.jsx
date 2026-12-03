@@ -12,6 +12,8 @@ import { isDeviceAddressSource } from '../../schemas/constants.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/screens/g02b.js';
+import '../../i18n/locales/en/screens/g07.js';
+import '../../i18n/locales/en/screens/g11.js';
 import '../../i18n/locales/en/screens/g14.js';
 import '../../i18n/locales/en/screens/g13.js';
 import '../../i18n/locales/en/airdrop.js';
@@ -125,9 +127,9 @@ const PROTOCOL_COIN_TICKER = {
 };
 
 const COIN_DISPLAY = {
-    bitcoin: t('screen.SweepForm.bitcoinName', {}, 'Bitcoin'),
-    litecoin: t('screen.SweepForm.litecoinName', {}, 'Litecoin'),
-    dogecoin: t('screen.SweepForm.dogecoinName', {}, 'Dogecoin'),
+    bitcoin: t('screen.send.bitcoin', {}, 'Bitcoin'),
+    litecoin: t('screen.send.litecoin', {}, 'Litecoin'),
+    dogecoin: t('screen.send.dogecoin', {}, 'Dogecoin'),
 };
 
 // Every chain the protocol runs on, as the tickers ISSUE v7's BRIDGE_CHAINS
@@ -1071,7 +1073,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                 && tickLookupVerdict(callbackTokenInfo) === 'missing') {
                 setFormError(unknownTickMessage(
                     callbackTickKey,
-                    descriptor?.displayName || t('screen.TokenAdminForm.activeNetworkFallback', {}, 'the active network'),
+                    descriptor?.displayName || t('screen.DividendForm.activeNetwork', {}, 'the active network'),
                 ));
                 return;
             }
@@ -1965,7 +1967,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                         id="token-admin-callback-amount"
                         label={t("issue.callbackAmount", {}, "Payout per unit")}
                         help={t('screen.TokenAdminForm.callbackAmountHelp', {
-                            ticker: ticker || t('screen.TokenAdminForm.tokenFallback', {}, 'token'),
+                            ticker: ticker || t('screen.pollDetail.token', {}, 'token'),
                         }, 'When you run the callback, every holder hands back all of their {ticker} and receives this much of the callback token for each unit. It can only be set before any supply is distributed; leave it blank to keep the current value.')}
                         inputMode="decimal"
                         value={callbackAmount}
