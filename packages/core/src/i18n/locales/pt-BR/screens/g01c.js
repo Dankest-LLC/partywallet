@@ -41,7 +41,7 @@ const messages = {
     'screen.PortfolioChart.twentyFourHours': '24 h',
     'screen.PortfolioChart.sixMonths': '6 meses',
     'screen.PortfolioChart.oneYear': '1 ano',
-    'screen.PortfolioChart.yearToDate': 'YTD',
+    'screen.PortfolioChart.yearToDate': 'No ano (YTD)',
     'screen.PortfolioChart.priceHistoryUnavailable': 'O histórico de preços não está disponível.',
     'screen.PortfolioChart.loadPriceHistory': 'carregar o histórico de preços da carteira',
 
