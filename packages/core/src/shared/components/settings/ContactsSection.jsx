@@ -35,6 +35,7 @@ import { contactsFromCsv, contactsToCsv } from '../../utils/contactsCsv.js';
 import { keepStoredProfiles } from '../../utils/contactReimportProfile.js';
 import { downloadText, saveContactCard } from '../../utils/contactsFileSave.js';
 import { contactsToVcard } from '../../utils/vcard/contactsToVcard.js';
+import { planVcardFile } from '../../utils/contactVcardImport.js';
 import { detectAddressCoin, isValidAddressAnyNetwork } from '../../utils/addressValidation.js';
 import { ConfirmModal } from '../ConfirmModal.jsx';
 import { formatBytes } from '../../utils/formatBytes.js';
@@ -94,9 +95,9 @@ const SUPPORTED_CHAINS = new Set(['bitcoin', 'litecoin', 'dogecoin']);
  * Export contacts and Import contacts rows on Backup and Recovery. With
  * `readCount` off the contact count is read only after an import.
  *
- * @param {{ readCount?: boolean }} [options]
+ * @param {{ readCount?: boolean, onVcardPlan?: (result: { plan: Array<object>, refused: number }) => void }} [options]
  */
-export function useContactsTransfer({ readCount = true } = {}) {
+export function useContactsTransfer({ readCount = true, onVcardPlan } = {}) {
     const { messaging } = useMessaging();
     const confirmDialog = useConfirmModal();
     const [count, setCount] = useState(/** @type {number | null} */ (null));
@@ -311,6 +312,26 @@ export function useContactsTransfer({ readCount = true } = {}) {
                     importSizeMessage(file.size, maxBytes),
                     file.name || t('screen.ContactsSection.importFile', {}, 'Import file'),
                 );
+                return;
+            }
+            if (isVcardFile(file.name, file.type)) {
+                if (typeof onVcardPlan !== 'function') {
+                    reportImportFailure(
+                        t('settings.contacts.importTypeRefused'),
+                        file.name || t('screen.ContactsSection.importFile', {}, 'Import file'),
+                    );
+                    return;
+                }
+                const existing = await messaging.listContacts();
+                const result = await planVcardFile(file, existing);
+                if (result.error) {
+                    reportImportFailure(
+                        vcardImportFailure(result),
+                        file.name || t('screen.ContactsSection.importFile', {}, 'Import file'),
+                    );
+                    return;
+                }
+                onVcardPlan({ plan: result.plan, refused: result.refused });
                 return;
             }
             const text = await file.text();
@@ -651,6 +672,16 @@ function importSizeMessage(bytes, maxBytes) {
         },
         'File is too large ({size}; max {max}).',
     );
+}
+
+function vcardImportFailure(result) {
+    if (result.error === 'TOO_MANY_CARDS') {
+        return t('contacts.import.tooMany', { max: result.max });
+    }
+    if (result.error === 'FILE_TOO_LARGE') {
+        return importSizeMessage(result.size ?? result.max + 1, result.max);
+    }
+    return t('contacts.import.noneFound');
 }
 
 function contactExportFileName(extension) {
