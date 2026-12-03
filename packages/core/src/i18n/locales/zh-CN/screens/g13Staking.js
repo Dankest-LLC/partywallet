@@ -189,6 +189,7 @@ const messages = {
     'screen.StakingForm.noBitcoinAddress': '没有可用于质押的 Bitcoin 地址。',
     'screen.StakingForm.noExistingStake': '✓ 此公钥没有现有质押。已选择新质押。',
     'screen.StakingForm.noKeyYet': '尚无密钥',
+    'screen.StakingForm.notStakeableBody': '合约编号 {index} 无法质押。其部署交易未设置冷却时长。只有在部署时明确启用质押的合约才能进行质押。',
     'screen.StakingForm.notYetParenthetical': '（尚未达到）',
     'screen.StakingForm.oneBlock': '{blocks} 个区块',
     'screen.StakingForm.oraclePublishing': '预言机发布',

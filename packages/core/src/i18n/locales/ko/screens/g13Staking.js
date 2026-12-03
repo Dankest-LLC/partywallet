@@ -189,6 +189,7 @@ const messages = {
     'screen.StakingForm.noBitcoinAddress': '스테이킹에 사용할 수 있는 Bitcoin 주소가 없습니다.',
     'screen.StakingForm.noExistingStake': '✓ 이 공개 키에 기존 스테이킹이 없습니다. 새 스테이킹이 선택되었습니다.',
     'screen.StakingForm.noKeyYet': '아직 키 없음',
+    'screen.StakingForm.notStakeableBody': '컨트랙트 {index}번은 스테이킹할 수 없습니다. 해당 컨트랙트의 배포 거래에서 대기 기간을 설정하지 않았습니다. 스테이킹은 배포 시 명시적으로 스테이킹을 활성화한 컨트랙트에서만 사용할 수 있습니다.',
     'screen.StakingForm.notYetParenthetical': ' (아직 해당 없음)',
     'screen.StakingForm.oneBlock': '{blocks}블록',
     'screen.StakingForm.oraclePublishing': '오라클 게시',

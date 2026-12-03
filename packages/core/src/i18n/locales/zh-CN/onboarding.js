@@ -30,6 +30,19 @@ const messages = {
     'onboarding.connectHardwareWallet': '连接硬件钱包',
     'onboarding.settingUpDemo': '正在设置演示…',
     'onboarding.tryInDemoMode': '试用演示',
+    'onboarding.OnboardingYourWallet': '您的钱包',
+    'onboarding.OnboardingYourWalletBody': 'XChain Platform 为您提供自托管钱包。您的资产保留在各自的区块链上，您的密钥用于授权每笔交易。XChain Platform 无法访问或冻结您的资金。',
+    'onboarding.OnboardingRecoveryPhraseBody': '创建钱包时，您会获得一组助记词。请离线保存，切勿分享。您可以用它在新设备上恢复钱包。',
+    'onboarding.OnboardingReviewFirst': '请先检查',
+    'onboarding.OnboardingReviewFirstBody': '已确认的区块链交易无法撤销。批准发送前，请检查网络、地址和金额。',
+    'onboarding.OnboardingSupportedNetworks': '支持的网络',
+    'onboarding.OnboardingSupportedNetworksBody': '可在目前支持的 Bitcoin、Litecoin 和 Dogecoin 网络上使用 XChain Platform。每个网络在此都有各自的地址，并彼此分开，让您始终清楚自己正在哪个网络上操作。',
+    'onboarding.OnboardingReviewTermsError': '请查看所有许可条款以继续。',
+    'onboarding.OnboardingAcceptTermsError': '勾选“我已阅读并同意这些条款”以继续。',
+    'onboarding.OnboardingDemoUnavailableError': '此应用版本中无法使用演示模式。',
+    'onboarding.OnboardingStartDemoError': '无法启动演示模式。',
+    'onboarding.OnboardingConfirmDemoClearedError': '无法确认演示钱包已清除。请重新加载后重试。',
+    'onboarding.OnboardingClearDemoError': '无法清除演示钱包。',
 };
 addEnglish(messages);
 export default messages;

@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { parse, TYPE } from '@formatjs/icu-messageformat-parser';
+import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import {
@@ -20,7 +22,62 @@ const sdkActionNames = new Set(Object.keys(require('xchain-sdk/src/protocol/form
 const translatedUiLabels = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
-    'DUE', 'SENT', 'FAILED', 'PENDING',
+    'DUE', 'SENT', 'FAILED', 'PENDING', 'ID', 'MB', 'US', 'NOT',
+]);
+const protectedIdentifiersByKey = new Map([
+    ['screen.CoSignerAccountList.resizeHint', {
+        identifiers: ['Enter'],
+        reason: 'Enter is a keyboard key label.',
+    }],
+    ['screen.CoSignerProvision.agentPublicKeyPlaceholder', {
+        identifiers: ['02abcdef'],
+        reason: '02abcdef is a hexadecimal public key example.',
+    }],
+    ['screen.CreateOrderForm.fromHelp', {
+        identifiers: ['Cross-Chain Order'],
+        reason: 'Cross-Chain Order is the feature name shown in the app.',
+    }],
+    ['screen.CreatePollForm.extraArgumentsHelp', {
+        identifiers: ['treasury'],
+        reason: 'treasury is a string in a code example.',
+    }],
+    ['screen.CreatePollForm.methodToRunHelp', {
+        identifiers: ['releaseFunds'],
+        reason: 'releaseFunds is a contract method name in a code example.',
+    }],
+    ['screen.ExecuteContractForm.boolPlaceholder', {
+        identifiers: ['true', 'false'],
+        reason: 'true and false are boolean code literals.',
+    }],
+    ['screen.ExecuteContractForm.trueOrFalse', {
+        identifiers: ['true', 'false'],
+        reason: 'true and false are boolean code literals.',
+    }],
+    ['screen.Settings.regtestFaucet', {
+        identifiers: ['regtest'],
+        reason: 'regtest is a network identifier.',
+    }],
+]);
+const translatedProtectedNamesByKey = new Map([
+    ['screen.HistoryDetailCard.counterparty', {
+        names: ['Counterparty'],
+        reason: 'Counterparty is an ordinary field label in this context.',
+    }],
+]);
+const russianPluralCategoryKeys = new Set([
+    'screen.CoSignerPolicyEditor.addressCount',
+    'screen.CoSignerPolicyEditor.limitCount',
+    'screen.CoSignerPolicyEditor.outputCount',
+    'screen.CoSignerPolicyEditor.thresholdCount',
+    'screen.CreateBetFeedForm.dayCount',
+    'screen.CreateOrderForm.memberCount',
+    'screen.OracleRecordHero.identity',
+    'screen.OracleRecordHero.identityOnNetwork',
+    'screen.OracleRecordHero.identityOnNetworkSince',
+    'screen.OracleRecordHero.identitySince',
+    'screen.Settings.accountCountActive',
+    'screen.Settings.walletCountActive',
+    'screen.SharedListDirectory.value0MemberValue1',
 ]);
 const protectedNames = [
     'Apple Watch', 'BarcodeDetector', 'Counterparty', 'Counterwallet', 'DevTools',
@@ -33,7 +90,8 @@ const protectedNames = [
     'Safe 3', 'Safe 5', 'Model T', 'Model One', 'Nano S Plus', 'Nano X', 'Flex',
     'Trezor Suite', 'Ledger Live', 'Trezor Connect',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain Platform', 'XChain Wallet', 'XChain', 'BBQr',
-    'Punycode', 'JavaScript',
+    'Punycode', 'JavaScript', 'Unix', 'meta',
+    'Discord', 'Facebook', 'GitHub', 'Instagram', 'LinkedIn', 'Medium', 'Reddit', 'Telegram', 'Twitter', 'YouTube',
     'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ].sort((left, right) => right.length - left.length);
 
@@ -51,27 +109,64 @@ const russianNamespaceModules = import.meta.glob(
     ],
     { eager: true, import: 'default' },
 );
+const englishScreenModules = import.meta.glob(
+    [
+        '../../../packages/core/src/i18n/locales/en/screens/*.js',
+        '!../../../packages/core/src/i18n/locales/en/screens/index.js',
+    ],
+    { eager: true, import: 'default' },
+);
+const russianScreenModules = import.meta.glob(
+    [
+        '../../../packages/core/src/i18n/locales/ru/screens/*.js',
+        '!../../../packages/core/src/i18n/locales/ru/screens/index.js',
+    ],
+    { eager: true, import: 'default' },
+);
 
 function namespaceName(path) {
     return path.split('/').at(-1);
 }
 
-function modulesByName(modules) {
+function screenNamespaceName(path) {
+    return `screens/${namespaceName(path)}`;
+}
+
+function modulesByName(modules, nameFromPath = namespaceName) {
     return Object.fromEntries(
-        Object.entries(modules).map(([path, messages]) => [namespaceName(path), messages]),
+        Object.entries(modules).map(([path, messages]) => [nameFromPath(path), messages]),
     );
 }
 
 const englishByName = modulesByName(englishNamespaceModules);
 const russianByName = modulesByName(russianNamespaceModules);
-const translationEntries = Object.entries(russianByName).flatMap(([name, messages]) =>
+const englishScreensByName = modulesByName(englishScreenModules, screenNamespaceName);
+const russianScreensByName = modulesByName(russianScreenModules, screenNamespaceName);
+const allEnglishByName = { ...englishByName, ...englishScreensByName };
+const allRussianByName = { ...russianByName, ...russianScreensByName };
+const translationEntries = Object.entries(allRussianByName).flatMap(([name, messages]) =>
     Object.entries(messages).flatMap(([key, russian]) => (
-        typeof englishByName[name]?.[key] === 'string'
-            ? [{ english: englishByName[name][key], russian, key }]
+        typeof allEnglishByName[name]?.[key] === 'string'
+            ? [{ english: allEnglishByName[name][key], russian, key }]
             : []
     )),
 );
-function icuContract(message) {
+const englishPluralCategories = new Intl.PluralRules('en').resolvedOptions().pluralCategories;
+const russianPluralCategories = new Intl.PluralRules('ru').resolvedOptions().pluralCategories;
+
+function branchKeys(node, expectedPluralCategories) {
+    const keys = Object.keys(node.options);
+    if (node.type !== TYPE.plural) return keys.sort().join(',');
+    const exact = keys.filter((key) => key.startsWith('=')).sort();
+    const named = keys.filter((key) => !key.startsWith('=')).sort();
+    const expected = expectedPluralCategories
+        && JSON.stringify(named) === JSON.stringify([...englishPluralCategories].sort())
+        ? [...expectedPluralCategories].sort()
+        : named;
+    return `plural[${exact.join(',')}]:${expected.join(',')}`;
+}
+
+function icuContract(message, expectedPluralCategories) {
     const argumentsAndTypes = [];
     const selectors = [];
     const visit = (nodes) => {
@@ -83,7 +178,7 @@ function icuContract(message) {
                 argumentsAndTypes.push(`${node.value}:${type}`);
             }
             if (node.type === TYPE.select || node.type === TYPE.plural) {
-                selectors.push(`${node.value}:${Object.keys(node.options).sort().join(',')}`);
+                selectors.push(`${node.value}:${branchKeys(node, expectedPluralCategories)}`);
                 for (const option of Object.values(node.options)) visit(option.value);
             }
             if (node.children) visit(node.children);
@@ -118,7 +213,16 @@ function escapeRegExp(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 }
 
-function removeAllowedLatin(russian, english) {
+function containsProtectedName(text, name) {
+    return new RegExp(`\\b${escapeRegExp(name)}\\b`, 'gu').test(text);
+}
+
+function protectedIdentifiersForKey(key, english) {
+    return (protectedIdentifiersByKey.get(key)?.identifiers ?? [])
+        .filter((identifier) => english.toLowerCase().includes(identifier.toLowerCase()));
+}
+
+function removeAllowedLatin(russian, english, key) {
     const englishCaps = new Set(allCapitalTokens(english));
     let text = literalText(russian)
         .replace(/\b[a-z][a-z0-9+.-]*:(?:\/\/)?[^\s]*/giu, ' ')
@@ -126,7 +230,10 @@ function removeAllowedLatin(russian, english) {
         .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?/giu, ' ')
         .replace(/#[A-F0-9]{3,8}\b/gu, ' ');
     for (const name of protectedNames) {
-        text = text.replace(new RegExp(escapeRegExp(name), 'giu'), ' ');
+        text = text.replace(new RegExp(`\\b${escapeRegExp(name)}\\b`, 'giu'), ' ');
+    }
+    for (const identifier of protectedIdentifiersForKey(key, english)) {
+        text = text.replace(new RegExp(escapeRegExp(identifier), 'gu'), ' ');
     }
     text = text.replace(/\b[A-Z][A-Z0-9]*\b/gu, (token) => (
         sdkActionNames.has(token)
@@ -144,7 +251,7 @@ function requiresTranslation(message) {
         .replace(/\bwww\.[^\s]+/giu, ' ')
         .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?/giu, ' ');
     for (const name of protectedNames) {
-        text = text.replace(new RegExp(escapeRegExp(name), 'gu'), ' ');
+        text = text.replace(new RegExp(`\\b${escapeRegExp(name)}\\b`, 'gu'), ' ');
     }
     text = text.replace(/\b[A-Z][A-Z0-9]*\b/gu, (token) => (
         sdkActionNames.has(token) || /^[A-Z0-9]{2,}$/u.test(token) ? ' ' : token
@@ -165,7 +272,7 @@ describe('Russian locale', () => {
     });
 
     it('has no extra keys or empty namespace files', () => {
-        const problems = Object.entries(russianByName).flatMap(([name, messages]) => {
+        const topLevelProblems = Object.entries(russianByName).flatMap(([name, messages]) => {
             const englishMessages = englishByName[name];
             if (!englishMessages || Object.keys(englishMessages).length === 0) {
                 return [`${name}: missing or empty English namespace`];
@@ -178,13 +285,40 @@ describe('Russian locale', () => {
                 .filter((key) => !englishKeys.has(key))
                 .map((key) => `${name}: ${key}`);
         });
+        const screenProblems = Object.entries(russianScreensByName)
+            .flatMap(([name, messages]) => {
+                const englishKeys = new Set(Object.keys(englishScreensByName[name] ?? {}));
+                return Object.keys(messages)
+                    .filter((key) => !englishKeys.has(key))
+                    .map((key) => `${name}: ${key}`);
+            });
+        const problems = [...topLevelProblems, ...screenProblems];
         expect(problems).toEqual([]);
+    });
+
+    it('reads every screens file Russian has', () => {
+        let screenFiles = [];
+        try {
+            screenFiles = readdirSync(
+                resolve('packages/core/src/i18n/locales/ru/screens'),
+            )
+                .filter((name) => name.endsWith('.js') && name !== 'index.js')
+                .map((name) => `screens/${name}`)
+                .sort();
+        } catch (error) {
+            if (error.code !== 'ENOENT') throw error;
+        }
+
+        expect(Object.keys(russianScreensByName).sort()).toEqual(screenFiles);
     });
 
     it('keeps every ICU argument type, selector and branch key', () => {
         const mismatches = translationEntries
-            .filter(({ english, russian }) => (
-                JSON.stringify(icuContract(english)) !== JSON.stringify(icuContract(russian))
+            .filter(({ english, russian, key }) => (
+                JSON.stringify(icuContract(
+                    english,
+                    russianPluralCategoryKeys.has(key) ? russianPluralCategories : undefined,
+                )) !== JSON.stringify(icuContract(russian))
             ))
             .map(({ key }) => key);
         expect(mismatches).toEqual([]);
@@ -205,7 +339,7 @@ describe('Russian locale', () => {
 
     it('contains no unapproved Latin-letter word', () => {
         const problems = translationEntries.flatMap(({ english, russian, key }) => {
-            const words = removeAllowedLatin(russian, english).match(/[A-Za-z]{3,}/gu) ?? [];
+            const words = removeAllowedLatin(russian, english, key).match(/[A-Za-z]{3,}/gu) ?? [];
             return words.map((word) => `${key}: ${word}`);
         });
         expect(problems).toEqual([]);
@@ -213,12 +347,21 @@ describe('Russian locale', () => {
 
     it('preserves brands, product names and all-capital Latin tokens', () => {
         const problems = translationEntries.flatMap(({ english, russian, key }) => {
+            const keyIdentifiers = protectedIdentifiersForKey(key, english);
+            const translatedNames = translatedProtectedNamesByKey.get(key)?.names ?? [];
             const expected = [
-                ...protectedNames.filter((name) => english.includes(name)),
+                ...protectedNames.filter((name) => (
+                    containsProtectedName(english, name)
+                    && !translatedNames.includes(name)
+                    && !keyIdentifiers.some((identifier) => (
+                        identifier.toLowerCase() === name.toLowerCase()
+                    ))
+                )),
+                ...keyIdentifiers,
                 ...allCapitalTokens(english),
             ];
             return [...new Set(expected)]
-                .filter((name) => !russian.includes(name))
+                .filter((name) => !containsProtectedName(russian, name))
                 .map((name) => `${key}: ${name}`);
         });
         expect(problems).toEqual([]);

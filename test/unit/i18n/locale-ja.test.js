@@ -3,6 +3,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { parse, TYPE } from '@formatjs/icu-messageformat-parser';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -26,7 +28,7 @@ const sdkActionNames = new Set([
 const translatedUiLabels = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
-    'DUE', 'SENT', 'FAILED', 'PENDING',
+    'DUE', 'SENT', 'FAILED', 'PENDING', 'NOT',
 ]);
 const protectedNames = [
     'Apple Watch', 'BarcodeDetector', 'Counterparty', 'Counterwallet', 'DevTools',
@@ -40,8 +42,25 @@ const protectedNames = [
     'Trezor Suite', 'Ledger Live', 'Trezor Connect',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain Platform', 'XChain Wallet', 'XChain',
     'JavaScript', 'BBQr', 'Punycode',
+    'Discord', 'Facebook', 'GitHub', 'Instagram', 'LinkedIn', 'Medium', 'Reddit',
+    'Telegram', 'Twitter', 'YouTube',
     'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ].sort((left, right) => right.length - left.length);
+const translatedNameKeys = new Map([
+    ['screen.HistoryDetailCard.counterparty', new Set(['Counterparty'])],
+]);
+const allowedLatinLiteralsByKey = {
+    'screen.CoSignerAccountList.resizeHint': ['Enter'],
+    'screen.CoSignerProvision.agentPublicKeyPlaceholder': ['02abcdef…'],
+    'screen.CreatePollForm.extraArgumentsHelp': ['"treasury"'],
+    'screen.CreatePollForm.methodToRunHelp': ['releaseFunds'],
+    'screen.DeployContractForm.thisContractExportsNoMetaNameAndMeta': [
+        'meta.description', 'meta.name', 'meta',
+    ],
+    'screen.DeployContractForm.thisContractExportsNoNameOrDescriptionThe': ['meta'],
+    'screen.DispenserDetail.unixTimestamp': ['Unix'],
+    'screen.StakingList.dragToResizeTheStakingListOrPressEnterToReset': ['Enter'],
+};
 const requiredNamespaceFiles = [
     'accountPicker.js', 'actionDetail.js', 'actionsMenu.js', 'actionWarnings.js',
     'addressDiscovery.js', 'addressList.js', 'addressPreferences.js',
@@ -80,6 +99,20 @@ const japaneseNamespaceModules = import.meta.glob(
     ],
     { eager: true, import: 'default' },
 );
+const englishScreenModules = import.meta.glob(
+    [
+        '../../../packages/core/src/i18n/locales/en/screens/*.js',
+        '!../../../packages/core/src/i18n/locales/en/screens/index.js',
+    ],
+    { eager: true, import: 'default' },
+);
+const japaneseScreenModules = import.meta.glob(
+    [
+        '../../../packages/core/src/i18n/locales/ja/screens/*.js',
+        '!../../../packages/core/src/i18n/locales/ja/screens/index.js',
+    ],
+    { eager: true, import: 'default' },
+);
 
 function namespaceName(path) {
     return path.split('/').at(-1);
@@ -91,16 +124,37 @@ function modulesByName(modules) {
     );
 }
 
+function screenModulesByName(modules) {
+    return Object.fromEntries(
+        Object.entries(modules).map(([path, messages]) => [
+            `screens/${namespaceName(path)}`,
+            messages,
+        ]),
+    );
+}
+
 const englishByName = modulesByName(englishNamespaceModules);
 const japaneseByName = modulesByName(japaneseNamespaceModules);
+const englishScreensByName = screenModulesByName(englishScreenModules);
+const japaneseScreensByName = screenModulesByName(japaneseScreenModules);
 const testedNamespaces = requiredNamespaceFiles;
-const translationEntries = testedNamespaces.flatMap((name) =>
-    Object.entries(japaneseByName[name]).flatMap(([key, japanese]) => (
-        typeof englishByName[name]?.[key] === 'string'
-            ? [{ english: englishByName[name][key], japanese, key }]
-            : []
-    )),
-);
+const testedScreens = Object.keys(japaneseScreensByName).sort();
+const translationEntries = [
+    ...testedNamespaces.flatMap((name) =>
+        Object.entries(japaneseByName[name]).flatMap(([key, japanese]) => (
+            typeof englishByName[name]?.[key] === 'string'
+                ? [{ english: englishByName[name][key], japanese, key }]
+                : []
+        )),
+    ),
+    ...testedScreens.flatMap((name) =>
+        Object.entries(japaneseScreensByName[name]).flatMap(([key, japanese]) => (
+            typeof englishScreensByName[name]?.[key] === 'string'
+                ? [{ english: englishScreensByName[name][key], japanese, key }]
+                : []
+        )),
+    ),
+];
 
 function icuContract(message) {
     const argumentsAndTypes = [];
@@ -149,7 +203,7 @@ function escapeRegExp(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 }
 
-function removeAllowedLatin(japanese, english) {
+function removeAllowedLatin(japanese, english, key) {
     const englishText = literalText(english);
     const englishCaps = new Set(allCapitalTokens(english));
     const exactLiteralPatterns = [
@@ -170,6 +224,12 @@ function removeAllowedLatin(japanese, english) {
 
     for (const name of protectedNames.filter((entry) => englishText.includes(entry))) {
         text = text.replace(new RegExp(escapeRegExp(name), 'gu'), ' ');
+    }
+
+    for (const literal of allowedLatinLiteralsByKey[key] ?? []) {
+        if (englishText.includes(literal)) {
+            text = text.replace(new RegExp(escapeRegExp(literal), 'gu'), ' ');
+        }
     }
 
     text = text.replace(/\b[A-Z][A-Z0-9]*\b/gu, (token) => (
@@ -234,7 +294,29 @@ describe('Japanese locale', () => {
                 .filter((key) => !englishKeys.has(key))
                 .map((key) => `${name}: ${key}`);
         });
-        expect([...missing, ...problems]).toEqual([]);
+        const screenProblems = testedScreens.flatMap((name) => {
+            const englishKeys = new Set(Object.keys(englishScreensByName[name] ?? {}));
+            return Object.keys(japaneseScreensByName[name])
+                .filter((key) => !englishKeys.has(key))
+                .map((key) => `${name}: ${key}`);
+        });
+        expect([...missing, ...problems, ...screenProblems]).toEqual([]);
+    });
+
+    it('reads every screens file Japanese has', () => {
+        let screenFiles = [];
+        try {
+            screenFiles = readdirSync(
+                resolve('packages/core/src/i18n/locales/ja/screens'),
+            )
+                .filter((name) => name.endsWith('.js') && name !== 'index.js')
+                .map((name) => `screens/${name}`)
+                .sort();
+        } catch (error) {
+            if (error.code !== 'ENOENT') throw error;
+        }
+
+        expect(testedScreens).toEqual(screenFiles);
     });
 
     it('keeps every ICU argument type, selector and branch key', () => {
@@ -262,7 +344,8 @@ describe('Japanese locale', () => {
     it('contains no unapproved Latin-letter word', () => {
         expect(latinFreeLocales.has(localeUnderTest)).toBe(true);
         const problems = translationEntries.flatMap(({ english, japanese, key }) => {
-            const words = removeAllowedLatin(japanese, english).match(/[A-Za-z]{3,}/gu) ?? [];
+            const words = removeAllowedLatin(japanese, english, key)
+                .match(/[A-Za-z]{3,}/gu) ?? [];
             return words.map((word) => `${key}: ${word}`);
         });
         expect(problems).toEqual([]);
@@ -276,6 +359,7 @@ describe('Japanese locale', () => {
             ];
             return [...new Set(expected)]
                 .filter((name) => !japanese.includes(name))
+                .filter((name) => !(translatedNameKeys.get(key)?.has(name)))
                 .map((name) => `${key}: ${name}`);
         });
         expect(problems).toEqual([]);
