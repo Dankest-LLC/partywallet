@@ -64,7 +64,7 @@ assert.ok(
     'MultisigSigningSession funnels errors through a fail(message, retryFn) helper',
 );
 assert.ok(
-    /const errorRecovery = retryRef\.current[\s\S]{0,120}label: 'Try Again', onAction: retryRef\.current/.test(multisigSrc),
+    /const errorRecovery = retryRef\.current[\s\S]{0,180}label: (?:'Try Again'|t\('common\.tryAgain', \{\}, 'Try Again'\)), onAction: retryRef\.current/.test(multisigSrc),
     'MultisigSigningSession builds a Try again recovery from retryRef',
 );
 

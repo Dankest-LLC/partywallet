@@ -24,6 +24,7 @@ import {
 } from '@xchain-wallet/core/ui';
 import { registry as registryLib } from '@xchain-wallet/core';
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/g09.js';
 import '../../i18n/locales/en/multisig.js';
 import { KeyQR } from '../components/KeyQR.jsx';
 import { OwnAddressPickerScreen } from '../components/OwnAddressPickerScreen.jsx';
@@ -86,7 +87,7 @@ export function MultisigCosignerShare({
             .catch((err) => {
                 if (!cancelled) {
                     setAddressesByChain({});
-                    setError(userFacingMessage(err, 'Could not load this wallet\'s addresses.'));
+                    setError(userFacingMessage(err, t('screen.MultisigCosignerShare.couldNotLoadThisWalletsAddresses', {}, "Couldn't load this wallet's addresses.")));
                 }
             });
         return () => { cancelled = true; };
@@ -104,7 +105,7 @@ export function MultisigCosignerShare({
         event?.preventDefault();
         if (!selectedAddress) {
             formErrors.validate({
-                'cosigner-share-address': 'Choose an address to share.',
+                'cosigner-share-address': t('screen.MultisigCosignerShare.chooseAddressError', {}, 'Choose an address to share.'),
             });
             return;
         }
@@ -112,6 +113,7 @@ export function MultisigCosignerShare({
         setInfo(null);
         setError(null);
         if (typeof messaging.getMultisigCosignerInfo !== 'function') {
+            // i18n-ignore: test/unit/routes/MultisigCosignerShare.test.jsx
             setError('Sharing cosigner keys is not available in this shell.');
             return;
         }
@@ -120,12 +122,12 @@ export function MultisigCosignerShare({
             const result = await messaging.getMultisigCosignerInfo({ walletId, addressId });
             if ((result?.addressId && result.addressId !== addressId)
                 || (result?.address && result.address !== selectedAddress.address)) {
-                setError('The wallet returned cosigner keys for a different address. Select the address again.');
+                setError(t('screen.MultisigCosignerShare.theWalletReturnedCosignerKeysForADifferent', {}, 'The wallet returned cosigner keys for a different address. Select the address again.'));
                 return;
             }
             setInfo({ walletId, chainId, addressId, value: result });
         } catch (err) {
-            setError(userFacingMessage(err, 'Could not read this wallet\'s cosigner keys.'));
+            setError(userFacingMessage(err, t('screen.MultisigCosignerShare.couldNotReadThisWalletsCosignerKeys', {}, "Couldn't read this wallet's cosigner keys.")));
         } finally {
             setLoading(false);
         }
