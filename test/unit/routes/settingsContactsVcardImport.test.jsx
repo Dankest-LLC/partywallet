@@ -71,6 +71,29 @@ afterEach(() => {
 });
 
 describe('Settings vCard contact import', () => {
+    it('clears the transient plan when review unmounts before import', async () => {
+        const messaging = harness();
+        const file = vcardFile();
+        const { container, unmount } = renderBackup(messaging);
+        const input = await waitFor(() => {
+            const found = container.querySelector(
+                '[data-settings-row-id="backup-contacts-import"] input[type="file"]',
+            );
+            expect(found).toBeTruthy();
+            return found;
+        });
+
+        fireEvent.change(input, { target: { files: [file] } });
+
+        expect(await screen.findByRole('heading', { level: 1, name: 'Review Import' })).toBeTruthy();
+        expect(takeImportPlan()?.plan).toHaveLength(1);
+
+        unmount();
+
+        expect(takeImportPlan()).toBeNull();
+        expect(messaging.saveContacts).not.toHaveBeenCalled();
+    });
+
     it('reviews bytes, saves one batch, and clears the transient plan', async () => {
         const messaging = harness();
         const file = vcardFile();
