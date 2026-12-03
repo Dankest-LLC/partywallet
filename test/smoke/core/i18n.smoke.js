@@ -165,6 +165,8 @@ const PAIRS = { '(': ')', '[': ']', '{': '}' };
 // rendering every branch (xchain-uri-describe.smoke.js).
 const VARS_PINNED_ELSEWHERE = new Set(['packages/core/src/uri/xchainUri.js']);
 const PENDING_WATCH_KEYS = new Set([
+    'watch.checkYourPhone',
+    'watch.dismissRequest',
     'watch.title',
     'watch.showWallet',
     'watch.tokens',
