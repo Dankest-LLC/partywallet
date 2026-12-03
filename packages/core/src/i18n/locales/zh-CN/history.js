@@ -30,7 +30,7 @@ const messages = {
     'history.empty.noActivityTitle': '暂无活动',
     'history.empty.noActivityBody': '发送或接收后，活动会显示在这里。',
     'history.filters.label': '历史记录筛选条件',
-    'history.filters.searchPlaceholder': '按操作、地址、代币、交易编号或备注搜索…',
+    'history.filters.searchPlaceholder': '按操作、地址、代币、交易 ID 或备注搜索…',
     'history.filters.searchLabel': '搜索历史记录',
     'history.filters.fromDate': '起始日期',
     'history.filters.toDate': '结束日期',

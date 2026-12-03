@@ -223,7 +223,7 @@ const messages = {
     'settings.testNetworks.form.startFrom': '开始于',
     'settings.testNetworks.form.startFromHelp': '您的网络会复制该网络的密钥、地址类型和手续费规则。',
     'settings.testNetworks.form.nameHelp': '列表和选择器中显示的名称。',
-    'settings.testNetworks.form.namePlaceholder': 'Forkcoin Regtest',
+    'settings.testNetworks.form.namePlaceholder': 'Forkcoin 回归测试网',
     'settings.testNetworks.form.idHelp': '小写字母、数字和单个连字符。它在任何地方都对网络进行命名，并且必须与其他网络不同。',
     'settings.testNetworks.form.idPlaceholder': 'forkcoin-regtest',
     'settings.testNetworks.form.endpoints': '端点',

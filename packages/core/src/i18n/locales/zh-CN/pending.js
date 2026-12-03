@@ -51,7 +51,7 @@ const messages = {
     'pending.amount.moving': '正在移动 {amounts}',
     'pending.amount.caveat': '待处理，服务尚未验证：{summary}',
     'pending.lockedOutcome.sentLead': '已在钱包锁定时发送。',
-    'pending.lockedOutcome.sent': '{summary}。交易编号 {transactionId}。',
+    'pending.lockedOutcome.sent': '{summary}。交易 ID {transactionId}。',
     'pending.lockedOutcome.queuedLead': '尚未发送。',
     'pending.lockedOutcome.queued': '{summary}。钱包锁定期间无法连接网络，因此已签名的发送仍在发送队列中等待。',
     'pending.lockedOutcome.failedLead': '未发送。',

@@ -44,7 +44,7 @@ const messages = {
     'publishFile.titleField.help': '与发布文件一起存储在链上的简短标签。',
     'publishFile.fileField.label': '文件（最大 {cap}）',
     'publishFile.fileField.help': '按当前标题和备注计算，最大约为 {cap}。每次上传的上限精确计算：更短的文件名和标题可为文件本身留出更多空间。',
-    'publishFile.fileField.helpEnvelope': '此网络和账户支持紧凑型 Taproot 编码，因此可使用更大的上限。当压缩能缩小文件时会自动压缩，所以实际写入链上的大小通常远小于这里显示的大小。',
+    'publishFile.fileField.helpEnvelope': '此网络和账户支持紧凑型主根编码，因此可使用更大的上限。当压缩能缩小文件时会自动压缩，所以实际写入链上的大小通常远小于这里显示的大小。',
     'publishFile.fileField.helpLegacy': '当压缩能缩小文件时会自动压缩，所以实际写入链上的大小通常小于文件大小。',
     'publishFile.details.type': '类型',
     'publishFile.details.size': '大小',
