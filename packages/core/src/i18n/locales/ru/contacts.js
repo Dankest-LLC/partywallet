@@ -20,6 +20,10 @@ const messages = {
     'contacts.profile.birthday.day': 'День',
     'contacts.profile.birthday.month': 'Месяц',
     'contacts.profile.birthday.year': 'Год',
+    'contacts.profile.help.website': 'Введите адрес сайта этого контакта.',
+    'contacts.profile.help.birthdayDay': 'Выберите день рождения этого контакта.',
+    'contacts.profile.help.birthdayMonth': 'Выберите месяц рождения этого контакта.',
+    'contacts.profile.help.birthdayYear': 'Введите год рождения этого контакта или оставьте поле пустым.',
     'contacts.profile.addField': 'Добавить поле',
     'contacts.profile.addFieldHelp':
         'Добавляет номер телефона, адрес электронной почты, почтовый адрес, сайт или дату рождения. Каждое поле можно снова удалить.',

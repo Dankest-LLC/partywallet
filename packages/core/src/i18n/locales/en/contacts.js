@@ -24,6 +24,10 @@ const messages = {
     'contacts.profile.birthday.day': 'Day',
     'contacts.profile.birthday.month': 'Month',
     'contacts.profile.birthday.year': 'Year',
+    'contacts.profile.help.website': 'Enter the website address for this contact.',
+    'contacts.profile.help.birthdayDay': 'Choose the day on which the contact was born.',
+    'contacts.profile.help.birthdayMonth': 'Choose the month in which the contact was born.',
+    'contacts.profile.help.birthdayYear': 'Enter the year in which the contact was born, or leave it empty.',
     'contacts.profile.addField': 'Add Field',
     'contacts.profile.addFieldHelp':
         'Adds a phone, email, postal address, website or birthday. Each one can be removed again.',

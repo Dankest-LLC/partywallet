@@ -27,6 +27,10 @@ const messages = {
     'contacts.profile.birthday.day': "일",
     'contacts.profile.birthday.month': "월",
     'contacts.profile.birthday.year': "년",
+    'contacts.profile.help.website': "이 연락처의 웹사이트 주소를 입력하세요.",
+    'contacts.profile.help.birthdayDay': "이 연락처가 태어난 날을 선택하세요.",
+    'contacts.profile.help.birthdayMonth': "이 연락처가 태어난 달을 선택하세요.",
+    'contacts.profile.help.birthdayYear': "이 연락처가 태어난 연도를 입력하거나 비워 두세요.",
     'contacts.profile.addField': "필드 추가",
     'contacts.profile.addFieldHelp':
         "전화번호, 이메일, 우편 주소, 웹사이트 또는 생일을 추가합니다. 각 항목은 다시 삭제할 수 있습니다.",

@@ -21,6 +21,10 @@ const messages = {
     'contacts.profile.birthday.day': '日',
     'contacts.profile.birthday.month': '月',
     'contacts.profile.birthday.year': '年',
+    'contacts.profile.help.website': '输入此联系人的网站地址。',
+    'contacts.profile.help.birthdayDay': '选择此联系人出生的日期。',
+    'contacts.profile.help.birthdayMonth': '选择此联系人出生的月份。',
+    'contacts.profile.help.birthdayYear': '输入此联系人的出生年份，也可以留空。',
     'contacts.profile.addField': '添加字段',
     'contacts.profile.addFieldHelp':
         '添加电话号码、电子邮件、邮寄地址、网站或生日。每一项都可再次移除。',

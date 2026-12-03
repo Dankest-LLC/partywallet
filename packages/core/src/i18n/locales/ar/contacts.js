@@ -27,6 +27,10 @@ const messages = {
     'contacts.profile.birthday.day': 'اليوم',
     'contacts.profile.birthday.month': 'الشهر',
     'contacts.profile.birthday.year': 'السنة',
+    'contacts.profile.help.website': 'أدخل عنوان موقع الويب لجهة الاتصال هذه.',
+    'contacts.profile.help.birthdayDay': 'اختر يوم ميلاد جهة الاتصال هذه.',
+    'contacts.profile.help.birthdayMonth': 'اختر شهر ميلاد جهة الاتصال هذه.',
+    'contacts.profile.help.birthdayYear': 'أدخل سنة ميلاد جهة الاتصال هذه أو اتركها فارغة.',
     'contacts.profile.addField': 'إضافة حقل',
     'contacts.profile.addFieldHelp':
         'يضيف رقم هاتف أو بريدا إلكترونيا أو عنوانا بريديا أو موقع ويب أو تاريخ ميلاد. ويمكن إزالة كل واحد منها مجددا.',

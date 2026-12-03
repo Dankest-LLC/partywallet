@@ -35,6 +35,7 @@ export function WebsiteBirthdayFields({ state, onChange, locale = 'en' }) {
                 <Input
                     id="profile-website"
                     label={t('screen.TokenDetail.website')}
+                    help={t('contacts.profile.help.website')}
                     type="url"
                     value={websiteRow.value}
                     maxLength={500}
@@ -48,6 +49,7 @@ export function WebsiteBirthdayFields({ state, onChange, locale = 'en' }) {
                     <Select
                         id="profile-birthday"
                         label={t('contacts.profile.birthday.day')}
+                        help={t('contacts.profile.help.birthdayDay')}
                         value={birthdayRow.day}
                         options={[
                             { value: '', label: t('contacts.profile.birthday.day'), icon: BIRTHDAY_ICON, disabled: true },
@@ -58,6 +60,7 @@ export function WebsiteBirthdayFields({ state, onChange, locale = 'en' }) {
                     <Select
                         id="profile-birthday-month"
                         label={t('contacts.profile.birthday.month')}
+                        help={t('contacts.profile.help.birthdayMonth')}
                         value={birthdayRow.month}
                         options={[
                             { value: '', label: t('contacts.profile.birthday.month'), icon: BIRTHDAY_ICON, disabled: true },
@@ -68,6 +71,7 @@ export function WebsiteBirthdayFields({ state, onChange, locale = 'en' }) {
                     <Input
                         id="profile-birthday-year"
                         label={t('contacts.profile.birthday.year')}
+                        help={t('contacts.profile.help.birthdayYear')}
                         optional
                         value={birthdayRow.year}
                         inputMode="numeric"
