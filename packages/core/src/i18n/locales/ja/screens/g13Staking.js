@@ -182,6 +182,7 @@ const messages = {
     'screen.StakingForm.noBitcoinAddress': 'ステーキング元として使用できるBitcoinアドレスがありません。',
     'screen.StakingForm.noExistingStake': '✓ この公開鍵の既存ステーキングはありません。新規ステーキングが選択されています。',
     'screen.StakingForm.noKeyYet': '鍵はまだありません',
+    'screen.StakingForm.notStakeableBody': 'コントラクト番号{index}ではステーキングできません。そのデプロイトランザクションではクールダウン期間が設定されていません。ステーキングは、デプロイ時に明示的に有効化されたコントラクトでのみ利用できます。',
     'screen.StakingForm.notYetParenthetical': '（未達）',
     'screen.StakingForm.oneBlock': '{blocks}ブロック',
     'screen.StakingForm.oraclePublishing': 'オラクル公開',

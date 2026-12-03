@@ -173,6 +173,7 @@ const messages = {
     "screen.DeployContractForm.or": " 또는 ",
     "screen.DeployContractForm.publishContract": "컨트랙트 게시",
     "screen.DeployContractForm.publishing": "게시 중",
+    "screen.DeployContractForm.resumePublishing": "게시 재개",
     "screen.DeployContractForm.rule": "규칙",
     "screen.DeployContractForm.sizeCheckFailed": "크기 확인에 실패했습니다.",
     "screen.DeployContractForm.slashDestination": "삭감 대상 주소",
