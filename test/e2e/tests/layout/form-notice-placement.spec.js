@@ -293,7 +293,7 @@ const ALL_FORMS = [
             await field.fill('deadbeef');
             await field.press('Tab');
         },
-        fieldNote: /is not a PSBT/,
+        fieldNote: /isn't a PSBT/,
     },
     // A raw SEND states the token-gated rule for the whole action.
     {
