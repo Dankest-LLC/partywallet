@@ -53,6 +53,22 @@ function walk(dir, out = []) {
     return out;
 }
 
+function englishEntrySource(key) {
+    const source = walk(join(core, 'src', 'i18n', 'locales', 'en'))
+        .map((file) => readFileSync(file, 'utf8'))
+        .join('\n');
+    const singleQuotedKey = `'${key}'`;
+    const doubleQuotedKey = `"${key}"`;
+    const keyAt = source.indexOf(singleQuotedKey) >= 0
+        ? source.indexOf(singleQuotedKey)
+        : source.indexOf(doubleQuotedKey);
+    assert.ok(keyAt >= 0, `${key} exists in the English dictionary`);
+    const afterKey = source.slice(keyAt + key.length + 2);
+    const nextEntryAt = afterKey.search(/\n {4}['"][^'"\n]+['"]\s*:/);
+    return source.slice(keyAt, keyAt + key.length + 2
+        + (nextEntryAt >= 0 ? nextEntryAt : afterKey.length));
+}
+
 // --- 1. Nothing promises an automatic re-broadcast -----------------------
 
 // Deliberately matched against the RAW source, comments included: a comment
@@ -140,19 +156,19 @@ const QUEUED_SURFACES = [
     ['components/ResultScreen.jsx', /don't submit this again/i, 'components.queuedResultPanel.isSignedButCouldnT'],
     ['routes/Send.jsx', /don't send this payment again/i, 'send.queued.body'],
     ['components/PlaceOrderPanel.jsx', /don't place it again/i, 'components.placeOrderPanel.itWaitsInTheQueued'],
-    ['routes/BetFeedDetail.jsx', /do not buy it again/i],
-    ['routes/OracleConsole.jsx', /do not submit it again/i],
+    ['routes/BetFeedDetail.jsx', /don't buy it again/i, 'screen.BetFeedDetail.purchaseQueued'],
+    ['routes/OracleConsole.jsx', /don't submit it again/i, 'screen.OracleConsole.queuedResult'],
 ];
 for (const [rel, dontRepeat, localizedKey] of QUEUED_SURFACES) {
     // Copy wraps across lines and escapes its apostrophes, so read it the way
     // the DOM ends up showing it.
     const routeSrc = readFileSync(join(shared, rel), 'utf8');
     if (localizedKey) {
-        assert.ok(routeSrc.includes(`t('${localizedKey}')`),
+        assert.ok(routeSrc.includes(`t('${localizedKey}'`),
             `${rel} routes its queued result copy through i18n`);
     }
     const localizedSrc = localizedKey
-        ? `${routeSrc} ${englishDictionarySource()}`
+        ? `${routeSrc} ${englishEntrySource(localizedKey)}`
         : routeSrc;
     const src = localizedSrc
         .replace(/&apos;/g, "'")
