@@ -93,6 +93,7 @@ const messages = {
     'components.demoExitConfirm.exitDemoAndDeleteIts': '¿Salir de la demostración y eliminar sus datos?',
     'components.watchOnlyBadge.watchOnlyWallet': 'Otro teléfono firma por esta cartera',
     'components.watchOnlyBadge.watchOnly': 'Firma en otro teléfono',
+    'tokenDetail.tabs.actions': 'Acciones',
     'ui.input.capsLockIsOn': 'Bloq Mayús está activado',
     'ui.pageHeader.backToPreviousScreen': 'Volver a la pantalla anterior',
 };

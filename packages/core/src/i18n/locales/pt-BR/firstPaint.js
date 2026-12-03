@@ -92,6 +92,7 @@ const messages = {
     'components.demoExitConfirm.exitDemoAndDeleteIts': 'Sair da demonstração e excluir seus dados?',
     'components.watchOnlyBadge.watchOnlyWallet': 'Outro celular assina por esta carteira',
     'components.watchOnlyBadge.watchOnly': 'Assina em outro celular',
+    'tokenDetail.tabs.actions': 'Ações',
     'ui.input.capsLockIsOn': 'Caps Lock está ativado',
     'ui.pageHeader.backToPreviousScreen': 'Voltar à tela anterior',
 };

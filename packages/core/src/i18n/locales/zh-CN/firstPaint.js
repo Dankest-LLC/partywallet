@@ -93,6 +93,7 @@ const messages = {
     'components.demoExitConfirm.exitDemoAndDeleteIts': '退出演示并删除其数据？',
     'components.watchOnlyBadge.watchOnlyWallet': '由另一部手机为此钱包签名',
     'components.watchOnlyBadge.watchOnly': '在另一部手机上签名',
+    'tokenDetail.tabs.actions': '操作',
     'ui.input.capsLockIsOn': '大写锁定已开启',
     'ui.pageHeader.backToPreviousScreen': '返回上一页面',
 };

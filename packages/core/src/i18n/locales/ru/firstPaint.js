@@ -92,6 +92,7 @@ const messages = {
     'components.demoExitConfirm.exitDemoAndDeleteIts': 'Выйти из деморежима и удалить его данные?',
     'components.watchOnlyBadge.watchOnlyWallet': 'Транзакции этого кошелька подписывает другой телефон',
     'components.watchOnlyBadge.watchOnly': 'Подписывается на другом телефоне',
+    'tokenDetail.tabs.actions': 'Действия',
     'ui.input.capsLockIsOn': 'Включён верхний регистр',
     'ui.pageHeader.backToPreviousScreen': 'Вернуться к предыдущему экрану',
 };
