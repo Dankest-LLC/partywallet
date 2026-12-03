@@ -31,6 +31,7 @@ describe('route intro copy', () => {
     it('keeps useful guidance in compact disclosures or field hints', () => {
         const oracle = readRoute('OracleForm.jsx');
         const pairing = readRoute('PairPartnerWallet.jsx');
+        const pairingCopy = readFileSync('packages/core/src/i18n/locales/en/screens/g10d.js', 'utf8');
         const roster = readRoute('ProjectRosterForm.jsx');
         const signer = readRoute('SignerSelectForm.jsx');
 
@@ -38,7 +39,8 @@ describe('route intro copy', () => {
 
         expect(oracle).toContain('help="Dispensers pricing in this currency can use this oracle."');
         expect(pairing).toContain('help={lane.help}');
-        expect(pairing).toContain('<Notice key="public-code" tone="info" title="Public Codes"');
+        expect(pairing).toContain("<Notice key=\"public-code\" tone=\"info\" title={t('screen.PairPartnerWallet.publicCodes'");
+        expect(pairingCopy).toContain('"screen.PairPartnerWallet.publicCodes": "Public Codes"');
         // The token list is a text field now (operator 2026-11-15), so its
         // guidance is that field's own help tip.
         expect(roster).toContain("help={t('projectRoster.tokensHelp'");

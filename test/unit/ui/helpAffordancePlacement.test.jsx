@@ -40,8 +40,11 @@ describe('help tip placement', () => {
 
     it('PairPartnerWallet keeps public-code guidance in the form notice', () => {
         const source = read('PairPartnerWallet.jsx');
+        const copy = readFileSync('packages/core/src/i18n/locales/en/screens/g10d.js', 'utf8');
         expect(source.match(/<InfoTip/g)).toBeNull();
-        expect(source).toMatch(/<Notice key="public-code" tone="info" title="Public Codes"/);
-        expect(source).toMatch(/<FormSection title="This wallet’s code">/);
+        expect(source).toMatch(/<Notice key="public-code" tone="info" title=\{t\('screen\.PairPartnerWallet\.publicCodes'/);
+        expect(copy).toContain('"screen.PairPartnerWallet.publicCodes": "Public Codes"');
+        expect(source).toMatch(/<FormSection title=\{t\('screen\.PairPartnerWallet\.thisWalletCode'/);
+        expect(copy).toContain('"screen.PairPartnerWallet.thisWalletCode": "This wallet’s code"');
     });
 });
