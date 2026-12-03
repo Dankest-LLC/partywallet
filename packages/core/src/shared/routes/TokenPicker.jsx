@@ -35,6 +35,7 @@ import {
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/airdrop.js';
 import '../../i18n/locales/en/history.js';
+import '../../i18n/locales/en/screens/g09.js';
 import '../../i18n/locales/en/screens/g13.js';
 import '../../i18n/locales/en/screens/g15.js';
 import '../../i18n/locales/en/send.js';
@@ -717,8 +718,8 @@ export function TokenPicker({
             onQueryChange={setTokenQuery}
             active={!kindLocked && Boolean(kindFilter) && kindFilter !== 'all'}
             label={t('screen.TokenPicker.filter', undefined, 'Filter coins and tokens')}
-            searchPlaceholder={t('screen.TokenPicker.searchPlaceholder', undefined, 'Search coins or tokens…')}
-            searchLabel={t('screen.TokenPicker.searchLabel', undefined, 'Search coins or tokens')}
+            searchPlaceholder={t('screen.MarketActivity.searchCoinsOrTokensPlaceholder', undefined, 'Search coins or tokens…')}
+            searchLabel={t('screen.MarketActivity.searchCoinsOrTokens', undefined, 'Search coins or tokens')}
             // Home's network picker, from the shared filter.
             chainRegistry={chainRegistry}
             coinFamilies={coinFamilies}
@@ -732,11 +733,11 @@ export function TokenPicker({
             {kindLocked ? null : (
                 <IconSelect
                     size="md"
-                    aria-label={t('screen.TokenPicker.assetKind', undefined, 'Asset kind')}
+                    aria-label={t('screen.MarketActivity.assetKind', undefined, 'Asset kind')}
                     value={kindFilter || 'all'}
                     onChange={(value) => setKindFilter(value)}
                     options={[
-                        { value: 'all', label: t('screen.TokenPicker.coinsAndTokens', undefined, 'Coins and tokens'), icon: <Icon.TokenListIcon /> },
+                        { value: 'all', label: t('screen.MarketActivity.labelCoinsAndTokens', undefined, 'Coins and tokens'), icon: <Icon.TokenListIcon /> },
                         { value: 'coins', label: t('home.tabs.coins', undefined, 'Coins'), icon: <Icon.CoinsIcon /> },
                         { value: 'tokens', label: t('home.tabs.tokens', undefined, 'Tokens'), icon: <Icon.TokenIcon /> },
                     ]}
@@ -822,7 +823,7 @@ export function TokenPicker({
                 </div>
             ) : null}
             {listReady ? (
-                <div id="xc-token-picker-results" ref={resultsRef} role="group" aria-label={t('screen.TokenPicker.coinsAndTokens', undefined, 'Coins and tokens')}>
+                <div id="xc-token-picker-results" ref={resultsRef} role="group" aria-label={t('screen.MarketActivity.labelCoinsAndTokens', undefined, 'Coins and tokens')}>
                     {rows.length > 0 ? (
                         <BalanceList
                             rows={renderedRows}
