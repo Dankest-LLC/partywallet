@@ -141,7 +141,7 @@ const QUEUED_SURFACES = [
     ['routes/Send.jsx', /don't send this payment again/i, 'send.queued.body'],
     ['components/PlaceOrderPanel.jsx', /don't place it again/i, 'components.placeOrderPanel.itWaitsInTheQueued'],
     ['routes/BetFeedDetail.jsx', /don't buy it again/i, 'screen.BetFeedDetail.purchaseQueued'],
-    ['routes/OracleConsole.jsx', /do not submit it again/i],
+    ['routes/OracleConsole.jsx', /don't submit it again/i, 'screen.OracleConsole.queuedResult'],
 ];
 for (const [rel, dontRepeat, localizedKey] of QUEUED_SURFACES) {
     // Copy wraps across lines and escapes its apostrophes, so read it the way
