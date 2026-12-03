@@ -1,7 +1,7 @@
 // Copyright © 2025-2026 Dankest, LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { AddressText, Chip, IconSelect, OptionSwitch } from '@xchain-wallet/core/ui';
+import { AddressText, Chip, Icon, IconSelect, OptionSwitch } from '@xchain-wallet/core/ui';
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/contacts.js';
 import { importRowAddedCount, importRowChoices } from '../../utils/contactImportRow.js';
@@ -19,6 +19,7 @@ export function ImportPreviewRow({ row, onChange }) {
         label: value === 'merge'
             ? t('contacts.import.mergeInto', { name: row.target.name })
             : t('contacts.import.keepBoth'),
+        icon: value === 'merge' ? <Icon.UsersIcon /> : <Icon.CopyIcon />,
     }));
     const status = String(row.status || '').toLowerCase();
 
