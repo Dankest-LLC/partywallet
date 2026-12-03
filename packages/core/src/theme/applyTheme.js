@@ -16,10 +16,10 @@ export const STANDARD_THEME_OPTIONS = Object.freeze([
 ]);
 
 const STANDARD_THEME_LOADERS = Object.freeze({
-    xchain: () => import('../../../../themes/xchain.json', { with: { type: 'json' } }),
-    midnight: () => import('../../../../themes/midnight.json', { with: { type: 'json' } }),
-    paper: () => import('../../../../themes/paper.json', { with: { type: 'json' } }),
-    'high-contrast': () => import('../../../../themes/high-contrast.json', { with: { type: 'json' } }),
+    xchain: () => import('../../../../themes/xchain.json'),
+    midnight: () => import('../../../../themes/midnight.json'),
+    paper: () => import('../../../../themes/paper.json'),
+    'high-contrast': () => import('../../../../themes/high-contrast.json'),
 });
 
 export async function loadStandardTheme(id) {
