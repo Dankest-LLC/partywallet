@@ -119,6 +119,9 @@ const messages = {
     'history.resizeList': '调整历史记录列表大小',
     'history.resizeListHint': '拖动以调整历史记录列表大小，或按回车键重置。',
     'history.listLabel': '历史记录条目',
+    'history.filters.typeDispense': '发放',
+    'history.filters.typeAnnouncement': '公告',
+    'history.filters.typeCrossChainLink': '跨链关联',
 };
 
 addEnglish(messages);

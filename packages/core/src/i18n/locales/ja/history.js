@@ -117,6 +117,9 @@ const messages = {
     'history.resizeList': '履歴リストのサイズを変更',
     'history.resizeListHint': 'ドラッグして履歴リストのサイズを変更するか、エンターキーを押してリセットします。',
     'history.listLabel': '履歴項目',
+    'history.filters.typeDispense': '払い出し',
+    'history.filters.typeAnnouncement': 'お知らせ',
+    'history.filters.typeCrossChainLink': 'クロスチェーンリンク',
 };
 
 export default messages;
