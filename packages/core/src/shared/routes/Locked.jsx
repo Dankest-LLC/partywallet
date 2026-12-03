@@ -64,7 +64,7 @@ import { useNativeExitRoot } from '../hooks/useNativeExitRoot.js';
 import styles from './Locked.module.css';
 import { t } from '../../i18n/index.js';
 
-const BIOMETRIC_PASSWORD_FALLBACK = 'Biometric unlock is unavailable. Use your wallet password.';
+const BIOMETRIC_PASSWORD_FALLBACK = t('locked.LockedBiometricUnavailable', {}, 'Biometric unlock is unavailable. Use your wallet password.');
 const ForgotPassword = onDemandComponent(
     () => import('./ForgotPassword.jsx'),
     'ForgotPassword',
@@ -190,6 +190,7 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
             }
             onUnlocked?.();
         } catch {
+            // i18n-ignore: test/unit/routes/Locked.wipeFlows.test.jsx
             setDemoWipeError('Could not exit demo mode. Close and reopen the app, then try again.');
             setDemoWipeBusy(false);
         }
@@ -562,6 +563,7 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
                 setError(
                     nextRemaining > 0
                         ? null
+                        // i18n-ignore: test/unit/components/Locked.lockoutCopy.test.jsx
                         : 'Incorrect password.',
                 );
                 haptic.error();
@@ -587,6 +589,7 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
                 // Two failures carry a sentence that says what to do: another
                 // tab holding the vault, and a browser that cannot coordinate
                 // tabs. "Close and reopen the app" would send the user the wrong way.
+                // i18n-ignore: test/unit/components/Locked.unlockProgress.test.jsx
                 setError(err?.message === 'Could not prepare unlock'
                     || err?.name === 'VaultInUseError'
                     || err?.name === 'VaultCoordinationUnavailableError'
@@ -661,8 +664,8 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
             // nothing on the lockout counter.
             setCaptureError(
                 err?.name === 'PassphraseMismatchError'
-                    ? 'That passphrase does not match this wallet. Check it and try again.'
-                    : 'Could not save the wallet passphrase. Check it and try again.',
+                    ? t('locked.LockedPassphraseMismatch', {}, "That passphrase doesn't match this wallet. Check it and try again.")
+                    : t('locked.LockedSavePassphraseError', {}, "Couldn't save the wallet passphrase. Check it and try again."),
             );
             haptic.error();
             setBusy(false);

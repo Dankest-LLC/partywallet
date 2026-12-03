@@ -354,7 +354,7 @@ describe('Backup and Recovery', () => {
             expect(formatField()).toHaveAccessibleName('File format: JSON File');
             fireEvent.click(formatField());
             const choices = screen.getAllByRole('option');
-            expect(choices.map((o) => o.textContent.trim())).toEqual(['JSON File', 'CSV File']);
+            expect(choices.map((o) => o.textContent.trim())).toEqual(['JSON File', 'CSV File', 'vCard file']);
             for (const option of choices) expect(option.querySelector('svg')).not.toBeNull();
             fireEvent.click(choices[0]);
             expect(screen.getByText('Neither format is encrypted.')).toBeTruthy();
@@ -396,7 +396,7 @@ describe('Backup and Recovery', () => {
     it('imports contacts from a picked file behind the replace confirmation', async () => {
         const { container } = await openGroup('g-backup');
         const input = container.querySelector('[data-settings-row-id="backup-contacts-import"] input[type="file"]');
-        expect(input.getAttribute('accept')).toBe('application/json,text/csv,.json,.csv');
+        expect(input.getAttribute('accept')).toBe('application/json,text/csv,.json,.csv,text/vcard,text/x-vcard,.vcf');
         // A file-like object: jsdom's File has no text() reader.
         const file = { name: 'contacts.json', type: 'application/json', size: 2, text: async () => '[]' };
         fireEvent.change(input, { target: { files: [file] } });

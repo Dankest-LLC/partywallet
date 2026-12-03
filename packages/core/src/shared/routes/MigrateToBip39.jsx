@@ -41,6 +41,8 @@ import { pickQuizPositions } from '../utils/pickQuizPositions.js';
 import { nextPaint } from '../utils/nextPaint.js';
 import { NAME_MAX_LENGTH } from '../../util/display_name.js';
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/g09.js';
+import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/addressList.js';
 import '../../i18n/locales/en/balances.js';
 import '../../i18n/locales/en/common.js';
@@ -245,15 +247,15 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
         event.preventDefault();
         if (stage === 'submitting') return;
         if (!password || !confirm) {
-            setError('Enter and confirm a password.');
+            setError(t('screen.MigrateToBip39.enterAndConfirmAPassword', {}, 'Enter and confirm a password.'));
             return;
         }
         if (password.length < MIN_PASSWORD_LENGTH) {
-            setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+            setError(t('screen.MigrateToBip39.passwordMustBeAtLeastCharacters', { min: MIN_PASSWORD_LENGTH }, 'Password must be at least {min} characters.'));
             return;
         }
         if (password !== confirm) {
-            setError('Passwords do not match.');
+            setError(t('settings.thisWallet.passwordsDoNotMatch', {}, "Passwords don't match."));
             return;
         }
         if (walletPasswordCollidesWithDuress(password)) {
@@ -274,7 +276,7 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
         if (!backupErrors.validate({
             [backupConfirmationId]: wroteItDown
                 ? null
-                : 'Confirm that you wrote down the recovery phrase.',
+                : t('screen.MigrateToBip39.confirmPhraseWritten', {}, 'Confirm that you wrote down the recovery phrase.'),
         })) return;
         if (!mnemonic) return;
         const positions = pickQuizPositions(mnemonic.trim().split(/\s+/).length);
@@ -292,10 +294,11 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
         for (const position of quizPositions) {
             const answer = (quizAnswers[position] || '').trim().toLowerCase();
             if (!answer) {
-                setQuizError('Fill in every requested word.');
+                setQuizError(t('screen.MigrateToBip39.fillEveryWord', {}, 'Fill in every requested word.'));
                 return;
             }
             if (answer !== (words[position - 1] || '').toLowerCase()) {
+                // i18n-ignore: test/unit/routes/MigrateToBip39.completion.test.jsx
                 setQuizError(`Word ${position} does not match your recovery phrase.`);
                 return;
             }
@@ -310,6 +313,7 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
             // The add path stores a second wallet in the existing vault. The
             // fresh-install create path rejects devices that already have one.
             if (typeof messaging.addImportedWallet !== 'function') {
+                // i18n-ignore: test/unit/routes/MigrateToBip39.completion.test.jsx
                 throw new Error('Adding a second wallet is not supported in this version of the app.');
             }
             const result = await messaging.addImportedWallet({
@@ -320,7 +324,7 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
             });
             const id = result?.walletId || result?.id || result?.wallet?.id;
             // Warn against a blind retry: the save may have stored the wallet even without returning its id
-            if (!id) throw new Error('The new wallet could not be confirmed. Check your wallet list before trying again.');
+            if (!id) throw new Error(t('screen.MigrateToBip39.walletConfirmationError', {}, "The new wallet couldn't be confirmed. Check your wallet list before trying again."));
             recordMigration(legacyWalletId, id);
             setNewWalletId(id);
             try { flowsLib.markBackupVerified(id); } catch { /* best-effort reminder metadata */ }
@@ -331,7 +335,7 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
         } catch (err) {
             // Show user copy as is; developer text from the save becomes a retry prompt
             setError(userFacingMessage(err,
-                'Could not create the new wallet. Your recovery phrase is still here, so you can try again.'));
+                t('screen.MigrateToBip39.couldNotCreateTheNewWalletYourRecovery', {}, "Couldn't create the new wallet. Your recovery phrase is still here, so you can try again.")));
             setStage('verify');
         } finally {
             savingRef.current = false;
@@ -377,11 +381,11 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
             // words go on the subtitle line, like Pair hardware wallet.
             title={t('migration.title')}
             subtitle={{
-                create: 'Step 1 of 3: Set up the new wallet',
-                backup: 'Step 2 of 3: Write down the phrase',
-                verify: 'Step 3 of 3: Check your copy',
-                submitting: 'Creating the new wallet',
-                done: 'New wallet ready',
+                create: t('screen.MigrateToBip39.stepOne', {}, 'Step 1 of 3: Set up the new wallet'),
+                backup: t('screen.MigrateToBip39.stepTwo', {}, 'Step 2 of 3: Write down the phrase'),
+                verify: t('screen.MigrateToBip39.stepThree', {}, 'Step 3 of 3: Check your copy'),
+                submitting: t('screen.MigrateToBip39.creatingWallet', {}, 'Creating the new wallet'),
+                done: t('screen.MigrateToBip39.walletReady', {}, 'New wallet ready'),
             }[stage]}
         />
     );
