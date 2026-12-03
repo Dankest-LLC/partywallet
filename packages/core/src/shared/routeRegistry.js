@@ -8,6 +8,8 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
+import { t } from '../i18n/index.js';
+import '../i18n/locales/en/screens/g16b.js';
 import { WALLET_TAB_BAR_IDS } from './walletMenu.js';
 
 const GROUPED_ROUTES = {
@@ -203,23 +205,23 @@ const GROUPED_ROUTES = {
 };
 
 const TITLE_OVERRIDES = {
-    advanced: 'Advanced action',
+    advanced: t('screen.routeRegistry.advanced'),
     // Connect Hardware Wallet (Welcome, Add Wallet and the actions list).
-    'pair-signer': 'Hardware wallet',
-    'pair-partner': 'Use another phone as a signer',
+    'pair-signer': t('screen.routeRegistry.pairSigner'),
+    'pair-partner': t('screen.routeRegistry.pairPartner'),
     // The Trade page's registry title.
-    'market-trade': 'Trade',
-    'sign-psbt': 'Sign transaction',
-    'verify-signature': 'Verify signature',
-    'governance-delegations': 'My delegations',
-    'governance-clear-delegation': 'Clear vote delegation',
+    'market-trade': t('screen.routeRegistry.marketTrade'),
+    'sign-psbt': t('screen.routeRegistry.signPsbt'),
+    'verify-signature': t('screen.routeRegistry.verifySignature'),
+    'governance-delegations': t('screen.routeRegistry.governanceDelegations'),
+    'governance-clear-delegation': t('screen.routeRegistry.governanceClearDelegation'),
     // Both open the one asset page (operator ruling 2026-11-15), whose header
     // and window title name the asset; with no asset in hand it is "Token".
-    'token-detail': 'Token',
-    'manage-token': 'Token',
+    'token-detail': t('screen.routeRegistry.tokenDetail'),
+    'manage-token': t('screen.routeRegistry.manageToken'),
     // The Issue Token form's own page heading (issue.title), so the registry
     // title never reads "Wizard".
-    wizard: 'Issue Token',
+    wizard: t('screen.routeRegistry.wizard'),
 };
 
 function titleFor(id) {
