@@ -22,6 +22,7 @@ import {
     setLocale,
     t,
 } from '../../packages/core/src/i18n/index.js';
+import contacts from '../../packages/core/src/i18n/locales/en/contacts.js';
 import { en } from '../../packages/core/src/i18n/locales/en/index.js';
 
 const traverse = _traverse.default || _traverse;
@@ -63,6 +64,8 @@ const pendingWatchKeys = new Map([
     ['watch.openOnPhone', 'WD-075'],
     ['watch.mobileAutopayNotice', 'WD-077'],
 ]);
+// The contacts wiring rows reference these keys; the last wiring row removes this set.
+const pendingContactsKeys = new Set(Object.keys(contacts));
 const packageKeySources = import.meta.glob(
     [
         '../../packages/**/*.{js,jsx}',
@@ -666,6 +669,16 @@ describe('translations', () => {
             ['confirmStandard.fact.locks', 'issue.section.locks'],
             // The confirmation headline and status share the unknown-action label.
             ['confirmStandard.sentence.unknownAction', 'confirmStandard.status.unknownAction'],
+            // A status chip says a card will merge, while an action button commands a merge; locales word statuses and commands differently.
+            ['contacts.import.status.merge', 'screen.ContactsList.merge'],
+            // An adjective agrees with a contact instead of an address; gender and number differ, as in Spanish Nuevo and Nueva.
+            ['contacts.import.status.new', 'receive.newAddress'],
+            // A home phone or address label differs from the app's Home screen title and menu row.
+            ['contacts.profile.label.home', 'home.title', 'walletMenu.row.home'],
+            // A label option for one entry differs from an allocation bucket for several assets, as in Spanish Otro and Otros.
+            ['contacts.profile.label.other', 'home.wide.allocation.other'],
+            // A postal addressee name line differs from a message recipient field, as in Japanese 宛名 and 宛先.
+            ['contacts.profile.postal.recipient', 'screen.ComposeMessage.recipient'],
             // The empty-activity title on a co-signer's detail page and on History.
             ['coSigner.detail.activityEmptyTitle', 'history.empty.noActivityTitle'],
             // Turning an agent account on (an action row) and a Settings switch's on label.
@@ -738,8 +751,6 @@ describe('translations', () => {
             ['home.settings', 'walletMenu.row.settings'],
             // The two-phone signer mode's one name: Home's signer card title and the Wallet Details mode row.
             ['home.signer.title', 'walletDetails.walletMode.signer'],
-            // The wallet menu reuses the label the same destination carries elsewhere.
-            ['home.title', 'walletMenu.row.home'],
             // Wide Home's Allocation table header over the ticker column, and the Send form's Asset field.
             ['home.wide.allocation.asset', 'send.asset'],
             // The Allocation table's Share column header (a portion of the wallet), and the multisig signing link's Share action (a verb).
@@ -902,7 +913,8 @@ describe('translations', () => {
             for (const key of usage.keys) referencedKeys.add(key);
         }
 
-        expect(unreferencedTranslationKeys(Object.keys(en), referencedKeys, pendingWatchKeys))
+        const pendingKeys = new Set([...pendingWatchKeys.keys(), ...pendingContactsKeys]);
+        expect(unreferencedTranslationKeys(Object.keys(en), referencedKeys, pendingKeys))
             .toEqual([]);
         expect([...pendingWatchKeys].filter(([key]) => typeof en[key] !== 'string')).toEqual([]);
     });
