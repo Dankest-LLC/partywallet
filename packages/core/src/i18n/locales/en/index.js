@@ -73,6 +73,7 @@ import common from './common.js';
 import components from './components.js';
 import composeMessage from './composeMessage.js';
 import confirmStandard from './confirmStandard.js';
+import contacts from './contacts.js';
 import coSigner from './coSigner.js';
 import createOrder from './createOrder.js';
 import createWallet from './createWallet.js';
@@ -210,6 +211,7 @@ export const en = {
     ...components,
     ...composeMessage,
     ...confirmStandard,
+    ...contacts,
     ...coSigner,
     ...createOrder,
     ...createWallet,
