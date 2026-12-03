@@ -86,10 +86,6 @@ const messages = {
     'screen.RawPsbtViewer.copyFailed': 'Copy Failed: Clipboard Unavailable',
     'screen.RawPsbtViewer.actionFields': 'Action Fields',
 
-    'screen.ReachabilityLine.lastChecked': 'Last checked {time} ago.',
-    'screen.ReachabilityLine.seconds': '{value}s',
-    'screen.ReachabilityLine.minutes': '{value}m',
-    'screen.ReachabilityLine.hours': '{value}h',
 };
 
 addEnglish(messages);

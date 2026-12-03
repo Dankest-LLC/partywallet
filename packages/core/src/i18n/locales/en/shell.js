@@ -23,6 +23,11 @@ const messages = {
     'shell.waitingLinkDropped': 'The waiting payment link was dropped.',
     'shell.dismiss': 'Dismiss Notice',
     'shell.unknownState': 'unknown state "{state}"',
+    'shell.reachabilityLine.lastChecked': 'Last checked {time} ago.',
+    'shell.reachabilityLine.seconds': '{value}s',
+    'shell.reachabilityLine.minutes': '{value}m',
+    'shell.reachabilityLine.hours': '{value}h',
+    'shell.reachabilityLine.unknown': 'Unknown',
 
     // Copy moved out of JSX literals by the i18n sweep.
     'shell.header.appHeader': 'App header',
