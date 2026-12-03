@@ -153,6 +153,13 @@ function literalText(message) {
     return literals.join(' ');
 }
 
+const technicalIdentifierRoots = new Set(
+    translationEntries.flatMap(({ english }) => (
+        literalText(english)
+            .match(/\b[a-z][A-Za-z0-9]*(?:\.[a-z][A-Za-z0-9]*)+\b/g) ?? []
+    )).map((identifier) => identifier.split('.')[0]),
+);
+
 function protectedNamesAndTokens(message) {
     const text = literalText(message);
     return [...new Set([
@@ -165,6 +172,7 @@ function protectedNamesAndTokens(message) {
 function technicalIdentifiers(message) {
     const text = literalText(message);
     const dotted = text.match(/\b[a-z][A-Za-z0-9]*(?:\.[a-z][A-Za-z0-9]*)+\b/g) ?? [];
+    const words = new Set(text.match(/\b[a-z][A-Za-z0-9]*\b/g) ?? []);
     const argumentNames = new Set();
     const visit = (nodes) => {
         for (const node of nodes) {
@@ -179,6 +187,7 @@ function technicalIdentifiers(message) {
 
     return [...new Set([
         ...dotted,
+        ...[...technicalIdentifierRoots].filter((identifier) => words.has(identifier)),
         ...(text.match(/\.[a-z][a-z0-9]*\b/g) ?? []),
         ...(text.match(/\b(?:\d+[a-z][a-z0-9]*|[a-z]+[A-Z][A-Za-z0-9]*|[A-Z]{2,}[a-z][A-Za-z0-9]*)\b/g) ?? []),
         ...(text.match(/\b[A-Z][a-z]+\b/g) ?? [])
