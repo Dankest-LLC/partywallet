@@ -631,7 +631,7 @@ export function CoSignerPolicyEditor({ value, onChange, tokenIds = null, tokenEr
                 ) : null}
             </PolicySection>
 
-            <PolicySection title={t('screen.CoSignerPolicyEditor.perActionLimits', {}, 'Per-action amount limits')} icon={Icon.MaxIcon} {...{ id: 'per-action', optional: true, summary: draft.maxPerAction.length ? t('screen.CoSignerPolicyEditor.limitCount', { count: draft.maxPerAction.length, suffix: draft.maxPerAction.length === 1 ? '' : 's' }, '{count} limit{suffix}') : t('addressPreferences.notSet', {}, 'Not set') }}>
+            <PolicySection title={t('screen.CoSignerPolicyEditor.perActionLimits', {}, 'Per-action amount limits')} icon={Icon.MaxIcon} {...{ id: 'per-action', optional: true, summary: draft.maxPerAction.length ? t('screen.CoSignerPolicyEditor.limitCount', { count: draft.maxPerAction.length }, '{count, plural, one {# limit} other {# limits}}') : t('addressPreferences.notSet', {}, 'Not set') }}>
                 {draft.maxPerAction.map((row, i) => {
                     const rowAction = String(row.action || '').trim().toUpperCase();
                     const stray = rowAction !== '' && !actionPreview.some((a) => a.key === rowAction);
@@ -754,7 +754,7 @@ export function CoSignerPolicyEditor({ value, onChange, tokenIds = null, tokenEr
                 ) : null}
             </PolicySection>
 
-            <PolicySection title={t('screen.CoSignerPolicyEditor.confirmationThreshold', {}, 'Extra-confirmation threshold')} icon={Icon.InfoIcon} {...{ id: 'confirm', optional: true, summary: draft.confirmAbove.length ? t('screen.CoSignerPolicyEditor.thresholdCount', { count: draft.confirmAbove.length, suffix: draft.confirmAbove.length === 1 ? '' : 's' }, '{count} threshold{suffix}') : t('addressPreferences.notSet', {}, 'Not set') }}>
+            <PolicySection title={t('screen.CoSignerPolicyEditor.confirmationThreshold', {}, 'Extra-confirmation threshold')} icon={Icon.InfoIcon} {...{ id: 'confirm', optional: true, summary: draft.confirmAbove.length ? t('screen.CoSignerPolicyEditor.thresholdCount', { count: draft.confirmAbove.length }, '{count, plural, one {# threshold} other {# thresholds}}') : t('addressPreferences.notSet', {}, 'Not set') }}>
                 {draft.confirmAbove.map((row, i) => (
                     <div key={i} className={styles.policyRow}>
                         <Input
@@ -787,7 +787,7 @@ export function CoSignerPolicyEditor({ value, onChange, tokenIds = null, tokenEr
                 </div>
             </PolicySection>
 
-            <PolicySection title={t('coSigner.detail.allowedRecipients', {}, 'Allowed recipients')} icon={Icon.UsersIcon} {...{ id: 'recipients', optional: true, summary: draft.allowedDestinations.filter((d) => String(d?.address ?? d ?? '').trim()).length ? t('screen.CoSignerPolicyEditor.addressCount', { count: draft.allowedDestinations.length, suffix: draft.allowedDestinations.length === 1 ? '' : 'es' }, '{count} address{suffix}') : t('screen.CoSignerPolicyEditor.anyone', {}, 'Anyone') }}>
+            <PolicySection title={t('coSigner.detail.allowedRecipients', {}, 'Allowed recipients')} icon={Icon.UsersIcon} {...{ id: 'recipients', optional: true, summary: draft.allowedDestinations.filter((d) => String(d?.address ?? d ?? '').trim()).length ? t('screen.CoSignerPolicyEditor.addressCount', { count: draft.allowedDestinations.length }, '{count, plural, offset:0 one {# address} other {# addresses}}') : t('screen.CoSignerPolicyEditor.anyone', {}, 'Anyone') }}>
                 {draft.allowedDestinations.map((row, i) => (
                     <div key={i} className={styles.policyRow}>
                         <Input
@@ -812,7 +812,7 @@ export function CoSignerPolicyEditor({ value, onChange, tokenIds = null, tokenEr
                 </div>
             </PolicySection>
 
-            <PolicySection title={t('screen.CoSignerPolicyEditor.allowedOutputs', {}, 'Allowed transaction outputs')} icon={Icon.LockIcon} {...{ id: 'outputs', optional: true, summary: draft.allowedOutputs.length ? t('screen.CoSignerPolicyEditor.outputCount', { count: draft.allowedOutputs.length, suffix: draft.allowedOutputs.length === 1 ? '' : 's' }, '{count} output{suffix}') : t('addressPreferences.notSet', {}, 'Not set') }}>
+            <PolicySection title={t('screen.CoSignerPolicyEditor.allowedOutputs', {}, 'Allowed transaction outputs')} icon={Icon.LockIcon} {...{ id: 'outputs', optional: true, summary: draft.allowedOutputs.length ? t('screen.CoSignerPolicyEditor.outputCount', { count: draft.allowedOutputs.length }, '{count, plural, one {# output} other {# outputs}}') : t('addressPreferences.notSet', {}, 'Not set') }}>
                 {draft.allowedOutputs.map((row, i) => (
                     <div key={i} className={styles.policyRow}>
                         <Input

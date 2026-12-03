@@ -1223,7 +1223,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                             placeholder={t('issue.listNoneSet', {}, 'None set')}
                             valueText={allowListIdx ? t('screen.CreateOrderForm.listValue', {
                                 list: pickedListText(allowListIdx, allowListPick),
-                                count: allowListCount != null ? t('screen.CreateOrderForm.memberCount', { count: allowListCount, suffix: allowListCount === 1 ? '' : 's' }, ' · {count} member{suffix}') : '',
+                                count: allowListCount != null ? t('screen.CreateOrderForm.memberCount', { count: allowListCount }, ' · {count, plural, one {# member} other {# members}}') : '',
                             }, '{list}{count}') : null}
                             onOpenPicker={() => setListPickerFor('allow')}
                             onClear={() => { setAllowListIdx(''); setAllowListCount(null); }}
@@ -1236,7 +1236,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                             placeholder={t('issue.listNoneSet', {}, 'None set')}
                             valueText={blockListIdx ? t('screen.CreateOrderForm.listValue', {
                                 list: pickedListText(blockListIdx, blockListPick),
-                                count: blockListCount != null ? t('screen.CreateOrderForm.memberCount', { count: blockListCount, suffix: blockListCount === 1 ? '' : 's' }, ' · {count} member{suffix}') : '',
+                                count: blockListCount != null ? t('screen.CreateOrderForm.memberCount', { count: blockListCount }, ' · {count, plural, one {# member} other {# members}}') : '',
                             }, '{list}{count}') : null}
                             onOpenPicker={() => setListPickerFor('block')}
                             onClear={() => { setBlockListIdx(''); setBlockListCount(null); }}
