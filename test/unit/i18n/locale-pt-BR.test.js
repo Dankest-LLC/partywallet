@@ -116,6 +116,7 @@ const protectedNames = [
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain Wallet', 'XChain',
+    'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ];
 
 const englishModules = import.meta.glob(

@@ -40,6 +40,7 @@ const protectedNames = [
     'Trezor Suite', 'Ledger Live', 'Trezor Connect',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain Platform', 'XChain Wallet', 'XChain',
     'JavaScript', 'BBQr', 'Punycode',
+    'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ].sort((left, right) => right.length - left.length);
 const requiredNamespaceFiles = [
     'accountPicker.js', 'actionDetail.js', 'actionsMenu.js', 'actionWarnings.js',
