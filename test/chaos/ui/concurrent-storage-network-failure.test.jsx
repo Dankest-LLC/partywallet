@@ -106,7 +106,7 @@ describe('chaos/ui/concurrent-storage-network-failure', () => {
         fireEvent.click(generate);
 
         expect(await screen.findByRole('alert')).toHaveTextContent(
-            'Could not generate addresses. Make sure the wallet is unlocked or your hardware device is connected.',
+            "Couldn't generate addresses. Make sure the wallet is unlocked or your hardware device is connected.",
         );
         expect(failure.storage).toHaveBeenCalledOnce();
         expect(failure.network).toHaveBeenCalledOnce();
