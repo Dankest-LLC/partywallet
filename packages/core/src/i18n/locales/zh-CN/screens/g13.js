@@ -49,7 +49,7 @@ const messages = {
     "screen.SharedListDirectory.unavailableFrom": "以下来源不可用： ",
     "screen.SharedListDirectory.useThisListForTheFormYouCameFrom": "在您刚才使用的表单中采用此列表",
     "screen.SharedListDirectory.value0Actions": "{value0}操作",
-    "screen.SharedListDirectory.value0MemberValue1": "{value0, plural, other {# 名成员}}",
+    "screen.SharedListDirectory.value0MemberValue1": "{value0, plural, one {# 名成员} other {# 名成员}}",
     "screen.SignerSelectForm.softwareWalletThisSeed": "软件钱包（此助记词）",
     "screen.SignerSelectForm.usesThisWalletSRecoveryPhraseOnThisDeviceUnlockItWithTh": "使用此设备上该钱包的恢复短语。请用钱包密码解锁。",
     "screen.SignMessageForm.chooseAddress": "选择地址",
