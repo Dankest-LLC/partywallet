@@ -143,7 +143,8 @@ for (const viewport of VIEWPORTS) {
         });
 
         await test.step('re-import the file and see the contact marked Duplicate', async () => {
-            await openBackupAndRecovery(page);
+            await page.getByRole('button', { name: 'Back to settings' }).filter({ visible: true }).first().click();
+            await expect(page.getByRole('main').getByRole('button', { name: /^Import contacts/ })).toBeVisible();
             await page.getByLabel('Contacts file to import', { exact: true })
                 .setInputFiles({ name: 'contacts-roundtrip.vcf', mimeType: 'text/vcard', buffer: vcard });
 
