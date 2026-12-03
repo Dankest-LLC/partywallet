@@ -421,8 +421,8 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
             });
             const value = response?.watermark;
             const height = value == null ? null : Number(value);
-            if (!Number.isSafeInteger(height) || height < 0) throw new Error('invalid height');
-            if (chainIdRef.current !== requestedChainId) throw new Error('network changed');
+            if (!Number.isSafeInteger(height) || height < 0) throw new Error('invalid height'); // i18n-ignore: internal error the catch below replaces
+            if (chainIdRef.current !== requestedChainId) throw new Error('network changed'); // i18n-ignore: internal error the catch below replaces
             setCurrentHeight(height);
             return height;
         } catch {
