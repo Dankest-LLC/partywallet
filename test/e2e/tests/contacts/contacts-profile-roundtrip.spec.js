@@ -115,6 +115,7 @@ for (const viewport of VIEWPORTS) {
         });
 
         let vcard;
+        let vcardName;
         await test.step('export the contacts as a vCard file', async () => {
             await openBackupAndRecovery(page);
             await page.getByRole('main').getByRole('button', { name: /^Export contacts/ }).first().click();
@@ -128,7 +129,8 @@ for (const viewport of VIEWPORTS) {
                 page.waitForEvent('download'),
                 page.getByRole('button', { name: 'Export', exact: true }).click(),
             ]);
-            expect(download.suggestedFilename()).toMatch(/\.vcf$/);
+            vcardName = download.suggestedFilename();
+            expect(vcardName).toMatch(/\.vcf$/);
             const stream = await download.createReadStream();
             const chunks = [];
             for await (const chunk of stream) chunks.push(chunk);
@@ -146,7 +148,7 @@ for (const viewport of VIEWPORTS) {
             await page.getByRole('button', { name: 'Back to settings' }).filter({ visible: true }).first().click();
             await expect(page.getByRole('main').getByRole('button', { name: /^Import contacts/ })).toBeVisible();
             await page.getByLabel('Contacts file to import', { exact: true })
-                .setInputFiles({ name: 'contacts-roundtrip.vcf', mimeType: 'text/vcard', buffer: vcard });
+                .setInputFiles({ name: vcardName, mimeType: 'text/vcard', buffer: vcard });
 
             await expect(page.getByRole('heading', { name: 'Review Import' })).toBeVisible();
             const rows = page.locator('[data-contact-import-row]');
