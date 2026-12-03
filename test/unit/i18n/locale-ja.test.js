@@ -50,6 +50,12 @@ const translatedNameKeys = new Map([
     ['screen.HistoryDetailCard.counterparty', new Set(['Counterparty'])],
 ]);
 const allowedLatinLiteralsByKey = {
+    'contacts.exportCard.actionLine': ['vCard'],
+    'contacts.profile.error.email': ['name'],
+    'contacts.settings.csvAddressesOnly': ['vCard'],
+    'contacts.settings.exportRowLine': ['vCard'],
+    'contacts.settings.importRowLine': ['vCard'],
+    'contacts.settings.vcardFile': ['vCard'],
     'screen.CoSignerAccountList.resizeHint': ['Enter'],
     'screen.CoSignerProvision.agentPublicKeyPlaceholder': ['02abcdef…'],
     'screen.CreatePollForm.extraArgumentsHelp': ['"treasury"'],
@@ -67,7 +73,8 @@ const requiredNamespaceFiles = [
     'adsNotice.js', 'airdrop.js', 'alerts.js', 'backupReminder.js',
     'balanceList.js', 'balances.js', 'batch.js', 'betCreate.js',
     'bridgeOrigin.js', 'coSigner.js', 'commandPalette.js', 'common.js',
-    'components.js', 'composeMessage.js', 'confirmStandard.js', 'createWallet.js',
+    'components.js', 'composeMessage.js', 'confirmStandard.js', 'contacts.js',
+    'createWallet.js',
     'crossChainOrder.js', 'crossChainSwap.js', 'demo.js', 'desktopUpdate.js',
     'dispenserExplorer.js', 'dispenserForm.js', 'errors.js', 'execute.js',
     'extension.js', 'firstPaint.js', 'flows.js', 'gatedPublish.js',
