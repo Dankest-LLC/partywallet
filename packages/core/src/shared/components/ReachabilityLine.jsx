@@ -16,8 +16,6 @@ import { useEffect, useId, useState } from 'react';
 import { chainIconSmallUrl } from '../../branding/branding.js';
 import { defaultRegistry } from '../../registry/index.js';
 import { t } from '../../i18n/index.js';
-import '../../i18n/locales/en/screens/g01c.js';
-import '../../i18n/locales/en/screens/g13.js';
 import styles from './ReachabilityBanner.module.css';
 
 const chainRegistry = defaultRegistry();
@@ -35,7 +33,7 @@ export function ReachabilityLine({ text, coins, lastChecked = null, resetKey = n
     // Details belong to the screen they were opened on.
     useEffect(() => { setDetailsOpen(false); }, [resetKey]);
     const staleness = lastChecked
-        ? t('screen.ReachabilityLine.lastChecked', {
+        ? t('shell.reachabilityLine.lastChecked', {
             time: formatAgo(Date.now() - lastChecked),
         }, 'Last checked {time} ago.')
         : '';
@@ -111,21 +109,21 @@ export function affectedCoins(perChain) {
 
 function formatAgo(diffMs) {
     if (diffMs < 60_000) {
-        return t('screen.ReachabilityLine.seconds', {
+        return t('shell.reachabilityLine.seconds', {
             value: Math.max(1, Math.round(diffMs / 1000)),
         }, '{value}s');
     }
     if (diffMs < 3_600_000) {
-        return t('screen.ReachabilityLine.minutes', {
+        return t('shell.reachabilityLine.minutes', {
             value: Math.round(diffMs / 60_000),
         }, '{value}m');
     }
-    return t('screen.ReachabilityLine.hours', {
+    return t('shell.reachabilityLine.hours', {
         value: Math.round(diffMs / 3_600_000),
     }, '{value}h');
 }
 
 function coinNameFromChainId(chainId) {
-    const coin = String(chainId || t('screen.StakingList.unknown', {}, 'Unknown')).split('-')[0];
+    const coin = String(chainId || t('shell.reachabilityLine.unknown', {}, 'Unknown')).split('-')[0];
     return `${coin.charAt(0).toUpperCase()}${coin.slice(1)}`;
 }
