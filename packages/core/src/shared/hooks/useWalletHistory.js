@@ -115,6 +115,7 @@ function scopeFor(key) {
             listeners: new Set(),
             version: 0,
             input: null,
+            tokenPrices: new Map(),
         };
         scopes.set(key, scope);
     }
@@ -582,13 +583,17 @@ export function useWalletHistory({
             });
             if (chain.backfilling) backfilling = true;
         }
-        const tokenPrices = new Map();
+        const priceEntries = [];
         for (const chainId of scope.chains.keys()) {
             for (const interval of ['hour', 'day']) {
                 const held = priceStore.get(`${chainId}|${interval}`);
-                if (held) tokenPrices.set(`${chainId}|${interval}`, held);
+                if (held) priceEntries.push([`${chainId}|${interval}`, held]);
             }
         }
+        const pricesChanged = scope.tokenPrices.size !== priceEntries.length
+            || priceEntries.some(([priceKey, held]) => scope.tokenPrices.get(priceKey) !== held);
+        if (pricesChanged) scope.tokenPrices = new Map(priceEntries);
+        const tokenPrices = scope.tokenPrices;
         /**
          * A chart range asks for its own span: older history and, for a daily
          * range, the daily price series. Safe to call while rendering: the
