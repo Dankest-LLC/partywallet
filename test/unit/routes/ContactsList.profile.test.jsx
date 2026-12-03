@@ -170,12 +170,12 @@ describe('ContactsList profile forms', () => {
         saveContactCard.mockResolvedValue(true);
         mount([contact(PROFILE)]);
         fireEvent.click(await screen.findByRole('button', { name: 'Ada Lovelace' }));
-        fireEvent.click(screen.getByRole('button', { name: /^Export contact card/ }));
+        fireEvent.click(screen.getByRole('link', { name: /^Export contact card/ }));
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Export Contact Card');
 
         fireEvent.click(screen.getByRole('button', { name: 'Back to previous screen' }));
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('View Contact');
-        fireEvent.click(screen.getByRole('button', { name: /^Export contact card/ }));
+        fireEvent.click(screen.getByRole('link', { name: /^Export contact card/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Export' }));
 
         await waitFor(() => expect(saveContactCard).toHaveBeenCalledOnce());

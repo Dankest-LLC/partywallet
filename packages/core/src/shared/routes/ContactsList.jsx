@@ -1184,6 +1184,18 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
             if (multiAddress) setAddrPicker((cur) => (cur === action ? null : action));
             else runAction(action, primary);
         };
+        const exportCardAction = (
+            <ActionListItem
+                icon={<Icon.DownloadIcon />}
+                title={t('contacts.exportCard.action')}
+                description={t('contacts.exportCard.actionLine')}
+                href="#export-card"
+                onClick={(event) => {
+                    event.preventDefault();
+                    setMode('export-card');
+                }}
+            />
+        );
         return (
             <ListPage>
                 {notice ? <StatusMessage variant="success">{notice}</StatusMessage> : null}
@@ -1324,12 +1336,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                                     description={t('screen.ContactsList.shareDesc', {}, "Share the name and every address")}
                                     onClick={handleShareContact}
                                 />
-                                <ActionListItem
-                                    icon={<Icon.DownloadIcon />}
-                                    title={t('contacts.exportCard.action')}
-                                    description={t('contacts.exportCard.actionLine')}
-                                    onClick={() => setMode('export-card')}
-                                />
+                                {exportCardAction}
                                 <ActionListItem
                                     icon={<Icon.TrashIcon />}
                                     title={deleting === `contact:${active.id}` ? t('addressList.detail.deleting', {}, "Deleting…") : t('addressList.detail.delete', {}, "Delete")}
