@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AddressField, AddressText, Button, ChainBadge, EmptyState, FormPage, Icon, Input, ListPage, ListRow, NetworkField, PageHeader, Screen, Select, Skeleton, StatusMessage, Textarea } from '@xchain-wallet/core/ui';
+import { AddressField, AddressText, Button, ChainBadge, EmptyState, FormPage, Icon, Input, ListPage, ListRow, NetworkField, PageHeader, Screen, Select, Skeleton, StatusMessage, Textarea, useFormErrors } from '@xchain-wallet/core/ui';
 import { registry as registryLib } from '@xchain-wallet/core';
 import { copyText } from '../clipboard.js';
 import { tickerForDescriptor } from '../../registry/coinTicker.js';
@@ -22,6 +22,17 @@ import { ConfirmModal } from '../components/ConfirmModal.jsx';
 import { ActionList, ActionListItem } from '../components/ActionList.jsx';
 import { ActionsDetailsToggle } from '../components/ActionsDetailsToggle.jsx';
 import { ContactAvatar, contactDefaultTone } from '../components/WalletIdentity.jsx';
+import { ContactProfileFields } from '../components/contactProfile/ContactProfileFields.jsx';
+import {
+    profileFormState,
+    profileFromForm,
+    validateProfileForm,
+} from '../components/contactProfile/contactProfileForm.js';
+import {
+    contactHasDetail,
+    profileFormDirty,
+    withFormProfile,
+} from '../components/contactProfile/contactProfileRecord.js';
 // The look editor Edit Wallet and Edit Account use (colour, shape, image).
 import { TileLookFields } from '../components/TileLookFields.jsx';
 import { readContactLook, sameContactLook } from '../utils/contactLook.js';
@@ -49,6 +60,7 @@ import '../../i18n/locales/en/addressList.js';
 import '../../i18n/locales/en/addressPreferences.js';
 import '../../i18n/locales/en/coSigner.js';
 import '../../i18n/locales/en/components.js';
+import '../../i18n/locales/en/contacts.js';
 import '../../i18n/locales/en/extension.js';
 import '../../i18n/locales/en/hardwareConnect.js';
 import '../../i18n/locales/en/history.js';
@@ -240,6 +252,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
 
     const [formName, setFormName] = useState('');
     const [formNotes, setFormNotes] = useState('');
+    const [formProfile, setFormProfile] = useState(() => profileFormState());
     const [formEntries, setFormEntries] = useState(
         /** @type {{ chain: string, address: string, label: string }[]} */ ([
             { chain: 'bitcoin', address: '', label: '' },
@@ -252,13 +265,17 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
         /** @type {{ colour: string | null, shape: 'circle' | 'rounded' | null, image: string | null }} */ (readContactLook(null)),
     );
     const [submitError, setSubmitError] = useState(/** @type {string | null} */ (null));
+    const formErrors = useFormErrors();
     const [submitting, setSubmitting] = useState(false);
     const submittingRef = useRef(false);
     const [deleting, setDeleting] = useState(/** @type {string | null} */ (null));
     const [editVersion, setEditVersion] = useState(/** @type {string | null} */ (null));
     // An error answers the last Save; once the user edits the form it no
     // longer describes it ("Name is required." stayed up under a typed name).
-    useEffect(() => { setSubmitError(null); }, [formName, formNotes, formEntries, formLook]);
+    useEffect(() => {
+        setSubmitError(null);
+        formErrors.clear('form:detail');
+    }, [formName, formNotes, formEntries, formLook, formProfile, formErrors.clear]);
 
     // The Add Address page (the Addresses tab's Add Address button): no
     // modal, since nothing is edited in one (G104).
@@ -334,6 +351,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
             return formName !== String(active.name || '')
                 || formNotes !== String(active.notes || '')
                 || !sameContactLook(formLook, readContactLook(active))
+                || profileFormDirty(profileFormState(active), formProfile)
                 || JSON.stringify(formEntries) !== JSON.stringify(originalEntries.map((entry) => ({
                     chain: entry.chain,
                     address: entry.address,
@@ -341,11 +359,12 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                 })));
         }
         return [formName, formNotes].some((value) => value.trim().length > 0)
+            || profileFormDirty(null, formProfile)
             || formEntries.some((entry) => (
                 String(entry.address || '').trim().length > 0
                 || String(entry.label || '').trim().length > 0
             ));
-    }, [active, formName, formNotes, formEntries, formLook]);
+    }, [active, formName, formNotes, formEntries, formLook, formProfile]);
     const leaveEdit = useCallback(() => {
         setMode(active ? 'detail' : 'list');
         if (!active) setActiveId(null);
@@ -448,7 +467,9 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
         setActiveId(null);
         setFormName('');
         setFormNotes('');
+        setFormProfile(profileFormState());
         setFormEntries([{ chain, address: scanPrefill.address, label: '' }]);
+        formErrors.reset();
         setSubmitError(null);
         setMode('edit');
         onScanPrefillConsumed?.();
@@ -472,7 +493,9 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
             setEditVersion(null);
             setFormName('');
             setFormNotes('');
+            setFormProfile(profileFormState());
             setFormEntries([{ chain, address: openTarget.address, label: '' }]);
+            formErrors.reset();
             setSubmitError(null);
             setMode('edit');
         }
@@ -510,8 +533,10 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
             setFormNotes('');
             setFormEntries([{ chain: 'bitcoin', address: '', label: '' }]);
         }
+        setFormProfile(profileFormState(contact || {}));
         setFormLook(readContactLook(contact));
         setSubmitError(null);
+        formErrors.reset();
         setMode('edit');
     }
 
@@ -558,8 +583,10 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                     setActiveId(null);
                     setFormName('');
                     setFormNotes('');
+                    setFormProfile(profileFormState());
                     setFormEntries([{ chain, address: outcome.address, label: '' }]);
                     setSubmitError(null);
+                    formErrors.reset();
                     setMode('edit');
                 }
             }
@@ -580,10 +607,17 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
         const cleanedEntries = formEntries
             .map((e) => ({ chain: chainFor(e.address, e.chain), address: e.address.trim(), label: e.label }))
             .filter((e) => e.chain && e.address);
-        if (cleanedEntries.length === 0) {
-            setSubmitError(t('screen.ContactsList.addressEntryRequired', {}, "At least one address entry is required."));
-            return;
-        }
+        const profile = profileFromForm(formProfile);
+        if (!formErrors.validate({
+            ...validateProfileForm(formProfile),
+            'form:detail': contactHasDetail(cleanedEntries, profile)
+                ? null
+                : t('contacts.profile.error.needsDetail', {}, t(
+                    'screen.ContactsList.addressEntryRequired',
+                    {},
+                    "At least one address entry is required.",
+                )),
+        })) return;
         const nameOwner = findContactByName(contacts, formName);
         if (nameOwner && nameOwner.id !== active?.id) {
             setSubmitError(t('screen.ContactsList.nameExists', { name: nameOwner.name }, "A contact named \"{name}\" already exists."));
@@ -633,18 +667,18 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                     ? { colour: formLook.colour, image: formLook.image, shape: formLook.shape || 'circle' }
                     : active.look;
                 await messaging.saveContact({
-                    record: {
+                    record: withFormProfile({
                         ...active,
                         name: formName.trim(),
                         notes: formNotes,
                         entries: cleanedEntries,
                         ...(look ? { look } : {}),
-                    },
+                    }, profile),
                     expectedUpdatedAt: editVersion,
                 });
             } else {
                 await messaging.saveContact({
-                    input: { name: formName.trim(), notes: formNotes, entries: cleanedEntries },
+                    input: withFormProfile({ name: formName.trim(), notes: formNotes, entries: cleanedEntries }, profile),
                 });
             }
             await loadContacts();
@@ -1024,7 +1058,8 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
     }
 
     if (mode === 'edit' && !active) {
-        // Simple create form: name, address, notes. The coin network is
+        // Create form: name, optional address and profile fields, notes. The
+        // coin network is
         // auto-detected from the address as the user types (Bitcoin /
         // Litecoin / Dogecoin / Unknown) and stored on the entry's chain.
         const entry0 = formEntries[0];
@@ -1032,6 +1067,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
             <FormPage
                 label={t('screen.ContactsList.newContactLower', {}, "New contact")}
                 onSubmit={handleSave}
+                errors={formErrors}
                 status={submitError ? (
                     <StatusMessage variant="error">{submitError}</StatusMessage>
                 ) : null}
@@ -1059,6 +1095,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                     onPick={(chain) => setFormEntries([{ ...entry0, chain }])}
                     style={{ margin: '0.25rem 0 0.75rem' }}
                 />
+                <ContactProfileFields state={formProfile} onChange={setFormProfile} />
                 <Textarea
                     label={t('screen.ContactsList.notes', {}, "Notes")}
                     aria-label={t('screen.ContactsList.notes', {}, "Notes")}
@@ -1072,16 +1109,17 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
     }
 
     if (mode === 'edit' && active) {
-        // Name, look and notes; existing addresses are preserved on save via
-        // formEntries (populated from the contact by startEdit). Addresses are
-        // managed from the detail view, not this form. The look sits with the
-        // name the way Edit Wallet lays it out (RenameWalletForm): the current
+        // Name, look, profile and notes; existing addresses are preserved on
+        // save via formEntries (populated from the contact by startEdit).
+        // Addresses are managed from the detail view, not this form. The look
+        // sits with the name the way Edit Wallet lays it out (RenameWalletForm): the current
         // tile centred on top, the name, then the shared TileLookFields.
         const previewContact = { ...active, name: formName || active.name, look: formLook };
         return wrap(
             <FormPage
                 label={t('screen.ContactsList.editContactLower', {}, "Edit contact")}
                 onSubmit={handleSave}
+                errors={formErrors}
                 status={submitError ? (
                     <StatusMessage variant="error">{submitError}</StatusMessage>
                 ) : null}
@@ -1104,6 +1142,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                     image={formLook.image}
                     onImage={(image) => setFormLook((prev) => ({ ...prev, image }))}
                 />
+                <ContactProfileFields state={formProfile} onChange={setFormProfile} />
                 <Textarea
                     label={t('screen.ContactsList.notes', {}, "Notes")}
                     aria-label={t('screen.ContactsList.notes', {}, "Notes")}
@@ -1260,7 +1299,11 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                                 <ActionListItem
                                     icon={<Icon.PencilIcon />}
                                     title={t('screen.ContactsList.edit', {}, "Edit")}
-                                    description={t('screen.ContactsList.editDesc', {}, "Change the name, icon or notes")}
+                                    description={t('contacts.profile.editLine', {}, t(
+                                        'screen.ContactsList.editDesc',
+                                        {},
+                                        "Change the name, icon or notes",
+                                    ))}
                                     onClick={() => startEdit(active)}
                                 />
                                 <ActionListItem
