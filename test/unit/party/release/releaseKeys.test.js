@@ -14,9 +14,11 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 import { describe, expect, it } from 'vitest';
+import { deriveExtensionVersion } from '../../../../packages/core/scripts/derive-extension-version.js';
 
 const root = process.cwd();
 const verifyScript = join(root, 'tools', 'release', 'verify.sh');
+const verifyKeyScript = join(root, 'tools', 'release', 'verify-release-key.sh');
 const scratchRoot = join(root, 'tmp');
 const releaseFixture = process.env.PARTYWALLET_RELEASE_FIXTURE_DIR
     || join(scratchRoot, 'v0.2.1-party');
@@ -42,6 +44,19 @@ function verify(input, tag) {
     return run('bash', [verifyScript, '--input', input, '--tag', tag], { env });
 }
 
+function commandExists(command) {
+    return run('bash', ['-c', 'command -v "$1" >/dev/null 2>&1', '_', command]).status === 0;
+}
+
+function throwawayArtifactWriter() {
+    const source = readFileSync(verifyKeyScript, 'utf8');
+    const seam = '# PartyWallet fork seam: Build a readable extension fixture with the signer\'s version rule.';
+    expect(source).toContain(seam);
+    const match = /^write_throwaway_artifact\(\) \{\n([\s\S]*?)^\}$/m.exec(source);
+    expect(match).not.toBeNull();
+    return `write_throwaway_artifact() {\n${match[1]}}`;
+}
+
 describe('PartyWallet release keys', () => {
     const realFixtureTest = existsSync(join(releaseFixture, 'RELEASE_HASHES.txt.asc'))
         ? it
@@ -63,6 +78,38 @@ describe('PartyWallet release keys', () => {
             expect(result.status).toBe(1);
             expect(result.stderr).not.toContain('verify.sh: ok');
         }
+    });
+
+    const archiveFixtureTest = commandExists('unzip')
+        && (commandExists('zip') || commandExists('ditto'))
+        ? it
+        : it.skip;
+
+    archiveFixtureTest('builds a readable extension fixture with the derived version', () => {
+        mkdirSync(scratchRoot, { recursive: true });
+        const fixture = mkdtempSync(join(scratchRoot, 'release-extension-fixture-'));
+        const archive = join(fixture, 'xchain-wallet-extension-v0.0.0-rc.1.zip');
+        const manifest = join(fixture, 'manifest.json');
+        const expectedVersion = deriveExtensionVersion('0.0.0-rc.1');
+        const generated = run('bash', [
+            '-c',
+            `${throwawayArtifactWriter()}\nwrite_throwaway_artifact "$1" "$2" "$3" "$4"`,
+            '_',
+            archive,
+            'xchain-wallet-extension-v0.0.0-rc.1.zip',
+            expectedVersion,
+            manifest,
+        ]);
+        expect(generated.status, generated.stderr).toBe(0);
+
+        const listing = run('unzip', ['-Z1', archive]);
+        expect(listing.status, listing.stderr).toBe(0);
+        expect(listing.stdout.trim().split('\n')).toEqual(['manifest.json']);
+
+        const contents = run('unzip', ['-p', archive, 'manifest.json']);
+        expect(contents.status, contents.stderr).toBe(0);
+        expect(JSON.parse(contents.stdout)).toEqual({ version: expectedVersion });
+        expect(expectedVersion).toBe('0.0.0.1');
     });
 
     it('refuses a manifest signed by another key', () => {

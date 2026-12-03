@@ -180,6 +180,39 @@ CONTRACT="$CLONE/tools/release/expected-artifacts.txt"
 
 echo "==> deriving a throwaway artifact set from $(basename "$CONTRACT") (as committed)"
 
+# PartyWallet fork seam: Build a readable extension fixture with the signer's version rule.
+write_throwaway_artifact() {
+    local target="$1" name="$2" extension_version="$3" manifest="$4"
+    case "$name" in
+        xchain-wallet-extension-v*.zip)
+            printf '{"version":"%s"}\n' "$extension_version" > "$manifest"
+            if command -v zip >/dev/null 2>&1; then
+                zip -q -j "$target" "$manifest"
+            elif command -v ditto >/dev/null 2>&1; then
+                ditto -c -k "$manifest" "$target"
+            else
+                echo "verify-release-key.sh: zip or ditto is required for the extension fixture" >&2
+                return 1
+            fi
+            ;;
+        *)
+            : > "$target"
+            ;;
+    esac
+}
+
+SIGNER_DERIVER="$SCRATCH/derive-extension-version.sh"
+awk '
+    /^derive_extension_version\(\) \{$/ { copying = 1 }
+    copying { print }
+    copying && /^}$/ { exit }
+' "$CLONE/tools/release/sign.sh" > "$SIGNER_DERIVER"
+[ -s "$SIGNER_DERIVER" ] || die "could not read derive_extension_version from the cloned sign.sh"
+. "$SIGNER_DERIVER"
+if ! EXPECTED_EXTENSION_VERSION="$(derive_extension_version "${TAG#v}")"; then
+    die "throwaway tag $TAG cannot be represented as a Chrome extension version"
+fi
+
 # One file per (required pattern x architecture). Every `*` in the
 # pattern is filled, the first with a stem carrying the version and the
 # architecture token so the gate can attribute it, the rest with nothing.
@@ -212,7 +245,8 @@ while read -r kind pattern _profile arches || [ -n "${kind:-}" ]; do
         name="$pattern"
         name="${name/\*/$stem}"      # first * carries the stem
         name="${name//\*/}"          # any remaining * collapse away
-        : > "$ARTIFACTS/$name"
+        write_throwaway_artifact \
+            "$ARTIFACTS/$name" "$name" "$EXPECTED_EXTENSION_VERSION" "$SCRATCH/manifest.json"
         made=$((made + 1))
     done
 done < "$CONTRACT"
