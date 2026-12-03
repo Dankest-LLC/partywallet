@@ -65,6 +65,8 @@ const translatedProtectedNamesByKey = new Map([
     }],
 ]);
 const russianPluralCategoryKeys = new Set([
+    'shell.queuedBroadcastBanner.retryAfter',
+    'shell.queuedBroadcastBanner.transactionsReady',
     'screen.CoSignerPolicyEditor.addressCount',
     'screen.CoSignerPolicyEditor.limitCount',
     'screen.CoSignerPolicyEditor.outputCount',
