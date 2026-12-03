@@ -25,7 +25,7 @@ function labelFrom(types, abLabel, mappings) {
 
 const PHONE_MAPPINGS = [
     {
-        label: 'mobile',
+        label: 'mobile', // i18n-ignore: stored label identifier
         aliases: [
             'cell',
             'iphone',
@@ -34,19 +34,19 @@ const PHONE_MAPPINGS = [
             'cnlabelphonenumbermobile',
         ],
     },
-    { label: 'home', aliases: ['home', 'cnlabelhome'] },
-    { label: 'work', aliases: ['work', 'cnlabelwork'] },
+    { label: 'home', aliases: ['home', 'cnlabelhome'] }, // i18n-ignore: stored label identifier
+    { label: 'work', aliases: ['work', 'cnlabelwork'] }, // i18n-ignore: stored label identifier
 ];
 
 const EMAIL_MAPPINGS = [
-    { label: 'home', aliases: ['home', 'cnlabelhome'] },
-    { label: 'work', aliases: ['work', 'cnlabelwork'] },
+    { label: 'home', aliases: ['home', 'cnlabelhome'] }, // i18n-ignore: stored label identifier
+    { label: 'work', aliases: ['work', 'cnlabelwork'] }, // i18n-ignore: stored label identifier
 ];
 
 const POSTAL_MAPPINGS = [
-    { label: 'home', aliases: ['home', 'cnlabelhome'] },
-    { label: 'shipping', aliases: ['x-shipping', 'shipping'] },
-    { label: 'billing', aliases: ['x-billing', 'billing'] },
+    { label: 'home', aliases: ['home', 'cnlabelhome'] }, // i18n-ignore: stored label identifier
+    { label: 'shipping', aliases: ['x-shipping', 'shipping'] }, // i18n-ignore: stored label identifier
+    { label: 'billing', aliases: ['x-billing', 'billing'] }, // i18n-ignore: stored label identifier
 ];
 
 const PHONE_TYPES = new Map([['mobile', 'cell'], ['home', 'home'], ['work', 'work']]);
