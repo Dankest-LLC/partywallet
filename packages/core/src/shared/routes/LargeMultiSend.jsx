@@ -168,11 +168,11 @@ function JobPanel({ job, busy, onResume, onDone }) {
                 <Button type="button" icon={<Icon.CheckIcon />} onClick={onDone}>
                     {t('common.done')}
                 </Button>
-            ) : stopped ? (
+            ) : (
                 <Button type="button" icon={<Icon.RefreshIcon />} loading={busy} disabled={busy} onClick={onResume}>
                     {t('ui.animatedQrFrames.resume')}
                 </Button>
-            ) : null}
+            )}
         >
             <div className={styles.progress} aria-live="polite">
                 <Icon.SendIcon aria-hidden="true" />

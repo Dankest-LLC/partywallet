@@ -96,7 +96,18 @@ function sdkAtFeeRate(sdk, feeRate) {
     return routed;
 }
 
-async function execute(job, store, { sdkRegistry, signer, onProgress }, requestedFeeRate) {
+const runningJobs = new Map();
+
+function execute(job, store, deps, requestedFeeRate) {
+    const jobId = job?.jobId;
+    if (runningJobs.has(jobId)) return runningJobs.get(jobId);
+    const run = executeOnce(job, store, deps, requestedFeeRate)
+        .finally(() => { runningJobs.delete(jobId); });
+    runningJobs.set(jobId, run);
+    return run;
+}
+
+async function executeOnce(job, store, { sdkRegistry, signer, onProgress }, requestedFeeRate) {
     const runnable = runnableJob(job);
     const feeRate = Number(requestedFeeRate ?? runnable.feeRate);
     if (!Number.isFinite(feeRate) || feeRate <= 0) {
