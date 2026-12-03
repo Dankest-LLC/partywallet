@@ -44,6 +44,7 @@ function mount(initial = [], props = {}) {
     const messaging = {
         listContacts: vi.fn(async () => initial),
         saveContact: vi.fn(async ({ record, input }) => record || input),
+        saveContacts: vi.fn(async ({ records }) => ({ saved: records, failures: [] })),
         deleteContact: vi.fn(),
     };
     render(
@@ -68,6 +69,8 @@ function addField(label) {
 afterEach(() => {
     cleanup();
     saveContactCard.mockReset();
+    delete globalThis.Capacitor;
+    delete globalThis.navigator.contacts;
 });
 
 describe('ContactsList profile forms', () => {
@@ -134,6 +137,67 @@ describe('ContactsList profile forms', () => {
             entries: [],
             phones: [{ label: 'mobile', value: '+1 212 555 0100' }],
         });
+    });
+
+    it('reviews and imports a picked phone contact from the loaded list', async () => {
+        const pick = vi.fn().mockResolvedValue({
+            name: 'Grace Hopper',
+            phones: [{ label: 'mobile', value: '+1 212 555 0100' }],
+        });
+        globalThis.Capacitor = {
+            isNativePlatform: () => true,
+            Plugins: { XChainContacts: { pick } },
+        };
+        const messaging = mount();
+        await screen.findByText(/No contacts yet/);
+        fireEvent.click(screen.getByRole('button', { name: 'Add contact' }));
+
+        expect(messaging.listContacts).toHaveBeenCalledOnce();
+        fireEvent.click(screen.getByRole('button', { name: 'Choose from phone contacts' }));
+        expect(await screen.findByRole('heading', { name: 'Review Import' })).toBeInTheDocument();
+        expect(messaging.listContacts).toHaveBeenCalledOnce();
+        expect(messaging.saveContacts).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Back to previous screen' }));
+        expect(screen.getByRole('heading', { name: 'New Contact' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Choose from phone contacts' }));
+        expect(await screen.findByRole('heading', { name: 'Review Import' })).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Import Contacts' }));
+        await waitFor(() => expect(messaging.saveContacts).toHaveBeenCalledOnce());
+        expect(messaging.saveContacts.mock.calls[0][0].records).toHaveLength(1);
+        await waitFor(() => expect(messaging.listContacts).toHaveBeenCalledTimes(2));
+    });
+
+    it('does not expose the native picker for a web contacts API', async () => {
+        const select = vi.fn();
+        globalThis.navigator.contacts = { select };
+        mount();
+        await screen.findByText(/No contacts yet/);
+        fireEvent.click(screen.getByRole('button', { name: 'Add contact' }));
+
+        expect(screen.queryByRole('button', { name: 'Choose from phone contacts' })).toBeNull();
+        expect(select).not.toHaveBeenCalled();
+    });
+
+    it('keeps the form on picker cancel and reports an unreadable contact', async () => {
+        const unreadable = Object.assign(new Error('hidden native detail'), { code: 'UNREADABLE' });
+        const pick = vi.fn().mockResolvedValueOnce({ cancelled: true }).mockRejectedValueOnce(unreadable);
+        globalThis.Capacitor = {
+            isNativePlatform: () => true,
+            Plugins: { XChainContacts: { pick } },
+        };
+        mount();
+        await screen.findByText(/No contacts yet/);
+        fireEvent.click(screen.getByRole('button', { name: 'Add contact' }));
+        const picker = screen.getByRole('button', { name: 'Choose from phone contacts' });
+
+        fireEvent.click(picker);
+        await waitFor(() => expect(pick).toHaveBeenCalledOnce());
+        expect(screen.getByRole('heading', { name: 'New Contact' })).toBeInTheDocument();
+        fireEvent.click(picker);
+        expect(await screen.findByText("This contact couldn't be read.")).toBeInTheDocument();
+        expect(screen.queryByText('hidden native detail')).toBeNull();
     });
 
     it('shows a phone and postal card between the facts and notes in Details', async () => {
