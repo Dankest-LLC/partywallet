@@ -34,7 +34,7 @@ const PROTECTED_NAMES = new Set([
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'DeFi', 'NFT', 'FreeWallet',
     'PartyWallet', 'Counterparty', 'Counterwallet', 'Taproot', 'dApp', 'JavaScript',
-    'Unix', 'meta.name', 'meta.description', ' meta ',
+    'Unix', 'meta',
     'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ]);
 const TRANSLATED_UI_WORDS = new Set([
@@ -215,7 +215,11 @@ function literalText(message) {
 function protectedNamesAndTokens(message) {
     const text = literalText(message);
     return [...new Set([
-        ...[...PROTECTED_NAMES].filter((name) => text.includes(name)),
+        ...[...PROTECTED_NAMES].filter((name) => (
+            name === 'meta'
+                ? /(?<![\p{L}\p{N}_])meta(?![\p{L}\p{N}_])/u.test(text)
+                : text.includes(name)
+        )),
         ...(text.match(/\b(?=[A-Z0-9]*[A-Z])[A-Z0-9]{2,}\b/g) ?? [])
             .filter((word) => !TRANSLATED_UI_WORDS.has(word)),
     ])].sort();
@@ -226,7 +230,9 @@ function withoutAllowedLiterals(message, english = message) {
         .replace(/\b[a-z][a-z0-9+.-]*:(?:\/\/)?\S*/gi, ' ')
         .replace(/(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?/gi, ' ');
     for (const name of [...PROTECTED_NAMES].sort((a, b) => b.length - a.length)) {
-        text = text.replaceAll(name, ' ');
+        text = name === 'meta'
+            ? text.replace(/(?<![\p{L}\p{N}_])meta(?![\p{L}\p{N}_])/gu, ' ')
+            : text.replaceAll(name, ' ');
     }
     const allowedTokens = new Set(protectedNamesAndTokens(english));
     return text
