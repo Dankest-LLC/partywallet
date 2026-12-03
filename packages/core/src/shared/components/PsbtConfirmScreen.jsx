@@ -56,6 +56,7 @@ export function psbtRefusalReason({
     if (!spendsOwnInputs) return null;
     if (actionDecoded) return null;
     if (!isUnreadableActionReason(decodeReason)) return null;
+    // i18n-ignore: test/unit/components/confirm-variants.test.jsx
     return 'This transaction spends from your wallet and carries XChain action data '
         + 'the wallet cannot read. It will not sign what it cannot show you. Turn on '
         + 'developer mode if you need to inspect and sign it anyway.';
