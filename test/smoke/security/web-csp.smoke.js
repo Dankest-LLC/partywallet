@@ -224,7 +224,7 @@ const firstMainImport = mainSrc.match(/^import .*;$/m)?.[0];
 assert.equal(firstMainImport, "import './bootCsp.js';", 'boot CSP is the first web entry import');
 assert.match(
     hostBridgeSrc,
-    /type === 'settings\.update'[\s\S]*?hasOwnProperty\.call\(patch, 'sdkEndpoints'\)[\s\S]*?saveBootCspSettings\(response\.result\)[\s\S]*?location\?\.reload/,
+    /function applyEndpointSettingsUpdate\(\{[\s\S]*?reload = globalThis\.location\?\.reload\?\.bind\(globalThis\.location\)[\s\S]*?type !== 'settings\.update'[\s\S]*?hasOwnProperty\.call\(patch, 'sdkEndpoints'\)[\s\S]*?saveBootCspSettings\(settings, storage\)[\s\S]*?typeof reload !== 'function'[\s\S]*?reload\(\)[\s\S]*?applyEndpointSettingsUpdate\(\{ type, request, settings: response\.result \}\)/,
     'a saved web endpoint refreshes the boot CSP projection and reloads the page',
 );
 
