@@ -27,6 +27,19 @@ const messages = {
     "onboarding.connectHardwareWallet": "Conectar carteira física",
     "onboarding.settingUpDemo": "Configurando demonstração…",
     "onboarding.tryInDemoMode": "Experimentar demonstração",
+    "onboarding.OnboardingYourWallet": "Sua carteira",
+    "onboarding.OnboardingYourWalletBody": "A XChain Platform oferece uma carteira de autocustódia. Seus ativos permanecem em suas blockchains, e suas chaves autorizam cada transação. A XChain Platform não pode acessar nem congelar seus fundos.",
+    "onboarding.OnboardingRecoveryPhraseBody": "Ao criar uma carteira, você recebe uma frase de recuperação. Guarde-a offline e nunca a compartilhe. Você pode usá-la para restaurar sua carteira em um novo dispositivo.",
+    "onboarding.OnboardingReviewFirst": "Revise primeiro",
+    "onboarding.OnboardingReviewFirstBody": "Uma transação confirmada na blockchain não pode ser revertida. Confira a rede, o endereço e o valor antes de aprovar um envio.",
+    "onboarding.OnboardingSupportedNetworks": "Redes compatíveis",
+    "onboarding.OnboardingSupportedNetworksBody": "Use a XChain Platform nas redes Bitcoin, Litecoin e Dogecoin, que são compatíveis atualmente. Cada rede tem seus próprios endereços aqui, mantidos separados para que você sempre saiba em qual rede está operando.",
+    "onboarding.OnboardingReviewTermsError": "Revise todos os termos da licença para continuar.",
+    "onboarding.OnboardingAcceptTermsError": "Marque \"Li e aceito estes termos\" para continuar.",
+    "onboarding.OnboardingDemoUnavailableError": "O modo de demonstração não está disponível neste ambiente do aplicativo.",
+    "onboarding.OnboardingStartDemoError": "Não foi possível iniciar o modo de demonstração.",
+    "onboarding.OnboardingConfirmDemoClearedError": "Não foi possível confirmar que a carteira de demonstração foi limpa. Recarregue e tente novamente.",
+    "onboarding.OnboardingClearDemoError": "Não foi possível limpar a carteira de demonstração.",
 };
 
 export default messages;
