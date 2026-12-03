@@ -1,3 +1,6 @@
+// Copyright © 2025–2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 const messages = {
     'screen.pollDetail.unknownOption': 'Opção desconhecida',
     'screen.pollDetail.optionShare': '{label} (participação de {share})',
