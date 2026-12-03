@@ -83,7 +83,7 @@ import { OUTCOME_COLORS } from '../components/outcomeDetail/outcomeColors.js';
 // The Bet tab's outcome list and the outcome marks Activity leads with.
 import { OutcomeList, OutcomeMark, outcomeMarkOf } from './OutcomeList.jsx';
 import { WarningCard, WarningLine } from '../components/WarningCard.jsx';
-import { formatAndList, t } from '../../i18n/index.js';
+import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/addressList.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/governance.js';
@@ -100,18 +100,23 @@ import '../../i18n/locales/en/screens/g13Staking.js';
 import '../../i18n/locales/en/send.js';
 
 const chainRegistry = registryLib.defaultRegistry();
+const INLINE_CONTENT_MARKER = '__xchain_inline_content__';
 const INLINE_STRONG_MARKER = '__xchain_inline_strong__';
 
-function renderStrongPlaceholder(translated, content) {
-    const markerIndex = translated.indexOf(INLINE_STRONG_MARKER);
+function renderPlaceholder(translated, marker, content) {
+    const markerIndex = translated.indexOf(marker);
     if (markerIndex === -1) return translated;
     return (
         <>
             {translated.slice(0, markerIndex)}
-            <strong>{content}</strong>
-            {translated.slice(markerIndex + INLINE_STRONG_MARKER.length)}
+            {content}
+            {translated.slice(markerIndex + marker.length)}
         </>
     );
+}
+
+function renderStrongPlaceholder(translated, content) {
+    return renderPlaceholder(translated, INLINE_STRONG_MARKER, <strong>{content}</strong>);
 }
 
 function unwrap(resp) {
@@ -1473,14 +1478,19 @@ export function BetFeedDetail({
     );
 
     // What this wallet holds on each side, under the outcome list.
-    const heldPositions = formatAndList([...heldByOutcome.entries()].map(([i, held]) => t('screen.BetFeedDetail.heldOutcome', {
-        amount: withTick(held),
-        outcome: safeOutcomeLabel(outcomes[i]) || t('screen.CreateBetFeedForm.outcomeNumber', { number: i }, 'Outcome {number}'),
-    }, '{amount} on {outcome}')));
+    const heldPositions = [...heldByOutcome.entries()].map(([i, held], n) => (
+        <span key={i}>
+            {n > 0 ? ', ' : ''}
+            {renderStrongPlaceholder(t('screen.BetFeedDetail.heldOutcome', {
+                amount: INLINE_STRONG_MARKER,
+                outcome: safeOutcomeLabel(outcomes[i]) || t('screen.CreateBetFeedForm.outcomeNumber', { number: i }, 'Outcome {number}'),
+            }, '{amount} on {outcome}'), withTick(held))}
+        </span>
+    ));
     const heldLine = heldByOutcome.size > 0 ? (
         <p className={local.heldLine}>
             <span className={local.heldIcon} aria-hidden="true"><Icon.TokenIcon /></span>
-            <span>{t('screen.BetFeedDetail.youHoldPositions', { positions: heldPositions }, 'You hold {positions}')}</span>
+            <span>{renderPlaceholder(t('screen.BetFeedDetail.youHoldPositions', { positions: INLINE_CONTENT_MARKER }, 'You hold {positions}'), INLINE_CONTENT_MARKER, heldPositions)}</span>
         </p>
     ) : null;
 
