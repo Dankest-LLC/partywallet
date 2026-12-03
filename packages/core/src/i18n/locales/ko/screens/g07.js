@@ -316,7 +316,7 @@ const messages = {
     "screen.HistoryDetailCard.cancelTransactionQuestion": "이 거래를 취소하시겠습니까?",
     "screen.HistoryDetailCard.confirmations": "확인 수",
     "screen.HistoryDetailCard.copyReceiptDescription": "붙여넣을 수 있도록 같은 영수증을 텍스트로 복사",
-    "screen.HistoryDetailCard.counterparty": "거래 상대방",
+    "screen.HistoryDetailCard.counterparty": "Counterparty",
     "screen.HistoryDetailCard.direction": "방향",
     "screen.HistoryDetailCard.dividendHoldersName": "{action} #{index}{tickPart} 보유자",
     "screen.HistoryDetailCard.explorerDescription": "{explorer} 탐색기에서 이 거래 보기",
