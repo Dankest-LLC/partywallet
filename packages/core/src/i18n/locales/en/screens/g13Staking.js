@@ -184,6 +184,7 @@ const messages = {
     'screen.StakingForm.noBitcoinAddress': 'No Bitcoin address available to stake from.',
     'screen.StakingForm.noExistingStake': '✓ No existing stake for this public key. New stake is selected.',
     'screen.StakingForm.noKeyYet': 'No key yet',
+    'screen.StakingForm.notStakeableBody': 'Contract #{index} isn\'t stakeable. Its deploy transaction did not set a cooldown duration. Staking is only available on contracts that explicitly opted in at deploy time.',
     'screen.StakingForm.notYetParenthetical': ' (not yet)',
     'screen.StakingForm.oneBlock': '{blocks} block',
     'screen.StakingForm.oraclePublishing': 'Oracle publishing',

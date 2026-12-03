@@ -1447,7 +1447,7 @@ describe('StakingForm on a contract: every stage renders inside a page template'
         const { container } = await mountStake({
             getContractByActionIndex: vi.fn().mockResolvedValue({ row: { cooldown_blocks: null } }),
         });
-        const notice = await screen.findByText(/is not stakeable/);
+        const notice = await screen.findByText(/isn't stakeable/);
         expectInFormPageWithinScreen(notice, container);
     });
 

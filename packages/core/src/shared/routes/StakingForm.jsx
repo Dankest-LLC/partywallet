@@ -653,7 +653,7 @@ export function StakingForm({
             dropKey(['prefill', 'seed']);
             if (tickSeededRef.current && (next.kind !== 'contract' || next.contractActionIndex !== target.contractActionIndex)) {
                 tickSeededRef.current = false;
-                setTick('XCHAIN');
+                setTick('XCHAIN'); // i18n-ignore: protocol ticker
             }
         }
         setTarget(next);
@@ -1638,16 +1638,13 @@ export function StakingForm({
             </FormPage>,
         );
     }
-    // i18n-ignore: test/unit/ui/pageTemplates.test.jsx
     if (isContract && !contractMeta.valid) {
         return wrap(
             <FormPage
                 label={pageLabel}
                 status={(
                     <StatusMessage variant="error">
-                        Contract #{contractActionIndex} is not stakeable. Its deploy
-                        transaction did not set a cooldown duration. Staking is only
-                        available on contracts that explicitly opted in at deploy time.
+                        {t('screen.StakingForm.notStakeableBody', { index: contractActionIndex }, "Contract #{index} isn't stakeable. Its deploy transaction did not set a cooldown duration. Staking is only available on contracts that explicitly opted in at deploy time.")}
                     </StatusMessage>
                 )}
             >
@@ -1750,6 +1747,7 @@ export function StakingForm({
                             {params.SIGNING_PUBKEY}
                         </dd>
                         <dt className={styles.detailsLabel}>{t('send.fields.amount', undefined, 'Amount')}</dt>
+                        {/* i18n-ignore: protocol ticker */}
                         <dd className={styles.detailsValue}>{params.AMOUNT} XCHAIN</dd>
                         <dt className={styles.detailsLabel}>{t('screen.StakingForm.activation', undefined, 'Activation')}</dt>
                         <dd className={styles.detailsValue}>{t('screen.StakingForm.afterSixBtcBlocks', undefined, 'After 6 BTC blocks')}</dd>
@@ -2268,7 +2266,7 @@ export function StakingForm({
 
                 {cfg.amount === 'balance' ? ( // i18n-ignore: test/smoke/staking/stake-form.smoke.js
                     <AmountField
-                        label="Amount"
+                        label={t('send.fields.amount', undefined, 'Amount')}
                         help={cfg.amountHelp}
                         amount={amount}
                         tick={STAKING_TICK}
@@ -2371,6 +2369,7 @@ export function StakingForm({
                                             : t('screen.StakingForm.notYetParenthetical', undefined, ' (not yet)')}</span>
                                     </span>
                                     <span style={{ color: 'var(--xc-text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                                        {/* i18n-ignore: protocol ticker */}
                                         {r.minStake} XCHAIN
                                     </span>
                                 </li>

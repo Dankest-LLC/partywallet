@@ -1483,15 +1483,14 @@ export function DeployContractForm({ walletId, onBack }) {
                                                 restoreAssembleFields(r.assembleParams);
                                                 setResumeFieldsFrom(r.assembleParams && typeof r.assembleParams === 'object' ? r.id : null);
                                             }}
-                                        >Resume Publishing</Button>
-                                        {/* i18n-ignore: test/unit/guards/labelCaseAndIcons.test.js */}
+                                        >{t('screen.DeployContractForm.resumePublishing', {}, 'Resume Publishing')}</Button>
                                         <Button
                                             type="button"
                                             variant="danger"
                                             onClick={() => handleDiscardPending(r.id)}
                                             loading={toolBusy === `discard:${r.id}`}
                                             disabled={toolBusy !== null}
-                                        >Discard</Button>
+                                        >{t('screen.DeployContractForm.discard', {}, 'Discard')}</Button>
                                     </div>
                                 </div>
                             );
@@ -1500,12 +1499,11 @@ export function DeployContractForm({ walletId, onBack }) {
                 ) : null,
             ]}
             action={(
-                /* i18n-ignore: test/unit/routes/mainActionGreen.contractsDispensersStaking.test.js */
                 <FormAction
                     icon={<Icon.UploadIcon />}
                     loading={actionConfirm.composing}
                     disabled={actionConfirm.composing}
-                >Publish Contract</FormAction>
+                >{t('screen.DeployContractForm.publishContract', {}, 'Publish Contract')}</FormAction>
             )}
             from={(
                 <FromSection
