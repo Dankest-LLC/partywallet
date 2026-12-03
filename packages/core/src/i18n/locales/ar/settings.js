@@ -595,6 +595,7 @@ const messages = {
     'settings.duress.notSaved': 'لم يحفظ هذا الجهاز عبارة مرور الإكراه. إنه يعمل حتى يتم إغلاق التطبيق ويختفي بعد ذلك. حاول مرة أخرى الاحتفاظ بها.',
     'settings.duress.couldNotRemove': 'لم يقم هذا الجهاز بإزالة عبارة مرور الإكراه، لذلك يظل مضبوطًا. حاول مرة أخرى إزالته.',
     'settings.safety.autoLockTimeout': 'مهلة القفل التلقائي',
+    'settings.safety.never': 'أبدا',
     'settings.safety.neverUntilAppCloses': 'أبدا',
     'settings.safety.minutesCustom': '{autolockMinutes} دقيقة (مخصص)',
     'settings.safety.newRecipientTestSendWarning': 'إرسال اختبار المستلم الجديد',
