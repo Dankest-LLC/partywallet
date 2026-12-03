@@ -55,7 +55,7 @@ async function mount(element, messaging) {
     });
 }
 
-const PARTIAL_MARKETS = /Some of your older markets could not be loaded/;
+const PARTIAL_MARKETS = /Some of your older markets could(?:n't| not) be loaded/;
 
 describe('wallet-wide bet reads follow every page', () => {
     it('My markets asks for every page of each creator address', async () => {
