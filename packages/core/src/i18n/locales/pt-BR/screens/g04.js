@@ -344,7 +344,7 @@ const messages = {
     'screen.ControllerBindForm.pickTokenError': 'Escolha o token a proteger.',
     'screen.ControllerBindForm.pickerLockedReason': 'O endereço do proprietário do token assina este vínculo',
     'screen.ControllerBindForm.reviewTitle': 'Revisar: {verb} controlador',
-    'screen.ControllerBindForm.sentStatus': '{actionClass} (enviado: {txid})',
+    'screen.ControllerBindForm.sentStatus': '{actionClass} (enviado: {transactionId})',
     'screen.ControllerBindForm.sequenceComplete': '{verb}: sequência concluída. A rede aplicará cada alteração do controlador em breve.',
     'screen.ControllerBindForm.subject': 'Objeto',
     'screen.ControllerBindForm.thisAddressLower': 'este endereço',

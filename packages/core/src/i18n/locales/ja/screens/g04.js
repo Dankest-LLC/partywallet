@@ -344,7 +344,7 @@ const messages = {
     'screen.ControllerBindForm.pickTokenError': '保護するトークンを選択してください。',
     'screen.ControllerBindForm.pickerLockedReason': 'このバインドにはトークン所有者のアドレスが署名します',
     'screen.ControllerBindForm.reviewTitle': 'コントローラーの{verb}を確認',
-    'screen.ControllerBindForm.sentStatus': '{actionClass}（送信済み: {txid}）',
+    'screen.ControllerBindForm.sentStatus': '{actionClass}（送信済み: {transactionId}）',
     'screen.ControllerBindForm.sequenceComplete': '{verb}の処理が完了しました。ネットワークにより、まもなく各コントローラーの変更が適用されます。',
     'screen.ControllerBindForm.subject': '対象',
     'screen.ControllerBindForm.thisAddressLower': 'このアドレス',
