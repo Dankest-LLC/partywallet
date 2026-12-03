@@ -45,6 +45,7 @@ import {
     persistActiveNetwork,
 } from '../utils/activeNetworkSwitch.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
+import { setImportPlan } from '../utils/contactImportSession.js';
 import inlineStyles from '../components/settings/SettingsInlineRow.module.css';
 import {
     clearBiometricCredential,
@@ -160,7 +161,13 @@ export function BiometricInlineRow({ row = EMPTY_ROW, leading }) {
  * CSV) and the import runs here, behind the replace confirmation.
  */
 export function ContactsImportInlineRow({ row = EMPTY_ROW, leading }) {
-    const transfer = useContactsTransfer({ readCount: false });
+    const transfer = useContactsTransfer({
+        readCount: false,
+        onVcardPlan: (result) => {
+            setImportPlan(result);
+            row.onOpenReview?.();
+        },
+    });
     const inputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
     const hasMessage = Boolean(transfer.importResult || transfer.error || transfer.confirmDialog.request);
     return (

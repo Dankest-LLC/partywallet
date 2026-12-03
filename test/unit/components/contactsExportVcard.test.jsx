@@ -129,7 +129,7 @@ describe('Settings contacts vCard import boundary', () => {
         });
 
         expect(await screen.findByText('Imported 0 contacts; 1 skipped.')).toBeInTheDocument();
-        expect(file.text).toHaveBeenCalledOnce();
+        expect(file.text).not.toHaveBeenCalled();
         expect(messaging.saveContact).not.toHaveBeenCalled();
         expect(screen.queryByRole('dialog', { name: 'Import contacts?' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByText('Skipped contacts (1)'));

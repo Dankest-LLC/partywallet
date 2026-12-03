@@ -46,6 +46,7 @@ import {
 import { BackupSection } from '../components/settings/BackupSection.jsx';
 import { ConnectedSitesSection } from '../components/settings/ConnectedSitesSection.jsx';
 import { ContactsExportPage, ContactsSection } from '../components/settings/ContactsSection.jsx';
+import { ContactImportPreview } from '../components/contactProfile/ContactImportPreview.jsx';
 import { DeveloperLogsPage, DeveloperModeSection } from '../components/settings/DeveloperModeSection.jsx';
 import { FAUCET_PAGE_ID, FaucetPage, TEST_NETWORKS_PAGE_ID, TestNetworksPage, testNetworkSectionFor } from '../components/settings/TestNetworksPages.jsx';
 import { DisplaySection } from '../components/settings/DisplaySection.jsx';
@@ -132,6 +133,7 @@ import { isDuressConfigured } from '../../flows/duressPassphrase.js';
 import { isHardwareWallet } from '../../flows/hardwareWallet.js';
 import { handOverAfterActiveWalletRemoved } from '../utils/activeWalletRemoval.js';
 import { writeLastView } from '../utils/lastViewMemory.js';
+import { clearImportPlan, takeImportPlan } from '../utils/contactImportSession.js';
 import actionStyles from './ActionsMenu.module.css';
 import settingsStyles from './Settings.module.css';
 import { getLocale, t } from '../../i18n/index.js';
@@ -143,6 +145,26 @@ const notificationPermissionTitle = () => (
         ? t('alerts.notificationsTitle', undefined, 'Notifications')
         : t('settings.notifications.desktopNotifications', undefined, 'Desktop notifications')
 );
+
+function ContactsImportReviewPage({ onDone }) {
+    const { messaging } = useMessaging();
+    const [handoff] = useState(takeImportPlan);
+    useEffect(() => clearImportPlan, []);
+    const finish = () => {
+        clearImportPlan();
+        onDone?.();
+    };
+    return (
+        <ContactImportPreview
+            plan={handoff?.plan ?? []}
+            refused={handoff?.refused ?? 0}
+            onImport={({ records, expectedUpdatedAt }) => (
+                messaging.saveContacts({ records, expectedUpdatedAt })
+            )}
+            onDone={finish}
+        />
+    );
+}
 // Sizes the icon in each settings group row; CSS, not user-facing copy.
 const GROUP_ICON_CSS = '[data-settings-group-icon] svg { width: 24px; height: 24px; }';
 
@@ -1021,7 +1043,14 @@ export function Settings({
             Component: NumberFormatPickerPage,
             props: { onDone: () => returnToPage('display-number-format') },
         };
-        return [...sections.filter((x) => x.id !== 'this-wallet'), ...groupSections, ...rowSections, removeSection, xpubSection, logsSection, addWatchedTokenSection, biometricEnableSection, numberFormatPickerSection];
+        const contactsImportReviewSection = {
+            id: 'backup-contacts-import-review',
+            title: t('contacts.import.title'),
+            kind: 'internal-drill',
+            Component: ContactsImportReviewPage,
+            props: { onDone: () => returnToPage('g-backup') },
+        };
+        return [...sections.filter((x) => x.id !== 'this-wallet'), ...groupSections, ...rowSections, removeSection, xpubSection, logsSection, addWatchedTokenSection, biometricEnableSection, numberFormatPickerSection, contactsImportReviewSection];
     }, [sections, groupSections, rowSections, returnToPage]);
     // The Test Networks pages opened from inside Test Networks (Add Network,
     // Add Custom Network, a network's page, its edit form, the faucet for one
@@ -1853,7 +1882,7 @@ const FLAT_GROUP_PAGES = new Set(['g-wallets', 'g-security', 'g-backup', 'g-priv
 // one card sits at the standard form column width, centred (G126 revision
 // 2026-11-15): Quiet Hours, Notification Sounds and Panic mode joined then.
 const FORM_FRAME_PAGES = new Set([
-    'backup-export', 'backup-phrase', 'backup-test', 'backup-publish', 'backup-restore', 'backup-contacts-export',
+    'backup-export', 'backup-phrase', 'backup-test', 'backup-publish', 'backup-restore', 'backup-contacts-export', 'backup-contacts-import-review',
     'ads',
     'notifications-quiet', 'notifications-sounds',
     'security-panic', 'security-password', 'security-duress', BIOMETRIC_ENABLE_PAGE_ID,
@@ -1967,7 +1996,7 @@ function settingsRowGroups({ password, backup, sections = new Map(), onNavigateT
             ] },
         ].filter((grp) => grp.rows.length > 0),
         'g-security': securityRowGroups({ password, row, shell, holdAvailable, onOpen, onReturnTo }),
-        'g-backup': backupRowGroups({ backup, row }),
+        'g-backup': backupRowGroups({ backup, row, onOpen }),
         'g-privacy': privacyRowGroups({ sections, sitesSummary, onClosePage }),
     };
 }
@@ -2267,7 +2296,7 @@ function securityRowGroups({ password, row, shell, holdAvailable, onOpen = () =>
  * on-chain labels under, so those rows never show for it (their pages
  * would be blank or refused).
  */
-function backupRowGroups({ backup, row }) {
+function backupRowGroups({ backup, row, onOpen = () => {} }) {
     const seedless = isHardwareWallet(backup?.activeWallet);
     return [
         { label: t('settings.backup.walletBackupFileType', undefined, 'Wallet backup'), rows: seedless ? [] : [
@@ -2297,6 +2326,7 @@ function backupRowGroups({ backup, row }) {
                 title: t('screen.Settings.importContacts', undefined, 'Import contacts'),
                 icon: Icon.UsersIcon,
                 line: t('contacts.settings.importRowLine', undefined, t('screen.Settings.contactFileLimit', undefined, 'JSON or CSV file, up to 2 MB')),
+                onOpenReview: () => onOpen('backup-contacts-import-review'),
                 control: { kind: 'custom', Component: ContactsImportInlineRow },
             },
         ] },
