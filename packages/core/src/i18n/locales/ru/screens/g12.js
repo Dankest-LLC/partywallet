@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 const messages = {
-    'screen.Settings.accountCountActive': '{count, plural, one {# аккаунт} other {# аккаунтов}} · активен {accountLabel}',
+    'screen.Settings.accountCountActive': '{count, plural, one {# аккаунт} few {# аккаунта} other {# аккаунтов}} · активен {accountLabel}',
     'screen.Settings.activeTestNetworks': 'Активные сети regtest и пользовательские сети',
     'screen.Settings.addressesAndDevice': 'Адреса и устройство',
     'screen.Settings.advancedSummary': 'Режим и инструменты разработчика',
@@ -130,7 +130,7 @@ const messages = {
     'screen.Settings.unknownTokensLine': 'Без названия или изображения, никогда не использовались',
     'screen.Settings.unlocking': 'Разблокировка',
     'screen.Settings.useAnotherPhoneAsSigner': 'Использовать другой телефон для подписания',
-    'screen.Settings.walletCountActive': '{count, plural, one {# кошелёк} other {# кошельков}} · активен {walletLabel}',
+    'screen.Settings.walletCountActive': '{count, plural, one {# кошелёк} few {# кошелька} other {# кошельков}} · активен {walletLabel}',
     'screen.Settings.walletsSummary': 'Мои кошельки, мои аккаунты, мои адреса',
     'screen.Settings.watchSummary': 'Настройки, оповещения и состояние подключения',
     'screen.Settings.watchedTokens': 'Отслеживаемые токены',
