@@ -351,7 +351,7 @@ const messages = {
     'screen.ControllerBindForm.pickTokenError': "보호할 토큰을 선택하세요.",
     'screen.ControllerBindForm.pickerLockedReason': "토큰 소유자 주소가 이 바인딩에 서명함",
     'screen.ControllerBindForm.reviewTitle': "컨트롤러 {verb} 검토",
-    'screen.ControllerBindForm.sentStatus': "{actionClass} (전송됨: {txid})",
+    'screen.ControllerBindForm.sentStatus': "{actionClass} (전송됨: {transactionId})",
     'screen.ControllerBindForm.sequenceComplete': "{verb} 절차가 완료되었습니다. 네트워크에서 곧 각 컨트롤러 변경 사항을 적용합니다.",
     'screen.ControllerBindForm.subject': "대상",
     'screen.ControllerBindForm.thisAddressLower': "이 주소",

@@ -351,7 +351,7 @@ const messages = {
     'screen.ControllerBindForm.pickTokenError': 'Выберите токен для защиты.',
     'screen.ControllerBindForm.pickerLockedReason': 'Эту привязку подписывает адрес владельца токена',
     'screen.ControllerBindForm.reviewTitle': 'Проверка действия «{verb}» для контроллера',
-    'screen.ControllerBindForm.sentStatus': '{actionClass} (отправлено: {txid})',
+    'screen.ControllerBindForm.sentStatus': '{actionClass} (отправлено: {transactionId})',
     'screen.ControllerBindForm.sequenceComplete': 'Последовательность операций «{verb}» завершена. Каждое изменение контроллера скоро вступит в силу.',
     'screen.ControllerBindForm.subject': 'Объект',
     'screen.ControllerBindForm.thisAddressLower': 'этот адрес',

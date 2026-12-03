@@ -351,7 +351,7 @@ const messages = {
     'screen.ControllerBindForm.pickTokenError': '请选择要保护的代币。',
     'screen.ControllerBindForm.pickerLockedReason': '代币所有者地址为此次绑定签名',
     'screen.ControllerBindForm.reviewTitle': '检查{verb}控制器',
-    'screen.ControllerBindForm.sentStatus': '{actionClass}（已发送：{txid}）',
+    'screen.ControllerBindForm.sentStatus': '{actionClass}（已发送：{transactionId}）',
     'screen.ControllerBindForm.sequenceComplete': '{verb}序列已完成。网络很快会逐项应用控制器更改。',
     'screen.ControllerBindForm.subject': '对象',
     'screen.ControllerBindForm.thisAddressLower': '此地址',

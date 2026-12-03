@@ -351,7 +351,7 @@ const messages = {
     'screen.ControllerBindForm.pickTokenError': 'اختر الرمز المميز المراد حمايته.',
     'screen.ControllerBindForm.pickerLockedReason': 'عنوان مالك الرمز المميز يوقع هذا الربط',
     'screen.ControllerBindForm.reviewTitle': 'مراجعة {verb} المتحكم',
-    'screen.ControllerBindForm.sentStatus': '{actionClass} (أرسل: {txid})',
+    'screen.ControllerBindForm.sentStatus': '{actionClass} (أرسل: {transactionId})',
     'screen.ControllerBindForm.sequenceComplete': 'اكتمل تسلسل {verb}. ستطبق الشبكة كل تغيير للمتحكم قريبا.',
     'screen.ControllerBindForm.subject': 'الموضوع',
     'screen.ControllerBindForm.thisAddressLower': 'هذا العنوان',
