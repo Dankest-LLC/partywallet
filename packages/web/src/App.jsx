@@ -178,6 +178,8 @@ const Home = lazyRoute(() => import('@xchain-wallet/core/shared/routes/Home.jsx'
 const Settings = lazyRoute(() => import('@xchain-wallet/core/shared/routes/Settings.jsx'), 'Settings');
 const TokenDetail = lazyRoute(() => import('@xchain-wallet/core/shared/routes/TokenDetail.jsx'), 'TokenDetail');
 const Send = lazyRoute(() => import('@xchain-wallet/core/shared/routes/Send.jsx'), 'Send');
+const LargeMultiSend = lazyRoute(() => import('@xchain-wallet/core/shared/routes/LargeMultiSend.jsx'), 'LargeMultiSend');
+const LargeMultiSendResumeBanner = lazyRoute(() => import('@xchain-wallet/core/shared/routes/LargeMultiSend.jsx'), 'LargeMultiSendResumeBanner');
 const SendPicker = lazyRoute(() => import('@xchain-wallet/core/shared/routes/SendPicker.jsx'), 'SendPicker');
 const Receive = lazyRoute(() => import('@xchain-wallet/core/shared/routes/Receive.jsx'), 'Receive');
 const ScanRoute = lazyRoute(() => import('@xchain-wallet/core/shared/routes/ScanRoute.jsx'), 'ScanRoute');
@@ -1576,6 +1578,12 @@ function AppInner({ pwaInstall }) {
                         }}
                         onReceive={() => { setReceivePrefill(null); setUnlockedView('receive'); }}
                         onOpenSendList={() => setUnlockedView('send-list')}
+                        formLead={(
+                            <LargeMultiSendResumeBanner
+                                walletId={activeWalletId}
+                                onOpen={() => setUnlockedView('send-list')}
+                            />
+                        )}
                         onDone={() => {
                             setSendPrefill(null);
                             setUnlockedView('home');
@@ -1587,6 +1595,17 @@ function AppInner({ pwaInstall }) {
                             setSendPrefill((prev) => beginSendAssetSwitch(prev, carry));
                             setUnlockedView('send-picker');
                         }}
+                    />
+                );
+            }
+            if (unlockedView === 'send-list' && activeWalletId) {
+                return (
+                    <LargeMultiSend
+                        key={`${activeWalletId}:${activeAccountId || 'all'}`}
+                        walletId={activeWalletId}
+                        accountId={activeAccountId || undefined}
+                        onBack={goBack}
+                        onDone={() => setUnlockedView('home')}
                     />
                 );
             }

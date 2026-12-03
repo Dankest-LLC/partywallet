@@ -91,6 +91,7 @@ const GROUPED_ROUTES = {
     ],
     send: [
         ['send', 'Send'],
+        ['send-list', 'LargeMultiSend'],
         ['send-picker', 'SendPicker'],
     ],
     receive: [
