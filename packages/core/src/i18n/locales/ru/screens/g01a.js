@@ -57,7 +57,7 @@ const messages = {
     'screen.AmountField.approximateAmount': '≈ {amount} {unit}',
     'screen.AmountField.approximateDexAmount': '≈ {amount} {unit} · цена на DEX',
     'screen.BalanceList.openDetails': 'Открыть сведения о {name}',
-    'screen.BalanceList.quantitySpeech': '{partial, select, true {Не менее } other {}}{amount} {ticker}{pending, select, true { подтверждено} other {}}',
+    'screen.BalanceList.quantitySpeech': '{partial, select, true {Не менее } other {}}{amount} {ticker}{pending, select, true { (подтверждённый баланс)} other {}}',
     'screen.BalanceList.pendingSpeech': 'Ожидает подтверждения: {amount} {ticker}',
     'screen.BalanceList.fiatSpeech': '{partial, select, true {Не менее } other {}}{amount}{market, select, true {, цена на DEX} other {}}',
     'screen.BalanceList.balanceHidden': 'баланс скрыт',
