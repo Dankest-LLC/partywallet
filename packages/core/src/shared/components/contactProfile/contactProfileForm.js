@@ -125,7 +125,7 @@ function pointErrorCodes(errors, rows, kind, predicate) {
         const field = `profile-${kind}-${index}`;
         if (value.length > max) {
             errors[field] = { code: 'tooLong', max };
-        } else if (!predicate({ label: 'other', value })) {
+        } else if (!predicate({ label: 'other', value })) { // i18n-ignore: profile label id, not copy
             errors[field] = { code: kind };
         }
     });
