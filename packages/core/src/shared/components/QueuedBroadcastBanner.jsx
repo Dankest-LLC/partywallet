@@ -34,6 +34,7 @@ import { useToast } from './ToastHost.jsx';
 import { broadcastFailureKindFromError, QUEUED_BROADCAST_IN_FLIGHT_NAME } from '../../flows/broadcastPermanence.js';
 import styles from './QueuedBroadcastBanner.module.css';
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/g01c.js';
 
 const chainRegistry = defaultRegistry();
 
@@ -147,10 +148,10 @@ export function QueuedBroadcastBanner({ walletId, intervalMs = 30_000 }) {
         if (now - lastPromptedAtRef.current < 60_000) return;
         lastPromptedAtRef.current = now;
         showToast({
-            message: queue.length === 1
-                ? '1 transaction is ready to send.'
-                : `${queue.length} transactions are ready to send.`,
-            actionLabel: 'Review',
+            message: t('screen.QueuedBroadcastBanner.transactionsReady', {
+                count: queue.length,
+            }, '{count, plural, one {1 transaction is ready to send.} other {{count} transactions are ready to send.}}'),
+            actionLabel: t('screen.QueuedBroadcastBanner.review', {}, 'Review'),
             onAction: () => {
                 const sendButton = bannerRef.current?.querySelector('[data-queued-send]');
                 if (sendButton && typeof sendButton.focus === 'function') {
@@ -171,6 +172,7 @@ export function QueuedBroadcastBanner({ walletId, intervalMs = 30_000 }) {
         const action = { messaging, walletId };
         actionRef.current = action;
         setBusyId(id);
+        // i18n-ignore: internal state identifier
         setBusyKind('send');
         setError(null);
         try {
@@ -179,7 +181,10 @@ export function QueuedBroadcastBanner({ walletId, intervalMs = 30_000 }) {
             const list = await refresh();
             if (!isCurrentAction(action)) return;
             if (!list) setQueue((prev) => prev.filter((entry) => entry.id !== id));
-            showToast({ message: 'Transaction sent.', variant: 'success' });
+            showToast({
+                message: t('screen.QueuedBroadcastBanner.transactionSent', {}, 'Transaction sent.'),
+                variant: 'success',
+            });
         } catch (err) {
             if (!isCurrentAction(action)) return;
             // Re-list first: the host removes the entry before it throws on a
@@ -207,6 +212,7 @@ export function QueuedBroadcastBanner({ walletId, intervalMs = 30_000 }) {
         const action = { messaging, walletId };
         actionRef.current = action;
         setBusyId(id);
+        // i18n-ignore: internal state identifier
         setBusyKind('remove');
         setError(null);
         try {
@@ -215,7 +221,9 @@ export function QueuedBroadcastBanner({ walletId, intervalMs = 30_000 }) {
             const list = await refresh();
             if (!isCurrentAction(action)) return;
             if (!list) setQueue((prev) => prev.filter((entry) => entry.id !== id));
-            showToast({ message: 'Transaction removed from the queue.' });
+            showToast({
+                message: t('screen.QueuedBroadcastBanner.transactionRemoved', {}, 'Transaction removed from the queue.'),
+            });
         } catch (_err) {
             if (!isCurrentAction(action)) return;
             // Re-list so a row the host already removed does not linger.
@@ -223,11 +231,13 @@ export function QueuedBroadcastBanner({ walletId, intervalMs = 30_000 }) {
             if (!isCurrentAction(action)) return;
             const removed = Array.isArray(list) && !list.some((entry) => entry?.id === id);
             if (removed) {
-                showToast({ message: 'Transaction removed from the queue.' });
+                showToast({
+                    message: t('screen.QueuedBroadcastBanner.transactionRemoved', {}, 'Transaction removed from the queue.'),
+                });
             } else {
                 setError(list
-                    ? 'Could not remove this transaction. It is still waiting to send.'
-                    : 'Could not confirm whether this transaction was removed. Check the queue again.');
+                    ? t('screen.QueuedBroadcastBanner.removeFailed', {}, "Couldn't remove this transaction. It's still waiting to send.")
+                    : t('screen.QueuedBroadcastBanner.removeUnconfirmed', {}, "Couldn't confirm whether this transaction was removed. Check the queue again."));
             }
         } finally {
             if (actionRef.current === action) actionRef.current = null;
@@ -340,21 +350,19 @@ export function queuedBroadcastFailure(err, list, id) {
     if (removed && kind === 'permanent') {
         return {
             removed,
-            message: 'The network refused this transaction for good, so it was removed from the queue. '
-                + 'Check your activity first: it may already have gone through.',
+            message: t('screen.QueuedBroadcastBanner.permanentFailureRemoved', {}, 'The network refused this transaction for good, so it was removed from the queue. Check your activity first: it may already have gone through.'),
         };
     }
     if (removed) {
         return {
             removed,
-            message: 'This transaction is no longer in the queue and was not sent this time. '
-                + 'Check your activity to see what happened to it.',
+            message: t('screen.QueuedBroadcastBanner.removedWithoutSending', {}, "This transaction is no longer in the queue and wasn't sent this time. Check your activity to see what happened to it."),
         };
     }
     if (listed !== false && /** @type {any} */ (err)?.name === QUEUED_BROADCAST_IN_FLIGHT_NAME) {
         return {
             removed: false,
-            message: 'This transaction is being sent from another window. Wait for that send to finish.',
+            message: t('screen.QueuedBroadcastBanner.sendingElsewhere', {}, 'This transaction is being sent from another window. Wait for that send to finish.'),
         };
     }
     if (kind === 'transient') {
@@ -365,18 +373,19 @@ export function queuedBroadcastFailure(err, list, id) {
             const seconds = Math.max(1, Math.ceil(retryAfterMs / 1_000));
             return {
                 removed,
-                message: 'Sending failed, and the transaction is still queued. '
-                    + `Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`,
+                message: t('screen.QueuedBroadcastBanner.retryAfter', {
+                    seconds,
+                }, 'Sending failed, and the transaction is still queued. Try again in {seconds} {seconds, plural, one {second} other {seconds}}.'),
             };
         }
         return {
             removed,
-            message: 'Sending failed, and the transaction is still queued. '
-                + 'You can try sending it again once the network is reachable.',
+            message: t('screen.QueuedBroadcastBanner.retryWhenReachable', {}, 'Sending failed, and the transaction is still queued. You can try sending it again once the network is reachable.'),
         };
     }
     return {
         removed,
+        // i18n-ignore: test/unit/components/QueuedBroadcastBanner.failure.test.jsx
         message: 'Could not send this transaction. It is still waiting to send. Try again.',
     };
 }
@@ -387,9 +396,21 @@ function chainBadge(chainId) {
 }
 
 function ageString(signedAt) {
-    if (typeof signedAt !== 'number' || !Number.isFinite(signedAt)) return 'just now';
+    if (typeof signedAt !== 'number' || !Number.isFinite(signedAt)) {
+        return t('screen.QueuedBroadcastBanner.justNow', {}, 'just now');
+    }
     const diffMs = Math.max(0, Date.now() - signedAt);
-    if (diffMs < 60_000) return `${Math.max(1, Math.round(diffMs / 1000))}s ago`;
-    if (diffMs < 3_600_000) return `${Math.round(diffMs / 60_000)}m ago`;
-    return `${Math.round(diffMs / 3_600_000)}h ago`;
+    if (diffMs < 60_000) {
+        return t('screen.QueuedBroadcastBanner.secondsAgo', {
+            value: Math.max(1, Math.round(diffMs / 1000)),
+        }, '{value}s ago');
+    }
+    if (diffMs < 3_600_000) {
+        return t('screen.QueuedBroadcastBanner.minutesAgo', {
+            value: Math.round(diffMs / 60_000),
+        }, '{value}m ago');
+    }
+    return t('screen.QueuedBroadcastBanner.hoursAgo', {
+        value: Math.round(diffMs / 3_600_000),
+    }, '{value}h ago');
 }
