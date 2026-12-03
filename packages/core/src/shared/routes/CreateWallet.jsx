@@ -215,7 +215,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
     function goStale() {
         clearWalletSecrets();
         setPersistError(null);
-        setStage('stale');
+        setStage('stale'); // i18n-ignore: stage id
     }
 
     // Another window created the wallet while this one held a phrase.
@@ -240,7 +240,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
             setQuizAnswers({});
             quizErrors.reset();
             setPhraseRevealed(false);
-            setStage('mnemonic');
+            setStage('mnemonic'); // i18n-ignore: stage id
             return;
         }
         if (stage === 'mnemonic') {
@@ -252,7 +252,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
             setQuizAnswers({});
             quizErrors.reset();
             setPersistError(null);
-            setStage('password');
+            setStage('password'); // i18n-ignore: stage id
             return;
         }
         clearEntrySecrets();
@@ -301,7 +301,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
         if (!valid) return;
         const requestedWordCount = wordCount === 24 ? 24 : 12;
         if (mnemonic?.trim().split(/\s+/).length === requestedWordCount) {
-            setStage('mnemonic');
+            setStage('mnemonic'); // i18n-ignore: stage id
             return;
         }
         phraseGeneratedRef.current = true;
@@ -312,7 +312,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
             passwordErrors.fail(userFacingMessage(err, t('screen.CreateWallet.generatePhraseFailed', {}, 'Failed to generate a recovery phrase. Try again.')));
             return;
         }
-        setStage('mnemonic');
+        setStage('mnemonic'); // i18n-ignore: stage id
     }
 
     function handleStartVerify() {
@@ -339,7 +339,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
         for (const p of positions) blanks[p] = '';
         setQuizAnswers(blanks);
         quizErrors.reset();
-        setStage('verify');
+        setStage('verify'); // i18n-ignore: stage id
     }
 
     function handleSubmitVerify(event) {
@@ -369,7 +369,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
         if (stage !== 'verify' || !mnemonic || !saved || creationInFlightRef.current) return;
         creationInFlightRef.current = true;
         createdWalletRef.current = null;
-        setStage('persisting');
+        setStage('persisting'); // i18n-ignore: stage id
         setPersistError(null);
         try {
             // Paint "Creating your wallet" before key stretching holds the
@@ -405,14 +405,14 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
             }
             // §36.1: end onboarding on the ADS notice (AdsNotice.jsx).
             clearWalletSecrets();
-            setStage('ads-notice');
+            setStage('ads-notice'); // i18n-ignore: stage id
         } catch (err) {
             if (staleGuard && isWalletExistsError(err)) {
                 goStale();
                 return;
             }
             setPersistError(userFacingMessage(err, t('screen.CreateWallet.createFailed', {}, 'Failed to create wallet. Try again.')));
-            setStage('verify');
+            setStage('verify'); // i18n-ignore: stage id
         } finally {
             creationInFlightRef.current = false;
         }
