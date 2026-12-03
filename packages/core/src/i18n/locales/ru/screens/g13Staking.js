@@ -189,6 +189,7 @@ const messages = {
     'screen.StakingForm.noBitcoinAddress': 'Нет доступного адреса Bitcoin для стейкинга.',
     'screen.StakingForm.noExistingStake': '✓ Для этого открытого ключа нет существующего стейкинга. Выбран новый стейкинг.',
     'screen.StakingForm.noKeyYet': 'Ключа пока нет',
+    'screen.StakingForm.notStakeableBody': 'Контракт № {index} не поддерживает стейкинг. В транзакции развертывания этого контракта не была задана длительность периода ожидания. Стейкинг доступен только для контрактов, в которых он был явно включен при развертывании.',
     'screen.StakingForm.notYetParenthetical': ' (пока нет)',
     'screen.StakingForm.oneBlock': '{blocks} блок',
     'screen.StakingForm.oraclePublishing': 'Публикация данных оракулом',

@@ -166,6 +166,7 @@ const messages = {
     "screen.DeployContractForm.or": " o ",
     "screen.DeployContractForm.publishContract": "Publicar contrato",
     "screen.DeployContractForm.publishing": "Publicando",
+    "screen.DeployContractForm.resumePublishing": "Reanudar la publicación",
     "screen.DeployContractForm.rule": "Regla",
     "screen.DeployContractForm.sizeCheckFailed": "La comprobación del tamaño falló.",
     "screen.DeployContractForm.slashDestination": "Destino de la penalización",

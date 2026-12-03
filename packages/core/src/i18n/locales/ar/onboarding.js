@@ -37,6 +37,19 @@ const messages = {
     'onboarding.connectHardwareWallet': 'ربط محفظة الأجهزة',
     'onboarding.settingUpDemo': 'إعداد العرض التوضيحي...',
     'onboarding.tryInDemoMode': 'جرب العرض التوضيحي',
+    'onboarding.OnboardingYourWallet': 'محفظتك',
+    'onboarding.OnboardingYourWalletBody': 'تمنحك منصة XChain محفظة ذاتية الحفظ. تبقى أصولك على سلاسل الكتل الخاصة بها، وتُجيز مفاتيحك كل معاملة. لا تستطيع منصة XChain الوصول إلى أموالك أو تجميدها.',
+    'onboarding.OnboardingRecoveryPhraseBody': 'يمنحك إنشاء محفظة عبارة الاسترداد. احتفظ بها في مكان غير متصل بالإنترنت ولا تشاركها أبداً. يمكنك استخدامها لاستعادة محفظتك على جهاز جديد.',
+    'onboarding.OnboardingReviewFirst': 'راجع أولاً',
+    'onboarding.OnboardingReviewFirstBody': 'لا يمكن التراجع عن معاملة مؤكدة على سلسلة الكتل. تحقق من الشبكة والعنوان والمبلغ قبل الموافقة على الإرسال.',
+    'onboarding.OnboardingSupportedNetworks': 'الشبكات المدعومة',
+    'onboarding.OnboardingSupportedNetworksBody': 'استخدم منصة XChain على شبكات Bitcoin وLitecoin وDogecoin المدعومة حالياً. لكل شبكة عناوينها الخاصة هنا، وتظل منفصلة كي تعرف دائماً الشبكة التي تُجري عليها عملياتك.',
+    'onboarding.OnboardingReviewTermsError': 'راجع جميع شروط الترخيص للمتابعة.',
+    'onboarding.OnboardingAcceptTermsError': 'حدّد "لقد قرأت ووافقت على هذه الشروط" للمتابعة.',
+    'onboarding.OnboardingDemoUnavailableError': 'الوضع التجريبي غير متاح في هذا الإصدار من التطبيق.',
+    'onboarding.OnboardingStartDemoError': 'تعذّر بدء الوضع التجريبي.',
+    'onboarding.OnboardingConfirmDemoClearedError': 'تعذّر التأكد من مسح المحفظة التجريبية. أعد التحميل وحاول مرة أخرى.',
+    'onboarding.OnboardingClearDemoError': 'تعذّر مسح المحفظة التجريبية.',
 };
 
 export default messages;
