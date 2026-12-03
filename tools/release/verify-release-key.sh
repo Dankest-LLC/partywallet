@@ -142,6 +142,7 @@ GNUPGHOME="$GNUPGHOME_DIR" gpg --list-secret-keys "$KEY" >/dev/null 2>&1 \
 SCRATCH="${TMPDIR:-/tmp}/xc-keyverify-$$"
 CLONE="$SCRATCH/repo"
 ARTIFACTS="$SCRATCH/artifacts"
+SIGNING_ARTIFACTS="$SCRATCH/signing-artifacts"
 cleanup() {
     if [ "$KEEP" -eq 1 ]; then
         # Printed because the runbook's cross-implementation check (section
@@ -151,13 +152,14 @@ cleanup() {
         echo "kept for inspection (--keep):"
         echo "  clone:     $CLONE"
         echo "  artifacts: $ARTIFACTS"
+        echo "  signed:    $SIGNING_ARTIFACTS"
     else
         rm -rf "$SCRATCH"
     fi
 }
 trap cleanup EXIT
 
-mkdir -p "$CLONE" "$ARTIFACTS"
+mkdir -p "$CLONE" "$ARTIFACTS" "$SIGNING_ARTIFACTS"
 
 echo "==> throwaway clone and tag"
 git clone -q "$REPO_ROOT" "$CLONE"
@@ -226,6 +228,7 @@ fi
 # `required` pattern, and then the fixture silently omits it and this
 # check passes while covering less than it claims.
 made=0
+EXTENSION_FIXTURE=""
 # PartyWallet fork seam: Keep signature classes out of the architecture fixture loop.
 while read -r kind pattern _profile arches _rest || [ -n "${kind:-}" ]; do
     case "${kind:-}" in ''|'#'*) continue ;; esac
@@ -248,6 +251,7 @@ while read -r kind pattern _profile arches _rest || [ -n "${kind:-}" ]; do
         name="${name//\*/}"          # any remaining * collapse away
         write_throwaway_artifact \
             "$ARTIFACTS/$name" "$name" "$EXPECTED_EXTENSION_VERSION" "$SCRATCH/manifest.json"
+        case "$name" in xchain-wallet-extension-v*.zip) EXTENSION_FIXTURE="$ARTIFACTS/$name" ;; esac
         made=$((made + 1))
     done
 done < "$CONTRACT"
@@ -255,12 +259,16 @@ done < "$CONTRACT"
 [ "$made" -gt 0 ] || die "derived no artifacts from $CONTRACT; the contract format must have changed"
 echo "    $made throwaway artifact(s)"
 
+# PartyWallet fork seam: Scope key proof to the only fixture with real release contents.
+[ -n "$EXTENSION_FIXTURE" ] || die "derived no extension fixture from $CONTRACT"
+cp "$EXTENSION_FIXTURE" "$SIGNING_ARTIFACTS/$(basename "$EXTENSION_FIXTURE")"
+
 echo "==> signing"
 # SIGN_SKIP_DEV_MOCK_CHECK is correct here and only here: this directory
-# holds empty placeholder files rather than a real dist tree, which is
+# holds a minimal manifest fixture rather than a built dist tree, which is
 # the documented use of that escape hatch. A real release never sets it.
 # PartyWallet fork seam: Forward a passphrase file only when explicitly requested.
-SIGN_ARGS=(--tag "$TAG" --input "$ARTIFACTS" --repo "$CLONE")
+SIGN_ARGS=(--tag "$TAG" --input "$SIGNING_ARTIFACTS" --repo "$CLONE" --lane extension)
 if [ -n "$PASSPHRASE_FILE" ]; then
     SIGN_ARGS+=(--passphrase-file "$PASSPHRASE_FILE" --unattended)
 fi
@@ -269,8 +277,8 @@ XCHAIN_RELEASE_GPG_KEY="$KEY" \
 SIGN_SKIP_DEV_MOCK_CHECK=1 \
     bash "$CLONE/tools/release/sign.sh" "${SIGN_ARGS[@]}"
 
-[ -f "$ARTIFACTS/RELEASE_HASHES.txt" ]     || die "sign.sh produced no RELEASE_HASHES.txt"
-[ -f "$ARTIFACTS/RELEASE_HASHES.txt.asc" ] || die "sign.sh produced no detached signature"
+[ -f "$SIGNING_ARTIFACTS/RELEASE_HASHES.txt" ]     || die "sign.sh produced no RELEASE_HASHES.txt"
+[ -f "$SIGNING_ARTIFACTS/RELEASE_HASHES.txt.asc" ] || die "sign.sh produced no detached signature"
 
 echo "==> verifying the signature independently of the tool that made it"
 # Captured rather than streamed because the subkey that actually made the
@@ -278,7 +286,7 @@ echo "==> verifying the signature independently of the tool that made it"
 # is certify-only, so "the key that signs" and "the key that is published"
 # are different 40-hex strings, and the pin below records both.
 VERIFY_OUT="$(GNUPGHOME="$GNUPGHOME_DIR" gpg --verify \
-    "$ARTIFACTS/RELEASE_HASHES.txt.asc" "$ARTIFACTS/RELEASE_HASHES.txt" 2>&1)"
+    "$SIGNING_ARTIFACTS/RELEASE_HASHES.txt.asc" "$SIGNING_ARTIFACTS/RELEASE_HASHES.txt" 2>&1)"
 printf '%s\n' "$VERIFY_OUT" | sed 's/^/    /'
 
 # gpg --verify proves the signature. It says nothing about whether the
@@ -292,7 +300,7 @@ echo "==> verifying the manifest with the shipped verifier"
 # it proves this key signed the manifest, where the fallback would only
 # prove the previously pinned one did.
 GNUPGHOME="$GNUPGHOME_DIR" \
-    bash "$CLONE/tools/release/verify.sh" --input "$ARTIFACTS" --tag "$TAG" --key "$KEY" 2>&1 \
+    bash "$CLONE/tools/release/verify.sh" --input "$SIGNING_ARTIFACTS" --tag "$TAG" --key "$KEY" 2>&1 \
     | sed 's/^/    /'
 
 # THE KEY-CEREMONY PIN.
