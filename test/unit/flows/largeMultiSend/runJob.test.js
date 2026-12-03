@@ -5,6 +5,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it, vi } from 'vitest';
+
+const { assertCarrierBinding, carrierActions } = vi.hoisted(() => ({
+    carrierActions: new Map(),
+    assertCarrierBinding: vi.fn(({ psbt, actionString }) => {
+        if (carrierActions.get(psbt) !== actionString) {
+            throw new Error('carrier mismatch');
+        }
+    }),
+}));
+
+vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({ assertCarrierBinding }));
+vi.mock('xchain-sdk/src/carrier/bind_reveal_inputs.js', () => ({
+    assertRevealInputsBound: vi.fn(),
+}));
+
 import { runJob } from '../../../../packages/core/src/flows/largeMultiSend/runJob.js';
 
 const SOURCE = Object.freeze({
@@ -98,6 +113,7 @@ function harness({
             };
         }
         const psbt = `batch-psbt-${index}`;
+        carrierActions.set(psbt, carriedAction);
         composed.set(psbt, {
             actionString: carriedAction,
             inputs: [{}],
@@ -133,10 +149,6 @@ function harness({
             decomposePsbt: vi.fn((psbt) => composed.get(psbt) ?? { inputs: [{}], outputs: [] }),
         },
         decoder: {
-            assertCarrierBinding: vi.fn(({ psbt, actionString }) => {
-                const carried = composed.get(psbt)?.actionString;
-                if (carried !== actionString) throw new Error('carrier mismatch');
-            }),
             decodeActionFromPsbt: vi.fn((psbt) => {
                 const carried = composed.get(psbt)?.actionString;
                 return carried === null
@@ -402,7 +414,7 @@ describe('runJob', () => {
         await expect(h.createTx.mock.results[1].value).resolves.toMatchObject({
             actionString: plan().batches[0].actionString,
         });
-        expect(h.sdk.decoder.assertCarrierBinding).toHaveBeenCalledWith(expect.objectContaining({
+        expect(assertCarrierBinding).toHaveBeenCalledWith(expect.objectContaining({
             psbt: 'batch-psbt-0',
             actionString: plan().batches[0].actionString,
         }));
