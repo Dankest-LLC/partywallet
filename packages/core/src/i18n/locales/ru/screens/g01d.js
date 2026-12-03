@@ -85,7 +85,7 @@ const messages = {
     "screen.ContactsSection.noExplanation": "Кошелёк не сообщил причину.",
     "screen.ContactsSection.unknownAddressField": "неизвестное поле адреса \"{field}\".",
     "screen.ContactsSection.unknownField": "неизвестное поле \"{field}\".",
-    "screen.ContactsSection.unsupportedAddressNetwork": "сетью адреса должна быть bitcoin, litecoin или dogecoin, а не \"{chain}\".",
+    "screen.ContactsSection.unsupportedAddressNetwork": "сетью адреса должна быть Bitcoin, Litecoin или Dogecoin, а не \"{chain}\".",
     "screen.ResultScreen.yourTransaction": "Ваша транзакция",
     "screen.ResultScreen.yourWhat": "Ваша {what}",
     "screen.RouteErrorBoundary.routeRenderFailed": "Не удалось отобразить маршрут",
