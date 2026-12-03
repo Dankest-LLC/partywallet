@@ -54,9 +54,9 @@ const messages = {
 
     'screen.ViewPrivateKey.noExportableKeyError': 'У этого адреса нет закрытого ключа, доступного для экспорта.',
     'screen.ViewPrivateKey.loadKeyFailed': 'Не удалось подтвердить пароль или загрузить этот закрытый ключ.',
-    'screen.ViewPrivateKey.hardwareTitle': 'Закрытый ключ находится на аппаратном устройстве',
-    'screen.ViewPrivateKey.hardwareBody': 'Закрытый ключ этого адреса хранится на устройстве {device}. Кошелёк никогда не получает и не хранит его.',
-    'screen.ViewPrivateKey.hardwareRecoveryBody': 'Для восстановления этого ключа используйте средства восстановления устройства {device} (фразу восстановления, карту восстановления или приложение производителя).',
+    'screen.ViewPrivateKey.hardwareTitle': 'Закрытый ключ находится на аппаратном кошельке',
+    'screen.ViewPrivateKey.hardwareBody': 'Закрытый ключ этого адреса хранится на аппаратном кошельке {device}. Кошелёк никогда не получает и не хранит его.',
+    'screen.ViewPrivateKey.hardwareRecoveryBody': 'Для восстановления этого ключа используйте средства восстановления аппаратного кошелька {device} (фразу восстановления, карту восстановления или приложение производителя).',
     'screen.ViewPrivateKey.watchOnlyTitle': 'У этого адреса нет закрытого ключа',
     'screen.ViewPrivateKey.watchOnlyBody': 'Это адрес только для наблюдения. Кошелёк лишь отслеживает его: закрытый ключ здесь не хранится, поэтому с этого адреса нельзя ничего подписать.',
     'screen.ViewPrivateKey.beforeContinue': 'Прежде чем продолжить',
