@@ -461,6 +461,7 @@ export function LargeMultiSend({
                         disabled={!configuration}
                         onChange={(event) => setSelectedTick(event.target.value)}
                         options={(configuration?.tokenOptions || []).map((option) => ({
+                            icon: <Icon.TokenIcon />,
                             value: option.tick,
                             label: `${option.displayName} (${option.tick})`,
                             sub: t('screen.LargeMultiSend.availableAmount', {
