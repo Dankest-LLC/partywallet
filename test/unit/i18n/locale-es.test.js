@@ -3,6 +3,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { parse, TYPE } from '@formatjs/icu-messageformat-parser';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -68,26 +70,30 @@ const staticTickers = new Set(['BTC', 'MYTOKEN', 'TICK1', 'TICK2', 'XCHAIN']);
 const translatedUiLabels = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
-    'DUE', 'SENT', 'FAILED', 'PENDING',
+    'DUE', 'SENT', 'FAILED', 'PENDING', 'ID', 'NOT',
 ]);
 
 const englishNamespaceModules = import.meta.glob(
     [
         '../../../packages/core/src/i18n/locales/en/*.js',
+        '../../../packages/core/src/i18n/locales/en/screens/*.js',
         '!../../../packages/core/src/i18n/locales/en/index.js',
+        '!../../../packages/core/src/i18n/locales/en/screens/index.js',
     ],
     { eager: true },
 );
 const spanishNamespaceModules = import.meta.glob(
     [
         '../../../packages/core/src/i18n/locales/es/*.js',
+        '../../../packages/core/src/i18n/locales/es/screens/*.js',
         '!../../../packages/core/src/i18n/locales/es/index.js',
+        '!../../../packages/core/src/i18n/locales/es/screens/index.js',
     ],
     { eager: true },
 );
 
 function namespaceName(path) {
-    return path.split('/').at(-1);
+    return path.split('/locales/').at(-1).split('/').slice(1).join('/');
 }
 
 function modulesByName(modules) {
@@ -200,6 +206,23 @@ describe('Spanish locale', () => {
         });
 
         expect(extra).toEqual([]);
+    });
+
+    it('reads every screens file Spanish has', () => {
+        let screenFiles = [];
+        try {
+            screenFiles = readdirSync(
+                resolve('packages/core/src/i18n/locales/es/screens'),
+            )
+                .filter((name) => name.endsWith('.js') && name !== 'index.js')
+                .map((name) => `screens/${name}`)
+                .sort();
+        } catch (error) {
+            if (error.code !== 'ENOENT') throw error;
+        }
+
+        expect(presentNamespaces.filter((name) => name.startsWith('screens/')))
+            .toEqual(screenFiles);
     });
 
     it('keeps every ICU argument type, selector, and branch key', () => {
