@@ -35,7 +35,7 @@ const PROTECTED_NAMES = new Set([
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'JavaScript', 'Ed25519', 'Unix', 'BBQr',
-    'meta.name', 'meta.description', ' meta ',
+    'meta.name', 'meta.description', ' meta ', 'vCard', 'name@example.com',
     'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ]);
 const TRANSLATED_UI_WORDS = new Set([
