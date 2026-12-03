@@ -53,6 +53,7 @@ import {
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/settings.js';
 import '../../../i18n/locales/en/ui.js';
+import '../../../i18n/locales/en/screens/g02a.js';
 
 // `only` renders one part for its own Settings page: 'balances' (small
 // balances, unknown tokens, threshold, number format), 'rows' (pin and hide
@@ -91,6 +92,7 @@ export function DisplaySection({ only = null } = {}) {
     const setPinAffordance = (next) => {
         setSaveError(null);
         update({ showPinAffordance: !!next }).catch((err) => {
+            // i18n-ignore: test/unit/components/settingsBackgroundSaveFailures.test.jsx
             setSaveError({ key: 'showPinAffordance', message: 'Could not save this display preference. Try again.' });
             // eslint-disable-next-line no-console
             console.error('display.showPinAffordance update failed:', err);
@@ -99,6 +101,7 @@ export function DisplaySection({ only = null } = {}) {
     const setHideAffordance = (next) => {
         setSaveError(null);
         update({ showHideAffordance: !!next }).catch((err) => {
+            // i18n-ignore: test/unit/components/settingsBackgroundSaveFailures.test.jsx
             setSaveError({ key: 'showHideAffordance', message: 'Could not save this display preference. Try again.' });
             // eslint-disable-next-line no-console
             console.error('display.showHideAffordance update failed:', err);
@@ -110,14 +113,16 @@ export function DisplaySection({ only = null } = {}) {
         update(patch).catch((err) => {
             // eslint-disable-next-line no-console
             console.error('display preference update failed:', err);
+            // i18n-ignore: test/unit/components/settingsBackgroundSaveFailures.test.jsx
             setSaveError({ key, message: 'Could not save this display preference. Try again.' });
         });
     };
     const resetDisplay = async () => {
         const confirmed = await confirmDialog.confirm({
-            title: 'Reset display settings?',
+            title: t('screen.DisplaySection.resetTitle', {}, 'Reset display settings?'),
+            // i18n-ignore: test/unit/components/DisplaySection.test.jsx
             message: 'This restores all balance display options and clears pinned tokens, hidden tokens, and saved list preferences. This cannot be undone.',
-            confirmLabel: 'Reset settings',
+            confirmLabel: t('screen.DisplaySection.resetSettings', {}, 'Reset settings'),
             danger: true,
         });
         if (!confirmed) return;
@@ -138,12 +143,15 @@ export function DisplaySection({ only = null } = {}) {
         })
             .then(() => {
                 clearAllChainFilters();
-                setDisplayMessage('Display settings reset to defaults.');
+                setDisplayMessage(t('settings.appearancePages.resetDone', {}, 'Display settings reset to defaults.'));
             })
             .catch((err) => {
                 // eslint-disable-next-line no-console
                 console.error('display reset failed:', err);
-                setSaveError({ key: 'reset', message: 'Could not reset display settings. Try again.' });
+                setSaveError({
+                    key: 'reset',
+                    message: t('settings.appearancePages.resetFailed', {}, "Couldn't reset display settings. Try again."),
+                });
             });
     };
 
