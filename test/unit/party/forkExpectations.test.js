@@ -14,7 +14,7 @@ describe('PartyWallet upstream expectation catalog', () => {
         )).map(([reason, entries]) => [reason, entries.length]));
 
         expect(new Set(keys).size).toBe(keys.length);
-        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(1137);
+        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(1184);
         expect(counts).toEqual({
             'PartyWallet intentionally replaces upstream product identity and association metadata.': 104,
             'PartyWallet intentionally hides this XChain-only navigation surface.': 263,
@@ -51,7 +51,8 @@ describe('PartyWallet upstream expectation catalog', () => {
             'PartyWallet parity row X2 intentionally limits markets to protocol order flows.': 6,
             'PartyWallet parity row W1 intentionally wires web-only fork routes and replaces legacy XChain copy.': 13,
             'PartyWallet parity row FX25 intentionally explains that Counterparty refuses issuance changes after a description lock.': 1,
-            'PartyWallet parity row FX15 intentionally labels protocol fees with Counterparty and Dogeparty assets.': 6,
+            'PartyWallet parity row FX15 intentionally labels protocol fees with Counterparty and Dogeparty assets.': 31,
+            'PartyWallet parity row FX16 intentionally omits the unsupported Automatic Donations onboarding notice.': 22,
         });
     });
 

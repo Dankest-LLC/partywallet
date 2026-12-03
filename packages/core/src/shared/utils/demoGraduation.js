@@ -46,7 +46,9 @@ import {
 import { clearActiveWallet, writeActiveWallet } from './activeWalletMemory.js';
 import { clearLastView } from './lastViewMemory.js';
 import { sweepMsgMemoryForWallet } from './msgReadMemory.js';
-import { clearRemovedWalletStorage, wipeWalletStorage } from './wipeWalletStorage.js';
+// PartyWallet fork seam: Load destructive storage cleanup only when demo exit runs.
+const wipeWalletStorage = (...args) => import('./wipeWalletStorage.js')
+    .then((module) => module.wipeWalletStorage(...args));
 
 /** localStorage slot holding the onboarding lane to resume after a demo wipe. */
 export const POST_DEMO_INTENT_KEY = 'xc:postDemoOnboardingStep';
@@ -214,6 +216,7 @@ export async function exitDemoWallet({
         clearDemoWalletId();
         clearLastView(walletId);
         sweepMsgMemoryForWallet(walletId);
+        const { clearRemovedWalletStorage } = await import('./wipeWalletStorage.js');
         clearRemovedWalletStorage(walletId);
         writeActiveWallet(nextWallet.id, nextWallet.name);
         return { wiped: false, reloaded: false, remaining };

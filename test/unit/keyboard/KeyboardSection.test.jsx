@@ -33,11 +33,11 @@ function makeMessaging(initialBindings = {}, updateError = null) {
     };
 }
 
-async function setup(initialBindings, updateError) {
+async function setup(initialBindings, updateError, hasDexSurface) {
     const messaging = makeMessaging(initialBindings, updateError);
     render(
         <MessagingProvider shell="web" messaging={messaging}>
-            <KeyboardSection />
+            <KeyboardSection hasDexSurface={hasDexSurface} />
         </MessagingProvider>,
     );
     await waitFor(() => expect(screen.getByText('Lock wallet')).toBeTruthy());
@@ -66,6 +66,13 @@ describe('KeyboardSection', () => {
             // context shortcuts are not.
             expect(rebinds).toHaveLength(11);
         });
+    });
+
+    it('does not list the DEX shortcut when that surface is unavailable', async () => {
+        await setup({}, null, false);
+        expect(screen.queryByText('Go to DEX')).toBeNull();
+        expect(screen.getByText('Go to balances')).toBeTruthy();
+        expect(screen.getAllByRole('button', { name: 'Rebind' })).toHaveLength(10);
     });
 
     it('uses compact standard-height rows with aligned key and Rebind columns', async () => {

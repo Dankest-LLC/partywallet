@@ -22,6 +22,7 @@ const expectedStrings = {
     'w1.requestWaiting': '1 request waiting',
     'w1.empty': 'No balances yet',
     'w1.receive': 'Receive',
+    'w1.refresh': 'Refresh',
     'w2.title': 'Token detail',
     'w2.change24h': '24 h change',
     'w2.type': 'Type',

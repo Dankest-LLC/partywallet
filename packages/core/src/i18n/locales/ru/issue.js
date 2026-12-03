@@ -66,7 +66,7 @@ const messages = {
     "issue.subtokenName": "Имя субтокена",
     "issue.subtokenNetworkHelp": "Сеть, в которой создается подтокен. Родительский токен должен находиться в той же сети.",
     "issue.subtokenFromHelp": "Субтокен может быть выпущен только по адресу, которому принадлежит его родительский токен.",
-    "issue.imageUrl": "Адрес изображения",
+    "issue.imageUrl": "URL изображения",
     "issue.imageUrlHelp": "Где находится изображение (HTTPS, HTTP, IPFS или AR). Адрес хранится как описание токена.",
     "issue.chooseAllowListTitle": "Выберите список разрешений",
     "issue.chooseBlockListTitle": "Выберите список блокировки",

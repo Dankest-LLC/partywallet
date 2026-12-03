@@ -34,18 +34,18 @@ import { useAutoLockPolicy } from '@xchain-wallet/core/shared/hooks/useAutoLockP
 import { useLastView } from '@xchain-wallet/core/shared/hooks/useLastView.js';
 import { useDocumentTitle } from '@xchain-wallet/core/shared/hooks/useDocumentTitle.js';
 import { useScannedPsbt } from '@xchain-wallet/core/shared/hooks/useScannedPsbt.js';
-import { subscribeVaultWipe } from '@xchain-wallet/core/shared/utils/wipeWalletStorage.js';
 import { MessagingProvider } from '@xchain-wallet/core/shared/MessagingProvider.jsx';
 import { useSettings } from '@xchain-wallet/core/shared/hooks/useSettings.js';
 import { useActiveWalletModeSource, useWalletMode } from '@xchain-wallet/core/shared/hooks/useWalletMode.js';
 import { useWalletFilters } from '@xchain-wallet/core/shared/hooks/useWalletFilters.js';
 import { Loading } from '@xchain-wallet/core/shared/routes/Loading.jsx';
-import { VaultUnavailable } from '@xchain-wallet/core/shared/routes/VaultUnavailable.jsx';
+import { Locked } from '@xchain-wallet/core/shared/routes/Locked.jsx';
 import { vaultErrorKind } from '../../core/src/storage/backend.js';
 import { clearActiveAccount, writeActiveAccount } from '@xchain-wallet/core/shared/utils/activeAccountMemory.js';
 import { reconcileActiveAccount } from '@xchain-wallet/core/shared/utils/activeAccountScope.js';
 import { readActiveWallet, writeActiveWallet } from '@xchain-wallet/core/shared/utils/activeWalletMemory.js';
-import { takePostDemoIntent } from '@xchain-wallet/core/shared/utils/demoGraduation.js';
+// PartyWallet fork seam: Read the startup handoff without loading destructive demo graduation.
+import { takePostDemoIntent } from '../../party/src/web/takePostDemoIntent.js';
 import { createLaunchRouteState, shouldClearTransientState } from '@xchain-wallet/core/shared/utils/launchRouteState.js';
 import { clearSensitiveCopy } from '@xchain-wallet/core/shared/clipboard.js';
 import {
@@ -54,9 +54,7 @@ import {
 } from '@xchain-wallet/core/shared/chainSelection.js';
 import { lockImmediately } from '@xchain-wallet/core/shared/utils/lockAction.js';
 import { useMessagingUnread } from '@xchain-wallet/core/shared/hooks/useMessagingUnread.js';
-import { CoinpayObligationsProvider } from '@xchain-wallet/core/shared/hooks/useCoinpayObligations.js';
 import { useDemoAutoWipe } from '@xchain-wallet/core/shared/hooks/useDemoAutoWipe.js';
-import { Locked } from '@xchain-wallet/core/shared/routes/Locked.jsx';
 import { isDemoWallet } from '../../core/src/flows/demoMode.js';
 import { ToastHost, useClearToastsOnLock, useToast } from '@xchain-wallet/core/shared/components/ToastHost.jsx';
 import { RouteErrorBoundary } from '@xchain-wallet/core/shared/components/RouteErrorBoundary.jsx';
@@ -68,13 +66,9 @@ import {
 } from '@xchain-wallet/core/shared/utils/sendAssetSwitch.js';
 import { NOTIFICATION_EVENT } from './notifications/webNotifyAdapter.js';
 import { createNotificationToastGate } from './notifications/notificationToastGate.js';
-import { ReachabilityBanner } from '@xchain-wallet/core/shared/components/ReachabilityBanner.jsx';
 import { useWaitingLinkDropped } from '@xchain-wallet/core/shared/components/WaitingLinkDroppedNotice.jsx';
 // §6 / D4. Renders nothing unless a shell installed a direct-update
 // provider, which only a sideloaded Android APK does; see flows/directUpdate.js.
-import { UpdateNoticeBanner } from '@xchain-wallet/core/shared/components/UpdateNoticeBanner.jsx';
-import { LeftNav, FullLayoutWithNav } from '@xchain-wallet/core/shared/components/LeftNav.jsx';
-import { ShellAppHeader } from '@xchain-wallet/core/shared/components/ShellAppHeader.jsx';
 import { useCommandPalette } from '@xchain-wallet/core/shared/commandPalette/useCommandPalette.js';
 import { createRootViewOpener } from '@xchain-wallet/core/shared/rootViewOpener.js';
 import { useKeyboardShortcuts } from '@xchain-wallet/core/shared/keyboard/useKeyboardShortcuts.js';
@@ -84,13 +78,11 @@ import { defaultRegistry } from '../../core/src/registry/index.js';
 import { t } from '../../core/src/i18n/index.js';
 
 const APP_CHAIN_REGISTRY = defaultRegistry();
-import { BottomTabBar } from '@xchain-wallet/core/shared/components/BottomTabBar.jsx';
 // The DEX surface, as one module rather than nine route blocks. A
 // build whose profile hides `dex` gets the inert twin instead (vite.config.js),
 // so those route components are not in the bundle at all and every entry point
 // below goes with them: each one is wired only when DEX_SURFACE_ENABLED.
 import { DEX_SURFACE_ENABLED, renderDexRoute } from './surfaces/dex.jsx';
-import { buildWalletAlerts } from '@xchain-wallet/core/shared/walletAlerts.js';
 // Both notices open after first paint, so the dialog and its styles load on demand.
 import { NoticeModalOnDemand as NoticeModal } from '@xchain-wallet/core/shared/components/onDemandOverlays.js';
 import { onDemandComponent, useIdlePreload } from '@xchain-wallet/core/shared/utils/onDemandComponent.js';
@@ -112,13 +104,22 @@ import * as messaging from './messaging.js';
 import { getSessionStatus, listWallets, lockWallet, listAccounts } from './messaging.js';
 import { subscribeToNativeDeepLinks } from './deeplinks/nativeDeepLinks.js';
 import { canApplyNativeIntent, useNativeAppLifecycle } from './platform/nativeAppLifecycle.js';
-import { ExtensionBanner } from './components/ExtensionBanner.jsx';
 import { IosInstallHint, usePwaInstall } from './components/PwaInstall.jsx';
 import { useActiveVariant, shellForVariant } from './devVariant.js';
 import { deferNonCriticalWork } from './deferNonCriticalWork.js';
 import devShellStyles from './DevVariantShell.module.css';
 
 const lazyRoute = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })));
+// PartyWallet fork seam: Load the unlocked navigation shell after session discovery.
+const LeftNav = lazyRoute(() => import('@xchain-wallet/core/shared/components/LeftNav.jsx'), 'LeftNav');
+const FullLayoutWithNav = lazyRoute(() => import('@xchain-wallet/core/shared/components/LeftNav.jsx'), 'FullLayoutWithNav');
+const ShellAppHeader = lazyRoute(() => import('@xchain-wallet/core/shared/components/ShellAppHeader.jsx'), 'ShellAppHeader');
+const BottomTabBar = lazyRoute(() => import('@xchain-wallet/core/shared/components/BottomTabBar.jsx'), 'BottomTabBar');
+const CoinpayObligationsProvider = lazyRoute(() => import('@xchain-wallet/core/shared/hooks/useCoinpayObligations.js'), 'CoinpayObligationsProvider');
+const ReachabilityBanner = lazyRoute(() => import('@xchain-wallet/core/shared/components/ReachabilityBanner.jsx'), 'ReachabilityBanner');
+const UpdateNoticeBanner = lazyRoute(() => import('@xchain-wallet/core/shared/components/UpdateNoticeBanner.jsx'), 'UpdateNoticeBanner');
+const ExtensionBanner = lazyRoute(() => import('./components/ExtensionBanner.jsx'), 'ExtensionBanner');
+const VaultUnavailable = lazyRoute(() => import('@xchain-wallet/core/shared/routes/VaultUnavailable.jsx'), 'VaultUnavailable');
 
 // The queue is read after unlock and the banner shows only when it holds an
 // entry, so the banner and its styles load on idle instead of at startup.
@@ -342,7 +343,9 @@ export function App() {
             <div className={wrapper.page}>
                 <div className={wrapper.frame}>
                     <ToastHost>
-                        <ExtensionBanner />
+                        <Suspense fallback={null}>
+                            <ExtensionBanner />
+                        </Suspense>
                         <RouteErrorBoundary>
                             <AppInner pwaInstall={pwaInstall} />
                         </RouteErrorBoundary>
@@ -418,7 +421,19 @@ function AppInner({ pwaInstall }) {
     const [status, setStatus] = useState(/** @type {any} */ ({ state: 'loading' }));
     useClearToastsOnLock(status.state);
     // A wipe in another tab leaves this one holding a session for a vault that is gone.
-    useEffect(() => subscribeVaultWipe(() => window.location.reload()), []);
+    useEffect(() => {
+        let active = true;
+        let unsubscribe = () => {};
+        // PartyWallet fork seam: Load destructive wipe support after the first render.
+        import('@xchain-wallet/core/shared/utils/wipeWalletStorage.js').then(({ subscribeVaultWipe }) => {
+            if (!active) return;
+            unsubscribe = subscribeVaultWipe(() => window.location.reload());
+        }).catch(() => {});
+        return () => {
+            active = false;
+            unsubscribe();
+        };
+    }, []);
     const statusStateRef = useRef(status.state);
     statusStateRef.current = status.state;
     const nativeSuspendedRef = useRef(false);
@@ -749,6 +764,7 @@ function AppInner({ pwaInstall }) {
     useKeyboardShortcuts({
         enabled: status.state === 'unlocked' && !palette.open && !shortcutHelpOpen,
         overrides: settings?.keyboard?.bindings,
+        hasDexSurface: DEX_SURFACE_ENABLED,
         handlers: {
             // A go-to shortcut is a nav pick like the palette's: a root page.
             navigate: openRootView,
@@ -1284,10 +1300,22 @@ function AppInner({ pwaInstall }) {
 
     // Build the Alerts destination from the shared list in core.
     const activeWallet = walletList.find((w) => w.id === activeWalletId) || null;
-    const menuAlerts = buildWalletAlerts({ activeWallet, messagingUnread }, {
-        onMessaging: () => { setMessagingThread(null); setUnlockedView('messaging'); },
-        onMigrateToBip39: () => setUnlockedView('migrate-bip39'),
-    });
+    const [buildWalletAlerts, setBuildWalletAlerts] = useState(null);
+    useEffect(() => {
+        if (status.state !== 'unlocked') return undefined;
+        let active = true;
+        // PartyWallet fork seam: Load the wallet alert catalogue after unlock.
+        import('@xchain-wallet/core/shared/walletAlerts.js').then(({ buildWalletAlerts: builder }) => {
+            if (active) setBuildWalletAlerts(() => builder);
+        }).catch(() => {});
+        return () => { active = false; };
+    }, [status.state]);
+    const menuAlerts = buildWalletAlerts
+        ? buildWalletAlerts({ activeWallet, messagingUnread }, {
+            onMessaging: () => { setMessagingThread(null); setUnlockedView('messaging'); },
+            onMigrateToBip39: () => setUnlockedView('migrate-bip39'),
+        })
+        : [];
 
     // The item each page shows, kept on its history entry when the user
     // leaves it and put back when Back returns to it. Prefills are left out:
@@ -1437,7 +1465,11 @@ function AppInner({ pwaInstall }) {
             return <Loading />;
         case 'error':
             return status.errorKind
-                ? <VaultUnavailable kind={status.errorKind} detail={status.error} />
+                ? (
+                    <Suspense fallback={<Loading />}>
+                        <VaultUnavailable kind={status.errorKind} detail={status.error} />
+                    </Suspense>
+                )
                 : <Loading error={status.error} onRetry={refresh} />;
         case 'no-wallet':
             if (onboardingStep === 'create') {
@@ -3098,6 +3130,7 @@ function AppInner({ pwaInstall }) {
                         onBack={() => { setSettingsInitialSection(null); goBack(); }}
                         activeWallet={activeWallet}
                         activeAccount={headerAccounts.find((account) => account.id === activeAccountId) || null}
+                        hasDexSurface={DEX_SURFACE_ENABLED}
                         onOpenWalletPicker={() => openWalletPicker('settings')}
                         onOpenAccountPicker={
                             activeWalletId ? () => {
@@ -3730,7 +3763,7 @@ function AppInner({ pwaInstall }) {
                     ) : null}
                     {shortcutHelpMounted.current ? (
                         <Suspense fallback={null}>
-                            <ShortcutHelp open={shortcutHelpOpen} onClose={() => setShortcutHelpOpen(false)} overrides={settings?.keyboard?.bindings} />
+                            <ShortcutHelp open={shortcutHelpOpen} onClose={() => setShortcutHelpOpen(false)} overrides={settings?.keyboard?.bindings} hasDexSurface={DEX_SURFACE_ENABLED} />
                         </Suspense>
                     ) : null}
                     {/* One sign page per shell: it shows itself while a hardware wallet signs. */}
@@ -3740,9 +3773,11 @@ function AppInner({ pwaInstall }) {
                 </FullLayoutWithNav>
             );
             return (
-                <CoinpayObligationsProvider walletId={activeWalletId} accountId={activeAccountId}>
-                    {unlockedTree}
-                </CoinpayObligationsProvider>
+                <Suspense fallback={<Loading />}>
+                    <CoinpayObligationsProvider walletId={activeWalletId} accountId={activeAccountId}>
+                        {unlockedTree}
+                    </CoinpayObligationsProvider>
+                </Suspense>
             );
         }
         default:

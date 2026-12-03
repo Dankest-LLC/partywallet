@@ -14,7 +14,7 @@ const messages = {
 
     'balances.noBalancesYet': "아직 잔액이 없습니다.",
     'balances.xchainPlatformCoinsAndTokens':
-        "XChain 플랫폼 코인과 토큰은 이 지갑이 비트코인, 라이트코인 또는 도지코인에서 자금을 받은 후 여기에 표시됩니다.",
+        "XChain Platform 코인과 토큰은 이 지갑이 Bitcoin, Litecoin 또는 Dogecoin에서 자금을 받은 후 여기에 표시됩니다.",
     'balances.balances': "잔액",
     'balances.balanceHidden': "숨겨진 잔액",
     'balances.unavailable': "이용 불가",

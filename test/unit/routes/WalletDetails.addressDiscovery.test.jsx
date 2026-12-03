@@ -123,5 +123,8 @@ describe('Wallet details used-address check', () => {
         );
         await screen.findByText('Restored');
         expect(screen.queryByRole('button', { name: /^Check for Used Addresses/ })).toBeNull();
+        fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+        expect(screen.getByText('Type', { selector: 'dt' }).nextElementSibling?.textContent)
+            .toBe('Imported key');
     });
 });

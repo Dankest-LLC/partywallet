@@ -67,7 +67,7 @@ const messages = {
     'ui.addressCombobox.recent': 'Недавние',
     'ui.formErrorSummary.formErrors': 'Ошибки формы',
     'ui.formErrorSummary.fixThisField': 'Исправьте 1 пункт, чтобы продолжить',
-    'ui.formErrorSummary.fixTheseFields': '{length, plural, one {Исправьте # пункт, чтобы продолжить} few {Исправьте # пункта, чтобы продолжить} many {Исправьте # пунктов, чтобы продолжить} other {Исправьте # пункта, чтобы продолжить}}',
+    'ui.formErrorSummary.fixTheseFields': 'Чтобы продолжить, исправьте {length} пунктов',
     'ui.iconSelect.select': 'Выберите…',
     'ui.iconSelect.options': 'Варианты',
     'ui.copyButton.copyValue': 'Копировать значение',

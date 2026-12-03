@@ -67,8 +67,46 @@ describe("CounterpartyQueryClient", () => {
     );
     expect(fetch).toHaveBeenCalledWith(
       "https://primary.core.test/v2/addresses/bc1qwallet1/balances/XCP?limit=20",
-      { headers: { accept: "application/json" } },
+      { cache: "no-store", headers: { accept: "application/json" } },
     );
+  });
+
+  it("bypasses browser caches only for reads that change when a block lands", async () => {
+    const txid = "a".repeat(64);
+    const fetch = vi.fn(async (urlValue: string) => {
+      const url = new URL(urlValue);
+      if (url.pathname.startsWith("/v2/bitcoin/transactions/")) {
+        return Response.json({ result: { confirmations: 1 } });
+      }
+      return Response.json({ result: [] });
+    });
+    const { client } = makeClient(fetch);
+
+    await client.getTransaction({ txid });
+    await client.getTransactionStatus({ txid });
+    await client.getDispensers({ address: "bc1qwallet1" });
+    await client.getDispenser({ hash: txid });
+    await client.getBalances({ address: "bc1qwallet1" });
+    await client.getBalances({ addresses: ["bc1qwallet1", "bc1qwallet2"] });
+    await client.getAssetInfo("RAREPEPE");
+
+    const calls = fetch.mock.calls.map(([url, init]) => ({ url: new URL(url), init }));
+    const mutablePaths = [
+      `/v2/transactions/${txid}`,
+      `/v2/bitcoin/transactions/${txid}`,
+      "/v2/addresses/bc1qwallet1/dispensers",
+      `/v2/dispensers/${txid}`,
+      "/v2/addresses/bc1qwallet1/balances",
+      "/v2/addresses/balances",
+    ];
+    for (const path of mutablePaths) {
+      const call = calls.find(({ url }) => url.pathname === path);
+      expect(call, path).toBeDefined();
+      expect(call?.init, path).toMatchObject({ cache: "no-store" });
+    }
+    const assetInfo = calls.find(({ url }) => url.pathname === "/api/asset/RAREPEPE");
+    expect(assetInfo).toBeDefined();
+    expect(assetInfo?.init).not.toHaveProperty("cache");
   });
 
   it("queries UTXOs for all wallet addresses", async () => {

@@ -39,7 +39,10 @@ function memoryStore(initial, onPut) {
     };
 }
 
-function harness({ initial = plan(), mismatchAt = -1, missingAt = -1, crashHex = null, onPut } = {}) {
+function harness({
+    initial = plan(), mismatchAt = -1, missingAt = -1, crashHex = null, onPut,
+    getTxBlock = vi.fn(async () => ({ block_height: 1 })), getTransaction,
+} = {}) {
     const network = new Set();
     const broadcasts = [];
     const composed = new Map();
@@ -108,6 +111,7 @@ function harness({ initial = plan(), mismatchAt = -1, missingAt = -1, crashHex =
     });
     const encoder = {
         createTx,
+        getTxBlock,
         getFeeTiers: vi.fn(async () => ({ high: { rate: 2 } })),
         broadcastTx: vi.fn(async (hex) => {
             broadcasts.push(hex);
@@ -145,6 +149,7 @@ function harness({ initial = plan(), mismatchAt = -1, missingAt = -1, crashHex =
             }),
         },
         config: { network: 'regtest' },
+        ...(getTransaction ? { getTransaction } : {}),
     };
     const store = memoryStore(initial, onPut);
     const reconcile = vi.fn(async (job) => job.batches.map((batch) => {
@@ -183,8 +188,151 @@ describe('runJob', () => {
             utxos: [{ txid: 'txid-funding', vout: 0, value: 1200 }],
         });
         expect(h.store.value().batches.map((batch) => batch.state))
-            .toEqual(['broadcast', 'broadcast', 'broadcast']);
+            .toEqual(['confirmed', 'confirmed', 'broadcast']);
+        expect(progress).toHaveBeenCalledWith('waiting-confirmation', {
+            batchIndex: 0, txid: 'txid-0',
+        });
         expect(progress).toHaveBeenCalledWith('complete', { jobId: 'job-1' });
+    });
+
+    it('does not compose a second batch until the first carrier confirms', async () => {
+        vi.useFakeTimers();
+        try {
+            let confirmed = false;
+            const getTxBlock = vi.fn(async () => (
+                confirmed ? { block_height: 42 } : null
+            ));
+            const h = harness({ getTxBlock });
+            const running = runJob(h.options);
+
+            await vi.advanceTimersByTimeAsync(0);
+            const actionRequests = () => h.createTx.mock.calls
+                .map(([request]) => request)
+                .filter((request) => request.data);
+            expect(actionRequests()).toHaveLength(1);
+            expect(getTxBlock).toHaveBeenCalledTimes(1);
+
+            await vi.advanceTimersByTimeAsync(14_999);
+            expect(getTxBlock).toHaveBeenCalledTimes(1);
+            expect(actionRequests()).toHaveLength(1);
+
+            confirmed = true;
+            await vi.advanceTimersByTimeAsync(1);
+            await running;
+            expect(actionRequests()).toHaveLength(3);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('selects getTxBlock once and never falls through to getTransaction', async () => {
+        vi.useFakeTimers();
+        try {
+            let reads = 0;
+            const getTxBlock = vi.fn(async () => (
+                ++reads >= 2 ? { block_index: 7 } : null
+            ));
+            const getTransaction = vi.fn(async () => ({ block_index: 7 }));
+            const h = harness({ getTxBlock, getTransaction });
+            const running = runJob(h.options);
+
+            await vi.advanceTimersByTimeAsync(0);
+            expect(getTxBlock).toHaveBeenCalledTimes(1);
+            expect(getTransaction).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(14_999);
+            expect(getTxBlock).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(1);
+            await running;
+
+            expect(getTxBlock).toHaveBeenCalledTimes(3);
+            expect(getTransaction).not.toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('uses getTransaction when getTxBlock is unavailable', async () => {
+        const getTransaction = vi.fn(async () => ({ block_index: 7 }));
+        const h = harness({ getTxBlock: null, getTransaction });
+
+        await expect(runJob(h.options)).resolves.toMatchObject({ status: 'complete' });
+
+        expect(getTransaction).toHaveBeenCalledTimes(2);
+        expect(getTransaction).toHaveBeenCalledWith('txid-0', 'tx_hash');
+    });
+
+    it('aborts while waiting for a carrier confirmation', async () => {
+        vi.useFakeTimers();
+        try {
+            const controller = new AbortController();
+            const getTxBlock = vi.fn(async () => null);
+            const h = harness({ getTxBlock });
+            const running = runJob({ ...h.options, signal: controller.signal });
+
+            await vi.advanceTimersByTimeAsync(0);
+            expect(getTxBlock).toHaveBeenCalledTimes(1);
+            controller.abort();
+            await expect(running).rejects.toMatchObject({ name: 'AbortError' });
+            expect(h.createTx.mock.calls.filter(([request]) => request.data)).toHaveLength(1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('waits for a resumed broadcast batch before composing the next batch', async () => {
+        vi.useFakeTimers();
+        try {
+            const resumed = plan();
+            resumed.batches = resumed.batches.slice(0, 2).map((batch, index) => ({
+                ...batch,
+                fundingOutpoint: {
+                    txid: 'funding', vout: index, value: 1200, address: SOURCE.address,
+                },
+                ...(index === 0 ? {
+                    state: 'broadcast', txHex: 'signed-0', txid: 'txid-0', txids: ['txid-0'],
+                } : {}),
+            }));
+            let confirmed = false;
+            const getTxBlock = vi.fn(async () => (
+                confirmed ? { block_height: 42 } : null
+            ));
+            const h = harness({ initial: resumed, getTxBlock });
+            h.options.reconcile = vi.fn(async () => ['unknown', null]);
+            const running = runJob(h.options);
+
+            await vi.advanceTimersByTimeAsync(0);
+            expect(getTxBlock).toHaveBeenCalledWith('txid-0');
+            expect(h.createTx.mock.calls.filter(([request]) => request.data)).toHaveLength(0);
+
+            confirmed = true;
+            await vi.advanceTimersByTimeAsync(15_000);
+            await running;
+            expect(h.createTx.mock.calls.filter(([request]) => request.data)).toHaveLength(1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('accepts reconciler confirmation when no polling reader is available', async () => {
+        const resumed = plan();
+        resumed.batches = resumed.batches.slice(0, 2).map((batch, index) => ({
+            ...batch,
+            fundingOutpoint: {
+                txid: 'funding', vout: index, value: 1200, address: SOURCE.address,
+            },
+            ...(index === 0 ? {
+                state: 'broadcast', txHex: 'signed-0', txid: 'txid-0', txids: ['txid-0'],
+            } : {}),
+        }));
+        const h = harness({ initial: resumed, getTxBlock: null });
+        h.options.reconcile = vi.fn(async () => ['done', null]);
+
+        const result = await runJob(h.options);
+
+        expect(result.status).toBe('complete');
+        expect(h.store.value().batches.map((batch) => batch.state))
+            .toEqual(['confirmed', 'broadcast']);
+        expect(h.createTx.mock.calls.filter(([request]) => request.data)).toHaveLength(1);
     });
 
     it('resumes a crash after signed by rebroadcasting the stored hex without signing again', async () => {
@@ -223,7 +371,7 @@ describe('runJob', () => {
         expect(result.status).toBe('complete');
         expect(actionBroadcasts(h).filter((hex) => hex === 'signed-0')).toHaveLength(1);
         expect(h.store.value().batches.map((batch) => batch.state))
-            .toEqual(['confirmed', 'broadcast', 'broadcast']);
+            .toEqual(['confirmed', 'confirmed', 'broadcast']);
     });
 
     it('stops before signing when the composed action differs by one byte', async () => {

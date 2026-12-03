@@ -49,8 +49,13 @@ for (const line of testnetEntries) {
         `TESTNET GENESIS INVARIANT VIOLATED: ${line} is not active from block 0`);
 }
 for (const line of entries.filter((l) => !/^'[a-z]+-testnet':/.test(l))) {
-    assert.match(line, /: null,?$/,
-        `ACTIVATION INVARIANT VIOLATED: ${line} pins a height outside a real activation decision`);
+    if (/^'[a-z]+-mainnet':/.test(line)) {
+        assert.match(line, /: 0,?$/,
+            `MAINNET ARMED INVARIANT VIOLATED: ${line} is not active from block 0`);
+    } else {
+        assert.match(line, /: null,?$/,
+            `ACTIVATION INVARIANT VIOLATED: ${line} pins a height outside a real activation decision`);
+    }
 }
 assert.match(activations, /export async function resolveGateMinAmountActive/, 'async resolver exported');
 

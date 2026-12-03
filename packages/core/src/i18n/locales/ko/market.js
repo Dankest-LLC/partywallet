@@ -41,7 +41,7 @@ const messages = {
     'market.openOnExplorer': "탐색기에서 이 시장 열기",
     'market.listRegion': "시장",
     'market.resizeList': "시장 목록 크기 조절",
-    'market.resizeListHint': "드래그하여 시장 목록의 크기를 조절하거나 Enter 키를 눌러 초기화하세요.",
+    'market.resizeListHint': "드래그하여 시장 목록의 크기를 조절하거나 엔터 키를 눌러 초기화하세요.",
     'market.trade.title': "{pair} 거래",
     'market.trade.loadFailed': "{list}을(를) 불러올 수 없습니다.",
     'market.trade.orThe': " 또는 ",

@@ -951,6 +951,7 @@ async function defaultPickFromAddress({ vault, walletId, descriptor, activeEntry
     let winner = null;
     let winnerIdx = -1;
     for (const a of eligible) {
+        if (a.role === 'dispenser') continue;
         if (a.source !== 'hd') continue;
         if (typeof a.derivationPath !== 'string') continue;
         const parts = a.derivationPath.split('/');

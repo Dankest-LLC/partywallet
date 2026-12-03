@@ -21,7 +21,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = fileURLToPath(import.meta.url);
 const STORE_KIND = LARGE_MULTI_SEND_JOB_KIND;
 const WALLET_ID = 'large-multisend-proof';
-const BATCH_READ_SIZE = 1_000;
+// The SDK accepts at most 20 addresses per batch balance read.
+const SDK_BATCH_ADDRESS_LIMIT = 20;
 const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const REGTEST_UTXO_INTERVAL_MS = 5_000;
 const REGTEST_UTXO_TIMEOUT_MS = 180_000;
@@ -216,6 +217,7 @@ function fakeRuntime({ network, storedJob = null }) {
         config: { network },
         encoder: {
             async getFeeTiers() { return { high: { rate: 2 } }; },
+            async getTxBlock() { return { block_height: 1 }; },
             async createTx(request) {
                 if (request.customOutputs) {
                     return {
@@ -662,8 +664,8 @@ async function bulkQuantities(sdk, addresses, tick) {
         throw new Error('the SDK has no bulk balance read; refusing a per-recipient fallback');
     }
     const quantities = new Map();
-    for (let start = 0; start < addresses.length; start += BATCH_READ_SIZE) {
-        const chunk = addresses.slice(start, start + BATCH_READ_SIZE);
+    for (let start = 0; start < addresses.length; start += SDK_BATCH_ADDRESS_LIMIT) {
+        const chunk = addresses.slice(start, start + SDK_BATCH_ADDRESS_LIMIT);
         const response = await sdk.getBalancesBatch(chunk, { fresh: true });
         for (const address of chunk) quantities.set(address, tokenQuantity(response?.[address], tick));
     }

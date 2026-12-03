@@ -7,21 +7,42 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MessagingProvider } from '../../../../packages/core/src/shared/MessagingProvider.jsx';
 import { Home } from '../../../../packages/core/src/shared/routes/Home.jsx';
-import { _resetWalletDataStale } from '../../../../packages/core/src/shared/utils/walletDataFreshness.js';
+import {
+    _resetWalletDataStale,
+    markWalletDataStale,
+} from '../../../../packages/core/src/shared/utils/walletDataFreshness.js';
+import { createPartyPendingConfirmationWatcher } from '../../../../packages/party/src/pending/PartyPendingConfirmationWatcher.js';
 
 const WALLET = { id: 'party-wallet', name: 'Party Wallet' };
-const CHAIN = 'bitcoin-mainnet';
 const ADDRESS = 'bc1qownerownerownerownerownerownerownerown';
 
-function messagingForRefill() {
+function messagingForRefill(chainId, mempoolRow, confirmedRow) {
     let refillConfirmed = false;
+    let pollConfirmation = null;
+    const txid = 'ab'.repeat(32);
+    const getTransaction = vi.fn()
+        .mockResolvedValueOnce({ tx_hash: txid, ...mempoolRow })
+        .mockResolvedValueOnce({ tx_hash: txid, ...mempoolRow })
+        .mockImplementationOnce(async () => {
+            refillConfirmed = true;
+            return { tx_hash: txid, ...confirmedRow };
+        });
+    const watcher = createPartyPendingConfirmationWatcher({
+        getSdk: () => ({ partyWallet: true, getTransaction }),
+        onConfirmed: () => markWalletDataStale(),
+        setInterval: (poll) => {
+            pollConfirmation = poll;
+            return 1;
+        },
+        clearInterval: vi.fn(),
+    });
     const messaging = {
         listWallets: vi.fn(async () => [WALLET]),
         listAccounts: vi.fn(async () => []),
-        getAddressesByChain: vi.fn(async () => ({ [CHAIN]: [{ address: ADDRESS }] })),
-        getActiveAddresses: vi.fn(async () => ({ [CHAIN]: { address: ADDRESS } })),
+        getAddressesByChain: vi.fn(async () => ({ [chainId]: [{ address: ADDRESS }] })),
+        getActiveAddresses: vi.fn(async () => ({ [chainId]: { address: ADDRESS } })),
         getWalletBalances: vi.fn(async () => ({
-            [CHAIN]: [{
+            [chainId]: [{
                 address: ADDRESS,
                 balances: {
                     native: { tick: 'BTC', quantity: '100000000', divisibility: 8 },
@@ -39,15 +60,15 @@ function messagingForRefill() {
     };
     return {
         messaging,
-        confirmRefill() {
-            refillConfirmed = true;
-            globalThis.dispatchEvent(new CustomEvent('xchain:notification', {
-                detail: {
-                    kind: 'tx-confirmed',
-                    title: 'Transaction confirmed',
-                    body: 'Your Bitcoin transaction is confirmed.',
-                },
-            }));
+        getTransaction,
+        broadcastRefill() {
+            watcher.watchBroadcast({ chainId, result: { txid } });
+        },
+        async poll() {
+            await pollConfirmation();
+        },
+        stop() {
+            watcher.stop();
         },
     };
 }
@@ -73,18 +94,47 @@ afterEach(() => {
 });
 
 describe('PartyWallet Home escrow after refill', () => {
-    it('refreshes the Home balance and escrow after a dispenser refill confirms', async () => {
-        const { messaging, confirmRefill } = messagingForRefill();
+    it.each([
+        [
+            'Counterparty',
+            'bitcoin-mainnet',
+            { block_index: 9_999_999, block_hash: 'mempool' },
+            { block_index: 901_234, block_hash: '01'.repeat(32) },
+        ],
+        [
+            'Dogeparty',
+            'dogecoin-mainnet',
+            { status: 'mempool' },
+            { block_index: 6_386_712, block_hash: '02'.repeat(32) },
+        ],
+    ])('refreshes the Home balance and escrow after a %s refill confirms', async (
+        _protocol,
+        chainId,
+        mempoolRow,
+        confirmedRow,
+    ) => {
+        const refill = messagingForRefill(chainId, mempoolRow, confirmedRow);
+        const { messaging } = refill;
         mountHome(messaging);
 
         expect(await screen.findByText('992')).toBeInTheDocument();
         expect(await screen.findByText('+ 5 in escrow')).toBeInTheDocument();
 
-        act(() => confirmRefill());
+        refill.broadcastRefill();
+        await act(() => refill.poll());
+        expect(refill.getTransaction).toHaveBeenCalledTimes(1);
+        expect(screen.getByText('992')).toBeInTheDocument();
+
+        await act(() => refill.poll());
+        expect(refill.getTransaction).toHaveBeenCalledTimes(2);
+        expect(screen.getByText('992')).toBeInTheDocument();
+
+        await act(() => refill.poll());
 
         await waitFor(() => expect(messaging.getWalletBalances).toHaveBeenCalledTimes(2));
         expect(await screen.findByText('989')).toBeInTheDocument();
         expect(await screen.findByText('+ 8 in escrow')).toBeInTheDocument();
         expect(screen.queryByText('+ 5 in escrow')).not.toBeInTheDocument();
+        refill.stop();
     });
 });

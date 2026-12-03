@@ -144,6 +144,7 @@ const messages = {
     "send.multi.editRow": "Editar destinatário {number}: {amount} para {address}",
     "send.multi.removeRow": "Remover destinatário {number}",
     "send.multi.addRecipient": "Adicionar destinatário",
+    "send.multi.largeList": "Abrir modo de lista grande",
     "send.multi.total": "Total: {total} para {count, plural, one {# destinatário} other {# destinatários}}, em uma transação com uma taxa de rede.",
     "send.multiText.placeholder": "endereço, token, valor\nendereço, token, valor\nendereço, token, valor",
     "send.multiText.help": "Um destinatário por linha: endereço, token, valor.",

@@ -25,6 +25,19 @@ const actionNames = new Set([
     'VOTE', 'WITHDRAW', 'XBRIDGE',
 ]);
 const staticTickers = new Set(['BTC', 'MYTOKEN', 'TICK1', 'TICK2', 'XCHAIN']);
+const PROTECTED_NAMES = new Set([
+    'XChain Wallet', 'XChain Platform',
+    'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
+    'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
+    'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
+    'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'DeFi', 'NFT', 'FreeWallet',
+    'PartyWallet', 'Counterparty', 'Counterwallet', 'Taproot', 'dApp',
+]);
+const TRANSLATED_UI_WORDS = new Set([
+    'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
+    'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
+    'DUE', 'SENT', 'FAILED', 'PENDING',
+]);
 
 const englishNamespaceModules = import.meta.glob(
     [
@@ -109,13 +122,26 @@ function literalText(message) {
     return literals.join(' ');
 }
 
-function withoutAllowedLiterals(message) {
-    return literalText(message)
-        .replace(/(?:https?|chrome):\/\/\S*/g, ' ')
-        .replace(/(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?/gi, ' ')
-        .replace(/XChain Wallet|XChain/g, ' ')
-        .replace(/[A-Z][A-Z0-9]*/g, (word) => (
-            actionNames.has(word) || staticTickers.has(word) ? ' ' : word
+function protectedNamesAndTokens(message) {
+    const text = literalText(message);
+    return [...new Set([
+        ...[...PROTECTED_NAMES].filter((name) => text.includes(name)),
+        ...(text.match(/\b(?=[A-Z0-9]*[A-Z])[A-Z0-9]{2,}\b/g) ?? [])
+            .filter((word) => !TRANSLATED_UI_WORDS.has(word)),
+    ])].sort();
+}
+
+function withoutAllowedLiterals(message, english = message) {
+    let text = literalText(message)
+        .replace(/\b[a-z][a-z0-9+.-]*:(?:\/\/)?\S*/gi, ' ')
+        .replace(/(?:\*\.)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?/gi, ' ');
+    for (const name of [...PROTECTED_NAMES].sort((a, b) => b.length - a.length)) {
+        text = text.replaceAll(name, ' ');
+    }
+    const allowedTokens = new Set(protectedNamesAndTokens(english));
+    return text
+        .replace(/\b(?=[A-Z0-9]*[A-Z])[A-Z0-9]{2,}\b/g, (word) => (
+            allowedTokens.has(word) || TRANSLATED_UI_WORDS.has(word) ? ' ' : word
         ));
 }
 
@@ -130,8 +156,8 @@ function protectedIdentifiers(message) {
         .sort();
 }
 
-function latinWords(message) {
-    return withoutAllowedLiterals(message).match(/\p{Script=Latin}{3,}/gu) ?? [];
+function latinWords(message, english) {
+    return withoutAllowedLiterals(message, english).match(/\p{Script=Latin}{3,}/gu) ?? [];
 }
 
 describe('Korean locale', () => {
@@ -178,6 +204,16 @@ describe('Korean locale', () => {
         expect(mismatches).toEqual([]);
     });
 
+    it('keeps brand names and English all-capital tokens unchanged', () => {
+        const mismatches = translationEntries.flatMap(({ english, key, korean }) => {
+            const missing = protectedNamesAndTokens(english)
+                .filter((name) => !literalText(korean).includes(name));
+            return missing.length === 0 ? [] : [`${key}: ${missing.join(', ')}`];
+        });
+
+        expect(mismatches).toEqual([]);
+    });
+
     it('has no empty translation for non-empty English copy', () => {
         const empty = translationEntries.flatMap(({ english, key, korean }) => (
             english.trim() !== '' && (typeof korean !== 'string' || korean.trim() === '')
@@ -204,8 +240,8 @@ describe('Korean locale', () => {
         expect([...latinFreeLocales].sort()).toEqual(['ar', 'ja', 'ko', 'ru', 'zh-CN']);
         if (!latinFreeLocales.has(localeUnderTest)) return;
 
-        const untranslated = translationEntries.flatMap(({ key, korean }) => {
-            const words = latinWords(korean);
+        const untranslated = translationEntries.flatMap(({ english, key, korean }) => {
+            const words = latinWords(korean, english);
             return words.length === 0 ? [] : [`${key}: ${words.join(', ')}`];
         });
 

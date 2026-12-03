@@ -223,7 +223,9 @@ export function WalletDetails({ walletId, onBack, onRename, onMigrateToBip39, on
         );
     }
 
-    const formatLabel = wallet.format === 'counterwallet-legacy' ? 'FreeWallet (Counterwallet legacy)' : 'BIP39';
+    const formatLabel = wallet.format === 'counterwallet-legacy'
+        ? 'FreeWallet (Counterwallet legacy)'
+        : wallet.format === 'wif-only' ? 'Imported key' : 'BIP39';
     const originLabel = walletOriginLabel(wallet.origin);
     const created = wallet.createdAt ? new Date(wallet.createdAt) : null;
     const createdLabel = created && !Number.isNaN(created.getTime())
