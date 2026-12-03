@@ -1,3 +1,6 @@
+// Copyright © 2025-2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 const messages = {
     'screen.ConnectApproval.invalidRequest': 'Esta solicitud de conexión no está completa o no es válida.',
     'screen.ConnectApproval.expiredRequest': 'Esta solicitud de conexión ha caducado.',
