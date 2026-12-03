@@ -107,6 +107,9 @@ const messages = {
     'locked.autopay.stopAria': 'Detener pago automático',
     'locked.autopay.stopFailed': 'No se pudo detener el pago automático. Inténtalo de nuevo.',
     'locked.thisPermanentlyDeletesEveryWallet2': 'Esto elimina de forma permanente todas las carteras guardadas en esta aplicación y en este dispositivo, incluidos sus datos de recuperación, cuentas, direcciones y transacciones en cola. Asegúrate de tener todas las frases de recuperación o archivos de copia de seguridad que necesites. Esta acción no se puede deshacer.',
+    'locked.LockedBiometricUnavailable': 'El desbloqueo biométrico no está disponible. Usa la contraseña de tu cartera.',
+    'locked.LockedPassphraseMismatch': 'Esa frase de contraseña no coincide con esta cartera. Compruébala e inténtalo de nuevo.',
+    'locked.LockedSavePassphraseError': 'No se pudo guardar la frase de contraseña de la cartera. Compruébala e inténtalo de nuevo.',
 };
 
 export default messages;

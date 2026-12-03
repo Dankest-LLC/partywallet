@@ -107,6 +107,9 @@ const messages = {
     "locked.autopay.stopAria": "Parar pagamento automático",
     "locked.autopay.stopFailed": "Não foi possível interromper o pagamento automático. Tente novamente.",
     "locked.thisPermanentlyDeletesEveryWallet2": "Isso exclui permanentemente todas as carteiras salvas neste aplicativo e dispositivo, incluindo informações de recuperação, contas, endereços e transações na fila. Confirme que você tem todas as frases de recuperação ou arquivos de backup necessários. Isso não pode ser desfeito.",
+    "locked.LockedBiometricUnavailable": "O desbloqueio biométrico não está disponível. Use a senha da sua carteira.",
+    "locked.LockedPassphraseMismatch": "Essa senha secreta não corresponde a esta carteira. Verifique-a e tente novamente.",
+    "locked.LockedSavePassphraseError": "Não foi possível salvar a senha secreta da carteira. Verifique-a e tente novamente.",
 };
 
 export default messages;
