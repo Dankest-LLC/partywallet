@@ -17,6 +17,7 @@ import { chainIconSmallUrl } from '../../branding/branding.js';
 import { defaultRegistry } from '../../registry/index.js';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/screens/g01c.js';
+import '../../i18n/locales/en/screens/g13.js';
 import styles from './ReachabilityBanner.module.css';
 
 const chainRegistry = defaultRegistry();
@@ -125,6 +126,6 @@ function formatAgo(diffMs) {
 }
 
 function coinNameFromChainId(chainId) {
-    const coin = String(chainId || t('screen.ReachabilityLine.unknown', {}, 'Unknown')).split('-')[0];
+    const coin = String(chainId || t('screen.StakingList.unknown', {}, 'Unknown')).split('-')[0];
     return `${coin.charAt(0).toUpperCase()}${coin.slice(1)}`;
 }
