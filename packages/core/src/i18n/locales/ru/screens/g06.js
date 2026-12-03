@@ -172,6 +172,7 @@ const messages = {
     "screen.DeployContractForm.or": " или ",
     "screen.DeployContractForm.publishContract": "Опубликовать контракт",
     "screen.DeployContractForm.publishing": "Публикация",
+    "screen.DeployContractForm.resumePublishing": "Продолжить публикацию",
     "screen.DeployContractForm.rule": "Правило",
     "screen.DeployContractForm.sizeCheckFailed": "Не удалось проверить размер.",
     "screen.DeployContractForm.slashDestination": "Адрес изъятия",
