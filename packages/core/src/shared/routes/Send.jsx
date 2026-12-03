@@ -74,6 +74,7 @@ import '../../i18n/locales/en/transactionStatus.js';
 import '../../i18n/locales/en/ui.js';
 import '../../i18n/locales/en/undoSend.js';
 import '../../i18n/locales/en/composeMessage.js';
+import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g11.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
@@ -614,7 +615,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             setDemoExitConfirmOpen(false);
             onBack?.();
         } catch {
-            setDemoExitError(t('screen.send.demoExitFailed', undefined, "Couldn't exit demo mode. Please try again."));
+            setDemoExitError(t('screen.useDemoGuard.exitFailed', undefined, "Couldn't exit demo mode. Please try again."));
         } finally {
             setDemoExitBusy(false);
         }

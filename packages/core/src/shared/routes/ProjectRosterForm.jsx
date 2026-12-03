@@ -74,6 +74,7 @@ import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/publishFile.js';
 import '../../i18n/locales/en/unbindForm.js';
+import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g11.js';
 import rosterStyles from './ProjectRosterForm.module.css';
 import { listActionSize, listActionSizeError } from '../utils/listActionSize.js';
@@ -742,7 +743,7 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
             return;
         }
         if (rosterItems.invalid.length > 0) {
-            refuseTokens(t('screen.projectRosterForm.invalidTokens', { tokens: rosterItems.invalid.join(', ') }, "These don't look like token names: {tokens}"));
+            refuseTokens(t('screen.AirdropForm.invalidTokenNames', { tokens: rosterItems.invalid.join(', ') }, "These don't look like token names: {tokens}"));
             return;
         }
         if (memberTicks.length === 0) {
@@ -763,7 +764,7 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
             return;
         }
         if (memo && /[|;]/.test(memo)) {
-            setFormError(t('screen.projectRosterForm.memoSeparators', undefined, "Memo can't contain | or ; characters."));
+            setFormError(t('screen.AirdropForm.memoInvalid', undefined, "Memo can't contain | or ; characters."));
             return;
         }
         const memoTooLong = memoLengthError(memo.trim());
@@ -991,7 +992,7 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
     if (isWatcherMode) {
         return wrap(
             <ListPage>
-                <h2 className={styles.successTitle}>{t('screen.projectRosterForm.watcherTitle', undefined, 'Not available when another phone signs')}</h2>
+                <h2 className={styles.successTitle}>{t('screen.AirdropForm.watcherUnavailable', undefined, 'Not available when another phone signs')}</h2>
                 <p className={styles.hint}>
                     {t('screen.projectRosterForm.watcherBody', undefined, "Publishing an official-token list is a two-phase action: the wallet broadcasts the list, waits for it to be indexed, then broadcasts the link that makes it official. A wallet that another phone signs for can't watch the list land on-chain, so this flow can't be split across two phones today.")}
                 </p>
@@ -1123,11 +1124,11 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
                     <dd className={styles.detailsValue}>
                         <code className={styles.txid}>{listTxid}</code>
                     </dd>
-                    <dt className={styles.detailsLabel}>{t('screen.projectRosterForm.elapsed', undefined, 'Elapsed')}</dt>
+                    <dt className={styles.detailsLabel}>{t('screen.AirdropForm.elapsed', undefined, 'Elapsed')}</dt>
                     <dd className={styles.detailsValue}>
                         {minutes > 0
-                            ? t('screen.projectRosterForm.elapsedMinutes', { minutes, seconds: waitElapsed % 60 }, '{minutes} min {seconds}s')
-                            : t('screen.projectRosterForm.elapsedSeconds', { seconds: waitElapsed }, '{seconds}s')}
+                            ? t('screen.AirdropForm.elapsedMinutes', { minutes, seconds: waitElapsed % 60 }, '{minutes} min {seconds}s')
+                            : t('screen.AirdropForm.elapsedSeconds', { seconds: waitElapsed }, '{seconds}s')}
                     </dd>
                 </dl>
                 <p className={styles.hint}>

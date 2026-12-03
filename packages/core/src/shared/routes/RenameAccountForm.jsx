@@ -16,7 +16,7 @@ import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/renameAccount.js';
 import '../../i18n/locales/en/coSigner.js';
 import '../../i18n/locales/en/settings.js';
-import '../../i18n/locales/en/screens/g11.js';
+import '../../i18n/locales/en/screens/g02b.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { NAME_MAX_LENGTH, hasVisibleText, nameKey, nameLength } from '../../util/display_name.js';
@@ -98,7 +98,7 @@ export function RenameAccountForm({ accountId, walletId, initialName = '', onBac
         }
         if (accounts.some((account) => account?.id !== accountId
             && nameKey(account?.name) === nameKey(trimmed))) {
-            setError(t('screen.renameAccountForm.nameExists', { name: trimmed }, 'An account named "{name}" already exists.'));
+            setError(t('screen.AddAccountForm.nameAlreadyExists', { name: trimmed }, 'An account named "{name}" already exists.'));
             return;
         }
         if (typeof messaging.renameAccount !== 'function') {
