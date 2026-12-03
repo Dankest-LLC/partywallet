@@ -41,7 +41,7 @@ const PROTECTED_NAMES = new Set([
 const TRANSLATED_UI_WORDS = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
-    'DUE', 'SENT', 'FAILED', 'PENDING', 'ID', 'NOT',
+    'DUE', 'SENT', 'FAILED', 'PENDING', 'ID', 'NOT', 'BEFORE',
 ]);
 
 function namespaceNames(modules) {
