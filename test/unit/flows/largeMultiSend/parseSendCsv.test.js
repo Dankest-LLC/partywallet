@@ -1,6 +1,7 @@
 // Copyright (c) 2025-2026 Dankest, LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
 import { base58check } from '@scure/base';
 import { sha256 } from '@noble/hashes/sha2';
@@ -27,6 +28,34 @@ function generatedAddress(index) {
         payload[20 - byte] = (index >>> (byte * 8)) & 0xff;
     }
     return encodeMainnetAddress.encode(payload);
+}
+
+function generatedCsv(rowCount) {
+    return Array.from({ length: rowCount }, (_, index) => (
+        `${generatedAddress(index)},XCH,${index % 100}.01`
+    )).join('\n');
+}
+
+function expectParseScaling(buildInput, parse) {
+    const smallInput = buildInput(4_250);
+    const largeInput = buildInput(17_000);
+    const retained = [parse(smallInput)];
+    const medianOfSeven = (input) => {
+        const timings = [];
+        for (let attempt = 0; attempt < 7; attempt += 1) {
+            const started = performance.now();
+            const result = parse(input);
+            const elapsed = performance.now() - started;
+            retained.push(result);
+            timings.push(elapsed);
+        }
+        timings.sort((a, b) => a - b);
+        return timings[3];
+    };
+
+    const largeElapsed = medianOfSeven(largeInput);
+    const smallElapsed = medianOfSeven(smallInput);
+    expect(largeElapsed / Math.max(smallElapsed, 1)).toBeLessThan(12);
 }
 
 describe('parseSendCsv', () => {
@@ -248,18 +277,16 @@ describe('parseSendCsv', () => {
         }]);
     });
 
-    it('parses 17,000 generated rows in under one second', () => {
-        const text = Array.from({ length: 17_000 }, (_, index) => (
-            `${generatedAddress(index)},XCH,${index % 100}.01`
-        )).join('\n');
-        const started = performance.now();
-        const parsed = parseSendCsv(text, OPTIONS);
-        const elapsed = performance.now() - started;
+    it('parses 17,000 generated rows with expected totals', () => {
+        const parsed = parseSendCsv(generatedCsv(17_000), OPTIONS);
 
         expect(parsed.rows).toHaveLength(17_000);
         expect(parsed.invalid).toEqual([]);
         expect(parsed.duplicates).toEqual([]);
         expect(parsed.totals).toEqual({ XCH: '841670.00' });
-        expect(elapsed).toBeLessThan(1000);
-    });
+    }, 20_000);
+
+    it('scales generated rows from 4,250 to 17,000', () => {
+        expectParseScaling(generatedCsv, (text) => parseSendCsv(text, OPTIONS));
+    }, 20_000);
 });

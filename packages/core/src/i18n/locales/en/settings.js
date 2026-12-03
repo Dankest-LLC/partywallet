@@ -680,6 +680,7 @@ const messages = {
     'settings.duress.couldNotRemove':
         'This device did not remove the duress passphrase, so it stays set. Try again to remove it.',
     'settings.safety.autoLockTimeout': 'Auto-lock timeout',
+    'settings.safety.never': 'Never',
     'settings.safety.neverUntilAppCloses': 'Never',
     'settings.safety.minutesCustom': '{autolockMinutes} minutes (custom)',
     'settings.safety.newRecipientTestSendWarning': 'New-recipient test send',

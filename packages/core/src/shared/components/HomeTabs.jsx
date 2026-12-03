@@ -309,7 +309,7 @@ export const HomeTabs = memo(function HomeTabs({ onWideChange, walletName = '', 
                 if (!active) return;
                 setWatchSession(status?.state === 'unlocked' ? 'unlocked' : 'locked');
             }).catch(() => {
-                if (active) setWatchSession('locked');
+                if (active) setWatchSession('locked'); // i18n-ignore: session state identifier
             });
         };
         refresh();

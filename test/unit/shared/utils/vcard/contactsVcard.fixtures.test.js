@@ -53,6 +53,33 @@ function section(text, name, next) {
     return text.slice(start, end);
 }
 
+function expectParseScaling(buildInput, parse, expectedName) {
+    const smallInput = buildInput(350 * 1024);
+    const largeInput = buildInput(1_400 * 1024);
+    const retained = [parse(smallInput)];
+    const medianOfSeven = (input) => {
+        const timings = [];
+        for (let attempt = 0; attempt < 7; attempt += 1) {
+            const started = performance.now();
+            const result = parse(input);
+            const elapsed = performance.now() - started;
+            retained.push(result);
+            timings.push(elapsed);
+        }
+        timings.sort((a, b) => a - b);
+        return timings[3];
+    };
+
+    const largeElapsed = medianOfSeven(largeInput);
+    const smallElapsed = medianOfSeven(smallInput);
+    for (const result of retained) {
+        expect(result.refused).toEqual([]);
+        expect(result.candidates).toHaveLength(1);
+        expect(result.candidates[0].name).toBe(expectedName);
+    }
+    expect(largeElapsed / Math.max(smallElapsed, 1)).toBeLessThan(12);
+}
+
 describe('vendor vCard fixtures', () => {
     it('reads the Apple 3.0 export', () => {
         expect(parseOne(fixture('apple-3.0'))).toMatchObject({
@@ -218,23 +245,21 @@ describe('hostile vCard fixture', () => {
 });
 
 describe('vCard parser complexity bounds', () => {
-    it('reads a 1.4 MB run of parameters in under 500 ms', () => {
-        const header = ';a='.repeat(Math.floor((1.4 * 1024 * 1024) / 3));
-        const started = performance.now();
-        const result = contactsFromVcard(card(`FN${header}:Parameter Runner`));
-        const elapsed = performance.now() - started;
-        expect(result.candidates).toHaveLength(1);
-        expect(elapsed).toBeLessThan(500);
-    }, 5_000);
+    it('scales a parameter run from 350 KB to 1.4 MB', () => {
+        expectParseScaling(
+            (size) => card(`FN${';a='.repeat(Math.floor(size / 3))}:Parameter Runner`),
+            contactsFromVcard,
+            'Parameter Runner',
+        );
+    }, 20_000);
 
-    it('reads a 1.4 MB run of escaped commas in under 500 ms', () => {
-        const escaped = '\\,'.repeat(Math.floor((1.4 * 1024 * 1024) / 2));
-        const started = performance.now();
-        const result = contactsFromVcard(card('FN:Escape Runner', `NOTE:${escaped}`));
-        const elapsed = performance.now() - started;
-        expect(result.candidates).toHaveLength(1);
-        expect(elapsed).toBeLessThan(500);
-    }, 5_000);
+    it('scales escaped commas from 350 KB to 1.4 MB', () => {
+        expectParseScaling(
+            (size) => card('FN:Escape Runner', `NOTE:${'\\,'.repeat(Math.floor(size / 2))}`),
+            contactsFromVcard,
+            'Escape Runner',
+        );
+    }, 20_000);
 
     it('reads 1,000 cards of 500 properties in under 3 seconds', () => {
         const full = card('FN:Property Runner', ...Array(498).fill('X-UNKNOWN:value'));

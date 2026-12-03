@@ -65,7 +65,7 @@ const partANamespaces = [
     'governance.js',
     'hardwareConnect.js',
 ];
-const brandNames = ['CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor', 'Cloudflare'];
+const brandNames = ['CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor', 'Cloudflare', 'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store'];
 const staticTickers = new Set(['BTC', 'MYTOKEN', 'TICK1', 'TICK2', 'XCHAIN']);
 const translatedUiLabels = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
