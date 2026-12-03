@@ -49,7 +49,7 @@ const messages = {
     'screen.SharedListDirectory.unavailableFrom': 'غير متاح من ',
     'screen.SharedListDirectory.useThisListForTheFormYouCameFrom': 'استخدم هذه القائمة للنموذج الذي أتيت منه',
     'screen.SharedListDirectory.value0Actions': 'إجراءات {value0}',
-    'screen.SharedListDirectory.value0MemberValue1': '{value0, plural, one {# عضو} other {# أعضاء}}',
+    'screen.SharedListDirectory.value0MemberValue1': '{value0, plural, zero {لا أعضاء} one {عضو واحد} two {عضوان} few {# أعضاء} many {# عضوًا} other {# عضو}}',
     'screen.SignerSelectForm.softwareWalletThisSeed': 'محفظة برمجية (هذه البذرة)',
     'screen.SignerSelectForm.usesThisWalletSRecoveryPhraseOnThisDeviceUnlockItWithTh': 'تستخدم عبارة استرداد هذه المحفظة على هذا الجهاز. افتح قفلها بكلمة مرور المحفظة.',
     'screen.SignMessageForm.chooseAddress': 'اختر عنوانًا',
