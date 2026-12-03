@@ -456,6 +456,7 @@ export function LargeMultiSend({
                     <Select
                         id="large-send-token"
                         label={t('screen.LargeMultiSend.tokenForFile')}
+                        help={t('screen.LargeMultiSend.tokenForFileHelp')}
                         value={selectedTick}
                         disabled={!configuration}
                         onChange={(event) => setSelectedTick(event.target.value)}
@@ -472,6 +473,7 @@ export function LargeMultiSend({
                         variant="area"
                         id="large-send-file"
                         label={t('screen.LargeMultiSend.chooseCsv')}
+                        help={t('screen.LargeMultiSend.chooseCsvHelp')}
                         hint={t('screen.LargeMultiSend.fileHint')}
                         inputLabel={t('screen.LargeMultiSend.fileInput')}
                         fileName={fileName}
@@ -561,6 +563,7 @@ export function LargeMultiSend({
                         autoComplete="off"
                         enterKeyHint="done"
                         label={t('screen.LargeMultiSend.feeRate')}
+                        help={t('screen.LargeMultiSend.feeRateHelp')}
                         value={feeRate}
                         onChange={(event) => setFeeRate(event.target.value)}
                     />
