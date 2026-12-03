@@ -32,6 +32,7 @@ import { useMessaging } from '../../useMessaging.js';
 import { FileField } from '../FileField.jsx';
 import { useConfirmModal } from '../../hooks/useConfirmModal.js';
 import { contactsFromCsv, contactsToCsv } from '../../utils/contactsCsv.js';
+import { keepStoredProfiles } from '../../utils/contactReimportProfile.js';
 import { downloadText, saveContactCard } from '../../utils/contactsFileSave.js';
 import { contactsToVcard } from '../../utils/vcard/contactsToVcard.js';
 import { detectAddressCoin, isValidAddressAnyNetwork } from '../../utils/addressValidation.js';
@@ -224,6 +225,12 @@ export function useContactsTransfer({ readCount = true } = {}) {
                 danger: true,
             });
             if (!confirmed) return;
+            const stored = await messaging.listContacts();
+            const records = keepStoredProfiles(
+                rows.map(({ record }) => record),
+                Array.isArray(stored) ? stored : [],
+            );
+            rows = rows.map((row, index) => ({ ...row, record: records[index] }));
             let imported = 0;
             const recordFailure = ({ record, line }, message) => {
                 if (isDuplicateFailure(message)) duplicates += 1;
