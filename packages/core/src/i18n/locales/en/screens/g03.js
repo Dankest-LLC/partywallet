@@ -199,7 +199,7 @@ const messages = {
     'screen.BetFeedDetail.yourPosition': 'Your position',
     'screen.BetFeedDetail.yourPositionLoadFailed': 'Your position couldn\'t be loaded.',
     'screen.BetFeedDetail.yourPositionLine': 'Your position: {amount} on {outcome}',
-    'screen.BetFeedDetail.zeroPayout': 'At the current split this stake would win and still pay nothing, because payouts round down. Stake more, or wait for the pot to move.',
+    'screen.BetFeedDetail.zeroPayout': 'At the current split this stake would win and still pay {nothing}, because payouts round down. Stake more, or wait for the pot to move.',
 
     'screen.BetFeedsList.addressRequired': 'Prediction markets require an address on a supported network.',
     'screen.BetFeedsList.allMarkets': 'All markets',

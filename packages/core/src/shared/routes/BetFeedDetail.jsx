@@ -100,6 +100,19 @@ import '../../i18n/locales/en/screens/g13Staking.js';
 import '../../i18n/locales/en/send.js';
 
 const chainRegistry = registryLib.defaultRegistry();
+const INLINE_STRONG_MARKER = '__xchain_inline_strong__';
+
+function renderStrongPlaceholder(translated, content) {
+    const markerIndex = translated.indexOf(INLINE_STRONG_MARKER);
+    if (markerIndex === -1) return translated;
+    return (
+        <>
+            {translated.slice(0, markerIndex)}
+            <strong>{content}</strong>
+            {translated.slice(markerIndex + INLINE_STRONG_MARKER.length)}
+        </>
+    );
+}
 
 function unwrap(resp) {
     if (!resp) return null;
@@ -1294,10 +1307,10 @@ export function BetFeedDetail({
         [...betByOutcome.entries()].map(([i, staked]) => (
             <p key={i} className={local.heldLine} data-bet-you-bet="">
                 <span className={local.heldIcon} aria-hidden="true"><Icon.CheckIcon /></span>
-                <span>{t('screen.BetFeedDetail.yourPositionLine', {
-                    amount: withTick(staked),
+                <span>{renderStrongPlaceholder(t('screen.BetFeedDetail.yourPositionLine', {
+                    amount: INLINE_STRONG_MARKER,
                     outcome: safeOutcomeLabel(outcomes[i]) || t('screen.CreateBetFeedForm.outcomeNumber', { number: i }, 'Outcome {number}'),
-                }, 'Your position: {amount} on {outcome}')}</span>
+                }, 'Your position: {amount} on {outcome}'), withTick(staked))}</span>
             </p>
         ))
     ) : (
@@ -1426,7 +1439,7 @@ export function BetFeedDetail({
                                         <dd className={local.payoutValue}>{trimAmountTail(projected.payout)}{feed.tick ? ` ${feed.tick}` : ''}</dd>
                                     </div>
                                     <div className={local.payoutRow}>
-                                        <dt>{t('screen.BetFeedDetail.ifOutcomeWins', { outcome: safeOutcomeLabel(outcomes[outcome]) || t('screen.BetFeedDetail.outcomeNumberLower', { number: outcome }, 'outcome {number}') }, 'If {outcome} wins')}</dt>
+                                        <dt>{renderStrongPlaceholder(t('screen.BetFeedDetail.ifOutcomeWins', { outcome: INLINE_STRONG_MARKER }, 'If {outcome} wins'), safeOutcomeLabel(outcomes[outcome]) || t('screen.BetFeedDetail.outcomeNumberLower', { number: outcome }, 'outcome {number}'))}</dt>
                                         <dd>
                                             {projected.impliedOdds !== undefined
                                                 ? t('screen.BetFeedDetail.timesStake', { odds: trimZeros(projected.impliedOdds) }, '{odds}x your stake')
@@ -1449,7 +1462,7 @@ export function BetFeedDetail({
                                     </div>
                                 </dl>
                             ) : (
-                                <p>{t('screen.BetFeedDetail.zeroPayout', {}, 'At the current split this stake would win and still pay nothing, because payouts round down. Stake more, or wait for the pot to move.')}</p>
+                                <p>{renderStrongPlaceholder(t('screen.BetFeedDetail.zeroPayout', { nothing: INLINE_STRONG_MARKER }, 'At the current split this stake would win and still pay {nothing}, because payouts round down. Stake more, or wait for the pot to move.'), 'nothing')}</p>
                             )}
                             <p className={styles.hint}>
                                 {t('screen.BetFeedDetail.currentSplitHint', {}, 'That is the split as it stands right now, not a locked-in price: every later purchase moves it, in either direction.')}
