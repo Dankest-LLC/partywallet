@@ -38,6 +38,8 @@ const messages = {
     'watch.torUnavailable': 'Tor 路由开启时不可用。',
     'watch.openOnPhone': '在手机上打开',
     'watch.mobileAutopayNotice': '只有 XChain Wallet 在此手机上打开时，自动付款才会运行。要在您离开时保持自动付款运行，请让 XChain Wallet 桌面应用或浏览器扩展程序保持运行。',
+    'watch.checkYourPhone': '请查看您的苹果手机',
+    'watch.dismissRequest': '忽略',
 };
 
 export default messages;

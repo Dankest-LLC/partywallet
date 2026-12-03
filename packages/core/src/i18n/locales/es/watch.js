@@ -33,6 +33,8 @@ const messages = {
     'watch.torUnavailable': 'No está disponible mientras esté activado el enrutamiento por Tor.',
     'watch.openOnPhone': 'Abrir en el teléfono',
     'watch.mobileAutopayNotice': 'El pago automático solo funciona mientras XChain Wallet esté abierto en este teléfono. Para mantenerlo activo cuando estés fuera, deja abierta la aplicación de escritorio o la extensión del navegador de XChain Wallet.',
+    'watch.checkYourPhone': 'Revisa tu iPhone',
+    'watch.dismissRequest': 'Descartar',
 };
 
 export default messages;

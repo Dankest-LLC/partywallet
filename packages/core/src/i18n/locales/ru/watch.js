@@ -43,6 +43,8 @@ const messages = {
     'watch.torUnavailable': 'Недоступно, пока включена маршрутизация через Tor.',
     'watch.openOnPhone': 'Открыть на телефоне',
     'watch.mobileAutopayNotice': 'Автооплата работает, только пока XChain Wallet открыт на этом телефоне. Чтобы автооплата продолжала работать в ваше отсутствие, оставьте запущенными настольное приложение или расширение браузера XChain Wallet.',
+    'watch.checkYourPhone': 'Проверьте свой айфон',
+    'watch.dismissRequest': 'Закрыть',
 };
 
 export default messages;

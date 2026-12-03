@@ -36,6 +36,8 @@ const messages = {
     'watch.torUnavailable': 'Torルーティングがオンの間は利用できません。',
     'watch.openOnPhone': 'スマートフォンで開く',
     'watch.mobileAutopayNotice': '自動支払いは、このスマートフォンでXChain Walletを開いている間だけ実行されます。外出中も自動支払いを続けるには、XChain Walletのデスクトップアプリまたはブラウザー拡張機能を起動したままにしてください。',
+    'watch.checkYourPhone': 'iPhoneを確認してください',
+    'watch.dismissRequest': '閉じる',
 };
 
 export default messages;

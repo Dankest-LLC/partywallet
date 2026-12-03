@@ -36,6 +36,8 @@ const messages = {
     'watch.openOnPhone': 'Abrir no telefone',
     'watch.mobileAutopayNotice':
         'O pagamento automático funciona somente enquanto a XChain Wallet está aberta neste telefone. Para mantê-lo funcionando quando você estiver longe, deixe o aplicativo para computador ou a extensão de navegador da XChain Wallet em execução.',
+    'watch.checkYourPhone': 'Verifique seu iPhone',
+    'watch.dismissRequest': 'Fechar',
 };
 
 export default messages;

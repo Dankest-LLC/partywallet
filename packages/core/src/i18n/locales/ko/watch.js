@@ -44,6 +44,8 @@ const messages = {
     'watch.torUnavailable': "Tor 라우팅이 켜져 있는 동안에는 사용할 수 없습니다.",
     'watch.openOnPhone': "휴대폰에서 열기",
     'watch.mobileAutopayNotice': "자동 결제는 이 휴대폰에서 XChain Wallet이 열려 있는 동안에만 실행됩니다. 자리를 비운 동안에도 자동 결제를 유지하려면 XChain Wallet 데스크톱 앱이나 브라우저 확장 프로그램을 계속 실행해 두세요.",
+    'watch.checkYourPhone': "iPhone을 확인하세요",
+    'watch.dismissRequest': "닫기",
 
 };
 
