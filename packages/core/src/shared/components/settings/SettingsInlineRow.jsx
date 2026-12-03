@@ -42,7 +42,11 @@ import styles from './SettingsInlineRow.module.css';
 // shared with the group page and the stateful rows outside this directory.
 export { SettingsLoadError, useFocusAfterSwap } from './_settingsPrimitives.jsx';
 
-const SAVE_ERROR = 'Could not save this setting. Try again.';
+const SAVE_ERROR = t(
+    'settings.saveFailed',
+    {},
+    "Couldn't save this setting. Try again.",
+);
 
 /**
  * One inline row's layout: icon, title with its ? tip, one short line, and

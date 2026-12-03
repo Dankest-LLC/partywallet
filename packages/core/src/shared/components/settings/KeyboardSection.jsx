@@ -41,6 +41,7 @@ import { WarningCard, WarningLine } from '../WarningCard.jsx';
 import { userFacingMessage } from '../../utils/userFacingMessage.js';
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/settings.js';
+import '../../../i18n/locales/en/screens/g02a.js';
 
 // Each group is a region named by its SectionHeader. The space above a group
 // sits on the section, so the title and the rows under it keep their places.
@@ -141,21 +142,37 @@ export function KeyboardSection({ hasDexSurface }) {
             setCapturingId(null);
             setLeaderLead(null);
             if (!isValidBinding(binding, kind)) {
-                setStatus({ kind: 'error', text: `"${binding}" isn't a usable ${kind} binding.` });
+                setStatus({
+                    kind: 'error',
+                    text: t('screen.KeyboardSection.unusableBinding', { binding, kind }, '"{binding}" isn\'t a usable {kind} binding.'),
+                });
                 return;
             }
             const conflict = findBindingConflict(capturingId, binding, overrides, { hasDexSurface });
             if (conflict) {
                 const other = shortcuts.find((s) => s.id === conflict);
-                setStatus({ kind: 'error', text: `${formatBinding(binding, mac)} is already used by "${other?.label || conflict}".` });
+                setStatus({
+                    kind: 'error',
+                    text: t('screen.KeyboardSection.bindingConflict', {
+                        binding: formatBinding(binding, mac),
+                        label: other?.label || conflict,
+                    }, '{binding} is already used by "{label}".'),
+                });
                 return;
             }
             const next = { ...overrides };
             if (binding === defaultBinding) delete next[capturingId];
             else next[capturingId] = binding;
             update({ keyboard: { bindings: next } })
-                .then(() => setStatus({ kind: 'ok', text: `${target.label} is now ${formatBinding(binding, mac)}.` }))
+                .then(() => setStatus({
+                    kind: 'ok',
+                    text: t('screen.KeyboardSection.bindingChanged', {
+                        label: target.label,
+                        binding: formatBinding(binding, mac),
+                    }, '{label} is now {binding}.'),
+                }))
                 .catch((err) => setStatus({
+                    // i18n-ignore: test/unit/keyboard/KeyboardSection.test.jsx
                     kind: 'error', text: userFacingMessage(err, 'Could not save this shortcut. Try again.'),
                 }));
         };
@@ -190,8 +207,12 @@ export function KeyboardSection({ hasDexSurface }) {
         const next = { ...overrides };
         delete next[id];
         update({ keyboard: { bindings: next } })
-            .then(() => setStatus({ kind: 'ok', text: 'Shortcut reset to its default.' }))
+            .then(() => setStatus({
+                kind: 'ok',
+                text: t('screen.KeyboardSection.shortcutReset', {}, 'Shortcut reset to its default.'),
+            }))
             .catch((err) => setStatus({
+                // i18n-ignore: test/unit/keyboard/KeyboardSection.test.jsx
                 kind: 'error', text: userFacingMessage(err, 'Could not reset this shortcut. Try again.'),
             }));
     };
@@ -199,8 +220,12 @@ export function KeyboardSection({ hasDexSurface }) {
         setCapturingId(null);
         setLeaderLead(null);
         update({ keyboard: { bindings: {} } })
-            .then(() => setStatus({ kind: 'ok', text: 'All shortcuts reset to defaults.' }))
+            .then(() => setStatus({
+                kind: 'ok',
+                text: t('screen.KeyboardSection.allShortcutsReset', {}, 'All shortcuts reset to defaults.'),
+            }))
             .catch((err) => setStatus({
+                // i18n-ignore: test/unit/keyboard/KeyboardSection.test.jsx
                 kind: 'error', text: userFacingMessage(err, 'Could not reset shortcuts. Try again.'),
             }));
     };
@@ -222,9 +247,9 @@ export function KeyboardSection({ hasDexSurface }) {
                     {shortcuts.filter((s) => s.group === group).map((s) => {
                         const capturing = capturingId === s.id;
                         const availability = s.id === 'balances-pin' && settings.showPinAffordance !== true
-                            ? 'Requires “Show pin button on rows” in Appearance.'
+                            ? t('screen.KeyboardSection.pinRequiresAppearance', {}, 'Requires “Show pin button on rows” in Appearance.')
                             : s.id === 'balances-hide' && settings.showHideAffordance !== true
-                                ? 'Requires “Show hide button on rows” in Appearance.'
+                                ? t('screen.KeyboardSection.hideRequiresAppearance', {}, 'Requires “Show hide button on rows” in Appearance.')
                                 : null;
                         return (
                             <div key={s.id} style={SHORTCUT_ROW}>
