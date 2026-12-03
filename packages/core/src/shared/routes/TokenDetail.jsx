@@ -88,6 +88,7 @@ import { ENTRY_ICON } from './ActionsMenu.jsx';
 import { useWalletMode } from '../hooks/useWalletMode.js';
 import { useConfirmModal } from '../hooks/useConfirmModal.js';
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g14.js';
 import '../../i18n/locales/en/screens/g13.js';
@@ -2404,7 +2405,7 @@ export function PublicFileTile({ file, onOpenExternal }) {
                 <small>{t('screen.TokenDetail.typeLabel', { type: file.type || file.kind || t('screen.StakingList.unknown', {}, 'Unknown') }, 'Type: {type}')}</small>
                 {file.size ? <small>{t('screen.TokenDetail.sizeLabel', { size: file.size }, 'Size: {size}')}</small> : null}
                 {file.hash ? <small className={styles.fileHash}>{t('screen.TokenDetail.hashLabel', { hash: file.hash }, 'Hash: {hash}')}</small> : null}
-                <small>{t('screen.TokenDetail.lockedLabel', { state: file.locked ? t('screen.TokenDetail.yes', {}, 'Yes') : t('screen.TokenDetail.no', {}, 'No') }, 'Locked: {state}')}</small>
+                <small>{t('screen.TokenDetail.lockedLabel', { state: file.locked ? t('screen.AddressPreferencesForm.yes', {}, 'Yes') : t('screen.AddressPreferencesForm.no', {}, 'No') }, 'Locked: {state}')}</small>
                 {file.packId ? <small>{t('screen.TokenDetail.packIdLabel', { packId: file.packId }, 'Pack ID: {packId}')}</small> : null}
                 {file.dataRef ? <small>{t('screen.TokenDetail.linkedActionLabel', { action: file.dataRef }, 'Linked action: {action}')}</small> : null}
                 {file.source ? <small>{isDataUrl(file.source) ? embeddedDataLabel(file.source) : t('screen.TokenDetail.urlLabel', { url: file.source }, 'URL: {url}')}</small> : null}

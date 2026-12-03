@@ -246,7 +246,6 @@ const messages = {
     "screen.TokenAdminForm.ownershipTransferred": "Ownership transferred",
     "screen.TokenAdminForm.pickADifferentAllowListOrBlockList": "Pick a different allow-list or block-list to apply. Leaving both unchanged does nothing.",
     "screen.TokenAdminForm.pickTheToken": "Pick the token.",
-    "screen.TokenAdminForm.reviewAction": "Review {action}",
     "screen.TokenAdminForm.sameNetwork": "same-network",
     "screen.TokenAdminForm.selectAtLeastOneLockToApply": "Select at least one lock to apply.",
     "screen.TokenAdminForm.selectCallbackToken": "Select Callback Token",
@@ -347,7 +346,6 @@ const messages = {
     "screen.TokenDetail.nameLabel": "Name: {name}",
     "screen.TokenDetail.nativeOriginBridgedHere": "Native to {origin}, bridged here as {tick}",
     "screen.TokenDetail.needToHoldToken": "You need to hold {need} {tokenLabel} to view this content. Pick one up on a marketplace, or import a wallet that already holds one.",
-    "screen.TokenDetail.no": "No",
     "screen.TokenDetail.noBalanceToSend": "No balance to send.",
     "screen.TokenDetail.noDecryptionKeyFoundInTheWalletFor": "No decryption key found in the wallet for any holding address.",
     "screen.TokenDetail.noFilesMatchFilter": "No files match this filter.",
@@ -421,7 +419,6 @@ const messages = {
     "screen.TokenDetail.website": "Website",
     "screen.TokenDetail.websiteNumber": "Website {number}",
     "screen.TokenDetail.xName": "X",
-    "screen.TokenDetail.yes": "Yes",
     "screen.TokenDetail.youtubeName": "YouTube",
     "screen.TokenDetail.youHoldAmount": "You hold {amount}",
 };

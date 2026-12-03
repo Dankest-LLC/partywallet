@@ -11,6 +11,7 @@
 import { isDeviceAddressSource } from '../../schemas/constants.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g14.js';
 import '../../i18n/locales/en/screens/g13.js';
 import '../../i18n/locales/en/airdrop.js';
@@ -1341,7 +1342,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                 : onBack}
             backDisabled={stage === 'submitting'}
             title={stage === 'review' || stage === 'submitting'
-                    ? titleCase(t('screen.TokenAdminForm.reviewAction', {
+                    ? titleCase(t('screen.AdvancedActionsForm.reviewAction', {
                         action: MODE_LABEL_LOWER[mode],
                     }, 'Review {action}'))
                     : titleCase(`${MODE_LABEL[mode]}`)}
