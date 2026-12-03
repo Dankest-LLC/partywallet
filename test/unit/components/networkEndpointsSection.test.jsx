@@ -479,7 +479,7 @@ describe('NetworkEndpointsSection', () => {
         render(<EndpointsHarness />);
         fireEvent.click(screen.getByRole('button', { name: /^Refresh Now/ }));
 
-        expect(await screen.findByText(/registry host could not be reached/)).toHaveTextContent(
+        expect(await screen.findByText(/registry host couldn't be reached/)).toHaveTextContent(
             'The networks bundled with this wallet remain active.',
         );
     });
