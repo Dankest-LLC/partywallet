@@ -6,6 +6,7 @@
 import { createWallet, expect, gotoSection, openSettings, test } from '../../fixtures/wallet.js';
 import { enableDeveloperMode, switchToRegtest, unlockAfterReload } from '../../fixtures/regtest.js';
 import {
+    serveDefaultRegtestEndpoints,
     startStubEndpoints,
     STUB_BALANCE,
     STUB_CHAIN_ID,
@@ -44,6 +45,8 @@ function stubBalanceRow(page) {
 }
 
 test('a reachable custom server persists and an unreachable replacement is refused', async ({ page }) => {
+    await page.route(/^http:\/\/localhost:(18080|10000|3123|3223)\//, (route) => route.abort('connectionrefused'));
+    await serveDefaultRegtestEndpoints(page);
     const endpoints = await startStubEndpoints();
     try {
         await createWallet(page, { password: WALLET_UNLOCK, waitForBalances: false });
