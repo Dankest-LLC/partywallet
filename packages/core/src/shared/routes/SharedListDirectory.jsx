@@ -160,7 +160,7 @@ export function SharedListDirectory({ walletId, chainId, mode, filterType, onSel
 
     // One notice for every chain that did not answer, not one per chain.
     const unavailableNotice = directory.unavailable.length > 0 ? (
-        <StatusMessage variant="error">{t("balances.unavailable", {}, "Unavailable")}{unavailableDescriptors.length > 0 ? t("screen.SharedListDirectory.from", {}, " from ") : null}
+        <StatusMessage variant="error">{unavailableDescriptors.length > 0 ? t("screen.SharedListDirectory.unavailableFrom", {}, "Unavailable from ") : t("balances.unavailable", {}, "Unavailable")}
             {unavailableDescriptors.map((descriptor, index) => (
                 <Fragment key={descriptor.id || index}>
                     {index === 0 ? null : ' '}
@@ -183,7 +183,11 @@ export function SharedListDirectory({ walletId, chainId, mode, filterType, onSel
                     body={query.trim()
                         ? t("screen.SharedListDirectory.matchingSharedListsAppearHereAfterYouChangeOrClearTheSe", {}, "Matching shared lists appear here after you change or clear the search.")
                         : mode === "pick"
-                            ? t("screen.SharedListDirectory.sharedValue0ListsAppearHereAfterYouChooseANetworkWhereO", { value0: filteredType ? `${filteredType} ` : "" }, "Shared {value0}lists appear here after you choose a network where one is published.")
+                            ? filteredType === 'token'
+                                ? t("screen.SharedListDirectory.sharedTokenListsAppearHereAfterYouChooseANetworkWhereOn", {}, "Shared token lists appear here after you choose a network where one is published.")
+                                : filteredType === 'address'
+                                    ? t("screen.SharedListDirectory.sharedAddressListsAppearHereAfterYouChooseANetworkWhere", {}, "Shared address lists appear here after you choose a network where one is published.")
+                                    : t("screen.SharedListDirectory.sharedListsAppearHereAfterYouChooseANetworkWhereOneIsPu", {}, "Shared lists appear here after you choose a network where one is published.")
                             : t("screen.SharedListDirectory.publishedSharedListsAppearHereAfterYouOrSomeoneElsePubl", {}, "Published shared lists appear here after you or someone else publishes one.")}
                 />
             ) : (
@@ -224,7 +228,7 @@ function SharedListRow({ entry, chainId, pickable, onSelect, onOpenList }) {
     const typeLabel = entry.type === 'token' ? t("components.listPickerScreen.typeToken", {}, "Token list") : t("components.listPickerScreen.typeAddress", {}, "Address list");
     const memberCount = Number(entry.memberCount);
     const members = entry.memberCount != null && entry.memberCount !== '' && Number.isFinite(memberCount)
-        ? t("screen.SharedListDirectory.value0MemberValue1", { value0: entry.memberCount, value1: memberCount === 1 ? '' : 's' }, "{value0} member{value1}")
+        ? t("screen.SharedListDirectory.value0MemberValue1", { value0: memberCount }, "{value0, plural, one {# member} other {# members}}")
         : t("screen.SharedListDirectory.memberCountUnavailable", {}, "member count unavailable");
 
     const choose = () => onSelect({
