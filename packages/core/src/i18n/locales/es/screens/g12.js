@@ -22,7 +22,7 @@ const messages = {
     'screen.Settings.backUpLabelEdits': 'Guardar en la cadena los cambios de etiquetas',
     'screen.Settings.backupAndRecovery': 'Copia de seguridad y recuperación',
     'screen.Settings.backupSummary': 'Copia cifrada, prueba de restauración, recordatorios y contactos',
-    'screen.Settings.beforeDeadlinesClose': 'Antes de que cierren las operaciones, los dispensadores o las votaciones.',
+    'screen.Settings.beforeDeadlinesClose': 'Antes de que cierren las órdenes, los dispensadores o las votaciones.',
     'screen.Settings.biometricUnlockHelp': 'Al activarlo, se te pide una vez la contraseña de la cartera y después el dispositivo desbloquea la cartera con su propia comprobación. Al desactivarlo, se elimina de este dispositivo la credencial guardada.',
     'screen.Settings.biometricUnlockLine': 'Desbloquear sin escribir tu contraseña',
     'screen.Settings.blurWalletLine': 'Ocultar la cartera mientras no estás',
