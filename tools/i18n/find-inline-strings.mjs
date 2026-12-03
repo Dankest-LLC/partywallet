@@ -196,7 +196,12 @@ function scanSource(file, source) {
         if (node.type === 'CallExpression'
             && node.callee?.type === 'Identifier'
             && setters.has(node.callee.name)) {
-            for (const argument of node.arguments) add(argument, staticText(argument), ancestors);
+            for (const argument of node.arguments) {
+                const text = staticText(argument);
+                if (text !== null
+                    && /^[a-z][a-zA-Z0-9]*(?:[-_][a-zA-Z0-9]+)*$/.test(text)) continue;
+                add(argument, text, ancestors);
+            }
         }
         if (node.type === 'NewExpression'
             && node.callee?.type === 'Identifier'
