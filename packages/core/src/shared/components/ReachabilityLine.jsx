@@ -16,6 +16,7 @@ import { useEffect, useId, useState } from 'react';
 import { chainIconSmallUrl } from '../../branding/branding.js';
 import { defaultRegistry } from '../../registry/index.js';
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/g01c.js';
 import styles from './ReachabilityBanner.module.css';
 
 const chainRegistry = defaultRegistry();
@@ -33,7 +34,9 @@ export function ReachabilityLine({ text, coins, lastChecked = null, resetKey = n
     // Details belong to the screen they were opened on.
     useEffect(() => { setDetailsOpen(false); }, [resetKey]);
     const staleness = lastChecked
-        ? `Last checked ${formatAgo(Date.now() - lastChecked)} ago.`
+        ? t('screen.ReachabilityLine.lastChecked', {
+            time: formatAgo(Date.now() - lastChecked),
+        }, 'Last checked {time} ago.')
         : '';
     const hasDetails = coins.length > 0 || Boolean(staleness);
     return (
@@ -106,12 +109,22 @@ export function affectedCoins(perChain) {
 }
 
 function formatAgo(diffMs) {
-    if (diffMs < 60_000) return `${Math.max(1, Math.round(diffMs / 1000))}s`;
-    if (diffMs < 3_600_000) return `${Math.round(diffMs / 60_000)}m`;
-    return `${Math.round(diffMs / 3_600_000)}h`;
+    if (diffMs < 60_000) {
+        return t('screen.ReachabilityLine.seconds', {
+            value: Math.max(1, Math.round(diffMs / 1000)),
+        }, '{value}s');
+    }
+    if (diffMs < 3_600_000) {
+        return t('screen.ReachabilityLine.minutes', {
+            value: Math.round(diffMs / 60_000),
+        }, '{value}m');
+    }
+    return t('screen.ReachabilityLine.hours', {
+        value: Math.round(diffMs / 3_600_000),
+    }, '{value}h');
 }
 
 function coinNameFromChainId(chainId) {
-    const coin = String(chainId || 'Unknown').split('-')[0];
+    const coin = String(chainId || t('screen.ReachabilityLine.unknown', {}, 'Unknown')).split('-')[0];
     return `${coin.charAt(0).toUpperCase()}${coin.slice(1)}`;
 }
