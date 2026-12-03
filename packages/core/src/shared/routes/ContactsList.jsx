@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AddressField, AddressText, Button, ChainBadge, EmptyState, FormPage, Icon, Input, ListPage, ListRow, NetworkField, PageHeader, Screen, Select, Skeleton, StatusMessage, Textarea, useFormErrors } from '@xchain-wallet/core/ui';
+import { AddressField, AddressText, Button, ChainBadge, EmptyState, FieldIconButton, FormPage, Icon, Input, ListPage, ListRow, NetworkField, PageHeader, Screen, Select, Skeleton, StatusMessage, Textarea, useFormErrors } from '@xchain-wallet/core/ui';
 import { registry as registryLib } from '@xchain-wallet/core';
 import { copyText } from '../clipboard.js';
 import { tickerForDescriptor } from '../../registry/coinTicker.js';
@@ -23,8 +23,11 @@ import { ActionList, ActionListItem } from '../components/ActionList.jsx';
 import { ActionsDetailsToggle } from '../components/ActionsDetailsToggle.jsx';
 import { ContactAvatar, contactDefaultTone } from '../components/WalletIdentity.jsx';
 import { ContactCardExportPage } from '../components/contactProfile/ContactCardExportPage.jsx';
+import { ContactImportPreview } from '../components/contactProfile/ContactImportPreview.jsx';
 import { ContactProfileFields } from '../components/contactProfile/ContactProfileFields.jsx';
 import { ContactProfileView } from '../components/contactProfile/ContactProfileView.jsx';
+import { candidateFromPicked, contactPickerAvailable, pickPhoneContact } from '../contactsPicker.js';
+import { planContactImport } from '../utils/contactImportPlan.js';
 import {
     profileFormState,
     profileFromForm,
@@ -215,7 +218,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
     const [contacts, setContacts] = useState(/** @type {any[] | null} */ (null));
     const [loadError, setLoadError] = useState(/** @type {string | null} */ (null));
     const [mode, setMode] = useState(
-        /** @type {'list' | 'detail' | 'edit' | 'scan' | 'add-address' | 'export-card'} */ ('list'),
+        /** @type {'list' | 'detail' | 'edit' | 'scan' | 'add-address' | 'export-card' | 'import'} */ ('list'),
     );
     const [activeId, setActiveId] = useState(/** @type {string | null} */ (null));
     // View Contact's chosen tab; Add Address returns to the Addresses tab it
@@ -271,6 +274,8 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
     const formErrors = useFormErrors();
     const [submitting, setSubmitting] = useState(false);
     const submittingRef = useRef(false);
+    const [importPlan, setImportPlan] = useState(/** @type {any[]} */ ([]));
+    const [pickingContact, setPickingContact] = useState(false);
     const [deleting, setDeleting] = useState(/** @type {string | null} */ (null));
     const [editVersion, setEditVersion] = useState(/** @type {string | null} */ (null));
     // An error answers the last Save; once the user edits the form it no
@@ -541,6 +546,23 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
         setSubmitError(null);
         formErrors.reset();
         setMode('edit');
+    }
+
+    async function handlePickContact() {
+        if (pickingContact) return;
+        setPickingContact(true);
+        setSubmitError(null);
+        try {
+            const picked = await pickPhoneContact();
+            if (!picked) return;
+            setImportPlan(planContactImport(contacts, [candidateFromPicked(picked)]));
+            setMode('import');
+        } catch (error) {
+            setSubmitError(error?.code === 'UNREADABLE' ? t('contacts.import.unreadable')
+                : userFacingMessage(error, t('contacts.import.unreadable')));
+        } finally {
+            setPickingContact(false);
+        }
     }
 
     function handleScanned(outcome) {
@@ -913,6 +935,8 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                     setMode('detail');
                 } else if (mode === 'export-card') {
                     setMode('detail');
+                } else if (mode === 'import') {
+                    setMode('edit');
                 } else {
                     setMode('list');
                 }
@@ -921,6 +945,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                 edit: active ? t('screen.ContactsList.editContact', {}, "Edit Contact") : t('screen.ContactsList.newContact', {}, "New Contact"),
                 detail: t('screen.ContactsList.viewContact', {}, "View Contact"),
                 'export-card': t('contacts.exportCard.title'),
+                import: t('contacts.import.title'),
                 // i18n-ignore: test/unit/components/overlayScrimCoverage.test.js
                 'add-address': 'Add Address',
             })[mode] || t('components.contactsPickerScreen.contacts', {}, "Contacts")}
@@ -1069,6 +1094,20 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
         );
     }
 
+    if (mode === 'import') {
+        return wrap(
+            <ContactImportPreview
+                plan={importPlan}
+                onImport={async ({ records, expectedUpdatedAt }) => {
+                    const result = await messaging.saveContacts({ records, expectedUpdatedAt });
+                    await loadContacts();
+                    return result;
+                }}
+                onDone={() => setMode('list')}
+            />,
+        );
+    }
+
     if (mode === 'edit' && !active) {
         // Create form: name, optional address and profile fields, notes. The
         // coin network is
@@ -1089,7 +1128,14 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                     </Button>
                 )}
             >
-                <Input label={t('walletDetails.name', {}, "Name")} help={CONTACT_NAME_HELP} value={formName} onChange={(e) => setFormName(stripBidiControls(e.target.value))} />
+                <Input
+                    label={t('walletDetails.name', {}, "Name")} help={CONTACT_NAME_HELP}
+                    value={formName}
+                    onChange={(e) => setFormName(stripBidiControls(e.target.value))}
+                    fieldAction={contactPickerAvailable() ? (
+                        <FieldIconButton icon={<Icon.UsersIcon />} label={t('contacts.picker.open')} onClick={handlePickContact} disabled={pickingContact} aria-busy={pickingContact} />
+                    ) : null}
+                />
                 <AddressField
                     label={t('addressPreferences.address', {}, "Address")}
                     help={CONTACT_ADDRESS_HELP}
