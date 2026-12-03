@@ -294,7 +294,7 @@ const messages = {
     "screen.MultisigCreate.helpEnterTheXpubFromTheOtherWallet": "Введите расширенный открытый ключ из другого кошелька.",
     "screen.MultisigCreate.placeholderXpub6cugruonzsq4": "Расширенный открытый ключ…",
     "screen.MultisigCreate.helpEnterTheCosignersCompressedPublicKey": "Введите сжатый открытый ключ соподписанта.",
-    "screen.MultisigCreate.helpEnterThe8CharacterFingerprintOfThe": "Введите восьмизначный отпечаток кошелька соподписанта, по которому устройства подписи находят его ключ.",
+    "screen.MultisigCreate.helpEnterThe8CharacterFingerprintOfThe": "Введите восьмисимвольный шестнадцатеричный отпечаток кошелька соподписанта, по которому устройства подписи находят его ключ.",
     "screen.MultisigCreate.placeholder73c5da0a": "73c5da0a",
     "screen.MultisigCreate.helpEnterTheAccountPathForTheCosigners": "Введите путь аккаунта для ключа соподписанта.",
     "screen.MultisigCreate.placeholderM4800200": "m/48'/0'/0'/2'/0/0",
