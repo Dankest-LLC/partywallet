@@ -427,13 +427,23 @@ describe('trade form style guide primitives', () => {
     it.each([
         'packages/core/src/shared/routes/CreateOrderForm.jsx',
         'packages/core/src/shared/routes/CrossChainSwapForm.jsx',
+    ])('%s draws its translated allow and block lists as picker fields', (file) => {
+        const source = readFileSync(resolve(process.cwd(), file), 'utf8');
+
+        expect(source).toMatch(/<ListField\s+label=\{t\('issue\.allowList', \{\}, 'Allow list'\)\}/);
+        expect(source).toMatch(/<ListField\s+label=\{t\('issue\.blockList', \{\}, 'Block list'\)\}/);
+        expect(source).not.toMatch(/Set Allow-List|Set Block-List/);
+        expect(source).not.toMatch(/styles\.choiceButtons/);
+    });
+
+    it.each([
         'packages/core/src/shared/routes/SwapForm.jsx',
         'packages/core/src/shared/routes/DispenserForm.jsx',
     ])('%s draws its allow and block lists as picker fields', (file) => {
         const source = readFileSync(resolve(process.cwd(), file), 'utf8');
 
-        expect(source).toMatch(/<ListField\s+label=(?:"Allow list"|\{t\('issue\.allowList', \{\}, 'Allow list'\)\})/);
-        expect(source).toMatch(/<ListField\s+label=(?:"Block list"|\{t\('issue\.blockList', \{\}, 'Block list'\)\})/);
+        expect(source).toMatch(/<ListField\s+label="Allow list"/);
+        expect(source).toMatch(/<ListField\s+label="Block list"/);
         expect(source).not.toMatch(/Set Allow-List|Set Block-List/);
         expect(source).not.toMatch(/styles\.choiceButtons/);
     });
@@ -488,7 +498,7 @@ describe('trade form style guide primitives', () => {
         expect(dispenser).not.toMatch(/Priced in fiat/);
         expect(dispenser).toMatch(/<AddressField[\s\S]*id="dispenser-oracle"/);
         // Swap's terms section carries the Optional tag, so its field carries none.
-        expect(swap).toMatch(/<AddressField\s+label=(?:"Receive at"|\{t\('screen\.CrossChainOrderForm\.receiveAt2', \{\}, 'Receive at'\)\})/);
+        expect(swap).toMatch(/<AddressField\s+label="Receive at"/);
         expect(placeOrder).toMatch(/<FormPage\b/);
         expect(placeOrder).toMatch(/<EmptyState\b/);
         expect(placeOrder).toMatch(/<Select[\s\S]*label="Expiration"/);
