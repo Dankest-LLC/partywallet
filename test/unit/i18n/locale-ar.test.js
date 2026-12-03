@@ -30,7 +30,7 @@ const enNamespaces = import.meta.glob(
 );
 
 const PROTECTED_NAMES = new Set([
-    'XChain Wallet',
+    'XChain Wallet', 'iPhone',
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
