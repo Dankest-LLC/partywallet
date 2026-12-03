@@ -27,6 +27,19 @@ const messages = {
     'onboarding.connectHardwareWallet': 'Conectar cartera de hardware',
     'onboarding.settingUpDemo': 'Configurando demostración…',
     'onboarding.tryInDemoMode': 'Probar demostración',
+    'onboarding.OnboardingYourWallet': 'Tu cartera',
+    'onboarding.OnboardingYourWalletBody': 'XChain Platform te proporciona una cartera de autocustodia. Tus activos permanecen en sus cadenas de bloques y tus claves autorizan cada transacción. XChain Platform no puede acceder a tus fondos ni congelarlos.',
+    'onboarding.OnboardingRecoveryPhraseBody': 'Al crear una cartera, recibes una frase de recuperación. Guárdala sin conexión y no la compartas nunca. Puedes usarla para restaurar tu cartera en un dispositivo nuevo.',
+    'onboarding.OnboardingReviewFirst': 'Revisa primero',
+    'onboarding.OnboardingReviewFirstBody': 'Una transacción confirmada en la cadena de bloques no se puede revertir. Comprueba la red, la dirección y el importe antes de aprobar un envío.',
+    'onboarding.OnboardingSupportedNetworks': 'Redes compatibles',
+    'onboarding.OnboardingSupportedNetworksBody': 'Usa XChain Platform en Bitcoin, Litecoin y Dogecoin, las redes compatibles actualmente. Aquí, cada red tiene sus propias direcciones, que se mantienen separadas para que siempre sepas en cuál estás actuando.',
+    'onboarding.OnboardingReviewTermsError': 'Revisa todos los términos de la licencia para continuar.',
+    'onboarding.OnboardingAcceptTermsError': 'Marca "He leído y acepto estos términos" para continuar.',
+    'onboarding.OnboardingDemoUnavailableError': 'El modo de demostración no está disponible en esta versión de la aplicación.',
+    'onboarding.OnboardingStartDemoError': 'No se pudo iniciar el modo de demostración.',
+    'onboarding.OnboardingConfirmDemoClearedError': 'No se pudo confirmar que se borró la cartera de demostración. Vuelve a cargar e inténtalo de nuevo.',
+    'onboarding.OnboardingClearDemoError': 'No se pudo borrar la cartera de demostración.',
 };
 
 export default messages;
