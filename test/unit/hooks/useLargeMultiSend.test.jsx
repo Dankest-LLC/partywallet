@@ -11,6 +11,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLargeMultiSend } from '../../../packages/core/src/shared/hooks/useLargeMultiSend.js';
+import { isAutoLockHeld } from '../../../packages/core/src/shared/hooks/autoLockGuard.js';
 
 const mocked = vi.hoisted(() => ({ messaging: undefined }));
 
@@ -128,6 +129,34 @@ describe('useLargeMultiSend operations', () => {
             await first;
         });
         expect(mocked.messaging.largeMultiSendStart).toHaveBeenCalledOnce();
+    });
+
+    it('holds auto-lock while a start or a resume is running, then releases it', async () => {
+        const startPending = deferred();
+        mocked.messaging.largeMultiSendStart.mockReturnValue(startPending.promise);
+        mocked.messaging.largeMultiSendStatus.mockResolvedValue({ state: 'running' });
+        const { result } = renderHook(() => useLargeMultiSend('wallet-a'));
+        await waitFor(() => expect(result.current.busy).toBe(false));
+
+        let started;
+        act(() => { started = result.current.start(input); });
+        await waitFor(() => expect(isAutoLockHeld()).toBe(true));
+        await act(async () => {
+            startPending.resolve({ jobId: 'job-a' });
+            await started;
+        });
+        expect(isAutoLockHeld()).toBe(false);
+
+        const resumePending = deferred();
+        mocked.messaging.largeMultiSendResume.mockReturnValue(resumePending.promise);
+        let resumed;
+        act(() => { resumed = result.current.resume(); });
+        await waitFor(() => expect(isAutoLockHeld()).toBe(true));
+        await act(async () => {
+            resumePending.resolve({ jobId: 'job-a' });
+            await resumed;
+        });
+        expect(isAutoLockHeld()).toBe(false);
     });
 
     it('opens a job by status without resuming it', async () => {

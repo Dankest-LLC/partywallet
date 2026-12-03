@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMessaging } from '../useMessaging.js';
+import { withAutoLockHold } from './autoLockGuard.js';
 
 export function useLargeMultiSend(walletId, { intervalMs = 2000 } = {}) {
     const { messaging } = useMessaging();
@@ -71,13 +72,13 @@ export function useLargeMultiSend(walletId, { intervalMs = 2000 } = {}) {
         const operation = begin();
         if (operation === null) return null;
         try {
-            const started = await messaging.largeMultiSendStart({
+            const started = await withAutoLockHold(() => messaging.largeMultiSendStart({
                 walletId,
                 chainId,
                 from,
                 rows,
                 feeRate,
-            });
+            }));
             const jobId = started?.jobId;
             const status = await messaging.largeMultiSendStatus({ walletId, jobId });
             if (!current(operation)) return null;
@@ -118,7 +119,7 @@ export function useLargeMultiSend(walletId, { intervalMs = 2000 } = {}) {
         if (operation === null) return null;
         const jobId = jobRef.current?.jobId;
         try {
-            await messaging.largeMultiSendResume({ walletId, jobId });
+            await withAutoLockHold(() => messaging.largeMultiSendResume({ walletId, jobId }));
             const status = await messaging.largeMultiSendStatus({ walletId, jobId });
             const response = await messaging.largeMultiSendList({ walletId });
             if (!current(operation)) return null;
