@@ -12,7 +12,7 @@ const messages = {
     "screen.SwapActionForms.loadingSwap": "스왑 불러오는 중…",
     "screen.SwapForm.addressesOnThisListCannotMatchTheSwap": "이 목록의 주소는 스왑을 매칭할 수 없습니다. 내 목록에서 게시한 주소 목록을 선택하세요.",
     "screen.SwapForm.cannotGetNativeCoin": "{swap}에서는 {coinTicker}을(를) 받을 수 없습니다. 토큰을 네이티브 코인으로 바꾸려면 {dispenser}을(를) 사용하세요.",
-    "screen.SwapForm.cannotGiveNativeCoin": "{swap}에서는 {coinTicker}을(를) 제공할 수 없습니다. 토큰을 네이티브 코인으로 바꾸려면 {dispenser}을(를) 사용하세요.",
+    "screen.SwapForm.cannotGiveNativeCoin": "{swap}에서는 {coinTicker}을(를) 제공할 수 없습니다. 네이티브 코인을 토큰으로 바꾸려면 {dispenser}을(를) 사용하세요.",
     "screen.SwapForm.createSwap": "스왑 만들기",
     "screen.SwapForm.enterTheGiveAndGetTickersAndAmounts": "검토하기 전에 제공할 토큰과 받을 토큰의 티커 및 수량을 입력하세요.",
     "screen.SwapForm.escrowTokenOwnership": "토큰 잔액을 제공하는 대신 토큰 이름의 소유권 기록을 단일 체결 스왑으로 에스크로합니다. {token}의 전체 소유권이 이전됩니다(단일 체결, 부분 매칭 불가).",
