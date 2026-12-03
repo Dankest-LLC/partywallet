@@ -95,7 +95,7 @@ const messages = {
     'screen.BetFeedDetail.heldOutcome': '{amount} em {outcome}',
     'screen.BetFeedDetail.ifOutcomeWins': 'Se {outcome} vencer',
     'screen.BetFeedDetail.invalidMinimumPurchase': 'Este mercado informa um valor mínimo de compra inválido.',
-    'screen.BetFeedDetail.lessThanStaked': '{amount} a menos que o valor colocado',
+    'screen.BetFeedDetail.lessThanStaked': '{amount} a menos do que o valor colocado',
     'screen.BetFeedDetail.loadingMarket': 'Carregando mercado…',
     'screen.BetFeedDetail.loadingPositions': 'Carregando posições…',
     'screen.BetFeedDetail.loadingYourPosition': 'Carregando sua posição…',
