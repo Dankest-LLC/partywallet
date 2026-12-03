@@ -49,7 +49,7 @@ const messages = {
     "screen.SharedListDirectory.unavailableFrom": "Недоступно в сетях ",
     "screen.SharedListDirectory.useThisListForTheFormYouCameFrom": "Использовать этот список в форме, из которой вы сюда перешли",
     "screen.SharedListDirectory.value0Actions": "{value0}: действия",
-    "screen.SharedListDirectory.value0MemberValue1": "{value0, plural, one {# участник} other {# участников}}",
+    "screen.SharedListDirectory.value0MemberValue1": "{value0, plural, one {# участник} few {# участника} many {# участников} other {# участника}}",
     "screen.SignerSelectForm.softwareWalletThisSeed": "Программный кошелёк (эта сид-фраза)",
     "screen.SignerSelectForm.usesThisWalletSRecoveryPhraseOnThisDeviceUnlockItWithTh": "Использует на этом устройстве фразу восстановления данного кошелька. Разблокируйте его паролем кошелька.",
     "screen.SignMessageForm.chooseAddress": "Выберите адрес",
