@@ -39,6 +39,8 @@ import {
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/history.js';
 import '../../../i18n/locales/en/settings.js';
+import '../../../i18n/locales/en/screens/g06.js';
+import '../../../i18n/locales/en/screens/g01d.js';
 
 const CONTACT_ACTIONS = {
     display: 'flex',
@@ -90,7 +92,11 @@ export function useContactsTransfer({ readCount = true } = {}) {
     const reload = useCallback(async () => {
         const request = ++reloadRequestRef.current;
         if (typeof messaging?.listContacts !== 'function') {
-            setError('Contacts is not wired in this shell yet.');
+            setError(t(
+                'screen.ContactsSection.contactsNotWired',
+                {},
+                "Contacts isn't wired in this shell yet.",
+            ));
             return;
         }
         try {
@@ -109,7 +115,10 @@ export function useContactsTransfer({ readCount = true } = {}) {
         return () => { reloadRequestRef.current += 1; };
     }, [reload, readCount]);
 
-    const reportImportFailure = (message, subject = 'Import file') => {
+    const reportImportFailure = (
+        message,
+        subject = t('screen.ContactsSection.importFile', {}, 'Import file'),
+    ) => {
         setError(null);
         setImportResult({
             imported: 0,
@@ -159,7 +168,11 @@ export function useContactsTransfer({ readCount = true } = {}) {
             } else {
                 const parsed = JSON.parse(text);
                 if (!Array.isArray(parsed)) {
-                    throw new Error('Expected a JSON array of contact records.');
+                    throw new Error(t(
+                        'screen.ContactsSection.expectedJsonArray',
+                        {},
+                        'Expected a JSON array of contact records.',
+                    ));
                 }
                 const audited = auditJsonContacts(parsed);
                 rows = audited.records;
@@ -167,9 +180,13 @@ export function useContactsTransfer({ readCount = true } = {}) {
                 duplicates = audited.duplicates;
             }
             const confirmed = await confirmDialog.confirm({
-                title: 'Import contacts?',
-                message: 'Contacts with the same ID will be replaced by the imported records. This cannot be undone.',
-                confirmLabel: 'Import contacts',
+                title: t('screen.ContactsSection.importContactsTitle', {}, 'Import contacts?'),
+                message: t(
+                    'screen.ContactsSection.importContactsMessage',
+                    {},
+                    "Contacts with the same ID will be replaced by the imported records. This can't be undone.",
+                ),
+                confirmLabel: t('screen.ContactsSection.importContacts', {}, 'Import contacts'),
                 danger: true,
             });
             if (!confirmed) return;
@@ -177,8 +194,18 @@ export function useContactsTransfer({ readCount = true } = {}) {
             const recordFailure = ({ record, line }, message) => {
                 if (isDuplicateFailure(message)) duplicates += 1;
                 failures.push({
-                    subject: record?.name || record?.id || `Line ${line}`,
-                    message: `${csv ? `Line ${line}: ` : ''}${message}`,
+                    subject: record?.name || record?.id || t(
+                        'screen.DeployContractForm.lineNumber',
+                        { line },
+                        'Line {line}',
+                    ),
+                    message: csv
+                        ? t(
+                            'screen.DeployContractForm.validationErrorAtLine',
+                            { line, message },
+                            'Line {line}: {message}',
+                        )
+                        : message,
                 });
             };
             if (typeof messaging.saveContacts === 'function') {
@@ -188,7 +215,11 @@ export function useContactsTransfer({ readCount = true } = {}) {
                 const failed = Array.isArray(batch?.failures) ? batch.failures : [];
                 imported = Array.isArray(batch?.saved) ? batch.saved.length : 0;
                 for (const { index, message } of failed) {
-                    if (rows[index]) recordFailure(rows[index], message || 'The wallet returned no explanation.');
+                    if (rows[index]) recordFailure(rows[index], message || t(
+                        'screen.ContactsSection.noExplanation',
+                        {},
+                        'The wallet returned no explanation.',
+                    ));
                 }
             } else {
                 for (const { record, line } of rows) {
@@ -198,7 +229,11 @@ export function useContactsTransfer({ readCount = true } = {}) {
                     } catch (err) {
                         const message = err instanceof Error
                             ? err.message
-                            : (String(err || '') || 'The wallet returned no explanation.');
+                            : (String(err || '') || t(
+                                'screen.ContactsSection.noExplanation',
+                                {},
+                                'The wallet returned no explanation.',
+                            ));
                         recordFailure({ record, line }, message);
                         // eslint-disable-next-line no-console
                         console.warn('contacts.import: skipping invalid record:', err);
@@ -210,7 +245,7 @@ export function useContactsTransfer({ readCount = true } = {}) {
         } catch (err) {
             reportImportFailure(
                 err instanceof Error ? err.message : String(err),
-                fileName || 'Import file',
+                fileName || t('screen.ContactsSection.importFile', {}, 'Import file'),
             );
         }
     };
@@ -221,11 +256,17 @@ export function useContactsTransfer({ readCount = true } = {}) {
         if (!file) return;
         try {
             if (!isContactsImportFile(file)) {
-                reportImportFailure(t('settings.contacts.importTypeRefused'), file.name || 'Import file');
+                reportImportFailure(
+                    t('settings.contacts.importTypeRefused'),
+                    file.name || t('screen.ContactsSection.importFile', {}, 'Import file'),
+                );
                 return;
             }
             if (Number.isFinite(file.size) && file.size > MAX_CONTACT_IMPORT_BYTES) {
-                reportImportFailure(importSizeMessage(file.size), file.name || 'Import file');
+                reportImportFailure(
+                    importSizeMessage(file.size),
+                    file.name || t('screen.ContactsSection.importFile', {}, 'Import file'),
+                );
                 return;
             }
             const text = await file.text();
@@ -233,7 +274,7 @@ export function useContactsTransfer({ readCount = true } = {}) {
         } catch (err) {
             reportImportFailure(
                 err instanceof Error ? err.message : String(err),
-                file.name || 'Import file',
+                file.name || t('screen.ContactsSection.importFile', {}, 'Import file'),
             );
         }
     };
@@ -385,10 +426,21 @@ function auditJsonContacts(parsed) {
 
     parsed.forEach((record, index) => {
         const line = index + 1;
-        const subject = record?.name || record?.id || `Contact ${line}`;
+        const subject = record?.name || record?.id || t(
+            'screen.ContactsSection.contactNumber',
+            { number: line },
+            'Contact {number}',
+        );
         const problem = jsonRecordProblem(record);
         if (problem) {
-            failures.push({ subject, message: `Contact ${line}: ${problem}` });
+            failures.push({
+                subject,
+                message: t(
+                    'screen.ContactsSection.contactProblem',
+                    { number: line, problem },
+                    'Contact {number}: {problem}',
+                ),
+            });
             return;
         }
 
@@ -404,7 +456,11 @@ function auditJsonContacts(parsed) {
             const owner = duplicate || duplicateAddress;
             failures.push({
                 subject,
-                message: `Contact ${line}: duplicates ${owner.subject} (contact ${owner.line}).`,
+                message: t(
+                    'screen.ContactsSection.contactDuplicates',
+                    { number: line, subject: owner.subject, ownerNumber: owner.line },
+                    'Contact {number}: duplicates {subject} (contact {ownerNumber}).',
+                ),
             });
             duplicates += 1;
             return;
@@ -421,28 +477,62 @@ function auditJsonContacts(parsed) {
 }
 
 function jsonRecordProblem(record) {
-    if (!record || typeof record !== 'object' || Array.isArray(record)) return 'must be an object.';
+    if (!record || typeof record !== 'object' || Array.isArray(record)) {
+        return t('screen.ContactsSection.mustBeObject', {}, 'must be an object.');
+    }
     const unknown = Object.keys(record).find((field) => !CONTACT_FIELDS.has(field));
-    if (unknown) return `unknown field "${unknown}".`;
+    if (unknown) {
+        return t(
+            'screen.ContactsSection.unknownField',
+            { field: unknown },
+            'unknown field "{field}".',
+        );
+    }
     if (!Array.isArray(record.entries)) return null;
 
     const seen = new Set();
     for (const entry of record.entries) {
         if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
         const unknownEntry = Object.keys(entry).find((field) => !ENTRY_FIELDS.has(field));
-        if (unknownEntry) return `unknown address field "${unknownEntry}".`;
+        if (unknownEntry) {
+            return t(
+                'screen.ContactsSection.unknownAddressField',
+                { field: unknownEntry },
+                'unknown address field "{field}".',
+            );
+        }
         const chain = String(entry.chain || '').trim().toLowerCase();
         const address = String(entry.address || '').trim();
         if (!SUPPORTED_CHAINS.has(chain)) {
-            return `address network must be bitcoin, litecoin, or dogecoin, not "${chain || 'empty'}".`;
+            return t(
+                'screen.ContactsSection.unsupportedAddressNetwork',
+                { chain: chain || t('screen.ContactsSection.empty', {}, 'empty') },
+                'address network must be bitcoin, litecoin, or dogecoin, not "{chain}".',
+            );
         }
-        if (!isValidAddressAnyNetwork(address)) return `"${address}" is not a valid supported address.`;
+        if (!isValidAddressAnyNetwork(address)) {
+            return t(
+                'screen.ContactsSection.invalidSupportedAddress',
+                { address },
+                '"{address}" isn\'t a valid supported address.',
+            );
+        }
         const addressCoin = detectAddressCoin(address);
         if (addressCoin && addressCoin !== chain) {
-            return `address belongs to ${addressCoin}, not ${chain}.`;
+            return t(
+                'screen.ContactsSection.addressBelongsToNetwork',
+                { addressCoin, chain },
+                'address belongs to {addressCoin}, not {chain}.',
+            );
         }
         const key = entryKey(entry);
-        if (seen.has(key)) return `address appears more than once: ${address}.`;
+        if (seen.has(key)) {
+            return t(
+                'screen.ContactsSection.addressAppearsMoreThanOnce',
+                { address },
+                'address appears more than once: {address}.',
+            );
+        }
         seen.add(key);
     }
     return null;
@@ -475,7 +565,14 @@ function isContactsImportFile(file) {
 }
 
 function importSizeMessage(bytes) {
-    return `File is too large (${formatBytes(bytes)}; max ${formatBytes(MAX_CONTACT_IMPORT_BYTES, { limit: true })}).`;
+    return t(
+        'screen.ContactsSection.fileTooLarge',
+        {
+            size: formatBytes(bytes),
+            max: formatBytes(MAX_CONTACT_IMPORT_BYTES, { limit: true }),
+        },
+        'File is too large ({size}; max {max}).',
+    );
 }
 
 function triggerDownload(prefix, content, extension, type) {
