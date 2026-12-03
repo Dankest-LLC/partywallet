@@ -67,6 +67,8 @@ import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/history.js';
 import '../../i18n/locales/en/multisig.js';
 import '../../i18n/locales/en/receive.js';
+import '../../i18n/locales/en/hardwareConnect.js';
+import '../../i18n/locales/en/screens/g11.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/verifySignature.js';
 
@@ -353,7 +355,7 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
                 }
             } catch {
                 if (!cancelled) {
-                    setLoadError("Couldn't load addresses. Check your connection and try again.");
+                    setLoadError(t('screen.receive.addressesLoadFailed', undefined, "Couldn't load addresses. Check your connection and try again."));
                 }
             }
         })();
@@ -431,7 +433,7 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
                 }
             } catch {
                 if (!cancelled) {
-                    setLoadError('Could not load the receive address. Check your connection and try again.');
+                    setLoadError(t('screen.receive.addressLoadFailed', undefined, "Couldn't load the receive address. Check your connection and try again."));
                 }
             }
         })();
@@ -458,7 +460,7 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
                 address: candidate.address,
             });
             const rows = historyRows(response);
-            if (rows === null) throw new Error('Address history is unreadable.');
+            if (rows === null) throw new Error(t('screen.receive.addressHistoryUnreadable', undefined, 'Address history is unreadable.'));
             return [
                 addressUsageKey(activeChainId, candidate.address),
                 rows.length > 0,
@@ -497,8 +499,10 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
     const isHwAddress = hasReceiveAddress
         && (isDeviceAddressSource(address.source));
     const hwDeviceLabel = address?.source === 'ledger'
-        ? 'Ledger'
-        : address?.source === 'trezor' ? 'Trezor' : 'device';
+        ? t('hardwareConnect.vendor.ledger', undefined, 'Ledger')
+        : address?.source === 'trezor'
+            ? t('hardwareConnect.vendor.trezor', undefined, 'Trezor')
+            : t('screen.receive.device', undefined, 'device');
     useEffect(() => {
         setHwVerify({ status: 'idle', message: '' });
     }, [address?.id]);
@@ -574,7 +578,7 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
     const verifyOnDevice = useCallback(async () => {
         if (!hasReceiveAddress || !activeChainId) return;
         if (typeof messaging.verifyReceiveAddress !== 'function') {
-            setHwVerify({ status: 'error', message: 'This app cannot verify the address on your hardware wallet.' });
+            setHwVerify({ status: 'error', message: t('screen.receive.verifyUnavailable', undefined, "This app can't verify the address on your hardware wallet.") });
             return;
         }
         const request = ++verifyRequestRef.current;
@@ -612,7 +616,7 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
             } else {
                 setHwVerify({
                     status: 'error',
-                    message: 'Could not verify the address on your hardware wallet. Reconnect it and try again.',
+                    message: t('screen.receive.verifyFailed', undefined, "Couldn't verify the address on your hardware wallet. Reconnect it and try again."),
                 });
             }
         }
@@ -714,12 +718,12 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
     const [fiatAmount, setFiatAmount] = useState('');
     const amountInputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
 
-    const fiatCurrency = settings?.fiatCurrency || 'USD';
+    const fiatCurrency = settings?.fiatCurrency || t('screen.receive.usd', undefined, 'USD');
     const isNativeRequest = useMemo(() => {
-        const t = reqTick.trim().toUpperCase();
-        if (!t) return true;
+        const requestTick = reqTick.trim().toUpperCase();
+        if (!requestTick) return true;
         const native = nativeTickerFor(activeChainId ? chainRegistry.get(activeChainId) : null);
-        return native ? t === native : false;
+        return native ? requestTick === native : false;
     }, [reqTick, activeChainId]);
     const requestTokenInfo = useTokenInfo({
         chainId: activeChainId,
@@ -745,7 +749,7 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
         const fraction = reqAmount.split('.')[1] || '';
         if (fraction.length <= requestDivisibility) return;
         setReqAmount('');
-        setAmountError(`Amount can have at most ${requestDivisibility} decimal places.`);
+        setAmountError(t('screen.receive.amountPrecision', { count: requestDivisibility }, 'Amount can have at most {count} decimal places.'));
     }, [reqAmount, requestDivisibility]);
     // Oracle-primary with CoinGecko fallback (§45); the
     // fallback is gated on the privacy.priceDataEnabled setting.
@@ -767,8 +771,8 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
             && fraction.length > requestDivisibility;
         if (stripped !== '' && (!validDecimal || exceedsCoinPrecision)) {
             setAmountError(exceedsCoinPrecision
-                ? `Amount can have at most ${requestDivisibility} decimal places.`
-                : 'Enter the amount using numbers and a decimal point only.');
+                ? t('screen.receive.amountPrecision', { count: requestDivisibility }, 'Amount can have at most {count} decimal places.')
+                : t('screen.receive.amountInvalid', undefined, 'Enter the amount using numbers and a decimal point only.'));
             return;
         }
         setAmountError(null);
@@ -816,7 +820,7 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
     // doesn't show an empty fiat label with no toggle.
     useEffect(() => {
         if (!fiatRate && amountInputMode === 'fiat') {
-            setAmountInputMode('coin');
+            setAmountInputMode('coin'); // i18n-ignore: test/unit/routes/Receive.qrToasts.test.jsx pins it
             setFiatAmount('');
         }
     }, [fiatRate, amountInputMode]);
@@ -891,8 +895,8 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
             const { ok } = await copyText(qrUri || address?.address || '');
             showToast({
                 message: ok
-                    ? 'This app cannot copy images, so it copied the payment link instead.'
-                    : 'Could not copy the payment link. Clipboard access is unavailable.',
+                    ? t('screen.receive.imageCopyUnavailable', undefined, "This app can't copy images, so it copied the payment link instead.")
+                    : t('screen.receive.linkCopyFailed', undefined, "Couldn't copy the payment link. Clipboard access is unavailable."),
                 variant: ok ? 'default' : 'error',
             });
             return;
@@ -900,27 +904,28 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
         try {
             const blob = dataUrlToBlob(qrDataUrl);
             await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
-            showToast({ message: 'QR code copied to clipboard.' });
+            showToast({ message: t('screen.receive.qrCopied', undefined, 'QR code copied to clipboard.') });
         } catch (err) {
             // The browser's own wording ("Document is not focused") goes to
             // the log; the toast stays in plain words.
             console.error('Receive QR copy failed:', err); // eslint-disable-line no-console
             const { ok } = await copyText(qrUri || address?.address || '');
             showToast(ok
-                ? { message: 'Could not copy the QR code, so the payment link was copied instead.' }
-                : { message: 'Could not copy the QR code. Clipboard access is unavailable.', variant: 'error' });
+                // i18n-ignore: test/unit/routes/Receive.qrToasts.test.jsx pins both messages
+                ? { message: 'Could not copy the QR code, so the payment link was copied instead.' } // i18n-ignore: test/unit/routes/Receive.qrToasts.test.jsx pins it
+                : { message: 'Could not copy the QR code. Clipboard access is unavailable.', variant: 'error' }); // i18n-ignore: test/unit/routes/Receive.qrToasts.test.jsx pins it
         }
     }, [qrDataUrl, qrUri, address?.address, canCopyImages, showToast]);
 
     const shareQrImage = useCallback(async () => {
         if (!qrDataUrl || !qrUri) return;
-        const asset = reqTick.trim().toUpperCase() || nativeTicker || descriptor?.displayName || 'funds';
+        const asset = reqTick.trim().toUpperCase() || nativeTicker || descriptor?.displayName || t('screen.receive.funds', undefined, 'funds');
         const amount = reqAmount.trim();
         const shareData = {
-            title: `Receive ${asset} with XChain`,
+            title: t('screen.receive.shareTitle', { asset }, 'Receive {asset} with XChain'),
             text: amount
-                ? `Send ${amount} ${asset} to this XChain wallet.`
-                : `Send ${asset} to this XChain wallet.`,
+                ? t('screen.receive.shareTextAmount', { amount, asset }, 'Send {amount} {asset} to this XChain wallet.')
+                : t('screen.receive.shareText', { asset }, 'Send {asset} to this XChain wallet.'),
             url: qrUri,
         };
         const nav = typeof navigator === 'undefined' ? null : navigator;
@@ -939,8 +944,8 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
         const outcome = await shareContent(data, { fallbackText: qrUri });
         if (outcome === ShareOutcome.SHARED || outcome === ShareOutcome.CANCELED) return;
         showToast(outcome === ShareOutcome.COPIED
-            ? { message: 'Sharing is unavailable, so the payment link was copied to the clipboard.' }
-            : { message: 'Could not share or copy the payment link.', variant: 'error' });
+            ? { message: t('screen.receive.shareCopied', undefined, 'Sharing is unavailable, so the payment link was copied to the clipboard.') }
+            : { message: t('screen.receive.shareFailed', undefined, "Couldn't share or copy the payment link."), variant: 'error' });
     }, [qrDataUrl, qrUri, reqTick, nativeTicker, descriptor?.displayName, reqAmount, qrFileName, showToast]);
 
     // Single-tap address copy uses the exact value shown without URI parameters
@@ -950,7 +955,9 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
         if (!address?.address) return;
         const { ok } = await copyText(address.address);
         showToast({
-            message: ok ? 'Address copied to clipboard.' : 'Could not copy the address. Clipboard access is unavailable.',
+            message: ok
+                ? t('screen.receive.addressCopied', undefined, 'Address copied to clipboard.')
+                : t('screen.receive.addressCopyFailed', undefined, "Couldn't copy the address. Clipboard access is unavailable."),
             variant: ok ? 'default' : 'error',
         });
     }, [address?.address, showToast]);
