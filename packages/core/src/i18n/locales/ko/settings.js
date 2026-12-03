@@ -596,6 +596,7 @@ const messages = {
     'settings.duress.notSaved': "이 기기가 강요 대응 암호를 저장하지 못했습니다. 앱이 닫힐 때까지만 작동하고 그 후에는 사라집니다. 유지하려면 다시 시도하세요.",
     'settings.duress.couldNotRemove': "이 기기가 강요 대응 암호를 제거하지 못해 설정이 유지됩니다. 제거하려면 다시 시도하세요.",
     'settings.safety.autoLockTimeout': "자동 잠금 시간",
+    'settings.safety.never': "사용 안 함",
     'settings.safety.neverUntilAppCloses': "사용 안 함",
     'settings.safety.minutesCustom': "{autolockMinutes}분(사용자 지정)",
     'settings.safety.newRecipientTestSendWarning': "새 수신자 테스트 전송 경고",
