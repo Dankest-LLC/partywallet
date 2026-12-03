@@ -6,10 +6,7 @@
 import { addEnglish } from '../../store.js';
 
 const messages = {
-    'contacts.profile.kind.phone': 'Phone',
-    'contacts.profile.kind.email': 'Email',
     'contacts.profile.kind.postal': 'Postal address',
-    'contacts.profile.kind.website': 'Website',
     'contacts.profile.kind.birthday': 'Birthday',
     'contacts.profile.label.mobile': 'Mobile',
     'contacts.profile.label.home': 'Home',

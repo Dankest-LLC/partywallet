@@ -199,10 +199,7 @@ const PENDING_WATCH_KEYS = new Set([
     'watch.mobileAutopayNotice',
 ]);
 const PENDING_CONTACTS_KEYS = new Set([
-    'contacts.profile.kind.phone',
-    'contacts.profile.kind.email',
     'contacts.profile.kind.postal',
-    'contacts.profile.kind.website',
     'contacts.profile.kind.birthday',
     'contacts.profile.label.mobile',
     'contacts.profile.label.home',
