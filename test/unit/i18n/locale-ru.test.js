@@ -87,6 +87,10 @@ const translatedProtectedNamesByKey = new Map([
         names: ['Counterparty'],
         reason: 'Counterparty is an ordinary field label in this context.',
     }],
+    ['screen.MessagingInbox.counterpartyPublicKey', {
+        names: ['Counterparty'],
+        reason: 'Counterparty means the other person in a conversation here.',
+    }],
 ]);
 const russianPluralCategoryKeys = new Set([
     'contacts.import.addsFields',
