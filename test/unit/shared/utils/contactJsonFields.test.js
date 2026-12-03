@@ -28,8 +28,8 @@ describe('contact JSON fields', () => {
             createdAt: '2026-01-01T00:00:00.000Z',
             updatedAt: '2026-01-02T00:00:00.000Z',
             postalAddresses: [
-                { label: 'home', street: '100 Example Lane', locality: 'Exampleville' },
-                { label: 'shipping', street: '200 Sample Street', locality: 'Sample City' },
+                { label: 'Home', street: '100 Example Lane', locality: 'Exampleville' },
+                { label: 'Shipping', street: '200 Sample Street', locality: 'Sample City' },
             ],
             phones: [
                 { label: 'mobile', value: '+1 555 010 1000' },
