@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { execFile, spawn } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -179,7 +179,54 @@ function storesFor(file) {
     return { jobs, snapshots };
 }
 
+function compactSize(value) {
+    if (value < 0xfd) return Buffer.from([value]);
+    if (value <= 0xffff) {
+        const encoded = Buffer.allocUnsafe(3);
+        encoded[0] = 0xfd;
+        encoded.writeUInt16LE(value, 1);
+        return encoded;
+    }
+    const encoded = Buffer.allocUnsafe(5);
+    encoded[0] = 0xfe;
+    encoded.writeUInt32LE(value, 1);
+    return encoded;
+}
+
+function scriptPush(value) {
+    const data = Buffer.from(value);
+    if (data.length < 0x4c) return Buffer.concat([Buffer.from([data.length]), data]);
+    if (data.length <= 0xff) return Buffer.concat([Buffer.from([0x4c, data.length]), data]);
+    const length = Buffer.allocUnsafe(3);
+    length[0] = 0x4d;
+    length.writeUInt16LE(data.length, 1);
+    return Buffer.concat([length, data]);
+}
+
+function fakeActionPsbt(request) {
+    const inputHash = sha256(JSON.stringify(request));
+    const inputTxid = Buffer.from(inputHash).reverse().toString('hex');
+    const plain = Buffer.concat([
+        Buffer.from('XCHN'),
+        scriptPush(Buffer.from(request.data)),
+    ]);
+    const cipher = createCipheriv('aes-128-ctr', inputTxid.slice(0, 16), inputTxid.slice(16, 32));
+    const payload = Buffer.concat([cipher.update(plain), cipher.final()]);
+    const outputScript = Buffer.concat([Buffer.from([0x6a]), scriptPush(payload)]);
+    const transaction = Buffer.concat([
+        Buffer.from('02000000', 'hex'),
+        Buffer.from([1]), inputHash, Buffer.alloc(4), Buffer.from([0]), Buffer.from('ffffffff', 'hex'),
+        Buffer.from([1]), Buffer.alloc(8), compactSize(outputScript.length), outputScript,
+        Buffer.alloc(4),
+    ]);
+    return Buffer.concat([
+        Buffer.from('70736274ff0100', 'hex'), compactSize(transaction.length), transaction,
+        Buffer.from([0, 0, 0]),
+    ]).toString('hex');
+}
+
 function fakePsbt(request) {
+    if (request.data) return fakeActionPsbt(request);
     return Buffer.from(JSON.stringify(request)).toString('base64url');
 }
 
@@ -215,6 +262,10 @@ function fakeRuntime({ network, storedJob = null }) {
         if (['broadcast', 'confirmed'].includes(batch.state)) apply(batch.actionString);
     }
     const broadcasts = [];
+    const requestsByPsbt = new Map((storedJob?.batches ?? []).flatMap((batch) => {
+        const psbt = batch.txHex ?? batch.signedHex;
+        return psbt && batch.actionString ? [[psbt, { data: batch.actionString }]] : [];
+    }));
     let signCalls = 0;
     const sdk = {
         config: { network },
@@ -222,19 +273,21 @@ function fakeRuntime({ network, storedJob = null }) {
             async getFeeTiers() { return { high: { rate: 2 } }; },
             async getTxBlock() { return { block_height: 1 }; },
             async createTx(request) {
+                const psbt = fakePsbt(request);
+                requestsByPsbt.set(psbt, request);
                 if (request.customOutputs) {
                     return {
-                        psbt: fakePsbt(request),
+                        psbt,
                         outputs: request.customOutputs.map((output, vout) => ({
                             ...output, vout, scriptPubKey: `fake-script-${vout}`,
                         })),
                     };
                 }
-                return { psbt: fakePsbt(request), encoding: 'OP_RETURN' };
+                return { psbt, encoding: 'OP_RETURN' };
             },
             async broadcastTx(txHex) {
                 broadcasts.push(txHex);
-                const request = decodeFakePsbt(txHex);
+                const request = requestsByPsbt.get(txHex) ?? decodeFakePsbt(txHex);
                 if (request.data) apply(request.data);
             },
         },
