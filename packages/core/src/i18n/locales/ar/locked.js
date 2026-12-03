@@ -117,6 +117,9 @@ const messages = {
     'locked.autopay.stopAria': 'إيقاف الدفع التلقائي',
     'locked.autopay.stopFailed': 'لا يمكن إيقاف الدفع التلقائي. حاول ثانية.',
     'locked.thisPermanentlyDeletesEveryWallet2': 'يؤدي هذا إلى حذف كل محفظة محفوظة في هذا التطبيق على هذا الجهاز نهائيًا، بما في ذلك معلومات الاسترداد والحسابات والعناوين والمعاملات الموجودة في قائمة الانتظار. تأكد من أن لديك كل عبارة استرداد أو ملف نسخ احتياطي تحتاجه. لا يمكن التراجع عن هذا.',
+    'locked.LockedBiometricUnavailable': 'إلغاء القفل باستخدام المقاييس الحيوية غير متاح. استخدم كلمة مرور محفظتك.',
+    'locked.LockedPassphraseMismatch': 'عبارة المرور هذه لا تطابق هذه المحفظة. تحقق منها وحاول مرة أخرى.',
+    'locked.LockedSavePassphraseError': 'تعذر حفظ عبارة مرور المحفظة. تحقق منها وحاول مرة أخرى.',
 };
 
 export default messages;
