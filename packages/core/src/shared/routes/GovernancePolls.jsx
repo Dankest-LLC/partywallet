@@ -20,6 +20,7 @@ import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/governance.js';
 import '../../i18n/locales/en/walletMenu.js';
 import '../../i18n/locales/en/screens/g07.js';
+import '../../i18n/locales/en/screens/g11.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { formatDecimalAmount } from '../utils/amountFormat.js';
 import { latestBallotRows, pollResultSummary, pollRowForDisplay } from './pollDisplay.js';
@@ -67,7 +68,7 @@ function whenText(row) {
     if (row.end_time && row.end_time > now) return t('screen.GovernancePolls.closingIn', {
         time: span(row.end_time - now),
     }, 'Closing in {time}');
-    if (row.end_time) return t('screen.GovernancePolls.closedAgo', {
+    if (row.end_time) return t('screen.pollDetail.closedAgo', {
         time: span(now - row.end_time),
     }, 'Closed {time} ago');
     return t('governance.closesAtBlock', { block: String(row.end_block ?? t('common.notAvailable')) });
@@ -438,7 +439,7 @@ export function GovernancePolls({ walletId, onOpenPoll, onCreate, onDelegate, on
     if (rows && rows.length === 0) {
         const copy = view === 'votes'
             ? {
-                title: t('screen.GovernancePolls.noVotesYet', undefined, 'No votes yet'),
+                title: t('screen.pollDetail.noVotesYet', undefined, 'No votes yet'),
                 body: t('screen.GovernancePolls.noVotesBody', undefined, 'Polls this wallet has voted in appear here.'),
             }
             : view === 'polls'

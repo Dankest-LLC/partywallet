@@ -44,6 +44,7 @@ import '../../i18n/locales/en/mySwaps.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g07.js';
+import '../../i18n/locales/en/screens/g10a.js';
 import '../../i18n/locales/en/screens/g13.js';
 import styles from './ActionsMenu.module.css';
 import local from './DispensersList.module.css';
@@ -175,7 +176,7 @@ export function DispensersList({
             })
             .catch(() => {
                 if (!cancelled) setAddressesError(t(
-                    'screen.DispensersList.loadAddressesFailed',
+                    'screen.MyTokens.addressesLoadFailed',
                     undefined,
                     "Couldn't load addresses. Try again.",
                 ));
@@ -856,7 +857,7 @@ export function DispensersList({
                             'No matching dispensers',
                         )}
                         body={t(
-                            'screen.DispensersList.noMatchingDispensersBody',
+                            'screen.MyOrdersView.noMatchesBody',
                             undefined,
                             'Change or clear the filter to see more.',
                         )}

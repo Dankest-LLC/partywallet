@@ -81,6 +81,7 @@ import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/parallelComposer.js';
 import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/screens/g07.js';
+import '../../i18n/locales/en/screens/g11.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 
@@ -571,7 +572,7 @@ export function GatedPublishForm({ walletId, chainId, tick, issuerAddress = null
         setFileMeta(null);
         const fileNameError = actionTextSafetyError(
             file.name || t('parallelComposer.fileFallbackName', undefined, 'file'),
-            t('screen.GatedPublishForm.fileName', undefined, 'File name'),
+            t('screen.publishFileForm.fileName', undefined, 'File name'),
         );
         if (fileNameError) { setFormError(fileNameError); return; }
         const { type, error: typeError } = publishFileType(file);
@@ -672,7 +673,7 @@ export function GatedPublishForm({ walletId, chainId, tick, issuerAddress = null
         }
         const unsafeMetadata = actionTextSafetyError(
             fileMeta.name,
-            t('screen.GatedPublishForm.fileName', undefined, 'File name'),
+            t('screen.publishFileForm.fileName', undefined, 'File name'),
         ) || actionTextSafetyError(title, t('gatedPublish.titleField', undefined, 'Title'));
         if (unsafeMetadata) return ['file', unsafeMetadata];
         const memoError = memoLengthError(memo.trim());
@@ -1016,7 +1017,7 @@ export function GatedPublishForm({ walletId, chainId, tick, issuerAddress = null
                 // The upload method and the permanence fact, as one plain line
                 // on the confirm screen under the cost card's fee.
                 summary={{
-                    verb: t('screen.GatedPublishForm.publish', undefined, 'Publish'),
+                    verb: t('screen.publishFileForm.publish', undefined, 'Publish'),
                     chainId: selectedChainId,
                     direction: 'none',
                     address: fromAddress?.address,
