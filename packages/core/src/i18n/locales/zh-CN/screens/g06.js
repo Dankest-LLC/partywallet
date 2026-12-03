@@ -172,6 +172,7 @@ const messages = {
     "screen.DeployContractForm.or": " 或 ",
     "screen.DeployContractForm.publishContract": "发布合约",
     "screen.DeployContractForm.publishing": "正在发布",
+    "screen.DeployContractForm.resumePublishing": "继续发布",
     "screen.DeployContractForm.rule": "规则",
     "screen.DeployContractForm.sizeCheckFailed": "大小检查失败。",
     "screen.DeployContractForm.slashDestination": "罚没目标地址",

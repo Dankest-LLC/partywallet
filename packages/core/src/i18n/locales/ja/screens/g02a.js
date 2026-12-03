@@ -30,7 +30,7 @@ const messages = {
     'screen.LanguageRegionSection.mexicanPeso': 'メキシコペソ',
     'screen.LanguageRegionSection.southAfricanRand': '南アフリカランド',
     'screen.LanguageRegionSection.swissFranc': 'スイスフラン',
-    'screen.LanguageRegionSection.usDollar': '米ドル',
+    'screen.LanguageRegionSection.usDollar': 'USドル',
     'screen.NetworkEndpointsSection.changeEndpoint': '保存する前に、少なくとも1つのエンドポイントを変更してください。',
     'screen.NetworkEndpointsSection.refreshFailed': '更新に失敗しました。{reason} このウォレットに組み込まれているネットワークは引き続き有効です。',
     'screen.NetworkEndpointsSection.registryHostUnreachable': 'レジストリホストに接続できませんでした。',
