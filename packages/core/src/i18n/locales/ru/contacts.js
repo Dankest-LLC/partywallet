@@ -24,6 +24,11 @@ const messages = {
     'contacts.profile.help.birthdayDay': 'Выберите день рождения этого контакта.',
     'contacts.profile.help.birthdayMonth': 'Выберите месяц рождения этого контакта.',
     'contacts.profile.help.birthdayYear': 'Введите год рождения этого контакта или оставьте поле пустым.',
+    'contacts.profile.help.postalType': 'Выберите категорию для этого почтового адреса.',
+    'contacts.profile.help.postalLine': 'Введите эту часть почтового адреса контакта.',
+    'contacts.profile.help.postalCountry': 'Выберите страну для этого почтового адреса.',
+    'contacts.profile.help.valueType': 'Выберите категорию для этого номера телефона или адреса электронной почты.',
+    'contacts.profile.help.value': 'Введите номер телефона или адрес электронной почты этого контакта.',
     'contacts.profile.addField': 'Добавить поле',
     'contacts.profile.addFieldHelp':
         'Добавляет номер телефона, адрес электронной почты, почтовый адрес, сайт или дату рождения. Каждое поле можно снова удалить.',

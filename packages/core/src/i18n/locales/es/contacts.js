@@ -31,6 +31,11 @@ const messages = {
     'contacts.profile.help.birthdayDay': 'Elige el día del cumpleaños de este contacto.',
     'contacts.profile.help.birthdayMonth': 'Elige el mes del cumpleaños de este contacto.',
     'contacts.profile.help.birthdayYear': 'Introduce el año de nacimiento de este contacto o déjalo vacío.',
+    'contacts.profile.help.postalType': 'Elige cómo se clasifica esta dirección postal.',
+    'contacts.profile.help.postalLine': 'Introduce esta parte de la dirección postal de este contacto.',
+    'contacts.profile.help.postalCountry': 'Elige el país de esta dirección postal.',
+    'contacts.profile.help.valueType': 'Elige cómo se clasifica este número de teléfono o dirección de correo electrónico.',
+    'contacts.profile.help.value': 'Introduce el número de teléfono o la dirección de correo electrónico de este contacto.',
     'contacts.profile.addField': 'Añadir campo',
     'contacts.profile.addFieldHelp':
         'Añade un teléfono, correo electrónico, dirección postal, sitio web o cumpleaños. Todos pueden eliminarse después.',

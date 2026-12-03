@@ -26,6 +26,11 @@ const messages = {
     'contacts.profile.help.birthdayDay': 'この連絡先が生まれた日を選択してください。',
     'contacts.profile.help.birthdayMonth': 'この連絡先が生まれた月を選択してください。',
     'contacts.profile.help.birthdayYear': 'この連絡先が生まれた年を入力するか、空欄のままにしてください。',
+    'contacts.profile.help.postalType': 'この郵便住所の分類を選択してください。',
+    'contacts.profile.help.postalLine': 'この連絡先の郵便住所の該当部分を入力してください。',
+    'contacts.profile.help.postalCountry': 'この郵便住所の国を選択してください。',
+    'contacts.profile.help.valueType': 'この電話番号またはメールアドレスの分類を選択してください。',
+    'contacts.profile.help.value': 'この連絡先の電話番号またはメールアドレスを入力してください。',
     'contacts.profile.addField': '項目を追加',
     'contacts.profile.addFieldHelp':
         '電話番号、メールアドレス、郵便住所、ウェブサイト、または誕生日を追加します。追加した項目はそれぞれ削除できます。',

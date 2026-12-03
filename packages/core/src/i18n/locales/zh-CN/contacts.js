@@ -25,6 +25,11 @@ const messages = {
     'contacts.profile.help.birthdayDay': '选择此联系人出生的日期。',
     'contacts.profile.help.birthdayMonth': '选择此联系人出生的月份。',
     'contacts.profile.help.birthdayYear': '输入此联系人的出生年份，也可以留空。',
+    'contacts.profile.help.postalType': '选择此邮寄地址的类别。',
+    'contacts.profile.help.postalLine': '输入此联系人邮寄地址的这一部分。',
+    'contacts.profile.help.postalCountry': '选择此邮寄地址所在的国家或地区。',
+    'contacts.profile.help.valueType': '选择此电话号码或电子邮件地址的类别。',
+    'contacts.profile.help.value': '输入此联系人的电话号码或电子邮件地址。',
     'contacts.profile.addField': '添加字段',
     'contacts.profile.addFieldHelp':
         '添加电话号码、电子邮件、邮寄地址、网站或生日。每一项都可再次移除。',

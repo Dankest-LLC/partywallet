@@ -31,6 +31,11 @@ const messages = {
     'contacts.profile.help.birthdayDay': 'اختر يوم ميلاد جهة الاتصال هذه.',
     'contacts.profile.help.birthdayMonth': 'اختر شهر ميلاد جهة الاتصال هذه.',
     'contacts.profile.help.birthdayYear': 'أدخل سنة ميلاد جهة الاتصال هذه أو اتركها فارغة.',
+    'contacts.profile.help.postalType': 'اختر كيفية تصنيف هذا العنوان البريدي.',
+    'contacts.profile.help.postalLine': 'أدخل هذا الجزء من العنوان البريدي لجهة الاتصال هذه.',
+    'contacts.profile.help.postalCountry': 'اختر البلد لهذا العنوان البريدي.',
+    'contacts.profile.help.valueType': 'اختر كيفية تصنيف رقم الهاتف أو عنوان البريد الإلكتروني هذا.',
+    'contacts.profile.help.value': 'أدخل رقم الهاتف أو عنوان البريد الإلكتروني لجهة الاتصال هذه.',
     'contacts.profile.addField': 'إضافة حقل',
     'contacts.profile.addFieldHelp':
         'يضيف رقم هاتف أو بريدا إلكترونيا أو عنوانا بريديا أو موقع ويب أو تاريخ ميلاد. ويمكن إزالة كل واحد منها مجددا.',

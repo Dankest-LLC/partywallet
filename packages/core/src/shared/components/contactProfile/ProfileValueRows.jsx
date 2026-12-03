@@ -37,6 +37,7 @@ function ProfileValueRow({ kind, row, index, onChange, onRemove }) {
         <div data-profile-value-row={kind}>
             <IconSelect
                 label={t('addressList.detail.type')}
+                help={t('contacts.profile.help.valueType')}
                 value={row.label}
                 options={options}
                 onChange={(label) => onChange?.(row.key, { label })}
@@ -44,6 +45,7 @@ function ProfileValueRow({ kind, row, index, onChange, onRemove }) {
             <Input
                 id={id}
                 label={KIND_TEXT[kind]}
+                help={t('contacts.profile.help.value')}
                 type={kind === 'phone' ? 'tel' : 'email'}
                 inputMode={kind === 'phone' ? 'tel' : 'email'}
                 autoComplete="off"
