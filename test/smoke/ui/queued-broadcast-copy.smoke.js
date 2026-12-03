@@ -140,7 +140,7 @@ const QUEUED_SURFACES = [
     ['components/ResultScreen.jsx', /don't submit this again/i, 'components.queuedResultPanel.isSignedButCouldnT'],
     ['routes/Send.jsx', /don't send this payment again/i, 'send.queued.body'],
     ['components/PlaceOrderPanel.jsx', /don't place it again/i, 'components.placeOrderPanel.itWaitsInTheQueued'],
-    ['routes/BetFeedDetail.jsx', /do not buy it again/i],
+    ['routes/BetFeedDetail.jsx', /don't buy it again/i, 'screen.BetFeedDetail.purchaseQueued'],
     ['routes/OracleConsole.jsx', /do not submit it again/i],
 ];
 for (const [rel, dontRepeat, localizedKey] of QUEUED_SURFACES) {
@@ -148,7 +148,7 @@ for (const [rel, dontRepeat, localizedKey] of QUEUED_SURFACES) {
     // the DOM ends up showing it.
     const routeSrc = readFileSync(join(shared, rel), 'utf8');
     if (localizedKey) {
-        assert.ok(routeSrc.includes(`t('${localizedKey}')`),
+        assert.ok(routeSrc.includes(`t('${localizedKey}'`),
             `${rel} routes its queued result copy through i18n`);
     }
     const localizedSrc = localizedKey
