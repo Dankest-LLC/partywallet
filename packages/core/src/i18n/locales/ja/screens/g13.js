@@ -98,7 +98,7 @@ const messages = {
     "screen.StakingList.backToHome": "ホームへ戻る",
     "screen.StakingList.contractStakingSupportsBitcoinLitecoinAndDogecoinValida": "コントラクトのステーキングはBitcoin、Litecoin、Dogecoinに対応し、バリデーターのステーキングはBitcoinに対応しています。",
     "screen.StakingList.couldnTLoadSomeStakingData": "一部のステーキングデータを読み込めませんでした。",
-    "screen.StakingList.dragToResizeTheStakingListOrPressEnterToReset": "ドラッグしてステーキング一覧のサイズを変更するか、確定キーを押して元に戻します。",
+    "screen.StakingList.dragToResizeTheStakingListOrPressEnterToReset": "ドラッグしてステーキング一覧のサイズを変更するか、Enterキーを押して元のサイズに戻します。",
     "screen.StakingList.filterStaking": "ステーキングを絞り込む",
     "screen.StakingList.loadClaimedStakingRewards": "受取済みのステーキング報酬を読み込む",
     "screen.StakingList.loadDelegations": "委任を読み込む",
