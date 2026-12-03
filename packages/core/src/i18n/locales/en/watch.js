@@ -41,6 +41,8 @@ const messages = {
     'watch.newActivity.body': 'Open XChain Wallet to see what changed.',
     'watch.torUnavailable': 'Not available while Tor routing is on.',
     'watch.openOnPhone': 'Open on phone',
+    'watch.checkYourPhone': 'Check your iPhone',
+    'watch.dismissRequest': 'Dismiss',
     'watch.mobileAutopayNotice':
         'Auto pay runs only while XChain Wallet is open on this phone. To keep auto pay running when you are away, leave the XChain Wallet desktop app or browser extension running.',
 };
