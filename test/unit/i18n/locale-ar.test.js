@@ -8,6 +8,8 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { parse, TYPE } from '@formatjs/icu-messageformat-parser';
 import { IntlMessageFormat } from 'intl-messageformat';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -23,10 +25,20 @@ import ar from '../../../packages/core/src/i18n/locales/ar/index.js';
 import en from '../../../packages/core/src/i18n/locales/en/index.js';
 
 const arNamespaces = import.meta.glob(
-    ['../../../packages/core/src/i18n/locales/ar/*.js', '!../../../packages/core/src/i18n/locales/ar/index.js'],
+    [
+        '../../../packages/core/src/i18n/locales/ar/*.js',
+        '../../../packages/core/src/i18n/locales/ar/screens/*.js',
+        '!../../../packages/core/src/i18n/locales/ar/index.js',
+        '!../../../packages/core/src/i18n/locales/ar/screens/index.js',
+    ],
 );
 const enNamespaces = import.meta.glob(
-    ['../../../packages/core/src/i18n/locales/en/*.js', '!../../../packages/core/src/i18n/locales/en/index.js'],
+    [
+        '../../../packages/core/src/i18n/locales/en/*.js',
+        '../../../packages/core/src/i18n/locales/en/screens/*.js',
+        '!../../../packages/core/src/i18n/locales/en/index.js',
+        '!../../../packages/core/src/i18n/locales/en/screens/index.js',
+    ],
 );
 
 const PROTECTED_NAMES = new Set([
@@ -45,7 +57,9 @@ const TRANSLATED_UI_WORDS = new Set([
 ]);
 
 function namespaceNames(modules) {
-    return Object.keys(modules).map((file) => file.slice(file.lastIndexOf('/') + 1)).sort();
+    return Object.keys(modules)
+        .map((file) => file.split('/locales/').at(-1).split('/').slice(1).join('/'))
+        .sort();
 }
 
 function placeholderNames(message, locale) {
@@ -166,10 +180,10 @@ describe('Arabic locale', () => {
 
     it('has no empty namespace file where English has keys', async () => {
         const englishNamespaces = new Map(Object.entries(enNamespaces).map(([file, load]) => (
-            [file.slice(file.lastIndexOf('/') + 1), load]
+            [file.split('/locales/').at(-1).split('/').slice(1).join('/'), load]
         )));
         const empty = await Promise.all(Object.entries(arNamespaces).map(async ([file, load]) => {
-            const name = file.slice(file.lastIndexOf('/') + 1);
+            const name = file.split('/locales/').at(-1).split('/').slice(1).join('/');
             const [arabicModule, englishModule] = await Promise.all([
                 load(),
                 englishNamespaces.get(name)(),
@@ -180,6 +194,23 @@ describe('Arabic locale', () => {
                 : null;
         }));
         expect(empty.filter(Boolean)).toEqual([]);
+    });
+
+    it('reads every screens file Arabic has', () => {
+        let screenFiles = [];
+        try {
+            screenFiles = readdirSync(
+                resolve('packages/core/src/i18n/locales/ar/screens'),
+            )
+                .filter((name) => name.endsWith('.js') && name !== 'index.js')
+                .map((name) => `screens/${name}`)
+                .sort();
+        } catch (error) {
+            if (error.code !== 'ENOENT') throw error;
+        }
+
+        expect(namespaceNames(arNamespaces).filter((name) => name.startsWith('screens/')))
+            .toEqual(screenFiles);
     });
 
     it('has no extra keys against the current English dictionary', () => {
