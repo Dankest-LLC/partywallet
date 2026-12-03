@@ -226,7 +226,8 @@ fi
 # `required` pattern, and then the fixture silently omits it and this
 # check passes while covering less than it claims.
 made=0
-while read -r kind pattern _profile arches || [ -n "${kind:-}" ]; do
+# PartyWallet fork seam: Keep signature classes out of the architecture fixture loop.
+while read -r kind pattern _profile arches _rest || [ -n "${kind:-}" ]; do
     case "${kind:-}" in ''|'#'*) continue ;; esac
     [ "$kind" = "required" ] || continue
 
