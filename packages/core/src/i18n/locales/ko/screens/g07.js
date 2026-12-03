@@ -135,7 +135,7 @@ const messages = {
     "screen.DispenserForm.sourceAddress": "보내는 주소",
     "screen.DispenserForm.stillCheckingAddress": "이 주소에서 디스펜서를 만들 수 있는지 계속 확인하고 있습니다.",
     "screen.DispenserForm.tokenPerFill": "체결당 {amount}{tick}",
-    "screen.DispenserForm.tokenSummary": "{escrow} {tick}을(를) 잠급니다. 누군가 {payment} {paymentTick}을(를) 보낼 때마다 {per} {tick}을(를) 받습니다.{fillsNote}",
+    "screen.DispenserForm.tokenSummary": "{escrow} {tick}을(를) 잠급니다. 누군가 {payment} {paymentTick}을(를) 보낼 때마다 해당 구매자에게 {per} {tick}이(가) 지급됩니다.{fillsNote}",
     "screen.DispenserForm.triggerPrice": "작동 가격",
     "screen.DispenserForm.triggerPriceHelp": "구매자가 체결당 보내는 네이티브 {ticker} 금액입니다.",
     "screen.DispenserForm.triggerPricePositive": "작동 가격은 양수여야 합니다.",
