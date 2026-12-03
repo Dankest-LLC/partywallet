@@ -119,6 +119,9 @@ const messages = {
     "history.resizeList": "Изменить размер списка истории",
     "history.resizeListHint": "Перетащите, чтобы изменить размер списка истории, или нажмите Ввод, чтобы сбросить его.",
     "history.listLabel": "Записи истории",
+    "history.filters.typeDispense": "Выдача",
+    "history.filters.typeAnnouncement": "Объявление",
+    "history.filters.typeCrossChainLink": "Межсетевая связь",
 };
 
 export default messages;

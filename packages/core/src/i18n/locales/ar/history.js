@@ -124,6 +124,9 @@ const messages = {
     'history.resizeList': 'تغيير حجم قائمة المحفوظات',
     'history.resizeListHint': 'اسحب لتغيير حجم قائمة المحفوظات، أو اضغط على مفتاح الإدخال لإعادة التعيين.',
     'history.listLabel': 'إدخالات التاريخ',
+    'history.filters.typeDispense': 'عملية صرف',
+    'history.filters.typeAnnouncement': 'إعلان',
+    'history.filters.typeCrossChainLink': 'رابط عبر السلسلة',
 };
 
 export default messages;
