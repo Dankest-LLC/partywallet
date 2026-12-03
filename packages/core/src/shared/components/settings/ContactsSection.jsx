@@ -19,11 +19,21 @@
 // owns the bulk export / import action.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, FieldNote, FormPage, Icon, IconSelect } from '@xchain-wallet/core/ui';
+import {
+    Button,
+    FieldNote,
+    FormPage,
+    Icon,
+    IconSelect,
+    OptionSwitch,
+    OptionSwitchList,
+} from '@xchain-wallet/core/ui';
 import { useMessaging } from '../../useMessaging.js';
 import { FileField } from '../FileField.jsx';
 import { useConfirmModal } from '../../hooks/useConfirmModal.js';
 import { contactsFromCsv, contactsToCsv } from '../../utils/contactsCsv.js';
+import { downloadText, saveContactCard } from '../../utils/contactsFileSave.js';
+import { contactsToVcard } from '../../utils/vcard/contactsToVcard.js';
 import { detectAddressCoin, isValidAddressAnyNetwork } from '../../utils/addressValidation.js';
 import { ConfirmModal } from '../ConfirmModal.jsx';
 import { formatBytes } from '../../utils/formatBytes.js';
@@ -39,6 +49,7 @@ import {
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/history.js';
 import '../../../i18n/locales/en/settings.js';
+import '../../../i18n/locales/en/contacts.js';
 import '../../../i18n/locales/en/screens/g06.js';
 import '../../../i18n/locales/en/screens/g12.js';
 import '../../../i18n/locales/en/screens/g01d.js';
@@ -62,12 +73,17 @@ const CONTACT_IMPORT_FIELD = {
     flex: '1 1 100%',
     minWidth: 0,
 };
-export const CONTACT_IMPORT_ACCEPT = ['application/json', 'text/csv', '.json', '.csv'];
+const LEGACY_CONTACT_IMPORT_ACCEPT = ['application/json', 'text/csv', '.json', '.csv'];
+export const CONTACT_IMPORT_ACCEPT = [
+    ...LEGACY_CONTACT_IMPORT_ACCEPT, 'text/vcard', 'text/x-vcard', '.vcf',
+];
 
 const MAX_CONTACT_IMPORT_BYTES = 2 * 1024 * 1024;
+const MAX_CONTACT_VCARD_IMPORT_BYTES = 10 * 1024 * 1024;
 const CONTACT_FIELDS = new Set([
     // look: the tile look Edit Contact saves, so an exported file imports back.
-    'schemaVersion', 'id', 'name', 'notes', 'entries', 'avatarSeed', 'look', 'createdAt', 'updatedAt',
+    'schemaVersion', 'id', 'name', 'notes', 'entries', 'avatarSeed', 'look',
+    'postalAddresses', 'phones', 'emails', 'website', 'birthday', 'createdAt', 'updatedAt',
 ]);
 const ENTRY_FIELDS = new Set(['chain', 'address', 'label']);
 const SUPPORTED_CHAINS = new Set(['bitcoin', 'litecoin', 'dogecoin']);
@@ -132,7 +148,7 @@ export function useContactsTransfer({ readCount = true } = {}) {
         try {
             const list = await messaging.listContacts();
             const json = JSON.stringify(Array.isArray(list) ? list : [], null, 2);
-            triggerDownload('contacts', json, 'json', 'application/json');
+            downloadText(contactExportFileName('json'), json, 'application/json');
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));
         }
@@ -141,19 +157,36 @@ export function useContactsTransfer({ readCount = true } = {}) {
     const onExportCsv = async () => {
         try {
             const list = await messaging.listContacts();
-            triggerDownload('contacts', contactsToCsv(list), 'csv', 'text/csv;charset=utf-8');
+            downloadText(contactExportFileName('csv'), contactsToCsv(list), 'text/csv;charset=utf-8');
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));
         }
     };
 
-    const importFromText = async (text, fileName = '', fileSize) => {
+    const onExportVcard = async (includeCryptoAddresses = true) => {
+        try {
+            const list = await messaging.listContacts();
+            await saveContactCard(
+                contactExportFileName('vcf'),
+                contactsToVcard(Array.isArray(list) ? list : [], { includeCryptoAddresses }),
+            );
+        } catch (err) {
+            setError(err instanceof Error ? err.message : String(err));
+        }
+    };
+
+    const importFromText = async (text, fileName = '', fileSize, fileType = '') => {
         setImportResult(null);
         setError(null);
         try {
+            const vcard = isVcardFile(fileName, fileType);
+            const maxBytes = vcard ? MAX_CONTACT_VCARD_IMPORT_BYTES : MAX_CONTACT_IMPORT_BYTES;
             const bytes = Number.isFinite(fileSize) ? fileSize : new Blob([text]).size;
-            if (bytes > MAX_CONTACT_IMPORT_BYTES) {
-                throw new Error(importSizeMessage(bytes));
+            if (bytes > maxBytes) {
+                throw new Error(importSizeMessage(bytes, maxBytes));
+            }
+            if (vcard) {
+                throw new Error(t('settings.contacts.importTypeRefused'));
             }
             const leading = text.replace(/^\uFEFF/, '').trimStart()[0];
             const csv = fileName.toLowerCase().endsWith('.csv')
@@ -263,15 +296,18 @@ export function useContactsTransfer({ readCount = true } = {}) {
                 );
                 return;
             }
-            if (Number.isFinite(file.size) && file.size > MAX_CONTACT_IMPORT_BYTES) {
+            const maxBytes = isVcardFile(file.name, file.type)
+                ? MAX_CONTACT_VCARD_IMPORT_BYTES
+                : MAX_CONTACT_IMPORT_BYTES;
+            if (Number.isFinite(file.size) && file.size > maxBytes) {
                 reportImportFailure(
-                    importSizeMessage(file.size),
+                    importSizeMessage(file.size, maxBytes),
                     file.name || t('screen.ContactsSection.importFile', {}, 'Import file'),
                 );
                 return;
             }
             const text = await file.text();
-            await importFromText(text, file.name || '', file.size);
+            await importFromText(text, file.name || '', file.size, file.type || '');
         } catch (err) {
             reportImportFailure(
                 err instanceof Error ? err.message : String(err),
@@ -280,7 +316,17 @@ export function useContactsTransfer({ readCount = true } = {}) {
         }
     };
 
-    return { count, error, importResult, onExport, onExportCsv, onImportFile, confirmDialog, reload };
+    return {
+        count,
+        error,
+        importResult,
+        onExport,
+        onExportCsv,
+        onExportVcard,
+        onImportFile,
+        confirmDialog,
+        reload,
+    };
 }
 
 /** The import outcome and any error, under the controls that caused them. */
@@ -320,12 +366,15 @@ export function ContactsTransferMessages({ error, importResult, confirmDialog })
  * chosen format. Neither format is encrypted, and the page says so.
  */
 export function ContactsExportPage() {
-    const { count, error, onExport, onExportCsv, confirmDialog } = useContactsTransfer();
+    const { count, error, onExport, onExportCsv, onExportVcard, confirmDialog } = useContactsTransfer();
     const [format, setFormat] = useState('json');
+    const [includeCryptoAddresses, setIncludeCryptoAddresses] = useState(true);
     const submit = async (event) => {
         event.preventDefault();
         if (count === 0) return;
-        await (format === 'csv' ? onExportCsv() : onExport());
+        if (format === 'csv') await onExportCsv();
+        else if (format === 'vcard') await onExportVcard(includeCryptoAddresses);
+        else await onExport();
     };
     return (
         <FormPage
@@ -348,8 +397,22 @@ export function ContactsExportPage() {
                 options={[
                     { value: 'json', label: t('settings.inline.jsonFile'), icon: <Icon.DocumentIcon /> },
                     { value: 'csv', label: t('settings.inline.csvFile'), icon: <Icon.GridIcon /> },
+                    { value: 'vcard', label: t('contacts.settings.vcardFile'), icon: <Icon.UsersIcon /> },
                 ]}
             />
+            {format === 'vcard' ? (
+                <OptionSwitchList>
+                    <OptionSwitch
+                        label={t('contacts.exportCard.includeCrypto')}
+                        description={t('contacts.exportCard.includeCryptoLine')}
+                        checked={includeCryptoAddresses}
+                        onChange={(event) => setIncludeCryptoAddresses(event.target.checked)}
+                    />
+                </OptionSwitchList>
+            ) : null}
+            {format === 'csv' ? (
+                <FieldNote variant="info">{t('contacts.settings.csvAddressesOnly')}</FieldNote>
+            ) : null}
             <FieldNote variant="info">{t('settings.inline.exportNotEncrypted')}</FieldNote>
             <ContactsTransferMessages error={null} importResult={null} confirmDialog={confirmDialog} />
         </FormPage>
@@ -561,30 +624,28 @@ function isContactsImportFile(file) {
     const name = String(file?.name || '').toLowerCase();
     const type = String(file?.type || '').toLowerCase();
     if (!name && !type) return true;
-    return name.endsWith('.json') || name.endsWith('.csv')
-        || type === 'application/json' || type === 'text/csv';
+    return name.endsWith('.json') || name.endsWith('.csv') || name.endsWith('.vcf')
+        || type === 'application/json' || type === 'text/csv'
+        || type === 'text/vcard' || type === 'text/x-vcard';
 }
 
-function importSizeMessage(bytes) {
+function isVcardFile(fileName, fileType) {
+    const name = String(fileName || '').toLowerCase();
+    const type = String(fileType || '').toLowerCase();
+    return name.endsWith('.vcf') || type === 'text/vcard' || type === 'text/x-vcard';
+}
+
+function importSizeMessage(bytes, maxBytes) {
     return t(
         'screen.ContactsSection.fileTooLarge',
         {
             size: formatBytes(bytes),
-            max: formatBytes(MAX_CONTACT_IMPORT_BYTES, { limit: true }),
+            max: formatBytes(maxBytes, { limit: true }),
         },
         'File is too large ({size}; max {max}).',
     );
 }
 
-function triggerDownload(prefix, content, extension, type) {
-    const stamp = new Date().toISOString().slice(0, 10);
-    const blob = new Blob([content], { type });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${prefix}-${stamp}.${extension}`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+function contactExportFileName(extension) {
+    return `contacts-${new Date().toISOString().slice(0, 10)}.${extension}`;
 }
