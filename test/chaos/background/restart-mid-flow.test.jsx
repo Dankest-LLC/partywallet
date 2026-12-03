@@ -282,7 +282,7 @@ describe('chaos/background/restart-mid-flow', () => {
             });
             fireEvent.click(screen.getByRole('button', { name: 'Export Backup' }));
 
-            expect(await screen.findByText('Could not export the backup. Try again.')).toBeInTheDocument();
+            expect(await screen.findByText("Couldn't export the backup. Try again.")).toBeInTheDocument();
             expect(screen.queryByText(RESTART_MESSAGE)).not.toBeInTheDocument();
             expect(screen.getByRole('button', { name: 'Export Backup' })).toBeEnabled();
             expect(URL.createObjectURL).not.toHaveBeenCalled();
