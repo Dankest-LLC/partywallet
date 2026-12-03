@@ -64,10 +64,26 @@ describe('ContactsList profile forms', () => {
     it('saves postal addresses, a phone and an email through the edit form', async () => {
         const messaging = mount([contact(PROFILE)]);
         await openEdit();
+        const streets = screen.getAllByRole('textbox', { name: 'Street' });
+        fireEvent.change(streets[0], { target: { value: '10 First Avenue' } });
+        fireEvent.change(streets[1], { target: { value: '20 Second Avenue' } });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Phone' }), {
+            target: { value: '+44 20 7946 0958' },
+        });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+            target: { value: 'ada.updated@example.test' },
+        });
         fireEvent.click(screen.getByRole('button', { name: 'Update Contact' }));
 
         await waitFor(() => expect(messaging.saveContact).toHaveBeenCalledOnce());
-        expect(messaging.saveContact.mock.calls[0][0].record).toMatchObject(PROFILE);
+        expect(messaging.saveContact.mock.calls[0][0].record).toMatchObject({
+            postalAddresses: [
+                { ...PROFILE.postalAddresses[0], street: '10 First Avenue' },
+                { ...PROFILE.postalAddresses[1], street: '20 Second Avenue' },
+            ],
+            phones: [{ label: 'mobile', value: '+44 20 7946 0958' }],
+            emails: [{ label: 'home', value: 'ada.updated@example.test' }],
+        });
     });
 
     it('removes the last phone key from the saved record', async () => {
