@@ -9,7 +9,7 @@ const messages = {
     'screen.routeRegistry.manageToken': 'Token',
     'screen.routeRegistry.marketTrade': 'Operar',
     'screen.routeRegistry.pairPartner': 'Usar otro teléfono como firmante',
-    'screen.routeRegistry.pairSigner': 'Cartera de hardware',
+    'screen.routeRegistry.pairSigner': 'Conectar cartera de hardware',
     'screen.routeRegistry.signPsbt': 'Firmar transacción',
     'screen.routeRegistry.tokenDetail': 'Token',
     'screen.routeRegistry.verifySignature': 'Verificar firma',
