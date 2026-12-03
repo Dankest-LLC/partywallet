@@ -39,6 +39,7 @@ const expectedNamespaces = [
     'components.js',
     'composeMessage.js',
     'confirmStandard.js',
+    'contacts.js',
     'createWallet.js',
     'crossChainOrder.js',
     'crossChainSwap.js',
