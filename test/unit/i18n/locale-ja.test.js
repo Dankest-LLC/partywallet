@@ -48,6 +48,7 @@ const protectedNames = [
 ].sort((left, right) => right.length - left.length);
 const translatedNameKeys = new Map([
     ['screen.HistoryDetailCard.counterparty', new Set(['Counterparty'])],
+    ['screen.MessagingInbox.counterpartyPublicKey', new Set(['Counterparty'])],
 ]);
 const allowedLatinLiteralsByKey = {
     'contacts.exportCard.actionLine': ['vCard'],
