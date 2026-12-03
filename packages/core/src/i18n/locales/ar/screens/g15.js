@@ -54,7 +54,7 @@ const messages = {
 
     'screen.ViewPrivateKey.noExportableKeyError': 'لا يوجد لهذا العنوان مفتاح خاص قابل للتصدير.',
     'screen.ViewPrivateKey.loadKeyFailed': 'تعذر تأكيد كلمة المرور أو تحميل هذا المفتاح الخاص.',
-    'screen.ViewPrivateKey.hardwareTitle': 'المفتاح الخاص موجود على جهاز محفظتك المادي',
+    'screen.ViewPrivateKey.hardwareTitle': 'المفتاح الخاص موجود على جهاز التوقيع الخاص بك',
     'screen.ViewPrivateKey.hardwareBody': 'المفتاح الخاص لهذا العنوان موجود على جهاز {device}. لا تطّلع عليه المحفظة ولا تخزّنه مطلقًا.',
     'screen.ViewPrivateKey.hardwareRecoveryBody': 'لاستعادة هذا المفتاح، استخدم أدوات الاسترداد الخاصة بجهاز {device} نفسه (عبارة الاسترداد أو بطاقة الاسترداد أو تطبيق الاسترداد الخاص بالشركة المصنّعة).',
     'screen.ViewPrivateKey.watchOnlyTitle': 'لا يوجد مفتاح خاص لهذا العنوان',
