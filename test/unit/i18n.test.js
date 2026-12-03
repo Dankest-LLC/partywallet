@@ -627,8 +627,8 @@ describe('translations', () => {
             ['components.leftNav.bettingMarkets', 'palette.navBetting.title', 'walletMenu.row.betting'],
             // The side-menu destination and full-menu group use the same short governance label.
             ['components.leftNav.governance', 'walletMenu.group.governance'],
-            // The side menu, command palette and menu model share the Trade group label.
-            ['components.leftNav.groupTrade', 'palette.category.trade', 'walletMenu.group.trade'],
+            // The side menu, command palette, route title and menu model share the Trade group label.
+            ['components.leftNav.groupTrade', 'palette.category.trade', 'screen.routeRegistry.marketTrade', 'walletMenu.group.trade'],
             // The side menu, backup fallback, Settings and menu model share the Wallet group label.
             ['components.leftNav.groupWallet', 'settings.backup.walletFallback', 'settings.thisWallet.wallet', 'walletMenu.group.wallet'],
             // The order book's size column and its size field label, and the Publish File review's size row.
@@ -639,8 +639,8 @@ describe('translations', () => {
             ['components.placeOrderPanel.price', 'tokenMarket.price'],
             // The Trade page's Swap mode in its Swap | Limit | Market toggle and the command palette's Swap entry.
             ['components.placeOrderPanel.swap', 'palette.tradeSwap.title'],
-            // The signing screen's title and the wallet menu row that opens Sign transaction.
-            ['components.psbtConfirmScreen.signTransaction', 'walletMenu.row.signTransaction'],
+            // The signing screen, route title and wallet menu row name the same Sign transaction destination.
+            ['components.psbtConfirmScreen.signTransaction', 'screen.routeRegistry.signPsbt', 'walletMenu.row.signTransaction'],
             // Re-sending an interrupted queued send, retrying a desktop update
             // download and retrying a balance load.
             ['components.queuedBroadcastBanner.trySendingAgain', 'desktopUpdate.retry', 'home.retryBalances'],
@@ -681,8 +681,8 @@ describe('translations', () => {
             ['execute.caller', 'send.fields.from', 'unbindForm.from'],
             // Loading addresses on Execute contract and on the unbind form.
             ['execute.loadingAddresses', 'unbindForm.loadingAddresses'],
-            // The Token field on Execute contract's Deposit section, on Send and on the unbind form.
-            ['execute.tokenLabel', 'send.fields.token', 'unbindForm.token'],
+            // The asset route titles and Token fields on Execute contract, Send and the unbind form share the noun.
+            ['execute.tokenLabel', 'screen.routeRegistry.manageToken', 'screen.routeRegistry.tokenDetail', 'send.fields.token', 'unbindForm.token'],
             // Connect field help uses the shared field help label.
             ['extension.connect.aboutField', 'ui.field.about'],
             // The dApp connect page's network list and the hardware connect Networks tab and list.
@@ -691,8 +691,8 @@ describe('translations', () => {
             ['extension.connection.reload', 'home.sdkLoadFailure.reload'],
             // The empty token list on Gated publish and on the unbind form.
             ['gatedPublish.tokens.noneTitle', 'unbindForm.noTokensTitle'],
-            // The wallet menu reuses the label the same destination carries elsewhere.
-            ['governance.myDelegations', 'walletMenu.row.myDelegations'],
+            // The governance page, route title and wallet menu use the same My delegations destination name.
+            ['governance.myDelegations', 'screen.routeRegistry.governanceDelegations', 'walletMenu.row.myDelegations'],
             // Poll and History filters share the same all-status label.
             ['governance.statusFilter.all', 'history.filters.allStatuses'],
             // Closed is the same status on a poll and a swap.
@@ -764,6 +764,8 @@ describe('translations', () => {
             ['issue.section.description', 'routes.manageToken.description'],
             // The issue list summary and the duress settings action.
             ['issue.summary.set', 'settings.duress.set'],
+            // The Issue form heading and its route title name the same page.
+            ['issue.title', 'screen.routeRegistry.wizard'],
             // Locked recovery uses the same phrase title for its page and action.
             ['locked.forgot.phrase.pageTitle', 'locked.forgot.phrase.submit'],
             // The wallet menu reuses the label the same destination carries elsewhere.
@@ -778,8 +780,8 @@ describe('translations', () => {
             ['multisig.sessions.pillReady', 'multisig.sessions.tabReady'],
             // The Send page, its menu row and intent title, the token page's Send action and the multisig start action.
             ['multisig.start.actionSend', 'send.title', 'tokenDetail.actions.send', 'uri.intent.send', 'walletMenu.row.send'],
-            // The raw action tool in the palette, Settings and the wallet menu.
-            ['palette.createAdvanced.title', 'settings.developer.advancedAction', 'walletMenu.row.advancedAction'],
+            // The raw action tool in the palette, route title, Settings and the wallet menu share its name.
+            ['palette.createAdvanced.title', 'screen.routeRegistry.advanced', 'settings.developer.advancedAction', 'walletMenu.row.advancedAction'],
             // The wallet menu rows reuse the palette command they replace in search.
             ['palette.createDispenser.title', 'walletMenu.row.createDispenser'],
             // The wallet menu row, the palette entry it replaces in search and the Publish File form's label.
@@ -808,6 +810,14 @@ describe('translations', () => {
             ['scan.title', 'walletMenu.row.scan'],
             // The contact menu edits a saved contact while the trade terms row edits a trade's terms.
             ['screen.ContactsList.edit', 'screen.GiveGetQuick.edit'],
+            // Clearing delegation uses the same wording on the form and in the route title.
+            ['screen.DelegateVoteForm.clearVoteDelegation', 'screen.routeRegistry.governanceClearDelegation'],
+            // The hardware-backed wallet kind and its pairing route share the same title.
+            ['screen.routeRegistry.pairSigner', 'walletDetails.originLabel.connectedHardware'],
+            // The signature verification route and wallet menu row name the same destination.
+            ['screen.routeRegistry.verifySignature', 'walletMenu.row.verifySignature'],
+            // The Settings action and its route title use the same signer-pairing wording.
+            ['screen.Settings.useAnotherPhoneAsSigner', 'screen.routeRegistry.pairPartner'],
             // An empty value on Send's advanced options and in the unbind form's summary.
             ['send.advanced.none', 'unbindForm.none'],
             // The From address picker title on Send and on the unbind form.
