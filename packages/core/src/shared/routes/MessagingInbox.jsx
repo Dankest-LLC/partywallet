@@ -958,7 +958,7 @@ export function MessagingInbox({ walletId, activeAccountId, onCompose, onBack, i
                                                         : local.convName}
                                                 >
                                                     {ownerSet.has(c.counterparty) ? (
-                                                        <Fragment>{t('screen.CreateBetFeedForm.you', {}, 'You')}{' · '}<AddressText address={displayAddress(c.counterparty)} />
+                                                        <Fragment>{t('screen.CreateBetFeedForm.you', {}, 'You')}&nbsp;·&nbsp;<AddressText address={displayAddress(c.counterparty)} />
                                                         </Fragment>
                                                     ) : contactsByAddress[c.counterparty]
                                                         ? neutralizeControlText(contactsByAddress[c.counterparty], { maxLength: 255 })
