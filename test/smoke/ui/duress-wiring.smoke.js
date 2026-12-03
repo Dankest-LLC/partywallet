@@ -32,6 +32,10 @@ const rowSrc = readFileSync(
     join(wsRoot, 'packages', 'core', 'src', 'shared', 'components', 'settings', 'DuressPassphraseRow.jsx'),
     'utf8',
 );
+const rowEnglishSrc = readFileSync(
+    join(wsRoot, 'packages', 'core', 'src', 'i18n', 'locales', 'en', 'screens', 'g02a.js'),
+    'utf8',
+);
 const flowsIndex = readFileSync(
     join(wsRoot, 'packages', 'core', 'src', 'flows', 'index.js'),
     'utf8',
@@ -93,8 +97,13 @@ assert.match(rowSrc, /clearDuressPassphrase/, 'row imports clear');
 assert.match(rowSrc, /pass !== confirm/, 'set form requires matching confirm');
 assert.match(
     rowSrc,
-    /Passphrases do not match/,
-    'mismatch error copy present',
+    /t\('screen\.DuressPassphraseRow\.passphrasesDontMatch'/,
+    'mismatch error uses its translation key',
+);
+assert.match(
+    rowEnglishSrc,
+    /"screen\.DuressPassphraseRow\.passphrasesDontMatch": "Passphrases don't match\."/,
+    'mismatch error English copy is present',
 );
 // Errors surface through SettingsInlineForm, which draws the error
 // StatusMessage (role="alert" at runtime) above the form card. The storage-write failure records a "Try again" retry; the
