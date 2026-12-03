@@ -61,7 +61,7 @@ describe('betting history empty states', () => {
             bets: () => Promise.reject(new Error('explorer unavailable')),
         }));
         const shown = utils.container.textContent || '';
-        expect(shown).toMatch(/could not load positions for any of your addresses/i);
+        expect(shown).toMatch(/couldn't load positions for any of your addresses/i);
         expect(shown).not.toMatch(/no positions yet/i);
     });
 

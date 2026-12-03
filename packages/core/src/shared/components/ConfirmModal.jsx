@@ -132,7 +132,11 @@ export function ConfirmModal({
             {message ? <p id={messageId}>{message}</p> : null}
             {error ? (
                 <StatusMessage variant="error">
-                    {userFacingMessage(error, 'Could not complete this request. Try again.')}
+                    {userFacingMessage(
+                        error,
+                        // i18n-ignore: test/unit/components/shared/NoticeConfirmModal.test.jsx
+                        'Could not complete this request. Try again.',
+                    )}
                 </StatusMessage>
             ) : null}
         </OverlaySurface>

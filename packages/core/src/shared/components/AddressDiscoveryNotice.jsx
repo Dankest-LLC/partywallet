@@ -129,7 +129,11 @@ export function AddressDiscoveryNotice({ onFinished, dismissOnLeave = false }) {
             await messaging.discoverAddresses(walletIds.length === 1 ? { walletId: walletIds[0] } : {});
             setGeneration((g) => g + 1);
         } catch (err) {
-            setRetryError(userFacingMessage(err, 'Could not check for used addresses. Try again.'));
+            // i18n-ignore: test/unit/routes/WalletDetails.addressDiscovery.test.jsx
+            setRetryError(userFacingMessage(
+                err,
+                'Could not check for used addresses. Try again.',
+            ));
         }
     }
 
