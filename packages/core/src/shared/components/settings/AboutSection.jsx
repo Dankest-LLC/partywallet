@@ -61,19 +61,20 @@ import {
 } from '../../releaseFeed.js';
 import '../../../i18n/locales/en/history.js';
 import '../../../i18n/locales/en/settings.js';
+import '../../../i18n/locales/en/screens/g01d.js';
 
 export { parseReleaseFeed } from '../../releaseFeed.js';
 
 const PROBLEM_REPORT_URL = 'https://github.com/XChain-Platform/xchain-wallet/issues/new';
 const STORE_NAMES = Object.freeze({
-    chrome: 'Chrome Web Store',
-    firefox: 'Firefox Add-ons',
-    edge: 'Microsoft Edge Add-ons',
-    ios: 'App Store',
-    'macos-appstore': 'Mac App Store',
-    'android-play': 'Google Play',
-    'windows-store': 'Microsoft Store',
-    snap: 'Snap Store',
+    chrome: t('screen.AboutSection.chromeWebStore', {}, 'Chrome Web Store'),
+    firefox: t('screen.AboutSection.firefoxAddOns', {}, 'Firefox Add-ons'),
+    edge: t('screen.AboutSection.microsoftEdgeAddOns', {}, 'Microsoft Edge Add-ons'),
+    ios: t('screen.AboutSection.appStore', {}, 'App Store'),
+    'macos-appstore': t('screen.AboutSection.macAppStore', {}, 'Mac App Store'),
+    'android-play': t('screen.AboutSection.googlePlay', {}, 'Google Play'),
+    'windows-store': t('screen.AboutSection.microsoftStore', {}, 'Microsoft Store'),
+    snap: t('screen.AboutSection.snapStore', {}, 'Snap Store'),
 });
 const LIST_SURFACE = { border: '1px solid var(--xc-border)', borderRadius: 'var(--xc-radius-md)', background: 'var(--xc-surface)' };
 
@@ -115,7 +116,11 @@ export function AboutSection({
 
     async function fetchDump() {
         if (typeof messaging?.getDiagnosticDump !== 'function') {
-            throw new Error('Diagnostic dump is not available in this shell.');
+            throw new Error(t(
+                'screen.AboutSection.diagnosticDumpUnavailable',
+                {},
+                "Diagnostic dump isn't available in this shell.",
+            ));
         }
         const dump = await messaging.getDiagnosticDump();
         return JSON.stringify(prepareDiagnosticDump(dump, shell), null, 2);
@@ -150,6 +155,7 @@ export function AboutSection({
             if (preview === null) setPreview(text);
             const { ok } = await copyText(text);
             if (!ok) {
+                // i18n-ignore: test/unit/components/AboutSection.stability.test.jsx
                 throw new Error('Copy is not available here. Use Report a Problem to describe what happened.');
             }
             setStatus(t('settings.about.copiedBytes', { size: formatByteSize(text.length) }));
@@ -157,7 +163,11 @@ export function AboutSection({
             haptic.tap();
         } catch (err) {
             retryRef.current = handleCopyDiagnostics;
-            setError(userFacingMessage(err, 'Could not copy diagnostics.'));
+            setError(userFacingMessage(err, t(
+                'screen.AboutSection.couldNotCopyDiagnostics',
+                {},
+                "Couldn't copy diagnostics.",
+            )));
             haptic.error();
         } finally {
             setBusy(false);
@@ -171,7 +181,11 @@ export function AboutSection({
             globalThis.open?.(PROBLEM_REPORT_URL, '_blank', 'noopener,noreferrer');
         } catch (err) {
             retryRef.current = handleReportProblem;
-            setError(userFacingMessage(err, 'Could not open the problem report.'));
+            setError(userFacingMessage(err, t(
+                'screen.AboutSection.couldNotOpenProblemReport',
+                {},
+                "Couldn't open the problem report.",
+            )));
             haptic.error();
         }
     }
@@ -191,7 +205,11 @@ export function AboutSection({
                     typeof result.getUpdate !== 'function' || typeof result.storeName !== 'string'
                 ))
             ) {
-                throw new Error('invalid update result');
+                throw new Error(t(
+                    'screen.AboutSection.invalidUpdateResult',
+                    {},
+                    'invalid update result',
+                ));
             }
             setUpdateResult(result);
             haptic.tap();
@@ -245,10 +263,11 @@ export function AboutSection({
                             <ToggleRow
                                 embedded
                                 label={t('settings.about.checkForNewVersions')}
-                                help={
-                                    'Checks our download site once a day and alerts you to new versions.'
-                                    + ' Downloading and installing stay up to you, and the check sends no wallet data.'
-                                }
+                                help={t(
+                                    'screen.AboutSection.updateCheckHelp',
+                                    {},
+                                    'Checks our download site once a day and alerts you to new versions. Downloading and installing stay up to you, and the check sends no wallet data.',
+                                )}
                                 checked={updateCheck}
                                 onChange={(next) => {
                                     setUpdateNoticeEnabled(next);
@@ -468,7 +487,9 @@ export async function detectRunningChannel(shell, env = globalThis) {
 async function readReleaseFeedText(env) {
     const hostedSource = getReleaseFeedSource();
     if (hostedSource) return hostedSource();
-    if (typeof env.fetch !== 'function') throw new Error('update feed unavailable');
+    if (typeof env.fetch !== 'function') {
+        throw new Error(t('screen.AboutSection.updateFeedUnavailable', {}, 'update feed unavailable'));
+    }
     const response = await env.fetch(WALLET_RELEASE_FEED_URL, {
         method: 'GET',
         cache: 'no-store',
@@ -476,14 +497,16 @@ async function readReleaseFeedText(env) {
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
     });
-    if (!response?.ok) throw new Error('update feed unavailable');
+    if (!response?.ok) {
+        throw new Error(t('screen.AboutSection.updateFeedUnavailable', {}, 'update feed unavailable'));
+    }
     return response.text();
 }
 
 async function fetchReleaseFeed(env) {
     const text = await readReleaseFeedText(env);
     if (typeof text !== 'string' || text.length > UPDATE_FEED_MAX_BYTES) {
-        throw new Error('invalid update feed');
+        throw new Error(t('screen.AboutSection.invalidUpdateFeed', {}, 'invalid update feed'));
     }
     return parseReleaseFeed(JSON.parse(text));
 }
@@ -492,12 +515,18 @@ function updateActionFor(channel, url, env) {
     if (channel === 'desktop-direct') {
         return async () => {
             if (typeof env.xchainWalletUpdater?.install !== 'function') {
-                throw new Error('desktop updater unavailable');
+                throw new Error(t(
+                    'screen.AboutSection.desktopUpdaterUnavailable',
+                    {},
+                    'desktop updater unavailable',
+                ));
             }
             // Main's download step runs its own update check first, so one call
             // is the whole update; a refusal comes back as ok false, not a throw.
             const outcome = await env.xchainWalletUpdater.install('download');
-            if (outcome?.ok === false) throw new Error('desktop update failed');
+            if (outcome?.ok === false) {
+                throw new Error(t('screen.AboutSection.desktopUpdateFailed', {}, 'desktop update failed'));
+            }
         };
     }
     return () => openExternal(url, env);
@@ -547,7 +576,8 @@ function withoutFileName(description) {
 
 /** Shell name for display; a Capacitor build reports its OS, not the "web" shell it wraps. */
 function platformLabel(shell) {
-    return nativePlatformName() || (shell === 'popup' ? 'extension' : shell);
+    return nativePlatformName()
+        || (shell === 'popup' ? t('screen.AboutSection.extension', {}, 'extension') : shell);
 }
 
 function prepareDiagnosticDump(dump, shell) {
