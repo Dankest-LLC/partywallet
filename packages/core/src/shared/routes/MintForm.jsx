@@ -934,13 +934,13 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
             addressRoom: addressRoom == null ? '' : formatWithThousands(addressRoom),
         };
         if (addressMintStatus === 'loading') {
-            mintBalanceText = t('screen.MintForm.availableWithHistoryLoading', balanceVars, '{amount} {tick} available to mint, {cap} per address in total (mint history loading)');
+            mintBalanceText = t('screen.MintForm.availableWithHistoryLoading', { amount: balanceVars.amount, tick: balanceVars.tick, cap: balanceVars.cap }, '{amount} {tick} available to mint, {cap} per address in total (mint history loading)');
         } else if (addressMintStatus === 'loaded') {
-            mintBalanceText = t('screen.MintForm.availableWithAddressRoom', balanceVars, '{amount} {tick} available to mint, {addressRoom} left for this address');
+            mintBalanceText = t('screen.MintForm.availableWithAddressRoom', { amount: balanceVars.amount, tick: balanceVars.tick, addressRoom: balanceVars.addressRoom }, '{amount} {tick} available to mint, {addressRoom} left for this address');
         } else if (addressMintStatus === 'failed') {
-            mintBalanceText = t('screen.MintForm.availableWithAddressCap', balanceVars, '{amount} {tick} available to mint, {cap} per address in total');
+            mintBalanceText = t('screen.MintForm.availableWithAddressCap', { amount: balanceVars.amount, tick: balanceVars.tick, cap: balanceVars.cap }, '{amount} {tick} available to mint, {cap} per address in total');
         } else {
-            mintBalanceText = t('screen.MintForm.availableToMint', balanceVars, '{amount} {tick} available to mint');
+            mintBalanceText = t('screen.MintForm.availableToMint', { amount: balanceVars.amount, tick: balanceVars.tick }, '{amount} {tick} available to mint');
         }
     } else if (!mintBalanceText && addressMintStatus === 'loading') {
         mintBalanceText = t('screen.MintForm.addressCapHistoryLoading', { cap: formatWithThousands(addressCap) }, '{cap} per address in total (mint history loading)');
