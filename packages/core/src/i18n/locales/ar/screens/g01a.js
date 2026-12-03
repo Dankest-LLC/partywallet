@@ -57,7 +57,7 @@ const messages = {
     'screen.AmountField.approximateAmount': '≈ {amount} {unit}',
     'screen.AmountField.approximateDexAmount': '≈ {amount} {unit} · سعر DEX',
     'screen.BalanceList.openDetails': 'افتح تفاصيل {name}',
-    'screen.BalanceList.quantitySpeech': '{partial, select, true {على الأقل } other {}}{amount} {ticker}{pending, select, true { مؤكد} other {}}',
+    'screen.BalanceList.quantitySpeech': '{partial, select, true {على الأقل } other {}}{amount} {ticker}{pending, select, true { قيد الانتظار} other {}}',
     'screen.BalanceList.pendingSpeech': '{amount} {ticker} قيد الانتظار',
     'screen.BalanceList.fiatSpeech': '{partial, select, true {على الأقل } other {}}{amount}{market, select, true {، بسعر DEX} other {}}',
     'screen.BalanceList.balanceHidden': 'الرصيد مخفي',
