@@ -34,12 +34,13 @@ const PROTECTED_NAMES = new Set([
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
-    'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'JavaScript',
+    'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'JavaScript', 'Ed25519', 'Unix',
+    'meta.name', 'meta.description', ' meta ',
 ]);
 const TRANSLATED_UI_WORDS = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
-    'DUE', 'SENT', 'FAILED', 'PENDING',
+    'DUE', 'SENT', 'FAILED', 'PENDING', 'ID', 'NOT',
 ]);
 
 function namespaceNames(modules) {
