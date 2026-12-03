@@ -804,6 +804,8 @@ describe('translations', () => {
             ['routes.manageToken.unbindController', 'unbindForm.label'],
             // The wallet menu reuses the label the same destination carries elsewhere.
             ['scan.title', 'walletMenu.row.scan'],
+            // The contact menu edits a saved contact while the trade terms row edits a trade's terms.
+            ['screen.ContactsList.edit', 'screen.GiveGetQuick.edit'],
             // An empty value on Send's advanced options and in the unbind form's summary.
             ['send.advanced.none', 'unbindForm.none'],
             // The From address picker title on Send and on the unbind form.
