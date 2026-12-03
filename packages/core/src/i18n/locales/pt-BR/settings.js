@@ -647,6 +647,7 @@ const messages = {
     "settings.duress.couldNotRemove":
         "Este dispositivo não removeu a senha secreta de coação, então ela continua definida. Tente novamente para removê-la.",
     "settings.safety.autoLockTimeout": "Tempo para o bloqueio automático",
+    "settings.safety.never": "Nunca",
     "settings.safety.neverUntilAppCloses": "Nunca",
     "settings.safety.minutesCustom": "{autolockMinutes} minutos (personalizado)",
     "settings.safety.newRecipientTestSendWarning": "Aviso de envio de teste para novo destinatário",
