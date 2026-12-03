@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 const read = (rel) => readFileSync(resolve(process.cwd(), 'packages/core/src/shared', rel), 'utf8');
 
-const DONE_LABEL = String.raw`(?:Done|\{t\('common\.done'\)\})`;
+const DONE_LABEL = String.raw`(?:Done|\{t\('common\.done'\)\}|\{t\('common\.done', (?:undefined|\{\}), 'Done'\)\})`;
 
 /** Attribute text of every <Button> whose children are only the Done label. */
 function doneButtons(source) {
