@@ -19,7 +19,7 @@ const messages = {
     'screen.LargeMultiSend.line': '行',
     'screen.LargeMultiSend.mergeDuplicates': '重複を統合',
     'screen.LargeMultiSend.networkFee': '見積ネットワーク手数料',
-    'screen.LargeMultiSend.noStoppedReason': 'ウォレットは理由を受信しませんでした。',
+    'screen.LargeMultiSend.noStoppedReason': 'ウォレットから停止理由を取得できませんでした。',
     'screen.LargeMultiSend.openJob': 'ジョブを開く',
     'screen.LargeMultiSend.paletteSubtitle': 'CSVリストを再開可能なバッチに分けて送信',
     'screen.LargeMultiSend.pageCount': '{count}ページ中{page}ページ',
