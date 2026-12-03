@@ -2264,7 +2264,7 @@ export function StakingForm({
                     />
                 ) : null}
 
-                {cfg.amount === 'balance' ? ( // i18n-ignore: test/smoke/staking/stake-form.smoke.js
+                {cfg.amount === 'balance' ? (
                     <AmountField
                         label={t('send.fields.amount', undefined, 'Amount')}
                         help={cfg.amountHelp}
