@@ -94,7 +94,7 @@ const UNRESOLVED = new Map([
         "LIST_ACTIONS actionLabel beside it: 'Share List' or 'Transfer List', both Title Case"],
     ['packages/core/src/shared/routes/MultisigSigningSession.jsx :: title :: {title}',
         'screenFor(title) takes multisig.start.pickActionTitle or pickMultisigTitle, both Title Case'],
-    ["packages/core/src/shared/routes/PairPartnerWallet.jsx :: button :: {lane.cta || 'Pair'}",
+    ["packages/core/src/shared/routes/PairPartnerWallet.jsx :: button :: {lane.cta || t('screen.PairPartnerWallet.pair', {}, 'Pair')}",
         'lane.cta is flows.pairPartner.pairSigner or pairWatcher, both Title Case'],
     ['packages/core/src/shared/routes/StakingForm.jsx :: title :: {pageTitle}',
         "ACTIONS labels (Stake, Unstake, Claim, Delegate, Revoke) or STAKING_ACTIONS reviewTitle run through titleCase, all Title Case"],
