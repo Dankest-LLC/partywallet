@@ -110,6 +110,9 @@ const messages = {
     'locked.autopay.stopAria': '停止自动支付',
     'locked.autopay.stopFailed': '无法停止自动支付。请重试。',
     'locked.thisPermanentlyDeletesEveryWallet2': '这会永久删除此设备上保存在此应用中的所有钱包，包括恢复信息、账户、地址和排队中的交易。请确保您已保存所需的每条助记词或备份文件。此操作无法撤销。',
+    'locked.LockedBiometricUnavailable': '生物识别解锁不可用。请使用您的钱包密码。',
+    'locked.LockedPassphraseMismatch': '该口令与此钱包不匹配。请检查后重试。',
+    'locked.LockedSavePassphraseError': '无法保存钱包口令。请检查后重试。',
 };
 addEnglish(messages);
 export default messages;

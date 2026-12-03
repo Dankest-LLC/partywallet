@@ -117,6 +117,9 @@ const messages = {
     'locked.autopay.stopAria': "자동 결제 중지",
     'locked.autopay.stopFailed': "자동 결제를 중지할 수 없습니다. 다시 시도하세요.",
     'locked.thisPermanentlyDeletesEveryWallet2': "이 기기의 이 앱에 저장된 모든 지갑을 복구 정보, 계정, 주소 및 대기 중인 거래와 함께 영구적으로 삭제합니다. 필요한 모든 복구 문구나 백업 파일을 가지고 있는지 확인하세요. 이 작업은 되돌릴 수 없습니다.",
+    'locked.LockedBiometricUnavailable': "생체 인식 잠금 해제를 사용할 수 없습니다. 지갑 비밀번호를 사용하세요.",
+    'locked.LockedPassphraseMismatch': "해당 암호 문구가 이 지갑과 일치하지 않습니다. 확인한 후 다시 시도하세요.",
+    'locked.LockedSavePassphraseError': "지갑의 암호 문구를 저장할 수 없습니다. 확인한 후 다시 시도하세요.",
 };
 
 export default messages;
