@@ -49,6 +49,7 @@ import { ROW, ROW_HINT, SettingsInlineForm } from './_settingsPrimitives.jsx';
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/send.js';
 import '../../../i18n/locales/en/settings.js';
+import '../../../i18n/locales/en/screens/g01d.js';
 
 // `direct` is the Biometric unlock page of its own: when the device supports it
 // and it is off, the page lands straight on the enable form (no Enable button
@@ -102,8 +103,9 @@ export function BiometricRow({ direct = false, bare = false, onEnabled } = {}) {
                 if (!cancelled && generation === probeGeneration) {
                     setDescription({
                         supported: false,
+                        // i18n-ignore: test/unit/components/ConnectedSitesSection.stability.test.jsx
                         reason: 'Could not check biometric unlock on this device.',
-                        mechanism: 'device unlock',
+                        mechanism: t('screen.BiometricRow.deviceUnlock', {}, 'device unlock'),
                         wrapNote: '',
                     });
                 }
@@ -142,10 +144,14 @@ export function BiometricRow({ direct = false, bare = false, onEnabled } = {}) {
             // as it was, with no error.
             if (err?.name === 'BiometricCancelledError') return;
             if (err?.name === 'InvalidPasswordError') {
-                setError('Incorrect wallet password.');
+                setError(t('settings.security.biometricWrongPassword', {}, 'Incorrect wallet password.'));
             } else {
                 retryRef.current = doEnable;
-                setError(userFacingMessage(err, 'Biometric enrolment failed.'));
+                setError(userFacingMessage(err, t(
+                    'screen.BiometricRow.biometricEnrolmentFailed',
+                    {},
+                    'Biometric enrolment failed.',
+                )));
             }
         } finally {
             setBusy(false);
@@ -171,11 +177,13 @@ export function BiometricRow({ direct = false, bare = false, onEnabled } = {}) {
         try {
             await clearBiometricCredential();
             if (isBiometricRegistered()) {
+                // i18n-ignore: test/unit/components/LockSettingsRows.test.jsx
                 throw new Error('Biometric unlock could not be disabled.');
             }
             refreshRegistered();
         } catch (err) {
             retryRef.current = handleDisable;
+            // i18n-ignore: test/unit/components/LockSettingsRows.test.jsx
             setError(userFacingMessage(err, 'Biometric unlock could not be disabled.'));
         } finally {
             setBusy(false);
@@ -227,6 +235,7 @@ export function BiometricRow({ direct = false, bare = false, onEnabled } = {}) {
                     ) : null}
                 </div>
                 <div style={{ display: 'flex', gap: 'var(--xc-space-2)' }}>
+                    {/* i18n-ignore: internal value, not rendered */}
                     <Button type="button" size="sm" variant="secondary" icon={<Icon.RefreshIcon />} onClick={() => { setEnrolAction('reenrol'); setError(null); }}>
                         {t('settings.biometric.reEnrolAction')}
                     </Button>
@@ -315,6 +324,7 @@ export function BiometricRow({ direct = false, bare = false, onEnabled } = {}) {
                 size="sm"
                 variant="secondary"
                 icon={<Icon.CheckIcon />}
+                // i18n-ignore: internal value, not rendered
                 onClick={() => setEnrolAction('enable')}
             >
                 {t('settings.biometric.enable')}
