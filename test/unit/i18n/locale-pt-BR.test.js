@@ -111,7 +111,7 @@ const sdkActionNames = new Set([
 const translatedUiLabels = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
-    'DUE', 'SENT', 'FAILED', 'PENDING', 'NOT',
+    'DUE', 'SENT', 'FAILED', 'PENDING', 'NOT', 'BEFORE',
 ]);
 const protectedNames = [
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',

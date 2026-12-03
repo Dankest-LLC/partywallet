@@ -952,10 +952,9 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
 
             {/* Optional sections; the fields inside drop their own
                 Optional tags, as the standard asks. */}
-            {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
             <FormSection
                 id="rules"
-                title="Rules to Pass"
+                title={t('screen.CreatePollForm.rulesToPass', {}, 'Rules to Pass')}
                 icon={Icon.VerifyIcon}
                 optional
                 {...formSections.bind('rules')}
@@ -981,10 +980,9 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                     value={decideThreshold} onChange={(e) => setDecideThreshold(e.target.value)} inputMode="decimal" autoComplete="off" />
             </FormSection>
 
-            {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
             <FormSection
                 id="deposit"
-                title="Deposit"
+                title={t('execute.deposit', {}, 'Deposit')}
                 icon={Icon.DollarIcon}
                 optional
                 {...formSections.bind('deposit')}
@@ -1002,10 +1000,9 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                     balanceText={xchainBalance == null ? undefined : t('screen.CreatePollForm.xchainAvailable', { balance: formatWithThousands(xchainBalance) }, '{balance} XCHAIN available')} />
             </FormSection>
 
-            {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
             <FormSection
                 id="contract"
-                title="Run a Contract When It Ends"
+                title={t('screen.CreatePollForm.runContractWhenItEnds', {}, 'Run a Contract When It Ends')}
                 icon={Icon.ContractIcon}
                 optional
                 {...formSections.bind('contract')}
@@ -1043,9 +1040,8 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                             onMax={maxGasEscrow === null ? undefined : () => setGasEscrow(maxGasEscrow)}
                             maxDisabled={maxGasEscrow === null}
                             balanceText={xchainBalance == null ? undefined : t('screen.CreatePollForm.xchainAvailable', { balance: formatWithThousands(xchainBalance) }, '{balance} XCHAIN available')} />
-                        {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
                         {timelockActive ? (
-                            <Input label="Delay before the call runs" help={t('screen.CreatePollForm.callbackDelayHelp', {}, 'Blocks between the poll closing and the contract running. A delay gives holders time to react to a result before it takes effect.')}
+                            <Input label={t('screen.CreatePollForm.delayBeforeCallRuns', {}, 'Delay before the call runs')} help={t('screen.CreatePollForm.callbackDelayHelp', {}, 'Blocks between the poll closing and the contract running. A delay gives holders time to react to a result before it takes effect.')}
                                 value={callbackDelayBlocks} onChange={(e) => setCallbackDelayBlocks(e.target.value)} inputMode="numeric" autoComplete="off" />
                         ) : null}
                         {/* The note sits in the one warning card; any rule it still misses is one danger notice beside it, never a box in the card. */}

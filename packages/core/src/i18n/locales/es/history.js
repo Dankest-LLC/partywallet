@@ -114,6 +114,9 @@ const messages = {
     'history.resizeList': 'Cambiar el tamaño de la lista del historial',
     'history.resizeListHint': 'Arrastra para cambiar el tamaño de la lista del historial o pulsa Intro para restablecerlo.',
     'history.listLabel': 'Entradas del historial',
+    'history.filters.typeDispense': 'Dispensación',
+    'history.filters.typeAnnouncement': 'Anuncio',
+    'history.filters.typeCrossChainLink': 'Vínculo entre cadenas',
 };
 
 export default messages;

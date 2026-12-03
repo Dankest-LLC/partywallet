@@ -37,7 +37,7 @@ function buttonWith(source, marker) {
 // with an icon and a Title Case verb), passed as FormFrame's `action`.
 const FORM_ACTIONS = [
     ['DispenserForm', 'Create Dispenser'],
-    ['DeployContractForm', 'Publish Contract'],
+    ['DeployContractForm', "\\{t\\('screen\\.DeployContractForm\\.publishContract', \\{\\}, 'Publish Contract'\\)\\}"],
     ['ExecuteContractForm', "\\{t\\('execute\\.callContract'\\)\\}"],
     ['ContractFundsForm', '\\{verb\\}'],
     // The one Staking form names its action from the action table

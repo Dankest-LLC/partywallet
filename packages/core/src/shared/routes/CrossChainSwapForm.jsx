@@ -1171,9 +1171,8 @@ export function CrossChainSwapForm({ walletId, onBack }) {
                             />
                         )}
                         {/* No Get network field; the get token decides it. */}
-                        {/* i18n-ignore: test/unit/routes/tokenIssuance.mobileLayout.test.js */}
                         <AddressField
-                            label="Receive at"
+                            label={t('screen.CrossChainOrderForm.receiveAt2', {}, 'Receive at')}
                             icon="addresses"
                             help={receiveHelp}
                             value={getAddress}
@@ -1228,9 +1227,8 @@ export function CrossChainSwapForm({ walletId, onBack }) {
         <>
                         {/* Allow and block lists (give-network lists, as on Swap) are
                             picker fields like Token, never grey buttons. */}
-                        {/* i18n-ignore: test/unit/routes/sharedButtonUsage.test.js */}
                         <ListField
-                            label="Allow list"
+                            label={t('issue.allowList', {}, 'Allow list')}
                             help={t('screen.CrossChainSwapForm.onlyAddressesOnThisListCanMatchThe', {}, "Only addresses on this list can match the swap. Pick an address list you published in My Lists on the give network.")}
                             placeholder={t('issue.listNoneSet', {}, "None set")}
                             valueText={pickedListText(allowListIdx, allowListPick)}
@@ -1238,9 +1236,8 @@ export function CrossChainSwapForm({ walletId, onBack }) {
                             onClear={() => setAllowListIdx('')}
                             clearLabel={t('screen.CreateBetFeedForm.clearAllowList', {}, "Clear allow list")}
                         />
-                        {/* i18n-ignore: test/unit/routes/sharedButtonUsage.test.js */}
                         <ListField
-                            label="Block list"
+                            label={t('issue.blockList', {}, 'Block list')}
                             help={t('screen.CrossChainSwapForm.addressesOnThisListCanTMatchThe', {}, "Addresses on this list can't match the swap. Pick an address list you published in My Lists on the give network.")}
                             placeholder={t('issue.listNoneSet', {}, "None set")}
                             valueText={pickedListText(blockListIdx, blockListPick)}
