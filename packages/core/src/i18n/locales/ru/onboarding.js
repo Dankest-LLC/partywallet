@@ -32,6 +32,19 @@ const messages = {
     "onboarding.connectHardwareWallet": "Подключить аппаратный кошелек",
     "onboarding.settingUpDemo": "Подготовка демо-режима…",
     "onboarding.tryInDemoMode": "Попробовать демо-режим",
+    "onboarding.OnboardingYourWallet": "Ваш кошелёк",
+    "onboarding.OnboardingYourWalletBody": "XChain Platform предоставляет кошелёк, которым управляете только вы. Ваши активы остаются в своих блокчейнах, а ваши ключи подтверждают каждую транзакцию. XChain Platform не может получить доступ к вашим средствам или заморозить их.",
+    "onboarding.OnboardingRecoveryPhraseBody": "При создании кошелька вы получите фразу восстановления. Храните её без подключения к сети и никому не сообщайте. С её помощью можно восстановить кошелёк на новом устройстве.",
+    "onboarding.OnboardingReviewFirst": "Сначала проверьте",
+    "onboarding.OnboardingReviewFirstBody": "Подтверждённую транзакцию в блокчейне нельзя отменить. Перед подтверждением отправки проверьте сеть, адрес и сумму.",
+    "onboarding.OnboardingSupportedNetworks": "Поддерживаемые сети",
+    "onboarding.OnboardingSupportedNetworksBody": "Используйте XChain Platform в сетях Bitcoin, Litecoin и Dogecoin, которые поддерживаются сейчас. Здесь для каждой сети используются отдельные адреса, чтобы вы всегда понимали, в какой сети выполняете действие.",
+    "onboarding.OnboardingReviewTermsError": "Чтобы продолжить, просмотрите все условия лицензии.",
+    "onboarding.OnboardingAcceptTermsError": "Чтобы продолжить, установите флажок «Я прочитал и согласен с этими условиями».",
+    "onboarding.OnboardingDemoUnavailableError": "В этой версии приложения демо-режим недоступен.",
+    "onboarding.OnboardingStartDemoError": "Не удалось запустить демо-режим.",
+    "onboarding.OnboardingConfirmDemoClearedError": "Не удалось подтвердить, что демо-кошелёк очищен. Перезагрузите приложение и повторите попытку.",
+    "onboarding.OnboardingClearDemoError": "Не удалось очистить демо-кошелёк.",
 };
 
 export default messages;
