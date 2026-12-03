@@ -35,7 +35,7 @@ const messages = {
     'contacts.profile.error.birthday': '実在する日付の月と日を選択してください。',
     'contacts.profile.error.postalEmpty': 'この郵便住所を1行以上入力してください。',
     'contacts.profile.error.tooLong': '{max, number}文字以内にしてください。',
-    'contacts.profile.error.needsDetail': 'アドレスまたは連絡先情報を追加してください。',
+    'contacts.profile.error.needsDetail': '暗号資産アドレスまたは連絡先情報を追加してください。',
     'contacts.profile.view.contactInfo': '連絡先情報',
     'contacts.profile.editLine': '名前、アイコン、メモ、連絡先情報を変更',
     'contacts.exportCard.action': '連絡先カードをエクスポート',
@@ -62,7 +62,7 @@ const messages = {
     'contacts.import.include': 'この連絡先をインポート',
     'contacts.import.mergeInto': '{name}の連絡先に統合',
     'contacts.import.keepBoth': '両方を保存',
-    'contacts.import.addsAddress': 'アドレスを追加',
+    'contacts.import.addsAddress': '暗号資産アドレスを追加',
     'contacts.import.addsFields':
         '{count, plural, one {#件の項目を追加} other {#件の項目を追加}}',
     'contacts.import.photos': '連絡先の写真',
