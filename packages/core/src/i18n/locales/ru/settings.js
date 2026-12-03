@@ -595,6 +595,7 @@ const messages = {
     'settings.duress.notSaved': 'Устройство не сохранило парольную фразу принуждения. Она действует до закрытия приложения, а затем исчезнет. Повторите попытку, чтобы сохранить ее.',
     'settings.duress.couldNotRemove': 'Устройство не удалило парольную фразу принуждения, поэтому она остается заданной. Повторите попытку удаления.',
     'settings.safety.autoLockTimeout': 'Время до автоблокировки',
+    'settings.safety.never': 'Никогда',
     'settings.safety.neverUntilAppCloses': 'Никогда',
     'settings.safety.minutesCustom': '{autolockMinutes} мин (свое значение)',
     'settings.safety.newRecipientTestSendWarning': 'Пробная отправка новому получателю',

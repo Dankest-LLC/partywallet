@@ -643,6 +643,7 @@ const messages = {
     'settings.duress.notSaved': 'このデバイスは強要時のパスフレーズを保存しませんでした。アプリを閉じるまでは有効ですが、その後は消えます。保持するにはもう一度お試しください。',
     'settings.duress.couldNotRemove': 'このデバイスは強要時のパスフレーズを削除しなかったため、設定されたままです。削除するにはもう一度お試しください。',
     'settings.safety.autoLockTimeout': '自動ロックまでの時間',
+    'settings.safety.never': 'ロックしない',
     'settings.safety.neverUntilAppCloses': 'ロックしない',
     'settings.safety.minutesCustom': '{autolockMinutes}分（カスタム）',
     'settings.safety.newRecipientTestSendWarning': '新しい受取先へのテスト送金の警告',

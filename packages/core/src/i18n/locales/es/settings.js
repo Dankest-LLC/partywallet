@@ -585,6 +585,7 @@ const messages = {
     'settings.duress.notSaved': 'Este dispositivo no guardó la frase de contraseña de coacción. Funcionará hasta que se cierre la aplicación y luego desaparecerá. Inténtalo de nuevo para conservarla.',
     'settings.duress.couldNotRemove': 'Este dispositivo no eliminó la frase de contraseña de coacción, por lo que sigue configurada. Inténtalo de nuevo para eliminarla.',
     'settings.safety.autoLockTimeout': 'Tiempo hasta el bloqueo automático',
+    'settings.safety.never': 'Nunca',
     'settings.safety.neverUntilAppCloses': 'Nunca',
     'settings.safety.minutesCustom': '{autolockMinutes} minutos (personalizado)',
     'settings.safety.newRecipientTestSendWarning': 'Envío de prueba a destinatarios nuevos',
