@@ -148,7 +148,7 @@ const messages = {
     'screen.psbtSignForm.parseNetworkFailed': 'Не удалось разобрать транзакцию для этой сети.',
     'screen.psbtSignForm.addressRequired': 'Выберите адрес для подписи.',
     'screen.psbtSignForm.addressSignsNone': 'Выбранный адрес не подписывает ни один вход этой транзакции. Выберите другой адрес или другую транзакцию.',
-    'screen.psbtSignForm.hardwareNotReady': 'Аппаратный кошелёк ещё не готов. Подключите и разблокируйте устройство.',
+    'screen.psbtSignForm.hardwareNotReady': 'Аппаратное устройство подписи ещё не готово. Подключите и разблокируйте устройство.',
     'screen.psbtSignForm.title': 'Подписание транзакции',
     'screen.psbtSignForm.signingAddressTitle': 'Адрес для подписи',
     'screen.psbtSignForm.signedBy': 'Подписано адресом',
