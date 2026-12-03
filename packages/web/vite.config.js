@@ -447,11 +447,15 @@ export default defineConfig({
     // only WalletUtils (pure PSBT helpers), never an explorer or encoder
     // client, so pre-bundling it hands the dev shell no path to a live SDK and
     // the flag above still decides that alone.
+    // bind_action_carrier.js and bind_reveal_inputs.js are deep CJS files the
+    // large multi-send runner imports, and hostBridge loads that runner at
+    // start-up. Served raw their named exports are missing and the session
+    // read fails into the Wallet Unavailable screen.
     // The real-SDK venue also pre-bundles the pre-flight amount validators that
     // hostBridge loads by path; off the flag that load fails and reports pass through.
     optimizeDeps: process.env.VITE_XCHAIN_REAL_SDK === '1'
-        ? { include: ['xchain-sdk', 'xchain-sdk/src/wallet.js', 'xchain-sdk/src/preflight/numeric.js', 'xchain-sdk/src/preflight/checks/amount_format.js'] }
-        : { include: ['xchain-sdk/src/wallet.js'], exclude: ['xchain-sdk'] },
+        ? { include: ['xchain-sdk', 'xchain-sdk/src/wallet.js', 'xchain-sdk/src/carrier/bind_action_carrier.js', 'xchain-sdk/src/carrier/bind_reveal_inputs.js', 'xchain-sdk/src/preflight/numeric.js', 'xchain-sdk/src/preflight/checks/amount_format.js'] }
+        : { include: ['xchain-sdk/src/wallet.js', 'xchain-sdk/src/carrier/bind_action_carrier.js', 'xchain-sdk/src/carrier/bind_reveal_inputs.js'], exclude: ['xchain-sdk'] },
     // Old-but-capable WebViews (below the soft floor in
     // src/platform/webviewFloor.js) drop any declaration that uses
     // `color-mix()`; this appends an `@supports not (...)` copy of each
