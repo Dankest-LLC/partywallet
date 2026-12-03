@@ -35,6 +35,12 @@ const allowedLatinTechnicalTokens = new Set([
     'json', 'txt', 'xchain-wallet', 'xchain',
 ]);
 const allowedLatinWordsByKey = new Map([
+    ['contacts.exportCard.actionLine', new Set(['vCard'])],
+    ['contacts.profile.error.email', new Set(['name'])],
+    ['contacts.settings.csvAddressesOnly', new Set(['vCard'])],
+    ['contacts.settings.exportRowLine', new Set(['vCard'])],
+    ['contacts.settings.importRowLine', new Set(['vCard'])],
+    ['contacts.settings.vcardFile', new Set(['vCard'])],
     ['screen.CoSignerAccountList.resizeHint', new Set(['Enter'])],
     ['screen.ContactsSection.unsupportedAddressNetwork', new Set([
         'bitcoin', 'dogecoin', 'litecoin',
@@ -82,7 +88,7 @@ const expectedNamespaces = [
     'addressDiscovery.js', 'addressList.js', 'addressPreferences.js', 'adsNotice.js',
     'airdrop.js', 'alerts.js', 'backupReminder.js', 'balanceList.js', 'balances.js',
     'batch.js', 'betCreate.js', 'bridgeOrigin.js', 'coSigner.js', 'commandPalette.js',
-    'common.js', 'components.js', 'composeMessage.js', 'confirmStandard.js',
+    'common.js', 'components.js', 'composeMessage.js', 'confirmStandard.js', 'contacts.js',
     'createWallet.js', 'crossChainOrder.js', 'crossChainSwap.js', 'demo.js',
     'desktopUpdate.js', 'dispenserExplorer.js', 'dispenserForm.js', 'errors.js',
     'execute.js', 'extension.js', 'firstPaint.js', 'flows.js', 'gatedPublish.js',

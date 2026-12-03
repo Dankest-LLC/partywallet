@@ -25,6 +25,30 @@ const translatedUiLabels = new Set([
     'DUE', 'SENT', 'FAILED', 'PENDING', 'ID', 'MB', 'US', 'NOT',
 ]);
 const protectedIdentifiersByKey = new Map([
+    ['contacts.exportCard.actionLine', {
+        identifiers: ['vCard'],
+        reason: 'vCard is a file format name.',
+    }],
+    ['contacts.profile.error.email', {
+        identifiers: ['name'],
+        reason: 'name is the local part of an example email address.',
+    }],
+    ['contacts.settings.csvAddressesOnly', {
+        identifiers: ['vCard'],
+        reason: 'vCard is a file format name.',
+    }],
+    ['contacts.settings.exportRowLine', {
+        identifiers: ['vCard'],
+        reason: 'vCard is a file format name.',
+    }],
+    ['contacts.settings.importRowLine', {
+        identifiers: ['vCard'],
+        reason: 'vCard is a file format name.',
+    }],
+    ['contacts.settings.vcardFile', {
+        identifiers: ['vCard'],
+        reason: 'vCard is a file format name.',
+    }],
     ['screen.CoSignerAccountList.resizeHint', {
         identifiers: ['Enter'],
         reason: 'Enter is a keyboard key label.',
@@ -65,6 +89,12 @@ const translatedProtectedNamesByKey = new Map([
     }],
 ]);
 const russianPluralCategoryKeys = new Set([
+    'contacts.import.addsFields',
+    'contacts.import.couldNotSave',
+    'contacts.import.done',
+    'contacts.import.fields',
+    'contacts.import.refused',
+    'contacts.import.summary',
     'shell.queuedBroadcastBanner.retryAfter',
     'shell.queuedBroadcastBanner.transactionsReady',
     'screen.CoSignerPolicyEditor.addressCount',
