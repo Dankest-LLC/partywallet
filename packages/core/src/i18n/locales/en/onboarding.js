@@ -45,6 +45,25 @@ const messages = {
     'onboarding.connectHardwareWallet': 'Connect Hardware Wallet',
     'onboarding.settingUpDemo': 'Setting Up Demo…',
     'onboarding.tryInDemoMode': 'Try Demo',
+
+    'onboarding.OnboardingYourWallet': 'Your Wallet',
+    'onboarding.OnboardingYourWalletBody':
+        "XChain Platform gives you a self-custodial wallet. Your assets stay on their blockchains, and your keys authorize each transaction. XChain Platform can't access or freeze your funds.",
+    'onboarding.OnboardingRecoveryPhraseBody':
+        'Creating a wallet gives you a recovery phrase. Store it offline and never share it. You can use it to restore your wallet on a new device.',
+    'onboarding.OnboardingReviewFirst': 'Review First',
+    'onboarding.OnboardingReviewFirstBody':
+        "A confirmed blockchain transaction can't be reversed. Check the network, address, and amount before you approve a send.",
+    'onboarding.OnboardingSupportedNetworks': 'Supported Networks',
+    'onboarding.OnboardingSupportedNetworksBody':
+        'Use the XChain Platform on Bitcoin, Litecoin, and Dogecoin, the networks supported today. Each network has its own addresses here, kept separate so you always know where you are acting.',
+    'onboarding.OnboardingReviewTermsError': 'Review all license terms to continue.',
+    'onboarding.OnboardingAcceptTermsError': 'Check "I have read and agree to these terms" to continue.',
+    'onboarding.OnboardingDemoUnavailableError': "Demo mode isn't available in this shell.",
+    'onboarding.OnboardingStartDemoError': "Couldn't start demo mode.",
+    'onboarding.OnboardingConfirmDemoClearedError':
+        "Couldn't confirm the demo wallet was cleared. Reload and try again.",
+    'onboarding.OnboardingClearDemoError': "Couldn't clear the demo wallet.",
 };
 
 addEnglish(messages);
