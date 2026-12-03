@@ -99,7 +99,12 @@ describe('useLargeMultiSend operations', () => {
             walletId: 'wallet-a',
             jobId: 'job-a',
         });
-        expect(result.current.job).toEqual({ jobId: 'job-a', state: 'stopped', batchIndex: 2 });
+        expect(result.current.job).toEqual({
+            jobId: 'job-a',
+            state: 'stopped',
+            batchIndex: 2,
+            chainId: 'bitcoin',
+        });
     });
 
     it('does not start a second job while the first start is pending', async () => {
