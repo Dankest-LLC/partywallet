@@ -5,7 +5,7 @@ const messages = {
     "screen.SwapActionForms.loadingSwap": "スワップを読み込み中…",
     "screen.SwapForm.addressesOnThisListCannotMatchTheSwap": "このリストのアドレスはスワップの相手になれません。マイリストで公開したアドレスリストを選択してください。",
     "screen.SwapForm.cannotGetNativeCoin": "{swap}では{coinTicker}を受け取れません。トークンからネイティブコインへの交換には{dispenser}を使用してください。",
-    "screen.SwapForm.cannotGiveNativeCoin": "{swap}では{coinTicker}を渡せません。トークンからネイティブコインへの交換には{dispenser}を使用してください。",
+    "screen.SwapForm.cannotGiveNativeCoin": "{swap}では{coinTicker}を渡せません。ネイティブコインからトークンへの交換には{dispenser}を使用してください。",
     "screen.SwapForm.createSwap": "スワップを作成",
     "screen.SwapForm.enterTheGiveAndGetTickersAndAmounts": "確認する前に、渡す側と受け取る側のティッカーと数量を入力してください。",
     "screen.SwapForm.escrowTokenOwnership": "トークン残高を渡す代わりに、トークン名の所有権記録を単一約定のスワップとしてエスクローします。{token}の所有権全体を移転します（単一約定、部分約定なし）。",
