@@ -31,7 +31,7 @@ const messages = {
     'watch.status.lastSync': 'آخر مزامنة',
     'watch.status.hint.pairApple': 'أقرن ساعة في تطبيق Apple ووتش',
     'watch.status.hint.installApple': 'شغّل XChain في تطبيق Apple ووتش',
-    'watch.status.hint.installWear': 'ثبّت XChain من Google بلاي على ساعتك',
+    'watch.status.hint.installWear': 'ثبّت XChain من Google Play على ساعتك',
     'watch.status.hint.unreachable': 'قرب ساعتك',
     'watch.sendTestAlert': 'إرسال تنبيه الاختبار',
     'watch.testAlert.title': 'تنبيه الاختبار',

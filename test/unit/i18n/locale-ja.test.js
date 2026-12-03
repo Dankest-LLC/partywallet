@@ -30,7 +30,7 @@ const translatedUiLabels = new Set([
 ]);
 const protectedNames = [
     'Apple Watch', 'BarcodeDetector', 'Counterparty', 'Counterwallet', 'DevTools',
-    'FreeWallet', 'Google Play', 'PartyWallet', 'Replace-by-Fee', 'getUserMedia',
+    'FreeWallet', 'PartyWallet', 'Replace-by-Fee', 'getUserMedia',
     'Android', 'Chromium', 'Forkcoin', 'Mainnet', 'Regtest', 'Taproot', 'Testnet',
     'DeFi', 'iOS', 'iPhone', 'localhost', 'Tile', 'xchain-wallet',
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
@@ -40,6 +40,7 @@ const protectedNames = [
     'Trezor Suite', 'Ledger Live', 'Trezor Connect',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain Platform', 'XChain Wallet', 'XChain',
     'JavaScript', 'BBQr', 'Punycode',
+    'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ].sort((left, right) => right.length - left.length);
 const requiredNamespaceFiles = [
     'accountPicker.js', 'actionDetail.js', 'actionsMenu.js', 'actionWarnings.js',

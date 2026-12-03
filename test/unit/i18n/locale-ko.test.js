@@ -32,6 +32,7 @@ const PROTECTED_NAMES = new Set([
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
     'WebHID', 'WebUSB', 'MetaMask', 'XChain', 'DeFi', 'NFT', 'FreeWallet',
     'PartyWallet', 'Counterparty', 'Counterwallet', 'Taproot', 'dApp', 'JavaScript',
+    'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ]);
 const TRANSLATED_UI_WORDS = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',

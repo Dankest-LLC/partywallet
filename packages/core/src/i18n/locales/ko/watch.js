@@ -32,7 +32,7 @@ const messages = {
     'watch.status.lastSync': "마지막 동기화",
     'watch.status.hint.pairApple': "Apple 워치 앱에서 워치를 페어링하세요",
     'watch.status.hint.installApple': "Apple 워치 앱에서 XChain을 켜세요",
-    'watch.status.hint.installWear': "워치에서 Google 플레이로 XChain을 설치하세요",
+    'watch.status.hint.installWear': "워치에서 Google Play로 XChain을 설치하세요",
     'watch.status.hint.unreachable': "워치를 가까이 가져오세요",
     'watch.sendTestAlert': "테스트 알림 보내기",
     'watch.testAlert.title': "테스트 알림",
