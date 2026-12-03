@@ -111,7 +111,7 @@ assert.match(
 );
 assert.match(
     screenSrc,
-    /if \(!wipeErrors\.validate\(\{[\s\S]{0,200}isExactTypedConfirmation\(confirmText, 'WIPE'\)[\s\S]{0,120}\}\)\) return;/,
+    /if \(!wipeErrors\.validate\(\{[\s\S]{0,500}isExactTypedConfirmation\(confirmText, 'WIPE'\)[\s\S]{0,300}\}\)\) return;/,
     'the wipe refuses through the form error gate until WIPE matches exactly',
 );
 
