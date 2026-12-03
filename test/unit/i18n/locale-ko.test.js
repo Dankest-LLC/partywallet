@@ -38,6 +38,10 @@ const PROTECTED_NAMES = new Set([
     'Unix', 'meta',
     'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ]);
+// A common noun here, not the Counterparty protocol name.
+const translatedNameKeys = new Map([
+    ['screen.MessagingInbox.counterpartyPublicKey', new Set(['Counterparty'])],
+]);
 const TRANSLATED_UI_WORDS = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
@@ -365,7 +369,8 @@ describe('Korean locale', () => {
     it('keeps brand names and English all-capital tokens unchanged', () => {
         const mismatches = translationEntries.flatMap(({ english, key, korean }) => {
             const missing = protectedNamesAndTokens(english)
-                .filter((name) => !literalText(korean).includes(name));
+                .filter((name) => !literalText(korean).includes(name))
+                .filter((name) => !(translatedNameKeys.get(key)?.has(name)));
             return missing.length === 0 ? [] : [`${key}: ${missing.join(', ')}`];
         });
 
