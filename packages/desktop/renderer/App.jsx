@@ -84,6 +84,7 @@ import { Locked } from '@xchain-wallet/core/shared/routes/Locked.jsx';
 import { Home } from '@xchain-wallet/core/shared/routes/Home.jsx';
 import { Settings } from '@xchain-wallet/core/shared/routes/Settings.jsx';
 import { Send } from '@xchain-wallet/core/shared/routes/Send.jsx';
+import { LargeMultiSend, LargeMultiSendResumeBanner } from '@xchain-wallet/core/shared/routes/LargeMultiSend.jsx';
 import { SendPicker } from '@xchain-wallet/core/shared/routes/SendPicker.jsx';
 import { ReceivePicker } from '@xchain-wallet/core/shared/routes/ReceivePicker.jsx';
 import { Receive } from '@xchain-wallet/core/shared/routes/Receive.jsx';
@@ -1384,6 +1385,12 @@ function AppInner() {
                         }}
                         onReceive={() => { setReceivePrefill(null); setUnlockedView('receive'); }}
                         onOpenSendList={() => setUnlockedView('send-list')}
+                        formLead={(
+                            <LargeMultiSendResumeBanner
+                                walletId={activeWalletId}
+                                onOpen={() => setUnlockedView('send-list')}
+                            />
+                        )}
                         onDone={() => {
                             setSendPrefill(null);
                             setUnlockedView('home');
@@ -1392,6 +1399,17 @@ function AppInner() {
                             setSendPrefill((prev) => beginSendAssetSwitch(prev, carry));
                             setUnlockedView('send-picker');
                         }}
+                    />
+                );
+            }
+            if (unlockedView === 'send-list' && activeWalletId) {
+                return (
+                    <LargeMultiSend
+                        key={`${activeWalletId}:${activeAccountId || 'all'}`}
+                        walletId={activeWalletId}
+                        accountId={activeAccountId || undefined}
+                        onBack={goBack}
+                        onDone={() => setUnlockedView('home')}
                     />
                 );
             }
