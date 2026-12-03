@@ -828,7 +828,7 @@ export function CreateBetFeedForm({
         const freeDays = days - billableDays;
         // (b): a one-day market read "about 1 days". The counts here are
         // computed, so any of them can land on 1.
-        const dayWord = (n) => t('screen.CreateBetFeedForm.dayCount', { count: n, suffix: n === 1 ? '' : 's' }, '{count} day{suffix}');
+        const dayWord = (n) => t('screen.CreateBetFeedForm.dayCount', { count: n }, '{count, plural, one {# day} other {# days}}');
         if (quote.free) {
             return (
                 <p className={styles.hint}>
