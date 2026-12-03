@@ -29,10 +29,12 @@
 
 import { strict as assert } from 'node:assert';
 import { existsSync, readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { flows } from '../../../packages/core/src/index.js';
+import { en } from '../../../packages/core/src/i18n/locales/en/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const wsRoot = join(here, '..', '..', '..');
@@ -212,12 +214,15 @@ for (const [shell, msgPath] of [
 // --- 7. ContractsList onDeploy + App.jsx wiring -----------------------
 
 const listSrc = readFileSync(join(sharedRoutes, 'ContractsList.jsx'), 'utf8');
+const rawListSrc = await readFile(join(sharedRoutes, 'ContractsList.jsx'), 'utf8');
 assert.ok(/\[props\.onDeploy\]/.test(listSrc) || /props\.onDeploy/.test(listSrc),
     'ContractsList documents the onDeploy prop');
 assert.ok(/onDeploy\s*\}/.test(listSrc),
     'ContractsList destructures onDeploy');
-assert.ok(/onDeploy \?\s*\(?\s*<Button[\s\S]*?onClick=\{onDeploy\}[\s\S]*?Publish contract/.test(listSrc),
+assert.ok(/\{onDeploy \?\s*\([\s\S]*?<Button[\s\S]*?title=\{t\('walletMenu\.row\.publishContract'[\s\S]*?onClick=\{onDeploy\}/.test(rawListSrc),
     'ContractsList renders the Publish contract button only when onDeploy is passed');
+assert.equal(en['walletMenu.row.publishContract'], 'Publish contract',
+    'ContractsList Publish contract button keeps its English copy');
 
 for (const [shell, appPath] of [
     ['popup', join(ext, 'src', 'popup', 'App.jsx')],

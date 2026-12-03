@@ -775,8 +775,8 @@ export function ControllerBindForm({ walletId, chainId: initialChainId, tick, on
             value: sequenceResults.map((entry) => {
                 if (entry.status === 'success') return t('screen.ControllerBindForm.sentStatus', {
                     actionClass: entry.actionClass,
-                    txid: entry.txid || t('screen.ControllerBindForm.broadcastQueuedLower', {}, "broadcast queued"),
-                }, "{actionClass} (sent: {txid})");
+                    transactionId: entry.txid || t('screen.ControllerBindForm.broadcastQueuedLower', {}, "broadcast queued"),
+                }, "{actionClass} (sent: {transactionId})");
                 if (entry.status === 'failed') return t('screen.ControllerBindForm.failedStatus', { actionClass: entry.actionClass, error: entry.error }, "{actionClass} (failed: {error})");
                 return entry.actionClass;
             }).join(', '),

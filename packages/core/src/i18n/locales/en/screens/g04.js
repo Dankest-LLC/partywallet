@@ -353,7 +353,7 @@ const messages = {
     'screen.ControllerBindForm.pickTokenError': 'Pick the token to protect.',
     'screen.ControllerBindForm.pickerLockedReason': "The token's owner address signs this bind",
     'screen.ControllerBindForm.reviewTitle': 'Review {verb} Controller',
-    'screen.ControllerBindForm.sentStatus': '{actionClass} (sent: {txid})',
+    'screen.ControllerBindForm.sentStatus': '{actionClass} (sent: {transactionId})',
     'screen.ControllerBindForm.sequenceComplete': '{verb} sequence completed. The network will apply each controller change shortly.',
     'screen.ControllerBindForm.subject': 'Subject',
     'screen.ControllerBindForm.thisAddressLower': 'this address',
