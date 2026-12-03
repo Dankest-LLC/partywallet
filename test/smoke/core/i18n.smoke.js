@@ -210,7 +210,6 @@ const PENDING_CONTACTS_KEYS = new Set([
     'contacts.profile.label.shipping',
     'contacts.profile.label.billing',
     'contacts.profile.label.other',
-    'contacts.profile.labelField',
     'contacts.profile.postal.recipient',
     'contacts.profile.postal.street',
     'contacts.profile.postal.extended',

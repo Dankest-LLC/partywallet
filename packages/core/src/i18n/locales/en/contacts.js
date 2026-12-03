@@ -17,7 +17,6 @@ const messages = {
     'contacts.profile.label.shipping': 'Shipping',
     'contacts.profile.label.billing': 'Billing',
     'contacts.profile.label.other': 'Other',
-    'contacts.profile.labelField': 'Type',
     'contacts.profile.postal.recipient': 'Recipient',
     'contacts.profile.postal.street': 'Street',
     'contacts.profile.postal.extended': 'Apartment, suite or floor',
@@ -48,8 +47,7 @@ const messages = {
     'contacts.exportCard.includeCrypto': 'Include crypto addresses',
     'contacts.exportCard.includeCryptoLine': 'Other apps ignore them; this wallet reads them back',
     'contacts.exportCard.notEncrypted':
-        'This file is not encrypted. Anyone who opens it can read every field in it.',
-    'contacts.exportCard.submit': 'Export',
+        "This file isn't encrypted. Anyone who opens it can read every field in it.",
     'contacts.settings.vcardFile': 'vCard file',
     'contacts.settings.csvAddressesOnly':
         'CSV holds names and crypto addresses only. Choose vCard or JSON to keep phones, emails and postal addresses.',
@@ -73,14 +71,13 @@ const messages = {
     'contacts.import.submit': 'Import Contacts',
     'contacts.import.done': '{count, plural, one {# contact} other {# contacts}} imported.',
     'contacts.import.couldNotSave':
-        '{count, plural, one {# contact} other {# contacts}} could not be saved.',
+        "{count, plural, one {# contact} other {# contacts}} couldn't be saved.",
     'contacts.import.tooMany':
         'This file holds more than {max, number} contacts. Split it and import each part.',
-    'contacts.import.tooLarge': 'File is too large ({size}; max {max}).',
     'contacts.import.noneFound': 'No contacts were found in this file.',
     'contacts.import.refused':
-        '{count, plural, one {# card} other {# cards}} could not be read.',
-    'contacts.import.unreadable': 'This contact could not be read.',
+        "{count, plural, one {# card} other {# cards}} couldn't be read.",
+    'contacts.import.unreadable': "This contact couldn't be read.",
     'contacts.picker.open': 'Choose from phone contacts',
 };
 
