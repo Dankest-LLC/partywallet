@@ -37,12 +37,13 @@ import {
 import { availableLocales, setLocale as setI18nLocale } from '../../../i18n/index.js';
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/settings.js';
+import '../../../i18n/locales/en/screens/g02a.js';
 
 // Friendly display names for known locales; we extend this map as
 // translations land. Unknown registered locales fall back to their
 // bcp47 code when the picker exposes them.
 const LANGUAGE_LABELS = /** @type {Record<string, string>} */ ({
-    en: 'English',
+    en: t('screen.LanguageRegionSection.english', {}, 'English'),
 });
 
 export function buildLanguageOptions(developerMode) {
@@ -59,18 +60,18 @@ export function buildLanguageOptions(developerMode) {
 // explicit prevents a valid-looking ISO code from being saved when the price
 // source cannot return rates for it.
 export const FIAT_CURRENCIES = /** @type {const} */ ([
-    { code: 'USD', name: 'US Dollar' },
-    { code: 'EUR', name: 'Euro' },
-    { code: 'GBP', name: 'British Pound' },
-    { code: 'JPY', name: 'Japanese Yen' },
-    { code: 'CNY', name: 'Chinese Yuan' },
-    { code: 'AUD', name: 'Australian Dollar' },
-    { code: 'CAD', name: 'Canadian Dollar' },
-    { code: 'CHF', name: 'Swiss Franc' },
-    { code: 'INR', name: 'Indian Rupee' },
-    { code: 'BRL', name: 'Brazilian Real' },
-    { code: 'MXN', name: 'Mexican Peso' },
-    { code: 'ZAR', name: 'South African Rand' },
+    { code: 'USD', name: t('screen.LanguageRegionSection.usDollar', {}, 'US Dollar') },
+    { code: 'EUR', name: t('screen.LanguageRegionSection.euro', {}, 'Euro') },
+    { code: 'GBP', name: t('screen.LanguageRegionSection.britishPound', {}, 'British Pound') },
+    { code: 'JPY', name: t('screen.LanguageRegionSection.japaneseYen', {}, 'Japanese Yen') },
+    { code: 'CNY', name: t('screen.LanguageRegionSection.chineseYuan', {}, 'Chinese Yuan') },
+    { code: 'AUD', name: t('screen.LanguageRegionSection.australianDollar', {}, 'Australian Dollar') },
+    { code: 'CAD', name: t('screen.LanguageRegionSection.canadianDollar', {}, 'Canadian Dollar') },
+    { code: 'CHF', name: t('screen.LanguageRegionSection.swissFranc', {}, 'Swiss Franc') },
+    { code: 'INR', name: t('screen.LanguageRegionSection.indianRupee', {}, 'Indian Rupee') },
+    { code: 'BRL', name: t('screen.LanguageRegionSection.brazilianReal', {}, 'Brazilian Real') },
+    { code: 'MXN', name: t('screen.LanguageRegionSection.mexicanPeso', {}, 'Mexican Peso') },
+    { code: 'ZAR', name: t('screen.LanguageRegionSection.southAfricanRand', {}, 'South African Rand') },
 ]);
 
 function currencySymbol(code) {
@@ -204,7 +205,7 @@ export function LanguageRegionSection({ only = null } = {}) {
         try { await update({ fiatCurrency: next }); } catch (err) {
             // eslint-disable-next-line no-console
             console.error('fiatCurrency.update failed:', err);
-            setCurrencyError('Could not save the currency. Try again.');
+            setCurrencyError(t('settings.appearancePages.currencySaveFailed', {}, "Couldn't save the currency. Try again."));
         }
     };
 
