@@ -53,6 +53,22 @@ function walk(dir, out = []) {
     return out;
 }
 
+function englishEntrySource(key) {
+    const source = walk(join(core, 'src', 'i18n', 'locales', 'en'))
+        .map((file) => readFileSync(file, 'utf8'))
+        .join('\n');
+    const singleQuotedKey = `'${key}'`;
+    const doubleQuotedKey = `"${key}"`;
+    const keyAt = source.indexOf(singleQuotedKey) >= 0
+        ? source.indexOf(singleQuotedKey)
+        : source.indexOf(doubleQuotedKey);
+    assert.ok(keyAt >= 0, `${key} exists in the English dictionary`);
+    const afterKey = source.slice(keyAt + key.length + 2);
+    const nextEntryAt = afterKey.search(/\n {4}['"][^'"\n]+['"]\s*:/);
+    return source.slice(keyAt, keyAt + key.length + 2
+        + (nextEntryAt >= 0 ? nextEntryAt : afterKey.length));
+}
+
 // --- 1. Nothing promises an automatic re-broadcast -----------------------
 
 // Deliberately matched against the RAW source, comments included: a comment
@@ -152,7 +168,7 @@ for (const [rel, dontRepeat, localizedKey] of QUEUED_SURFACES) {
             `${rel} routes its queued result copy through i18n`);
     }
     const localizedSrc = localizedKey
-        ? `${routeSrc} ${englishDictionarySource()}`
+        ? `${routeSrc} ${englishEntrySource(localizedKey)}`
         : routeSrc;
     const src = localizedSrc
         .replace(/&apos;/g, "'")
