@@ -51,6 +51,10 @@ import '../../i18n/locales/en/history.js';
 import '../../i18n/locales/en/confirmStandard.js';
 import '../../i18n/locales/en/actionsMenu.js';
 import '../../i18n/locales/en/ui.js';
+import '../../i18n/locales/en/settings.js';
+import '../../i18n/locales/en/composeMessage.js';
+import '../../i18n/locales/en/send.js';
+import '../../i18n/locales/en/screens/g07.js';
 import {
     applyHistoryFilters,
     classifyEntryStatus,
@@ -561,7 +565,7 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
                     setAddressesByChain(cached.addressesByChain);
                     return;
                 }
-                setLoadError(userFacingMessage(err, 'Failed to load addresses.'));
+                setLoadError(userFacingMessage(err, t('composeMessage.loadFailed', undefined, "Failed to load addresses.")));
             });
         return () => { cancelled = true; };
     }, [walletId, accountId, messaging, initialChainCoin, addressesReload, activeNetwork]);
@@ -1033,6 +1037,7 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
                 setShowingCachedHistory(true);
             } else {
                 setHistoryLoaded(true);
+                // i18n-ignore: test/unit/routes/History.partialChains.test.jsx
                 setLoadError('Could not load history. Try again.');
             }
         });
@@ -1290,8 +1295,8 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
         writeChainSet(historyChainFilterKey(walletId), null);
         if (hadAny) {
             showToast({
-                message: 'Filters reset',
-                actionLabel: 'Undo',
+                message: t('screen.History.filtersReset', undefined, 'Filters reset'),
+                actionLabel: t('settings.connectedSites.undo', undefined, "Undo"),
                 onAction: () => {
                     setSearchQuery(snapshot.searchQuery);
                     setActionTypeFilter(snapshot.actionTypeFilter);
@@ -1312,7 +1317,11 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
 
     const updateDateFrom = (value) => {
         if (value && dateTo && value > dateTo) {
-            setDateError('The from date must be on or before the to date.');
+            setDateError(t(
+                'screen.History.fromDateOrder',
+                undefined,
+                'The from date must be on or before the to date.',
+            ));
             return;
         }
         setDateFrom(value);
@@ -1321,7 +1330,11 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
 
     const updateDateTo = (value) => {
         if (value && dateFrom && value < dateFrom) {
-            setDateError('The to date must be on or after the from date.');
+            setDateError(t(
+                'screen.History.toDateOrder',
+                undefined,
+                'The to date must be on or after the from date.',
+            ));
             return;
         }
         setDateTo(value);
@@ -1668,7 +1681,11 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
                                 [pKey]: {
                                     loading: false,
                                     action: null,
-                                    error: userFacingMessage(err, 'Could not load the linked action. Try again.'),
+                                    error: userFacingMessage(err, t(
+                                        'screen.History.linkedActionLoadFailed',
+                                        undefined,
+                                        "Couldn't load the linked action. Try again.",
+                                    )),
                                 },
                             };
                             peerCacheRef.current = next;
@@ -1757,11 +1774,14 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
                     onToggle={toggleSetMember(setStatusFilter)}
                     allLabel={t('history.filters.allStatuses')}
                     summaryNoun={t('history.filters.status')}
-                    menuHeader={t('history.filters.statusHeader')}
+                    menuHeader={t('history.filters.statusHeader', undefined, 'Status')}
                 />
                 <CheckboxPicker
                     options={[
-                        { id: 'crosschain', label: 'Cross-chain only' },
+                        {
+                            id: 'crosschain',
+                            label: t('screen.History.crossChainOnly', undefined, 'Cross-chain only'),
+                        },
                     ]}
                     selected={new Set([
                         ...(crossChainOnly ? ['crosschain'] : []),
@@ -2021,7 +2041,7 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
                 <StatusMessage
                     variant="error"
                     recovery={{
-                        label: t('common.tryAgain'),
+                        label: t('common.tryAgain', undefined, 'Try Again'),
                         onAction: () => {
                             setLoadError(null);
                             setAddressesByChain(null);
@@ -2350,9 +2370,9 @@ function GroupCard({ item, expanded, selected = false, splitRow = false, onToggl
             amount={displaySummary}
             status={classifyEntryStatus(item.leader)}
             statusLabels={{
-                confirmed: t('history.status.confirmed'),
-                failed: t('history.status.failed'),
-                pending: t('history.status.pending'),
+                confirmed: t('history.status.confirmed', undefined, 'Confirmed'),
+                failed: t('history.status.failed', undefined, 'Failed'),
+                pending: t('history.status.pending', undefined, 'Pending'),
             }}
             timestamp={newest?.timestamp}
             selected={selected || expanded}
@@ -2368,12 +2388,12 @@ function GroupCard({ item, expanded, selected = false, splitRow = false, onToggl
 // DISPENSER/ORDER route through the shared display map so the copy stays in
 // the house voice if the styling ever changes.
 function groupBadgeLabel(subkind) {
-    if (subkind === 'issue-mint') return 'Launch';
+    if (subkind === 'issue-mint') return t('screen.History.launch', undefined, 'Launch');
     if (subkind === 'dispenser-dispense') return actionDisplayLabel('DISPENSER');
     if (subkind === 'order-fills') return actionDisplayLabel('ORDER');
     if (subkind === 'link-pair') return actionDisplayLabel('LINK');
     if (subkind === 'batch') return actionDisplayLabel('BATCH');
-    return 'Group';
+    return t('screen.History.group', undefined, 'Group');
 }
 
 /** @typedef {{
@@ -2568,8 +2588,15 @@ function CheckboxPicker({ options, selected, onToggle, allLabel, summaryNoun, ic
     const summary = isAll
         ? allLabel
         : selected.size === 1
-            ? (options.find((o) => o.id === Array.from(selected)[0])?.label || `1 ${summaryNoun}`)
-            : `${selected.size} ${summaryNoun}s`;
+            ? (options.find((o) => o.id === Array.from(selected)[0])?.label || t(
+                'screen.History.oneFilterSummary',
+                { noun: summaryNoun },
+                '1 {noun}',
+            ))
+            : t('screen.History.filterCountSummary', {
+                count: selected.size,
+                noun: summaryNoun,
+            }, '{count} {noun}s');
 
     return (
         // In the title-line filter panel each picker spans the panel
@@ -2833,11 +2860,11 @@ const MODAL_ACTIONS = {
 };
 
 const EXPORT_DIALOG_COLUMN_LABELS = Object.freeze({
-    actionIndex: 'Action number',
-    txHash: 'Transaction ID',
-    blockIndex: 'Block',
-    iso: 'Date and time (UTC)',
-    source: 'From',
+    actionIndex: t('screen.History.actionNumber', undefined, 'Action number'),
+    txHash: t('send.txid', undefined, "Transaction ID"),
+    blockIndex: t('screen.History.block', undefined, 'Block'),
+    iso: t('screen.History.dateTimeUtc', undefined, 'Date and time (UTC)'),
+    source: t('send.fields.from', undefined, "From"),
 });
 
 function ExportModal({
