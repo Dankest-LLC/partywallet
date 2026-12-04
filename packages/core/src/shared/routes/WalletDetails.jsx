@@ -33,6 +33,7 @@ import '../../i18n/locales/en/walletPicker.js';
 import '../../i18n/locales/en/hardwareManage.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g15.js';
+import '../../i18n/locales/en/screens/pinned07.js';
 import { walletOriginLabel } from '../utils/walletOriginLabel.js';
 import { walletModeLabel } from '../components/WalletModeField.jsx';
 import styles from './ActionsMenu.module.css';
@@ -102,8 +103,14 @@ export function WalletDetails({ walletId, onBack, onRename, onMigrateToBip39, on
             await messaging.discoverAddresses({ walletId });
             setDiscoveryRun((n) => n + 1);
         } catch (err) {
-            // i18n-ignore: test/unit/routes/WalletDetails.addressDiscovery.test.jsx pins this copy
-            setDiscoveryError(userFacingMessage(err, 'Could not check for used addresses. Try again.'));
+            setDiscoveryError(userFacingMessage(
+                err,
+                t(
+                    'screen.Pinned07.addressDiscoveryError',
+                    undefined,
+                    'Could not check for used addresses. Try again.',
+                ),
+            ));
         } finally {
             setDiscoveryStarting(false);
         }
