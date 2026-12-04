@@ -1,7 +1,7 @@
 const messages = {
     'signerSelect.title': 'Firmar con',
     'signerSelect.intro':
-        'Elige de dónde obtiene esta operación sus claves. Esta elección no comparte tu frase semilla ni tus claves privadas.',
+        'Elige de dónde obtiene esta operación sus claves. Esta elección no comparte tu frase de recuperación ni tus claves privadas.',
     'signerSelect.watcherNote':
         'Otro teléfono sigue firmando para esta cartera. Elegir aquí una fuente de claves no permite que esta cartera firme transacciones.',
     'signerSelect.loadFailed': 'No se pudieron cargar las carteras de hardware.',
