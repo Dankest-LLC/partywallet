@@ -51,60 +51,60 @@ final class WatchScreenGalleryTests: XCTestCase {
             items.append(item)
         }
 
-        try add("balances-fiat", GalleryNavigation(content: BalancesScreen(
+        try add("balances-fiat", BalancesScreen(
             snapshot: snapshot, mode: .fiat, phoneReachable: true, now: now,
             setMode: { _ in }, open: { _ in }
-        )))
-        try add("balances-units", GalleryNavigation(content: BalancesScreen(
+        ))
+        try add("balances-units", BalancesScreen(
             snapshot: snapshot, mode: .units, phoneReachable: true, now: now,
             setMode: { _ in }, open: { _ in }
-        )))
-        try add("balances-capped", GalleryNavigation(content: BalancesScreen(
+        ))
+        try add("balances-capped", BalancesScreen(
             snapshot: capped, mode: .fiat, phoneReachable: true, now: now,
             setMode: { _ in }, open: { _ in }
-        )))
-        try add("balances-empty", GalleryNavigation(content: BalancesScreen(
+        ))
+        try add("balances-empty", BalancesScreen(
             snapshot: empty, mode: .fiat, phoneReachable: true, now: now,
             setMode: { _ in }, open: { _ in }
-        )))
-        try add("menu", GalleryNavigation(content: WatchMenuScreen(
+        ))
+        try add("menu", GalleryTitledContent(titleKey: "w1.menu", content: WatchMenuScreen(
             mode: .fiat, isTestNetwork: false, unreadCount: 2, waitingCount: 0,
             setMode: { _ in }, open: { _ in }
         )))
-        try add("menu-request", GalleryNavigation(content: WatchMenuScreen(
+        try add("menu-request", GalleryTitledContent(titleKey: "w1.menu", content: WatchMenuScreen(
             mode: .fiat, isTestNetwork: false, unreadCount: 2, waitingCount: 1,
             setMode: { _ in }, open: { _ in }
         )))
-        try add("receive", GalleryNavigation(content: ReceiveScreen(receive: receive)))
-        try add("receive-empty", GalleryNavigation(content: ReceiveScreen(receive: [])))
-        try add("alerts", GalleryNavigation(content: AlertsScreen(
+        try add("receive", ReceiveScreen(receive: receive))
+        try add("receive-empty", ReceiveScreen(receive: []))
+        try add("alerts", GalleryTitledContent(titleKey: "w3.title", content: AlertsScreen(
             inbox: alerts, now: now, markRead: { _ in }
         )))
-        try add("alerts-empty", GalleryNavigation(content: AlertsScreen(
+        try add("alerts-empty", GalleryTitledContent(titleKey: "w3.title", content: AlertsScreen(
             inbox: [], now: now, markRead: { _ in }
         )))
-        try add("alert-detail", GalleryNavigation(content: AlertDetailScreen(
+        try add("alert-detail", GalleryTitledContent(titleKey: "w4.title", content: AlertDetailScreen(
             item: alert, now: now, onOpenOnPhone: {}
         )))
-        try add("requests", GalleryNavigation(content: AlertDetailScreen(
+        try add("requests", GalleryTitledContent(titleKey: "w4.title", content: AlertDetailScreen(
             request: request, now: now, onDismissRequest: {}, onOpenOnPhone: {}
         )))
-        try add("status", GalleryNavigation(content: StatusScreen(
+        try add("status", GalleryTitledContent(titleKey: StatusRows.titleKey, content: StatusScreen(
             reachable: true, balancesAt: snapshot.balancesAt, session: snapshot.session,
             hideAmounts: false, appVersion: "1.0.0", onToggleHideAmounts: { _ in }
         )))
-        try add("token-detail", GalleryNavigation(content: TokenDetailScreen(
+        try add("token-detail", GalleryTitledContent(titleKey: "w2.title", content: TokenDetailScreen(
             display: token, onOpenOnPhone: {}
         )))
-        try add("not-set-up", GalleryNavigation(content: NotSetUpScreen(
+        try add("not-set-up", NotSetUpScreen(
             textKey: "state.openWalletOnPhone"
-        )))
+        ))
         try add("locked", GalleryState(content: Locked()))
         try add("unreachable", GalleryState(content: Unreachable()))
-        try add("hidden-amounts", GalleryNavigation(content: BalancesScreen(
+        try add("hidden-amounts", BalancesScreen(
             snapshot: hidden, mode: .fiat, phoneReachable: true, now: now,
             setMode: { _ in }, open: { _ in }
-        )))
+        ))
         try add("loading", GalleryState(content: Loading()))
         try add("alert-long-look", GalleryState(content: AlertLongLook(
             item: alert, now: now, alwaysOn: false
@@ -219,12 +219,18 @@ final class WatchScreenGalleryTests: XCTestCase {
     }
 }
 
-private struct GalleryNavigation<Content: View>: View {
+private struct GalleryTitledContent<Content: View>: View {
+    let titleKey: String
     let content: Content
 
     var body: some View {
-        NavigationStack { content }
-            .background(Color.black)
+        VStack(spacing: 0) {
+            Text(LocalizedStringKey(titleKey))
+                .font(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+            content
+        }
     }
 }
 
