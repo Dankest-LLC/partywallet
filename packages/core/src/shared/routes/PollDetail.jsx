@@ -65,6 +65,7 @@ import '../../i18n/locales/en/home.js';
 import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g11.js';
 import '../../i18n/locales/en/screens/g13Staking.js';
+import '../../i18n/locales/en/screens/pinned08.js';
 import { decoder as decoderLib, registry as registryLib } from '@xchain-wallet/core';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useDemoGuard } from '../hooks/useDemoGuard.jsx';
@@ -591,7 +592,7 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
             });
             setResult(res);
             setPassword('');
-            setStage('done'); // i18n-ignore: test/unit/routes/PollDetail.render.test.jsx pins it
+            setStage('done'); // i18n-ignore: internal stage identifier
         } catch (err) {
             if (isUserRejection(err)) return;
             setFormError(submitFailureMessage(err, {
@@ -634,14 +635,14 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
         }
         setFormError(null);
         setEditingBallot(isSplit || maxSel > 1);
-        setStage('cast'); // i18n-ignore: test/unit/routes/PollDetail.render.test.jsx pins it
+        setStage('cast'); // i18n-ignore: internal stage identifier
     }
 
     // Back from Cast Vote: the poll page; the next row tap sets the choice.
     function backToPoll() {
         setFormError(null);
         setEditingBallot(false);
-        setStage('view'); // i18n-ignore: test/unit/routes/PollDetail.render.test.jsx pins it
+        setStage('view'); // i18n-ignore: internal stage identifier
     }
 
     function handleReview(event) {
@@ -669,7 +670,7 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
         }
         setFormError(null);
         if (singleEncode) { openConfirmScreen(); return; }
-        setStage('review'); // i18n-ignore: test/unit/routes/PollDetail.render.test.jsx pins it
+        setStage('review'); // i18n-ignore: internal stage identifier
     }
 
     async function handleSubmit(event) {
@@ -677,7 +678,7 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
         if (stage === 'submitting') return;
         if (!isWatcherMode && !isHwSource && (!signerReady && password.length === 0)) return;
         if (!isWatcherMode && isHwSource && hwStatus !== 'available') return;
-        setStage('submitting'); // i18n-ignore: test/unit/routes/PollDetail.render.test.jsx pins it
+        setStage('submitting'); // i18n-ignore: internal stage identifier
         setSubmitError(null);
         try {
             const params = { pollRef: pollIndex, ballot: buildBallot(), ...(memo.trim() && { memo: memo.trim() }) };
@@ -709,13 +710,13 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
             }
             setResult(res);
             setPassword('');
-            setStage('done'); // i18n-ignore: test/unit/routes/PollDetail.render.test.jsx pins it
+            setStage('done'); // i18n-ignore: internal stage identifier
         } catch (err) {
             const isBadPassword = err?.name === 'InvalidPasswordError';
             setSubmitError(isBadPassword ? t('composeMessage.incorrectPassword', undefined, 'Incorrect password.') : submitFailureMessage(err, {
                 chainId, coinTicker, fallback: err?.message || t('screen.pollDetail.voteFailed', undefined, 'Vote failed.'),
             }));
-            setStage('review'); // i18n-ignore: test/unit/routes/PollDetail.render.test.jsx pins it
+            setStage('review'); // i18n-ignore: internal stage identifier
             if (!isWatcherMode && !isHwSource) { passwordRef.current?.focus(); passwordRef.current?.select(); }
         }
     }
@@ -731,12 +732,12 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
     // Approve) takes the form away: the poll page returns, its refusal first.
     const pollClosedUnderCast = stage === 'cast' && Boolean(poll) && !isOpen;
     useEffect(() => {
-        if (pollClosedUnderCast) setStage('view'); // i18n-ignore: test/unit/routes/PollDetail.render.test.jsx pins it
+        if (pollClosedUnderCast) setStage('view'); // i18n-ignore: internal stage identifier
     }, [pollClosedUnderCast]);
     const showCast = stage === 'cast' && !pollClosedUnderCast;
 
     const header = (
-        // i18n-ignore: test/unit/routes/PollDetail.rulings.test.jsx pins the navigation source
+        // i18n-ignore: internal stage identifiers control navigation
         <PageHeader
             nested={stage === 'review' || stage === 'submitting' || showCast}
             onBack={stage === 'review'
@@ -799,7 +800,7 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
             return wrap(<ResultScreen state="signed-not-broadcast" onDone={onBack} unsaved={result.unsaved} />);
         }
         if (result?.psbtHex && !txid) {
-            return wrap(<ResultScreen state="unsigned" result={result} onBuildAnother={() => setStage('view')} onDone={onBack} />); // i18n-ignore: test/unit/routes/PollDetail.render.test.jsx pins it
+            return wrap(<ResultScreen state="unsigned" result={result} onBuildAnother={() => setStage('view')} onDone={onBack} />); // i18n-ignore: internal stage identifier
         }
         return wrap(
             <ListPage>
@@ -810,7 +811,7 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
                     <dt className={styles.detailsLabel}>{t('send.txid', undefined, 'Transaction ID')}</dt>
                     <dd className={styles.detailsValue}>{String(txid || t('governance.detail.notAvailable', undefined, 'n/a'))}</dd>
                 </dl>
-                <div className={styles.actions}>{/* i18n-ignore: test/unit/routes/PollDetail.rulings.test.jsx pins it */}<Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button></div>
+                <div className={styles.actions}><Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done')}</Button></div>
             </ListPage>,
         );
     }
@@ -949,7 +950,7 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
                         onClick={() => {
                             const choice = Number(shownWalletBallot?.rows?.[0]?.choice ?? shownWalletBallot?.rows?.[0]?.option_index);
                             if (shownWalletBallot && Number.isInteger(choice)) voteFor(choice);
-                            else setTab('vote'); // i18n-ignore: test/unit/routes/PollDetail.render.test.jsx pins it
+                            else setTab('vote'); // i18n-ignore: internal tab identifier
                         }}
                     >
                         {shownWalletBallot
@@ -1198,7 +1199,7 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
                 onAcknowledge={() => {}}
                 canApprove={stage === 'review'}
                 onApprove={() => handleSubmit({ preventDefault() {} })}
-                onReject={() => { setSubmitError(null); setStage('cast'); }} // i18n-ignore: test/unit/routes/PollDetail.render.test.jsx pins it
+                onReject={() => { setSubmitError(null); setStage('cast'); }} // i18n-ignore: internal stage identifier
                 decoded={legacyDecoded}
                 chainLabel={descriptor?.displayName || chainId}
                 screenVariant={variant}
@@ -1232,7 +1233,7 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
                     <span id={ballotLabelId} className={styles.fromLabel}>{isSplit
                         ? t('screen.pollDetail.splitWeight', undefined, 'Split your weight across options')
                         : t('screen.pollDetail.chooseUpTo', { count: maxSel }, 'Choose up to {count} {count, plural, one {option} other {options}}')}</span>
-                    {/* i18n-ignore: test/unit/guards/noHelpOnReadOnlyFacts.test.js pins it */}<InfoTip aria="About ballot choices"
+                    <InfoTip aria={t('screen.pinned08.poll.ballotChoices', undefined, 'About ballot choices')}
                         label={t('screen.pollDetail.choiceHelp', {
                             tick: poll.tick || t('screen.pollDetail.token', undefined, 'token'),
                         }, "Choose the option or options this address supports. A direct vote overrides any standing {tick} delegation. Delegated weight counts only when the delegate votes, and it doesn't add another voter.")} />
@@ -1242,7 +1243,7 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
                     isSplit ? (
                         <div key={i} className={detailStyles.splitOptionRow}>
                             <div className={detailStyles.splitOptionInput}>
-                                {/* i18n-ignore: test/unit/routes/PollDetail.rulings.test.jsx pins help */}<Input label={`${i}: ${label}`} help="The positive share of this address's voting weight assigned to this option."
+                                <Input label={`${i}: ${label}`} help={t('screen.pinned08.poll.splitShareHelp', undefined, "The positive share of this address's voting weight assigned to this option.")}
                                     value={splitShares[i] || ''} inputMode="numeric"
                                     onChange={(e) => {
                                         formErrors.clear('poll-ballot');
@@ -1309,7 +1310,6 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
                     </FormAction>
                 )}
                 from={(
-                    // i18n-ignore: test/unit/routes/PollDetail.rulings.test.jsx pins addressHelp
                     <FromSection
                         {...sections.bind('from')}
                         chainId={chainId}
@@ -1321,7 +1321,7 @@ export function PollDetail({ walletId, chainId, pollIndex, onBack, embedded = fa
                         formErrorKey="poll-from-address"
                         onOpenPicker={() => setSourcePickerOpen(true)}
                         pickerLabel={t('screen.pollDetail.chooseAddress', undefined, 'Choose voting address')}
-                        addressHelp="The address casting this ballot. Its governance-token balance determines this vote's weight."
+                        addressHelp={t('screen.pinned08.poll.votingAddressHelp', undefined, "The address casting this ballot. Its governance-token balance determines this vote's weight.")}
                         missing={addressesByChain ? (
                             <p className={styles.hint}>{t('screen.pollDetail.noAddress', undefined, 'No address on this network. Use Receive to generate one, then vote.')}</p>
                         ) : null}
