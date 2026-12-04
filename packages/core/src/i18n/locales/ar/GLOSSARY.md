@@ -12,7 +12,7 @@
 | send | إرسال |
 | receive | استلام |
 | issue | إصدار |
-| mint | النعناع |
+| mint | سكّ |
 | burn | حرق |
 | sweep | عملية المسح |
 | dispenser | موزع |
