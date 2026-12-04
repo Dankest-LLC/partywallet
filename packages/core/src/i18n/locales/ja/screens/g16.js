@@ -20,7 +20,7 @@ const messages = {
     'screen.actionDisplayLabel.DEPLOY': 'コントラクトを公開',
     'screen.actionDisplayLabel.DEPOSIT': '預入',
     'screen.actionDisplayLabel.DESTROY': '焼却',
-    'screen.actionDisplayLabel.DISPENSE': '販売',
+    'screen.actionDisplayLabel.DISPENSE': '払い出し',
     'screen.actionDisplayLabel.DISPENSERCANCEL': 'ディスペンサーをキャンセル済み',
     'screen.actionDisplayLabel.DISPENSERCLOSE': 'ディスペンサーを終了済み',
     'screen.actionDisplayLabel.DISPENSEREDIT': 'ディスペンサーを更新済み',
@@ -305,7 +305,7 @@ const messages = {
     'screen.submitFailureMessage.signingCancelled': '署名がキャンセルされました。何も署名されていません。詳細を確認し、準備ができたらもう一度お試しください。',
     'screen.submitFailureMessage.unreadableNestedVersion': 'このバッチ内の{action}ステップには読取り可能なバージョンがありません。そのステップのパラメーターにあるVERSIONの値を確認してください。',
     'screen.submitFailureMessage.validatorBitcoinOnly': '検証者ステーキングはBitcoinでのみ使用できます。Bitcoinアドレスから送信してください。',
-    'screen.submitFailureMessage.waitBeforeTryingAgain': '; しばらく待ってからもう一度お試しください.',
+    'screen.submitFailureMessage.waitBeforeTryingAgain': '。しばらく待ってからもう一度お試しください。',
 };
 
 export default messages;
