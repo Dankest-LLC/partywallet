@@ -23,7 +23,7 @@ const messages = {
     'walletPicker.searchLabel': 'Поиск кошельков',
     'walletPicker.noMatchTitle': 'Нет подходящих кошельков',
     'walletPicker.noMatchBody': 'Подходящие кошельки появятся здесь после изменения поиска.',
-    'walletPicker.accountCount': '{count, plural, one {# аккаунт} other {# аккаунтов}}',
+    'walletPicker.accountCount': '{count, plural, one {Аккаунты: #} other {Аккаунты: #}}',
 };
 
 export default messages;

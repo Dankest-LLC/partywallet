@@ -35,7 +35,7 @@ const messages = {
     'screen.TradeOwnerActionForm.cancelBroadcast': 'Отмена передана в сеть',
     'screen.TradeOwnerActionForm.editBroadcast': 'Изменение передано в сеть',
     'screen.TradeOwnerActionForm.viewOnExplorer': 'Открыть в обозревателе ↗',
-    'screen.TradeOwnerActionForm.watcherModeBody': 'Режим наблюдения: транзакция будет подготовлена для автономного средства подписи. Подпишите её там, затем перенесите подписанную транзакцию в кошелёк, который может передать её в сеть.',
+    'screen.TradeOwnerActionForm.watcherModeBody': 'Режим наблюдения: транзакция будет подготовлена для средства подписи без подключения к сети. Подпишите её там, затем перенесите подписанную транзакцию в кошелёк, который может передать её в сеть.',
     'screen.TradeOwnerActionForm.ownerOnly': 'Изменить этот объект ({noun}) может только адрес, с которого он был размещён.',
     'screen.TradeOwnerActionForm.changesTitle': '{noun}: изменения',
     'screen.TradeOwnerActionForm.noChanges': 'Нет изменений',

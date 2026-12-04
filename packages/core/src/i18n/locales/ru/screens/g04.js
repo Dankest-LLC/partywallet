@@ -246,7 +246,7 @@ const messages = {
     'screen.ContractDetail.stakeHere': 'Внести в стейкинг здесь',
     'screen.ContractDetail.stakeTokensCooldown': 'Внести токены в стейкинг, период ожидания: {count} блоков',
     'screen.ContractDetail.stakeable': 'Доступен стейкинг',
-    'screen.ContractDetail.stateKeysSummary': '{count, plural, one {# ключ} other {# ключей}}: {keys}{more}',
+    'screen.ContractDetail.stateKeysSummary': '{count, plural, one {Ключи состояния (#)} other {Ключи состояния (#)}}: {keys}{more}',
     'screen.ContractDetail.storedKeysAndValues': 'Сохраненные ключи и значения контракта',
     'screen.ContractDetail.title': 'Сведения о контракте',
     'screen.ContractDetail.viewCode': 'Просмотреть код',

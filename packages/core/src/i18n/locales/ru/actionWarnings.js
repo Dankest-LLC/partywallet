@@ -23,7 +23,7 @@ const messages = {
     'actionWarnings.dispenserClose.escrowReturns': 'Остаток на условном депозите вернётся владельцу по окончании часового периода закрытия.',
     'actionWarnings.delegationClear.title': 'Ваш представитель перестанет голосовать',
     'actionWarnings.delegationClear.stops': 'После подтверждения представитель больше не сможет голосовать с учётом веса ваших токенов.',
-    'actionWarnings.callback.recallsAll': 'Все единицы будут отозваны у всех держателей на условиях обратного вызова.',
+    'actionWarnings.callback.recallsAll': 'Все единицы будут отозваны у всех держателей на условиях возврата.',
     'actionWarnings.marketCreate.title': 'Условия рынка окончательны',
     'actionWarnings.marketCreate.oracleDuty': 'Вы выступаете оракулом: определите исход рынка или отмените его, иначе по вашей записи участникам вернут средства.',
     'actionWarnings.marketResolve.paysOut': 'Участники, выбравшие этот исход, разделят фонд, а остальные потеряют внесённые средства.',
