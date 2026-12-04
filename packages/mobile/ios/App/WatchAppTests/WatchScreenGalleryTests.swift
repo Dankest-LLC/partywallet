@@ -19,6 +19,24 @@ final class WatchScreenGalleryTests: XCTestCase {
     private let decoder = JSONDecoder()
     private let now: Int64 = 1_700_000_000_000
 
+    func testGalleryLaunchArguments() {
+        XCTAssertEqual(WatchGalleryLaunch.designNumber(arguments: []), 0)
+        XCTAssertEqual(WatchGalleryLaunch.designNumber(
+            arguments: ["WatchApp", "-WatchGalleryDesign", "9"]
+        ), 9)
+        XCTAssertEqual(WatchGalleryLaunch.designNumber(
+            arguments: ["WatchApp", "-WatchGalleryDesign", "invalid"]
+        ), 0)
+    }
+
+    func testDesignRegistry() {
+        for number in [1, 2, 3, 4, 5, 9] {
+            XCTAssertNotNil(WatchDesignRegistry.design(number: number), String(number))
+        }
+        XCTAssertNil(WatchDesignRegistry.design(number: 0))
+        XCTAssertNil(WatchDesignRegistry.design(number: 6))
+    }
+
     func testWritesGallery() throws {
         let fixtures = try XCTUnwrap(WatchFixtureFiles.directory())
         let output = try galleryDirectory()
@@ -81,7 +99,11 @@ final class WatchScreenGalleryTests: XCTestCase {
         ))
 
         let ordered = try (1 ... 26).map { try XCTUnwrap(items[$0], "Missing gallery item \($0)") }
-        let sheet = try renderedSheet(items: ordered, screenSize: size)
+        let sheet = try renderedSheet(
+            items: ordered,
+            screenSize: size,
+            title: galleryDesignTitle()
+        )
         XCTAssertFalse(WatchRender.isBlank(sheet), "Gallery sheet rendered blank")
         try write(sheet, to: output.appendingPathComponent("gallery-\(device).png"))
     }
@@ -123,8 +145,16 @@ final class WatchScreenGalleryTests: XCTestCase {
         return try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil), url.path)
     }
 
-    private func renderedSheet(items: [GalleryItem], screenSize: CGSize) throws -> CGImage {
-        let layout = GallerySheet.Layout(screenSize: screenSize, itemCount: items.count)
+    private func renderedSheet(
+        items: [GalleryItem],
+        screenSize: CGSize,
+        title: String?
+    ) throws -> CGImage {
+        let layout = GallerySheet.Layout(
+            screenSize: screenSize,
+            itemCount: items.count,
+            title: title
+        )
         let renderer = ImageRenderer(content: GallerySheet(items: items, layout: layout))
         renderer.scale = 2
         renderer.proposedSize = ProposedViewSize(layout.size)
@@ -132,6 +162,13 @@ final class WatchScreenGalleryTests: XCTestCase {
         XCTAssertEqual(image.width, Int(layout.size.width * 2))
         XCTAssertEqual(image.height, Int(layout.size.height * 2))
         return image
+    }
+
+    private func galleryDesignTitle() -> String? {
+        let environment = ProcessInfo.processInfo.environment
+        guard let raw = environment["TEST_RUNNER_WATCH_GALLERY_DESIGN"],
+              let number = Int(raw), number != 0 else { return nil }
+        return "Design \(number)"
     }
 
     private func galleryDirectory() throws -> URL {
@@ -204,10 +241,12 @@ private struct GallerySheet: View {
     struct Layout {
         let screenSize: CGSize
         let itemCount: Int
+        let title: String?
         let columns = 4
         let spacing: CGFloat = 18
         let padding: CGFloat = 24
         let labelHeight: CGFloat = 54
+        let titleHeight: CGFloat = 52
 
         var rows: Int { Int(ceil(Double(itemCount) / Double(columns))) }
         var cellSize: CGSize {
@@ -219,6 +258,7 @@ private struct GallerySheet: View {
                     + CGFloat(columns - 1) * spacing,
                 height: padding * 2 + CGFloat(rows) * cellSize.height
                     + CGFloat(max(rows - 1, 0)) * spacing
+                    + (title == nil ? 0 : titleHeight + spacing)
             )
         }
     }
@@ -228,6 +268,12 @@ private struct GallerySheet: View {
 
     var body: some View {
         VStack(spacing: layout.spacing) {
+            if let title = layout.title {
+                Text(verbatim: title)
+                    .font(.system(size: 32, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: layout.titleHeight)
+            }
             ForEach(0 ..< layout.rows, id: \.self) { row in
                 HStack(alignment: .top, spacing: layout.spacing) {
                     ForEach(0 ..< layout.columns, id: \.self) { column in

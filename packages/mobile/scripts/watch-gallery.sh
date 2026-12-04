@@ -5,7 +5,8 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-gallery_dir="${WATCH_GALLERY_DIR:-$root/tmp/watch-gallery}"
+gallery_base="${WATCH_GALLERY_DIR:-$root/tmp/watch-gallery}"
+gallery_dir="$gallery_base"
 work="$root/tmp/watch-gallery-work"
 bundle_id="io.xchain.wallet.ios.watch"
 node_bin="$(command -v node || true)"
@@ -14,6 +15,30 @@ die() { echo "watch-gallery: $*" >&2; exit 1; }
 [ -n "$node_bin" ] || die "Node.js 22 is required"
 [ "$("$node_bin" -p 'process.versions.node.split(".")[0]')" = 22 ] \
     || die "Node.js 22 is required"
+
+design=0
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --design)
+            [ "$#" -ge 2 ] || die "--design requires a non-negative integer"
+            [[ "$2" =~ ^[0-9]+$ ]] || die "--design requires a non-negative integer"
+            design="$("$node_bin" -e '
+const value = Number(process.argv[1]);
+if (!Number.isSafeInteger(value)) process.exit(1);
+process.stdout.write(String(value));
+' "$2")" || die "--design requires a non-negative integer"
+            shift 2
+            ;;
+        *)
+            die "unknown argument: $1"
+            ;;
+    esac
+done
+
+if [ "$design" != 0 ]; then
+    gallery_dir="$gallery_base/design-$design"
+    work="$work/design-$design"
+fi
 
 mkdir -p "$gallery_dir" "$work"
 gallery_dir="$(cd "$gallery_dir" && pwd)"
@@ -128,13 +153,18 @@ for destination in watch49 watch41; do
     for index in "${!screen_names[@]}"; do
         name="${screen_names[$index]}"
         file="$gallery_dir/${screen_numbers[$index]}-$name-$device.png"
+        launch_arguments=(-WatchGalleryScreen "$name")
+        if [ "$design" != 0 ]; then
+            launch_arguments+=(-WatchGalleryDesign "$design")
+        fi
         xcrun simctl launch --terminate-running-process "$udid" "$bundle_id" \
-            -WatchGalleryScreen "$name" >/dev/null
+            "${launch_arguments[@]}" >/dev/null
         sleep "${WATCH_GALLERY_SETTLE_SECONDS:-3}"
         xcrun simctl io "$udid" screenshot "$file"
     done
 
     TEST_RUNNER_WATCH_GALLERY_DIR="$gallery_dir" \
+        TEST_RUNNER_WATCH_GALLERY_DESIGN="$design" \
         xcodebuild test -project packages/mobile/ios/App/App.xcodeproj \
             -scheme WatchApp -configuration Debug -destination "id=$udid" \
             -derivedDataPath "$derived" \
