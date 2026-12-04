@@ -32,9 +32,10 @@
 #     # built: 2026-07-31T18:02:11Z
 #     # dev-mock-gate: enforced | SKIPPED
 #     # artifacts: 9
-#     # profile default: ./xchain-wallet-web-v0.333.1.tar.gz
-#     # profile store: ./xchain-wallet-ios-v0.333.1.ipa
-#     <sha256>  ./xchain-wallet-web-v0.333.1.tar.gz
+# PartyWallet fork seam: Illustrate manifests with PartyWallet artifact names.
+#     # profile default: ./partywallet-web-v0.333.1.tar.gz
+#     # profile store: ./partywallet-ios-v0.333.1.ipa
+#     <sha256>  ./partywallet-web-v0.333.1.tar.gz
 #     ...
 #
 # Version 2 added the profile lines. A build profile records which build
@@ -478,7 +479,7 @@ xr_write_manifest() {
     #
     # ONE ARTIFACT PER LINE, not a space-separated list per profile.
     # electron-builder embeds productName in every desktop filename, so
-    # half this release is called "xchain-wallet-0.333.1-x64.dmg"; a list
+    # half this release is called "partywallet-desktop-0.333.1-x64-mac.dmg"; a list
     # would have to be escaped to survive being read back, and an
     # escaping bug in a signed record is worse than a longer header.
     # Everything after the first ": " is exactly one name.

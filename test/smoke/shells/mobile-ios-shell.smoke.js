@@ -625,7 +625,8 @@ assert.match(
 // of those pairs stayed here and are still checked; the document-side halves
 // lost their subject and are gone rather than reworded.
 const declaredArtifacts = readFileSync(join(wsRoot, 'tools', 'release', 'expected-artifacts.txt'), 'utf8');
-assert.ok(declaredArtifacts.includes('xchain-wallet-ios-v*.ipa'), 'expected-artifacts declares the ipa');
+// PartyWallet fork seam: Assert the PartyWallet App Store artifact name.
+assert.ok(declaredArtifacts.includes('partywallet-ios-v*.ipa'), 'expected-artifacts declares the ipa');
 
 for (const script of ['tools/release/ios-archive.sh', 'tools/release/ios-export.sh']) {
     assert.ok(existsSync(join(wsRoot, script)), `${script} exists`);

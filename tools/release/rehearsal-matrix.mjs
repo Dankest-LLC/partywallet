@@ -309,7 +309,8 @@ export const DIRECT_LANES = [
         client: 'packages/web/src/update/directUpdateCheck.js',
         device: null,
         shippedLane: 'android',
-        artifact: 'xchain-wallet-v*[0-9].apk',
+        // PartyWallet fork seam: Rehearse PartyWallet direct Android artifacts.
+        artifact: 'partywallet-android-v*[0-9].apk',
         note: 'The sideloaded APK from downloads.xchain.io. A Play install of the same '
             + 'bytes updates itself and is deliberately NOT a lane: it is told nothing, '
             + 'which is what test/unit/mobile/directUpdateLane.test.js holds in place.',
@@ -323,7 +324,7 @@ export const DIRECT_LANES = [
         client: 'packages/web/src/update/directUpdateCheck.js',
         device: null,
         shippedLane: 'android-full',
-        artifact: 'xchain-wallet-v*-full.apk',
+        artifact: 'partywallet-android-v*-full.apk',
         note: 'The same tag built at the default profile and signed by K10, so it and the '
             + 'store APK install over each other in either direction; it reads the same feed.',
     },

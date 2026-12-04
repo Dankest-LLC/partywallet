@@ -33,8 +33,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
 const TOOL = join(HERE, 'android-pointer.mjs');
 const TAG = 'v0.333.1';
-const APK = 'xchain-wallet-v0.333.1.apk';
-const FULL = 'xchain-wallet-v0.333.1-full.apk';
+// PartyWallet fork seam: Exercise PartyWallet direct Android artifacts.
+const APK = 'partywallet-android-v0.333.1.apk';
+const FULL = 'partywallet-android-v0.333.1-full.apk';
 const HAVE_GPG = spawnSync('gpg', ['--version']).status === 0;
 
 // A SHORT prefix: GNUPGHOME holds gpg-agent's socket, and a long tmpdir path
@@ -68,7 +69,7 @@ function makeFeed(name, {
     mkdirSync(rel, { recursive: true });
     const apks = { [APK]: buildApk(), [FULL]: buildApk({ extraEntries: [{ name: 'assets/full.txt', body: 'full' }] }) };
     for (const [file, body] of Object.entries(apks)) writeFileSync(join(rel, file), body);
-    writeFileSync(join(rel, 'xchain-wallet-0.333.1-x86_64.AppImage'), appImage);
+    writeFileSync(join(rel, 'partywallet-desktop-0.333.1-x86_64.AppImage'), appImage);
     // Written by lib.sh, as sign.sh writes it, so the header is the real shape.
     execFileSync('bash', ['-c',
         `. "${join(HERE, 'lib.sh')}" && xr_write_manifest "${rel}" "${TAG}" "${'0'.repeat(40)}" `
@@ -231,7 +232,7 @@ test('refuses when a served APK does not match its signed hash', { skip: !HAVE_G
     const snap = snapshot(feed.target);
     const r = await runTool(args(feed, rehearsalFor('mismatch', feed.manifestPath)));
     assert.equal(r.status, 1, r.out);
-    assert.match(r.out, /android\/xchain-wallet-v0\.333\.1\.apk as served hashes to [0-9a-f]{64}, but the signed manifest says/);
+    assert.match(r.out, /android\/partywallet-android-v0\.333\.1\.apk as served hashes to [0-9a-f]{64}, but the signed manifest says/);
     assert.deepEqual(changed(snap, snapshot(feed.target)), []);
 });
 

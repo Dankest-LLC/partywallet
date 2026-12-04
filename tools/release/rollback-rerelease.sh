@@ -356,6 +356,7 @@ echo >&2
 echo "  file-level scope of what would be reverted:" >&2
 git -C "$REPO_ROOT" diff --stat "${GOOD_TAG}" HEAD -- packages/extension 2>/dev/null | sed 's/^/    /' >&2 || true
 
+# PartyWallet fork seam: Name the PartyWallet extension resubmission artifact.
 # --- The recipe -------------------------------------------------------------
 cat >&2 <<EOF
 
@@ -393,7 +394,7 @@ release - claim the release in the ledger before touching anything):
      release from here: tools/release/README.md "Per-release procedure"
      steps 1-6 apply unchanged (release:gate, CI build, sign, verify,
      publish, deploy-web).
-  6. Submit the resulting xchain-wallet-extension-v$NEW_VERSION.zip to
+  6. Submit the resulting partywallet-extension-v$NEW_VERSION.zip to
      the Chrome Web Store console as a normal update, per
      wallet-publishing-chrome-extension.md §4 (platform tree). It goes
      through the SAME review queue as any other release. Record the

@@ -127,7 +127,8 @@ process.stdout.write(pkg.version || "");
             "$REPO_ROOT/tmp/ceremony-rehearsal-$(date -u +%Y%m%dT%H%M%SZ)-$$"
     fi
 
-    XCHAIN_KEY_DIR="${XCHAIN_KEY_DIR:-$HOME/.xchain-release}"
+    # PartyWallet fork seam: Read release credentials from the PartyWallet custody root.
+    XCHAIN_KEY_DIR="${XCHAIN_KEY_DIR:-$HOME/.partywallet-release}"
     if [ -z "${XCHAIN_K9_KEYSTORE:-}" ] && [ -f "$XCHAIN_KEY_DIR/xchain-play-upload.p12" ]; then
         rehearsal_default XCHAIN_K9_KEYSTORE "$XCHAIN_KEY_DIR/xchain-play-upload.p12"
     fi
@@ -364,9 +365,10 @@ WEAR_VERSION_CODE="$(node "$MOBILE_DIR/scripts/version.js" "$TAG" --wear)"
 [ -n "$WEAR_VERSION_CODE" ] || die "could not derive a Wear versionCode from $TAG"
 echo "==> $TAG -> versionCode $VERSION_CODE, versionName $VERSION_NAME, artifacts v$ARTIFACT_VERSION"
 
-AAB_NAME="xchain-wallet-android-v${ARTIFACT_VERSION}.aab"
-WEAR_AAB_NAME="xchain-wallet-wear-v${ARTIFACT_VERSION}.aab"
-APK_NAME="xchain-wallet-v${ARTIFACT_VERSION}.apk"
+# PartyWallet fork seam: Name Android release artifacts for PartyWallet.
+AAB_NAME="partywallet-android-v${ARTIFACT_VERSION}.aab"
+WEAR_AAB_NAME="partywallet-wear-v${ARTIFACT_VERSION}.aab"
+APK_NAME="partywallet-android-v${ARTIFACT_VERSION}.apk"
 
 # ---------------------------------------------------------------------
 # 1. Build, from the tag, on this machine
@@ -636,7 +638,8 @@ full_leg_failed() {
   A full APK needs a fresh ceremony into a new --output; this one now holds artifacts."
 }
 if [ -n "${XCHAIN_BUILD_ANDROID_FULL:-}" ]; then
-    FULL_APK_NAME="xchain-wallet-v${ARTIFACT_VERSION}-full.apk"
+    # PartyWallet fork seam: Name the full-feature Android artifact for PartyWallet.
+    FULL_APK_NAME="partywallet-android-v${ARTIFACT_VERSION}-full.apk"
 
     # The `-full` suffix is load-bearing, not descriptive. The store APK's
     # glob is anchored to a trailing DIGIT precisely so these two names

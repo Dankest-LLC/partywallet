@@ -127,7 +127,8 @@ if [ -z "$unsigned" ]; then
     fi
     : "${APPLE_API_KEY_ID:?APPLE_API_KEY_ID is required}"
     if [ -z "${APPLE_API_ISSUER:-}" ]; then
-        issuer_file="${XCHAIN_RELEASE_DIR:-$HOME/.xchain-release}/asc-issuer.txt"
+        # PartyWallet fork seam: Read App Store credentials from the PartyWallet custody root.
+        issuer_file="${XCHAIN_RELEASE_DIR:-$HOME/.partywallet-release}/asc-issuer.txt"
         if [ ! -f "$issuer_file" ]; then
             echo "ios-archive: APPLE_API_ISSUER is unset and $issuer_file does not exist" >&2
             exit 1
@@ -135,6 +136,8 @@ if [ -z "$unsigned" ]; then
         APPLE_API_ISSUER="$(<"$issuer_file")"
     fi
     : "${APPLE_API_ISSUER:?APPLE_API_ISSUER is required or asc-issuer.txt must be non-empty}"
+    # PartyWallet fork seam: Default cloud signing to the Dankest PartyWallet team.
+    APPLE_TEAM_ID="${APPLE_TEAM_ID:-829JG9YLH3}"
     if [ -z "${APPLE_TEAM_ID:-}" ] && [ -f "$project/project.pbxproj" ]; then
         APPLE_TEAM_ID="$(awk '/DEVELOPMENT_TEAM = [^;]+;/ { value=$0; sub(/^.*DEVELOPMENT_TEAM = /, "", value); sub(/;.*/, "", value); print value; exit }' "$project/project.pbxproj")"
     fi

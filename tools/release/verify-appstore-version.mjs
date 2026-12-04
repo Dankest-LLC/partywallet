@@ -107,7 +107,8 @@ export const EXIT = { READY: 0, FAILURE: 1, CONFIG: 2, INCONCLUSIVE: 3 };
  * descriptor carries. verify-privacy-url.mjs owns whether the page at this
  * address is correct; this gate owns only whether Apple points at it.
  */
-export const CANONICAL_PRIVACY_URL = 'https://xchain.io/wallet/privacy/';
+// PartyWallet fork seam: Verify the PartyWallet privacy listing.
+export const CANONICAL_PRIVACY_URL = 'https://partywallet.io/privacy/';
 
 /**
  * The seed block the runbook leaves in the review notes between submissions.
@@ -203,7 +204,7 @@ export function pinnedListingDigests(wsRoot = WS_ROOT) {
  * The bundle id, read from the Xcode project rather than restated.
  *
  * The project declares it TWICE beside the uitests and AppTests bundle ids,
- * and the uitests target comes FIRST, so a first-match read picks `io.xchain.wallet.ios.uitests` and this gate would
+ * and the uitests target comes FIRST, so a first-match read picks `io.partywallet.app.uitests` and this gate would
  * query an app that does not exist - reporting a missing app record for a
  * listing that is fine.
  *
@@ -213,11 +214,12 @@ export function pinnedListingDigests(wsRoot = WS_ROOT) {
 export function bundleIdFromProject(wsRoot = WS_ROOT) {
     const pbx = join(wsRoot, 'packages', 'mobile', 'ios', 'App', 'App.xcodeproj', 'project.pbxproj');
     const text = readFileSync(pbx, 'utf8');
+    // PartyWallet fork seam: Select the PartyWallet phone bundle from child targets.
     const ids = [...text.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)]
         .map((m) => m[1].trim().replace(/^"|"$/g, ''))
         .filter((id) => !id.endsWith('.uitests') && !id.endsWith('.tests')
-            && id !== 'io.xchain.wallet.ios.watch'
-            && id !== 'io.xchain.wallet.ios.watch.widgets');
+            && id !== 'io.partywallet.app.watch'
+            && id !== 'io.partywallet.app.watch.widgets');
     const unique = [...new Set(ids)];
     if (unique.length !== 1) {
         throw new Error(

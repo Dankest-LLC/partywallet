@@ -194,7 +194,8 @@ if [ -n "$ARTIFACT_DIR" ]; then
 
     SCAN_TARGETS=()
 
-    web_tarball="$(find "$ARTIFACT_DIR" -maxdepth 1 -name 'xchain-wallet-web-v*.tar.gz' | head -n 1)"
+    # PartyWallet fork seam: Scan PartyWallet web and extension artifacts.
+    web_tarball="$(find "$ARTIFACT_DIR" -maxdepth 1 -name 'partywallet-web-v*.tar.gz' | head -n 1)"
     if [ -n "$web_tarball" ]; then
         mkdir -p "$UNPACK_ROOT/web"
         # A staged artifact that will not unpack is a hard failure, never a
@@ -210,7 +211,7 @@ if [ -n "$ARTIFACT_DIR" ]; then
         SCAN_TARGETS+=("$UNPACK_ROOT/web|CONTRACT_LINT_FAILED,ENCODER_NOT_CONFIGURED|$(basename "$web_tarball")")
     fi
 
-    ext_zip="$(find "$ARTIFACT_DIR" -maxdepth 1 -name 'xchain-wallet-extension-v*.zip' | head -n 1)"
+    ext_zip="$(find "$ARTIFACT_DIR" -maxdepth 1 -name 'partywallet-extension-v*.zip' | head -n 1)"
     if [ -n "$ext_zip" ]; then
         mkdir -p "$UNPACK_ROOT/extension"
         # The tool, before the artifact. `unzip` is absent from a minimal
@@ -389,7 +390,7 @@ if [ -n "$ARTIFACT_DIR" ]; then
     # Measured 2026-08-07 with the real `.aab`/`.apk` staged alone: the
     # loop above collected zero targets, `scanned` stayed 0, and the gate
     # refused with "it scanned NOTHING ... holds no
-    # xchain-wallet-web-v*.tar.gz and no xchain-wallet-extension-v*.zip".
+    # partywallet-web-v*.tar.gz and no partywallet-extension-v*.zip".
     # `sign.sh` treats that as fatal, correctly - so per-lane signing and
     # this gate were not compatible for the one lane that has actually
     # shipped, and the escape (`SIGN_SKIP_DEV_MOCK_CHECK=1`, header
@@ -416,7 +417,7 @@ if [ -n "$ARTIFACT_DIR" ]; then
     #
     # EVERY android artifact in the set is opened, not one of them. The
     # ceremony derives the universal APK from the AAB it signs, so those
-    # two carry one build - but `xchain-wallet-v*-full.apk` is a SECOND
+    # two carry one build - but `partywallet-android-v*-full.apk` is a SECOND
     # build at the `default` profile, and "derived from" is a
     # claim about a build, while the staged bytes are here to be read.
     while IFS= read -r android_artifact; do
@@ -621,7 +622,7 @@ if [ "$scanned" -eq 0 ]; then
     echo "a missing script and it holds identically for an empty scan."
     if [ -n "$ARTIFACT_DIR" ]; then
         echo "Fix: '$ARTIFACT_DIR' holds nothing this gate can open - no"
-        echo "xchain-wallet-web-v*.tar.gz, no xchain-wallet-extension-v*.zip, no"
+        echo "partywallet-web-v*.tar.gz, no partywallet-extension-v*.zip, no"
         echo ".deb and no *-mac.zip, and no .aab or .apk. Stage the release"
         echo "artifacts first."
     else

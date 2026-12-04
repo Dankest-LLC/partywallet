@@ -19,7 +19,7 @@ const USAGE = 'Usage: node tools/release/play-upload-check.mjs <staged dir>\n';
 const HELP = `${USAGE}
 Checks a staged Android release directory before the Play Console upload.
 It reads records/PROVENANCE.txt (a real tag, rehearsal: no) and expects exactly
-xchain-wallet-android-v<version>.aab and xchain-wallet-wear-v<version>.aab.
+partywallet-android-v<version>.aab and partywallet-wear-v<version>.aab.
 Each bundle prints as "upload <name> <bytes> sha256:<hash>", or "drag ..." when
 it is above 10 MB and must be dragged into the console by hand.
 Exits 0 when the set is ready, 1 with one "problem:" line each, 2 on bad usage.
@@ -43,8 +43,9 @@ export function judgeStaged({ provenance, files }) {
     if (!tag) return { ok: false, uploads: [], problems };
 
     const version = tag.replace(/^v/, '');
-    const phoneName = `xchain-wallet-android-v${version}.aab`;
-    const wearName = `xchain-wallet-wear-v${version}.aab`;
+    // PartyWallet fork seam: Match the PartyWallet Play artifacts.
+    const phoneName = `partywallet-android-v${version}.aab`;
+    const wearName = `partywallet-wear-v${version}.aab`;
     const phone = files.filter(({ name }) => name === phoneName);
     const wear = files.filter(({ name }) => name === wearName);
     if (phone.length !== 1) problems.push(`expected exactly one ${phoneName}; found ${phone.length}`);

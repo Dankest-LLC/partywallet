@@ -186,7 +186,7 @@ echo "==> deriving a throwaway artifact set from $(basename "$CONTRACT") (as com
 write_throwaway_artifact() {
     local target="$1" name="$2" extension_version="$3" manifest="$4"
     case "$name" in
-        xchain-wallet-extension-v*.zip)
+        partywallet-extension-v*.zip)
             printf '{"version":"%s"}\n' "$extension_version" > "$manifest"
             if command -v zip >/dev/null 2>&1; then
                 zip -q -j "$target" "$manifest"
@@ -244,14 +244,14 @@ while read -r kind pattern _profile arches _rest || [ -n "${kind:-}" ]; do
         if [ "$arch" = "none" ]; then
             stem="0.0.0-rc.1"
         else
-            stem="xchain-wallet-0.0.0-rc.1-$arch"
+            stem="partywallet-desktop-0.0.0-rc.1-$arch"
         fi
         name="$pattern"
         name="${name/\*/$stem}"      # first * carries the stem
         name="${name//\*/}"          # any remaining * collapse away
         write_throwaway_artifact \
             "$ARTIFACTS/$name" "$name" "$EXPECTED_EXTENSION_VERSION" "$SCRATCH/manifest.json"
-        case "$name" in xchain-wallet-extension-v*.zip) EXTENSION_FIXTURE="$ARTIFACTS/$name" ;; esac
+        case "$name" in partywallet-extension-v*.zip) EXTENSION_FIXTURE="$ARTIFACTS/$name" ;; esac
         made=$((made + 1))
     done
 done < "$CONTRACT"

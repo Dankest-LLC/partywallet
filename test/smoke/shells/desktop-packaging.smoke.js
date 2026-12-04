@@ -133,8 +133,9 @@ const NO_SIGNING_ENV = { CSC_IDENTITY_NAME: undefined, CSC_LINK: undefined, CSC_
 
 const config = requireCjs(configPath);
 
-assert.equal(config.appId, 'io.xchain.wallet.desktop', 'appId is io.xchain.wallet.desktop');
-assert.equal(config.productName, 'XChain Wallet', 'productName is XChain Wallet');
+// PartyWallet fork seam: Assert the forked desktop package identity.
+assert.equal(config.appId, 'io.partywallet.app.desktop', 'appId is io.partywallet.app.desktop');
+assert.equal(config.productName, 'PartyWallet', 'productName is PartyWallet');
 assert.equal(config.asar, true, 'asar packaging enabled');
 assert.equal(
     config.npmRebuild,
@@ -156,7 +157,8 @@ assert.ok(Array.isArray(config.protocols), 'protocols declared');
 const declaredSchemes = new Set(config.protocols.flatMap((p) => p.schemes));
 assert.ok(declaredSchemes.has('xchain'), 'electron-builder declares xchain scheme');
 assert.ok(declaredSchemes.has('bitcoin'), 'electron-builder declares bitcoin scheme');
-assert.ok(declaredSchemes.has('litecoin'), 'electron-builder declares litecoin scheme');
+assert.equal(declaredSchemes.has('litecoin'), false,
+    'PartyWallet omits the unsupported litecoin scheme');
 assert.ok(declaredSchemes.has('dogecoin'), 'electron-builder declares dogecoin scheme');
 
 assert.ok(config.mac, 'mac target config present');

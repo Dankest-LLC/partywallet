@@ -67,8 +67,9 @@
 // The artifact directory holds two real nsis installers of the same app,
 // one version apart, plus the newer build's channel pointer:
 //
-//   xchain-wallet-setup-<v1>-x64.exe
-//   xchain-wallet-setup-<v2>-x64.exe
+// PartyWallet fork seam: Document PartyWallet Windows swap artifacts.
+//   partywallet-desktop-setup-<v1>-x64.exe
+//   partywallet-desktop-setup-<v2>-x64.exe
 //   stable.yml                        (the v2 pointer, as electron-builder wrote it)
 //
 // NEVER RUN ON A DEVELOPER MACHINE AS OF 2026-08-13: it was written on
@@ -159,7 +160,7 @@ export function pairFromArtifacts(names, pointerText) {
         if (!m) {
             throw new Error(`cannot read a version and arch out of ${name}. The drill needs the `
                 + 'arch-carrying nsis names electron-builder.config.cjs pins '
-                + '(xchain-wallet-setup-<version>-<arch>.exe).');
+                + '(partywallet-desktop-setup-<version>-<arch>.exe).');
         }
         return { name, version: m[1], arch: m[2].toLowerCase() };
     };

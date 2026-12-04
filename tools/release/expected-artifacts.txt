@@ -203,13 +203,14 @@
 #          `staging-required` written from this line would fail at signing.
 
 # --- Web SPA ------------------------------------------------------------
-required  xchain-wallet-web-v*.tar.gz       default  -         none
+# PartyWallet fork seam: Declare PartyWallet artifact names for every release surface.
+required  partywallet-web-v*.tar.gz         default  -         none
 # --- Chrome extension ---------------------------------------------------
 # The store zip. What the Chrome Web Store returns to users is a
 # store-signed CRX repacked from this, so the manifest proves what was
 # submitted, not what was delivered (§3,
 # https://docs.xchain.io/components/wallet/release/verify-release).
-required  xchain-wallet-extension-v*.zip    default  -         none
+required  partywallet-extension-v*.zip      default  -         none
 # --- Desktop (electron-builder) -----------------------------------------
 # Extension globs rather than exact names. They used to be necessary
 # because electron-builder embedded productName ("XChain Wallet", with a
@@ -234,8 +235,8 @@ required  xchain-wallet-extension-v*.zip    default  -         none
 # (§2): a tag that produced only the artifacts the release machine could
 # build natively is exactly the version skew this gate exists to refuse.
 # Satisfying the Windows and macOS rows needs the §5 CI matrix (S4).
-required  *.dmg                             default  x64,arm64 codesign-dmg
-required  *mac*.zip                         default  x64,arm64 codesign
+required  partywallet-desktop-*mac.dmg      default  x64,arm64 codesign-dmg
+required  partywallet-desktop-*mac.zip      default  x64,arm64 codesign
 #
 # EXACTLY TWO WINDOWS INSTALLERS, one per arch (operator decision
 # 2026-08-01). electron-builder's default ALSO emits an un-suffixed
@@ -247,10 +248,10 @@ required  *mac*.zip                         default  x64,arm64 codesign
 # suppression flag has been lost and the release should fail loudly rather
 # than put a third installer on the feed and a third choice on the
 # download page. The config is the mechanism; this row is the backstop.
-required  *.exe                             default  x64,arm64 authenticode
-required  *win*.zip                         default  x64,arm64 authenticode-unverified
-required  *.AppImage                        default  x64,arm64 none
-required  *.deb                             default  x64,arm64 none
+required  partywallet-desktop-setup-*.exe   default  x64,arm64 authenticode
+required  partywallet-desktop-*win.zip      default  x64,arm64 authenticode-unverified
+required  partywallet-desktop-*.AppImage    default  x64,arm64 none
+required  partywallet-desktop_*.deb         default  x64,arm64 none
 # --- Mobile -------------------------------------------------------------
 # Optional, not required, so a release today does not demand them - but
 # declared, so the day one is staged it is covered by the manifest instead
@@ -284,9 +285,9 @@ required  *.deb                             default  x64,arm64 none
 # UNIVERSAL. It is a constraint before it is a preference, because an App
 # Store version carries exactly one build, so a per-arch pair is two
 # candidates for one slot rather than something the store can serve.
-optional  xchain-wallet-android-v*.aab      store    -         deferred-android
-optional  xchain-wallet-wear-v*.aab         store    -         deferred-android
-optional  xchain-wallet-v*[0-9].apk         store    -         deferred-android
+optional  partywallet-android-v*.aab        store    -         deferred-android
+optional  partywallet-wear-v*.aab           store    -         deferred-android
+optional  partywallet-android-v*[0-9].apk   store    -         deferred-android
 #
 # THE SECOND DIRECT APK: same tag, `default` profile, K10 signature, and it
 # exists because the operator answered `build it` rather than `document the
@@ -296,8 +297,8 @@ optional  xchain-wallet-v*[0-9].apk         store    -         deferred-android
 # APKs differ in CSP, sourcemaps and profile stamp, not in product surfaces.
 #
 # WHY THE ROW ABOVE IS ANCHORED `*[0-9].apk`, WHICH LOOKS LIKE FUSS AND IS
-# NOT. `xchain-wallet-v*.apk` is GREEDY: measured 2026-08-07 against the real
-# `xr_profile_for`, a default-profile APK named the obvious way did NOT fail
+# NOT. `partywallet-android-v*.apk` is GREEDY: XChain's corresponding pattern
+# was measured 2026-08-07 against the real `xr_profile_for`; a default-profile APK did NOT fail
 # the gate. It resolved to `store`, silently, because both names matched one
 # glob declaring one profile, so there was nothing ambiguous to report. That
 # writes a FALSE profile into a signed, append-only manifest. A verifier reads
@@ -320,11 +321,11 @@ optional  xchain-wallet-v*[0-9].apk         store    -         deferred-android
 # the parity gate there is what demands it of a release in that lane's scope,
 # while the ceremony leg that builds it stays opt-in behind
 # XCHAIN_BUILD_ANDROID_FULL=1.
-optional  xchain-wallet-v*-full.apk         default  -         deferred-android
-optional  xchain-wallet-ios-v*.ipa          store    -         store
+optional  partywallet-android-v*-full.apk   default  -         deferred-android
+optional  partywallet-ios-v*.ipa            store    -         store
 # Keep the MAS lane on `default` because it packages the same desktop build
 # as the dmg and zip. Change it only with a distinct desktop profile.
-optional  *-mas.pkg                         default  universal store
+optional  partywallet-desktop-*-mas.pkg     default  universal store
 #
 # The Microsoft Store package (§15). Optional for the same reason
 # as `-mas.pkg`: the channel is a goal, the Partner Center identity does
@@ -336,7 +337,7 @@ optional  *-mas.pkg                         default  universal store
 # release that staged one arch of the store package would ship half the
 # Windows fleet. Declared x64,arm64 - if the Store lane ever produces a
 # single bundle instead, this column is where that gets written down.
-optional  *-appx.appx                       default  x64,arm64 store
+optional  partywallet-desktop-*-appx.appx   default  x64,arm64 store
 #
 # The Snap Store package (§16). Optional for the same
 # reason as the two rows above: the channel is a goal, the Snapcraft store
@@ -348,7 +349,7 @@ optional  *-appx.appx                       default  x64,arm64 store
 # Arch-partitioned like appx: the store serves a per-arch snap, and the
 # pinned artifactName carries `${arch}` in snapcraft's Debian-style
 # spelling (`_amd64`/`_arm64`), which lib.sh already attributes.
-optional  *.snap                            default  x64,arm64 store
+optional  partywallet-desktop_*.snap        default  x64,arm64 store
 
 # --- The §7.5 rehearsal set ---------------------------------------------
 #
@@ -370,7 +371,7 @@ optional  *.snap                            default  x64,arm64 store
 # match the installed app's - so an unsigned staging mac zip or nsis
 # installer would fail in the rehearsal exactly as it would in
 # production, which is the point.
-staging-mac-required      *mac*.zip                 default  x64,arm64 codesign
-staging-windows-required  *.exe                     default  x64,arm64 authenticode
-staging-linux-required    *.AppImage                default  x64,arm64 none
-staging-linux-required    *.deb                     default  x64,arm64 none
+staging-mac-required      partywallet-desktop-*mac.zip     default  x64,arm64 codesign
+staging-windows-required  partywallet-desktop-setup-*.exe  default  x64,arm64 authenticode
+staging-linux-required    partywallet-desktop-*.AppImage   default  x64,arm64 none
+staging-linux-required    partywallet-desktop_*.deb        default  x64,arm64 none

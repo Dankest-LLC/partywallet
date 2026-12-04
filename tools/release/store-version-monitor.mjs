@@ -333,7 +333,8 @@ export async function checkItem({ key, itemId, entries, fetchImpl, timeoutMs }) 
 
 /** The shipped Android applicationId (D1). Immutable once published,
  *  so it is a constant here rather than something an operator must supply. */
-export const PLAY_PACKAGE_NAME = 'io.xchain.wallet.android';
+// PartyWallet fork seam: Monitor the PartyWallet Play package.
+export const PLAY_PACKAGE_NAME = 'io.partywallet.app';
 export const DEFAULT_STATE_PATH = join(here, 'store-monitor-state.json');
 
 const PLAY_LISTING_URL = (pkg) => `https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}&hl=en`;
@@ -711,7 +712,8 @@ export async function checkDirect({
             // monitor fetching an attacker-shaped path.
             try { version = parseDirectFeedVersion(JSON.parse(feedText)); } catch { /* judged below */ }
             if (version) {
-                apkName = `xchain-wallet-v${version}.apk`;
+                // PartyWallet fork seam: Fetch the PartyWallet direct Android artifact.
+                apkName = `partywallet-android-v${version}.apk`;
                 manifestText = await get(`${root}/RELEASE_HASHES/v${version}.txt`);
                 if (manifestText !== null) apkBytes = await get(`${root}/android/${apkName}`, true);
             }
@@ -747,7 +749,7 @@ export async function checkDirect({
 
 /**
  * The suffixed APKs a release manifest lists beside the store APK, such as
- * `xchain-wallet-v<version>-full.apk`. Only names of exactly that shape are
+ * `partywallet-android-v<version>-full.apk`. Only names of exactly that shape are
  * returned, because the manifest comes from the host being audited and each
  * name becomes a URL.
  *
@@ -756,7 +758,8 @@ export async function checkDirect({
  * @returns {string[]}
  */
 export function extraDirectApkNames(digests, version) {
-    const prefix = `xchain-wallet-v${version}-`;
+    // PartyWallet fork seam: Match PartyWallet direct Android artifact variants.
+    const prefix = `partywallet-android-v${version}-`;
     return Object.keys(digests).filter((name) => name.startsWith(prefix)
         && name.endsWith('.apk')
         && /^[a-z0-9]+$/.test(name.slice(prefix.length, -'.apk'.length))).sort();

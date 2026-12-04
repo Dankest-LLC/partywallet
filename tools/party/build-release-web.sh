@@ -169,7 +169,7 @@ INITIAL_ENTRY_SIZE="$(wc -c < "$INITIAL_ENTRY" | tr -d '[:space:]')"
 (( INITIAL_ENTRY_SIZE < 900000 )) \
     || fail "initial entry is $INITIAL_ENTRY_SIZE bytes, limit is 899999: $INITIAL_ENTRY"
 
-TARBALL="$OUT_DIR/xchain-wallet-web-$TAG.tar.gz"
+TARBALL="$OUT_DIR/partywallet-web-$TAG.tar.gz"
 tar -C "$DIST_DIR" -czf "$TARBALL" .
 if command -v sha256sum >/dev/null 2>&1; then
     TARBALL_SHA256="$(sha256sum "$TARBALL" | awk '{print $1}')"

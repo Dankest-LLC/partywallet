@@ -62,21 +62,22 @@ function escapeRegExp(s) {
 // electron-builder's Linux arch spelling (`x86_64`); both are that tooling's
 // names, not ours. There is no longer an un-suffixed artifact anywhere, which
 // is why lib.sh no longer has a default-arch exception to apply.
+// PartyWallet fork seam: Exercise PartyWallet artifact names in architecture gates.
 const FULL = [
-    `xchain-wallet-web-v${V}.tar.gz`,
-    `xchain-wallet-extension-v${V}.zip`,
-    `xchain-wallet-${V}-x64.dmg`,
-    `xchain-wallet-${V}-arm64.dmg`,
-    `xchain-wallet-${V}-x64-mac.zip`,
-    `xchain-wallet-${V}-arm64-mac.zip`,
-    `xchain-wallet-setup-${V}-x64.exe`,
-    `xchain-wallet-setup-${V}-arm64.exe`,
-    `xchain-wallet-${V}-x64-win.zip`,
-    `xchain-wallet-${V}-arm64-win.zip`,
-    `xchain-wallet-${V}-x86_64.AppImage`,
-    `xchain-wallet-${V}-arm64.AppImage`,
-    `xchain-wallet_${V}_amd64.deb`,
-    `xchain-wallet_${V}_arm64.deb`,
+    `partywallet-web-v${V}.tar.gz`,
+    `partywallet-extension-v${V}.zip`,
+    `partywallet-desktop-${V}-x64-mac.dmg`,
+    `partywallet-desktop-${V}-arm64-mac.dmg`,
+    `partywallet-desktop-${V}-x64-mac.zip`,
+    `partywallet-desktop-${V}-arm64-mac.zip`,
+    `partywallet-desktop-setup-${V}-x64.exe`,
+    `partywallet-desktop-setup-${V}-arm64.exe`,
+    `partywallet-desktop-${V}-x64-win.zip`,
+    `partywallet-desktop-${V}-arm64-win.zip`,
+    `partywallet-desktop-${V}-x86_64.AppImage`,
+    `partywallet-desktop-${V}-arm64.AppImage`,
+    `partywallet-desktop_${V}_amd64.deb`,
+    `partywallet-desktop_${V}_arm64.deb`,
 ];
 
 const work = mkdtempSync(join(tmpdir(), 'xc998-arch-'));
@@ -143,18 +144,18 @@ try {
     // "drop everything arm64" case, because the whole failure mode was a
     // single row satisfying itself with the wrong arch.
     const DROPS = [
-        ['*.dmg', 'x64', `xchain-wallet-${V}-x64.dmg`],
-        ['*.dmg', 'arm64', `xchain-wallet-${V}-arm64.dmg`],
-        ['*mac*.zip', 'x64', `xchain-wallet-${V}-x64-mac.zip`],
-        ['*mac*.zip', 'arm64', `xchain-wallet-${V}-arm64-mac.zip`],
-        ['*.exe', 'x64', `xchain-wallet-setup-${V}-x64.exe`],
-        ['*.exe', 'arm64', `xchain-wallet-setup-${V}-arm64.exe`],
-        ['*win*.zip', 'x64', `xchain-wallet-${V}-x64-win.zip`],
-        ['*win*.zip', 'arm64', `xchain-wallet-${V}-arm64-win.zip`],
-        ['*.AppImage', 'x64', `xchain-wallet-${V}-x86_64.AppImage`],
-        ['*.AppImage', 'arm64', `xchain-wallet-${V}-arm64.AppImage`],
-        ['*.deb', 'x64', `xchain-wallet_${V}_amd64.deb`],
-        ['*.deb', 'arm64', `xchain-wallet_${V}_arm64.deb`],
+        ['partywallet-desktop-*mac.dmg', 'x64', `partywallet-desktop-${V}-x64-mac.dmg`],
+        ['partywallet-desktop-*mac.dmg', 'arm64', `partywallet-desktop-${V}-arm64-mac.dmg`],
+        ['partywallet-desktop-*mac.zip', 'x64', `partywallet-desktop-${V}-x64-mac.zip`],
+        ['partywallet-desktop-*mac.zip', 'arm64', `partywallet-desktop-${V}-arm64-mac.zip`],
+        ['partywallet-desktop-setup-*.exe', 'x64', `partywallet-desktop-setup-${V}-x64.exe`],
+        ['partywallet-desktop-setup-*.exe', 'arm64', `partywallet-desktop-setup-${V}-arm64.exe`],
+        ['partywallet-desktop-*win.zip', 'x64', `partywallet-desktop-${V}-x64-win.zip`],
+        ['partywallet-desktop-*win.zip', 'arm64', `partywallet-desktop-${V}-arm64-win.zip`],
+        ['partywallet-desktop-*.AppImage', 'x64', `partywallet-desktop-${V}-x86_64.AppImage`],
+        ['partywallet-desktop-*.AppImage', 'arm64', `partywallet-desktop-${V}-arm64.AppImage`],
+        ['partywallet-desktop_*.deb', 'x64', `partywallet-desktop_${V}_amd64.deb`],
+        ['partywallet-desktop_*.deb', 'arm64', `partywallet-desktop_${V}_arm64.deb`],
     ];
     for (const [pattern, arch, file] of DROPS) {
         const r = gate(stage([file]));
@@ -176,7 +177,7 @@ try {
     // appears anyway, the suppression flag has been lost and the release
     // must fail rather than put a third file on the feed.
     {
-        const r = gate(stage([], [`xchain-wallet-setup-${V}.exe`]));
+        const r = gate(stage([], [`partywallet-desktop-setup-${V}.exe`]));
         check('the combined NSIS installer fails the gate', !r.ok, r.out);
         check('and is reported as unattributable, not as a missing arch',
             /UNATTRIBUTED.*setup-0\.333\.1\.exe/s.test(r.out), r.out);
@@ -193,22 +194,22 @@ try {
     {
         const list = join(work, 'expected-multi.txt');
         writeFileSync(list, [
-            'required  *.dmg        default  x64,arm64',
-            'required  *mac*.zip    default  x64,arm64',
-            'required  *.exe        default  x64,arm64,multi',
-            'required  *win*.zip    default  x64,arm64',
-            'required  *.AppImage   default  x64,arm64',
-            'required  *.deb        default  x64,arm64',
-            'required  xchain-wallet-web-v*.tar.gz     default  -',
-            'required  xchain-wallet-extension-v*.zip  default  -',
+            'required  partywallet-desktop-*mac.dmg      default  x64,arm64',
+            'required  partywallet-desktop-*mac.zip      default  x64,arm64',
+            'required  partywallet-desktop-setup-*.exe   default  x64,arm64,multi',
+            'required  partywallet-desktop-*win.zip      default  x64,arm64',
+            'required  partywallet-desktop-*.AppImage    default  x64,arm64',
+            'required  partywallet-desktop_*.deb         default  x64,arm64',
+            'required  partywallet-web-v*.tar.gz     default  -',
+            'required  partywallet-extension-v*.zip  default  -',
             '',
         ].join('\n'));
 
-        let r = gate(stage([], [`xchain-wallet-setup-${V}.exe`]), list);
+        let r = gate(stage([], [`partywallet-desktop-setup-${V}.exe`]), list);
         check('a declared `multi` allowance accepts the combined installer', r.ok, r.out);
 
-        r = gate(stage([`xchain-wallet-setup-${V}-arm64.exe`],
-            [`xchain-wallet-setup-${V}.exe`]), list);
+        r = gate(stage([`partywallet-desktop-setup-${V}-arm64.exe`],
+            [`partywallet-desktop-setup-${V}.exe`]), list);
         check('but `multi` never substitutes for a real arch', !r.ok, r.out);
         check('and says so as a missing arch', /MISSING-ARCH.*arm64/s.test(r.out), r.out);
     }
@@ -224,7 +225,7 @@ try {
     // successful build removes it (measured on a real Windows build), so
     // this guards the case we would have had no way to see.
     {
-        const r = gate(stage([], [`xchain-wallet-setup-${V}-x64.__uninstaller.exe`]));
+        const r = gate(stage([], [`partywallet-desktop-setup-${V}-x64.__uninstaller.exe`]));
         check('a second x64 .exe fails the gate', !r.ok, r.out);
         check('and is named as a duplicate, not a missing arch',
             /DUPLICATE-ARCH.*claim x64/s.test(r.out), r.out);
@@ -234,7 +235,7 @@ try {
     {
         // The same on a row whose two arches are named differently, so the
         // check is not quietly keyed to the exe naming.
-        const r = gate(stage([], [`xchain-wallet_${V}_arm64-2.deb`]));
+        const r = gate(stage([], [`partywallet-desktop_${V}_arm64-2.deb`]));
         check('a second arm64 .deb fails the gate', !r.ok, r.out);
         check('and is named as a duplicate', /DUPLICATE-ARCH.*claim arm64/s.test(r.out), r.out);
     }
@@ -248,8 +249,8 @@ try {
     // as the x64 lane would put a binary no x64 machine can run behind
     // the x64 pointer.
     {
-        const r = gate(stage([`xchain-wallet-${V}-x86_64.AppImage`],
-            [`xchain-wallet-${V}-armv7l.AppImage`]));
+        const r = gate(stage([`partywallet-desktop-${V}-x86_64.AppImage`],
+            [`partywallet-desktop-${V}-armv7l.AppImage`]));
         check('an armv7l AppImage does not satisfy the x64 lane', !r.ok, r.out);
         check('and is named as an arch the row does not declare',
             /UNEXPECTED-ARCH.*armv7l/s.test(r.out), r.out);
@@ -264,8 +265,8 @@ try {
     // returning combined NSIS installer would mean the suppression flag was
     // lost. It must fail rather than be inferred.
     {
-        const r = gate(stage([`xchain-wallet-${V}-x86_64.AppImage`],
-            [`xchain-wallet-${V}.AppImage`]));
+        const r = gate(stage([`partywallet-desktop-${V}-x86_64.AppImage`],
+            [`partywallet-desktop-${V}.AppImage`]));
         check('an un-suffixed AppImage no longer passes as the x64 build', !r.ok, r.out);
         check('and is reported as unattributable rather than guessed at',
             /UNATTRIBUTED.*\.AppImage.*carries no architecture token/s.test(r.out), r.out);
@@ -273,7 +274,7 @@ try {
     {
         // Same shape, the other declined arch: win-ia32 is refused by
         // policy (§2, EOL OS), so `ia32` is not even a declarable token.
-        const r = gate(stage([], [`xchain-wallet-setup-${V}-ia32.exe`]));
+        const r = gate(stage([], [`partywallet-desktop-setup-${V}-ia32.exe`]));
         check('an ia32 installer cannot be declared into the matrix', !r.ok, r.out);
         check('and reports as ia32 rather than as unattributable',
             /UNEXPECTED-ARCH.*ia32/s.test(r.out), r.out);
@@ -286,16 +287,16 @@ try {
     // upgrade changes one, this is where it surfaces, rather than in a
     // release that is missing an arch nobody can find.
     const CLASSIFY = [
-        [`xchain-wallet-${V}-x64.dmg`, 'x64'],
-        [`xchain-wallet-${V}-arm64.dmg`, 'arm64'],
-        [`xchain-wallet_${V}_amd64.deb`, 'x64'],
-        [`xchain-wallet_${V}_arm64.deb`, 'arm64'],
-        [`xchain-wallet-${V}-x86_64.AppImage`, 'x64'],
-        [`xchain-wallet-${V}-x86_64.AppImage`, 'x64'],
-        [`xchain-wallet-${V}-arm64.AppImage`, 'arm64'],
-        [`xchain-wallet-setup-${V}.exe`, ''],
-        [`xchain-wallet-${V}-universal.dmg`, 'universal'],
-        [`xchain-wallet-${V}-armv7l.AppImage`, 'armv7l'],
+        [`partywallet-desktop-${V}-x64-mac.dmg`, 'x64'],
+        [`partywallet-desktop-${V}-arm64-mac.dmg`, 'arm64'],
+        [`partywallet-desktop_${V}_amd64.deb`, 'x64'],
+        [`partywallet-desktop_${V}_arm64.deb`, 'arm64'],
+        [`partywallet-desktop-${V}-x86_64.AppImage`, 'x64'],
+        [`partywallet-desktop-${V}-x86_64.AppImage`, 'x64'],
+        [`partywallet-desktop-${V}-arm64.AppImage`, 'arm64'],
+        [`partywallet-desktop-setup-${V}.exe`, ''],
+        [`partywallet-desktop-${V}-universal.dmg`, 'universal'],
+        [`partywallet-desktop-${V}-armv7l.AppImage`, 'armv7l'],
     ];
     for (const [name, want] of CLASSIFY) {
         const got = archOf(name);
@@ -332,7 +333,9 @@ try {
     {
         const text = execFileSync('bash', ['-c', `cat ${JSON.stringify(expected)}`],
             { encoding: 'utf8' });
-        for (const pattern of ['*.dmg', '*mac*.zip', '*.exe', '*win*.zip', '*.AppImage', '*.deb']) {
+        for (const pattern of ['partywallet-desktop-*mac.dmg', 'partywallet-desktop-*mac.zip',
+            'partywallet-desktop-setup-*.exe', 'partywallet-desktop-*win.zip',
+            'partywallet-desktop-*.AppImage', 'partywallet-desktop_*.deb']) {
             const row = text.split('\n').find((l) => l.startsWith('required')
                 && l.split(/\s+/)[1] === pattern);
             check(`the committed list still declares ${pattern}`, !!row, 'row is gone');

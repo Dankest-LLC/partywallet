@@ -88,7 +88,7 @@ describe('PartyWallet release keys', () => {
     archiveFixtureTest('builds a readable extension fixture with the derived version', () => {
         mkdirSync(scratchRoot, { recursive: true });
         const fixture = mkdtempSync(join(scratchRoot, 'release-extension-fixture-'));
-        const archive = join(fixture, 'xchain-wallet-extension-v0.0.0-rc.1.zip');
+        const archive = join(fixture, 'partywallet-extension-v0.0.0-rc.1.zip');
         const manifest = join(fixture, 'manifest.json');
         const expectedVersion = deriveExtensionVersion('0.0.0-rc.1');
         const generated = run('bash', [
@@ -96,7 +96,7 @@ describe('PartyWallet release keys', () => {
             `${throwawayArtifactWriter()}\nwrite_throwaway_artifact "$1" "$2" "$3" "$4"`,
             '_',
             archive,
-            'xchain-wallet-extension-v0.0.0-rc.1.zip',
+            'partywallet-extension-v0.0.0-rc.1.zip',
             expectedVersion,
             manifest,
         ]);

@@ -17,8 +17,9 @@ import test from 'node:test';
 
 import { main } from './play-upload-check.mjs';
 
-const phone = 'xchain-wallet-android-v9.8.7.aab';
-const wear = 'xchain-wallet-wear-v9.8.7.aab';
+// PartyWallet fork seam: Exercise PartyWallet Play artifact names.
+const phone = 'partywallet-android-v9.8.7.aab';
+const wear = 'partywallet-wear-v9.8.7.aab';
 
 async function staged(t, { provenance = 'tag:  v9.8.7\nrehearsal:  no\n', files = {} } = {}) {
     const dir = await mkdtemp(join(tmpdir(), 'play-upload-check-'));
@@ -46,7 +47,7 @@ async function sha256(path) {
 }
 
 test('prints exactly the phone and Wear bundles in that order with their hashes', async (t) => {
-    const dir = await staged(t, { files: { [phone]: 'phone', [wear]: 'wear', 'xchain-wallet-v9.8.7.apk': 'apk' } });
+    const dir = await staged(t, { files: { [phone]: 'phone', [wear]: 'wear', 'partywallet-android-v9.8.7.apk': 'apk' } });
     const result = await run([dir]);
     assert.deepEqual(result, {
         code: 0,
@@ -80,7 +81,7 @@ for (const [label, options, named] of [
 }
 
 for (const [label, files, named] of [
-    ['wrong Wear version', { [phone]: '', 'xchain-wallet-wear-v9.8.6.aab': '' }, 'xchain-wallet-wear-v9.8.6.aab'],
+    ['wrong Wear version', { [phone]: '', 'partywallet-wear-v9.8.6.aab': '' }, 'partywallet-wear-v9.8.6.aab'],
     ['stray bundle', { [phone]: '', [wear]: '', 'extra.aab': '' }, 'extra.aab'],
 ]) {
     test(`${label} is refused by name`, async (t) => {

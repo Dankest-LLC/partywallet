@@ -14,6 +14,7 @@ function readDesktopAppId() {
         appx: {},
         appImage: {},
         deb: {},
+        dmg: {},
         linux: {},
         mac: {},
         mas: {},

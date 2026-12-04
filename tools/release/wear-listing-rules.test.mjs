@@ -21,13 +21,14 @@ const readme = fs.readFileSync(
     new URL('../../packages/mobile/store-assets/play/wear/README.md', import.meta.url),
     'utf8',
 );
+// PartyWallet fork seam: Require the PartyWallet phone companion name.
 const phrases = [
     'Your balances and wallet alerts on your wrist. Your phone keeps your keys and signs everything.',
     'Tile',
     'complication',
     'QR',
     'Hide amounts',
-    'XChain Wallet Android app',
+    'PartyWallet Android app',
 ];
 const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 

@@ -16,11 +16,12 @@ import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
 const TOOL = fileURLToPath(new URL('./update-info.mjs', import.meta.url));
+// PartyWallet fork seam: Exercise PartyWallet desktop artifact names.
 const POINTER = `version: 1.2.3
 files:
-  - url: xchain-wallet-1.2.3.AppImage
+  - url: partywallet-desktop-1.2.3.AppImage
     sha512: encoded
-path: xchain-wallet-1.2.3.AppImage
+path: partywallet-desktop-1.2.3.AppImage
 sha512: encoded
 `;
 
@@ -29,7 +30,7 @@ function fixture(t) {
     t.after(() => rmSync(root, { recursive: true, force: true }));
     writeFileSync(path.join(root, 'stable-linux.yml'), POINTER);
     writeFileSync(path.join(root, 'builder-debug.yml'), 'x64:\n  patterns: []\n');
-    writeFileSync(path.join(root, 'xchain-wallet-1.2.3.AppImage'), 'artifact bytes\n');
+    writeFileSync(path.join(root, 'partywallet-desktop-1.2.3.AppImage'), 'artifact bytes\n');
     writeFileSync(path.join(root, 'RELEASE_HASHES.txt'), 'manifest\n');
     const resources = path.join(root, 'linux-unpacked', 'resources');
     mkdirSync(resources, { recursive: true });
@@ -60,7 +61,7 @@ test('classifies release output by content and builds an ordered checklist', (t)
 
     assert.equal(classified.status, 0, classified.stderr);
     assert.match(classified.stdout, /channel pointers \(1\)[\s\S]*stable-linux\.yml/);
-    assert.match(classified.stdout, /artifacts \(1\)[\s\S]*xchain-wallet-1\.2\.3\.AppImage/);
+    assert.match(classified.stdout, /artifacts \(1\)[\s\S]*partywallet-desktop-1\.2\.3\.AppImage/);
     assert.match(classified.stdout, /manifest \(1\)[\s\S]*RELEASE_HASHES\.txt/);
     assert.match(classified.stdout,
         /build byproducts \(never published\) \(1\)[\s\S]*builder-debug\.yml/);
@@ -68,7 +69,7 @@ test('classifies release output by content and builds an ordered checklist', (t)
     const checklist = run(['checklist', root, '--tag', 'v1.2.3']);
     assert.equal(checklist.status, 0, checklist.stderr);
     assert.match(checklist.stdout, /Publish checklist for v1\.2\.3/);
-    assert.ok(checklist.stdout.indexOf('xchain-wallet-1.2.3.AppImage')
+    assert.ok(checklist.stdout.indexOf('partywallet-desktop-1.2.3.AppImage')
         < checklist.stdout.indexOf('stable-linux.yml'));
 });
 
