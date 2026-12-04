@@ -98,7 +98,7 @@ const messages = {
     'locked.erase.cancelFailedTitle': 'لا تزال عملية المسح مجدولة',
     'locked.erase.cancelFailedBody': 'تعذر على عملية إلغاء القفل هذه إلغاء عملية المسح المجدولة. ألغها من الإشعار الموجود أعلى المحفظة.',
     'locked.erase.unlockedTitle': 'تمت جدولة مسح هذه المحفظة من شاشة القفل',
-    'locked.erase.unlockedBody': 'يتم مسح كل محفظة على هذا الجهاز في {time} ما لم تقم بإلغائها.',
+    'locked.erase.unlockedBody': 'ستُمسح كل محفظة على هذا الجهاز خلال {time} ما لم تلغِ العملية.',
     'locked.erase.unlockedDueBody': 'حان موعد المسح وسيبدأ في المرة التالية التي يُفتح فيها التطبيق ما لم تلغه.',
     'locked.erase.cancelFailed': 'تعذر إلغاء محو البيانات على هذا الجهاز. حاول ثانية.',
     'locked.restoreWalletAccess': 'طرق العودة إلى محفظتك',
