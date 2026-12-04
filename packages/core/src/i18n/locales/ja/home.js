@@ -28,7 +28,7 @@ const messages = {
     'home.signer.settingsDescription': 'このウォレットの表示と動作を変更します',
     'home.signer.lockDescription': '再びロックを解除するまでウォレットを閉じます',
     'home.tabs.walletView': 'ウォレット表示',
-    'home.tabs.value': '値',
+    'home.tabs.value': '価値',
     'home.tabs.fundYourWallet': 'ウォレットに入金',
     'home.tabs.receiveCoinsFromAnotherWallet': '別のウォレットからコインを受け取るか、取引所でコインを購入して始めましょう。',
     'home.tabs.generateAReceivingAddressThen': '受取用アドレスを生成し、そこへコインを送金するか、取引所でコインを購入してください。',
