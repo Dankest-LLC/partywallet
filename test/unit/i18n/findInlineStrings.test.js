@@ -11,6 +11,7 @@
 import { execFileSync } from 'node:child_process';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseExpression } from '@babel/parser';
 import { describe, expect, it } from 'vitest';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -30,13 +31,30 @@ function fixturePath(path) {
     return relative(repoRoot, path).replaceAll('\\', '/');
 }
 
+function matchesEnglish(sourceForm, english) {
+    if (sourceForm === english) return true;
+    let expression;
+    try {
+        expression = parseExpression(sourceForm);
+    } catch {
+        return false;
+    }
+    if (expression.type === 'StringLiteral') return expression.value === english;
+    return expression.type === 'CallExpression'
+        && expression.callee?.type === 'Identifier'
+        && expression.callee.name === 't'
+        && expression.arguments[0]?.type === 'StringLiteral'
+        && expression.arguments[2]?.type === 'StringLiteral'
+        && expression.arguments[2].value === english;
+}
+
 describe('inline string finder', () => {
     it('finds each supported JSX, object, setter, and Error form', () => {
         const output = run('--under', fixturePath(fixtureDirectory));
         const texts = output.trimEnd().split('\n').slice(0, -1)
             .map((line) => line.replace(/^.*?:\d+ /, ''));
 
-        expect(texts).toEqual([
+        const expected = [
             'Object label',
             'Object title',
             'Object placeholder',
@@ -59,8 +77,19 @@ describe('inline string finder', () => {
             'Aside description',
             'Aside message',
             'Nested fixture label',
-        ]);
+        ];
+        expect(texts).toHaveLength(expected.length);
+        expected.forEach((english, index) => {
+            expect(matchesEnglish(texts[index], english)).toBe(true);
+        });
         expect(output).toContain('Total: 22\n');
+    });
+
+    it('matches English supplied as a translation fallback', () => {
+        expect(matchesEnglish(
+            "t('routes.fieldLabel', { field: 'name', compact: true }, 'Field label')",
+            'Field label',
+        )).toBe(true);
     });
 
     it('prints only the total with --count', () => {
