@@ -331,6 +331,7 @@ function sweepStoragePrefix(store, prefix) {
  */
 function deleteVaultDatabase() {
     return new Promise((resolve, reject) => {
+        // i18n-ignore: test/unit/shared/wipeWalletStorage.test.js pins this wording
         const refused = (cause) => reject(new Error(
             `Could not clear the wallet data this browser stores: ${cause?.message || cause?.name || 'the browser did not say why'}`,
         ));
@@ -380,11 +381,13 @@ async function wipeShellStorage() {
     try {
         response = await bridge.wipeStorage();
     } catch (err) {
+        // i18n-ignore: test/unit/shared/wipeWalletStorage.test.js pins this wording
         throw new Error(
             `Could not clear the wallet data this app stores on your computer: ${err?.message || err}`,
         );
     }
     if (!response || response.ok !== true) {
+        // i18n-ignore: test/unit/shared/wipeWalletStorage.test.js pins this wording
         throw new Error(
             `Could not clear the wallet data this app stores on your computer: ${response?.error || 'the app did not say why'}`,
         );

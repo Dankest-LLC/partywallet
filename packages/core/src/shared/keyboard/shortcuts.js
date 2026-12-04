@@ -1,3 +1,5 @@
+import '../../i18n/locales/en/screens/g16Boot.js';
+import { t } from '../../i18n/index.js';
 // Copyright © 2025–2026 Dankest, LLC
 // Based on XChain Platform by Dankest, LLC – https://dankest.llc
 //
@@ -29,32 +31,32 @@
 
 export const SHORTCUTS = /** @type {const} */ ([
     // General
-    { id: 'command-palette', binding: 'mod+k', label: 'Open the wallet menu', action: 'palette', group: 'General', dispatch: false },
-    { id: 'shortcut-help', binding: '?', altBinding: 'mod+/', label: 'Keyboard shortcuts', action: 'help', group: 'General', dispatch: true },
+    { id: 'command-palette', binding: 'mod+k', label: t("components.leftNav.openCommandPalette", {}, "Open the wallet menu"), action: 'palette', group: 'General', dispatch: false },
+    { id: 'shortcut-help', binding: '?', altBinding: 'mod+/', label: t("screen.shortcuts.keyboardShortcuts", {}, "Keyboard shortcuts"), action: 'help', group: 'General', dispatch: true },
     // The browser keeps Cmd/Ctrl+L, +N and +comma in a web tab, so these three
     // defaults are keys the page receives. `family: 'combo'` keeps Settings →
     // Keyboard recording a Cmd/Ctrl combo when a user rebinds one.
-    { id: 'lock', binding: 'g l', label: 'Lock wallet', action: 'lock', group: 'General', dispatch: true, family: 'combo' },
-    { id: 'settings', binding: 'g e', label: 'Open settings', action: 'nav:settings', group: 'General', dispatch: true, family: 'combo' },
-    { id: 'new-send', binding: 'g n', label: 'New send', action: 'nav:send', group: 'General', dispatch: true, family: 'combo' },
+    { id: 'lock', binding: 'g l', label: t("home.lockWallet", {}, "Lock wallet"), action: 'lock', group: 'General', dispatch: true, family: 'combo' },
+    { id: 'settings', binding: 'g e', label: t("screen.shortcuts.openSettings", {}, "Open settings"), action: 'nav:settings', group: 'General', dispatch: true, family: 'combo' },
+    { id: 'new-send', binding: 'g n', label: t("screen.shortcuts.newSend", {}, "New send"), action: 'nav:send', group: 'General', dispatch: true, family: 'combo' },
     // Go to (g-leader)
-    { id: 'go-balances', binding: 'g b', label: 'Go to balances', action: 'nav:home', group: 'Go to', dispatch: true },
-    { id: 'go-history', binding: 'g h', label: 'Go to history', action: 'nav:history', group: 'Go to', dispatch: true },
-    { id: 'go-send', binding: 'g s', label: 'Go to send', action: 'nav:send', group: 'Go to', dispatch: true },
-    { id: 'go-receive', binding: 'g r', label: 'Go to receive', action: 'nav:receive', group: 'Go to', dispatch: true },
-    { id: 'go-dex', binding: 'g d', label: 'Go to DEX', action: 'nav:markets', group: 'Go to', dispatch: true, surface: 'dex' },
-    { id: 'go-contacts', binding: 'g c', label: 'Go to contacts', action: 'nav:contacts', group: 'Go to', dispatch: true },
+    { id: 'go-balances', binding: 'g b', label: t("screen.shortcuts.goToBalances", {}, "Go to balances"), action: 'nav:home', group: 'Go to', dispatch: true },
+    { id: 'go-history', binding: 'g h', label: t("screen.shortcuts.goToHistory", {}, "Go to history"), action: 'nav:history', group: 'Go to', dispatch: true },
+    { id: 'go-send', binding: 'g s', label: t("screen.shortcuts.goToSend", {}, "Go to send"), action: 'nav:send', group: 'Go to', dispatch: true },
+    { id: 'go-receive', binding: 'g r', label: t("screen.shortcuts.goToReceive", {}, "Go to receive"), action: 'nav:receive', group: 'Go to', dispatch: true },
+    { id: 'go-dex', binding: 'g d', label: t("screen.shortcuts.goToDEX", {}, "Go to DEX"), action: 'nav:markets', group: 'Go to', dispatch: true, surface: 'dex' },
+    { id: 'go-contacts', binding: 'g c', label: t("screen.shortcuts.goToContacts", {}, "Go to contacts"), action: 'nav:contacts', group: 'Go to', dispatch: true },
     // §34.2 context-sensitive shortcuts. dispatch: false - each lives in its
     // route component (via useScreenShortcuts), listed here so the help modal
     // and rebinding UI stay the single catalogue. `rebindable: false`: the
     // route hooks read the fixed defaults (per-screen override plumbing isn't
     // worth its settings surface yet).
-    { id: 'history-filter', binding: '/', label: 'Filter history', action: 'ctx:history-filter', group: 'History', dispatch: false, rebindable: false },
-    { id: 'history-export', binding: 'e', label: 'Export history', action: 'ctx:history-export', group: 'History', dispatch: false, rebindable: false },
-    { id: 'balances-pin', binding: 'p', label: 'Pin focused token', action: 'ctx:balances-pin', group: 'Balances', dispatch: false, rebindable: false },
-    { id: 'balances-hide', binding: 'h', label: 'Hide focused token', action: 'ctx:balances-hide', group: 'Balances', dispatch: false, rebindable: false },
-    { id: 'balances-open', binding: 'o', label: 'Open focused token', action: 'ctx:balances-open', group: 'Balances', dispatch: false, rebindable: false },
-    { id: 'send-submit', binding: 'mod+enter', label: 'Submit the send form', action: 'ctx:send-submit', group: 'Send', dispatch: false, rebindable: false },
+    { id: 'history-filter', binding: '/', label: t("screen.shortcuts.filterHistory", {}, "Filter history"), action: 'ctx:history-filter', group: 'History', dispatch: false, rebindable: false },
+    { id: 'history-export', binding: 'e', label: t("screen.shortcuts.exportHistory", {}, "Export history"), action: 'ctx:history-export', group: 'History', dispatch: false, rebindable: false },
+    { id: 'balances-pin', binding: 'p', label: t("screen.shortcuts.pinFocusedToken", {}, "Pin focused token"), action: 'ctx:balances-pin', group: 'Balances', dispatch: false, rebindable: false },
+    { id: 'balances-hide', binding: 'h', label: t("screen.shortcuts.hideFocusedToken", {}, "Hide focused token"), action: 'ctx:balances-hide', group: 'Balances', dispatch: false, rebindable: false },
+    { id: 'balances-open', binding: 'o', label: t("screen.shortcuts.openFocusedToken", {}, "Open focused token"), action: 'ctx:balances-open', group: 'Balances', dispatch: false, rebindable: false },
+    { id: 'send-submit', binding: 'mod+enter', label: t("screen.shortcuts.submitTheSendForm", {}, "Submit the send form"), action: 'ctx:send-submit', group: 'Send', dispatch: false, rebindable: false },
 ]);
 
 // Groups in render order for the help modal.

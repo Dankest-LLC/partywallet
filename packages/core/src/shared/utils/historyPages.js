@@ -18,6 +18,9 @@
 // rows read earlier are reused; a new, dropped or reordered row changes one of
 // the two and sends the read back through every page.
 
+import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/g16.js';
+
 /** Pages followed per address and chain: 10,000 rows at 100 a page. */
 export const HISTORY_MAX_PAGES = 100;
 const PAGE_CONCURRENCY = 4;
@@ -78,7 +81,7 @@ async function readListOnce(read, previous) {
     const pages = Math.min(Math.ceil(total / pageSize), HISTORY_MAX_PAGES);
     // The rows the followed pages must cover: the stated total, or the page cap.
     const expected = Math.min(total, pages * pageSize);
-    const shortPage = () => new Error(`The explorer sent a short page of ${total} rows.`);
+    const shortPage = () => new Error(t('screen.historyPages.shortPage', { total }, 'The explorer sent a short page of {total} rows.'));
     // A row that lands while the pages are read shifts the later pages by one,
     // so the same action can arrive on two pages; it is kept once.
     const seen = new Set();
@@ -105,7 +108,7 @@ async function readListOnce(read, previous) {
         }
         for (const response of await Promise.all(batch)) {
             if (!response || (!Array.isArray(response) && !Array.isArray(response.data))) {
-                throw new Error(`The explorer sent an unreadable page of ${total} rows.`);
+                throw new Error(t('screen.historyPages.unreadablePage', { total }, 'The explorer sent an unreadable page of {total} rows.'));
             }
             const pageRows = rowsOf(response);
             // An empty page below the stated total ends the list early.
@@ -123,7 +126,9 @@ async function readListOnce(read, previous) {
     // list is missing rows and never passes as complete.
     if (unique.length < expected - duplicates) throw shortPage();
     if (unique.length < expected) {
-        throw new ListMovedError(`The explorer list of ${total} rows moved while it was read; ${unique.length} rows arrived.`);
+        throw new ListMovedError(t('screen.historyPages.listMoved', {
+            total, count: unique.length,
+        }, 'The explorer list of {total} rows moved while it was read; {count} rows arrived.'));
     }
     return { rows: unique, snapshot: { total, head, rows: unique } };
 }
