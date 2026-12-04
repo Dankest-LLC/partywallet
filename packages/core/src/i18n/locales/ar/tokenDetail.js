@@ -46,7 +46,7 @@ const messages = {
     'tokenDetail.actionDescriptions.receive': 'إظهار عنوان يستلم {tick}',
     'tokenDetail.actionDescriptions.exchange': 'تداول {tick} في السوق',
     'tokenDetail.actionDescriptions.priceAlert': 'احصل على تنبيه عندما يتحرك سعر {tick}',
-    'tokenDetail.actionDescriptions.manage': 'النعناع والقفل والتوزيع والمزيد لـ {tick}',
+    'tokenDetail.actionDescriptions.manage': 'السكّ والقفل والتوزيع والمزيد لـ {tick}',
     'tokenDetail.actionDescriptions.destroy': 'احرق جزءًا من {tick} الخاص بك إلى الأبد',
     'tokenDetail.actionDescriptions.sweep': 'نقل كل رصيد من عنوان إلى آخر',
     'tokenDetail.actionDescriptions.dispenser': 'بيع {tick} من موزع بسعرك',
