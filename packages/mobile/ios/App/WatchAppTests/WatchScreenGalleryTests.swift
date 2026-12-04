@@ -25,101 +25,36 @@ final class WatchScreenGalleryTests: XCTestCase {
         let size = WatchRender.screenSize()
         let device = size.width < 190 ? "41mm" : "49mm"
         let snapshot = try decode(Snapshot.self, named: "snapshot-rows50", in: fixtures)
-        let capped = try decode(Snapshot.self, named: "snapshot-capped", in: fixtures)
-        let empty = try decode(Snapshot.self, named: "snapshot-empty", in: fixtures)
-        let hidden = try decode(Snapshot.self, named: "snapshot-hidden", in: fixtures)
         let alerts = try decode([SnapshotInboxItem].self, named: "inbox-alerts", in: fixtures)
-        let receive = try decode([SnapshotReceive].self, named: "receive-chains", in: fixtures)
-        let request = try decode(Request.self, named: "request-confirm", in: fixtures)
-        let detail = try decode(Detail.self, named: "detail-cached", in: fixtures)
-        let row = try XCTUnwrap(snapshot.rows.first)
         let alert = try XCTUnwrap(alerts.first)
-        let token = TokenDetailPresenter.present(row: row, detail: detail, phoneReachable: true)
-        let requestDate = Date(timeIntervalSince1970: 0)
-        let requestContent = try XCTUnwrap(
-            RequestLongLook(request: request, openOnPhone: {}).presentation(at: requestDate)
-        )
-        var items: [GalleryItem] = []
+        var items: [Int: GalleryItem] = [:]
 
-        func add<ViewType: View>(_ name: String, _ view: ViewType) throws {
-            let number = items.count + 1
-            let image = try rendered(view, size: size, name: name)
-            let item = GalleryItem(number: number, name: name, image: image)
-            try write(image, to: output.appendingPathComponent(
-                String(format: "%02d-%@-%@.png", number, name, device)
-            ))
-            items.append(item)
+        func load(_ number: Int, _ name: String) throws {
+            let url = screenURL(number: number, name: name, device: device, output: output)
+            let image = try readImage(at: url)
+            try validate(image, size: size, name: name)
+            items[number] = GalleryItem(number: number, name: name, image: image)
         }
 
-        try add("balances-fiat", BalancesScreen(
-            snapshot: snapshot, mode: .fiat, phoneReachable: true, now: now,
-            setMode: { _ in }, open: { _ in }
-        ))
-        try add("balances-units", BalancesScreen(
-            snapshot: snapshot, mode: .units, phoneReachable: true, now: now,
-            setMode: { _ in }, open: { _ in }
-        ))
-        try add("balances-capped", BalancesScreen(
-            snapshot: capped, mode: .fiat, phoneReachable: true, now: now,
-            setMode: { _ in }, open: { _ in }
-        ))
-        try add("balances-empty", BalancesScreen(
-            snapshot: empty, mode: .fiat, phoneReachable: true, now: now,
-            setMode: { _ in }, open: { _ in }
-        ))
-        try add("menu", GalleryTitledContent(titleKey: "w1.menu", content: WatchMenuScreen(
-            mode: .fiat, isTestNetwork: false, unreadCount: 2, waitingCount: 0,
-            setMode: { _ in }, open: { _ in }
-        )))
-        try add("menu-request", GalleryTitledContent(titleKey: "w1.menu", content: WatchMenuScreen(
-            mode: .fiat, isTestNetwork: false, unreadCount: 2, waitingCount: 1,
-            setMode: { _ in }, open: { _ in }
-        )))
-        try add("receive", ReceiveScreen(receive: receive))
-        try add("receive-empty", ReceiveScreen(receive: []))
-        try add("alerts", GalleryTitledContent(titleKey: "w3.title", content: AlertsScreen(
-            inbox: alerts, now: now, markRead: { _ in }
-        )))
-        try add("alerts-empty", GalleryTitledContent(titleKey: "w3.title", content: AlertsScreen(
-            inbox: [], now: now, markRead: { _ in }
-        )))
-        try add("alert-detail", GalleryTitledContent(titleKey: "w4.title", content: AlertDetailScreen(
-            item: alert, now: now, onOpenOnPhone: {}
-        )))
-        try add("requests", GalleryTitledContent(titleKey: "w4.title", content: AlertDetailScreen(
-            request: request, now: now, onDismissRequest: {}, onOpenOnPhone: {}
-        )))
-        try add("status", GalleryTitledContent(titleKey: StatusRows.titleKey, content: StatusScreen(
-            reachable: true, balancesAt: snapshot.balancesAt, session: snapshot.session,
-            hideAmounts: false, appVersion: "1.0.0", onToggleHideAmounts: { _ in }
-        )))
-        try add("token-detail", GalleryTitledContent(titleKey: "w2.title", content: TokenDetailScreen(
-            display: token, onOpenOnPhone: {}
-        )))
-        try add("not-set-up", NotSetUpScreen(
-            textKey: "state.openWalletOnPhone"
-        ))
-        try add("locked", GalleryState(content: Locked()))
-        try add("unreachable", GalleryState(content: Unreachable()))
-        try add("hidden-amounts", BalancesScreen(
-            snapshot: hidden, mode: .fiat, phoneReachable: true, now: now,
-            setMode: { _ in }, open: { _ in }
-        ))
-        try add("loading", GalleryState(content: Loading()))
-        try add("alert-long-look", GalleryState(content: AlertLongLook(
+        func render<ViewType: View>(_ number: Int, _ name: String, _ view: ViewType) throws {
+            let image = try rendered(view, size: size, name: name)
+            let item = GalleryItem(number: number, name: name, image: image)
+            try write(image, to: screenURL(
+                number: number, name: name, device: device, output: output
+            ))
+            items[number] = item
+        }
+
+        for (number, name) in Self.applicationScreens {
+            try load(number, name)
+        }
+
+        try render(20, "alert-long-look", GalleryState(content: AlertLongLook(
             item: alert, now: now, alwaysOn: false
         )))
-        try add("alert-long-look-always-on", GalleryState(content: AlertLongLook(
+        try render(21, "alert-long-look-always-on", GalleryState(content: AlertLongLook(
             item: alert, now: now, alwaysOn: true
         )))
-        try add("request-long-look", GalleryState(content: ScrollView {
-            RequestLongLookContent(
-                content: requestContent,
-                expiresAt: request.expiresAt,
-                date: requestDate,
-                openOnPhone: {}
-            )
-        }))
 
         let complication = ComplicationView(entry: WidgetEntry(
             date: Date(timeIntervalSince1970: Double(now) / 1_000),
@@ -128,27 +63,37 @@ final class WatchScreenGalleryTests: XCTestCase {
             age: WidgetFrames.Age(key: "state.ageMinutes", n: 12),
             relevance: nil
         ))
-        try add("complication-circular", GalleryComplication(
+        try render(23, "complication-circular", GalleryComplication(
             content: AnyView(complication.content(for: .accessoryCircular)),
             contentSize: CGSize(width: 80, height: 80)
         ))
-        try add("complication-corner", GalleryComplication(
+        try render(24, "complication-corner", GalleryComplication(
             content: AnyView(complication.content(for: .accessoryCorner)),
             contentSize: CGSize(width: 80, height: 80)
         ))
-        try add("complication-inline", GalleryComplication(
+        try render(25, "complication-inline", GalleryComplication(
             content: AnyView(complication.content(for: .accessoryInline)),
             contentSize: CGSize(width: size.width - 16, height: 30)
         ))
-        try add("complication-rectangular", GalleryComplication(
+        try render(26, "complication-rectangular", GalleryComplication(
             content: AnyView(complication.content(for: .accessoryRectangular)),
             contentSize: CGSize(width: size.width - 16, height: 80)
         ))
 
-        XCTAssertGreaterThanOrEqual(items.count, 20)
-        let sheet = try renderedSheet(items: items, screenSize: size)
+        let ordered = try (1 ... 26).map { try XCTUnwrap(items[$0], "Missing gallery item \($0)") }
+        let sheet = try renderedSheet(items: ordered, screenSize: size)
+        XCTAssertFalse(WatchRender.isBlank(sheet), "Gallery sheet rendered blank")
         try write(sheet, to: output.appendingPathComponent("gallery-\(device).png"))
     }
+
+    private static let applicationScreens: [(Int, String)] = [
+        (1, "balances-fiat"), (2, "balances-units"), (3, "balances-capped"),
+        (4, "balances-empty"), (5, "menu"), (6, "menu-request"), (7, "receive"),
+        (8, "receive-empty"), (9, "alerts"), (10, "alerts-empty"),
+        (11, "alert-detail"), (12, "requests"), (13, "status"), (14, "token-detail"),
+        (15, "not-set-up"), (16, "locked"), (17, "unreachable"),
+        (18, "hidden-amounts"), (19, "loading"), (22, "request-long-look"),
+    ]
 
     private func rendered<ViewType: View>(
         _ view: ViewType,
@@ -159,10 +104,23 @@ final class WatchScreenGalleryTests: XCTestCase {
             WatchRender.image(view.environment(\.colorScheme, .dark), size: size),
             "\(name) produced no image"
         )
+        try validate(image, size: size, name: name)
+        return image
+    }
+
+    private func validate(_ image: CGImage, size: CGSize, name: String) throws {
         XCTAssertEqual(image.width, Int(size.width * 2), name)
         XCTAssertEqual(image.height, Int(size.height * 2), name)
         XCTAssertFalse(WatchRender.isBlank(image), "\(name) rendered blank")
-        return image
+    }
+
+    private func screenURL(number: Int, name: String, device: String, output: URL) -> URL {
+        output.appendingPathComponent(String(format: "%02d-%@-%@.png", number, name, device))
+    }
+
+    private func readImage(at url: URL) throws -> CGImage {
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil), url.path)
+        return try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil), url.path)
     }
 
     private func renderedSheet(items: [GalleryItem], screenSize: CGSize) throws -> CGImage {
@@ -216,21 +174,6 @@ final class WatchScreenGalleryTests: XCTestCase {
         ))
         CGImageDestinationAddImage(destination, image, nil)
         XCTAssertTrue(CGImageDestinationFinalize(destination), url.lastPathComponent)
-    }
-}
-
-private struct GalleryTitledContent<Content: View>: View {
-    let titleKey: String
-    let content: Content
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Text(LocalizedStringKey(titleKey))
-                .font(.headline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 10)
-            content
-        }
     }
 }
 
