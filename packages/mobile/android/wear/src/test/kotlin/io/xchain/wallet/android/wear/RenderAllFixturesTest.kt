@@ -71,20 +71,32 @@ class RenderAllFixturesTest {
                 val amounts = listOfNotNull(display.header?.text) + display.lines.flatMap { line ->
                     listOfNotNull(line.primary?.text, line.secondary?.text)
                 }
+                val tokenAmounts = display.lines.filter { it.name != null }.flatMap { line ->
+                    listOfNotNull(line.primary?.text, line.secondary?.text)
+                }
+                val tokenTextKeys = display.lines.filter { it.name != null }.flatMap { line ->
+                    listOfNotNull(line.primary?.key, line.secondary?.key)
+                }
                 val fallbackAmount = "0.01 XCP"
                 val amountTextKey = display.header?.key
-                    ?: display.banners.firstOrNull()
                     ?: display.lines.firstNotNullOfOrNull { line ->
                         line.primary?.key ?: line.secondary?.key ?: line.key
                     }
-                val unclippedAmounts = amounts.ifEmpty {
-                    requireNotNull(amountTextKey)
-                    listOf(fallbackAmount)
+                val unclippedAmounts = when {
+                    amounts.isNotEmpty() -> amounts
+                    amountTextKey != null -> listOf(fallbackAmount)
+                    else -> listOf("⚙")
+                }
+                val scrollableAmounts = if (amountTextKey != null && amountTextKey in tokenTextKeys) {
+                    tokenAmounts + fallbackAmount
+                } else {
+                    tokenAmounts
                 }
                 renderCase(
                     "w1",
                     "${fixture.nameWithoutExtension}-${mode.name.lowercase()}.json",
                     unclippedTexts = unclippedAmounts,
+                    scrollableTexts = scrollableAmounts,
                 ) {
                     BalancesScreen(
                         display = display,
@@ -97,12 +109,16 @@ class RenderAllFixturesTest {
             }
         }
 
-        val nullAmount = "0.02 XCP"
-        renderCase("w1", "snapshot-null.json", unclippedTexts = listOf(nullAmount)) {
+        renderCase(
+            "w1",
+            "snapshot-null.json",
+            unclippedTexts = listOf("⚙"),
+            scrollableTexts = emptyList(),
+        ) {
             BalancesScreen(
                 display = BalancesPresenter.present(null),
                 onMenu = {},
-                text = { key -> if (key == "state.loading") nullAmount else text(key) },
+                text = ::text,
             )
         }
     }
@@ -232,6 +248,7 @@ class RenderAllFixturesTest {
         screen: String,
         fixture: String,
         unclippedTexts: List<String>,
+        scrollableTexts: List<String> = unclippedTexts,
         content: @Composable () -> Unit,
     ) {
         require(unclippedTexts.isNotEmpty()) { "$screen/$fixture expected no amount text" }
@@ -255,7 +272,7 @@ class RenderAllFixturesTest {
                 unclippedTexts.distinct().forEach { expectedText ->
                     require(expectedText.isNotBlank()) { "$frame expected blank text" }
                     val scrollNodes = compose.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes()
-                    if (scrollNodes.isNotEmpty()) {
+                    if (expectedText in scrollableTexts && scrollNodes.isNotEmpty()) {
                         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(expectedText))
                     }
                     compose.waitForIdle()

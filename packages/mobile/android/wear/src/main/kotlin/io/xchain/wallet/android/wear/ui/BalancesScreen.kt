@@ -41,11 +41,9 @@ internal fun BalancesScreen(
     text: @Composable (String) -> String,
 ) {
     val state = rememberTransformingLazyColumnState()
+    val rows = display.lines.withIndex().filter { it.value.name != null }
     val resolvedLabelText = mutableMapOf<String, String>()
-    for (line in display.lines) {
-        val lineKey = line.key
-        if (lineKey != null) resolvedLabelText[lineKey] = text(lineKey)
-
+    for ((_, line) in rows) {
         val primaryKey = line.primary?.key
         if (primaryKey != null) {
             resolvedLabelText[primaryKey] = text(primaryKey)
@@ -87,8 +85,13 @@ internal fun BalancesScreen(
                 rotaryScrollableBehavior = RotaryScrollableDefaults.behavior(state),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                itemsIndexed(display.lines) { index, line ->
-                    BalanceLine(line, labels[index], onLineClick?.let { { it(index) } }, text)
+                itemsIndexed(rows) { index, row ->
+                    BalanceLine(
+                        row.value,
+                        labels[index],
+                        onLineClick?.let { { it(row.index) } },
+                        text,
+                    )
                 }
             }
         }
@@ -102,13 +105,6 @@ private fun BalanceLine(
     onClick: (() -> Unit)?,
     text: @Composable (String) -> String,
 ) {
-    if (line.name == null) {
-        Text(
-            text(requireNotNull(line.key)),
-            Modifier.semantics(mergeDescendants = true) { contentDescription = label },
-        )
-        return
-    }
     val clickModifier = if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)
     Row(
         Modifier
@@ -118,7 +114,7 @@ private fun BalanceLine(
             .semantics(mergeDescendants = true) { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(line.name, Modifier.weight(1f))
+        Text(requireNotNull(line.name), Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.End) {
             Text(resolved(requireNotNull(line.primary), text))
             line.secondary?.let { Text(resolved(it, text), style = MaterialTheme.typography.labelSmall) }

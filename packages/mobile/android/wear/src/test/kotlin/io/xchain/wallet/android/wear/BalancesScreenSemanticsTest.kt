@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToNode
 import io.xchain.wallet.android.wear.ui.BalanceLine
@@ -58,7 +59,6 @@ class BalancesScreenSemanticsTest {
                                 name = "Counterparty",
                                 primary = BalanceText(key = "state.hidden"),
                             ),
-                            BalanceLine(key = "w1.empty"),
                         ),
                         banners = emptyList(),
                         ageLine = null,
@@ -73,11 +73,32 @@ class BalancesScreenSemanticsTest {
         listOf(
             "Bitcoin, \$63,000.00, 1 BTC",
             "Counterparty, Amount hidden",
-            "No balances yet",
         ).forEach { label ->
             scrollable.performScrollToNode(hasContentDescription(label))
             compose.onNode(hasContentDescription(label)).assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun emptySnapshotShowsOnlyTotal() {
+        val resources = compiledResources()
+        activity.setContent {
+            CompositionLocalProvider(LocalResources provides resources) {
+                BalancesScreen(
+                    display = BalancesDisplay(
+                        header = BalanceText(text = "\$0.00"),
+                        lines = listOf(BalanceLine(key = "w1.empty")),
+                        banners = emptyList(),
+                        ageLine = null,
+                        requestKey = null,
+                    ),
+                    onMenu = {},
+                )
+            }
+        }
+
+        compose.onNode(hasText("\$0.00")).assertIsDisplayed()
+        compose.onNode(hasContentDescription("No balances yet")).assertDoesNotExist()
     }
 
     private fun compiledResources(): Resources {
