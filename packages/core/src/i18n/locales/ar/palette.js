@@ -49,7 +49,7 @@ const messages = {
     'palette.createMint.subtitle': 'إضافة إلى رمز موجود',
     'palette.createDestroy.title': 'تدمير الرموز',
     'palette.createDestroy.subtitle': 'حرق العرض',
-    'palette.createSweep.title': 'مسح العنوان',
+    'palette.createSweep.title': 'نقل جميع أصول العنوان',
     'palette.createSweep.subtitle': 'نقل الأرصدة والملكية والضمان إلى وجهة واحدة',
     'palette.createBroadcast.title': 'نشر إعلان',
     'palette.createBroadcast.subtitle': 'نشر رسالة على السلسلة',
