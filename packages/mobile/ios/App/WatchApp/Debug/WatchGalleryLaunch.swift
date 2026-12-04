@@ -1,0 +1,298 @@
+// Copyright © 2025-2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#if DEBUG
+import Foundation
+import SwiftUI
+import WatchConnectivity
+
+@MainActor
+struct WatchGalleryLaunch: View {
+    static let argument = "-WatchGalleryScreen"
+
+    let screen: String
+    @StateObject private var model: RootViewModel
+
+    init(screen: String) {
+        self.screen = screen
+        _model = StateObject(wrappedValue: WatchGalleryFixture.model(for: screen))
+    }
+
+    static func screenName(arguments: [String]) -> String? {
+        guard let index = arguments.firstIndex(of: argument),
+              arguments.indices.contains(index + 1) else { return nil }
+        let name = arguments[index + 1]
+        return WatchGalleryFixture.screenNames.contains(name) ? name : nil
+    }
+
+    var body: some View {
+        NavigationStack {
+            content
+        }
+        .environment(\.colorScheme, .dark)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch screen {
+        case "balances-fiat":
+            balances(mode: .fiat, reachable: true)
+        case "balances-units":
+            balances(mode: .units, reachable: true)
+        case "balances-capped", "balances-empty", "hidden-amounts":
+            balances(mode: .fiat, reachable: true)
+        case "menu":
+            menu(waitingCount: 0)
+        case "menu-request":
+            menu(waitingCount: 1)
+        case "receive":
+            ReceiveScreen(receive: model.snapshot?.receive)
+        case "receive-empty":
+            ReceiveScreen(receive: [])
+        case "alerts":
+            AlertsScreen(inbox: model.snapshot?.inbox ?? [], now: WatchGalleryFixture.now) { _ in }
+        case "alerts-empty":
+            AlertsScreen(inbox: [], now: WatchGalleryFixture.now) { _ in }
+        case "alert-detail":
+            if let item = model.snapshot?.inbox.first {
+                AlertDetailScreen(item: item, now: WatchGalleryFixture.now) {}
+            }
+        case "requests":
+            if let request = model.snapshot?.request {
+                AlertDetailScreen(request: request, now: WatchGalleryFixture.now,
+                                  onDismissRequest: {}, onOpenOnPhone: {})
+            }
+        case "status":
+            StatusScreen(
+                reachable: true,
+                balancesAt: model.snapshot?.balancesAt,
+                session: model.snapshot?.session,
+                hideAmounts: false,
+                appVersion: "1.0.0",
+                onToggleHideAmounts: { _ in }
+            )
+        case "token-detail":
+            if let row = model.snapshot?.rows.first {
+                TokenDetailScreen(
+                    display: TokenDetailPresenter.present(
+                        row: row,
+                        detail: WatchGalleryFixture.detail,
+                        phoneReachable: true
+                    ),
+                    onOpenOnPhone: {}
+                )
+            }
+        case "not-set-up":
+            NotSetUpScreen(textKey: "state.openWalletOnPhone")
+        case "locked":
+            balances(mode: .fiat, reachable: true)
+        case "unreachable":
+            balances(mode: .fiat, reachable: false)
+        case "loading":
+            BalancesScreen(
+                snapshot: nil,
+                mode: .fiat,
+                phoneReachable: false,
+                now: WatchGalleryFixture.now,
+                setMode: { _ in },
+                open: { _ in }
+            )
+        case "request-long-look":
+            if let request = model.snapshot?.request {
+                RequestLongLook(request: request, openOnPhone: {})
+            }
+        default:
+            EmptyView()
+        }
+    }
+
+    private func balances(mode: WatchUnitsMode, reachable: Bool) -> some View {
+        BalancesScreen(
+            snapshot: model.snapshot,
+            mode: mode,
+            phoneReachable: reachable,
+            now: WatchGalleryFixture.now,
+            setMode: { _ in },
+            open: { _ in }
+        )
+    }
+
+    private func menu(waitingCount: Int) -> some View {
+        WatchMenuScreen(
+            mode: .fiat,
+            isTestNetwork: false,
+            unreadCount: model.snapshot?.inbox.filter { !$0.read }.count ?? 0,
+            waitingCount: waitingCount,
+            setMode: { _ in },
+            open: { _ in }
+        )
+    }
+
+}
+
+private enum WatchGalleryFixture {
+    static let now: Int64 = 1_700_000_000_000
+    static let screenNames: Set<String> = [
+        "balances-fiat", "balances-units", "balances-capped", "balances-empty",
+        "menu", "menu-request", "receive", "receive-empty", "alerts", "alerts-empty",
+        "alert-detail", "requests", "status", "token-detail", "not-set-up", "locked",
+        "unreachable", "hidden-amounts", "loading", "request-long-look",
+    ]
+
+    static let detail = Detail(
+        v: 1,
+        tokenId: "bitcoin-mainnet:T01",
+        artworkHash: nil,
+        changeText: "+4.75% over 24 h",
+        priceSourceText: "XChain DEX",
+        chart: nil,
+        facts: [
+            DetailFact(label: "Type", value: "Token"),
+            DetailFact(label: "Supply", value: "1,000,000 T01"),
+            DetailFact(label: "Divisibility", value: "6 decimals"),
+        ],
+        description: "A cached token used to verify watch detail screens."
+    )
+
+    @MainActor
+    static func model(for screen: String) -> RootViewModel {
+        let snapshot = snapshot(for: screen)
+        let memory = URL(fileURLWithPath: "/WatchGalleryMemory", isDirectory: true)
+        let store = SnapshotStore(
+            directory: memory,
+            writer: { _, _ in },
+            directoryCreator: { _, _, _ in },
+            widgetSummary: WidgetSummary(writer: { _, _ in false }, reload: {}),
+            eventLog: { _ in }
+        )
+        precondition(store.save(try! JSONEncoder().encode(snapshot)))
+        let defaults = UserDefaults(suiteName: "WatchGallery")!
+        return RootViewModel(
+            store: store,
+            prefs: WatchPrefs(defaults: defaults, reload: {}),
+            images: ImageCache(directory: memory.appendingPathComponent("images")),
+            session: WatchGalleryPhoneSession(),
+            appVersion: "1.0.0"
+        )
+    }
+
+    private static func snapshot(for screen: String) -> Snapshot {
+        snapshot(
+            session: screen == "locked" ? "locked" : "unlocked",
+            hidden: screen == "hidden-amounts",
+            rows: screen == "balances-empty" ? [] : rows,
+            capped: screen == "balances-capped"
+        )
+    }
+
+    private static func snapshot(
+        session: String,
+        hidden: Bool,
+        rows: [SnapshotRow],
+        capped: Bool
+    ) -> Snapshot {
+        Snapshot(
+            v: 1,
+            builtAt: now,
+            balancesAt: now,
+            pricesAt: now,
+            session: session,
+            network: SnapshotNetwork(kind: "mainnet", isTest: false),
+            fiatCode: "USD",
+            hidden: hidden,
+            unitDefault: "fiat",
+            walletName: "Daily wallet",
+            totals: SnapshotTotals(fiatText: "$1,275.00", unitsText: "Balances"),
+            rows: rows,
+            capped: capped,
+            receive: receive,
+            inbox: inbox,
+            request: request,
+            settings: SnapshotSettings(showTotal: true, enabled: true)
+        )
+    }
+
+    private static let rows = [
+        row(1, color: "#7B2C8F"),
+        row(2, color: "#0369A1"),
+        row(3, color: "#047857"),
+        row(4, color: "#B45309"),
+        row(5, color: "#DC2626"),
+        row(6, color: "#7C3AED"),
+    ]
+
+    private static func row(_ number: Int, color: String) -> SnapshotRow {
+        let token = String(format: "T%02d", number)
+        return SnapshotRow(
+            id: "bitcoin-mainnet:\(token)",
+            chainId: "bitcoin-mainnet",
+            tick: token,
+            displayName: String(format: "Token %02d", number),
+            amountText: "\(number) \(token)",
+            fiatText: "$\(number).00",
+            noPrice: false,
+            pendingText: "",
+            unavailable: false,
+            iconHash: "",
+            tickerColor: color,
+            hasDetail: number == 1
+        )
+    }
+
+    private static let receive = [SnapshotReceive(
+        chainId: "bitcoin-mainnet",
+        label: "Bitcoin",
+        address: "bc1p 0xlx vlhe mja6 c4dq v22u apct qupf hlxm 9h8z 3k2e 72q4 k9hc z7vq h2y7 hd",
+        qr: SnapshotQr(
+            size: 45,
+            bits: "/hgUTkv8EjINhJBuvoMSdLt1g/esNdutWfzrrsFflHwhB/qqqqqv4BsvG5kAvjUvwXPnJPMWmGdIl1hPOr0TrDA3O9eiGvImAE5JriuONgvypre4UJg6v7VdzqjpYyRSTg7qsM7h+PrpGcyjkuizzfX6b/gg+XRhJEWMTmrJKlXrzx+TH5kdX9/fxy/AzJnWugFj91hKCj0rn9m97u8v9pxUvFiPU0sGF0qit6PTlTmMFTpsQ3rBwiGVptH2MCHC7yKPGXjy3I3Rftmowfsk+IBFHH+Ef/nFanLqkFEhF1sduoWPoR+F16XS8GXusnNIL80EH9K3es/oZ051OQA="
+        )
+    )]
+
+    private static let inbox = [
+        SnapshotInboxItem(
+            id: "notification:tx-confirmed:send-01",
+            family: "txConfirmations",
+            kind: "tx-confirmed",
+            title: "Send confirmed",
+            body: "Your send is confirmed and now appears in wallet activity.",
+            at: 1_699_999_970_000,
+            read: false
+        ),
+        SnapshotInboxItem(
+            id: "notification:incoming-receipt:receipt-02",
+            family: "incomingReceipts",
+            kind: "incoming-receipt",
+            title: "Payment received",
+            body: "A payment arrived and is ready to view on your phone.",
+            at: 1_699_999_700_000,
+            read: true
+        ),
+        SnapshotInboxItem(
+            id: "notification:coinpay-required:invoice-03",
+            family: "incomingReceipts",
+            kind: "coinpay-required",
+            title: "Payment alert needs review on your phone",
+            body: "Open the wallet on your phone to review the payment safely.",
+            at: 1_699_992_800_000,
+            read: false
+        ),
+    ]
+
+    private static let request = Request(
+        id: "1023456789abcdef0123456789abcdef",
+        kind: .request,
+        iconHash: "",
+        sentence: "Confirm this Send request on your phone.",
+        amountText: "0.025 BTC",
+        expiresAt: nil
+    )
+}
+
+private final class WatchGalleryPhoneSession: NSObject, PhoneSession {
+    var isReachable: Bool { true }
+    func setDelegate(_ delegate: WCSessionDelegate) {}
+    func activate() {}
+    func send(_ message: [String: Any]) {}
+}
+#endif
