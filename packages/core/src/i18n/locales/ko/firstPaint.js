@@ -117,6 +117,12 @@ const messages = {
     'tokenDetail.tabs.actions': "작업",
     'ui.input.capsLockIsOn': "대문자 잠금이 켜져 있습니다.",
     'ui.pageHeader.backToPreviousScreen': "이전 화면으로 돌아가기",
+    'multisig.signingLink.invalid': "유효한 다중 서명 서명 링크가 아닙니다.",
+    'multisig.signingLink.missingRequest': "이 서명 링크에 서명 요청이 없습니다.",
+    'multisig.signingLink.tooLarge': "이 서명 링크는 너무 커서 안전하게 열 수 없습니다.",
+    'multisig.signingLink.badEncoding': "이 서명 링크에 잘못 인코딩된 데이터가 있습니다.",
+    'multisig.signingLink.badRequest': "이 서명 링크에 유효하지 않은 서명 요청이 있습니다.",
+    'multisig.signingLink.requestOnly': "다중 서명 서명 요청 링크가 아닙니다.",
 };
 
 export default messages;

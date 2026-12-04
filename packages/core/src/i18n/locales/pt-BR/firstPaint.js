@@ -95,6 +95,12 @@ const messages = {
     'tokenDetail.tabs.actions': 'Ações',
     'ui.input.capsLockIsOn': 'Caps Lock está ativado',
     'ui.pageHeader.backToPreviousScreen': 'Voltar à tela anterior',
+    "multisig.signingLink.invalid": "Este não é um link de assinatura multisig válido.",
+    "multisig.signingLink.missingRequest": "Este link de assinatura não contém uma solicitação de assinatura.",
+    "multisig.signingLink.tooLarge": "Este link de assinatura é grande demais para ser aberto com segurança.",
+    "multisig.signingLink.badEncoding": "Este link de assinatura contém dados codificados inválidos.",
+    "multisig.signingLink.badRequest": "Este link de assinatura contém uma solicitação de assinatura inválida.",
+    "multisig.signingLink.requestOnly": "Este link não é uma solicitação de assinatura multisig.",
 };
 
 export default messages;

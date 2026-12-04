@@ -96,6 +96,12 @@ const messages = {
     'tokenDetail.tabs.actions': '操作',
     'ui.input.capsLockIsOn': '大写锁定已开启',
     'ui.pageHeader.backToPreviousScreen': '返回上一页面',
+    'multisig.signingLink.invalid': '这不是有效的多重签名链接。',
+    'multisig.signingLink.missingRequest': '此签名链接不包含签名请求。',
+    'multisig.signingLink.tooLarge': '此签名链接过大，无法安全打开。',
+    'multisig.signingLink.badEncoding': '此签名链接包含无效的编码数据。',
+    'multisig.signingLink.badRequest': '此签名链接包含无效的签名请求。',
+    'multisig.signingLink.requestOnly': '此链接不是多重签名请求。',
 };
 
 export default messages;

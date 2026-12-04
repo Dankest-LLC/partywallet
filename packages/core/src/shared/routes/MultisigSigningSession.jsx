@@ -36,6 +36,7 @@ import '../../i18n/locales/en/importWallet.js';
 import '../../i18n/locales/en/issue.js';
 import '../../i18n/locales/en/verifySignature.js';
 import '../../i18n/locales/en/multisig.js';
+import '../../i18n/locales/en/firstPaint.js';
 import styles from './IssueTokenForm.module.css';
 
 const { progressSummary } = schemas.multisigSigningSession;

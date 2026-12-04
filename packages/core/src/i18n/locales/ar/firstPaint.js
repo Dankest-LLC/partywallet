@@ -102,6 +102,12 @@ const messages = {
     'tokenDetail.tabs.actions': 'الإجراءات',
     'ui.input.capsLockIsOn': 'مفتاح تثبيت الأحرف الكبيرة قيد التشغيل',
     'ui.pageHeader.backToPreviousScreen': 'العودة إلى الشاشة السابقة',
+    'multisig.signingLink.invalid': 'هذا ليس رابط توقيع متعدد التوقيع صالحًا.',
+    'multisig.signingLink.missingRequest': 'لا يحتوي رابط التوقيع هذا على طلب توقيع.',
+    'multisig.signingLink.tooLarge': 'رابط التوقيع هذا كبير جدًا بحيث لا يمكن فتحه بأمان.',
+    'multisig.signingLink.badEncoding': 'يحتوي رابط التوقيع هذا على بيانات مشفرة غير صالحة.',
+    'multisig.signingLink.badRequest': 'يحتوي رابط التوقيع هذا على طلب توقيع غير صالح.',
+    'multisig.signingLink.requestOnly': 'هذا الرابط ليس طلب توقيع متعدد التوقيع.',
 };
 
 export default messages;
