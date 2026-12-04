@@ -202,7 +202,7 @@ const messages = {
     "screen.humanizeError.rejected": "Не удалось выполнить действие «{verb}». Сеть отклонила эту транзакцию.",
     "screen.humanizeError.withDetail": "Не удалось выполнить действие «{verb}». {detail}",
     "screen.humanizeError.withoutDetail": "Не удалось выполнить действие «{verb}».",
-    "screen.issueAdvancedFields.allowListWarning": "Список разрешений означает, что ONLY адреса из этого списка могут хранить этот токен или торговать им. Список можно впоследствии заменить, но нельзя удалить.",
+    "screen.issueAdvancedFields.allowListWarning": "Список разрешений означает, что ТОЛЬКО адреса из этого списка могут хранить этот токен или торговать им. Список можно впоследствии заменить, но нельзя удалить.",
     "screen.issueAdvancedFields.callback": "Обратный выкуп",
     "screen.issueAdvancedFields.callbackBlockFutureError": "Блок обратного выкупа должен находиться в будущем. Сейчас блокчейн находится на блоке {block}; обратный выкуп, заданный на этом блоке или ниже, доступен с момента создания токена.",
     "screen.issueAdvancedFields.callbackBlockWholeError": "Высота блока обратного выкупа должна быть целым числом.",
