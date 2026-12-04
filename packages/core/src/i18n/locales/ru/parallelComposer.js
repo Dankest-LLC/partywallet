@@ -13,7 +13,7 @@ const messages = {
     "parallelComposer.rowEmpty": "Никаких действий пока нет",
     "parallelComposer.fileLabel": "Содержимое файла",
     "parallelComposer.fileHelp": "Выберите файл, байты которого публикует это действие FILE.",
-    "parallelComposer.fileHint": "Перед просмотром или подписанием требуется непустой файл.",
+    "parallelComposer.fileHint": "Перед проверкой или подписанием требуется непустой файл.",
     "parallelComposer.fileLoading": "Загрузка {name}…",
     "parallelComposer.fileSelected": "Выбрано: {name}",
     "parallelComposer.fileFallbackName": "файл",
