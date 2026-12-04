@@ -64,6 +64,7 @@ import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned11.js';
 // Bind controller is laid out on the Wallet Form Standard frame.
 import {
     FeeSection,
@@ -550,8 +551,7 @@ export function ControllerBindForm({ walletId, chainId: initialChainId, tick, on
             descriptor.coin,
             descriptor.networkKind,
         )) {
-            // i18n-ignore: test/unit/routes/controller_bind_delegation_audit.test.jsx
-            setFormError('The selected source address is not valid for this network.');
+            setFormError(t('screen.ControllerBindForm.sourceInvalid', undefined, 'The selected source address is not valid for this network.'));
             setFormErrorSection('from');
             return;
         }
@@ -1193,8 +1193,7 @@ export function ControllerBindForm({ walletId, chainId: initialChainId, tick, on
 
             {isWatcherMode ? (
                 <p className={styles.hintLeft}>
-                    {/* i18n-ignore: test/unit/routes/controller_bind_delegation_audit.test.jsx */}
-                    Another phone signs for this wallet, so this creates an unsigned transaction and cannot sign it.
+                    {t('screen.ControllerBindForm.watcherNote', undefined, 'Another phone signs for this wallet, so this creates an unsigned transaction and cannot sign it.')}
                 </p>
             ) : null}
 
