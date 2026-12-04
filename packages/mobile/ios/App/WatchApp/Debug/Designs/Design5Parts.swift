@@ -89,7 +89,7 @@ struct Design5Canvas: View {
     }
 }
 
-fileprivate struct Design5CoinStage: View {
+struct Design5CoinStage: View {
     let snapshot: Snapshot?
     let row: SnapshotRow?
     let mode: WatchUnitsMode
