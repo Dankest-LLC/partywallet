@@ -10,20 +10,20 @@
 
 const messages = {
     'batch.transactionsLabel': 'المعاملات',
-    'batch.transactionNumber': 'الصفقة {number}',
-    'batch.changeSource': 'قم بتغيير الشبكة ومن عنوان المعاملة {number}',
+    'batch.transactionNumber': 'المعاملة {number}',
+    'batch.changeSource': 'غيّر الشبكة وعنوان المرسل للمعاملة {number}',
     'batch.actionsOf': 'الإجراءات في المعاملة {number}',
-    'batch.actionCount': '{count, plural, one{# العمل} other{# الإجراءات}}',
+    'batch.actionCount': '{count, plural, one{# إجراء} other{# إجراءات}}',
     'batch.feeWord': 'رسوم',
     'batch.fromOn': 'من، على {network}',
     'batch.addAction': 'أضف الإجراء',
-    'batch.addActionDesc': 'خطوة أخرى في هذه الصفقة نفسها',
+    'batch.addActionDesc': 'خطوة أخرى في هذه المعاملة نفسها',
     'batch.removeAction': 'إزالة الإجراء',
-    'batch.removeActionDesc': 'خذ هذه الخطوة من الصفقة',
+    'batch.removeActionDesc': 'أخرج هذه الخطوة من المعاملة',
     'batch.removeTransaction': 'إزالة المعاملة',
-    'batch.removeTransactionDesc': 'قم بإسقاط المعاملة {number} و{actions} الخاصة بها',
+    'batch.removeTransactionDesc': 'احذف المعاملة {number} و{actions} الخاصة بها',
     'batch.addTransaction': 'إضافة المعاملة',
-    'batch.addTransactionDesc': 'شبكة أخرى، أو عنوان آخر على واحد',
+    'batch.addTransactionDesc': 'شبكة أخرى، أو عنوان آخر على إحداها',
     'batch.review': '{count, plural, one{مراجعة # المعاملة} other{مراجعة # المعاملات}}',
     'batch.chooseAction': 'اختر إجراءً',
     'batch.rowSupply': '{supply} العرض',
@@ -32,8 +32,8 @@ const messages = {
     'batch.duplicate': 'تستخدم المعاملة {number} نفس الشبكة وعنوان "من" مثل المعاملة {first}. أضف إجراءاتها هناك بدلاً من ذلك.',
     'batch.notAtomic': 'هذه {count} معاملات منفصلة، يتم توقيعها واحدة تلو الأخرى. تُؤكد كل معاملة بشكل مستقل: إذا فشلت معاملة لاحقة، تكون المعاملات السابقة قد تمت بالفعل.',
     'batch.networkFeeFor': 'رسوم الشبكة: {amount} {ticker}',
-    'batch.partialSent': '{sent, plural, one{تمت #معاملة} other{تمت معالجة # معاملة}} قبل أن يتوقف الباقي. ولم يتم إرسال الآخرين.',
-    'batch.allSent': '{count, plural, one{تم إرسال #معاملة} other{تم إرسال #معاملة}}',
+    'batch.partialSent': '{sent, plural, one{تم تنفيذ # معاملة} other{تم تنفيذ # معاملات}} قبل أن يتوقف الباقي. ولم تُرسل المعاملات الأخرى.',
+    'batch.allSent': '{count, plural, one{تم إرسال # معاملة} other{تم إرسال # معاملات}}',
 };
 
 export default messages;
