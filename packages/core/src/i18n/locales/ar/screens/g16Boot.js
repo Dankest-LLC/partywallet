@@ -146,7 +146,7 @@ const messages = {
     "screen.useDocumentTitle.parallelCompose": "قائمة انتظار العمل",
     "screen.useDocumentTitle.signPsbt": "توقيع المعاملة",
     "screen.useDocumentTitle.stakeNew": "حصة جديدة",
-    "screen.useDocumentTitle.stakingDashboard": "التوقيع المساحي",
+    "screen.useDocumentTitle.stakingDashboard": "الحصص",
     "screen.useDocumentTitle.swap": "مبادلة الرموز المميزة",
     "screen.useDocumentTitle.swapDetail": "تفاصيل المبادلة",
     "screen.useDocumentTitle.sweep": "إجراء مسح للعنوان",
