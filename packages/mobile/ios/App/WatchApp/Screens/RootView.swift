@@ -120,10 +120,12 @@ final class RootViewModel: ObservableObject {
               received.session == "unlocked" || received.session == "locked" else { return }
         _ = store.save(data)
         snapshot = store.latest
-        hasSnapshot = true
+        hasSnapshot = snapshot != nil || !received.settings.enabled
         enabled = received.settings.enabled
         mode = prefs.unitsMode(unitDefault: received.unitDefault, isTest: received.network.isTest)
         phoneReachable = phoneLink.isReachable
+        let tokenIds = Set(snapshot?.rows.map(\.id) ?? [])
+        details = details.filter { tokenIds.contains($0.key) }
         pinImages()
     }
 
