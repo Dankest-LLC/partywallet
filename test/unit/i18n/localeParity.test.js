@@ -12,6 +12,7 @@ import {
 } from '../../e2e/fixtures/localeDictionaries.js';
 
 const localeCodes = ['es', 'zh-CN', 'ja', 'ko', 'ru', 'pt-BR', 'ar'];
+const finishedCodes = ['es', 'ko', 'pt-BR'];
 const english = await loadEnglishDictionary();
 
 describe('locale placeholder parity', () => {
@@ -26,6 +27,13 @@ describe('locale placeholder parity', () => {
         const { placeholderGaps, unparsable } = compareLocale({ english, translated });
         expect(placeholderGaps).toEqual([]);
         expect(unparsable).toEqual([]);
+    });
+
+    it.each(finishedCodes)('%s has every English key', async (code) => {
+        const translated = await loadLocaleDictionary(code);
+
+        expect(translated).not.toBeNull();
+        expect(compareLocale({ english, translated }).missing).toEqual([]);
     });
 
     it.each(localeCodes)('%s has no key English lacks', async (code) => {
