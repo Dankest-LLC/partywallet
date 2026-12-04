@@ -81,7 +81,7 @@ export function isNewerVersion(candidate, current) {
 export function updateDestinationFor(channel, version) {
     if (channel === 'android-direct') {
         const clean = cleanVersion(version);
-        if (!SEMVER.test(clean)) throw new Error('invalid update version');
+        if (!SEMVER.test(clean)) throw new Error('invalid update version'); // i18n-ignore: developer-only feed validation error
         return `https://${UPDATE_HOSTS[channel][0]}/wallet/android/xchain-wallet-v${clean}.apk`;
     }
     return UPDATE_LISTING_URLS[channel] || null;

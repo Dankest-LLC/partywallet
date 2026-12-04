@@ -480,7 +480,7 @@ describe('SignApproval signPsbt intent', () => {
 
         const status = await screen.findByTestId('confirm-status');
         expect(status).toHaveAttribute('data-tone', 'danger');
-        expect(status).toHaveTextContent('does not explain');
+        expect(status).toHaveTextContent("doesn't explain");
     });
 
     it('shows the native amount paid to a decoded destination', async () => {
