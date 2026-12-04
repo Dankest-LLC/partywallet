@@ -48,8 +48,8 @@ describe('Dispenser detail wide panel layout', () => {
 
     it('keeps the wide Details card to the approved facts and excludes address rows', () => {
         const details = /data-testid="embedded-details"([\s\S]*?)data-testid="embedded-recent"/.exec(jsx)?.[1] || '';
-        const labels = [...details.matchAll(/className=\{styles\.detailsLabel\}>\{t\([^,]+, undefined, '([^']+)'(?:\.slice\(0, -5\))?\)\}/g)]
-            .map((match) => match[1].replace(/<\/dt>$/, ''));
+        const labels = [...details.matchAll(/className=\{styles\.detailsLabel\}>\{t\([^,]+, undefined, '([^']+)'\)\}/g)]
+            .map((match) => match[1]);
 
         expect(labels).toEqual([
             'Network',
