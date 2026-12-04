@@ -12,6 +12,17 @@ const messages = {
     'screen.issueTokenForm.invalidInitialMintDestination': 'Адрес назначения первоначально создаваемых токенов недопустим в активной сети.',
     'screen.issueTokenForm.parentOwnershipUnconfirmed': 'Не удалось подтвердить, что токен {parent} принадлежит этому кошельку. Проверьте тикер и подключение, затем повторите попытку.',
     'screen.issueTokenForm.parentNotOwned': 'Этот кошелёк не владеет токеном {parent}. Создать подтокен может только владелец родительского токена.',
+    'screen.BridgeMoveForm.loadAddressesError': 'Не удалось загрузить ваши адреса. Повторите попытку.',
+    'screen.BridgeMoveForm.destinationUnsupported': 'Этот токен нельзя переместить в выбранную сеть назначения.',
+    'screen.BridgeMoveForm.sourceBalanceError': 'На исходном адресе у вас {balance} {token}. Перемещение через мост нельзя оплатить частично: уменьшите сумму или переместите другой токен.',
+    'screen.BridgeMoveForm.noRequiredDestinationAddress': 'В этом кошельке пока нет адреса в нужной сети назначения. Сначала создайте его в разделе «Получить»: эту мостовую копию можно вернуть только в исходную сеть, а после выпуска его нельзя перенаправить.',
+    'screen.BridgeMoveForm.noOtherNetworkAddress': 'У вас пока нет адреса в другой сети. Сначала создайте его в разделе «Получить»: перевод через мост зачисляется на подконтрольный вам адрес, и после зачисления его нельзя перенаправить.',
+    'screen.BridgeMoveForm.destinationNetworkHelp': 'Сеть, которая получает токен. Он зачисляется на указанный ниже подконтрольный вам адрес получения, и после зачисления его нельзя перенаправить.',
+    'screen.MessagingInbox.partialLoadWarningOne': 'Не удалось загрузить сообщения с {count} адреса, потому что сетевая служба не ответила. Повторите попытку.',
+    'screen.MessagingInbox.partialLoadWarningMany': 'Не удалось загрузить сообщения с {count} адресов, потому что сетевая служба не ответила. Повторите попытку.',
+    'screen.MessagingInbox.searchMessages': 'Поиск сообщений',
+    'screen.MessagingInbox.replyInputLabel': 'Ответьте и нажмите клавишу ввода для отправки',
+    'screen.MessagingInbox.decryptionFailed': '🔒 Не удалось расшифровать это зашифрованное сообщение. Возможно, оно повреждено или адресовано другому ключу.',
 };
 
 export default messages;

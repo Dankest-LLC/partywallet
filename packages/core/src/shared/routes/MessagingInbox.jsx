@@ -54,6 +54,7 @@ import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g09.js';
 import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/pinned15.js';
 import '../../i18n/locales/en/addressList.js';
 import '../../i18n/locales/en/alerts.js';
 import '../../i18n/locales/en/composeMessage.js';
@@ -321,9 +322,16 @@ export function MessagingInbox({ walletId, activeAccountId, onCompose, onBack, i
                 ? result.messages.filter(isRenderableMessage)
                 : []);
             const failedAddresses = Array.isArray(result?.errors) ? result.errors.length : 0;
-            // i18n-ignore: test/unit/routes/MessagingInbox.audit.test.jsx
             setInboxWarning(failedAddresses > 0
-                ? `Messages could not be loaded from ${failedAddresses} ${failedAddresses === 1 ? 'address' : 'addresses'} because the network service did not answer. Try again.`
+                ? t(
+                    failedAddresses === 1
+                        ? 'screen.MessagingInbox.partialLoadWarningOne'
+                        : 'screen.MessagingInbox.partialLoadWarningMany',
+                    { count: failedAddresses },
+                    failedAddresses === 1
+                        ? 'Messages could not be loaded from {count} address because the network service did not answer. Try again.'
+                        : 'Messages could not be loaded from {count} addresses because the network service did not answer. Try again.',
+                )
                 : null);
             setStage('inbox');
             setPassword('');
@@ -1099,12 +1107,11 @@ export function MessagingInbox({ walletId, activeAccountId, onCompose, onBack, i
         ) : null;
         const threadTools = (
             <span className={local.headerActions}>
-                {/* i18n-ignore: test/unit/routes/messagingThreadLayoutCss.test.js */}
                 <ListFilterMenu
                     query={threadQuery}
                     onQueryChange={setThreadQuery}
                     searchPlaceholder={t('routes.addressList.search', {}, 'Search')}
-                    searchLabel="Search messages"
+                    searchLabel={t('screen.MessagingInbox.searchMessages', undefined, 'Search messages')}
                     label={t('screen.MessagingInbox.labelFilterMessages', {}, 'Filter messages')}
                 />
                 <ThreadMenu
@@ -1282,7 +1289,6 @@ function CopyMenu({ label, items, onClose, className }) {
                     <span>{item.label}</span>
                 </a>
             ) : (
-                // i18n-ignore: test/unit/guards/labelCaseAndIcons.test.js
                 <Button
                     key={item.key}
                     type="button"
@@ -1296,7 +1302,9 @@ function CopyMenu({ label, items, onClose, className }) {
                         ? () => { onClose(); item.onSelect(); }
                         : () => choose(item)}
                 >
-                    {copiedKey === item.key ? 'Copied' : item.label}
+                    {copiedKey === item.key
+                        ? t('addressList.detail.copied', undefined, 'Copied')
+                        : item.label}
                 </Button>
             )))}
         </div>
@@ -1681,7 +1689,6 @@ function ThreadComposer({ value, onChange, onSubmit }) {
     }
     return (
         <form className={local.composer} onSubmit={handleSubmit}>
-            {/* i18n-ignore: test/unit/routes/messagingThreadLayoutCss.test.js */}
             <Input
                 type="text"
                 enterKeyHint="send"
@@ -1693,8 +1700,7 @@ function ThreadComposer({ value, onChange, onSubmit }) {
                     onChange(e.target.value);
                 }}
                 autoComplete="off"
-                // i18n-ignore: test/unit/routes/messagingThreadLayoutCss.test.js
-                aria-label="Reply, press Enter to send"
+                aria-label={t('screen.MessagingInbox.replyInputLabel', undefined, 'Reply, press Enter to send')}
                 error={emptyError}
             />
         </form>
@@ -1904,8 +1910,7 @@ function encryptedPlaceholder(method) {
         return t('screen.MessagingInbox.missingSharedKey', {}, "🔒 Encrypted with a shared key this wallet doesn't have, so it can't be read here.");
     }
     if (method === 1 || method === 2) {
-        // i18n-ignore: test/unit/routes/MessagingInbox.audit.test.jsx
-        return '🔒 This encrypted message could not be decrypted. It may be damaged or addressed to another key.';
+        return t('screen.MessagingInbox.decryptionFailed', undefined, '🔒 This encrypted message could not be decrypted. It may be damaged or addressed to another key.');
     }
     return t('screen.MessagingInbox.unreadableEncryptedMessage', {}, "🔒 This encrypted message can't be read here.");
 }
