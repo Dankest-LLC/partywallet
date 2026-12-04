@@ -25,7 +25,7 @@ const messages = {
     "projectRoster.noTokensRefusal": "Добавьте хотя бы один токен в список.",
     "projectRoster.truncatedRefusal": "Токены здесь изменить нельзя, так как кошелек не смог загрузить весь список.",
     "projectRoster.fixDetails": "Сначала исправьте имя и описание списка.",
-    "projectRoster.detailsLoadError": "Не удалось загрузить название и описание текущего списка. Повторите попытку через минуту.",
+    "projectRoster.detailsLoadError": "Не удалось загрузить название и описание текущего списка. Повторите попытку через некоторое время.",
     "projectRoster.metaError.pipe": "Не может содержать символ |.",
     "projectRoster.metaError.semicolon": "Не может содержать символ ;.",
     "projectRoster.metaError.unsafe": "Не может содержать управляющие символы, символы направления текста или символы нулевой ширины.",

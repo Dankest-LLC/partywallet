@@ -31,7 +31,7 @@ const messages = {
     'actionDetail.actions.cancelDescription': 'Отправить монеты обратно в этот кошелёк до подтверждения транзакции',
     'actionDetail.receipt.shareTitle': 'Квитанция транзакции XChain',
     'actionDetail.receipt.copied': 'Квитанция транзакции скопирована.',
-    'actionDetail.receipt.shareUnavailable': 'Поделиться не удалось.',
+    'actionDetail.receipt.shareUnavailable': 'Поделиться невозможно.',
     'actionDetail.hero.to': 'Отправлено на адрес',
     'actionDetail.hero.from': 'Получено от',
     'actionDetail.hero.source': 'Создано с адреса',
