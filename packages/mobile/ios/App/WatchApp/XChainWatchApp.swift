@@ -164,11 +164,6 @@ private struct NotificationRouteModifier: ViewModifier {
 @main
 struct XChainWatchApp: App {
     @WKApplicationDelegateAdaptor(WatchApplicationDelegate.self) private var appDelegate
-#if DEBUG
-    private let galleryScreen = WatchGalleryLaunch.screenName(
-        arguments: ProcessInfo.processInfo.arguments
-    )
-#endif
 
     @SceneBuilder
     static var notificationScenes: some Scene {
@@ -179,17 +174,9 @@ struct XChainWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-#if DEBUG
-            if let galleryScreen {
-                WatchGalleryLaunch(screen: galleryScreen)
-            } else {
-                RootView(notifications: appDelegate)
-                    .modifier(NotificationRouteModifier(notifications: appDelegate))
-            }
-#else
-            RootView(notifications: appDelegate)
+            RootView()
                 .modifier(NotificationRouteModifier(notifications: appDelegate))
-#endif
+                .modifier(WatchGalleryRoot())
         }
         Self.notificationScenes
     }
