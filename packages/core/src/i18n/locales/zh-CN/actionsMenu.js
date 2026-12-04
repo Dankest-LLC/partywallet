@@ -47,7 +47,7 @@ const messages = {
     'actionsMenu.pairSignerLedgerOnly': '将 Ledger 添加到此钱包。可在 XChain 网页版和桌面版钱包中配对 Trezor。',
     'actionsMenu.publishFileDescription': '将文件存储在链上：公开存储，或加密存储，使其仅能由您的代币持有者打开。',
     'actionsMenu.signMessageDescription': '使用您某个地址的密钥为任意消息签名，以证明所有权。',
-    'actionsMenu.signPsbtDescription': '粘贴未签名交易（十六进制 / BASE64 编码），并使用您的一个密钥签名。',
+    'actionsMenu.signPsbtDescription': '粘贴未签名交易，并使用您的一个密钥签名。',
     'actionsMenu.swapDescription': '代币交易对的全有或全无兑换（双方要么同时完成，要么都不完成）：不涉及原生币，也无需后续付款。',
     'actionsMenu.sweepDescription': '将一个地址的所有代币余额及代币所有权移至目标地址，可选择强制关闭其未结报价。',
     'actionsMenu.title': '全部操作',
