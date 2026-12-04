@@ -53,7 +53,7 @@ const messages = {
     'actionsMenu.pairSignerLedgerOnly': 'أضف جهاز Ledger إلى هذه المحفظة. يتوفر إقران Trezor في محافظ XChain على الويب وسطح المكتب.',
     'actionsMenu.publishFileDescription': 'خزّن ملفًا على السلسلة: علنيًا، أو مشفرًا بحيث لا يستطيع فتحه إلا حاملو رمزك المميز.',
     'actionsMenu.signMessageDescription': 'وقّع أي رسالة بأحد عناوينك لإثبات الملكية.',
-    'actionsMenu.signPsbtDescription': 'الصق معاملة غير موقعة (ترميز سداسي عشري / ترميز الأساس 64) ووقّعها بأحد مفاتيحك.',
+    'actionsMenu.signPsbtDescription': 'الصق معاملة غير موقعة ووقّعها بأحد مفاتيحك.',
     'actionsMenu.swapDescription': 'مبادلة زوج من الرموز المميزة بنظام الكل أو لا شيء (يكتمل الجانبان معًا أو لا يكتمل أي منهما): بلا عملة أصلية ولا حاجة إلى دفعة لاحقة.',
     'actionsMenu.sweepDescription': 'انقل كل رصيد للرموز المميزة وكل ملكية من عنوان إلى وجهة، مع خيار فرض إغلاق عروضه المفتوحة.',
     'actionsMenu.title': 'جميع الإجراءات',
