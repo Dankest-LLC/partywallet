@@ -110,13 +110,15 @@ struct WatchGalleryProductionScreen: View {
                 onToggleHideAmounts: { _ in }
             )
         case "token-detail":
-            if let row = model.snapshot?.rows.first {
+            if let row = model.snapshot?.rows.first(where: { $0.hasDetail }) {
                 TokenDetailScreen(
                     display: TokenDetailPresenter.present(
                         row: row,
                         detail: WatchGalleryFixture.detail,
-                        phoneReachable: true
+                        phoneReachable: true,
+                        availableArtworkHashes: [WatchGalleryDemoData.artworkHash]
                     ),
+                    imageData: model.imageData(for: WatchGalleryDemoData.artworkHash),
                     onOpenOnPhone: {}
                 )
             }
@@ -178,23 +180,29 @@ enum WatchGalleryFixture {
 
     static let detail = Detail(
         v: 1,
-        tokenId: "bitcoin-mainnet:T01",
-        artworkHash: nil,
-        changeText: "+4.75% over 24 h",
-        priceSourceText: "XChain DEX",
-        chart: nil,
+        tokenId: "gallery-mainnet:AST",
+        artworkHash: WatchGalleryDemoData.artworkHash,
+        changeText: "-1.37% over 24 h",
+        priceSourceText: "Illustrative market",
+        chart: DetailChart(
+            points: [0.64, 0.67, 0.66, 0.70, 0.69, 0.73, 0.71, 0.69],
+            up: false
+        ),
         facts: [
-            DetailFact(label: "Type", value: "Token"),
-            DetailFact(label: "Supply", value: "1,000,000 T01"),
+            DetailFact(label: "Type", value: "Utility token"),
+            DetailFact(label: "Supply", value: "84,200,000 AST"),
             DetailFact(label: "Divisibility", value: "6 decimals"),
         ],
-        description: "A cached token used to verify watch detail screens."
+        description: "A fictional navigation token with generated radial artwork."
     )
 
     @MainActor
     static func model(for screen: String) -> RootViewModel {
         let snapshot = snapshot(for: screen)
-        let memory = URL(fileURLWithPath: "/WatchGalleryMemory", isDirectory: true)
+        let memory = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "WatchGalleryMemory",
+            isDirectory: true
+        )
         let store = SnapshotStore(
             directory: memory,
             writer: { _, _ in },
@@ -204,20 +212,33 @@ enum WatchGalleryFixture {
         )
         precondition(store.save(try! JSONEncoder().encode(snapshot)))
         let defaults = UserDefaults(suiteName: "WatchGallery")!
+        let images = ImageCache(directory: memory.appendingPathComponent("images"))
+        for (hash, data) in WatchGalleryDemoData.images {
+            try! images.store(data, hash: hash)
+        }
         return RootViewModel(
             store: store,
             prefs: WatchPrefs(defaults: defaults, reload: {}),
-            images: ImageCache(directory: memory.appendingPathComponent("images")),
+            images: images,
             session: WatchGalleryPhoneSession(),
             appVersion: "1.0.0"
         )
     }
 
-    private static func snapshot(for screen: String) -> Snapshot {
-        snapshot(
+    static func snapshot(for screen: String) -> Snapshot {
+        let rows: [SnapshotRow]
+        switch screen {
+        case "balances-empty":
+            rows = []
+        case "balances-capped":
+            rows = WatchGalleryDemoData.cappedSnapshotRows(chainId: "gallery-mainnet")
+        default:
+            rows = WatchGalleryDemoData.snapshotRows(chainId: "gallery-mainnet")
+        }
+        return snapshot(
             session: screen == "locked" ? "locked" : "unlocked",
             hidden: screen == "hidden-amounts",
-            rows: screen == "balances-empty" ? [] : rows,
+            rows: rows,
             capped: screen == "balances-capped"
         )
     }
@@ -239,40 +260,16 @@ enum WatchGalleryFixture {
             hidden: hidden,
             unitDefault: "fiat",
             walletName: "Daily wallet",
-            totals: SnapshotTotals(fiatText: "$1,275.00", unitsText: "Balances"),
+            totals: SnapshotTotals(
+                fiatText: WatchGalleryDemoData.totalFiatText,
+                unitsText: "Balances"
+            ),
             rows: rows,
             capped: capped,
             receive: receive,
             inbox: inbox,
             request: request,
             settings: SnapshotSettings(showTotal: true, enabled: true)
-        )
-    }
-
-    private static let rows = [
-        row(1, color: "#7B2C8F"),
-        row(2, color: "#0369A1"),
-        row(3, color: "#047857"),
-        row(4, color: "#B45309"),
-        row(5, color: "#DC2626"),
-        row(6, color: "#7C3AED"),
-    ]
-
-    private static func row(_ number: Int, color: String) -> SnapshotRow {
-        let token = String(format: "T%02d", number)
-        return SnapshotRow(
-            id: "bitcoin-mainnet:\(token)",
-            chainId: "bitcoin-mainnet",
-            tick: token,
-            displayName: String(format: "Token %02d", number),
-            amountText: "\(number) \(token)",
-            fiatText: "$\(number).00",
-            noPrice: false,
-            pendingText: "",
-            unavailable: false,
-            iconHash: "",
-            tickerColor: color,
-            hasDetail: number == 1
         )
     }
 

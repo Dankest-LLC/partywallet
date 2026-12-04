@@ -864,6 +864,7 @@
 				CODE_SIGN_ENTITLEMENTS = WatchApp/WatchApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				EXCLUDED_SOURCE_FILE_NAMES = (
+					WatchGalleryDemoData.swift,
 					WatchGalleryLaunch.swift,
 					WatchDesign.swift,
 					Design1.swift,

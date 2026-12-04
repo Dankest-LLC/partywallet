@@ -16,23 +16,28 @@ struct WatchGalleryDemoToken {
     let tickerColor: String
     let share: Double
     let iconHash: String
+
+    var changeText: String {
+        String(format: "%+.2f%%", change24h)
+    }
 }
 
 enum WatchGalleryDemoData {
     static let artworkTick = "AST"
     static let artworkHash = "gallery-artwork-aster-v1"
+    static let totalFiatText = "$2,470.95"
 
     static let tokens = [
         WatchGalleryDemoToken(
-            name: "Bitcoin",
-            tick: "BTC",
-            amountText: "0.01842 BTC",
+            name: "Ember",
+            tick: "EMB",
+            amountText: "0.01842 EMB",
             fiatValue: 1_248.73,
             fiatText: "$1,248.73",
             change24h: 2.84,
-            tickerColor: "#F7931A",
-            share: 0.45,
-            iconHash: "gallery-icon-btc-v1"
+            tickerColor: "#D47A2C",
+            share: 1_248.73 / 2_470.95,
+            iconHash: "gallery-icon-emb-v1"
         ),
         WatchGalleryDemoToken(
             name: "Aster",
@@ -42,7 +47,7 @@ enum WatchGalleryDemoData {
             fiatText: "$582.41",
             change24h: -1.37,
             tickerColor: "#14243A",
-            share: 0.21,
+            share: 582.41 / 2_470.95,
             iconHash: "gallery-icon-ast-v1"
         ),
         WatchGalleryDemoToken(
@@ -53,7 +58,7 @@ enum WatchGalleryDemoData {
             fiatText: "$307.19",
             change24h: 6.12,
             tickerColor: "#3C7A89",
-            share: 0.13,
+            share: 307.19 / 2_470.95,
             iconHash: "gallery-icon-nth-v1"
         ),
         WatchGalleryDemoToken(
@@ -64,7 +69,7 @@ enum WatchGalleryDemoData {
             fiatText: "$168.52",
             change24h: -3.05,
             tickerColor: "#2F855A",
-            share: 0.08,
+            share: 168.52 / 2_470.95,
             iconHash: "gallery-icon-jnr-v1"
         ),
         WatchGalleryDemoToken(
@@ -75,7 +80,7 @@ enum WatchGalleryDemoData {
             fiatText: "$94.08",
             change24h: 0.48,
             tickerColor: "#9A9FA4",
-            share: 0.05,
+            share: 94.08 / 2_470.95,
             iconHash: "gallery-icon-qtz-v1"
         ),
         WatchGalleryDemoToken(
@@ -86,7 +91,7 @@ enum WatchGalleryDemoData {
             fiatText: "$51.36",
             change24h: -0.72,
             tickerColor: "#F7F4E8",
-            share: 0.04,
+            share: 51.36 / 2_470.95,
             iconHash: "gallery-icon-hbr-v1"
         ),
         WatchGalleryDemoToken(
@@ -97,7 +102,7 @@ enum WatchGalleryDemoData {
             fiatText: "$18.24",
             change24h: 11.26,
             tickerColor: "#C04C7A",
-            share: 0.025,
+            share: 18.24 / 2_470.95,
             iconHash: "gallery-icon-mca-v1"
         ),
         WatchGalleryDemoToken(
@@ -108,26 +113,22 @@ enum WatchGalleryDemoData {
             fiatText: "$0.42",
             change24h: -8.91,
             tickerColor: "#5B4DB7",
-            share: 0.015,
+            share: 0.42 / 2_470.95,
             iconHash: "gallery-icon-vel-v1"
         ),
     ]
 
     static func snapshotRows(chainId: String) -> [SnapshotRow] {
-        tokens.map { token in
-            SnapshotRow(
-                id: "\(chainId):\(token.tick)",
+        tokens.map { snapshotRow(token: $0, chainId: chainId, copyNumber: 1) }
+    }
+
+    static func cappedSnapshotRows(chainId: String) -> [SnapshotRow] {
+        (0..<50).map { index in
+            let token = tokens[index % tokens.count]
+            return snapshotRow(
+                token: token,
                 chainId: chainId,
-                tick: token.tick,
-                displayName: token.name,
-                amountText: token.amountText,
-                fiatText: token.fiatText,
-                noPrice: false,
-                pendingText: "",
-                unavailable: false,
-                iconHash: token.iconHash,
-                tickerColor: token.tickerColor,
-                hasDetail: token.tick == artworkTick
+                copyNumber: index / tokens.count + 1
             )
         }
     }
@@ -143,6 +144,31 @@ enum WatchGalleryDemoData {
         result[artworkHash] = artwork()
         return result
     }()
+
+    private static func snapshotRow(
+        token: WatchGalleryDemoToken,
+        chainId: String,
+        copyNumber: Int
+    ) -> SnapshotRow {
+        let suffix = copyNumber == 1 ? "" : " \(copyNumber)"
+        let idSuffix = copyNumber == 1 ? "" : "-\(copyNumber)"
+        return SnapshotRow(
+            id: "\(chainId):\(token.tick)\(idSuffix)",
+            chainId: chainId,
+            tick: token.tick,
+            displayName: "\(token.name)\(suffix)",
+            amountText: token.amountText,
+            fiatText: token.fiatText,
+            changeText: token.changeText,
+            up: token.change24h >= 0,
+            noPrice: false,
+            pendingText: "",
+            unavailable: false,
+            iconHash: token.iconHash,
+            tickerColor: token.tickerColor,
+            hasDetail: token.tick == artworkTick && copyNumber == 1
+        )
+    }
 
     private static func icon(color: String, seed: Int) -> Data {
         makePNG(size: 128) { context in
@@ -193,7 +219,7 @@ enum WatchGalleryDemoData {
             context.setFillColor(red: 0.05, green: 0.08, blue: 0.14, alpha: 1)
             context.fill(CGRect(x: 0, y: 0, width: side, height: side))
 
-            let colors = ["#F7931A", "#C04C7A", "#3C7A89", "#F7F4E8"]
+            let colors = ["#D47A2C", "#C04C7A", "#3C7A89", "#F7F4E8"]
             for (index, color) in colors.enumerated() {
                 let components = rgb(color)
                 let diameter = CGFloat(330 - index * 66)
