@@ -42,7 +42,8 @@ const enNamespaces = import.meta.glob(
 );
 
 const PROTECTED_NAMES = new Set([
-    'XChain Wallet', 'iPhone',
+    'XChain Wallet', 'iPhone', 'FreeWallet', 'PartyWallet', 'Counterwallet',
+    'Counterparty',
     'CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor',
     'Cloudflare', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard',
     'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano',
@@ -50,10 +51,16 @@ const PROTECTED_NAMES = new Set([
     'meta.name', 'meta.description', ' meta ', 'vCard', 'name@example.com',
     'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store',
 ]);
+const LATIN_IDENTIFIER_NAMES = new Set([
+    'FreeWallet', 'PartyWallet', 'Counterwallet', 'Counterparty',
+]);
 const TRANSLATED_UI_WORDS = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
     'DUE', 'SENT', 'FAILED', 'PENDING', 'ID', 'NOT', 'BEFORE',
+]);
+const LOWERCASE_IDENTIFIER_TOKENS = new Set([
+    'txt', 'psbt', 'base64', 'bitcoin', 'xchain',
 ]);
 
 function namespaceNames(modules) {
@@ -130,7 +137,8 @@ function literalText(message) {
 function protectedNamesAndTokens(message) {
     const text = literalText(message);
     return [...new Set([
-        ...[...PROTECTED_NAMES].filter((name) => text.includes(name)),
+        ...[...PROTECTED_NAMES]
+            .filter((name) => !LATIN_IDENTIFIER_NAMES.has(name) && text.includes(name)),
         ...(text.match(/\b(?=[A-Z0-9]*[A-Z])[A-Z0-9]{2,}\b/g) ?? [])
             .filter((word) => !TRANSLATED_UI_WORDS.has(word)),
     ])].sort();
@@ -144,6 +152,14 @@ function withoutAllowedNames(text, english = text) {
     for (const name of [...PROTECTED_NAMES].sort((a, b) => b.length - a.length)) {
         rest = rest.replaceAll(name, ' ');
     }
+    const englishText = literalText(english);
+    rest = rest.replace(/[A-Za-z][A-Za-z0-9]*/gu, (word) => {
+        const identifierLike = /\d/u.test(word)
+            || /[A-Z]/u.test(word.slice(1))
+            || /^[a-f0-9]+$/iu.test(word)
+            || LOWERCASE_IDENTIFIER_TOKENS.has(word);
+        return englishText.includes(word) && identifierLike ? ' ' : word;
+    });
     const allowedTokens = new Set(protectedNamesAndTokens(english));
     return rest.replace(/\b(?=[A-Z0-9]*[A-Z])[A-Z0-9]{2,}\b/gu, (word) => (
         allowedTokens.has(word) || TRANSLATED_UI_WORDS.has(word) ? ' ' : word
@@ -259,6 +275,14 @@ describe('Arabic locale', () => {
         const translatedValues = translationKeys.filter((key) => requiresTranslation(en[key]));
         const equalValues = translatedValues.filter((key) => ar[key] === en[key]);
         expect(equalValues.length / translatedValues.length).toBeLessThan(0.05);
+    });
+
+    it('allows copied identifier-like words but rejects ordinary English words', () => {
+        const english = 'Use bc1q releaseFunds cHNid abcdef txt psbt base64 bitcoin xchain wallet.';
+        const identifiers = 'bc1q releaseFunds cHNid abcdef txt psbt base64 bitcoin xchain';
+
+        expect(withoutAllowedNames(identifiers, english).trim()).toBe('');
+        expect(withoutAllowedNames('wallet', english)).toBe('wallet');
     });
 
     it('leaves no Latin-letter word outside the allowed identifiers', () => {
