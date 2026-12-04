@@ -43,7 +43,9 @@ final class WatchContractChangeTests: XCTestCase {
             as: SnapshotRow.self
         )
         let totals = try decode(
-            """{"fiatText":"$20,000.00","unitsText":"Balances"}""",
+            """
+            {"fiatText":"$20,000.00","unitsText":"Balances"}
+            """,
             as: SnapshotTotals.self
         )
 
