@@ -17,9 +17,10 @@
 // orders the walk; AES-256-GCM authentication alone decides what is ours.
 //
 // Rows from this wallet's addresses are tried first, newest first, and the
-// first one that authenticates becomes the floor. That keeps the common
-// restore to one fetch and keeps a flood of rows from other sources from
-// taking away a body already in hand. The floor trusts index order: a replay
+// first one that authenticates becomes the floor. When the vault holds the
+// publishing address and no newer row comes from another source, that is one
+// fetch; otherwise up to the attempt cap. A flood of rows from other sources
+// cannot take away a body already in hand. The floor trusts index order: a replay
 // of an old ciphertext under a forged own source, newer than the genuine
 // publish, becomes the floor and hides the genuine row behind it.
 //

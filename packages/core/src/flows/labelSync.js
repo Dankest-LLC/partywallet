@@ -58,6 +58,7 @@ import { submitAction } from './submitAction.js';
 import { ENVELOPE_MAX_PAYLOAD } from './fileSizeLimits.js';
 import { readRawFile } from './rawFileRead.js';
 import { walkLabelSyncCandidates } from './labelSyncRestore/candidateWalk.js';
+import { listLabelSyncRows } from './labelSyncRestore/candidatePages.js';
 import { activeSourceId } from '../shared/addressSelection.js';
 import {
     addressBelongsToWallet,
@@ -1023,8 +1024,9 @@ function bytesToHex(bytes) {
 // walks the matches under a bounded number of fetches, own-source rows first,
 // and treats a decrypt failure as "not ours" rather than as an error. The walk
 // order, the own-row floor and the freshness ranking of newer rows live in
-// labelSyncRestore/candidateWalk.js. The explorer's first page holds the newest
-// 100 matches, so a flood of more than 100 newer rows still hides older ones.
+// labelSyncRestore/candidateWalk.js. The explorer returns 100 matches a page;
+// labelSyncRestore/candidatePages.js reads older pages, up to a cap, while each
+// page comes back full and the wallet has addresses to look for.
 
 /** How many same-name FILE rows a single restore will try to decrypt. */
 export const LABEL_SYNC_MAX_CANDIDATES = 32;
@@ -1113,15 +1115,16 @@ export async function fetchAndDecryptLabelSync({
 
     try {
         const discoveryName = computeLabelSyncDiscoveryName(key);
-        const rows = await sdk.getFiles(discoveryName, 'name');
+        const deadlineAt = Number.isFinite(walkBudgetMs) && walkBudgetMs > 0
+            ? startedAt + walkBudgetMs
+            : Infinity;
+        const rows = await listLabelSyncRows({ sdk, discoveryName, preferredSources, deadlineAt });
         return await walkLabelSyncCandidates({
             candidates: selectLabelSyncCandidates(rows, discoveryName, preferredSources),
             preferredSources,
             openRow: (row) => openLabelSyncRow(sdk, key, row),
             maxAttempts: Math.floor(maxCandidates),
-            deadlineAt: Number.isFinite(walkBudgetMs) && walkBudgetMs > 0
-                ? startedAt + walkBudgetMs
-                : Infinity,
+            deadlineAt,
         });
     } finally {
         if (derivedHere) key.fill(0);
