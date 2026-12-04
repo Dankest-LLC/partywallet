@@ -18,7 +18,7 @@ const messages = {
     'send.recipient.remove': 'Quitar',
     'extensionBanner.activeTitle': 'Estás usando la cartera de la extensión.',
     'extensionBanner.activeBody': 'La firma y el acceso a cuentas de este sitio se realizan mediante la extensión XChain Wallet.',
-    'extensionBanner.switchBack': 'Volver a cambiar',
+    'extensionBanner.switchBack': 'Volver a la aplicación web',
     'extensionBanner.detectedTitle': 'Se detectó la extensión XChain Wallet.',
     'extensionBanner.detectedBody': 'Usa la cartera de la extensión en este sitio en lugar de la aplicación web.',
     'extensionBanner.connecting': 'Conectando…',
