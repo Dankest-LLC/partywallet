@@ -47,7 +47,7 @@ const messages = {
     'actionsMenu.pairSignerLedgerOnly': 'Añade un Ledger a esta cartera. La vinculación con Trezor está disponible en las carteras web y de escritorio de XChain.',
     'actionsMenu.publishFileDescription': 'Almacena un archivo en la cadena, ya sea público o cifrado para que solo los titulares de tu token puedan abrirlo.',
     'actionsMenu.signMessageDescription': 'Firma un mensaje arbitrario con una de tus direcciones para demostrar que te pertenece.',
-    'actionsMenu.signPsbtDescription': 'Pega una transacción sin firmar (hexadecimal / base64) y fírmala con una de tus claves.',
+    'actionsMenu.signPsbtDescription': 'Pega una transacción sin firmar y fírmala con una de tus claves.',
     'actionsMenu.swapDescription': 'Intercambio de un token por otro, todo o nada (ambos lados se completan juntos o ninguno lo hace): sin moneda nativa ni necesidad de un pago posterior.',
     'actionsMenu.sweepDescription': 'Mueve desde una dirección a un destino todos los saldos de tokens y la propiedad de los propios tokens y, opcionalmente, fuerza el cierre de sus ofertas abiertas.',
     'actionsMenu.title': 'Todas las acciones',
