@@ -1,6 +1,9 @@
 // Copyright © 2025-2026 Dankest, LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import CoreGraphics
+import Foundation
+import SwiftUI
 import XCTest
 @testable import WatchApp
 
@@ -13,10 +16,27 @@ final class WatchDesignRegistryTests: XCTestCase {
             "-WatchGalleryDesign", "9",
         ]
 
-        XCTAssertEqual(WatchGalleryLaunch.screenName(arguments: arguments), "menu")
+        let screen = try XCTUnwrap(WatchGalleryLaunch.screenName(arguments: arguments))
+        XCTAssertEqual(screen, "menu")
         let number = WatchGalleryLaunch.designNumber(arguments: arguments)
         XCTAssertEqual(number, 9)
         XCTAssertTrue(try XCTUnwrap(WatchDesignRegistry.design(number: number)) is Design9)
+
+        let size = CGSize(width: 205, height: 251)
+        let selected = try XCTUnwrap(WatchRender.image(
+            WatchGalleryLaunch(screen: screen, designNumber: number),
+            size: size
+        ))
+        let production = try XCTUnwrap(WatchRender.image(
+            WatchGalleryLaunch(screen: screen, designNumber: 0),
+            size: size
+        ))
+
+        XCTAssertNotEqual(
+            pixelData(selected),
+            pixelData(production),
+            "WatchGalleryLaunch.body ignored the selected Design9 view"
+        )
     }
 
     func testDesign9ImplementsEveryGalleryScreen() throws {
@@ -53,5 +73,9 @@ final class WatchDesignRegistryTests: XCTestCase {
             "WatchApp", "-WatchGalleryDesign", "6",
         ]), 0)
         XCTAssertNil(WatchDesignRegistry.design(number: 0))
+    }
+
+    private func pixelData(_ image: CGImage) -> Data? {
+        image.dataProvider?.data as Data?
     }
 }
