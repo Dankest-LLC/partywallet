@@ -36,7 +36,7 @@ const messages = {
     'onboarding.OnboardingSupportedNetworksBody': 'Usa XChain Platform en Bitcoin, Litecoin y Dogecoin, las redes compatibles actualmente. Aquí, cada red tiene sus propias direcciones, que se mantienen separadas para que siempre sepas en cuál estás actuando.',
     'onboarding.OnboardingReviewTermsError': 'Revisa todos los términos de la licencia para continuar.',
     'onboarding.OnboardingAcceptTermsError': 'Marca "He leído y acepto estos términos" para continuar.',
-    'onboarding.OnboardingDemoUnavailableError': 'El modo de demostración no está disponible en esta versión de la aplicación.',
+    'onboarding.OnboardingDemoUnavailableError': 'El modo de demostración no está disponible en este entorno.',
     'onboarding.OnboardingStartDemoError': 'No se pudo iniciar el modo de demostración.',
     'onboarding.OnboardingConfirmDemoClearedError': 'No se pudo confirmar que se borró la cartera de demostración. Vuelve a cargar e inténtalo de nuevo.',
     'onboarding.OnboardingClearDemoError': 'No se pudo borrar la cartera de demostración.',
