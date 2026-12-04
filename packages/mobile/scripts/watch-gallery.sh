@@ -17,6 +17,7 @@ die() { echo "watch-gallery: $*" >&2; exit 1; }
     || die "Node.js 22 is required"
 
 design=0
+original_arguments=("$@")
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --design)
@@ -34,6 +35,16 @@ process.stdout.write(String(value));
             ;;
     esac
 done
+
+if [ "${XCHAIN_WATCH_SIM_LOCK_HELD:-0}" != 1 ]; then
+    lock_file="${TMPDIR:-/tmp}/xchain-watch-simulators.lock"
+    if ! /usr/bin/lockf -s -t 0 "$lock_file" true; then
+        echo "watch-gallery: waiting for the watch simulator lock" >&2
+    fi
+    export XCHAIN_WATCH_SIM_LOCK_HELD=1
+    exec /usr/bin/lockf -k -t 3600 "$lock_file" \
+        "$root/packages/mobile/scripts/watch-gallery.sh" "${original_arguments[@]}"
+fi
 
 if [ "$design" != 0 ]; then
     gallery_dir="$gallery_base/design-$design"
