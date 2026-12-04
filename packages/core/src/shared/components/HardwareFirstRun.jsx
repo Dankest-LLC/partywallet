@@ -27,6 +27,7 @@ import '../../i18n/locales/en/hardwareConnect.js';
 import '../../i18n/locales/en/importWallet.js';
 import '../../i18n/locales/en/screens/g01b.js';
 import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/pinned16.js';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -117,8 +118,11 @@ function HardwareSetPassword({ variant, messaging, draft, onBack, onCreated, onS
             return;
         }
         if (password !== confirm) {
-            // i18n-ignore: test/unit/components/HardwareFirstRun.test.jsx
-            fail('hw-confirm', t('importWallet.confirmPassword'), 'Passwords do not match.');
+            fail('hw-confirm', t('importWallet.confirmPassword'), t(
+                'screen.HardwareFirstRun.passwordMismatch',
+                undefined,
+                'Passwords do not match.',
+            ));
             return;
         }
         if (walletPasswordCollidesWithDuress(password)) {

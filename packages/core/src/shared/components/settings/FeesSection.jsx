@@ -48,6 +48,7 @@ import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/settings.js';
 import '../../../i18n/locales/en/ui.js';
 import '../../../i18n/locales/en/screens/g02a.js';
+import '../../../i18n/locales/en/screens/pinned16.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 
@@ -146,10 +147,9 @@ export function FeesNetworkPage({ chainId }) {
             await update({ fees: { [chainId]: patch } });
         } catch (err) {
             rollback?.();
-            // i18n-ignore: test/unit/components/settingsBackgroundSaveFailures.test.jsx
             setSaveErrors((current) => ({
                 ...current,
-                [chainId]: 'Could not save this fee setting. Try again.',
+                [chainId]: t('screen.FeesSection.saveFailed', undefined, 'Could not save this fee setting. Try again.'),
             }));
             // eslint-disable-next-line no-console
             console.error(`fees.${chainId} update failed:`, err);
