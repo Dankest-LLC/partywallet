@@ -48,7 +48,7 @@ const messages = {
     'actionsMenu.pairSignerLedgerOnly': 'このウォレットにLedgerを追加します。TrezorのペアリングはXChainのウェブウォレットとデスクトップウォレットで利用できます。',
     'actionsMenu.publishFileDescription': 'ファイルをチェーンに保存します。公開するか、暗号化してトークン保有者だけが開けるようにします。',
     'actionsMenu.signMessageDescription': '所有権を証明するため、いずれかのアドレスを使って任意のメッセージに署名します。',
-    'actionsMenu.signPsbtDescription': '署名されていないトランザクション（16進コード / base64形式のコード）を貼り付け、いずれかの鍵で署名します。',
+    'actionsMenu.signPsbtDescription': '署名されていないトランザクションを貼り付け、いずれかの鍵で署名します。',
     'actionsMenu.swapDescription': 'オール・オア・ナッシング方式のトークンペアのスワップです（両側が同時に完了するか、どちらも完了しません）。ネイティブコインは使わず、後続の支払いも不要です。',
     'actionsMenu.sweepDescription': '1つのアドレスから、すべてのトークン残高と所有権を宛先へ一括移動します。任意で未決済のオファーを強制終了できます。',
     'actionsMenu.title': 'すべての操作',
