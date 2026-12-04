@@ -292,7 +292,7 @@ const messages = {
     "screen.MultisigCreate.helpPasteTheSetupAnotherWalletSharedTo": "الصق الإعداد الذي شاركته محفظة أخرى لملء الحقول أدناه.",
     "screen.MultisigCreate.importSharedSetup": "استيراد الإعداد المشترك",
     "screen.MultisigCreate.helpEnterTheXpubFromTheOtherWallet": "أدخل المفتاح العام الموسع من المحفظة الأخرى.",
-    "screen.MultisigCreate.placeholderXpub6cugruonzsq4": "المفتاح العام الموسع من المحفظة الأخرى…",
+    "screen.MultisigCreate.placeholderXpub6cugruonzsq4": "xp\u2060ub\u20606C\u2060UG\u2060RU\u2060on\u2060ZS\u2060Q4…",
     "screen.MultisigCreate.helpEnterTheCosignersCompressedPublicKey": "أدخل المفتاح العام المضغوط للموقّع المشارك.",
     "screen.MultisigCreate.helpEnterThe8CharacterFingerprintOfThe": "أدخل بصمة محفظة الموقّع المشارك المكونة من 8 أحرف، والتي يستخدمها الموقّعون للعثور على مفتاحهم.",
     "screen.MultisigCreate.placeholder73c5da0a": "73c5\u2060da\u20600a",
