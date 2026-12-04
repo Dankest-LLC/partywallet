@@ -14,9 +14,9 @@ enum Design5Screen {
 
         switch screen {
         case "balances-fiat":
-            return AnyView(Design5CoinStage(snapshot: snapshot, row: primary, mode: .fiat, state: .ready))
+            return AnyView(Design5CoinStage(snapshot: snapshot, row: primary, mode: .fiat))
         case "balances-units":
-            return AnyView(Design5CoinStage(snapshot: snapshot, row: primary, mode: .units, state: .ready))
+            return AnyView(Design5CoinStage(snapshot: snapshot, row: primary, mode: .units))
         case "balances-capped":
             return AnyView(Design5BalanceList(snapshot: snapshot, mode: .fiat))
         case "balances-empty":
@@ -44,11 +44,29 @@ enum Design5Screen {
         case "not-set-up":
             return AnyView(Design5Setup())
         case "locked":
-            return AnyView(Design5CoinStage(snapshot: snapshot, row: primary, mode: .fiat, state: .locked))
+            return AnyView(Design5BalanceNotice(
+                snapshot: snapshot,
+                symbol: "lock.fill",
+                title: "Locked on phone",
+                color: .orange,
+                hiddenAmounts: false
+            ))
         case "unreachable":
-            return AnyView(Design5CoinStage(snapshot: snapshot, row: primary, mode: .fiat, state: .unreachable))
+            return AnyView(Design5BalanceNotice(
+                snapshot: snapshot,
+                symbol: "iphone.slash",
+                title: "Phone not in range",
+                color: .orange,
+                hiddenAmounts: false
+            ))
         case "hidden-amounts":
-            return AnyView(Design5CoinStage(snapshot: snapshot, row: primary, mode: .fiat, state: .hidden))
+            return AnyView(Design5BalanceNotice(
+                snapshot: snapshot,
+                symbol: "eye.slash",
+                title: "Amounts hidden",
+                color: .gray,
+                hiddenAmounts: true
+            ))
         case "loading":
             return AnyView(Design5Loading())
         case "request-long-look":
@@ -71,38 +89,22 @@ struct Design5Canvas: View {
     }
 }
 
-private enum Design5StageState: Equatable {
-    case ready
-    case locked
-    case unreachable
-    case hidden
-}
-
-private struct Design5CoinStage: View {
+struct Design5CoinStage: View {
     let snapshot: Snapshot?
     let row: SnapshotRow?
     let mode: WatchUnitsMode
-    let state: Design5StageState
 
     private var ink: Design5Ink { Design5Ink(hex: row?.tickerColor ?? "#F7931A") }
     private var amount: String {
-        guard state != .hidden, snapshot?.hidden != true else { return "••••" }
+        guard snapshot?.hidden != true else { return "••••" }
         guard let row else { return "" }
         return mode == .fiat ? row.fiatText : row.amountText
-    }
-    private var caption: String? {
-        switch state {
-        case .ready: row?.changeText ?? "+2.84% today"
-        case .locked: "Locked on phone"
-        case .unreachable: "Phone not in range"
-        case .hidden: "Amounts hidden"
-        }
     }
 
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                Design5Glow(color: ink.glow, strength: state == .locked ? 0.18 : 0.5)
+                Design5Glow(color: ink.glow, strength: 0.5)
                 VStack(spacing: 3) {
                     HStack {
                         Image(systemName: "list.bullet")
@@ -120,7 +122,7 @@ private struct Design5CoinStage: View {
                         row: row,
                         imageData: nil,
                         diameter: proxy.size.width < 190 ? 82 : 98,
-                        muted: state == .locked
+                        muted: false
                     )
                     Text(row?.displayName ?? "Wallet")
                         .font(.system(size: 18, weight: .bold, design: .rounded))
@@ -131,12 +133,10 @@ private struct Design5CoinStage: View {
                         .monospacedDigit()
                         .minimumScaleFactor(0.65)
                         .lineLimit(1)
-                    if let caption {
-                        Label(caption, systemImage: state == .locked ? "lock.fill" : "circle.fill")
-                            .font(.system(size: 11, weight: .medium, design: .rounded))
-                            .foregroundStyle(state == .ready ? ink.glow : Color.orange)
-                            .labelStyle(Design5CompactLabelStyle())
-                    }
+                    Label(row?.changeText ?? "+2.84% today", systemImage: "circle.fill")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(ink.glow)
+                        .labelStyle(Design5CompactLabelStyle())
                     Spacer(minLength: 1)
                     HStack(alignment: .bottom) {
                         Text("1 of \(max(snapshot?.rows.count ?? 1, 1))")
@@ -154,9 +154,20 @@ private struct Design5CoinStage: View {
     }
 }
 
-private struct Design5BalanceList: View {
+struct Design5BalanceList: View {
     let snapshot: Snapshot?
     let mode: WatchUnitsMode
+    let hiddenAmounts: Bool
+
+    init(snapshot: Snapshot?, mode: WatchUnitsMode, hiddenAmounts: Bool = false) {
+        self.snapshot = snapshot
+        self.mode = mode
+        self.hiddenAmounts = hiddenAmounts
+    }
+
+    static func amountText(for row: SnapshotRow, mode: WatchUnitsMode, hiddenAmounts: Bool) -> String {
+        hiddenAmounts ? "••••" : (mode == .fiat ? row.fiatText : row.amountText)
+    }
 
     var body: some View {
         ScrollView {
@@ -176,7 +187,7 @@ private struct Design5BalanceList: View {
                             Text(row.tick).font(.system(size: 10)).foregroundStyle(ink.glow)
                         }
                         Spacer(minLength: 4)
-                        Text(mode == .fiat ? row.fiatText : row.amountText)
+                        Text(Self.amountText(for: row, mode: mode, hiddenAmounts: hiddenAmounts))
                             .font(.system(size: 13, weight: .bold, design: .rounded))
                             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
                     }
@@ -195,6 +206,27 @@ private struct Design5BalanceList: View {
     }
 }
 
+private struct Design5BalanceNotice: View {
+    let snapshot: Snapshot?
+    let symbol: String
+    let title: String
+    let color: Color
+    let hiddenAmounts: Bool
+
+    var body: some View {
+        VStack(spacing: 5) {
+            Label(title, systemImage: symbol)
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .foregroundStyle(color)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .background(color.opacity(0.16), in: Capsule())
+                .padding(.horizontal, 6)
+            Design5BalanceList(snapshot: snapshot, mode: .fiat, hiddenAmounts: hiddenAmounts)
+        }
+    }
+}
+
 private struct Design5Menu: View {
     let snapshot: Snapshot?
     let showsRequest: Bool
@@ -206,7 +238,7 @@ private struct Design5Menu: View {
             ("Receive", "qrcode", .cyan),
             ("Alerts", "bell.fill", .pink),
             ("Amounts", "eye.fill", .purple),
-            ("Status", "iphone.and.arrow.forward", .green),
+            ("About", "info.circle.fill", .green),
         ]
         return result
     }
@@ -253,25 +285,56 @@ private struct Design5Receive: View {
         GeometryReader { proxy in
             ZStack {
                 Design5Glow(color: ink.glow, strength: 0.38)
-                VStack(spacing: 2) {
-                    HStack {
-                        Label(receive?.label ?? "Receive", systemImage: "bitcoinsign.circle.fill")
-                            .font(.system(size: 14, weight: .bold))
-                        Spacer()
-                        Text("1 of 1").font(.system(size: 10)).foregroundStyle(.secondary)
+                ScrollView {
+                    VStack(spacing: 5) {
+                        if let qr = receive?.qr {
+                            Design5QR(qr: qr)
+                                .frame(width: max(proxy.size.width - 8, 0),
+                                       height: max(proxy.size.width - 8, 0))
+                        }
+                        Text(receive?.address ?? "")
+                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 7)
                     }
-                    .padding(.horizontal, 7)
-                    if let qr = receive?.qr {
-                        QRView(qr: qr)
-                            .frame(width: min(proxy.size.width - 18, 152),
-                                   height: min(proxy.size.width - 18, 152))
-                            .background(.white, in: RoundedRectangle(cornerRadius: 12))
-                    }
-                    Text(receive?.address ?? "")
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .multilineTextAlignment(.center).lineLimit(2)
-                        .padding(.horizontal, 7)
                 }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+}
+
+struct Design5QR: View {
+    static let quietZoneModules = 2
+
+    let qr: SnapshotQr
+
+    static func moduleSide(qrSize: Int, canvasSide: CGFloat) -> CGFloat {
+        canvasSide / CGFloat(qrSize + quietZoneModules * 2)
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            let side = min(size.width, size.height)
+            let origin = CGPoint(x: (size.width - side) / 2, y: (size.height - side) / 2)
+            let square = CGRect(origin: origin, size: CGSize(width: side, height: side))
+            context.fill(
+                Path(roundedRect: square, cornerRadius: 12),
+                with: .color(.white)
+            )
+
+            guard let modules = QRModules.unpack(size: qr.size, bits: qr.bits) else { return }
+            let moduleSide = Self.moduleSide(qrSize: qr.size, canvasSide: side)
+            for (index, filled) in modules.enumerated() where filled {
+                let column = index % qr.size + Self.quietZoneModules
+                let row = index / qr.size + Self.quietZoneModules
+                let rect = CGRect(
+                    x: origin.x + CGFloat(column) * moduleSide,
+                    y: origin.y + CGFloat(row) * moduleSide,
+                    width: moduleSide,
+                    height: moduleSide
+                )
+                context.fill(Path(rect), with: .color(.black))
             }
         }
     }
@@ -366,21 +429,26 @@ private struct Design5Status: View {
     let version: String
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 7) {
-                ZStack {
-                    Circle().stroke(Color.green.opacity(0.25), lineWidth: 7).frame(width: 62, height: 62)
-                    Circle().fill(Color.green).frame(width: 10, height: 10)
-                    Image(systemName: "iphone").font(.system(size: 25, weight: .semibold))
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 7) {
+                    Image("XChainLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: proxy.size.width * 0.6)
+                    Text("XChain Wallet").font(.system(size: 17, weight: .bold))
+                    Text("Version \(version)").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text(snapshot?.walletName ?? "Wallet").font(.system(size: 13, weight: .semibold))
+                    Text(snapshot?.network.kind.capitalized ?? "Unknown")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                    Design5StatusRow(label: "Phone", value: "Connected")
+                    Design5StatusRow(label: "Last sync", value: "Just now")
+                    Design5StatusRow(label: "Session", value: snapshot?.session.capitalized ?? "Unknown")
                 }
-                Text("Phone connected").font(.system(size: 16, weight: .bold))
-                Design5StatusRow(label: "Last sync", value: "Just now")
-                Design5StatusRow(label: "Session", value: snapshot?.session.capitalized ?? "Unknown")
-                Design5StatusRow(label: "Version", value: version)
+                .padding(.horizontal, 8)
             }
-            .padding(.horizontal, 8)
+            .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
     }
 }
 
@@ -484,7 +552,7 @@ private struct Design5EmptyState: View {
     }
 }
 
-private struct Design5Coin: View {
+struct Design5Coin: View {
     let row: SnapshotRow?
     let imageData: Data?
     let diameter: CGFloat
@@ -520,7 +588,7 @@ private struct Design5Coin: View {
     }
 }
 
-private struct Design5Glow: View {
+struct Design5Glow: View {
     let color: Color
     let strength: Double
 
@@ -535,7 +603,7 @@ private struct Design5Glow: View {
     }
 }
 
-private struct Design5Rail: View {
+struct Design5Rail: View {
     let count: Int
     let ink: Color
 
@@ -549,7 +617,7 @@ private struct Design5Rail: View {
     }
 }
 
-private struct Design5PhoneButton: View {
+struct Design5PhoneButton: View {
     var body: some View {
         Label("Open on phone", systemImage: "iphone.and.arrow.forward")
             .font(.system(size: 12, weight: .bold))
@@ -558,7 +626,7 @@ private struct Design5PhoneButton: View {
     }
 }
 
-private struct Design5StatusRow: View {
+struct Design5StatusRow: View {
     let label: String
     let value: String
 
@@ -574,7 +642,7 @@ private struct Design5StatusRow: View {
     }
 }
 
-private struct Design5CompactLabelStyle: LabelStyle {
+struct Design5CompactLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 4) {
             configuration.icon.font(.system(size: 4))
@@ -583,7 +651,7 @@ private struct Design5CompactLabelStyle: LabelStyle {
     }
 }
 
-private enum Design5Family {
+enum Design5Family {
     static func symbol(_ family: String) -> String {
         if family.contains("tx") { return "checkmark.circle.fill" }
         if family.contains("incoming") { return "arrow.down.circle.fill" }
@@ -597,7 +665,7 @@ private enum Design5Family {
     }
 }
 
-private struct Design5Ink {
+struct Design5Ink {
     let fill: Color
     let deep: Color
     let glow: Color
