@@ -161,7 +161,7 @@ const messages = {
     "screen.walletAlerts.messages": "消息",
     "screen.walletAlerts.migrationInProgress": "迁移进行中",
     "screen.walletAlerts.olderPaymentsMayBeMissing": "较早的付款可能缺失",
-    "screen.walletAlerts.olderRecoveryPhraseFormat": "较旧的恢复短语格式",
+    "screen.walletAlerts.olderRecoveryPhraseFormat": "较旧的助记词格式",
     "screen.walletAlerts.openMessaging": "打开消息",
     "screen.walletAlerts.payNow": "立即付款",
     "screen.walletAlerts.resumeAirdrop": "继续空投",
@@ -169,8 +169,8 @@ const messages = {
     "screen.walletAlerts.someAddressesAreNotSweptYet": "部分地址尚未归集",
     "screen.walletAlerts.somePaymentsDidNotLoad": "部分付款未加载",
     "screen.walletAlerts.unreadMessages": "未读消息",
-    "screen.walletAlerts.upgradeRecoveryPhrase": "升级恢复短语",
-    "screen.walletAlerts.upgradeToAStandardBIP39Phrase": "升级为标准 BIP39 恢复短语",
+    "screen.walletAlerts.upgradeRecoveryPhrase": "升级助记词",
+    "screen.walletAlerts.upgradeToAStandardBIP39Phrase": "升级为标准 BIP39 助记词",
 };
 
 export default messages;
