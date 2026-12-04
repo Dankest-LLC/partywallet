@@ -10,6 +10,22 @@ protocol PhoneRefreshing {
 
 extension PhoneLink: PhoneRefreshing {}
 
+struct BalancesRefreshGate {
+    static let minimumInterval: TimeInterval = 30
+
+    private(set) var lastRefreshAt: Date?
+
+    mutating func shouldRefresh(scenePhase: ScenePhase, now: Date) -> Bool {
+        guard scenePhase == .active else { return false }
+        if let lastRefreshAt,
+           now.timeIntervalSince(lastRefreshAt) < Self.minimumInterval {
+            return false
+        }
+        lastRefreshAt = now
+        return true
+    }
+}
+
 struct LivePhoneRefresh: PhoneRefreshing {
     func refresh() {
         guard let message = PhoneIntentMessage.message(
@@ -57,8 +73,10 @@ struct BalancesScreen: View {
     var onShown: () -> Void = { WatchEventLog.screenShown(.balances) }
     var phoneLink: any PhoneRefreshing = LivePhoneRefresh()
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var crownDetent = 0
     @State private var scrollTarget: Int?
+    @State private var refreshGate = BalancesRefreshGate()
 
     var display: BalancesDisplay {
         BalancesPresenter.present(
@@ -89,6 +107,13 @@ struct BalancesScreen: View {
         phoneLink.refresh()
     }
 
+    func refreshOnActive(_ phase: ScenePhase, now: Date = Date()) {
+        var gate = refreshGate
+        guard gate.shouldRefresh(scenePhase: phase, now: now) else { return }
+        refreshGate = gate
+        refresh()
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if let header = display.header {
@@ -113,6 +138,9 @@ struct BalancesScreen: View {
             }
         }
         .onAppear { appeared() }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            refreshOnActive(phase)
+        }
         .toolbar {
             ToolbarItem {
                 NavigationLink(value: WatchMenuSelection()) {
