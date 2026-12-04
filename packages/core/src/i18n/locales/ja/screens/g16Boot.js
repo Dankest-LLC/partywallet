@@ -13,7 +13,7 @@ const messages = {
     "screen.addressValidation.paymentLink": "これはアドレスではなく支払いリンクです。支払い内容を入力するには、リンク全体をこの欄に貼り付けてください。",
     "screen.addressValidation.typo": "このアドレスには入力ミスがあります。確認してもう一度お試しください。",
     "screen.addressValidation.wrongChain": "これは{target}のアドレスではなく、{actual}のアドレスです。",
-    "screen.addressValidation.wrongNetwork": "このアドレスは{target}ではなく、テストネットまたはリグテストに属しています。",
+    "screen.addressValidation.wrongNetwork": "このアドレスは{target}ではなく、テストネットまたはregtestに属しています。",
     "screen.alertCopy.airdropRecipients": "{amount} {token}を{count}件の{count, plural, one {アドレスへ} other {アドレスへ}}",
     "screen.alertCopy.amountDueCouldNotBeRead": "支払額を読み取れませんでした",
     "screen.alertCopy.arrivedAtYourAddress": "あなたのアドレスに届きました",
