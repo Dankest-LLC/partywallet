@@ -19,11 +19,11 @@ const messages = {
     'desktopUpdate.ready': 'التحديث جاهز لإعادة التشغيل.',
     'desktopUpdate.restartBlocked': 'قم بإنهاء عملية المحفظة الحالية قبل إعادة التشغيل.',
     'desktopUpdate.checkError': 'تعذر التحقق من وجود تحديثات. تحقق من اتصالك وحاول مرة أخرى.',
-    'desktopUpdate.installError': 'تعذر تنزيل هذا التحديث أو التحقق منه، لذلك لم يتم تثبيته. محفظتك لم تمس. راجع المستندات.xchain.io للحصول على خطوات التحقق من الإصدار.',
+    'desktopUpdate.installError': 'تعذر تنزيل هذا التحديث أو التحقق منه، لذلك لم يتم تثبيته. لم تتأثر محفظتك. راجع docs.xchain.io لمعرفة خطوات التحقق من الإصدار.',
     'desktopUpdate.download': 'تنزيل التحديث',
     'desktopUpdate.restart': 'إعادة التشغيل للتحديث',
     'desktopUpdate.retry': 'أعد المحاولة',
-    'desktopUpdate.dismissLabel': 'رفض إشعار التحديث',
+    'desktopUpdate.dismissLabel': 'تجاهل إشعار التحديث',
 };
 
 export default messages;
