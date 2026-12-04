@@ -13,7 +13,7 @@ const messages = {
     'alerts.filterType': 'Tipo de notificación',
     'alerts.filterTypeHelp': 'Muestra solo las notificaciones que marques: las no leídas o uno o varios tipos, como pagos o seguridad.',
     'alerts.matches': '{count} notificaciones coinciden',
-    'alerts.paymentDue.autoPayCannotSign': 'Pago automático no puede firmar con esta dirección. Toca para pagar.',
+    'alerts.paymentDue.autoPayCannotSign': 'El pago automático no puede firmar con esta dirección. Toca para pagar.',
     'alerts.type.all': 'Todos los tipos',
     'alerts.type.payments': 'Pagos',
     'alerts.type.messages': 'Mensajes',

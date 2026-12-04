@@ -6,7 +6,7 @@ const messages = {
     'preflightCopy.error.invalidReference': 'El campo {field} no es un número de acción válido.',
     'preflightCopy.fieldName.value': 'valor de esta acción',
     'preflightCopy.fieldName.decimals': 'número de decimales',
-    'preflightCopy.fieldName.callbackBlock': 'bloque de recompra',
+    'preflightCopy.fieldName.callbackBlock': 'bloque de recuperación',
     'preflightCopy.fieldName.mintStartBlock': 'bloque inicial de acuñación',
     'preflightCopy.fieldName.mintStopBlock': 'bloque final de acuñación',
     'preflightCopy.fieldName.bridgeChains': 'lista de cadenas del puente',
@@ -84,12 +84,12 @@ const messages = {
     'preflightCopy.unverified.dispenserRestrictions': 'Las reglas de pausa, permitidos y bloqueados del token y las direcciones del dispensador',
     'preflightCopy.unverified.listLookup': 'La lista que nombra esta acción, que no se pudo leer',
     'preflightCopy.unverified.dispenserLookup': 'Los detalles del dispensador, que no se pudieron leer',
-    'preflightCopy.unverified.durationFee': 'La comisión por el tiempo que esto permanece abierto. Prolongarlo cobra los días añadidos.',
+    'preflightCopy.unverified.durationFee': 'La comisión por el tiempo que esto permanece abierto. Si amplías el plazo, se cobran los días añadidos.',
     'preflightCopy.unverified.dispenserOriginStanding': 'Si la red acepta la dirección y las monedas que financian este nuevo dispensador',
     'preflightCopy.unverified.issueCaretTickNoCreate': 'Si ya existe el token al que apunta este nombre numerado, que no se pudo leer',
     'preflightCopy.unverified.validatorSemantics': 'Si los tokens que nombra esta acción cumplen las reglas de la red para esta acción',
     'preflightCopy.nativeFee.oraclePriceInactive': 'Este oráculo no tiene ningún precio vigente ahora. Un precio publicado empieza a aplicarse 24 horas después de su bloque y deja de aplicarse 24 horas después de entrar en vigor. Espera a que se active un precio pendiente o publica uno nuevo. No se firmó ni envió nada.',
-    'preflightCopy.nativeFee.oraclePricePairMissing': 'El precio de oráculo de este dispensador no se puede combinar con un precio de red actual para {coin}. No se firmó ni envió nada; inténtalo de nuevo cuando ambos precios estén vigentes.',
+    'preflightCopy.nativeFee.oraclePricePairMissing': 'El precio del oráculo de este dispensador no se puede combinar con un precio de red actual para {coin}. No se firmó ni envió nada; inténtalo de nuevo cuando ambos precios estén vigentes.',
     'preflightCopy.nativeFee.validatorPriceMissing': 'Ahora no se puede calcular la comisión por usar el oráculo porque la red no tiene un precio vigente de {coin} con el que valorarla. No se firmó ni envió nada; inténtalo de nuevo dentro de un momento.',
 };
 
