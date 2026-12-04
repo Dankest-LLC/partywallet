@@ -3,7 +3,7 @@
 
 const messages = {
     'bridgeOrigin.onChainName': 'Имя токена в блокчейне: {tick}',
-    'bridgeOrigin.from': 'Перенесено из {origin}',
+    'bridgeOrigin.from': 'Перенесён из {origin}',
 };
 
 export default messages;
