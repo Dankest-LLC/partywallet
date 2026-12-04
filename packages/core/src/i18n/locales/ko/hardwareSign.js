@@ -14,7 +14,7 @@ const messages = {
     'hardwareSign.heading': "{vendor}에서 확인하세요",
     'hardwareSign.checkSend': "기기 화면에서 금액과 주소를 확인하세요",
     'hardwareSign.checkMessage': "기기 화면에서 메시지를 확인하세요",
-    'hardwareSign.ledgerRegtestPrefix': "Ledger에는 이 주소가 티비원으로 시작하는 것으로 표시됩니다.",
+    'hardwareSign.ledgerRegtestPrefix': "Ledger에는 이 주소가 tb1으로 시작하는 것으로 표시됩니다.",
     'hardwareSign.statusLabel': "서명 진행 상황",
     'hardwareSign.step.device': "기기",
     'hardwareSign.failed.unplugged': "{vendor}가 연결되어 있지 않습니다. 연결하고 잠금을 해제하세요.",
