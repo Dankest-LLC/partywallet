@@ -96,6 +96,12 @@ const messages = {
     'tokenDetail.tabs.actions': 'Acciones',
     'ui.input.capsLockIsOn': 'Bloq Mayús está activado',
     'ui.pageHeader.backToPreviousScreen': 'Volver a la pantalla anterior',
+    'multisig.signingLink.invalid': 'Este no es un enlace de firma multifirma válido.',
+    'multisig.signingLink.missingRequest': 'Este enlace de firma no contiene ninguna solicitud de firma.',
+    'multisig.signingLink.tooLarge': 'Este enlace de firma es demasiado grande para abrirlo de forma segura.',
+    'multisig.signingLink.badEncoding': 'Este enlace de firma contiene datos codificados no válidos.',
+    'multisig.signingLink.badRequest': 'Este enlace de firma contiene una solicitud de firma no válida.',
+    'multisig.signingLink.requestOnly': 'Este enlace no es una solicitud de firma multifirma.',
 };
 
 export default messages;

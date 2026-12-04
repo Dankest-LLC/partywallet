@@ -95,6 +95,12 @@ const messages = {
     'tokenDetail.tabs.actions': 'Действия',
     'ui.input.capsLockIsOn': 'Включён верхний регистр',
     'ui.pageHeader.backToPreviousScreen': 'Вернуться к предыдущему экрану',
+    "multisig.signingLink.invalid": "Это недействительная ссылка для мультиподписи.",
+    "multisig.signingLink.missingRequest": "Эта ссылка для подписи не содержит запроса на подпись.",
+    "multisig.signingLink.tooLarge": "Эта ссылка для подписи слишком велика, чтобы ее можно было безопасно открыть.",
+    "multisig.signingLink.badEncoding": "Эта ссылка для подписи содержит недопустимые закодированные данные.",
+    "multisig.signingLink.badRequest": "Эта ссылка для подписи содержит недопустимый запрос на подпись.",
+    "multisig.signingLink.requestOnly": "Эта ссылка не является запросом на мультиподпись.",
 };
 
 export default messages;
