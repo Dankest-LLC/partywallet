@@ -26,6 +26,7 @@ import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g10d.js';
 import '../../i18n/locales/en/screens/g12.js';
+import '../../i18n/locales/en/screens/pinned01.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useDemoGuard } from '../hooks/useDemoGuard.jsx';
 import { ActionConfirmScreen } from '../components/ActionConfirmScreen.jsx';
@@ -383,13 +384,18 @@ export function ParallelComposer({ walletId, onBack, initialRows, hasDexSurface 
         }, 'Row {row}: pick an action.'));
         if (!isActionOfferedOnChain(chainRegistry, r.chainId, r.action)) {
             const chainName = chainRegistry.get(r.chainId)?.displayName || r.chainId;
-            // i18n-ignore: test/unit/routes/ParallelComposer.confirm.test.jsx pins this wording
-            return problem(`Row ${i + 1}: ${actionDisplayLabel(r.action)} is not available on ${chainName}.`);
+            return problem(t('screen.ParallelComposer.actionUnavailableOnChain', {
+                row: i + 1,
+                action: actionDisplayLabel(r.action),
+                chain: chainName,
+            }, 'Row {row}: {action} is not available on {chain}.'));
         }
         // A prefilled row skips the picker, so the build check repeats here.
         if (!isActionOfferedInBuild(r.action, { hasDexSurface })) {
-            // i18n-ignore: test/unit/routes/composerDexSurface.test.jsx pins this wording
-            return problem(`Row ${i + 1}: ${actionDisplayLabel(r.action)} is not available in this build.`);
+            return problem(t('screen.ParallelComposer.actionUnavailableInBuild', {
+                row: i + 1,
+                action: actionDisplayLabel(r.action),
+            }, 'Row {row}: {action} is not available in this build.'));
         }
         if (r.action === 'FILE') {
             if (r.fileError) return problem(t('screen.ParallelComposer.rowProblem', {
@@ -414,8 +420,9 @@ export function ParallelComposer({ walletId, onBack, initialRows, hasDexSurface 
         }, 'Row {row}: {problem}'));
         // A BATCH row carries its legs in params, which no picker filtered.
         if (!isActionDataOfferedInBuild({ action: r.action, params: JSON.parse(r.paramsJson) }, { hasDexSurface })) {
-            // i18n-ignore: test/unit/routes/composerDexSurface.test.jsx pins this wording
-            return problem(`Row ${i + 1}: a BATCH step is not available in this build.`);
+            return problem(t('screen.ParallelComposer.batchStepUnavailableInBuild', {
+                row: i + 1,
+            }, 'Row {row}: a BATCH step is not available in this build.'));
         }
         return null;
     }), [rows, hasDexSurface, addressesByChain]);
@@ -922,8 +929,7 @@ export function ParallelComposer({ walletId, onBack, initialRows, hasDexSurface 
                             icon={<BackIcon />}
                             onClick={(event) => { event.preventDefault(); setStage('compose'); /* i18n-ignore: stage id */ }}
                         >
-                            {/* i18n-ignore: test/unit/backButtonDuplication.test.js pins this source shape */}
-                            Back to composer
+                            {t('screen.ParallelComposer.backToComposer', undefined, 'Back to composer')}
                         </Button>
                         <Button
                             type="button"
@@ -941,8 +947,7 @@ export function ParallelComposer({ walletId, onBack, initialRows, hasDexSurface 
                 </p>
                 <SummaryList rows={rows} addressesByChain={addressesByChain} showDetails />
                 <FieldNote id="parallel-no-rollback-warning" variant="warning" role={null}>
-                        {/* i18n-ignore: test/unit/routes/routeIntroCopy.test.js pins this source shape */}
-                        <strong>No rollback:</strong>{' '}
+                        <strong>{t('screen.ParallelComposer.noRollbackLabel', undefined, 'No rollback:')}</strong>{' '}
                         {t('screen.ParallelComposer.noRollbackBody', {}, 'each action signs and broadcasts independently. If a later row fails, successful earlier rows remain broadcast.')}{' '}
                         {t('parallelComposer.noRollback')}
                 </FieldNote>
@@ -1033,10 +1038,9 @@ function RowEditor({ index, row, open, onOpenChange, revealKey, chainIds, addres
     ]) || t('parallelComposer.rowEmpty');
 
     return (
-        /* i18n-ignore: test/unit/ui/flatCompositeSurfaces.test.js pins this source shape */
         <FormSection
             id={row.id}
-            title={`Row ${index + 1}`}
+            title={t('screen.ParallelComposer.rowTitle', { row: index + 1 }, 'Row {row}')}
             icon={SignIcon}
             main={index === 0}
             open={open}
@@ -1072,11 +1076,10 @@ function RowEditor({ index, row, open, onOpenChange, revealKey, chainIds, addres
                 iconLabel={t('screen.ParallelComposer.chooseFromAddressLabel', {}, 'Choose from address')}
             />
 
-            {/* i18n-ignore: test/unit/routes/ParallelComposer.rowEditor.test.jsx pins this wording */}
             <Select
                 id={`parallel-action-${row.id}`}
                 label={t('actionDetail.title', {}, 'Action')}
-                help="The raw action this row sends. Each row is its own transaction, signed and broadcast one after another; the queue is not atomic, so a later failure does not undo an earlier transaction."
+                help={t('screen.ParallelComposer.rawActionHelp', undefined, 'The raw action this row sends. Each row is its own transaction, signed and broadcast one after another; the queue is not atomic, so a later failure does not undo an earlier transaction.')}
                 value={row.action || ''}
                 onChange={(e) => onChange({
                     action: e.target.value,
@@ -1375,8 +1378,7 @@ function resumeNoticeText({ sent, unsent }) {
     if (sent === 0) {
         return t('screen.ParallelComposer.resumeBeforeFinished', { unsent }, 'Your earlier run stopped before it finished. {unsent, plural, one {# row has} other {# rows have}} not been sent yet.');
     }
-    // i18n-ignore: test/unit/routes/ParallelComposer.leave.test.jsx pins this wording
-    return `Your earlier run stopped part-way. ${sent} ${sent === 1 ? 'row was' : 'rows were'} already broadcast and will not be sent again. ${unsent} ${unsent === 1 ? 'row has' : 'rows have'} not been sent yet.`;
+    return t('screen.ParallelComposer.resumePartWay', { sent, unsent }, 'Your earlier run stopped part-way. {sent} {sent, plural, one {row was} other {rows were}} already broadcast and will not be sent again. {unsent} {unsent, plural, one {row has} other {rows have}} not been sent yet.');
 }
 
 function shortenTxid(t) {

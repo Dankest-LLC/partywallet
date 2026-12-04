@@ -49,7 +49,9 @@ describe('route intro copy', () => {
     });
 
     it('retains irreversible-action and fee safety copy', () => {
-        expect(readRoute('ParallelComposer.jsx')).toContain('<strong>No rollback:</strong>');
+        expect(readRoute('ParallelComposer.jsx')).toContain(
+            "<strong>{t('screen.ParallelComposer.noRollbackLabel', undefined, 'No rollback:')}</strong>",
+        );
         expect(readFileSync('packages/core/src/i18n/locales/en/publishFile.js', 'utf8'))
             .toContain('Permanent: the published bytes live on-chain forever');
         expect(readRoute('OracleForm.jsx')).toContain('typedConfirmationCopy.oracle(');
