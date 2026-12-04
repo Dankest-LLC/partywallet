@@ -145,15 +145,26 @@ final class RootViewModel: ObservableObject {
 @MainActor
 struct RootView: View {
     @StateObject var model: RootViewModel
+    @ObservedObject private var notifications: WatchApplicationDelegate
     @State private var path = NavigationPath()
 
     @MainActor
     init() {
+        self.init(notifications: WatchApplicationDelegate())
+    }
+
+    init(notifications: WatchApplicationDelegate) {
         _model = StateObject(wrappedValue: RootViewModel.live())
+        self.notifications = notifications
     }
 
     init(model: RootViewModel) {
+        self.init(model: model, notifications: WatchApplicationDelegate())
+    }
+
+    init(model: RootViewModel, notifications: WatchApplicationDelegate) {
         _model = StateObject(wrappedValue: model)
+        self.notifications = notifications
     }
 
     var rootScreen: WatchScreen {
@@ -172,6 +183,27 @@ struct RootView: View {
             }
         }
         .task { model.activate() }
+        .onOpenURL { url in
+            guard let entryPoint = WatchScreenGraph.entryPoint(url: url) else { return }
+            navigate(to: entryPoint)
+        }
+        .onReceive(notifications.$entryPoint.compactMap { $0 }) { entryPoint in
+            navigate(to: entryPoint)
+        }
+    }
+
+    private func navigate(to entryPoint: WatchEntryPoint) {
+        var destination = NavigationPath()
+        switch entryPoint {
+        case .balances:
+            break
+        case .alerts:
+            destination.append(WatchScreen.alerts)
+        case .alertDetail(let id):
+            destination.append(WatchScreen.alerts)
+            destination.append(AlertSelection(id: id))
+        }
+        path = destination
     }
 
     static func tokenRoute(_ id: String) -> String { "/asset/\(id)" }
