@@ -57,7 +57,7 @@ const messages = {
     'walletMenu.row.marketplace': "마켓플레이스",
     'walletMenu.row.dispensers': "디스펜서",
     'walletMenu.row.browseDispensers': "디스펜서 둘러보기",
-    'walletMenu.row.paymentsDue': "결제 예정",
+    'walletMenu.row.paymentsDue': "결제 필요",
     'walletMenu.row.contracts': "계약",
     'walletMenu.row.staking': "스테이킹",
     'walletMenu.row.multisig': "멀티시그",
