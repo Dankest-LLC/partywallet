@@ -428,7 +428,7 @@ const messages = {
     "screen.DispenserDetail.theChangeAppliesWhenThisTransactionConfirms": "更改会在此交易确认时生效。",
     "screen.DispenserDetail.theDispenserCanStillCloseOrSellOut": "{top} 在您的付款确认前，自动售卖器仍可能关闭或售罄。",
     "screen.DispenserDetail.theDispenserTriggersWhenYourPaymentConfirmsIf": "您的付款确认时会触发自动售卖器。如果它先关闭或售罄，付款仍会到达创建者，但不会发放任何 {giveTick}。",
-    "screen.DispenserDetail.theDispenserEntersA1HourCloseWindow": "剩余托管资产发放前，自动售卖器会进入 1 小时关闭时限。",
+    "screen.DispenserDetail.theDispenserEntersA1HourCloseWindow": "剩余托管资产释放前，自动售卖器会进入 1 小时关闭时限。",
     "screen.DispenserDetail.theRemainingEscrow": "剩余托管资产",
     "screen.DispenserDetail.theSelectedPayingAddressOrDispenserAddressIs": "当前访问列表拒绝所选付款地址或自动售卖器地址。",
     "screen.DispenserDetail.theSelectedPaymentAddressIsBarredByThis": "此自动售卖器阻止了所选付款地址。",
