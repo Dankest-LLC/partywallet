@@ -36,6 +36,7 @@ const allowedLatinTechnicalTokens = new Set([
 ]);
 const copiedIdentifierLowercaseTokens = new Set([
     'txt', 'psbt', 'base64', 'bitcoin', 'xchain',
+    'asc', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'pdf', 'json', 'csv',
 ]);
 const allowedLatinWordsByKey = new Map([
     ['contacts.exportCard.actionLine', new Set(['vCard'])],

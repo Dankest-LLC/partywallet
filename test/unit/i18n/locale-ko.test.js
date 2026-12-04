@@ -48,7 +48,8 @@ const TRANSLATED_UI_WORDS = new Set([
     'DUE', 'SENT', 'FAILED', 'PENDING', 'NOT',
 ]);
 const COPIED_IDENTIFIER_LOWERCASE_TOKENS = new Set([
-    'txt', 'psbt', 'base64', 'bitcoin', 'xchain', 'json', 'csv',
+    'txt', 'psbt', 'base64', 'bitcoin', 'xchain',
+    'asc', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'pdf', 'json', 'csv',
 ]);
 const LATIN_IDENTIFIER_EXEMPTIONS = new Map([
     ['contacts.exportCard.actionLine', {
