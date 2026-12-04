@@ -13,7 +13,7 @@ const messages = {
     'screen.routeRegistry.governanceClearDelegation': 'مسح تفويض التصويت',
     'screen.routeRegistry.governanceDelegations': 'تفويضاتي',
     'screen.routeRegistry.manageToken': 'الرمز المميز',
-    'screen.routeRegistry.marketTrade': 'التجارة',
+    'screen.routeRegistry.marketTrade': 'التداول',
     'screen.routeRegistry.pairPartner': 'استخدام هاتف آخر كجهاز توقيع',
     'screen.routeRegistry.pairSigner': 'محفظة الأجهزة',
     'screen.routeRegistry.signPsbt': 'توقيع المعاملة',
