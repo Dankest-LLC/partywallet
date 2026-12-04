@@ -1,7 +1,7 @@
 const messages = {
     "multisig.create.accountPathDepthMismatch": "O caminho da conta e a chave pública da conta têm profundidades diferentes.",
     "multisig.create.accountPathChildMismatch": "O caminho da conta e a chave pública da conta têm índices filhos diferentes.",
-    "multisig.create.accountPathHardenedChild": "O caminho da conta solicita que esta chave pública da conta derive um filho endurecido.",
+    "multisig.create.accountPathHardenedChild": "O caminho da conta solicita que esta chave pública da conta derive uma chave filha reforçada.",
     "multisig.create.publicKeyMismatch": "A chave pública é diferente da fornecida por esta chave pública da conta e pelo caminho da conta.",
     "multisig.create.accountPathDeriveFailed": "Não é possível derivar o caminho da conta desta chave pública da conta.",
     "multisig.share.title": "Compartilhar carteira como cossignatário",
