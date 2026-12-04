@@ -84,7 +84,7 @@ describe('STYLE_GUIDE component contracts', () => {
         for (const [name, source] of Object.entries(routes)) {
             expect(source, name).not.toMatch(/<(?:input|select|textarea)\b/);
         }
-        expect(routes['AdvancedActionsForm.jsx']).toMatch(/<Select[\s\S]*label="Action"/);
+        expect(routes['AdvancedActionsForm.jsx']).toMatch(/<Select[\s\S]*label=(?:"Action"|\{t\([^)]*'Action'\)\})/);
         expect(routes['AdvancedActionsForm.jsx']).toMatch(/<Textarea[\s\S]*list values/);
         expect(routes['MultisigSigningSession.jsx']).toMatch(/<Textarea[\s\S]*aria-label="Cosigner reply chunks"/);
         expect(routes['MyLists.jsx']).toMatch(/<ListFilterMenu[\s\S]*searchLabel="Search lists"/);
