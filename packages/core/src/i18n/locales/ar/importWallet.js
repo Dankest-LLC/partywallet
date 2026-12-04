@@ -86,7 +86,7 @@ const messages = {
     'importWallet.phrase.help': 'أدخل عبارة استرداد مكونة من 12 أو 15 أو 18 أو 21 أو 24 كلمة. أسقط ملف .txt يحتوي على عبارة الاسترداد الخاصة بك لتحميله هنا.',
     'importWallet.phrase.legacyHelp': 'أدخل عبارة استرداد قديمة مكونة من 12 كلمة. أسقط ملف .txt يحتوي على عبارة الاسترداد الخاصة بك لتحميله هنا.',
     'importWallet.phrase.bip39WordList': 'يستخدم قائمة كلمات الاسترداد الإنجليزية القياسية.',
-    'importWallet.phrase.legacyWordList': 'يستخدم قائمة كلمات Counterwallet/FreeWallet القديمة.',
+    'importWallet.phrase.legacyWordList': 'يستخدم قائمة كلمات Counterwallet و FreeWallet القديمة.',
     'importWallet.walletNameHelp': 'قم بتسمية هذه المحفظة المستوردة على هذا الجهاز.',
     'importWallet.password.fullHelp': 'يقوم بتشفير هذه المحفظة على هذا الجهاز.',
     'importWallet.password.hint': 'على الأقل {count} حرفًا.',

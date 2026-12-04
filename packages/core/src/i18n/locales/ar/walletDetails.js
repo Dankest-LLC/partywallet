@@ -18,7 +18,7 @@ const messages = {
     'walletDetails.originLabel.importedMnemonic': 'مستورد من عبارة الاسترداد',
     'walletDetails.originLabel.importedWif': 'مفتاح خاص واحد مستورد',
     'walletDetails.originLabel.importedBackup': 'تمت الاستعادة من ملف النسخ الاحتياطي',
-    'walletDetails.originLabel.importedFreewallet': 'مستورد من فري والت',
+    'walletDetails.originLabel.importedFreewallet': 'مستورد من FreeWallet',
     'walletDetails.originLabel.connectedHardware': 'محفظة الأجهزة',
     'walletDetails.originLabel.unknown': 'لم يتم تسجيلها',
     'walletDetails.passphrase': 'حالة عبارة المرور الإضافية',
