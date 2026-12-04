@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 const messages = {
-    'addressDiscovery.checking': 'التحقق من العناوين المستخدمة (تم تحديد {done} من {total, plural, one{#شبكة} other{#الشبكات}})',
+    'addressDiscovery.checking': 'التحقق من العناوين المستخدمة (تم التحقق من {done} من أصل {total, plural, one {# شبكة} other {# شبكات}})',
     'addressDiscovery.found': '{count, plural, =0{لم يتم العثور على عناوين أخرى مستخدمة} one{تم العثور على عنوان مستخدم واحد} other{تم العثور على # عنوان مستخدم}}',
     'addressDiscovery.failed': 'تعذر إنهاء التحقق من العناوين المستخدمة على {chains}. حاول مرة أخرى',
     'addressDiscovery.action': 'تحقق من العناوين المستخدمة',
