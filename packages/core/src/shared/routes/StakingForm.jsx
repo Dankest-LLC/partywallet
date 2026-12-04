@@ -24,6 +24,7 @@ import '../../i18n/locales/en/stakeNew.js';
 import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/walletMenu.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned11.js';
 import '../../i18n/locales/en/screens/g13Staking.js';
 import '../../i18n/locales/en/screens/pinned11c.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1345,8 +1346,7 @@ export function StakingForm({
             descriptor.coin,
             descriptor.networkKind,
         )) {
-            // i18n-ignore: test/unit/routes/controller_bind_delegation_audit.test.jsx
-            return ['The selected source address is not valid for this network.', 'from'];
+            return [t('screen.ControllerBindForm.sourceInvalid', undefined, 'The selected source address is not valid for this network.'), 'from'];
         }
         const pk = signingPubkey.trim();
         if (!pk) {
