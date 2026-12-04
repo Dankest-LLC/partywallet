@@ -13,7 +13,7 @@ const messages = {
     'actionsMenu.coinpayDescription': 'Completa una orden emparejada pagando la parte en moneda.',
     'actionsMenu.coinpayLabel': 'Pagar orden emparejada',
     'actionsMenu.contactsDescription': 'Libreta de direcciones local: asigna etiquetas a contrapartes y prepara rápidamente acciones para destinatarios guardados.',
-    'actionsMenu.cosignerAccountsDescription': 'Comparte una dirección 2 de 2 con un agente automatizado. El agente automatizado cofirma como segunda clave cada solicitud que cumple la política que configures. En el lanzamiento, solo Bitcoin.',
+    'actionsMenu.cosignerAccountsDescription': 'Comparte una dirección 2 de 2 con un agente automatizado. Esta cartera cofirma cada solicitud que cumple la política que configures. En el lanzamiento, solo Bitcoin.',
     'actionsMenu.createOrderDescription': 'Crea una orden para operar al precio que fijes, token por token o token por moneda (como BTC), con caducidad opcional y, si quieres, listas de permitidos y bloqueados.',
     'actionsMenu.crossChainOrderDescription': 'Crea una orden límite que entrega un token en una cadena y recibe un token en otra. Espera en el libro de órdenes de la red y se ejecuta automáticamente, posiblemente por partes.',
     'actionsMenu.crossChainSwapDescription': 'Abre un intercambio que entrega un token en una cadena y recibe un token en otra. Ambos lados se liquidan juntos (todo o nada) cuando una contraparte acepta la oferta.',
