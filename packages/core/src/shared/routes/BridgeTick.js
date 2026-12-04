@@ -1,5 +1,6 @@
 import '../../i18n/locales/en/screens/g16.js';
 import '../../i18n/locales/en/screens/g16Boot.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 import { t } from '../../i18n/index.js';
 // Copyright © 2025-2026 Dankest, LLC
 // Based on XChain Platform by Dankest, LLC - https://dankest.llc
@@ -102,8 +103,11 @@ export function bridgeLegFor({ tick, sourceCoin }) {
     // refuses those at lock time (token-bridge section 3, D15). Saying so here
     // is the difference between a disabled button and a paid-for refusal.
     if (normalizedTick.includes('.')) {
-        // i18n-ignore: test/unit/routes/bridgeTick.test.js pins this wording
-        return refuse(`${normalizedTick} is a subtoken. Subtokens cannot be bridged yet, so it can only move on ${coinDisplay(coin)}.`);
+        return refuse(t(
+            'screen.pinned22.subtokenBridgeUnavailable',
+            { tick: normalizedTick, coin: coinDisplay(coin) },
+            '{tick} is a subtoken. Subtokens cannot be bridged yet, so it can only move on {coin}.',
+        ));
     }
 
     // Refuse a name whose rooted copy `<COIN>.<TICK>` would exceed the tick length limit.

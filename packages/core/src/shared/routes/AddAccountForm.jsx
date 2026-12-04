@@ -29,6 +29,7 @@ import '../../i18n/locales/en/renameAccount.js';
 import '../../i18n/locales/en/coSigner.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/screens/g02b.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 import { NAME_MAX_LENGTH, hasVisibleText, nameKey, nameLength } from '../../util/display_name.js';
 // Add Account carries the same tile look controls as Edit Account.
 import { IdentityAvatar } from '../components/WalletIdentity.jsx';
@@ -155,8 +156,7 @@ export function AddAccountForm({ walletId, onBack, onCreated }) {
                     : null;
         if (!formErrors.validate({ 'account-name': nameError })) return;
         if (typeof messaging.createAccount !== 'function') {
-            // i18n-ignore: test/unit/routes/AddAccountForm.errorCopy.test.jsx pins this wording
-            formErrors.fail('Adding accounts is not available in this shell.');
+            formErrors.fail(t('screen.pinned22.addAccountUnavailable', undefined, 'Adding accounts is not available in this shell.'));
             return;
         }
         setBusy(true);

@@ -52,13 +52,13 @@ import '../../i18n/locales/en/createWallet.js';
 import '../../i18n/locales/en/execute.js';
 import '../../i18n/locales/en/firstPaint.js';
 import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 import styles from './CoSignerPolicyEditor.module.css';
 import sectionStyles from './IssueTokenForm.module.css';
 
 // One year: the longest rolling-limit window the editor accepts.
 const MAX_WINDOW_HOURS = 8760;
-// i18n-ignore: test/unit/routes/coSignerPolicyEditor.test.jsx
-const ALLOWED_ACTIONS_HELP = 'Choose which actions the agent may sign. The agent can never sign an action that is not selected.';
+const ALLOWED_ACTIONS_HELP = t('screen.pinned22.allowedActionsHelp', undefined, 'Choose which actions the agent may sign. The agent can never sign an action that is not selected.');
 
 /**
  * @typedef {Object} PolicyDraft
