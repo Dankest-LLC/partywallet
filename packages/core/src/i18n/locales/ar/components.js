@@ -109,7 +109,7 @@ const messages = {
     'components.confirmSummary.toPrefix': '· ل',
     'components.confirmSummary.changes': 'ما يتغير',
     'components.confirmSummary.your': '{tick} الخاص بك',
-    'components.confirmSummary.supply': 'معروض {tick}',
+    'components.confirmSummary.supply': 'المعروض من {tick}',
     'components.confirmSummary.totalSupply': 'إجمالي العرض',
     'components.confirmSummary.none': 'لا شيء',
     'components.confirmSummary.networkFeeBoth': 'رسوم الشبكة، كلتا المعاملتين',
