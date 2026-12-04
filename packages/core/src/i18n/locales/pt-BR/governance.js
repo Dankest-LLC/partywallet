@@ -66,7 +66,7 @@ const messages = {
     'governance.detail.voters': '{count} eleitores',
     'governance.detail.countedAtClose': 'A votação está aberta. Os resultados são calculados quando ela é encerrada.',
     'governance.detail.countedAtCloseShort': 'Calculado no encerramento',
-    'governance.detail.finalizing': 'Os resultados finais estão sendo calculados.',
+    'governance.detail.finalizing': 'Os resultados finais estão sendo finalizados.',
     'governance.detail.noResults': 'Nenhum resultado final está disponível.',
     'governance.detail.turnoutVoters': 'Participação: {count} eleitores',
     'governance.detail.quorumMet': 'Quórum de {quorum} atingido',
