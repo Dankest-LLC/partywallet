@@ -9,12 +9,22 @@ import WatchConnectivity
 @MainActor
 struct WatchGalleryLaunch: View {
     static let argument = "-WatchGalleryScreen"
+    static let designArgument = "-WatchGalleryDesign"
 
     let screen: String
+    let designNumber: Int
     @StateObject private var model: RootViewModel
 
     init(screen: String) {
+        self.init(
+            screen: screen,
+            designNumber: Self.designNumber(arguments: ProcessInfo.processInfo.arguments)
+        )
+    }
+
+    init(screen: String, designNumber: Int) {
         self.screen = screen
+        self.designNumber = designNumber
         _model = StateObject(wrappedValue: WatchGalleryFixture.model(for: screen))
     }
 
@@ -25,15 +35,35 @@ struct WatchGalleryLaunch: View {
         return WatchGalleryFixture.screenNames.contains(name) ? name : nil
     }
 
+    static func designNumber(arguments: [String]) -> Int {
+        guard let index = arguments.firstIndex(of: designArgument),
+              arguments.indices.contains(index + 1),
+              let number = Int(arguments[index + 1]) else { return 0 }
+        return WatchDesignRegistry.design(number: number) == nil ? 0 : number
+    }
+
     var body: some View {
         NavigationStack {
-            content
+            if let design = WatchDesignRegistry.view(
+                number: designNumber,
+                screen: screen,
+                model: model
+            ) {
+                design
+            } else {
+                WatchGalleryProductionScreen(screen: screen, model: model)
+            }
         }
         .environment(\.colorScheme, .dark)
     }
+}
+
+struct WatchGalleryProductionScreen: View {
+    let screen: String
+    let model: RootViewModel
 
     @ViewBuilder
-    private var content: some View {
+    var body: some View {
         switch screen {
         case "balances-fiat":
             balances(mode: .fiat, reachable: true)
@@ -127,10 +157,9 @@ struct WatchGalleryLaunch: View {
             open: { _ in }
         )
     }
-
 }
 
-private enum WatchGalleryFixture {
+enum WatchGalleryFixture {
     static let now: Int64 = 1_700_000_000_000
     static let screenNames: Set<String> = [
         "balances-fiat", "balances-units", "balances-capped", "balances-empty",
