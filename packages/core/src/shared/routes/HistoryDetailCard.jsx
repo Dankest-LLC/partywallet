@@ -53,6 +53,7 @@ import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g07.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 import { humanizeError } from '../utils/humanizeError.js';
 import { actionDisplayLabel } from '../utils/actionDisplayLabel.js';
 import { ActionsDetailsToggle } from '../components/ActionsDetailsToggle.jsx';
@@ -593,7 +594,7 @@ function failedReasonOf(stored) {
     const raw = stored == null ? '' : String(stored).trim();
     if (!raw) {
         return {
-            reason: "Couldn't send this transaction. The wallet did not record a specific reason.", // i18n-ignore: test/unit/routes/History.pendingDetail.test.jsx
+            reason: t('screen.pinned23.transactionReasonMissing', undefined, "Couldn't send this transaction. The wallet did not record a specific reason."),
             details: '',
         };
     }

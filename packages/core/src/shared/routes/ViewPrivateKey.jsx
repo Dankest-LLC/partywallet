@@ -25,6 +25,7 @@ import '../../i18n/locales/en/routes.js';
 import '../../i18n/locales/en/screens/g15.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/verifySignature.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 import styles from './ViewPrivateKey.module.css';
 // The key page reuses Receive's QR layout.
 import receiveStyles from './Receive.module.css';
@@ -175,8 +176,9 @@ export function ViewPrivateKey({ walletId, address, renderQR, onBack }) {
             const name = err?.name;
             if (name === 'WrongPasswordError' || name === 'InvalidPasswordError'
                 || name === 'AeadAuthError') {
-                // i18n-ignore: test/unit/routes/ViewPrivateKey.rulings.test.jsx pins this copy
-                formErrors.validate({ 'view-key-password': 'The wallet password is not right.' });
+                formErrors.validate({
+                    'view-key-password': t('screen.pinned23.walletPasswordIncorrect', undefined, 'The wallet password is not right.'),
+                });
             } else if (name === 'NoKeyForAddressError') {
                 formErrors.fail(t(
                     'screen.ViewPrivateKey.noExportableKeyError',

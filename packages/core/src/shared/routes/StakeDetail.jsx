@@ -66,6 +66,7 @@ import '../../i18n/locales/en/stakeNew.js';
 import '../../i18n/locales/en/tokenDetail.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g13Staking.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 import tokenDetailStyles from './TokenDetail.module.css';
 import local from './StakeDetail.module.css';
 
@@ -829,9 +830,8 @@ function validatorTiles({
         onSelect,
         reason: typeof onSelect !== 'function' ? NOT_WIRED : stateReason,
     });
-    // i18n-ignore: test/unit/routes/StakeDetail.claimsUnknown.test.jsx
     const claimReason = !claimsKnown
-        ? 'claimed rewards could not be loaded.'
+        ? t('screen.pinned23.claimsLoadFailed', undefined, 'claimed rewards could not be loaded.')
         : compareDecimalStrings(pending, '0') !== 1
             ? t('screen.StakeDetail.noRewardsToClaim', undefined, 'no rewards to claim yet.')
             : null;

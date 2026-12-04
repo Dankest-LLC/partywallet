@@ -41,6 +41,7 @@ import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/walletMenu.js';
 import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g07.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 import local from './DispenserExplorer.module.css';
 
 const chainRegistry = registryLib.defaultRegistry();
@@ -335,7 +336,7 @@ export function DispenserExplorer({ onOpenDispenser, onBack }) {
                     return {
                         lane,
                         cid,
-                        error: userFacingMessage(err, 'Could not search for dispensers. Try again.'), // i18n-ignore: test/unit/routes/DispenserExplorer.networkScope.test.jsx
+                        error: userFacingMessage(err, t('screen.pinned23.dispenserSearchFailed', undefined, 'Could not search for dispensers. Try again.')),
                     };
                 })
         )).then((results) => {
