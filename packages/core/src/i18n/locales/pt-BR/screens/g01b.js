@@ -43,7 +43,7 @@ const messages = {
     'screen.LearnNote.messageBody': 'Assine apenas textos que você entenda, pois a assinatura comprova sua aprovação sem movimentar moedas nem pagar uma taxa.',
     'screen.LearnNote.psbtBody': 'Confira cada entrada e saída antes de aprovar, pois outro aplicativo, e não sua carteira, montou esta transação.',
     'screen.MarketLifecycleTimeline.edited': 'Editada',
-    'screen.MarketLifecycleTimeline.filledMatched': 'Preenchida / correspondida',
+    'screen.MarketLifecycleTimeline.filledMatched': 'Executada / correspondida',
     'screen.MarketLifecycleTimeline.loadTimelineFailed': 'Falha ao carregar a linha do tempo.',
     'screen.MarketLifecycleTimeline.timelineUnavailable': 'A linha do tempo não está disponível.',
     'screen.MultipartUploadPanel.allPartsUploaded': 'Todas as {totalParts} partes foram enviadas. Aguardando a conclusão da montagem do arquivo.',
