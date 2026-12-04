@@ -137,7 +137,7 @@ const messages = {
     'components.confirmSummary.verbEditList': 'Editar lista',
     'components.confirmSummary.verbEditMarket': 'Editar mercado',
     'components.confirmSummary.verbEditSwap': 'Editar troca',
-    'components.confirmSummary.verbExecuteCallback': 'Recolher tokens',
+    'components.confirmSummary.verbExecuteCallback': 'Recomprar tokens',
     'components.confirmSummary.verbForkList': 'Bifurcar lista',
     'components.confirmSummary.verbLink': 'Vincular',
     'components.confirmSummary.verbLinkList': 'Vincular lista',
