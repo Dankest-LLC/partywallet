@@ -37,6 +37,77 @@ final class WatchScreenGalleryTests: XCTestCase {
         XCTAssertNil(WatchDesignRegistry.design(number: 6))
     }
 
+    func testGalleryFixturesUseDemoPortfolioForEveryScreen() {
+        let expectedNames = WatchGalleryDemoData.tokens.map(\.name)
+
+        for screen in WatchGalleryFixture.screenNames {
+            let snapshot = WatchGalleryFixture.snapshot(for: screen)
+            if screen == "balances-empty" {
+                XCTAssertTrue(snapshot.rows.isEmpty, screen)
+            } else if screen == "balances-capped" {
+                XCTAssertEqual(snapshot.rows.count, 50, screen)
+                XCTAssertEqual(Set(snapshot.rows.map(\.id)).count, 50, screen)
+                XCTAssertTrue(snapshot.capped, screen)
+                XCTAssertEqual(
+                    Array(snapshot.rows.prefix(expectedNames.count)).map(\.displayName),
+                    expectedNames,
+                    screen
+                )
+                XCTAssertEqual(snapshot.rows[8].displayName, "\(expectedNames[0]) 2", screen)
+                XCTAssertEqual(snapshot.rows[49].displayName, "\(expectedNames[1]) 7", screen)
+                XCTAssertFalse(snapshot.rows.dropFirst(8).contains {
+                    $0.displayName.range(of: #"^Token\s*\d+$"#, options: .regularExpression) != nil
+                })
+            } else {
+                XCTAssertEqual(snapshot.rows.map(\.displayName), expectedNames, screen)
+                XCTAssertFalse(snapshot.capped, screen)
+            }
+        }
+    }
+
+    func testGalleryFixtureKeepsHiddenAndArtworkVariants() throws {
+        XCTAssertTrue(WatchGalleryFixture.snapshot(for: "hidden-amounts").hidden)
+
+        let model = WatchGalleryFixture.model(for: "token-detail")
+        let row = try XCTUnwrap(model.snapshot?.rows.first(where: { $0.hasDetail }))
+        XCTAssertEqual(row.tick, WatchGalleryDemoData.artworkTick)
+        XCTAssertEqual(WatchGalleryFixture.detail.tokenId, row.id)
+        XCTAssertEqual(WatchGalleryFixture.detail.artworkHash, WatchGalleryDemoData.artworkHash)
+        XCTAssertNotNil(model.imageData(for: WatchGalleryDemoData.artworkHash))
+        for token in WatchGalleryDemoData.tokens {
+            XCTAssertNotNil(model.imageData(for: token.iconHash), token.tick)
+        }
+    }
+
+    func testGalleryFixtureMapsChangeDirectionAndPortfolioShare() {
+        let snapshot = WatchGalleryFixture.snapshot(for: "balances-fiat")
+        let total = WatchGalleryDemoData.tokens.reduce(0) { $0 + $1.fiatValue }
+
+        for (token, row) in zip(WatchGalleryDemoData.tokens, snapshot.rows) {
+            XCTAssertEqual(row.changeText, token.changeText, token.tick)
+            XCTAssertEqual(row.up, token.change24h >= 0, token.tick)
+            XCTAssertEqual(token.share, token.fiatValue / total, accuracy: 0.000_001, token.tick)
+        }
+        XCTAssertTrue(snapshot.rows.contains { $0.up == true })
+        XCTAssertTrue(snapshot.rows.contains { $0.up == false })
+        XCTAssertEqual(
+            WatchGalleryDemoData.tokens.reduce(0) { $0 + $1.share },
+            1,
+            accuracy: 0.001
+        )
+    }
+
+    func testGalleryStateBalanceScreensHaveDistinctBanners() {
+        XCTAssertEqual(
+            WatchGalleryFixture.balanceBanners(for: "locked", reachable: true),
+            [.locked]
+        )
+        XCTAssertEqual(
+            WatchGalleryFixture.balanceBanners(for: "unreachable", reachable: false),
+            [.unreachable]
+        )
+    }
+
     func testWritesGallery() throws {
         let fixtures = try XCTUnwrap(WatchFixtureFiles.directory())
         let output = try galleryDirectory()
