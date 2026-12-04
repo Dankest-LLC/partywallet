@@ -77,7 +77,7 @@ const messages = {
     "screen.ContactsSection.empty": "فارغ",
     "screen.ContactsSection.expectedJsonArray": "كان المتوقع مصفوفة JSON من سجلات جهات الاتصال.",
     "screen.ContactsSection.fileTooLarge": "الملف كبير جدًا ({size}؛ الحد الأقصى {max}).",
-    "screen.ContactsSection.importContactsMessage": "ستُستبدل جهات الاتصال التي لها ID نفسه بالسجلات المستوردة. لا يمكن التراجع عن هذا الإجراء.",
+    "screen.ContactsSection.importContactsMessage": "ستُستبدل جهات الاتصال التي لها المعرّف نفسه بالسجلات المستوردة. لا يمكن التراجع عن هذا الإجراء.",
     "screen.ContactsSection.importContactsTitle": "هل تريد استيراد جهات الاتصال؟",
     "screen.ContactsSection.importFile": "ملف الاستيراد",
     "screen.ContactsSection.invalidSupportedAddress": "\"{address}\" ليس عنوانًا صالحًا ومدعومًا.",
