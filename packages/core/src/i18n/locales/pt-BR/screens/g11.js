@@ -298,7 +298,7 @@ const messages = {
     'screen.send.noFunds': 'Esta carteira ainda não tem fundos para enviar. Abra Receber para adicionar fundos primeiro.',
     'screen.send.sourceHasNoAsset': 'Este endereço não contém {tick}. Um envio gasta de um endereço, não da carteira inteira, portanto escolha no campo De acima o endereço que contém o ativo.',
     'screen.send.noSpendableBalance': 'Não há saldo disponível para gasto, portanto Máx. não pode criar um pagamento.',
-    'screen.send.maxBelowDust': 'O saldo disponível para gasto após a taxa de rede selecionada está abaixo do mínimo de poeira de {amount} {ticker}, portanto Máx. não pode criar um pagamento.',
+    'screen.send.maxBelowDust': 'O saldo disponível para gasto após a taxa de rede selecionada está abaixo do valor mínimo de {amount} {ticker} aceito pela rede, portanto Máx. não pode criar um pagamento.',
     'screen.send.maxSpendable': 'Máx. envia o saldo disponível para gasto após a taxa de rede selecionada. Um valor em moeda cujo gasto custe mais do que ele vale pode permanecer neste endereço.',
     'screen.send.maxNoFeeFunds': 'Máx. envia o saldo total de {tick} sem gastá-lo em taxas. Este endereço tem {amount} {nativeTicker}, abaixo da taxa de rede estimada de {fee} {nativeTicker}.',
     'screen.send.maxTokenWithFee': 'Máx. envia o saldo total de {tick} e mantém a moeda nativa separada para a taxa de rede, estimada em {fee} {ticker}.',
