@@ -9,20 +9,20 @@
 // contact legal@dankest.llc.
 
 const messages = {
-    'addressList.balanceCheckWarning': "잔액을 확인할 수 없습니다. 이 주소에는 코인이 보관될 수 있습니다.",
+    'addressList.balanceCheckWarning': "잔액을 확인할 수 없습니다. 이 주소에 코인이 있을 수 있습니다.",
     'addressList.hidden.show':
         "{count, plural, one {숨겨진 주소 #개 표시} other {숨겨진 주소 #개 표시}}",
     'addressList.hidden.hide':
         "{count, plural, one {숨겨진 주소 #개 접기} other {숨겨진 주소 #개 접기}}",
     'addressList.group.imported': "가져온 키",
     'addressList.pagination':
-        "{shown, number} 중 {total, plural, one {# 주소} other {# 주소}} 표시됨",
+        "전체 {total, plural, one {#개 주소} other {#개 주소}} 중 {shown, number}개 표시됨",
     'addressList.wifNetworkHelp': "이 개인키가 속한 코인 네트워크입니다. 가져온 주소는 해당 네트워크에서 이 계정에 연결됩니다.",
     'addressList.wifTypeHelp': "이 키를 가져올 주소 형식입니다. 같은 키도 형식에 따라 주소가 달라지므로 코인이 있는 형식을 선택하세요.",
     'addressList.wifKeyHelp': "다른 지갑에서 내보낸 WIF 형식의 개인 키입니다. 이 지갑에 암호화되어 보관되며 가져온 주소의 거래에 서명합니다.",
     'addressList.wifLabelHelp': "선택사항. 가져온 주소의 이름으로 주소 목록에 표시되어 구별할 수 있습니다.",
     'addressList.wifAckHelp':
-        "이 주소는 이 지갑의 복구 문구가 아닌 키에서 나오므로 문구를 복원해도 다시 가져오지 않습니다. 키를 자체적으로 백업해 두세요.",
+        "이 주소는 이 지갑의 복구 문구가 아닌 키에서 나오므로 문구를 복원해도 주소는 복구되지 않습니다. 키를 별도로 백업해 두세요.",
 
     'addressList.detail.title': "주소 보기",
     'addressList.detail.card': "주소",
@@ -41,7 +41,7 @@ const messages = {
     'addressList.detail.setActive': "활성으로 설정",
     'addressList.detail.switching': "전환 중…",
     'addressList.detail.secretKey': "비밀 키",
-    'addressList.detail.watchOnlyLocked': "이 지갑에는 열쇠가 없습니다",
+    'addressList.detail.watchOnlyLocked': "이 지갑에는 키가 없습니다",
     'addressList.detail.explorer': "탐색기",
     'addressList.detail.delete': "삭제",
     'addressList.detail.deleting': "삭제 중…",

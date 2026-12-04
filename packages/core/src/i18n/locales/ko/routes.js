@@ -54,7 +54,7 @@ const messages = {
     'routes.manageToken.mint': "민트",
     'routes.manageToken.mintSettings': "민트 설정",
     'routes.manageToken.lockSettings': "잠금 설정",
-    'routes.manageToken.destroy': "파기",
+    'routes.manageToken.destroy': "소각",
     'routes.manageToken.dispenser': "디스펜서",
     'routes.manageToken.sellName': "소유권 판매",
     'routes.manageToken.description': "설명",

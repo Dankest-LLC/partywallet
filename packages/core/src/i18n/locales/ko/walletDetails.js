@@ -22,7 +22,7 @@ const messages = {
     'walletDetails.originLabel.importedFreewallet': "FreeWallet에서 가져옴",
     'walletDetails.originLabel.connectedHardware': "하드웨어 지갑",
     'walletDetails.originLabel.unknown': "기록되지 않음",
-    'walletDetails.passphrase': "추가 암호 상태",
+    'walletDetails.passphrase': "추가 암호 문구 상태",
     'walletDetails.created': "생성일",
     'walletDetails.demoWallet': "데모 지갑(일회용)",
     'walletDetails.id': "ID",

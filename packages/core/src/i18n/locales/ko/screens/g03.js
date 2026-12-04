@@ -154,7 +154,7 @@ const messages = {
     'screen.BetFeedDetail.potentialPayout': '예상 지급액',
     'screen.BetFeedDetail.potentialPayoutValue': '예상 지급액 {payout}',
     'screen.BetFeedDetail.profit': '수익',
-    'screen.BetFeedDetail.profitOf': '{amount}의 수익',
+    'screen.BetFeedDetail.profitOf': '수익 {amount}',
     'screen.BetFeedDetail.purchaseFailed': '구매에 실패했습니다.',
     'screen.BetFeedDetail.purchaseQueued': '서명했지만 지금은 구매 요청을 네트워크에 전달하지 못했습니다. 대기 중인 거래 배너에서 기다리고 있으며, 해당 배너에서 브로드캐스트해야만 전송됩니다. 네트워크가 복구되면 지갑에서 알려 줍니다. 다시 구매하지 마세요.',
     'screen.BetFeedDetail.purchasesClose': '구매 마감',

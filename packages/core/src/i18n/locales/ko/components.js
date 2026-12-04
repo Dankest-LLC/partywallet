@@ -46,27 +46,27 @@ const messages = {
     'components.placeOrderPanel.thisOrderGives': "이 주문에서 제공하는 금액:",
     'components.placeOrderPanel.soEachMatchSettlesVia': ", 따라서 체결 건마다 코인 결제로 정산합니다:",
     'components.placeOrderPanel.paymentMustBeSentWithin':
-        "결제 기간(약 2시간) 내에 결제를 보내야 하며 그렇지 않으면 매치가 만료됩니다.",
+        "결제 기간(약 2시간) 내에 결제를 보내야 하며 그렇지 않으면 체결 건이 만료됩니다.",
     'components.placeOrderPanel.enableCoinpayAutoPay': "자동결제",
     'components.placeOrderPanel.outstandingAutoPayExposureOn': "이 네트워크에서 자동 결제로 전송될 수 있는 금액:",
     'components.placeOrderPanel.fromThisOrder': "(이 주문의 + {thisOrderGive} {coinTicker})",
     'components.placeOrderPanel.evenIfTheServiceThat':
         ". 체결을 보고하는 서비스가 완전히 침해되더라도 자동 결제는 이보다 많이 보낼 수 없습니다.",
 
-    'components.placeOrderPanel.autoPayBulletWindow': "기간(약 2 시간)이 닫히기 전에 각 경기의 {coinTicker}를 지불합니다.",
+    'components.placeOrderPanel.autoPayBulletWindow': "결제 기간(약 2시간)이 끝나기 전에 각 체결 건의 {coinTicker}를 결제합니다.",
     'components.placeOrderPanel.autoPayBulletOpen': "이 지갑이 열려 있는 동안 작동합니다.",
 
     'components.placeOrderPanel.autoPayBulletCapLead': "다음 이하로 보냄",
     'components.placeOrderPanel.autoPayBulletCapTail': "이 주문에 대해",
     'components.placeOrderPanel.autoPayBulletCapPending': "이 주문이 제공하는 것 이상을 보내지 않습니다.",
     'components.placeOrderPanel.autoPayBulletTurnOff': "미결 주문 목록에서 언제든지 끄세요",
-    'components.placeOrderPanel.autoPayOffLine': "끄기: 알림만 받으므로 결제 기한에서 각 경기를 직접 결제할 수 있습니다.",
+    'components.placeOrderPanel.autoPayOffLine': "끄기: 알림만 받으므로 결제 예정 내역에서 각 체결 건을 직접 결제할 수 있습니다.",
     'components.placeOrderPanel.nativeFeeForfeitNote':
         "{coinTicker}로 프로토콜 수수료를 지불하고 네트워크가 이 거래를 거부하는 경우 해당 수수료는 몰수되며 결코 환불되지 않습니다.",
     'components.placeOrderPanel.autoPayConfirmNotice':
         "자동 결제는 이 지갑에서 실행됩니다. 지갑이 잠겨 있어도 앱이 열려 있으면 체결 건이 결제됩니다.",
     'components.placeOrderPanel.autoPayIsUnavailableIn':
-        "다른 휴대폰이 이 지갑에 서명하면 자동 결제를 사용할 수 없습니다. 경기에 결제가 필요할 때 알림을 받게 됩니다.",
+        "다른 휴대폰이 이 지갑에 서명하면 자동 결제를 사용할 수 없습니다. 체결 건에 결제가 필요할 때 알림을 받게 됩니다.",
     'components.placeOrderPanel.autoPayIsUnavailableFor':
         "하드웨어 지갑 주소로는 자동 결제를 사용할 수 없습니다. 결제할 때마다 기기를 연결하고 승인해야 합니다.",
     'components.tickItemsEditor.tokens': "토큰",
@@ -118,7 +118,7 @@ const messages = {
     'components.confirmActionModal.twoTransactionsBothSignedNow':
         "지금 두 거래에 모두 서명한 뒤 다음 순서로 브로드캐스트합니다:",
     'components.confirmActionModal.aHardwareDeviceVerifiesNative':
-        "하드웨어 장치는 기본 출력과 대상만 확인합니다. 작업 데이터는 온체인에서 난독화되어 있으므로 이 화면에서 작업 의도를 확인합니다.",
+        "하드웨어 장치는 네이티브 코인 출력과 대상만 확인합니다. 작업 데이터는 온체인에서 난독화되어 있으므로 이 화면에서 작업 의도를 확인합니다.",
     'components.confirmActionModal.reChecking': "재확인 중…",
     'components.confirmActionModal.signingFor': "서명 대상",
     'components.confirmActionModal.secondsCheckYourHardwareWallet':
@@ -160,7 +160,7 @@ const messages = {
     'components.confirmSummary.verbDelegate': "위임",
     'components.confirmSummary.verbDelegateSigningKey': "서명 키 위임",
     'components.confirmSummary.verbDelegateVotes': "투표권 위임",
-    'components.confirmSummary.verbDeployContract': "계약 배포",
+    'components.confirmSummary.verbDeployContract': "컨트랙트 배포",
     'components.deployContractForm.gasLimitHelp':
         "배포(생성자)가 사용할 수 있는 최대 가스입니다. 메서드 호출은 네트워크의 호출당 최대 한도까지 실행됩니다.",
     'components.confirmSummary.verbEditDispenser': "디스펜서 편집",
@@ -198,12 +198,12 @@ const messages = {
     'components.confirmSummary.verbUpdateListDetails': "목록 정보 업데이트",
 
     'components.confirmSummary.targetSuffix': "· {target}",
-    'components.confirmSummary.contractTarget': "계약 #{index}",
-    'components.confirmSummary.contractMethodTarget': "계약 #{index} · {method}",
+    'components.confirmSummary.contractTarget': "컨트랙트 #{index}",
+    'components.confirmSummary.contractMethodTarget': "컨트랙트 #{index} · {method}",
     'components.confirmSummary.marketTarget': "시장 #{index}",
     'components.confirmSummary.holdersTarget': "{tick} 보유자",
     'components.confirmSummary.linkTarget': "{coin1} #{index1} 와 {coin2} #{index2}",
-    'components.confirmSummary.priceTarget': "{asset} 에서 {value} {fiat}",
+    'components.confirmSummary.priceTarget': "{asset}: {value} {fiat}",
     'components.confirmSummary.batchTarget': "총 {total}개 중 거래 {index}",
     'components.gatedFileViewer.couldNotDecodeTheUnlocked':
         "잠금 해제된 파일을 디코딩할 수 없습니다. 다시 잠금을 해제해 보세요.",
@@ -250,7 +250,7 @@ const messages = {
     'components.watcherResultPanel.buildAnother': "새 거래 만들기",
     'components.derivationPathCrossCheck.hardwareSignerVerification': "하드웨어 지갑 확인",
     'components.derivationPathCrossCheck.signingWithHardwareDevice': "하드웨어 장치로 서명",
-    'components.derivationPathCrossCheck.verify': "다음",
+    'components.derivationPathCrossCheck.verify': "확인",
     'components.derivationPathCrossCheck.both': "두 값이",
     'components.derivationPathCrossCheck.theDerivationPathAndAddress':
         "계정 경로와 주소입니다.",
@@ -289,7 +289,7 @@ const messages = {
     'components.balanceChanges.sideEffects': "기타 영향",
     'components.balanceChanges.unknown': "알 수 없음",
     'components.balanceChanges.unknownDebit': "- 알 수 없음",
-    'components.outcomeDetailLayout.positionCount': "{count, plural, one {# 위치} other {# 위치}}",
+    'components.outcomeDetailLayout.positionCount': "{count, plural, one {포지션 #개} other {포지션 #개}}",
     'components.balanceChanges.balanceUnknown': "알 수 없는 잔액",
     'components.balanceChanges.fiatUnavailable': "법정화폐를 사용할 수 없음({fiatCurrency})",
     'components.tradeHistoryPanel.tradeHistory': "거래 내역",
@@ -303,15 +303,15 @@ const messages = {
         "XChain 인덱서가 제공한 정보이며, 이 지갑이 체인에서 직접 확인한 내용은 아닙니다.",
     'components.contractConsentPanel.permissionYouGrant': "내가 부여하는 권한",
     'components.contractConsentPanel.theWalletCouldnTLook':
-        "지갑에서 이 계약에 허용할 작업을 조회하지 못했습니다. 다시 시도하거나 작성자를 신뢰하는 경우에만 계속하세요.",
+        "지갑에서 이 컨트랙트에 허용할 작업을 조회하지 못했습니다. 다시 시도하거나 작성자를 신뢰하는 경우에만 계속하세요.",
     'components.contractConsentPanel.maxFeeItCanTake': "소요될 수 있는 최대 수수료",
     'components.contractConsentPanel.noLimitOfItsOwn': "자체 제한이 없으므로 네트워크 제한이 적용됩니다.",
     'components.contractConsentPanel.anythingByContinuingYouGrant':
-        "모든 작업. 계속하면 이 계약이 프로토콜에서 허용하는 모든 작업을 내 대신 수행할 수 있습니다. 계약 자체에 제한이 없으므로 작성자를 신뢰하는 경우에만 계속하세요.",
+        "모든 작업. 계속하면 이 컨트랙트가 프로토콜에서 허용하는 모든 작업을 내 대신 수행할 수 있습니다. 컨트랙트 자체에 제한이 없으므로 작성자를 신뢰하는 경우에만 계속하세요.",
     'components.contractConsentPanel.youGrantNoActionPermissions':
-        "부여하는 작업 권한이 없습니다. 이 계약은 내 대신 어떤 작업도 수행할 수 없다고 선언했습니다.",
+        "부여하는 작업 권한이 없습니다. 이 컨트랙트는 내 대신 어떤 작업도 수행할 수 없다고 선언했습니다.",
     'components.contractConsentPanel.byContinuingYouGrantThis':
-        "계속하면 이 계약에 다음 권한을 부여하게 됩니다.",
+        "계속하면 이 컨트랙트에 다음 권한을 부여하게 됩니다.",
     'components.contractConsentPanel.itCan': "허용되는 작업",
     'components.orderbookPanel.orderBook': "주문서",
     'components.orderbookPanel.buyBids': "매수 주문",
@@ -399,11 +399,11 @@ const messages = {
         "가능한 유사 도메인. 강조 표시된 사이트 도메인이 예상한 도메인인지 확인하세요.",
     'components.portfolioChart.portfolioPerformance': "포트폴리오 성과",
     'components.portfolioChart.change': "{label} 변경. {value}; {formatFiatValue}",
-    'components.portfolioChart.changeUnavailable': "변경할 수 없음",
+    'components.portfolioChart.changeUnavailable': "변동 정보 없음",
     'components.portfolioChart.loadingPriceHistory': "가격 내역 로드 중…",
     'components.portfolioChart.portfolioPerformanceChart': "포트폴리오 성과 차트",
-    'components.portfolioChart.walletValueOver': "{range} 이상의 지갑 가치",
-    'components.portfolioChart.walletBalanceOver': "{range} 이상의 지갑 잔액",
+    'components.portfolioChart.walletValueOver': "{range} 동안의 지갑 가치",
+    'components.portfolioChart.walletBalanceOver': "{range} 동안의 지갑 잔액",
     'components.portfolioChart.noPriceHistoryForThis': "이 범위에는 아직 가격 기록이 없습니다.",
     'components.portfolioChart.missingCoins': "{coins}를 제외합니다. 이 범위에 대한 가격 기록이 없습니다.",
     'components.portfolioChart.tokensWithoutHistory': "일부 토큰에는 가격 내역이 없으며 포함되지 않습니다.",
@@ -424,7 +424,7 @@ const messages = {
     'components.networkStatusIndicator.noSelectedChainIsReachable': "선택한 네트워크에 연결할 수 없습니다.",
     'components.networkStatusIndicator.networkSettings': "네트워크 설정",
     'components.amountField.useMaxAvailableAmount': "최대 사용 가능 금액 사용",
-    'components.amountField.switchInputTo': "{unitState, select, named {{value}} other {동전}}로 입력 전환",
+    'components.amountField.switchInputTo': "{unitState, select, named {{value}} other {코인}}로 입력 전환",
     'components.amountField.switchInputTo2': "입력을 {fiatCcy}로 전환",
     'components.layoutModeToggle.openAs': "다음으로 열기",
     'components.layoutModeToggle.openAsHelp': "팝업은 페이지 위의 작은 창에서 지갑을 엽니다. 사이드바는 탐색하는 동안 페이지 옆에 열려 있습니다.",
@@ -457,7 +457,7 @@ const messages = {
     'components.fiatCurrencyField.select': "통화를 선택하세요",
     'components.fiatCurrencyPicker.title': "통화 선택",
     'components.fiatCurrencyPicker.filter': "통화 필터링",
-    'components.fiatCurrencyPicker.list': "명목화폐",
+    'components.fiatCurrencyPicker.list': "법정화폐",
     'components.fiatCurrencyPicker.noMatchTitle': "일치하는 통화가 없습니다.",
     'components.fiatCurrencyPicker.noMatchBody': "\"{query}\"와 일치하는 통화가 없습니다.",
     'components.fiatCurrencyPicker.clearSearch': "검색 지우기",
@@ -466,7 +466,7 @@ const messages = {
     'components.learnNote.goodToKnow': "알아두면 좋은 점",
     'components.relativeTime.exactTime': "{label}. 정확한 시간: {exact}",
     'components.collectiblesView.hideHidden':
-        "{count, plural, one {숨기기 # 숨겨진 수집품} other {숨기기 # 숨겨진 수집품}}",
+        "{count, plural, one {숨겨진 수집품 #개 숨기기} other {숨겨진 수집품 #개 숨기기}}",
     'components.collectiblesView.showHidden':
         "{count, plural, one {숨겨진 수집품 #개 표시} other {숨겨진 수집품 #개 표시}}",
     'components.tickItemsEditor.validCount':
@@ -493,7 +493,7 @@ const messages = {
     'components.durationSlider.hours': "{value} {count, plural, one {시간} other {시간}}",
     'components.durationSlider.days': "{value} {count, plural, one {일} other {일}}",
     'components.durationSlider.weeks': "{value} {count, plural, one {주} other {주}}",
-    'components.durationSlider.months': "{value} {count, plural, one {월} other {월}}",
+    'components.durationSlider.months': "{value} {count, plural, one {개월} other {개월}}",
     'components.durationSlider.years': "{value} {count, plural, one {년} other {년}}",
     'components.durationSlider.duration': "기간",
     'components.durationSlider.howDurationIsCounted': "기간 계산 방법",
@@ -513,7 +513,7 @@ const messages = {
     'components.multipartUploadPanel.discard': "폐기({paid})",
     'components.multipartUploadPanel.unfinishedUploads': "완료되지 않은 업로드",
     'components.orderbookPanel.size': "크기",
-    'components.orderbookPanel.bidHeader': "입찰 ({tick2})",
+    'components.orderbookPanel.bidHeader': "매수 ({tick2})",
     'components.orderbookPanel.askHeader': "매도 ({tick2})",
     'components.orderbookPanel.lastTrade': "마지막 거래",
     'components.placeOrderPanel.fills': "체결",
@@ -523,7 +523,7 @@ const messages = {
     'components.placeOrderPanel.amountPresets': "금액 사전 설정",
     'components.placeOrderPanel.useMax': "최대 금액을 사용하세요",
     'components.placeOrderPanel.usePercent': "사용 가능량의 {pct}%를 사용하세요",
-    'components.placeOrderPanel.limitValue': "제한 {value}",
+    'components.placeOrderPanel.limitValue': "지정가 {value}",
     'components.placeOrderPanel.fillNowAt': "지금 {price} {tick}에 체결",
     'components.placeOrderPanel.fillNow': "지금 체결",
     'components.placeOrderPanel.chipFill': "체결",
@@ -573,7 +573,7 @@ const messages = {
     'components.giveGet.viewFull': "전체",
     'components.expiration.label': "만료",
     'components.expiration.expires': "만료",
-    'components.expiration.expiresHelp': "제안이 유효하지 않게 된 경우. 만료 선택 항목으로 설정하거나 특정 시간에 만료되는 시간을 선택합니다.",
+    'components.expiration.expiresHelp': "제안의 유효 기간이 끝나는 시점입니다. 만료 선택 항목으로 설정하거나 특정 만료 시각을 선택합니다.",
     'components.expiration.threeMonths': "3개월",
     'components.expiration.sixMonths': "6개월",
     'components.expiration.nineMonths': "9개월",
@@ -597,7 +597,7 @@ const messages = {
     'components.tileLook.notAnImage': "이미지 파일을 선택하세요.",
     'components.tileLook.unreadable': "이 이미지를 읽을 수 없습니다.",
     'components.tileLook.iconImage': "아이콘 이미지",
-    'components.tileLook.imageSet': "이미지 세트",
+    'components.tileLook.imageSet': "이미지 설정됨",
     'components.tileLook.chooseImage': "이미지를 선택하세요",
     'components.tileLook.iconImageHelp':
         "어떤 이미지든 사용할 수 있습니다. 지갑이 정사각형으로 자른 뒤 64 x 64픽셀로 크기를 조정합니다. 이미지를 설정하면 이니셜 대신 표시됩니다.",

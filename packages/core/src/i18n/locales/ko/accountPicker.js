@@ -12,7 +12,7 @@ const messages = {
 
     'accountPicker.title': "계정",
     'accountPicker.add': "계정 추가",
-    'accountPicker.addNameHelp': "이 지갑에 별도의 주소 집합을 지정합니다.",
+    'accountPicker.addNameHelp': "이 지갑에서 별도의 주소 집합에 이름을 지정합니다.",
     'accountPicker.defaultName': "계정 {number}",
     'accountPicker.empty.title': "아직 계정이 없습니다",
     'accountPicker.error.load': "계정을 로드할 수 없습니다. 다시 시도해 보세요.",
@@ -36,7 +36,7 @@ const messages = {
     'accountPicker.details.notActive': "비활성",
     'accountPicker.details.loadFailed': "계정을 로드할 수 없습니다.",
 
-    'accountPicker.details.addressesEmptyBody': "이 계정에 네트워크 주소가 생기면 여기에 표시됩니다.",
+    'accountPicker.details.addressesEmptyBody': "이 계정이 네트워크에 주소를 갖게 되면 여기에 표시됩니다.",
 };
 
 export default messages;
