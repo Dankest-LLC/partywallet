@@ -66,13 +66,15 @@ final class WatchGalleryDemoDataTests: XCTestCase {
             XCTAssertEqual(row.displayName, token.name)
             XCTAssertEqual(row.amountText, token.amountText)
             XCTAssertEqual(row.fiatText, token.fiatText)
+            XCTAssertEqual(row.changeText, token.changeText)
+            XCTAssertEqual(row.up, token.change24h >= 0)
             XCTAssertFalse(row.noPrice)
             XCTAssertEqual(row.pendingText, "")
             XCTAssertFalse(row.unavailable)
             XCTAssertEqual(row.iconHash, token.iconHash)
             XCTAssertEqual(row.tickerColor, token.tickerColor)
             XCTAssertEqual(row.hasDetail, token.tick == WatchGalleryDemoData.artworkTick)
-            XCTAssertEqual(Mirror(reflecting: row).children.count, 12)
+            XCTAssertEqual(Mirror(reflecting: row).children.count, 14)
         }
     }
 
