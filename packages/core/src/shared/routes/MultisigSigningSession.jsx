@@ -37,6 +37,7 @@ import '../../i18n/locales/en/issue.js';
 import '../../i18n/locales/en/verifySignature.js';
 import '../../i18n/locales/en/multisig.js';
 import '../../i18n/locales/en/firstPaint.js';
+import '../../i18n/locales/en/screens/pinned19c.js';
 import styles from './IssueTokenForm.module.css';
 
 const { progressSummary } = schemas.multisigSigningSession;
@@ -1151,8 +1152,7 @@ export function MultisigSigningSession({ walletId, onBack, initialSessionId, ini
                     </details>
                 ) : null}
                 <div className={styles.actions}>
-                    {/* i18n-ignore: test/unit/backButtonDuplication.test.js */}
-                    <Button variant="ghost" onClick={() => setView('tracker')}>Back to Tracker</Button>
+                    <Button variant="ghost" onClick={() => setView('tracker')}>{t('screen.MultisigSigningSession.backToTracker', undefined, 'Back to Tracker')}</Button>
                 </div>
             </>,
         );
@@ -1361,8 +1361,11 @@ export function MultisigSigningSession({ walletId, onBack, initialSessionId, ini
         </>
     );
 
-    // i18n-ignore: test/unit/routes/MultisigSigningSession.display.test.jsx
-    const unsignedCosignersLabel = 'Cosigners who have not signed';
+    const unsignedCosignersLabel = t(
+        'screen.MultisigSigningSession.cosignersWhoHaveNotSigned',
+        undefined,
+        'Cosigners who have not signed',
+    );
 
     // Details: who has replied or signed, who is pending, and each MuSig2 step's count.
     const detailsPanel = (
