@@ -45,6 +45,7 @@ import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/verifySignature.js';
 import '../../i18n/locales/en/screens/g13.js';
 import '../../i18n/locales/en/screens/g15.js';
+import '../../i18n/locales/en/screens/pinned19.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 
@@ -127,8 +128,7 @@ export function VerifySignatureForm({ onBack }) {
         const normalizedSignature = normalizeSignatureInput(signature);
         if (!normalizedSignature) { setResult('malformed'); return; }
         if (typeof messaging.verifyMessageRequest !== 'function') {
-            // i18n-ignore: test/unit/routes/multisigSlicePresentation.test.js pins this source text
-            setError('Signature verification is not available in this app.');
+            setError(t('screen.VerifySignatureForm.verificationUnavailable', undefined, 'Signature verification is not available in this app.'));
             return;
         }
         const requestGeneration = requestGenerationRef.current + 1;

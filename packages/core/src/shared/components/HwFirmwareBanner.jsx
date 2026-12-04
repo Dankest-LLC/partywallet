@@ -36,6 +36,7 @@ import styles from './HwFirmwareBanner.module.css';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/screens/g01b.js';
+import '../../i18n/locales/en/screens/pinned19.js';
 
 const { checkFirmware } = signersLib;
 
@@ -95,9 +96,10 @@ export function HwFirmwareBanner({ signerInfo }) {
                 'Install the latest firmware with the vendor update tool, then reconnect and unlock the device.',
             )
         : verdict.recommended
-            ? (
-                // i18n-ignore: test/unit/components/HwFirmwareBanner.test.jsx
-                `Do not sign yet. Install version ${verdict.recommended} or newer with the vendor update tool, then reconnect and unlock the device.`
+            ? t(
+                'screen.HwFirmwareBanner.doNotSignRecommendedFirmware',
+                { recommended: verdict.recommended },
+                'Do not sign yet. Install version {recommended} or newer with the vendor update tool, then reconnect and unlock the device.',
             )
             : t(
                 'screen.HwFirmwareBanner.doNotSignLatestFirmware',
