@@ -19,6 +19,7 @@ const routeSources = import.meta.glob(
         '../../../packages/core/src/shared/routes/ContractsList.jsx',
         '../../../packages/core/src/shared/routes/DispensersList.jsx',
         '../../../packages/core/src/shared/routes/StakeDetail.jsx',
+        '!../../../packages/core/src/i18n/locales/en/**/*.test-only.js',
     ],
     { query: '?raw', import: 'default', eager: true },
 );

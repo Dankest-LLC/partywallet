@@ -15,7 +15,10 @@ import { t } from '../../../packages/core/src/i18n/index.js';
 import { en } from '../../../packages/core/src/i18n/locales/en/index.js';
 
 const sources = import.meta.glob(
-    '../../../packages/core/src/shared/**/*.{js,jsx}',
+    [
+        '../../../packages/core/src/shared/**/*.{js,jsx}',
+        '!../../../packages/core/src/i18n/locales/en/**/*.test-only.js',
+    ],
     { query: '?raw', import: 'default', eager: true },
 );
 

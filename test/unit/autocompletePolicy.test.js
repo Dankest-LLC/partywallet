@@ -16,7 +16,11 @@ import { en } from '../../packages/core/src/i18n/locales/en/index.js';
 
 const traverse = _traverse.default || _traverse;
 const sources = import.meta.glob(
-    ['../../packages/**/*.jsx', '!../../packages/**/node_modules/**'],
+    [
+        '../../packages/**/*.jsx',
+        '!../../packages/**/node_modules/**',
+        '!../../packages/core/src/i18n/locales/en/**/*.test-only.js',
+    ],
     { query: '?raw', import: 'default', eager: true },
 );
 

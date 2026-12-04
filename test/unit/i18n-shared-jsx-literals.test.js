@@ -15,12 +15,18 @@ import { en } from '../../packages/core/src/i18n/locales/en/index.js';
 import { findViolations } from '../../tools/eslint/rules/no-jsx-literal-strings.js';
 
 const sharedSources = import.meta.glob(
-    '../../packages/core/src/shared/**/*.jsx',
+    [
+        '../../packages/core/src/shared/**/*.jsx',
+        '!../../packages/core/src/i18n/locales/en/**/*.test-only.js',
+    ],
     { query: '?raw', import: 'default', eager: true },
 );
 
 const extensionSources = import.meta.glob(
-    '../../packages/extension/src/**/*.jsx',
+    [
+        '../../packages/extension/src/**/*.jsx',
+        '!../../packages/core/src/i18n/locales/en/**/*.test-only.js',
+    ],
     { query: '?raw', import: 'default', eager: true },
 );
 
@@ -29,12 +35,16 @@ const shellSources = import.meta.glob(
         '../../packages/desktop/renderer/**/*.jsx',
         '../../packages/web/src/**/*.jsx',
         '!../../packages/web/src/style-guide/**',
+        '!../../packages/core/src/i18n/locales/en/**/*.test-only.js',
     ],
     { query: '?raw', import: 'default', eager: true },
 );
 
 const uiSources = import.meta.glob(
-    '../../packages/core/src/ui/**/*.jsx',
+    [
+        '../../packages/core/src/ui/**/*.jsx',
+        '!../../packages/core/src/i18n/locales/en/**/*.test-only.js',
+    ],
     { query: '?raw', import: 'default', eager: true },
 );
 
