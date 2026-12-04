@@ -8,7 +8,7 @@ const messages = {
     'commandPalette.commandPalette.closeCommandPalette': 'コマンドパレットを閉じる',
     'commandPalette.commandPalette.searchActionsTokensContacts': 'アクション、トークン、連絡先を検索…',
     'commandPalette.commandPalette.searchCommands': 'コマンドを検索',
-    'commandPalette.commandPalette.esc': '終了',
+    'commandPalette.commandPalette.esc': 'エスケープ',
     'commandPalette.commandPalette.shortcut': 'コマンド/コントロール+K',
     'commandPalette.commandPalette.commands': 'コマンド',
     'commandPalette.commandPalette.noMatchesFor': '一致するものはありません: “',
