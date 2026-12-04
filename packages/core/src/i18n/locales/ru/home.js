@@ -117,6 +117,19 @@ const messages = {
     "home.wide.nft.worthLastSale": "Примерно {value} по цене последней продажи.",
     "home.filter.searchAll": "Поиск монет, токенов и NFT…",
     "home.filter.searchAllByName": "Поиск монет, токенов и NFT по названию",
+    "home.homeCouldntLoadBalancesReason": "Не удалось загрузить балансы. {reason}",
+    "home.homeCouldntLoadBalancesTryAgain": "Не удалось загрузить балансы. Повторите попытку.",
+    "home.homeCouldntRefreshBalancesRateLimited": "Не удалось обновить балансы. Сервис попросил кошелёк делать запросы реже. Повторите попытку через некоторое время.",
+    "home.homeCouldntRefreshBalancesTryAgain": "Не удалось обновить балансы. Повторите попытку.",
+    "home.homeFailedToLoadWallets": "Не удалось загрузить кошельки.",
+    "home.homeHideCount": "Скрыть {count}",
+    "home.homeLikelySpamTokensDetected": "{count, plural, one {Обнаружен # токен, похожий на спам} other {Обнаружено токенов, похожих на спам: #}}. Скрыть все?",
+    "home.homeLoadBalances": "загрузить балансы",
+    "home.homeNetworkActionNeedsConnection": "Для действия «{label}» требуется подключение к сети.",
+    "home.homeNoWalletsFound": "Кошельки не найдены.",
+    "home.homeRefreshBalances": "обновить балансы",
+    "home.homeRefreshingBalances": "Обновление балансов",
+    "home.homeSavedBalancesAfterError": "{error} Показаны балансы, сохранённые при последней успешной синхронизации.",
 };
 
 export default messages;

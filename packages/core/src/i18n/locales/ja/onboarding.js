@@ -43,6 +43,38 @@ const messages = {
     'onboarding.OnboardingStartDemoError': 'デモモードを開始できませんでした。',
     'onboarding.OnboardingConfirmDemoClearedError': 'デモウォレットが消去されたことを確認できませんでした。再読み込みして、もう一度お試しください。',
     'onboarding.OnboardingClearDemoError': 'デモウォレットを消去できませんでした。',
+    'onboarding.importWalletAcknowledgeBackupWarning':
+        'この秘密鍵をインポートする前に、バックアップに関する警告を確認してください。',
+    'onboarding.importWalletCouldntAllocateDrawingContext': '2D描画コンテキストを確保できませんでした。',
+    'onboarding.importWalletCouldntImportPrivateKey':
+        'その秘密鍵をインポートできませんでした。鍵とネットワークを確認してから、{tryAgain}。',
+    'onboarding.importWalletTryAgainLower': 'もう一度お試しください',
+    'onboarding.importWalletCouldntLoadDroppedImage': 'ドロップされた画像を読み込めませんでした。',
+    'onboarding.importWalletCouldntReadFile':
+        'そのファイルを読み込めませんでした。別のファイルを選択して、もう一度お試しください。',
+    'onboarding.importWalletCouldntReadQrCode':
+        'その画像からQRコードを読み取れませんでした。別の画像を選択するか、「QRをスキャン」を使用してください。',
+    'onboarding.importWalletDroppedImageHasNoDimensions':
+        'ドロップされた画像にはデコード可能なサイズ情報がありません。',
+    'onboarding.importWalletEnterRecoveryPhrase': 'リカバリーフレーズを入力してください。',
+    'onboarding.importWalletImageQrRequiresBarcodeDetector':
+        '画像のQRコードを読み取るには、BarcodeDetectorに対応したブラウザが必要です。ChromeまたはEdgeを使用するか、代わりに「QRをスキャン」ボタンを使用してください。',
+    'onboarding.importWalletImportedWallet': 'インポートしたウォレット',
+    'onboarding.importWalletNoQrCodeInDroppedImage':
+        'ドロップされた画像にQRコードが見つかりません。別の画像を選択するか、「QRをスキャン」を使用してください。',
+    'onboarding.importWalletPasswordMinimumLength':
+        'パスワードは{minimum}文字以上にしてください。',
+    'onboarding.importWalletPrivateKeyImportUnavailable':
+        'このアプリ環境では秘密鍵のインポートを利用できません。',
+    'onboarding.importWalletRestoredPublishedLabels':
+        '公開済みラベルから、{labelState, select, both {{contacts, plural, one {連絡先#件} other {連絡先#件}}と{labels, plural, one {アドレスラベル#件} other {アドレスラベル#件}}を復元しました} contacts {{contacts, plural, one {連絡先#件} other {連絡先#件}}を復元しました} other {{labels, plural, one {アドレスラベル#件} other {アドレスラベル#件}}を復元しました}}。',
+    'onboarding.importWalletUnsupportedDroppedFile':
+        'ここにドロップできるのは、プレーンテキストファイル（.txt / .asc）またはQR画像（.png / .jpg）のみです。',
+    'onboarding.importWalletWalletImportedButCouldntContinue':
+        'ウォレットはインポートされましたが、アプリを続行できませんでした。もう一度お試しください。',
+    'onboarding.importWalletWalletNameMaximumLength':
+        'ウォレット名は{maximum}文字以内にしてください。',
+    'onboarding.importWalletWifPrivateKeyRequired': 'WIF秘密鍵を入力してください。',
 };
 
 export default messages;

@@ -15,7 +15,7 @@ const messages = {
     'screen.routeRegistry.manageToken': 'Токен',
     'screen.routeRegistry.marketTrade': 'Торговля',
     'screen.routeRegistry.pairPartner': 'Использовать другой телефон для подписания',
-    'screen.routeRegistry.pairSigner': 'Подключить аппаратный кошелёк',
+    'screen.routeRegistry.pairSigner': 'Аппаратный кошелёк',
     'screen.routeRegistry.signPsbt': 'Подписать транзакцию',
     'screen.routeRegistry.tokenDetail': 'Токен',
     'screen.routeRegistry.verifySignature': 'Проверить подпись',

@@ -112,6 +112,19 @@ const messages = {
     'home.wide.nft.worthLastSale': 'Aproximadamente {value} en la última venta.',
     'home.filter.searchAll': 'Buscar monedas, tokens y NFT…',
     'home.filter.searchAllByName': 'Buscar monedas, tokens y NFT por nombre',
+    'home.homeCouldntLoadBalancesReason': 'No se pudieron cargar los saldos. {reason}',
+    'home.homeCouldntLoadBalancesTryAgain': 'No se pudieron cargar los saldos. Inténtalo de nuevo.',
+    'home.homeCouldntRefreshBalancesRateLimited': 'No se pudieron actualizar los saldos. El servicio pidió a la cartera que redujera la frecuencia de las solicitudes. Inténtalo de nuevo dentro de un momento.',
+    'home.homeCouldntRefreshBalancesTryAgain': 'No se pudieron actualizar los saldos. Inténtalo de nuevo.',
+    'home.homeFailedToLoadWallets': 'No se pudieron cargar las carteras.',
+    'home.homeHideCount': 'Ocultar {count}',
+    'home.homeLikelySpamTokensDetected': '{count, plural, one {Se detectó # token probablemente no deseado} other {Se detectaron # tokens probablemente no deseados}}. ¿Ocultarlos en bloque?',
+    'home.homeLoadBalances': 'cargar saldos',
+    'home.homeNetworkActionNeedsConnection': '{label} requiere una conexión de red.',
+    'home.homeNoWalletsFound': 'No se encontraron carteras.',
+    'home.homeRefreshBalances': 'actualizar saldos',
+    'home.homeRefreshingBalances': 'Actualizando saldos',
+    'home.homeSavedBalancesAfterError': '{error} Se muestran los saldos guardados de la última sincronización realizada correctamente.',
 };
 
 export default messages;

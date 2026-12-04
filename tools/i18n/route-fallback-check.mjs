@@ -8,7 +8,7 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
-const BRANDS = new Set(['XChain', 'XChain Wallet', 'Bitcoin', 'Litecoin', 'Dogecoin']);
+const BRANDS = new Set(['XChain', 'XChain Wallet', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Counterparty']);
 const COPY_TICKERS = new Set(['BUY', 'SELL', 'MAX', 'NEW']);
 
 function normalize(text) {

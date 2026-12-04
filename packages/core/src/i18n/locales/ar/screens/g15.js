@@ -74,7 +74,7 @@ const messages = {
     'screen.WalletDetails.exitDemoFailed': 'تعذر الخروج من الوضع التجريبي.',
     'screen.WalletDetails.walletListUnavailable': 'الدالة messaging.listWallets غير متاحة في بيئة التشغيل هذه.',
     'screen.WalletDetails.walletNotFound': 'لم يتم العثور على المحفظة.',
-    'screen.WalletDetails.freewalletLegacy': 'فري والت (كاونتر والت القديمة)',
+    'screen.WalletDetails.freewalletLegacy': 'FreeWallet (Counterwallet القديمة)',
     'screen.WalletDetails.showRecoveryPhrase': 'عرض عبارة الاسترداد',
     'screen.WalletDetails.passphraseDisabled': 'معطلة',
     'screen.WalletDetails.passphraseStored': 'مخزنة',

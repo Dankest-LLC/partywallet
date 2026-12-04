@@ -817,6 +817,8 @@ describe('translations', () => {
             ['history.title', 'tokenDetail.tabs.history', 'walletMenu.row.history'],
             // The wallet menu reuses the label the same destination carries elsewhere.
             ['home.addresses', 'walletMenu.row.addresses'],
+            // Home and the signing approval each report the same wallet-list load failure.
+            ['home.homeFailedToLoadWallets', 'screen.SignApproval.failedToLoadWallets'],
             // The wallet menu reuses the label the same destination carries elsewhere.
             ['home.lockWallet', 'walletMenu.row.lock'],
             // The wallet menu reuses the label the same destination carries elsewhere.

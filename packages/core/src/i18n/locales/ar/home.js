@@ -122,6 +122,21 @@ const messages = {
     'home.wide.nft.worthLastSale': 'حوالي {value} عند البيع الأخير.',
     'home.filter.searchAll': 'ابحث عن العملات والرموز والرموز غير القابلة للاستبدال...',
     'home.filter.searchAllByName': 'ابحث عن العملات والرموز والرموز غير القابلة للاستبدال بالاسم',
+    'home.homeCouldntLoadBalancesReason': 'تعذّر تحميل الأرصدة. {reason}',
+    'home.homeCouldntLoadBalancesTryAgain': 'تعذّر تحميل الأرصدة. حاول مرة أخرى.',
+    'home.homeCouldntRefreshBalancesRateLimited': 'تعذّر تحديث الأرصدة. طلبت الخدمة من المحفظة الإبطاء. حاول مرة أخرى بعد قليل.',
+    'home.homeCouldntRefreshBalancesTryAgain': 'تعذّر تحديث الأرصدة. حاول مرة أخرى.',
+    'home.homeFailedToLoadWallets': 'فشل تحميل المحافظ.',
+    'home.homeHideCount': 'إخفاء {count}',
+    'home.homeLikelySpamTokensDetected':
+        '{count, plural, one {تم اكتشاف رمز مميز واحد يُحتمل أنه غير مرغوب فيه} other {تم اكتشاف # من الرموز المميزة التي يُحتمل أنها غير مرغوب فيها}}. إخفاؤها دفعة واحدة؟',
+    'home.homeLoadBalances': 'تحميل الأرصدة',
+    'home.homeNetworkActionNeedsConnection': 'يتطلب {label} اتصالاً بالشبكة.',
+    'home.homeNoWalletsFound': 'لم يتم العثور على محافظ.',
+    'home.homeRefreshBalances': 'تحديث الأرصدة',
+    'home.homeRefreshingBalances': 'جارٍ تحديث الأرصدة',
+    'home.homeSavedBalancesAfterError':
+        '{error} يتم عرض الأرصدة المحفوظة من آخر مزامنة ناجحة.',
 };
 
 export default messages;

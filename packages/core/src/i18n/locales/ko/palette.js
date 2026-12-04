@@ -77,7 +77,7 @@ const messages = {
     'palette.createAdvanced.title': "고급 작업",
     'palette.createAdvanced.subtitle': "작업을 직접 작성",
     'palette.tradeSwap.title': "스왑",
-    'palette.tradeSwap.subtitle': "한 토큰을 다른 토큰으로 전량 교환",
+    'palette.tradeSwap.subtitle': "한 토큰을 다른 토큰으로 교환, 전체 체결 또는 미체결",
     'palette.tradeOrder.title': "주문 만들기",
     'palette.tradeOrder.subtitle': "설정한 가격으로 거래",
     'palette.tradeCoinpay.title': "주문 결제",

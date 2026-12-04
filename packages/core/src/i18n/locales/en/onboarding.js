@@ -45,7 +45,6 @@ const messages = {
     'onboarding.connectHardwareWallet': 'Connect Hardware Wallet',
     'onboarding.settingUpDemo': 'Setting Up Demo…',
     'onboarding.tryInDemoMode': 'Try Demo',
-
     'onboarding.OnboardingYourWallet': 'Your Wallet',
     'onboarding.OnboardingYourWalletBody':
         "XChain Platform gives you a self-custodial wallet. Your assets stay on their blockchains, and your keys authorize each transaction. XChain Platform can't access or freeze your funds.",
@@ -64,6 +63,36 @@ const messages = {
     'onboarding.OnboardingConfirmDemoClearedError':
         "Couldn't confirm the demo wallet was cleared. Reload and try again.",
     'onboarding.OnboardingClearDemoError': "Couldn't clear the demo wallet.",
+    'onboarding.importWalletAcknowledgeBackupWarning':
+        'Acknowledge the backup warning before importing this private key.',
+    'onboarding.importWalletCouldntAllocateDrawingContext': "Couldn't allocate a 2D drawing context.",
+    'onboarding.importWalletCouldntImportPrivateKey':
+        "Couldn't import that private key. Check the key and the network, then {tryAgain}.",
+    'onboarding.importWalletTryAgainLower': 'try again',
+    'onboarding.importWalletCouldntLoadDroppedImage': "Couldn't load the dropped image.",
+    'onboarding.importWalletCouldntReadFile':
+        "Couldn't read that file. Choose another file and try again.",
+    'onboarding.importWalletCouldntReadQrCode':
+        "Couldn't read a QR code from that image. Choose another image or use Scan QR.",
+    'onboarding.importWalletDroppedImageHasNoDimensions': 'Dropped image has no decodable dimensions.',
+    'onboarding.importWalletEnterRecoveryPhrase': 'Enter a recovery phrase.',
+    'onboarding.importWalletImageQrRequiresBarcodeDetector':
+        'Image-QR decoding requires a browser with BarcodeDetector support. Try Chrome or Edge, or use the Scan QR button instead.',
+    'onboarding.importWalletImportedWallet': 'Imported Wallet',
+    'onboarding.importWalletNoQrCodeInDroppedImage':
+        'No QR code found in the dropped image. Choose another image or use Scan QR.',
+    'onboarding.importWalletPasswordMinimumLength': 'Password must be at least {minimum} characters.',
+    'onboarding.importWalletPrivateKeyImportUnavailable':
+        "Private-key import isn't available in this shell.",
+    'onboarding.importWalletRestoredPublishedLabels':
+        '{labelState, select, both {Restored {contacts, plural, one {# contact} other {# contacts}} and {labels, plural, one {# address label} other {# address labels}}} contacts {Restored {contacts, plural, one {# contact} other {# contacts}}} other {Restored {labels, plural, one {# address label} other {# address labels}}}} from your published labels.',
+    'onboarding.importWalletUnsupportedDroppedFile':
+        'Only plain-text files (.txt / .asc) or QR images (.png / .jpg) can be dropped here.',
+    'onboarding.importWalletWalletImportedButCouldntContinue':
+        "The wallet was imported, but the app couldn't continue. Try again.",
+    'onboarding.importWalletWalletNameMaximumLength':
+        'Wallet name must be {maximum} characters or fewer.',
+    'onboarding.importWalletWifPrivateKeyRequired': 'WIF private key is required.',
 };
 
 addEnglish(messages);
