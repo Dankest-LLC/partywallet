@@ -16,6 +16,7 @@ import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/routes.js';
 import '../../i18n/locales/en/screens/g03.js';
 import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/pinned13.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/verifySignature.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -526,7 +527,7 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
                 )}
                 <div className={styles.actions}>
                     <Button type="button" onClick={handleBuildAnother}>{t('screen.BroadcastForm.announceAnother', {}, 'Announce Another')}</Button>
-                    <Button type="button" variant="success" icon={<Icon.CheckIcon />} onClick={onDone || onBack}>Done</Button> {/* i18n-ignore: test/unit/routes/resultDoneGreen.test.js */}
+                    <Button type="button" variant="success" icon={<Icon.CheckIcon />} onClick={onDone || onBack}>{t('common.done')}</Button>
                 </div>
             </FormPage>,
         );
@@ -693,10 +694,13 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
                 revealKey={sectionErrorKey('message')}
                 summary={messageSummary}
             >
-            {/* i18n-ignore: test/unit/routes/BroadcastForm.test.jsx pins this copy */}
             <Textarea
                 label={t('verifySignature.message', {}, 'Message')}
-                help="Plain text recorded on-chain with this transaction. Anyone can read it, and it cannot be edited or removed later."
+                help={t(
+                    'screen.BroadcastForm.messageHelp',
+                    undefined,
+                    'Plain text recorded on-chain with this transaction. Anyone can read it, and it cannot be edited or removed later.',
+                )}
                 required
                 rows={4}
                 maxLength={MAX_BROADCAST_MESSAGE_LENGTH}

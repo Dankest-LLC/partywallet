@@ -45,6 +45,7 @@ import '../../i18n/locales/en/addressList.js';
 import '../../i18n/locales/en/routes.js';
 import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 import { nativeFeeForFeelessAction } from '../../flows/feeBearingActions.js';
 import { useActionForm } from '../hooks/useActionForm.js';
 import { useOwnerActionLane } from '../hooks/useOwnerActionLane.js';
@@ -250,8 +251,7 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
     function refuseMemo(value) {
         const trimmedMemo = value.trim();
         if (trimmedMemo.includes('|') || trimmedMemo.includes(';')) {
-            // i18n-ignore: test/unit/routes/AddressPreferencesForm.memoDelimiter.test.jsx pins this wording
-            setFormError('Memo cannot contain "|" or ";".');
+            setFormError(t('screen.pinned22.memoDelimiter', undefined, 'Memo cannot contain "|" or ";".'));
             markError('memo');
             return true;
         }

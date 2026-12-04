@@ -38,6 +38,7 @@ import '../../i18n/locales/en/history.js';
 import '../../i18n/locales/en/screens/g09.js';
 import '../../i18n/locales/en/screens/g13.js';
 import '../../i18n/locales/en/screens/g15.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 import '../../i18n/locales/en/send.js';
 import styles from './TokenPicker.module.css';
 
@@ -62,8 +63,7 @@ function tokenSelectionLabel(row) {
 }
 
 function slowChainMessage(chain) {
-    // i18n-ignore: test/unit/routes/TokenPicker.slowChain.test.jsx pins this copy
-    return `${chain} is not responding. Its assets appear when it answers.`;
+    return t('screen.pinned22.slowChain', { chain }, '{chain} is not responding. Its assets appear when it answers.');
 }
 
 function withoutRenderedChainLabels(rows) {
@@ -591,8 +591,7 @@ export function TokenPicker({
                 }
                 setPlatformResults(sortByChainThenAsset(found));
                 if (lookups.some(({ failed }) => failed)) {
-                    // i18n-ignore: test/unit/routes/TokenPicker.behavior.test.jsx pins this copy
-                    setPlatformError('Could not search all platform tokens. Try again.');
+                    setPlatformError(t('screen.pinned22.platformTokenSearchFailed', undefined, 'Could not search all platform tokens. Try again.'));
                 }
             } finally {
                 if (!cancelled) setPlatformBusy(false);

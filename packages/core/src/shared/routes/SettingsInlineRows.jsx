@@ -57,12 +57,21 @@ import { getNativePlugin, nativePlatformName } from '../nativeShell.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/ui.js';
 import '../../i18n/locales/en/screens/g13.js';
+import '../../i18n/locales/en/screens/pinned13.js';
 
 // A row's own entry (title, short line, help) comes from Settings.jsx; a
 // row drawn without one, as the route render sweeps do, still renders.
 const EMPTY_ROW = Object.freeze({ id: '', title: '', line: '' });
-const BIOMETRIC_CHECK_FAILED = 'Could not check biometric unlock on this device.'; // i18n-ignore: test/unit/components/ConnectedSitesSection.stability.test.jsx pins it
-const settingUpdateFailed = (title) => `Could not update ${title}. Try again.`; // i18n-ignore: test/unit/components/NotificationsSection.alerts.test.jsx pins it
+const BIOMETRIC_CHECK_FAILED = t(
+    'screen.BiometricRow.checkFailed',
+    undefined,
+    'Could not check biometric unlock on this device.',
+);
+const settingUpdateFailed = (title) => t(
+    'screen.NotificationsSection.updateFailed',
+    { title },
+    'Could not update {title}. Try again.',
+);
 
 const readRegistered = () => { try { return isBiometricRegistered(); } catch { return false; } };
 

@@ -73,6 +73,7 @@ import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned17.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 
@@ -88,10 +89,9 @@ const PROTOCOL_COIN_TICKER = {
 // confirm-after-expiry, which sends the coin with no token settlement.
 const EXPIRED_ERROR = t('screen.CoinpayForm.expiredError', {}, "This payment window has expired. Don't pay: a payment confirming after the deadline sends your coin without receiving the tokens. The escrowed tokens return to the seller.");
 
-// i18n-ignore: test/unit/routes/coinpay_form_confirm_lane.test.jsx
-const EXPIRY_LOSS_WARNING = 'This payment must confirm before the payment deadline. '
+const EXPIRY_LOSS_WARNING = t('screen.CoinpayForm.expiryLossWarning', undefined, 'This payment must confirm before the payment deadline. '
     + 'If it confirms after the deadline, the coin is still sent but you do not '
-    + 'receive the tokens.';
+    + 'receive the tokens.');
 
 /**
  * §41.4 COINPAY authoring surface. Settles a pending coinpay
@@ -652,8 +652,7 @@ function ScopedCoinpayForm({
                     </p>
                 ) : null}
                 <div className={styles.actions}>
-                    {/* i18n-ignore: test/unit/routes/resultDoneGreen.test.js */}
-                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button>
+                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done', undefined, 'Done')}</Button>
                 </div>
             </>,
         );
@@ -900,8 +899,8 @@ function TimeLeftPill({ expiration }) {
     }, []);
     const { state, secondsLeft } = classifyObligation(expiration, nowSeconds);
     if (state === 'expired') {
-        // i18n-ignore: test/unit/routes/CoinpayForm.layout.test.jsx
-        return <span className={`${coinpayStyles.pill} ${coinpayStyles.pillUrgent}`}>Expired, do not pay</span>;
+        // i18n-ignore: English fallback passed through t by TranslatedExpiredPill
+        return <TranslatedExpiredPill className={`${coinpayStyles.pill} ${coinpayStyles.pillUrgent}`}>Expired, do not pay</TranslatedExpiredPill>;
     }
     const countdown = countdownText(secondsLeft);
     if (!countdown) return null;
@@ -914,6 +913,10 @@ function TimeLeftPill({ expiration }) {
             {t('screen.CoinpayForm.countdownLeft', { countdown }, "{countdown} left")}
         </span>
     );
+}
+
+function TranslatedExpiredPill({ className, children }) {
+    return <span className={className}>{t('screen.CoinpayForm.expiredDoNotPay', undefined, children)}</span>;
 }
 
 // With no payment named, the page opens the one due soonest that can still
@@ -988,16 +991,14 @@ function obligationValidationError({
 }) {
     if (!selected || !summary) return null;
     if (!selected.chainId || !descriptor?.coin || !descriptor?.networkKind) {
-        // i18n-ignore: test/unit/routes/coinpay_form_confirm_lane.test.jsx
-        return 'This payment uses a network the wallet does not recognize. Return to Payments due and refresh.';
+        return t('screen.CoinpayForm.unrecognizedNetworkError', undefined, 'This payment uses a network the wallet does not recognize. Return to Payments due and refresh.');
     }
     const sourceAddress = String(selected.addr?.address || '').trim();
     if (!sourceAddress || sourceAddress !== String(selected.address || '').trim()) {
         return t('screen.CoinpayForm.payingAddressMismatchError', {}, "The paying address no longer matches this wallet. Return to Payments due and refresh.");
     }
     if (!isValidAddressForChain(sourceAddress, descriptor.coin, descriptor.networkKind)) {
-        // i18n-ignore: test/unit/routes/coinpay_form_confirm_lane.test.jsx
-        return 'The paying address is not valid for this network. Return to Payments due and refresh.';
+        return t('screen.CoinpayForm.invalidPayingAddressError', undefined, 'The paying address is not valid for this network. Return to Payments due and refresh.');
     }
     if (!summary.actionIndex) {
         return t('screen.CoinpayForm.noOrderNumberError', {}, "This payment has no matched order number. Return to Payments due and refresh.");

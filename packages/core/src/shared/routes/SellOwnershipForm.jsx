@@ -55,6 +55,7 @@ import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g11.js';
+import '../../i18n/locales/en/screens/pinned13.js';
 import { customFeeReviewStop } from '../../flows/feeEstimate.js';
 import styles from './IssueTokenForm.module.css';
 import inputStyles from '../../ui/Input.module.css';
@@ -88,8 +89,11 @@ const PROTOCOL_COIN_TICKER = {
 
 // Named so the form can tell which section a validation error is in.
 const EXPIRATION_ERROR = t('screen.sellOwnershipForm.expirationInvalid', undefined, 'Expiration must be a whole number of blocks.');
-// i18n-ignore: test/unit/routes/SellOwnershipForm.render.test.jsx pins it
-const MEMO_SEPARATOR_ERROR = 'Memo cannot contain "|" or ";".';
+const MEMO_SEPARATOR_ERROR = t(
+    'screen.SellOwnershipForm.memoSeparatorError',
+    undefined,
+    'Memo cannot contain "|" or ";".',
+);
 
 /**
  * Sell-ownership surface: lists a token's ownership (the asset name) for
@@ -235,8 +239,11 @@ export function SellOwnershipForm({ walletId, onBack, chainId: initialChainId, t
                 if (!cancelled) {
                     setAddressLoad({
                         ...pendingLoad,
-                        // i18n-ignore: test/unit/routes/SellOwnershipForm.render.test.jsx pins it
-                        error: 'Could not load your addresses. Check your connection and try again.',
+                        error: t(
+                            'screen.SellOwnershipForm.addressLoadFailed',
+                            undefined,
+                            'Could not load your addresses. Check your connection and try again.',
+                        ),
                     });
                 }
             });
@@ -551,7 +558,7 @@ export function SellOwnershipForm({ walletId, onBack, chainId: initialChainId, t
             });
             setResult(r);
             setPassword('');
-            setStage('done'); // i18n-ignore: test/unit/routes/SellOwnershipForm.render.test.jsx pins it
+            setStage('done'); // i18n-ignore: internal state-machine stage token
         } catch (err) {
             if (isUserRejection(err)) return;
             setFormError(submitFailureMessage(err, {
@@ -639,7 +646,7 @@ export function SellOwnershipForm({ walletId, onBack, chainId: initialChainId, t
             return;
         }
         submitPendingRef.current = false;
-        setStage('review'); // i18n-ignore: test/unit/routes/SellOwnershipForm.render.test.jsx pins it
+        setStage('review'); // i18n-ignore: internal state-machine stage token
     }
 
     async function handleSubmit(event) {
@@ -650,7 +657,7 @@ export function SellOwnershipForm({ walletId, onBack, chainId: initialChainId, t
         if (!isWatcherMode && hw && hwStatus !== 'available') return;
 
         submitPendingRef.current = true;
-        setStage('submitting'); // i18n-ignore: test/unit/routes/SellOwnershipForm.render.test.jsx pins it
+        setStage('submitting'); // i18n-ignore: internal state-machine stage token
         setSubmitError(null);
         try {
             const action = saleAction;
@@ -701,7 +708,7 @@ export function SellOwnershipForm({ walletId, onBack, chainId: initialChainId, t
                     : await messaging.orderAction({ ...base, password });
             }
             setResult(r);
-            setStage('done'); // i18n-ignore: test/unit/routes/SellOwnershipForm.render.test.jsx pins it
+            setStage('done'); // i18n-ignore: internal state-machine stage token
         } catch (err) {
             const bad = err?.name === 'InvalidPasswordError';
             // A native-fee refusal arrives as wire wording ("native-coin
@@ -712,7 +719,7 @@ export function SellOwnershipForm({ walletId, onBack, chainId: initialChainId, t
                 chainId,
                 coinTicker, mandatory: nativeFee.mandatory, fallback: err?.message || t('screen.CrossChainSwapForm.signFailed', undefined, 'Sign failed.'),
             }));
-            setStage('review'); // i18n-ignore: test/unit/routes/SellOwnershipForm.render.test.jsx pins it
+            setStage('review'); // i18n-ignore: internal state-machine stage token
             if (!isWatcherMode && !hw) {
                 passwordRef.current?.focus();
                 passwordRef.current?.select();
@@ -725,7 +732,7 @@ export function SellOwnershipForm({ walletId, onBack, chainId: initialChainId, t
     function handleBuildAnother() {
         setResult(null);
         setSubmitError(null);
-        setStage('form'); // i18n-ignore: test/unit/routes/SellOwnershipForm.render.test.jsx pins it
+        setStage('form'); // i18n-ignore: internal state-machine stage token
     }
 
     // Header title switches to "Review sale" once the user leaves the form stage.
@@ -736,7 +743,7 @@ export function SellOwnershipForm({ walletId, onBack, chainId: initialChainId, t
         <PageHeader
             nested={stage === 'review' || stage === 'submitting'}
             onBack={stage === 'review'
-                ? () => { setSubmitError(null); setStage('form'); } // i18n-ignore: test/unit/routes/SellOwnershipForm.render.test.jsx pins it
+                ? () => { setSubmitError(null); setStage('form'); } // i18n-ignore: internal state-machine stage token
                 : onBack}
             backDisabled={stage === 'submitting'}
             title={headerTitle}
@@ -806,7 +813,7 @@ export function SellOwnershipForm({ walletId, onBack, chainId: initialChainId, t
                 onAcknowledge={() => {}}
                 canApprove={stage === 'review'}
                 onApprove={() => handleSubmit({ preventDefault() {} })}
-                onReject={() => { setStage('form'); setSubmitError(null); }} // i18n-ignore: test/unit/routes/SellOwnershipForm.render.test.jsx pins it
+                onReject={() => { setStage('form'); setSubmitError(null); }} // i18n-ignore: internal state-machine stage token
                 decoded={legacyDecoded}
                 chainLabel={descriptor?.displayName || chainId}
                 screenVariant={variant}
@@ -946,10 +953,10 @@ export function SellOwnershipForm({ walletId, onBack, chainId: initialChainId, t
                     if (sel.chainId !== chainId) return;
                     // The network coin means native payment; anything else is a token.
                     if (sel.kind === 'native') {
-                        setGetMode('coin'); // i18n-ignore: test/unit/routes/SellOwnershipForm.render.test.jsx pins it
+                        setGetMode('coin'); // i18n-ignore: internal asset-picker mode token
                         setGetTick('');
                     } else {
-                        setGetMode('token'); // i18n-ignore: test/unit/routes/SellOwnershipForm.render.test.jsx pins it
+                        setGetMode('token'); // i18n-ignore: internal asset-picker mode token
                         setGetTick(String(sel.tick || ''));
                     }
                     setTokenPickerOpen(false);

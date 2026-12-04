@@ -64,7 +64,6 @@ import { useNativeExitRoot } from '../hooks/useNativeExitRoot.js';
 import styles from './Locked.module.css';
 import { t } from '../../i18n/index.js';
 
-const BIOMETRIC_PASSWORD_FALLBACK = t('locked.LockedBiometricUnavailable', {}, 'Biometric unlock is unavailable. Use your wallet password.');
 const ForgotPassword = onDemandComponent(
     () => import('./ForgotPassword.jsx'),
     'ForgotPassword',
@@ -308,7 +307,7 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
                 const available = Boolean(ok) && isBiometricRegistered();
                 setBiometricAvailable(available);
                 if (!available) {
-                    setError(BIOMETRIC_PASSWORD_FALLBACK);
+                    setError(t('locked.LockedBiometricUnavailable', {}, 'Biometric unlock is unavailable. Use your wallet password.'));
                     inputRef.current?.focus();
                 }
             }
@@ -620,7 +619,7 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
             // End the biometric path after any refusal so cancellations,
             // lockouts, and changed enrollment cannot reopen prompt loops.
             setBiometricAvailable(false);
-            setError(BIOMETRIC_PASSWORD_FALLBACK);
+            setError(t('locked.LockedBiometricUnavailable', {}, 'Biometric unlock is unavailable. Use your wallet password.'));
             if (err?.name !== 'BiometricCancelledError') haptic.error();
             finishFailedUnlock();
         } finally {

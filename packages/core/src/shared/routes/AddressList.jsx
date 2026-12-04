@@ -43,6 +43,7 @@ import '../../i18n/locales/en/confirmStandard.js';
 import '../../i18n/locales/en/ui.js';
 import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g13.js';
+import '../../i18n/locales/en/screens/pinned16.js';
 import { useSignerReady } from '../hooks/useSignerReady.js';
 import { useRecordRevision } from '../hooks/useRecordRevision.js';
 import { useProtectedScreen } from '../utils/screenGuard.js';
@@ -130,8 +131,11 @@ export function deleteAddressMessage({ record, holdings = [], balanceStatus = 'l
     if (derived && onDevice) {
         parts.push(t('screen.AddressList.hardwareKeySafe', undefined, "Its key stays on your hardware wallet, so it isn't lost: Add address > Generate re-derives the lowest missing address before any new one."));
     } else if (derived) {
-        // i18n-ignore: test/unit/routes/addressListDeleteGuard.test.jsx pins this wording
-        parts.push('Its key comes from your recovery phrase, so it is not lost: Add address > Generate re-derives the lowest missing address before any new one.');
+        parts.push(t(
+            'screen.AddressList.recoveryPhraseKeySafe',
+            undefined,
+            'Its key comes from your recovery phrase, so it is not lost: Add address > Generate re-derives the lowest missing address before any new one.',
+        ));
     } else if (record?.source === 'watch-only') {
         parts.push(t('screen.AddressList.watchOnlyKeySafe', undefined, 'Another phone holds its key, so this address can be added again from its address string.'));
     } else {
@@ -580,8 +584,11 @@ export function AddressList({
                 setAddressesByChain(byChain || {});
             })
             .catch((err) => {
-                // i18n-ignore: test/unit/routes/addressListErrorCopy.test.jsx pins this wording
-                if (!cancelled) setLoadError(userFacingMessage(err, 'Could not load the addresses for this wallet. Try again.'));
+                if (!cancelled) setLoadError(userFacingMessage(err, t(
+                    'screen.AddressList.loadFailed',
+                    undefined,
+                    'Could not load the addresses for this wallet. Try again.',
+                )));
             });
         return () => { cancelled = true; };
     }, [walletId, readAccountId, messaging, reloadKey]);
@@ -1103,8 +1110,11 @@ export function AddressList({
                 announce(t('screen.AddressList.labelSaved', undefined, 'Address label saved.'));
                 return true;
             } catch (err) {
-                // i18n-ignore: test/unit/routes/addressListErrorCopy.test.jsx pins this wording
-                setLoadError(userFacingMessage(err, 'Could not save that label. Try again.'));
+                setLoadError(userFacingMessage(err, t(
+                    'screen.AddressList.labelSaveFailed',
+                    undefined,
+                    'Could not save that label. Try again.',
+                )));
                 return false;
             } finally {
                 setLabelSaving(false);
@@ -1197,8 +1207,11 @@ export function AddressList({
                     });
                 }
             } catch (err) {
-                // i18n-ignore: test/unit/routes/addressListErrorCopy.test.jsx pins this wording
-                setLoadError(userFacingMessage(err, 'Could not delete that address. Try again.'));
+                setLoadError(userFacingMessage(err, t(
+                    'screen.AddressList.deleteFailed',
+                    undefined,
+                    'Could not delete that address. Try again.',
+                )));
             } finally {
                 setDetailAction(null);
             }
@@ -1222,8 +1235,11 @@ export function AddressList({
                 // fixed, but any future rejection from this call arrives the
                 // same way - a flow name and an internal - so the copy is
                 // guarded here rather than left to the next one.
-                // i18n-ignore: test/unit/routes/addressListErrorCopy.test.jsx pins this wording
-                setLoadError(userFacingMessage(err, 'Could not switch to that address. Try again.'));
+                setLoadError(userFacingMessage(err, t(
+                    'screen.AddressList.switchFailed',
+                    undefined,
+                    'Could not switch to that address. Try again.',
+                )));
             } finally {
                 setDetailAction(null);
             }

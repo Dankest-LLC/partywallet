@@ -40,6 +40,7 @@ import '../../i18n/locales/en/airdrop.js';
 import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned16.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useDemoGuard } from '../hooks/useDemoGuard.jsx';
 import { useSettings } from '../hooks/useSettings.js';
@@ -111,8 +112,11 @@ export function callbackTermsError(info, payoutDivisibility = null) {
     const callbackAmount = String(info?.callbackAmount ?? '').trim();
     const callbackBlock = String(info?.callbackBlock ?? '').trim();
     if (!callbackTick || !callbackAmount || !callbackBlock) {
-        // i18n-ignore: test/unit/routes/CallbackForm.test.jsx
-        return 'This token does not have a complete callback configuration.';
+        return t(
+            'screen.CallbackForm.incompleteConfiguration',
+            undefined,
+            'This token does not have a complete callback configuration.',
+        );
     }
     const tickError = tickerReferenceError(callbackTick, { noun: t('issue.callbackTick', {}, "Callback token") });
     if (tickError) return tickError;
@@ -615,8 +619,11 @@ export function CallbackForm({ walletId, onBack, initialChainId, initialTick, in
             descriptor.networkKind,
         )) {
             setErrorSection('from');
-            // i18n-ignore: test/unit/routes/CallbackForm.test.jsx
-            setFormError('The selected source address is not valid for this network.');
+            setFormError(t(
+                'screen.CallbackForm.invalidSourceAddress',
+                undefined,
+                'The selected source address is not valid for this network.',
+            ));
             return false;
         }
         if (!ticker) {
@@ -712,8 +719,10 @@ export function CallbackForm({ walletId, onBack, initialChainId, initialTick, in
             setCurrentHeight(height);
             const freshBlock = Number(freshInfo.callbackBlock);
             if (height < freshBlock) {
-                // i18n-ignore: test/unit/routes/CallbackForm.test.jsx
-                return `Callback is not allowed until block ${String(freshBlock)}. The network is at ${String(height)}.`;
+                return t('screen.CallbackForm.blockPending', {
+                    block: String(freshBlock),
+                    height: String(height),
+                }, 'Callback is not allowed until block {block}. The network is at {height}.');
             }
             if (typeof messaging?.tokenHolderSummary !== 'function') {
                 return t('screen.CallbackForm.refreshPayoutError', {}, "Couldn't refresh the callback payout. Try again.");
@@ -760,14 +769,19 @@ export function CallbackForm({ walletId, onBack, initialChainId, initialTick, in
             // floor within balance proves nothing and Approve stops here.
             if (freshSummary.partial !== false) {
                 setSummary(freshSummary);
-                // i18n-ignore: test/unit/routes/CallbackForm.holderPayoutAtApprove.test.jsx
-                return `The callback payout is at least ${formatWithThousands(freshSummary.totalPayout)} ${freshInfo.callbackTick}, and this wallet cannot read every holder, so it cannot confirm this address holds enough ${freshInfo.callbackTick} to cover it.`;
+                return t('screen.CallbackForm.partialPayoutUnverifiable', {
+                    payout: formatWithThousands(freshSummary.totalPayout),
+                    ticker: freshInfo.callbackTick,
+                }, 'The callback payout is at least {payout} {ticker}, and this wallet cannot read every holder, so it cannot confirm this address holds enough {ticker} to cover it.');
             }
             setSummary(freshSummary);
             return null;
         } catch {
-            // i18n-ignore: test/unit/routes/CallbackForm.test.jsx, test/unit/routes/callbackRecheckAtApprove.test.jsx
-            return 'Could not refresh callback terms, block height, and payout. Try again.';
+            return t(
+                'screen.CallbackForm.refreshFailed',
+                undefined,
+                'Could not refresh callback terms, block height, and payout. Try again.',
+            );
         }
     }
 

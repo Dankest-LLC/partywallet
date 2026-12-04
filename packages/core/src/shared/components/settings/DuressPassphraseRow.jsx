@@ -53,6 +53,7 @@ import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/settings.js';
 import '../../../i18n/locales/en/verifySignature.js';
 import '../../../i18n/locales/en/screens/g02a.js';
+import '../../../i18n/locales/en/screens/pinned13.js';
 
 // `direct` is the Duress passphrase page of its own: with no passphrase set it
 // lands straight on the form (no Set button first, no Cancel; Back leaves).
@@ -116,8 +117,11 @@ export function DuressPassphraseRow({ direct = false } = {}) {
                 setError(t('screen.DuressPassphraseRow.currentPasswordIncorrect', {}, 'Current wallet password is incorrect.'));
             } else {
                 retryRef.current = attemptSet;
-                // i18n-ignore: test/unit/components/LockSettingsRows.test.jsx
-                setError(userFacingMessage(err, 'Could not save the duress passphrase.'));
+                setError(userFacingMessage(err, t(
+                    'screen.DuressPassphraseRow.saveFailed',
+                    undefined,
+                    'Could not save the duress passphrase.',
+                )));
             }
         } finally {
             setBusy(false);

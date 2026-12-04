@@ -1,4 +1,5 @@
 import '../../i18n/locales/en/screens/g16.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 import { t } from '../../i18n/index.js';
 // Copyright © 2025–2026 Dankest, LLC
 // Based on XChain Platform by Dankest, LLC – https://dankest.llc
@@ -20,14 +21,12 @@ export const RESUME_PICK_REASONS = Object.freeze([
 ]);
 
 const RESUME_PICK_MESSAGES = Object.freeze({
-    // i18n-ignore: test/unit/utils/resumePickMessage.test.js pins this wording
-    not_resumable: 'This upload has ended and cannot be continued.',
+    not_resumable: t('screen.pinned22.uploadEnded', undefined, 'This upload has ended and cannot be continued.'),
     chain_mismatch: t("screen.resumePickMessage.chainMismatch", {}, "Switch to the network this upload started on."),
     source_mismatch: t("screen.multipartFailureMessage.RESUMESOURCEMISMATCH0", {}, "Continue this upload from the address that started it."),
     gate_mismatch: t("screen.resumePickMessage.gateMismatch", {}, "A gated upload continues only from Gated publish. A public one continues only from Publish file or Attach Artwork."),
     file_mismatch: t("screen.multipartFailureMessage.RESUMEORIGINALMISMATCH0", {}, "Choose the same file you started this upload with."),
-    // i18n-ignore: test/unit/utils/resumePickMessage.test.js pins this wording
-    read_failed: 'The picked file could not be read. Choose it again.',
+    read_failed: t('screen.pinned22.pickedFileReadFailed', undefined, 'The picked file could not be read. Choose it again.'),
 });
 
 export function resumePickMessage(reason) {
