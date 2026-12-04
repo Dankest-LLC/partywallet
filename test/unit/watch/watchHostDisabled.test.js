@@ -76,7 +76,9 @@ describe('watch host disabled publishing', () => {
             update,
         };
         render(React.createElement(WatchSection));
-        fireEvent.click(screen.getByRole('switch', { name: 'Show wallet on watch' }));
+        const toggle = screen.getByRole('switch', { name: 'Show wallet on watch' });
+        expect(toggle).toBeChecked();
+        fireEvent.click(toggle);
 
         await waitFor(() => expect(watchBridge.sendSnapshot).toHaveBeenCalledTimes(2));
         expect(update).toHaveBeenCalledOnce();
