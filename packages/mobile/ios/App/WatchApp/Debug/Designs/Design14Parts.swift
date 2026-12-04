@@ -5,218 +5,332 @@
 import SwiftUI
 import UIKit
 
-enum D14Mode {
+enum D14Screen {
+    @MainActor
+    static func content(screen: String, model: RootViewModel) -> AnyView? {
+        let snapshot = model.snapshot
+
+        switch screen {
+        case "balances-fiat":
+            return AnyView(D14Balances(
+                snapshot: snapshot,
+                mode: .fiat,
+                hidesAmounts: false,
+                initialLayout: .list,
+                initialSelectedIndex: 0
+            ))
+        case "balances-units":
+            return AnyView(D14Balances(
+                snapshot: snapshot,
+                mode: .units,
+                hidesAmounts: false,
+                initialLayout: .coins,
+                initialSelectedIndex: 0
+            ))
+        case "balances-capped":
+            return AnyView(D14Balances(
+                snapshot: snapshot,
+                mode: .fiat,
+                hidesAmounts: false,
+                initialLayout: .coins,
+                initialSelectedIndex: 2
+            ))
+        case "hidden-amounts":
+            return AnyView(D14Balances(
+                snapshot: snapshot,
+                mode: .fiat,
+                hidesAmounts: true,
+                initialLayout: .list,
+                initialSelectedIndex: 0
+            ))
+        default:
+            return nil
+        }
+    }
+}
+
+struct D14Canvas: View {
+    let content: AnyView
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            content
+        }
+        .fontDesign(.rounded)
+    }
+}
+
+private enum D14Layout {
     case list
     case coins
 }
 
-struct D14ModeChip: View {
-    let mode: D14Mode
+private struct D14Balances: View {
+    let snapshot: Snapshot?
+    let mode: WatchUnitsMode
+    let hidesAmounts: Bool
+    @State private var layout: D14Layout
+    @State private var selectedIndex: Int
 
-    private var label: String {
-        mode == .coins ? "List" : "Coins"
-    }
-
-    private var symbol: String {
-        mode == .coins ? "list.bullet" : "circle.grid.3x3.fill"
+    init(
+        snapshot: Snapshot?,
+        mode: WatchUnitsMode,
+        hidesAmounts: Bool,
+        initialLayout: D14Layout,
+        initialSelectedIndex: Int
+    ) {
+        self.snapshot = snapshot
+        self.mode = mode
+        self.hidesAmounts = hidesAmounts
+        _layout = State(initialValue: initialLayout)
+        _selectedIndex = State(initialValue: initialSelectedIndex)
     }
 
     var body: some View {
-        Label(label, systemImage: symbol)
-            .font(.system(size: 10, weight: .bold, design: .rounded))
-            .foregroundStyle(.white.opacity(0.9))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(Color.white.opacity(0.12), in: Capsule())
+        switch layout {
+        case .list:
+            D14BalanceList(
+                snapshot: snapshot,
+                mode: mode,
+                hidesAmounts: hidesAmounts,
+                onSwitch: { layout = .coins }
+            )
+        case .coins:
+            D14CoinStage(
+                snapshot: snapshot,
+                mode: mode,
+                hidesAmounts: hidesAmounts,
+                selectedIndex: $selectedIndex,
+                onSwitch: { layout = .list }
+            )
+        }
     }
 }
 
-struct D14BalanceList: View {
+private struct D14BalanceList: View {
     let snapshot: Snapshot?
     let mode: WatchUnitsMode
+    let hidesAmounts: Bool
+    let onSwitch: () -> Void
 
     private var total: String {
-        guard snapshot?.hidden != true else { return "••••" }
+        if hidesAmounts { return "••••" }
         guard let snapshot else { return "" }
         return mode == .fiat ? snapshot.totals.fiatText : snapshot.totals.unitsText
     }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(spacing: 5) {
-                HStack(alignment: .top, spacing: 6) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(snapshot?.walletName ?? "Wallet")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        Text(total)
-                            .font(.system(size: 20, weight: .heavy, design: .rounded))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.58)
+        VStack(spacing: 2) {
+            D14ModeHeader(
+                total: total,
+                switchTitle: "Coins",
+                action: onSwitch
+            )
+            ScrollView {
+                LazyVStack(spacing: 5) {
+                    ForEach(snapshot?.rows ?? [], id: \.id) { row in
+                        D14BalanceRow(row: row, mode: mode, hidesAmount: hidesAmounts)
                     }
-                    Spacer(minLength: 3)
-                    D14ModeChip(mode: .list)
+                    if snapshot?.capped == true {
+                        Label("More on phone", systemImage: "iphone")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 4)
+                    }
                 }
-                .padding(.bottom, 2)
-
-                ForEach(snapshot?.rows ?? [], id: \.id) { row in
-                    D14BalanceRow(
-                        row: row,
-                        mode: mode,
-                        hidden: snapshot?.hidden == true
-                    )
-                }
-
-                if snapshot?.capped == true {
-                    Label("More on phone", systemImage: "iphone")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 3)
-                }
+                .padding(.leading, 7)
+                .padding(.trailing, 3)
+                .padding(.bottom, 12)
             }
-            .padding(.horizontal, 7)
-            .padding(.bottom, 8)
+            .scrollIndicators(.visible)
         }
-        .scrollIndicators(.visible)
     }
 }
 
-struct D14BalanceRow: View {
+private struct D14BalanceRow: View {
     let row: SnapshotRow
     let mode: WatchUnitsMode
-    let hidden: Bool
+    let hidesAmount: Bool
 
+    private var ink: D14Ink { D14Ink(hex: row.tickerColor) }
     private var amount: String {
-        guard !hidden else { return "••••" }
+        if hidesAmount { return "••••" }
         return mode == .fiat ? row.fiatText : row.amountText
     }
 
     var body: some View {
-        let ink = D14Ink(hex: row.tickerColor)
         HStack(spacing: 8) {
             D14Coin(row: row, imageData: nil, diameter: 34, muted: false)
             VStack(alignment: .leading, spacing: 0) {
-                Text(row.displayName).font(.system(size: 14, weight: .semibold))
-                Text(row.tick).font(.system(size: 10)).foregroundStyle(ink.glow)
+                Text(row.displayName)
+                    .font(.system(size: 14, weight: .semibold))
+                    .lineLimit(1)
+                Text(row.tick)
+                    .font(.system(size: 10))
+                    .foregroundStyle(ink.glow)
             }
             Spacer(minLength: 4)
             Text(amount)
                 .font(.system(size: 13, weight: .bold, design: .rounded))
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
         }
         .padding(.vertical, 2)
     }
 }
 
-struct D14CoinFocus: View {
+private struct D14CoinStage: View {
     let snapshot: Snapshot?
     let mode: WatchUnitsMode
-    @State private var currentIndex: Int
+    let hidesAmounts: Bool
+    @Binding var selectedIndex: Int
+    let onSwitch: () -> Void
 
-    init(snapshot: Snapshot?, mode: WatchUnitsMode, startIndex: Int) {
-        self.snapshot = snapshot
-        self.mode = mode
-        _currentIndex = State(initialValue: startIndex)
-    }
-
-    private var rows: [SnapshotRow] {
-        snapshot?.rows ?? []
-    }
-
-    private var selectedIndex: Int {
-        min(max(currentIndex, 0), max(rows.count - 1, 0))
-    }
-
-    private var selectedRow: SnapshotRow? {
-        rows.indices.contains(selectedIndex) ? rows[selectedIndex] : nil
-    }
-
+    private var rows: [SnapshotRow] { snapshot?.rows ?? [] }
+    private var safeIndex: Int { min(selectedIndex, max(rows.count - 1, 0)) }
+    private var row: SnapshotRow? { rows.indices.contains(safeIndex) ? rows[safeIndex] : nil }
+    private var ink: D14Ink { D14Ink(hex: row?.tickerColor ?? "#F7931A") }
     private var amount: String {
-        guard snapshot?.hidden != true else { return "••••" }
-        guard let selectedRow else { return "" }
-        return mode == .fiat ? selectedRow.fiatText : selectedRow.amountText
+        if hidesAmounts { return "••••" }
+        guard let row else { return "" }
+        return mode == .fiat ? row.fiatText : row.amountText
+    }
+    private var total: String {
+        if hidesAmounts { return "••••" }
+        guard let snapshot else { return "" }
+        return mode == .fiat ? snapshot.totals.fiatText : snapshot.totals.unitsText
     }
 
     var body: some View {
         GeometryReader { proxy in
-            let ink = D14Ink(hex: selectedRow?.tickerColor ?? "#F7931A")
             ZStack {
                 D14Glow(color: ink.glow, strength: 0.5)
                 VStack(spacing: 2) {
-                    HStack {
-                        Text(selectedRow?.displayName ?? snapshot?.walletName ?? "Wallet")
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
-                        D14ModeChip(mode: .coins)
-                    }
-                    .padding(.horizontal, 7)
-
+                    D14ModeHeader(total: total, switchTitle: "List", action: onSwitch)
                     Spacer(minLength: 0)
                     D14Coin(
-                        row: selectedRow,
+                        row: row,
                         imageData: nil,
-                        diameter: proxy.size.width < 190 ? 82 : 98,
+                        diameter: proxy.size.width < 190 ? 76 : 88,
                         muted: false
                     )
+                    Text(row?.displayName ?? "Wallet")
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .lineLimit(1)
                     Text(amount)
-                        .font(.system(size: proxy.size.width < 190 ? 21 : 25,
+                        .font(.system(size: proxy.size.width < 190 ? 21 : 24,
                                       weight: .heavy, design: .rounded))
                         .monospacedDigit()
+                        .minimumScaleFactor(0.65)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.62)
-                    Spacer(minLength: 0)
-
-                    D14Filmstrip(rows: rows, currentIndex: $currentIndex)
-                }
-                .padding(.top, 1)
-                .padding(.bottom, 3)
-            }
-        }
-    }
-}
-
-struct D14Filmstrip: View {
-    let rows: [SnapshotRow]
-    @Binding var currentIndex: Int
-
-    var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    let isCurrent = index == currentIndex
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            currentIndex = index
-                        }
-                    } label: {
-                        D14Coin(
-                            row: row,
-                            imageData: nil,
-                            diameter: isCurrent ? 32 : 22,
-                            muted: !isCurrent
-                        )
-                        .padding(3)
-                        .overlay {
-                            if isCurrent {
-                                Circle().stroke(.white.opacity(0.9), lineWidth: 2)
-                            }
+                    HStack(spacing: 4) {
+                        Text("\(safeIndex + 1) of \(max(rows.count, 1))")
+                        if let change = row?.changeText {
+                            Text("•")
+                            Text(change)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.58))
+                    Spacer(minLength: 0)
+                    D14CoinStrip(rows: rows, selectedIndex: $selectedIndex)
+                        .frame(height: 34)
                 }
             }
-            .frame(minHeight: 38)
-            .padding(.horizontal, 2)
         }
-        .contentMargins(.horizontal, -6, for: .scrollContent)
-        .scrollIndicators(.hidden)
     }
 }
 
-struct D14Coin: View {
+private struct D14ModeHeader: View {
+    let total: String
+    let switchTitle: String
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: -1) {
+                Text("Wallet total")
+                    .font(.system(size: 9, weight: .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.55))
+                Text(total)
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 2)
+            Button(action: action) {
+                HStack(spacing: 3) {
+                    Image(systemName: switchTitle == "List" ? "list.bullet" : "circle.grid.2x2.fill")
+                    Text(switchTitle)
+                }
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(Color.white.opacity(0.13), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Show \(switchTitle.lowercased())")
+        }
+        .padding(.horizontal, 7)
+    }
+}
+
+private struct D14CoinStrip: View {
+    let rows: [SnapshotRow]
+    @Binding var selectedIndex: Int
+
+    private let offsets = Array(-3...3)
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    ForEach(offsets, id: \.self) { offset in
+                        if let index = rowIndex(at: offset) {
+                            let row = rows[index]
+                            let selected = offset == 0
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.18)) {
+                                    selectedIndex = index
+                                }
+                            } label: {
+                                D14Coin(row: row, imageData: nil,
+                                        diameter: selected ? 28 : 22, muted: false)
+                                    .overlay {
+                                        if selected {
+                                            Circle()
+                                                .stroke(.white, lineWidth: 2)
+                                                .padding(-3)
+                                        }
+                                    }
+                                    .frame(width: 32, height: 32)
+                            }
+                            .buttonStyle(.plain)
+                            .id(offset)
+                            .accessibilityLabel(row.displayName)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }
+                }
+                .padding(.horizontal, 2)
+            }
+            .scrollIndicators(.hidden)
+            .onAppear {
+                proxy.scrollTo(0, anchor: .center)
+            }
+        }
+    }
+
+    private func rowIndex(at offset: Int) -> Int? {
+        guard !rows.isEmpty else { return nil }
+        return (selectedIndex + offset % rows.count + rows.count) % rows.count
+    }
+}
+
+private struct D14Coin: View {
     let row: SnapshotRow?
     let imageData: Data?
     let diameter: CGFloat
@@ -232,7 +346,8 @@ struct D14Coin: View {
             )
             Circle().fill(Color.black.opacity(0.34)).padding(4)
             Circle().fill(
-                RadialGradient(colors: [ink.fill, ink.deep], center: .topLeading, startRadius: 2, endRadius: diameter)
+                RadialGradient(colors: [ink.fill, ink.deep], center: .topLeading,
+                               startRadius: 2, endRadius: diameter)
             )
             .padding(7)
             if let image {
@@ -252,7 +367,7 @@ struct D14Coin: View {
     }
 }
 
-struct D14Glow: View {
+private struct D14Glow: View {
     let color: Color
     let strength: Double
 
@@ -267,7 +382,7 @@ struct D14Glow: View {
     }
 }
 
-struct D14Ink {
+private struct D14Ink {
     let fill: Color
     let deep: Color
     let glow: Color

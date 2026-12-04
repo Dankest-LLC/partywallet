@@ -6,7 +6,13 @@ import SwiftUI
 
 struct Design14: WatchDesign {
     func view(screen: String, model: RootViewModel) -> AnyView? {
-        nil
+        if let content = D14Screen.content(screen: screen, model: model) {
+            return AnyView(
+                D14Canvas(content: content)
+                    .toolbar(.hidden, for: .navigationBar)
+            )
+        }
+        return Design5().view(screen: screen, model: model)
     }
 }
 #endif
