@@ -36,6 +36,7 @@ import '@xchain-wallet/core/i18n/locales/en/screens/g01a.js';
 import '@xchain-wallet/core/i18n/locales/en/screens/g02b.js';
 import '@xchain-wallet/core/i18n/locales/en/screens/g11.js';
 import '@xchain-wallet/core/i18n/locales/en/screens/g13.js';
+import '@xchain-wallet/core/i18n/locales/en/screens/pinned09.js';
 import { PanicSignStatus, usePanicFreeze } from '@xchain-wallet/core/shared/safety/PanicFreezeNotice.jsx';
 import { PANIC_SURFACE_REJECT_ONLY } from '@xchain-wallet/core/shared/safety/panicNotice.js';
 import { amountLabel, barePsbtSendPresentation } from '@xchain-wallet/core/shared/components/PsbtIntentPanel.jsx';
@@ -318,8 +319,11 @@ export function SignApproval({ id, kind, payload, onReject }) {
                         setWatchOnlyBlocked(true);
                         setError(WATCH_ONLY_SIGNING_MESSAGE);
                     } else {
-                        // i18n-ignore: test/unit/approval/signApprovalCoverageBranches.test.jsx test/unit/approval/signApprovalFailures.test.jsx
-                        setError('The requested signing account is not available in this wallet.');
+                        setError(t(
+                            'screen.SignApproval.signingAccountUnavailable',
+                            undefined,
+                            'The requested signing account is not available in this wallet.',
+                        ));
                     }
                     return;
                 }
@@ -493,8 +497,13 @@ export function SignApproval({ id, kind, payload, onReject }) {
         if (!chainId || !psbtHexForSign) {
             setPsbtIntent({
                 loading: false,
-                // i18n-ignore: test/unit/approval/signApprovalFailures.test.jsx
-                error: !chainId ? 'No chain specified. Cannot decode this transaction.' : null,
+                error: !chainId
+                    ? t(
+                        'screen.SignApproval.noChainForTransaction',
+                        undefined,
+                        'No chain specified. Cannot decode this transaction.',
+                    )
+                    : null,
                 decomposed: null,
                 ownAddresses: new Set(),
                 action: null,
@@ -840,19 +849,38 @@ export function SignApproval({ id, kind, payload, onReject }) {
             || !!unexplainedOutput
         );
     const unreadableWhy = describeUnreadableReason(psbtIntent.actionDecodeReason);
+    const translatedUnreadableWhy = translateUnreadableReason(unreadableWhy);
     const psbtFailureText = psbtPayloadMissing
         ? t('extension.sign.psbtMissing')
         : psbtIntent.error
-            // i18n-ignore: test/unit/approval/signApprovalPsbtConfirm.test.jsx
-            ? userFacingMessage(psbtIntent.error, 'This transaction could not be read.')
+            ? userFacingMessage(
+                psbtIntent.error,
+                t(
+                    'screen.SignApproval.transactionUnreadable',
+                    undefined,
+                    'This transaction could not be read.',
+                ),
+            )
             : isUnreadableActionReason(psbtIntent.actionDecodeReason)
-                // i18n-ignore: test/unit/approval/signApprovalPsbtConfirm.test.jsx
-                ? `The XChain action inside this transaction could not be read${unreadableWhy ? ` because ${unreadableWhy}` : ''}.`
+                ? translatedUnreadableWhy
+                    ? t(
+                        'screen.SignApproval.xchainActionUnreadableBecause',
+                        { reason: translatedUnreadableWhy },
+                        'The XChain action inside this transaction could not be read because {reason}.',
+                    )
+                    : t(
+                        'screen.SignApproval.xchainActionUnreadable',
+                        undefined,
+                        'The XChain action inside this transaction could not be read.',
+                    )
                 : psbtDescriptionFailed
                     ? t('screen.SignApproval.actionNotExplained', {}, "The action inside this transaction couldn't be explained safely.")
                     : barePaymentExpected && !barePayment
-                        // i18n-ignore: test/unit/approval/signApprovalPsbtIntent.test.jsx
-                        ? 'This coin payment contains an output the wallet cannot explain safely.'
+                        ? t(
+                            'screen.SignApproval.coinPaymentUnexplainedOutput',
+                            undefined,
+                            'This coin payment contains an output the wallet cannot explain safely.',
+                        )
                         : kind === 'signPsbt' && psbtIntent.decomposed && psbtFeeSats === null
                             ? t('screen.psbtSignForm.feeUnverified', {}, "The wallet couldn't verify this transaction's network fee.")
                             : psbtSighashFailure
@@ -1539,8 +1567,13 @@ function formatApprovalFee(requestedFee, nativeTicker, formatNativeFee) {
     });
 }
 
-// i18n-ignore: test/unit/approval/signApprovalCoSign.test.jsx
-const COSIGN_UNREADABLE = 'This co-sign request could not be read.';
+function coSignUnreadableText() {
+    return t(
+        'screen.SignApproval.coSignUnreadable',
+        undefined,
+        'This co-sign request could not be read.',
+    );
+}
 
 /**
  * The alert's first sentence when the co-sign preview failed. Copy written for
@@ -1550,9 +1583,10 @@ const COSIGN_UNREADABLE = 'This co-sign request could not be read.';
  * @returns {string}
  */
 function coSignErrorSentence(error) {
-    if (!error) return COSIGN_UNREADABLE;
-    const text = userFacingMessage(error, COSIGN_UNREADABLE);
-    return text === COSIGN_UNREADABLE ? text : `${COSIGN_UNREADABLE} ${text}`;
+    const unreadable = coSignUnreadableText();
+    if (!error) return unreadable;
+    const text = userFacingMessage(error, unreadable);
+    return text === unreadable ? text : `${unreadable} ${text}`;
 }
 
 /**
@@ -1564,15 +1598,31 @@ function coSignErrorSentence(error) {
  */
 function coSignUndecodedSentence(decodeReason) {
     const why = describeUnreadableReason(decodeReason);
-    return why
-        ? (
-            // i18n-ignore: test/unit/approval/signApprovalCoSign.test.jsx
-            `The action in this co-sign request could not be read because ${why}.`
+    const translatedWhy = translateUnreadableReason(why);
+    return translatedWhy
+        ? t(
+            'screen.SignApproval.coSignActionUnreadableBecause',
+            { reason: translatedWhy },
+            'The action in this co-sign request could not be read because {reason}.',
         )
-        : (
-            // i18n-ignore: test/unit/approval/signApprovalCoSign.test.jsx
-            'The action in this co-sign request could not be read.'
+        : t(
+            'screen.SignApproval.coSignActionUnreadable',
+            undefined,
+            'The action in this co-sign request could not be read.',
         );
+}
+
+function translateUnreadableReason(reason) {
+    if (reason === 'the action is written in a form this wallet cannot read yet') {
+        return t('screen.SignApproval.unreadableReason.unsupportedForm');
+    }
+    if (reason === 'the action is a type or version this wallet does not recognize') {
+        return t('screen.SignApproval.unreadableReason.unknownType');
+    }
+    if (reason === 'the action data is malformed') {
+        return t('screen.SignApproval.unreadableReason.malformed');
+    }
+    return null;
 }
 
 /**
