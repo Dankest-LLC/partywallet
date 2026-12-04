@@ -69,7 +69,7 @@ const messages = {
     'components.leftNav.hideSideMenu': '隐藏侧边菜单',
     'components.leftNav.showSideMenu': '显示侧边菜单',
     'components.leftNav.resizeSideMenu': '调整侧边菜单大小',
-    'components.leftNav.resizeSideMenuHint': '拖动以调整大小，或按主页键重置。',
+    'components.leftNav.resizeSideMenuHint': '拖动以调整大小，或按起始键重置。',
     'components.bottomTabBar.bottomNavigation': '底部导航',
     'components.bottomTabBar.switchWallet': '切换钱包',
     'components.contactsPickerScreen.contacts': '联系人',

@@ -19,7 +19,7 @@ const messages = {
         "허용됨: 이 주소에는 온체인 기록이 없으므로 누구든지 해당 주소에서 첫 번째 디스펜서를 열 수 있습니다.",
     'flows.dispenserAddress.origin':
         "허용됨: 보내는 주소가 이전에 이곳에서 디스펜서를 열었으므로 하나 더 열 수 있습니다.",
-    'flows.dispenserAddress.ownerOnly': "이 주소는 소유자가 디스펜서를 열 수만 있게 해줍니다.",
+    'flows.dispenserAddress.ownerOnly': "이 주소에서는 소유자만 디스펜서를 열 수 있습니다.",
     'flows.dispenserAddress.unknown':
         "이 주소가 디스펜서를 허용하는지 확인할 수 없습니다. 네트워크에서 결정하며, 거부되면 네트워크 수수료를 돌려받을 수 없습니다.",
 
@@ -30,7 +30,7 @@ const messages = {
     'flows.pairPartner.watcherHelp':
         "이 지갑은 내 코인을 표시하고 서명되지 않은 거래를 만듭니다. 동일한 복구 문구를 보유하고 오프라인으로 서명하는 다른 휴대전화와 페어링하세요.",
     'flows.pairPartner.signerHelp':
-        "이 지갑은 오프라인 거래에 서명합니다. 동일한 복구 문구가 있고 코인을 표시하는 다른 휴대폰과 페어링하세요.",
+        "이 지갑은 네트워크 연결 없이 거래에 서명합니다. 동일한 복구 문구가 있고 코인을 표시하는 다른 휴대폰과 페어링하세요.",
     'flows.pairPartner.modeMismatch':
         "두 휴대전화가 같은 역할로 설정되었습니다. 하나는 서명하고 다른 하나는 거래를 만들어야 하므로, 한쪽을 다른 역할로 다시 설정하세요.",
     'flows.pairPartner.noSharedChains':
@@ -52,7 +52,7 @@ const messages = {
     'flows.protocolFee.onlyWay':
         "이 네트워크에서는 {ticker}로만 프로토콜 수수료를 지불할 수 있습니다.",
     'flows.protocolFee.unverifiedNotice':
-        "금액은 정확하지만 네트워크가 계약 작업을 미리 확인하지 않으므로 이 작업의 승인 여부는 사전에 알 수 없습니다. 거부되어도 수수료는 지출됩니다.",
+        "금액은 정확하지만 네트워크가 컨트랙트 작업을 미리 확인하지 않으므로 이 작업의 승인 여부는 사전에 알 수 없습니다. 거부되어도 수수료는 지출됩니다.",
     'flows.protocolFee.toggleLabel': "{ticker}로 프로토콜 수수료 지불",
     'flows.protocolFee.toggleHelp': "이 작업에 대한 프로토콜 수수료를 지불하는 잔액을 선택합니다. 이 거래에서 전송된 {ticker} 또는 XCHAIN 잔액입니다.",
     'flows.feesCard.calculating': "계산 중",
@@ -80,7 +80,7 @@ const messages = {
     'flows.signRisk.multisig':
         "다중서명 기여는 명시적인 교차 확인이 필요합니다. 공동 서명자는 이 서명을 신뢰합니다.",
     'flows.signRisk.firstRecipient':
-        "첫 수신자입니다. 장치의 주소가 여기에 표시된 주소와 일치하는지 확인하세요.",
+        "처음 보내는 수신자입니다. 장치의 주소가 여기에 표시된 주소와 일치하는지 확인하세요.",
     'flows.signRisk.largeAmount':
         "큰 금액({amount}사토시)입니다. 기기에서 경로와 주소를 모두 확인하세요.",
 

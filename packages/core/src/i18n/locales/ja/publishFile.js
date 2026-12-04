@@ -8,7 +8,7 @@ const messages = {
     'publishFile.formLabel': 'ファイルを公開',
     'publishFile.reviewLabel': '公開内容を確認',
     'publishFile.queuedWhat': 'ファイルの公開',
-    'publishFile.loadNoAddress': 'どのネットワークにもまだアドレスがありません。先に「受信」でアドレスを生成してください。',
+    'publishFile.loadNoAddress': 'どのネットワークにもまだアドレスがありません。先に「受取」でアドレスを生成してください。',
     'publishFile.fileEmpty': 'このファイルは空です。',
     'publishFile.fileUnreadable': 'このファイルを読み取れませんでした。',
     'publishFile.fileTooLarge': 'このファイルは{size}です。このメタデータでは、チェーン上の上限は{cap}です。',

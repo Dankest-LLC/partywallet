@@ -59,7 +59,7 @@ const messages = {
     'actionsMenu.pairSignerLedgerOnly': 'Add a Ledger to this wallet. Trezor pairing is available in the XChain web and desktop wallets.',
     'actionsMenu.publishFileDescription': 'Store a file on the chain: public, or encrypted so only holders of your token can open it.',
     'actionsMenu.signMessageDescription': 'Sign an arbitrary message with one of your addresses to prove ownership.',
-    'actionsMenu.signPsbtDescription': 'Paste an unsigned transaction (hex / base64) and sign it with one of your keys.',
+    'actionsMenu.signPsbtDescription': 'Paste an unsigned transaction and sign it with one of your keys.',
     'actionsMenu.swapDescription': 'All-or-nothing token-pair swap (both sides complete together or neither does): no native coin, no follow-up payment needed.',
     'actionsMenu.sweepDescription': 'Move every token balance and ownership from one address to a destination, optionally force-closing its open offers.',
     'actionsMenu.title': 'All Actions',

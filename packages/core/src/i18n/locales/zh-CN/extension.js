@@ -27,7 +27,7 @@ const messages = {
     'extension.sign.signInAsHint': '选择此网站用于登录的已批准地址。',
     'extension.sign.noSignInAddress': '此网站没有可用于登录的地址。',
     'extension.sign.providerSignInAs': '登录身份',
-    'extension.sign.providerNoSignInAddress': '此网站没有可用于登录签名的地址。',
+    'extension.sign.providerNoSignInAddress': '此网站没有可用于登录的地址。',
     'extension.sign.passwordHint': '签名时必填。您的密码只会保留在此窗口中。',
     'extension.sign.feeSetBySite': '由网站设置{rate}',
     'extension.sign.alwaysAllow': '始终允许此网站。您可以在“已连接网站”中撤销。',

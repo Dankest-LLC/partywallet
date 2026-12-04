@@ -10,7 +10,7 @@ const messages = {
     'verifySignature.message': 'Mensagem',
     'verifySignature.messagePlaceholder': 'O texto exato que foi assinado',
     'verifySignature.signature': 'Assinatura',
-    'verifySignature.signaturePlaceholder': 'Bloco de assinatura em base64',
+    'verifySignature.signaturePlaceholder': 'Dados da assinatura em base64',
     'verifySignature.addressHelp': 'O endereço que produziu a assinatura.',
     'verifySignature.messageHelp': 'O texto exato que foi assinado, caractere por caractere.',
     'verifySignature.signatureHelp': 'A assinatura em base64 que o remetente compartilhou com você.',

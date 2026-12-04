@@ -48,7 +48,7 @@ const messages = {
     'screen.PairPartnerWallet.partnerCodeHelp': 'Код сопряжения, показанный другим кошельком. Вставьте его сюда или отсканируйте QR, чтобы связать два кошелька.',
     'screen.PairPartnerWallet.partnerCodeRequired': 'Вставьте или отсканируйте код сопряжения из другого кошелька.',
     'screen.PairPartnerWallet.pasteOtherWalletCode': 'Вставить код другого кошелька',
-    'screen.PairPartnerWallet.phoneSigner': 'Подписание на телефоне',
+    'screen.PairPartnerWallet.phoneSigner': 'Телефон для подписи',
     'screen.PairPartnerWallet.phonesPaired': 'Телефоны сопряжены',
     'screen.PairPartnerWallet.phoneSignerRoles': 'Роли телефонов при подписании',
     'screen.PairPartnerWallet.phraseTransferIntro': 'Один раз запишите фразу восстановления, затем отдельно введите её на каждом телефоне. Она не передаётся между ними.',

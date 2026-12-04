@@ -302,7 +302,7 @@ const messages = {
     "screen.MultisigCreate.someoneElse": "다른 사람",
     "screen.MultisigCreate.localOriginHint": "이 지갑의 소프트웨어 계정 또는 이 지갑과 페어링된 하드웨어 지갑입니다.",
     "screen.MultisigCreate.walletOriginHint": "다른 지갑의 계정 공개 키를 붙여 넣으세요.",
-    "screen.MultisigCreate.hardwareOriginHint": "오프라인 기기에서 서명하고 QR 코드나 파일로 트랜잭션을 옮깁니다.",
+    "screen.MultisigCreate.hardwareOriginHint": "파일 전송을 통해 서명합니다.",
     "screen.MultisigSendForm.couldNotLoadThisMultisig": "이 다중 서명을 불러오지 못했습니다.",
     "screen.MultisigSendForm.destinationRequiredError": "대상 주소를 입력하세요.",
     "screen.MultisigSendForm.amountRequiredError": "0 {ticker}보다 큰 수량을 입력하세요.",

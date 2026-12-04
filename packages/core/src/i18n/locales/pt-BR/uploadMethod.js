@@ -1,6 +1,6 @@
 const messages = {
     'uploadMethod.label': 'Método de envio',
-    'uploadMethod.help': 'Como o arquivo chega à cadeia. O envio por Taproot grava o arquivo inteiro em uma entrada Taproot, com uma transação de compromisso e outra de revelação, e custa menos. Padrão é o método original: arquivos pequenos usam uma saída de dados, e os maiores são divididos em saídas de script que uma segunda transação revela.',
+    'uploadMethod.help': 'Como o arquivo chega à cadeia. O envio por Taproot grava o arquivo inteiro em uma entrada Taproot, com uma transação de compromisso e outra de revelação, e tem o menor custo. Padrão é o método original: arquivos pequenos usam uma saída de dados, e os maiores são divididos em saídas de script que uma segunda transação revela.',
     'uploadMethod.taproot': 'Envio por Taproot',
     'uploadMethod.taprootDescription': 'Um compromisso seguido por uma revelação que carrega o arquivo inteiro.',
     'uploadMethod.standard': 'Padrão',

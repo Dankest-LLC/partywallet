@@ -13,7 +13,7 @@ const messages = {
     'actionsMenu.coinpayDescription': '通过支付币款完成已成交订单。',
     'actionsMenu.coinpayLabel': '支付已成交订单',
     'actionsMenu.contactsDescription': '本地地址簿：为交易对手添加标签，向已保存的接收方快速发起操作。',
-    'actionsMenu.cosignerAccountsDescription': '与自动代理共享一个 2-of-2 地址。自动代理会使用第二个密钥，共同签署每个符合您所设策略的请求。首发时仅支持 Bitcoin。',
+    'actionsMenu.cosignerAccountsDescription': '与自动代理共享一个 2-of-2 地址。此钱包会为每个符合您所设策略的请求共同签名。首发时仅支持 Bitcoin。',
     'actionsMenu.createOrderDescription': '按您设定的价格提交交易订单，以代币换代币或以代币换币（如 BTC），可选到期时间以及允许或阻止列表。',
     'actionsMenu.crossChainOrderDescription': '提交限价订单，用一条链上的代币换取另一条链上的代币。订单会在网络的订单簿中等待并自动成交，也可能分批成交。',
     'actionsMenu.crossChainSwapDescription': '发起兑换，用一条链上的代币换取另一条链上的代币。交易对手接受报价时，双方会同时结算（全有或全无）。',

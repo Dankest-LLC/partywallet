@@ -34,9 +34,9 @@ const messages = {
         '所有しているトークンをすべて検索できません。現在のアクセス用トークンは引き続き利用できます。',
     'gatedPublish.tokens.lookupPartial':
         '一部のトークンの所有権を確認できませんでした。トークン一覧が不完全な可能性があります。',
-    'gatedPublish.formHint.beforeToken': '次の保有者だけが読めるファイルを公開します:',
+    'gatedPublish.formHint.beforeToken': '次のトークン',
     'gatedPublish.formHint.afterToken':
-        'ファイルはネットワークへ送られる前に暗号化されます。トークンを通常どおり送信するたび、鍵も自動的に引き継がれます。',
+        'の保有者だけが読めるファイルを公開します。ファイルはネットワークへ送られる前に暗号化されます。トークンを通常どおり送信するたび、鍵も自動的に引き継がれます。',
     'gatedPublish.fileLimit': 'ファイル（最大{bytes}）',
     'gatedPublish.fileToPublish': '公開するファイル',
     'gatedPublish.titleField': 'タイトル',
@@ -56,8 +56,8 @@ const messages = {
     'gatedPublish.confirmNotice':
         '暗号化されたファイルはブロックチェーン上に永久に残り、{tick}保有者だけがロックを解除できます。',
     'gatedPublish.tokenHelp':
-        'このファイルのロックを解除できる保有者のトークンです。あなたが所有するトークンだけが表示されます。',
-    'gatedPublish.tokens.pickToken': 'このファイルのロックを解除できる保有者のトークンを選択してください。',
+        'その保有者がこのファイルのロックを解除できるトークンです。あなたが所有するトークンだけが表示されます。',
+    'gatedPublish.tokens.pickToken': 'その保有者がこのファイルのロックを解除できるトークンを選択してください。',
     'gatedPublish.tokens.noneSummary': 'アクセス制限付き',
     'gatedPublish.tokens.lookingUp': '所有しているトークンを検索しています…',
     'gatedPublish.tokens.lookupUnavailable': 'このウォレットでは、アクセス制限付き公開に使うトークンを検索できません。',

@@ -134,7 +134,7 @@ const messages = {
     'screen.psbtSignForm.bbqrReadFailed': 'Не удалось прочитать кадр транзакции BBQr. Отсканируйте его повторно.',
     'screen.psbtSignForm.bbqrMixed': 'Эти кадры BBQr относятся к разным транзакциям. Начните сканирование заново.',
     'screen.psbtSignForm.bbqrAssemblyFailed': 'Не удалось собрать транзакцию BBQr. Повторно отсканируйте все кадры.',
-    'screen.psbtSignForm.fileTooLarge': 'Файл транзакции слишком велик. Выберите файл .PSBT размером менее 2 MB.',
+    'screen.psbtSignForm.fileTooLarge': 'Файл транзакции слишком велик. Выберите файл .PSBT размером менее 2 МБ.',
     'screen.psbtSignForm.fileReadFailed': 'Не удалось прочитать файл транзакции. Выберите файл .PSBT, сохранённый как двоичный файл или текстовый код.',
     'screen.psbtSignForm.transactionFile': 'Файл транзакции',
     'screen.psbtSignForm.parseUnavailable': 'Эта версия кошелька не может читать вставленные транзакции.',

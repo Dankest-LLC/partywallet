@@ -56,7 +56,7 @@ const messages = {
     'actionDetail.field.failureDetails': '失敗の詳細',
     'actionDetail.field.output': '出力 {number}',
     'actionDetail.output.amountTo': '{amount} {tick} の送信先',
-    'actionDetail.help.networkFee': 'このトランザクションをブロックに収めるためにネットワークが課した料金です。ネットワークのコインで支払われます。',
+    'actionDetail.help.networkFee': 'このトランザクションをブロックに含めるためにネットワークが課した手数料です。ネットワークのコインで支払われます。',
     'actionDetail.help.total': '金額とネットワーク手数料の合計、つまりこのトランザクションでウォレットから差し引かれる全額です。',
     'actionDetail.contact.help': '連絡先でこのアドレスに付けた名前です。',
     'actionDetail.contact.nameRequired': '名前は必須です。',

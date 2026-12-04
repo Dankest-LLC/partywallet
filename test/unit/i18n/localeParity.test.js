@@ -27,4 +27,11 @@ describe('locale placeholder parity', () => {
         expect(placeholderGaps).toEqual([]);
         expect(unparsable).toEqual([]);
     });
+
+    it.each(localeCodes)('%s has no key English lacks', async (code) => {
+        const translated = await loadLocaleDictionary(code);
+
+        expect(translated).not.toBeNull();
+        expect(compareLocale({ english, translated }).extra).toEqual([]);
+    });
 });

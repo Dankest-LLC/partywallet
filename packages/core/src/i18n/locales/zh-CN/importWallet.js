@@ -88,7 +88,7 @@ const messages = {
     'importWallet.confirmPassword': '确认密码',
     'importWallet.confirmPasswordHelp': '再次输入相同密码以确认。',
     'importWallet.passphrase.toggle': '此钱包使用额外口令',
-    'importWallet.passphrase.helpBody': '此额外密钥会与助记词结合，用于重新创建同一个钱包。它在这里受密码保护；硬件钱包会要求您在设备上输入，并通过“配对硬件钱包”连接。',
+    'importWallet.passphrase.helpBody': '此额外口令会与助记词结合，用于重新创建同一个钱包。它在这里受密码保护；硬件钱包会要求您在设备上输入，并通过“配对硬件钱包”连接。',
     'importWallet.passphrase.label': '额外口令',
     'importWallet.passphrase.hint': '必须输入此口令才能派生出与原钱包相同的地址。',
     'importWallet.passphrase.empty': '请输入额外口令。如果此钱包未使用额外口令，请取消勾选。',

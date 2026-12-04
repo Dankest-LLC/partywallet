@@ -20,7 +20,7 @@ const messages = {
     'txTimeline.mempool.failedLabel': '失败',
     'txTimeline.mempool.droppedSub': '网络不再报告此交易，且交易未确认',
     'txTimeline.mempool.replacedLabel': '已替换',
-    'txTimeline.mempool.replacedSub': '您已用手续费更高的版本替换此交易',
+    'txTimeline.mempool.replacedSub': '您已用费用更高的版本替换此交易',
     'txTimeline.mempool.localFailureSub': '此次发送未到达网络。请查看交易详情中的失败原因，解决问题后重试',
     'txTimeline.mempool.acceptedLabel': '已接受',
     'txTimeline.mempool.acceptedSub': '区块开采时已收录',

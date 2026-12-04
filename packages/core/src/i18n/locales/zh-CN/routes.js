@@ -3,7 +3,7 @@
 import { addEnglish } from '../../store.js';
 const messages = {
     'routes.contractsList.myContracts': '我的合约',
-    'routes.dispensersList.myDispensers': '我的发放器',
+    'routes.dispensersList.myDispensers': '我的自动售卖器',
     'routes.stakeDetail.stakedWithRewards': '质押金额和奖励',
     'routes.contractDetail.key': '密钥',
     'routes.marketsList.loading': '正在加载市场',
@@ -48,7 +48,7 @@ const messages = {
     'routes.manageToken.mintSettings': '铸造设置',
     'routes.manageToken.lockSettings': '锁定设置',
     'routes.manageToken.destroy': '销毁',
-    'routes.manageToken.dispenser': '发放器',
+    'routes.manageToken.dispenser': '自动售卖器',
     'routes.manageToken.sellName': '出售所有权',
     'routes.manageToken.description': '描述',
     'routes.manageToken.artwork': '作品',
