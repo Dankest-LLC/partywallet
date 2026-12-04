@@ -40,7 +40,7 @@ const messages = {
     'palette.createDestroy.title': 'Destruir tokens',
     'palette.createDestroy.subtitle': 'Quemar suministro',
     'palette.createSweep.title': 'Barrer dirección',
-    'palette.createSweep.subtitle': 'Mover saldos, propiedades y depósitos a un solo destino',
+    'palette.createSweep.subtitle': 'Mover saldos, propiedades y depósitos en garantía a un solo destino',
     'palette.createBroadcast.title': 'Publicar un anuncio',
     'palette.createBroadcast.subtitle': 'Publicar un mensaje en la cadena',
     'palette.createOraclePrice.title': 'Publicar precio del oráculo',
