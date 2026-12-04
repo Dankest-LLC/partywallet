@@ -6,7 +6,6 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 gallery_dir="${WATCH_GALLERY_DIR:-$root/tmp/watch-gallery}"
-export PATH="/Users/jdog/.nvm/versions/node/v22.23.4/bin:$PATH"
 
 mkdir -p "$gallery_dir"
 gallery_dir="$(cd "$gallery_dir" && pwd)"
