@@ -128,6 +128,7 @@ import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g08.js';
 import '../../i18n/locales/en/screens/g14.js';
+import '../../i18n/locales/en/screens/pinned15.js';
 
 const NO_ACKNOWLEDGMENTS = new Set();
 const PROTOCOL_COIN_TICKER = { bitcoin: 'BTC', litecoin: 'LTC', dogecoin: 'DOGE' };
@@ -1001,8 +1002,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
             }
             if (isPositiveDecimal(supplyText)
                 && compareDecimalStrings(mintText, supplyText) === 1) {
-                // i18n-ignore: test/unit/routes/IssueTokenForm.initialMint.test.jsx
-                issues.push('Initial mint cannot be more than the max supply.');
+                issues.push(t('screen.issueTokenForm.initialMintExceedsSupply', undefined, 'Initial mint cannot be more than the max supply.'));
             }
         }
         const maxMintText = maxMint.trim();
@@ -1039,8 +1039,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                 if (addressLimitError) {
                     issues.push(addressLimitError);
                 } else if (maxMintText && compareDecimalStrings(mintAddressMaxText, maxMintText) === -1) {
-                    // i18n-ignore: test/unit/routes/TokenWizard.advanced.test.jsx
-                    issues.push('Max mint per address cannot be less than max mint per transaction.');
+                    issues.push(t('screen.issueTokenForm.maxMintAddressBelowTransaction', undefined, 'Max mint per address cannot be less than max mint per transaction.'));
                 }
             }
         }
@@ -1103,12 +1102,10 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
             }
         }
         if (transferTo.trim() && !isValidIssueAddress(transferTo, descriptor)) {
-            // i18n-ignore: test/unit/routes/IssueTokenForm.initialMint.test.jsx
-            issues.push('Transfer ownership address is not valid for the active network.');
+            issues.push(t('screen.issueTokenForm.invalidOwnershipAddress', undefined, 'Transfer ownership address is not valid for the active network.'));
         }
         if (transferSupplyTo.trim() && !isValidIssueAddress(transferSupplyTo, descriptor)) {
-            // i18n-ignore: test/unit/routes/IssueTokenForm.initialMint.test.jsx
-            issues.push('Initial mint destination is not valid for the active network.');
+            issues.push(t('screen.issueTokenForm.invalidInitialMintDestination', undefined, 'Initial mint destination is not valid for the active network.'));
         } else if (transferSupplyTo.trim() && !actionParams.MINT_SUPPLY) {
             // A supply destination with no initial mint would be silently dropped
             // by the chain; say so instead of composing a transaction that does
@@ -1236,9 +1233,11 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
     async function parentOwnershipError() {
         if (flowsLib.isDemoWallet(walletId)) return null;
         const parent = parentToken.trim();
-        // i18n-ignore: test/unit/routes/TokenWizard.parentOwnership.test.jsx
-        const unconfirmed = `${parent} could not be confirmed as a token this wallet owns. `
-            + 'Check the ticker and your connection, then try again.';
+        const unconfirmed = t(
+            'screen.issueTokenForm.parentOwnershipUnconfirmed',
+            { parent },
+            '{parent} could not be confirmed as a token this wallet owns. Check the ticker and your connection, then try again.',
+        );
         if (typeof messaging?.getTokenInfo !== 'function') return unconfirmed;
         let info = null;
         try {
@@ -1250,8 +1249,11 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         if (!creator) return unconfirmed;
         const owned = (addressesByChain?.[chainId] || []).map((a) => a?.address);
         if (!owned.includes(creator)) {
-            // i18n-ignore: test/unit/routes/TokenWizard.workerBounds.test.jsx
-            return `This wallet does not own ${parent}. A subtoken can only be created by the owner of its parent.`;
+            return t(
+                'screen.issueTokenForm.parentNotOwned',
+                { parent },
+                'This wallet does not own {parent}. A subtoken can only be created by the owner of its parent.',
+            );
         }
         if (creator !== fromAddress?.address) {
             return t(

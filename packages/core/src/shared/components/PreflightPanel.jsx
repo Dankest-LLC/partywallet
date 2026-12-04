@@ -34,6 +34,7 @@ import { formatDecimalAmount } from '../utils/amountFormat.js';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/screens/g01c.js';
+import '../../i18n/locales/en/screens/pinned15.js';
 import '../../i18n/locales/en/settings.js';
 
 // Tier-1 headline codes (xchain-sdk preflight constants.js). Duplicated as
@@ -143,9 +144,11 @@ export const NOTICE_COPY = Object.freeze({
         const total = f.data.subCommandCount;
         const accepted = f.data.accepted;
         if (Number.isInteger(total) && Number.isInteger(accepted) && accepted < total) {
-            // i18n-ignore: test/unit/components/PreflightPanel.tier1Notice.test.jsx
-            return `The network accepted this transaction but did NOT confirm every command in it`
-                + ` (${accepted} of ${total} confirmed). The rest carry no network approval.`;
+            return t(
+                'screen.PreflightPanel.partialBatchApproval',
+                { accepted, total },
+                'The network accepted this transaction but did NOT confirm every command in it ({accepted} of {total} confirmed). The rest carry no network approval.',
+            );
         }
         return t('screen.PreflightPanel.networkExpectsSuccess', {}, 'The network checked this action and expects it to succeed.');
     },
@@ -154,21 +157,18 @@ export const NOTICE_COPY = Object.freeze({
     // controller-bound action, a denylisted VM action, a fee-exempt reply).
     // The per-finding message beneath says which, so this line must be true of
     // either - "the network was not reached" was a lie on the declined half.
-    // i18n-ignore: test/unit/components/PreflightPanel.tier1Notice.test.jsx
-    [DRYRUN_UNAVAILABLE]: 'A network verdict was not reached, so only local checks ran. This is not a network approval.',
+    [DRYRUN_UNAVAILABLE]: t('screen.PreflightPanel.networkVerdictUnavailable', undefined, 'A network verdict was not reached, so only local checks ran. This is not a network approval.'),
     // One finding per command the network left unjudged. The SDK's sentence
     // names the position and the reason and renders as the detail; the headline
     // has to say what the silence MEANS, which "relying on client checks for
     // it" says only to someone who already knows the trust model.
-    // i18n-ignore: test/unit/components/PreflightPanel.tier1Notice.test.jsx
-    [DRYRUN_SUBCOMMAND_UNJUDGED]: 'The network did not judge this command, so only local checks cover it. This is not a network approval of it.',
+    [DRYRUN_SUBCOMMAND_UNJUDGED]: t('screen.PreflightPanel.commandUnjudged', undefined, 'The network did not judge this command, so only local checks cover it. This is not a network approval of it.'),
     // A disclosure, not a verdict: a probe carries no outputs, so the arbiter
     // reports the fees owed instead of checking they are paid. The SDK's text
     // is addressed to whoever SIZES the outputs, which is not the person this
     // screen is in front of, so the amounts render as the detail and the
     // headline says what it means for signing.
-    // i18n-ignore: test/unit/components/PreflightPanel.tier1Notice.test.jsx
-    [DRYRUN_ORACLE_FEES_OWED]: 'This batch owes oracle usage fees the pre-flight cannot check are covered. Confirm the amounts below before signing.',
+    [DRYRUN_ORACLE_FEES_OWED]: t('screen.PreflightPanel.oracleFeesUnverified', undefined, 'This batch owes oracle usage fees the pre-flight cannot check are covered. Confirm the amounts below before signing.'),
     // Say the check happens later: it fires on every order or swap with a numeric
     // expiration, and nothing is known to be past, whatever the code name says.
     [EXPIRY_IN_PAST]: t('screen.PreflightPanel.expirationNotChecked', {}, "The network checks this trade's expiration when the transaction confirms. It wasn't checked here."),
