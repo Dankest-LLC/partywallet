@@ -111,7 +111,7 @@ const messages = {
     "screen.useDocumentTitle.controllerUnbind": "解绑控制器",
     "screen.useDocumentTitle.cosignerAccounts": "代理账户",
     "screen.useDocumentTitle.cosignerDetail": "代理账户",
-    "screen.useDocumentTitle.cosignerProvision": "新建智能代理账户",
+    "screen.useDocumentTitle.cosignerProvision": "新建代理账户",
     "screen.useDocumentTitle.create": "创建钱包",
     "screen.useDocumentTitle.crossChainOrder": "跨链订单",
     "screen.useDocumentTitle.crossChainSwap": "跨链兑换",
