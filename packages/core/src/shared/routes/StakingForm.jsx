@@ -25,6 +25,7 @@ import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/walletMenu.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g13Staking.js';
+import '../../i18n/locales/en/screens/pinned11c.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     AddressText,
@@ -307,8 +308,9 @@ const STAKING_ACTIONS = {
         wire: 'UNSTAKE',
         software: 'unstakeAction',
         hardware: 'unstakeActionHw',
-        // i18n-ignore: test/smoke/staking/staking-action-form.smoke.js
-        verb: 'Unstake',
+        get verb() {
+            return t('components.confirmSummary.verbUnstake', undefined, 'Unstake');
+        },
         icon: Icon.UnlinkIcon,
         sectionIcon: Icon.UnlinkIcon,
         formLabel: t('screen.StakingForm.unstakeStaking', undefined, 'Unstake staking'),
@@ -324,8 +326,11 @@ const STAKING_ACTIONS = {
         networkHelp: t('screen.StakingForm.positionNetworkHelp', undefined, 'The chain your stake is on. Only networks that support staking are listed, and the From address and the fee are on the network you pick.'),
         amount: 'position',
         amountHelp: t('screen.StakingForm.unstakeAmountHelp', undefined, 'The amount you choose enters the cooldown and returns after it; anything left stays staked under the signing public key below.'),
-        // i18n-ignore: test/smoke/staking/staking-action-form.smoke.js
-        key: { label: 'Signing public key' },
+        key: {
+            get label() {
+                return t('screen.StakingForm.signingPublicKey', undefined, 'Signing public key');
+            },
+        },
         full: true,
         resultNoun: t('screen.StakingForm.unstakeNoun', undefined, 'unstake'),
         doneText: t('screen.StakingForm.unstakeBroadcast', undefined, 'Unstake broadcast. The network will return your staked XCHAIN after the on-chain confirmation window.'),
@@ -335,8 +340,9 @@ const STAKING_ACTIONS = {
         wire: 'COLLECT',
         software: 'collectAction',
         hardware: 'collectActionHw',
-        // i18n-ignore: test/smoke/staking/staking-action-form.smoke.js
-        verb: 'Claim Rewards',
+        get verb() {
+            return t('components.confirmSummary.verbClaimRewards', undefined, 'Claim Rewards');
+        },
         icon: Icon.StakeIcon,
         sectionIcon: Icon.StakeIcon,
         formLabel: t('screen.StakingForm.claimRewardsStaking', undefined, 'Claim Rewards staking'),
@@ -362,8 +368,9 @@ const STAKING_ACTIONS = {
         wire: 'DELEGATE',
         software: 'delegateAction',
         hardware: 'delegateActionHw',
-        // i18n-ignore: test/smoke/staking/delegation-action-form.smoke.js
-        verb: 'Delegate Signing Key',
+        get verb() {
+            return t('components.confirmSummary.verbDelegateSigningKey', undefined, 'Delegate Signing Key');
+        },
         icon: Icon.KeyIcon,
         sectionIcon: Icon.KeyIcon,
         formLabel: t('components.confirmSummary.verbDelegateSigningKey', undefined, 'Delegate Signing Key'),
@@ -390,8 +397,9 @@ const STAKING_ACTIONS = {
         wire: 'DELEGATE',
         software: 'revokeDelegationAction',
         hardware: 'revokeDelegationActionHw',
-        // i18n-ignore: test/smoke/staking/delegation-action-form.smoke.js
-        verb: 'Revoke Delegation',
+        get verb() {
+            return t('components.confirmSummary.verbRevokeDelegation', undefined, 'Revoke Delegation');
+        },
         icon: Icon.TrashIcon,
         sectionIcon: Icon.KeyIcon,
         formLabel: t('components.confirmSummary.verbRevokeDelegation', undefined, 'Revoke Delegation'),
@@ -1126,8 +1134,11 @@ export function StakingForm({
                     || row?.DEACTIVATION_BLOCK != null
                 ));
                 if (needsHeight && (height == null || !Number.isFinite(Number(height)) || Number(height) < 0)) {
-                    // i18n-ignore: test/unit/routes/delegation_action_form_current_key.test.jsx
-                    setPrefillError('Could not verify which delegation is currently active. Enter the signing public key manually.');
+                    setPrefillError(t(
+                        'screen.StakingForm.activeDelegationUnknown',
+                        undefined,
+                        'Could not verify which delegation is currently active. Enter the signing public key manually.',
+                    ));
                     return;
                 }
                 const latest = latestEffectiveStakingRow(rows, height);
@@ -1306,8 +1317,11 @@ export function StakingForm({
         if (isUnstake) {
             if (!HEX64.test(signingPubkey.trim())) return [t('screen.StakingForm.signingKey64', undefined, 'Signing public key must be exactly 64 hexadecimal characters.')];
             if (selectedUnlockHeight !== null) {
-                // i18n-ignore: test/unit/routes/StakingActionForm.claimAvailable.test.jsx
-                return [`This stake cannot be unstaked until block ${formatWithThousands(String(selectedUnlockHeight))}.`];
+                return [t(
+                    'screen.StakingForm.stakeLockedUntilBlock',
+                    { height: formatWithThousands(String(selectedUnlockHeight)) },
+                    'This stake cannot be unstaked until block {height}.',
+                )];
             }
         }
         if (!totalKnown) return [TOTAL_LOADING_MESSAGE[isUnstake ? 'unstake' : 'claim']];
