@@ -88,8 +88,9 @@ function incompleteCopy() {
 const OFFERS_ESCAPE = new Set(['corrupt', 'evicted', 'incomplete']);
 
 /** The escape panel's copy, per kind: what is being removed and why. */
-const WIPE_COPY = {
-    corrupt: {
+function localizedWipeCopy() {
+    return {
+        corrupt: {
         region: t(
             'vaultUnavailable.removeDamagedDataRegion',
             undefined,
@@ -110,8 +111,8 @@ const WIPE_COPY = {
             undefined,
             "Couldn't remove the damaged wallet data. Try again, or restart the app and try once more.",
         ),
-    },
-    evicted: {
+        },
+        evicted: {
         region: t(
             'vaultUnavailable.clearOldWalletRegion',
             undefined,
@@ -132,8 +133,9 @@ const WIPE_COPY = {
             undefined,
             "Couldn't clear the old wallet data. Try again, or restart the app and try once more.",
         ),
-    },
-};
+        },
+    };
+}
 
 /** The escape panel copy for an incomplete install: the reset, finished. */
 function incompleteWipeCopy() {
@@ -161,7 +163,10 @@ export function VaultUnavailable({ kind, onRetry, wipe = wipeWalletStorage }) {
     // leads with the reset instead of a retry.
     const offersRetry = resolvedKind !== 'corrupt' && !incomplete;
     const offersEscape = OFFERS_ESCAPE.has(resolvedKind);
-    const wipeCopy = incomplete ? incompleteWipeCopy() : (WIPE_COPY[resolvedKind] || WIPE_COPY.corrupt);
+    const localizedCopy = localizedWipeCopy();
+    const wipeCopy = incomplete
+        ? incompleteWipeCopy()
+        : (localizedCopy[resolvedKind] || localizedCopy.corrupt);
 
     const [wipeOpen, setWipeOpen] = useState(false);
     const [confirmText, setConfirmText] = useState('');

@@ -1531,7 +1531,9 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
                         transition: 'outline-color 120ms ease',
                     }}
                 >
-                    {/* i18n-ignore: test/unit/style/plain-language-source-labels.test.js pins both labels */}<Textarea label="Unsigned transaction code" aria-label="Unsigned transaction code"
+                    <Textarea
+                        label={t('components.watcherResultPanel.unsignedTransactionHex2')}
+                        aria-label={t('components.watcherResultPanel.unsignedTransactionHex2')}
                         ref={codeFieldRef}
                         id="psbt-sign-paste"
                         help={t('screen.psbtSignForm.codeHelp', undefined, 'A PSBT is a partially signed Bitcoin transaction. Paste PSBT hex starting with 70736274ff, base64 starting with cHNid, scan the code, or drop a .psbt file.')}

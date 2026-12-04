@@ -29,7 +29,11 @@ const bsc = base58check(sha256);
 // in its input, so a pasted blob well past this length would otherwise freeze the
 // page for minutes before being refused.
 const MAX_ADDRESS_LENGTH = 90;
-const COIN_DISPLAY = { bitcoin: t("screen.addressValidation.bitcoin", {}, "Bitcoin"), litecoin: t("screen.addressValidation.litecoin", {}, "Litecoin"), dogecoin: t("screen.addressValidation.dogecoin", {}, "Dogecoin") };
+const COIN_DISPLAY = {
+    bitcoin: () => t('screen.addressValidation.bitcoin', {}, 'Bitcoin'),
+    litecoin: () => t('screen.addressValidation.litecoin', {}, 'Litecoin'),
+    dogecoin: () => t('screen.addressValidation.dogecoin', {}, 'Dogecoin'),
+};
 
 // Address version bytes (P2PKH / P2SH) + segwit prefix (HRP) per coin and
 // network. DOGE has no segwit HRP. Same constants the indexer validates with.
@@ -225,7 +229,7 @@ export function isValidAddressForChain(address, coin, network) {
 }
 
 function chainLabel(coin, network) {
-    const name = COIN_DISPLAY[coin] || coin;
+    const name = COIN_DISPLAY[coin]?.() || coin;
     return t('screen.addressValidation.networkName', { name, network }, '{name} {network}');
 }
 
