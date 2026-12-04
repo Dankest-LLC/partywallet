@@ -53,7 +53,7 @@ const messages = {
     'actionsMenu.pairSignerLedgerOnly': "이 지갑에 Ledger를 추가합니다. Trezor 페어링은 XChain 웹 지갑과 데스크톱 지갑에서 사용할 수 있습니다.",
     'actionsMenu.publishFileDescription': "체인에 파일을 저장합니다. 모두에게 공개하거나 내 토큰 보유자만 열 수 있게 암호화합니다.",
     'actionsMenu.signMessageDescription': "소유권을 증명하기 위해 내 주소 중 하나로 임의의 메시지에 서명합니다.",
-    'actionsMenu.signPsbtDescription': "서명되지 않은 거래(16진수 / 베이스64)를 붙여 넣고 내 키 중 하나로 서명합니다.",
+    'actionsMenu.signPsbtDescription': "서명되지 않은 거래를 붙여 넣고 내 키 중 하나로 서명합니다.",
     'actionsMenu.swapDescription': "전부 성공하거나 전부 실패하는 토큰 쌍 스왑(양쪽이 함께 완료되거나 어느 쪽도 완료되지 않음)입니다. 네이티브 코인은 사용하지 않으며 후속 결제가 필요 없습니다.",
     'actionsMenu.sweepDescription': "주소의 모든 토큰 잔액과 소유권을 대상 주소로 이동하고, 선택적으로 미체결 제안을 강제 종료합니다.",
     'actionsMenu.title': "모든 작업",
