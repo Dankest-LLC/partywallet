@@ -34,7 +34,7 @@ const messages = {
     'onboarding.walletSetup': 'إعداد المحفظة',
     'onboarding.welcomeTagline': 'محفظة متعددة السلاسل لمنصة XChain.',
     'onboarding.createNewWallet': 'إنشاء محفظة جديدة',
-    'onboarding.connectHardwareWallet': 'توصيل محفظة أجهزة',
+    'onboarding.connectHardwareWallet': 'ربط محفظة الأجهزة',
     'onboarding.settingUpDemo': 'إعداد العرض التوضيحي...',
     'onboarding.tryInDemoMode': 'جرب العرض التوضيحي',
     'onboarding.OnboardingYourWallet': 'محفظتك',

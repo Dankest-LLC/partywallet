@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 const messages = {
-    'home.receive': 'استلام',
+    'home.receive': 'تلقي',
     'home.title': 'الصفحة الرئيسية',
     'home.offline.cached': 'أنت غير متصل. إظهار الأرصدة المخزنة مؤقتًا وآخر وقت تمت مزامنتها. ستكون إجراءات الشبكة متاحة عند عودة الاتصال.',
     'home.offline.empty': 'أنت غير متصل. الاتصال لتحميل الأرصدة واستخدام إجراءات الشبكة.',
@@ -118,7 +118,7 @@ const messages = {
     'home.wide.nft.typeLine': '{tick} · NFT على {chain}',
     'home.wide.nft.holdOf': 'تملك {held} من {total}.',
     'home.wide.nft.hold': 'تملك {held}.',
-    'home.wide.nft.worth': 'حوالي {value}.',
+    'home.wide.nft.worth': 'حول {value}.',
     'home.wide.nft.worthLastSale': 'حوالي {value} عند البيع الأخير.',
     'home.filter.searchAll': 'ابحث عن العملات والرموز والرموز غير القابلة للاستبدال...',
     'home.filter.searchAllByName': 'ابحث عن العملات والرموز والرموز غير القابلة للاستبدال بالاسم',
