@@ -114,7 +114,8 @@ describe('the provider is installed only on the direct lane', () => {
         __setNativeVaultForTests(pluginAnswering({ status: 'OK', channel: 'direct', installer: null }));
         expect(await installDirectUpdateProvider()).toBe(true);
         expect(hasDirectUpdateLane()).toBe(true);
-        expect(directUpdateFeedUrl()).toMatch(/^https:\/\/downloads\.xchain\.io\//);
+        // PartyWallet fork seam: expose only PartyWallet's direct-update feed.
+        expect(directUpdateFeedUrl()).toMatch(/^https:\/\/releases\.partywallet\.io\//);
     });
 
     for (const [name, plugin] of [

@@ -138,7 +138,8 @@ const SHIPPED_ARCHES = ['x64', 'arm64'];
 {
     const saved = process.env.XCHAIN_STAGING_FEED_URL;
     process.env.XCHAIN_STAGING_FEED_URL
-        = 'https://downloads.xchain.io/wallet/_rehearsal-7f3a91c2/desktop/';
+        // PartyWallet fork seam: rehearse Linux updates on PartyWallet's host.
+        = 'https://releases.partywallet.io/_rehearsal-7f3a91c2/desktop/';
     let cfg;
     try {
         delete require.cache[require.resolve(CONFIG)];

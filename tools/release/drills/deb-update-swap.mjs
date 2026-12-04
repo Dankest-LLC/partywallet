@@ -214,7 +214,8 @@ mkdirSync(join(cacheDir, 'pending'), { recursive: true });
 // The download path re-reads the bundled `app-update.yml`, so the drill
 // needs one. Same shape electron-builder bakes into the package, pointed at
 // the local feed rather than the production one - a drill that read the real
-// file would be one typo away from asking downloads.xchain.io for an update.
+// PartyWallet fork seam: keep the drill on PartyWallet's release host.
+// file would be one typo away from asking releases.partywallet.io for an update.
 writeFileSync(join(cacheDir, 'app-update.yml'), [
     'provider: generic',
     `url: ${feedUrl}`,

@@ -170,7 +170,8 @@ const executableLines = wf.split('\n')
     .filter((l) => !/^\s*#/.test(l) && !l.includes('echo'));
 
 for (const pattern of [
-    /downloads\.xchain\.io/,
+    // PartyWallet fork seam: refuse automatic publishing to PartyWallet's release host.
+    /releases\.partywallet\.io/,
     /aws s3|rclone|scp .*@/,
     /chrome-webstore|webstore-upload/i,
     /fastlane|app-store-connect .*upload|altool .*--upload/i,

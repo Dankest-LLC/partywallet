@@ -21,7 +21,8 @@
 // S5 (decision D5): the desktop updater's verification gate.
 //
 // The threat this is written against, stated once so every case below
-// has a point: an attacker who owns downloads.xchain.io, or the
+// PartyWallet fork seam: exercise verification against PartyWallet's release root.
+// has a point: an attacker who owns releases.partywallet.io, or the
 // Cloudflare account in front of it, can serve any binary they like
 // AND a matching SHA512 in the channel pointer, because the yml is a checksum
 // from the same party that served the file. On Windows and macOS the OS
@@ -763,12 +764,12 @@ describe('fetchChannelPointer', () => {
     it('fetches this build\'s pointer from the desktop feed', async () => {
         const seen = [];
         const result = await fetchChannelPointer({
-            feedBaseUrl: 'https://downloads.xchain.io/wallet/',
+            feedBaseUrl: 'https://releases.partywallet.io/',
             pointerName: 'stable-linux.yml',
             fetch: async (url, opts) => { seen.push([url, opts]); return okRes('version: 9.9.9\n'); },
         });
         expect(result.ok).toBe(true);
-        expect(seen[0][0]).toBe('https://downloads.xchain.io/wallet/desktop/stable-linux.yml');
+        expect(seen[0][0]).toBe('https://releases.partywallet.io/desktop/stable-linux.yml');
         // The feed serves pointers no-store (§7.3); a cached copy here
         // would be a second answer to a question that must have one.
         expect(seen[0][1]).toMatchObject({ cache: 'no-store' });
@@ -776,7 +777,7 @@ describe('fetchChannelPointer', () => {
 
     it('refuses a non-https feed, exactly as the manifest fetch does', async () => {
         const r = await fetchChannelPointer({
-            feedBaseUrl: 'http://downloads.xchain.io/wallet/',
+            feedBaseUrl: 'http://releases.partywallet.io/',
             pointerName: 'stable-linux.yml',
             fetch: async () => okRes(''),
         });
@@ -786,7 +787,7 @@ describe('fetchChannelPointer', () => {
     it('refuses a pointer name that could walk out of the feed directory', async () => {
         for (const pointerName of ['../RELEASE_HASHES/v1.txt', 'a/b.yml', 'stable.txt', '', null]) {
             const r = await fetchChannelPointer({
-                feedBaseUrl: 'https://downloads.xchain.io/wallet/',
+                feedBaseUrl: 'https://releases.partywallet.io/',
                 pointerName,
                 fetch: async () => okRes(''),
             });
@@ -796,7 +797,7 @@ describe('fetchChannelPointer', () => {
 
     it('fails closed when the pointer is missing or the fetch throws', async () => {
         const missing = await fetchChannelPointer({
-            feedBaseUrl: 'https://downloads.xchain.io/wallet/',
+            feedBaseUrl: 'https://releases.partywallet.io/',
             pointerName: 'stable-linux.yml',
             fetch: async () => ({ ok: false, status: 404 }),
         });
@@ -804,7 +805,7 @@ describe('fetchChannelPointer', () => {
         expect(missing.reason).toMatch(/404/);
 
         const thrown = await fetchChannelPointer({
-            feedBaseUrl: 'https://downloads.xchain.io/wallet/',
+            feedBaseUrl: 'https://releases.partywallet.io/',
             pointerName: 'stable-linux.yml',
             fetch: async () => { throw new Error('ECONNRESET'); },
         });
@@ -838,7 +839,7 @@ describe('feed responses are bounded', () => {
     it('stops reading an endless channel pointer and fails closed', async () => {
         const res = streamed(Number.MAX_SAFE_INTEGER);
         const r = await fetchChannelPointer({
-            feedBaseUrl: 'https://downloads.xchain.io/wallet/',
+            feedBaseUrl: 'https://releases.partywallet.io/',
             pointerName: 'stable-linux.yml',
             fetch: async () => res,
         });
@@ -851,7 +852,7 @@ describe('feed responses are bounded', () => {
     it('refuses a manifest or signature whose declared length is over the cap', async () => {
         const big = { ok: true, status: 200, headers: { get: () => String(512 * 1024 * 1024) }, arrayBuffer: async () => { throw new Error('read anyway'); } };
         const r = await fetchReleaseManifest({
-            feedBaseUrl: 'https://downloads.xchain.io/wallet/',
+            feedBaseUrl: 'https://releases.partywallet.io/',
             tag: 'v9.9.9',
             fetch: async () => big,
         });
@@ -862,7 +863,7 @@ describe('feed responses are bounded', () => {
     it('reads a normal streamed pointer whole', async () => {
         const res = streamed(2 * 64 * 1024);
         const r = await fetchChannelPointer({
-            feedBaseUrl: 'https://downloads.xchain.io/wallet/',
+            feedBaseUrl: 'https://releases.partywallet.io/',
             pointerName: 'stable-linux.yml',
             fetch: async () => res,
         });
@@ -882,7 +883,7 @@ describe('fetchReleaseManifest', () => {
     it('fetches the manifest and its .asc for a tag', async () => {
         const seen = [];
         const result = await fetchReleaseManifest({
-            feedBaseUrl: 'https://downloads.xchain.io/wallet/',
+            feedBaseUrl: 'https://releases.partywallet.io/',
             tag: 'v9.9.9',
             fetch: async (url) => {
                 seen.push(url);
@@ -890,15 +891,15 @@ describe('fetchReleaseManifest', () => {
             },
         });
         expect(result.ok).toBe(true);
-        expect(seen).toContain('https://downloads.xchain.io/wallet/RELEASE_HASHES/v9.9.9.txt');
-        expect(seen).toContain('https://downloads.xchain.io/wallet/RELEASE_HASHES/v9.9.9.txt.asc');
+        expect(seen).toContain('https://releases.partywallet.io/RELEASE_HASHES/v9.9.9.txt');
+        expect(seen).toContain('https://releases.partywallet.io/RELEASE_HASHES/v9.9.9.txt.asc');
         // Bytes, not a string: what gets verified must be what was served.
         expect(result.manifestBytes).toBeInstanceOf(Uint8Array);
     });
 
     it('refuses a non-https feed', async () => {
         const result = await fetchReleaseManifest({
-            feedBaseUrl: 'http://downloads.xchain.io/wallet/',
+            feedBaseUrl: 'http://releases.partywallet.io/',
             tag: 'v9.9.9',
             fetch: async () => okRes('nope'),
         });
@@ -907,7 +908,7 @@ describe('fetchReleaseManifest', () => {
 
     it('reports a missing signature rather than proceeding without one', async () => {
         const result = await fetchReleaseManifest({
-            feedBaseUrl: 'https://downloads.xchain.io/wallet/',
+            feedBaseUrl: 'https://releases.partywallet.io/',
             tag: 'v9.9.9',
             fetch: async (url) => (url.endsWith('.asc')
                 ? { ok: false, status: 404 }
@@ -919,7 +920,7 @@ describe('fetchReleaseManifest', () => {
 
     it('survives a network error without throwing', async () => {
         const result = await fetchReleaseManifest({
-            feedBaseUrl: 'https://downloads.xchain.io/wallet/',
+            feedBaseUrl: 'https://releases.partywallet.io/',
             tag: 'v9.9.9',
             fetch: async () => { throw new Error('ENOTFOUND'); },
         });

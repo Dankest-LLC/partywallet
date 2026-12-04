@@ -41,6 +41,7 @@ function checkButton() {
     return screen.getByRole('button', { name: /Check for Updates/i });
 }
 
+// PartyWallet fork seam: pin About update targets to PartyWallet releases.
 const TARGETS = Object.freeze({
     web: 'https://wallet.xchain.io/',
     chrome: 'https://chromewebstore.google.com/detail/hpgekccmlajjbeckcjbldjinajmhchfp',
@@ -49,9 +50,9 @@ const TARGETS = Object.freeze({
     ios: 'https://apps.apple.com/app/xchain-wallet/id123',
     'macos-appstore': 'https://apps.apple.com/app/xchain-wallet/id123',
     'android-play': 'https://play.google.com/store/apps/details?id=io.xchain.wallet.android',
-    'android-direct': `https://downloads.xchain.io/wallet/android/xchain-wallet-v${NEWER}.apk`,
+    'android-direct': `https://releases.partywallet.io/android/xchain-wallet-v${NEWER}.apk`,
     'windows-store': 'https://apps.microsoft.com/detail/xchain-wallet',
-    'desktop-direct': 'https://downloads.xchain.io/wallet/desktop/',
+    'desktop-direct': 'https://releases.partywallet.io/desktop/',
     snap: 'https://snapcraft.io/xchain-wallet',
 });
 

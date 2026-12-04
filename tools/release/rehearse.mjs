@@ -485,7 +485,8 @@ export function splitLaneFailures({ lanes, directLanes, releaseArtifacts }) {
  *
  * @param {Object} params
  * @param {import('./rehearsal-matrix.mjs').Lane} params.lane
- * @param {string} params.feedBase   e.g. https://downloads.xchain.io/wallet-staging/
+ * PartyWallet fork seam: document PartyWallet rehearsal feed shapes.
+ * @param {string} params.feedBase   e.g. https://releases.partywallet.io/_rehearsal-id/
  * @param {string} params.channel    the channel the rehearsal set was built for
  * @param {string} params.tag        vX.Y.Z
  * @param {typeof fetch} [params.fetch]
@@ -666,7 +667,8 @@ function memoryStorage() {
  *
  * @param {Object} params
  * @param {import('./rehearsal-matrix.mjs').DirectLane} params.lane
- * @param {string} params.feedBase          e.g. https://downloads.xchain.io/wallet/
+ * PartyWallet fork seam: document PartyWallet's direct feed root.
+ * @param {string} params.feedBase          e.g. https://releases.partywallet.io/
  * @param {string} params.tag               vX.Y.Z
  * @param {string|null} [params.previousVersion]  the version an old install reports
  * @param {typeof fetch} [params.fetch]

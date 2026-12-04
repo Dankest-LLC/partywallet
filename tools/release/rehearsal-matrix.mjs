@@ -310,7 +310,8 @@ export const DIRECT_LANES = [
         device: null,
         shippedLane: 'android',
         artifact: 'xchain-wallet-v*[0-9].apk',
-        note: 'The sideloaded APK from downloads.xchain.io. A Play install of the same '
+        // PartyWallet fork seam: describe the PartyWallet direct APK lane.
+        note: 'The sideloaded APK from releases.partywallet.io. A Play install of the same '
             + 'bytes updates itself and is deliberately NOT a lane: it is told nothing, '
             + 'which is what test/unit/mobile/directUpdateLane.test.js holds in place.',
     },

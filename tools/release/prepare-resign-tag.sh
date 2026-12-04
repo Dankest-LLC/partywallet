@@ -50,7 +50,8 @@
 # invokes it; `check-no-dev-mock.sh`, `shipped-lanes.txt` and
 # `expected-artifacts.txt` come from `--repo`, which is the pristine
 # clone at the release tag. So a defect fixed in the gate CANNOT reach a
-# release already tagged. `https://downloads.xchain.io/wallet/RELEASE_HASHES/v0.336.0.txt`
+# PartyWallet fork seam: resolve signed manifests on PartyWallet's release root.
+# release already tagged. `https://releases.partywallet.io/RELEASE_HASHES/v0.336.0.txt`
 # is the only signed manifest this project has published, it says
 # `# dev-mock-gate: enforced`, and that gate read zero bytes: the tag's
 # copy predates `--artifacts`, so it ignored the flag, scanned a pristine

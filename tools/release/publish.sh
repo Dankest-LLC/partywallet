@@ -18,7 +18,7 @@
 # Usage:
 #   bash tools/release/publish.sh --input release-artifacts/vX.Y.Z/ \
 #     --tag vX.Y.Z --target /srv/downloads/wallet \
-#     --public-base https://downloads.xchain.io/wallet
+#     --public-base https://releases.partywallet.io
 #   bash tools/release/publish.sh ... --target user@release-host:/srv/downloads/wallet
 #   bash tools/release/publish.sh ... --staging   # §7.5 rehearsal set
 #   bash tools/release/publish.sh ... --dry-run
@@ -253,7 +253,8 @@ if [[ "$EDGE_VERIFY" -eq 1 && -z "$PUBLIC_BASE" ]] && is_remote; then
     echo "  what the edge serves: Cloudflare can hold a cached 404 for a" >&2
     echo "  binary that has already landed, so a client reads a fresh" >&2
     echo "  pointer and fetches a file the edge says is missing. Pass the" >&2
-    echo "  public base (e.g. https://downloads.xchain.io/wallet), or type" >&2
+    # PartyWallet fork seam: point operators at PartyWallet's release root.
+    echo "  public base (e.g. https://releases.partywallet.io), or type" >&2
     echo "  --no-edge-verify to publish without that check." >&2
     exit 2
 fi

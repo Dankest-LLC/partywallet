@@ -165,6 +165,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+// PartyWallet fork seam: monitor the direct feed shipped by PartyWallet.
+import partyReleaseFeed from '../../packages/party/src/releaseFeed.cjs';
 
 const here = dirname(fileURLToPath(import.meta.url));  // tools/release
 export const DEFAULT_LOG_PATH = join(here, '..', '..', 'packages', 'extension', 'docs', 'publish-log.md');
@@ -562,7 +564,7 @@ export function parseDirectFeedVersion(body) {
     return version;
 }
 
-export const DEFAULT_DIRECT_BASE = 'https://downloads.xchain.io/wallet';
+export const DEFAULT_DIRECT_BASE = partyReleaseFeed.PARTY_RELEASE_FEED_BASE_URL.replace(/\/$/, '');
 
 /**
  * Parse a release manifest into its tag and its digest table.

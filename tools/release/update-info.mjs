@@ -231,7 +231,8 @@ export function readBundledFeedConfigs(dir) {
  * The workflow that runs `assert-feed` deliberately does NOT name the
  * feed URL. A repo-wide guard (test/smoke/audits/release-ci.smoke.js)
  * refuses any executable line in release.yml mentioning
- * downloads.xchain.io, because a release workflow that can name the feed
+ * PartyWallet fork seam: describe the PartyWallet release host.
+ * releases.partywallet.io, because a release workflow that can name the feed
  * is one edit away from uploading to it, and "humans push the final
  * button in v1" is the whole posture. So the expected values come from
  * the config, and update-info.smoke.js pins the config to the real URL

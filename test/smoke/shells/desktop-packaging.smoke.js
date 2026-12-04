@@ -30,7 +30,8 @@
 //        qualifier whenever a certificate was supplied, and null only
 // when one was not.
 //      - publish is electron-updater generic provider pointing at
-//        downloads.xchain.io.
+// PartyWallet fork seam: pin the PartyWallet desktop release host.
+//        releases.partywallet.io.
 //
 //   3. Protocol module:
 //      - TIER_1_SCHEME = 'xchain'; TIER_2_SCHEMES = [bitcoin, litecoin,
@@ -352,8 +353,8 @@ assert.ok(Array.isArray(config.publish), 'publish config is an array');
 assert.equal(config.publish[0].provider, 'generic', 'electron-updater generic provider');
 assert.match(
     config.publish[0].url,
-    /^https:\/\/downloads\.xchain\.io\//,
-    'update URL points at downloads.xchain.io over HTTPS',
+    /^https:\/\/releases\.partywallet\.io\//,
+    'update URL points at releases.partywallet.io over HTTPS',
 );
 
 // --- 3. Protocol module -----------------------------------------------
@@ -753,5 +754,5 @@ function makeFakeApp() {
 }
 
 console.log(
-    'OK: desktop packaging smoke (Step 19 §40.12 / §51: electron-builder config (appId, protocols, asar, reproducibility flags, mac/win/linux targets, env-driven signing, electron-updater generic provider at downloads.xchain.io); Tier-1/Tier-2 URI scheme registration (xchain always, bitcoin/litecoin/dogecoin opt-in); BIP21 classification of coin URIs, xchain: pass-through, malformed URI handling; electron-updater wiring (dev-mode short-circuit, event forwarding, error handling); main/index.js delegates to protocol.js + updater.js; Dockerfile with digest-pinned base + SHA256-pinned Node + UID-mapped user; build.sh + reproduce.sh with SOURCE_DATE_EPOCH derivation + frozen lockfile + SHA256 manifest; renderer CSP admits no remote script or frame; the hosted desktop repro recipe documents the verification protocol)',
+    'OK: desktop packaging smoke (Step 19 §40.12 / §51: electron-builder config (appId, protocols, asar, reproducibility flags, mac/win/linux targets, env-driven signing, electron-updater generic provider at releases.partywallet.io); Tier-1/Tier-2 URI scheme registration (xchain always, bitcoin/litecoin/dogecoin opt-in); BIP21 classification of coin URIs, xchain: pass-through, malformed URI handling; electron-updater wiring (dev-mode short-circuit, event forwarding, error handling); main/index.js delegates to protocol.js + updater.js; Dockerfile with digest-pinned base + SHA256-pinned Node + UID-mapped user; build.sh + reproduce.sh with SOURCE_DATE_EPOCH derivation + frozen lockfile + SHA256 manifest; renderer CSP admits no remote script or frame; the hosted desktop repro recipe documents the verification protocol)',
 );

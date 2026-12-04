@@ -95,7 +95,7 @@ moves it afterwards, from what production serves:
 
 ```
 node tools/release/android-pointer.mjs --tag vX.Y.Z \
-  --target <release-host>:wallet --public-base https://downloads.xchain.io/wallet \
+  --target <release-host>:wallet --public-base https://releases.partywallet.io \
   --rehearsal release-artifacts/REHEARSAL-vX.Y.Z.json --dry-run
 ```
 
@@ -619,7 +619,7 @@ The authoritative checklist is §6 of
    Windows lanes.
 5. `bash tools/release/publish.sh --input release-artifacts/vX.Y.Z/
    --tag vX.Y.Z --target <deploy target>
-   --public-base https://downloads.xchain.io/wallet --dry-run`, then for
+   --public-base https://releases.partywallet.io --dry-run`, then for
    real. It requires a passing rehearsal record bound to the manifest in
    hand, verifies before uploading, refuses a version that already
    exists, refuses a rehearsal build (or the wrong feed), publishes the

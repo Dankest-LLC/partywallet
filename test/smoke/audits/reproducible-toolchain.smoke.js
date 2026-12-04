@@ -604,7 +604,8 @@ function jobBlock(name) {
         return r.stdout.split('\n').filter((l) => l !== '');
     }
 
-    const STAGING = 'https://downloads.xchain.io/wallet/_rehearsal-7f3a91c2/desktop/';
+    // PartyWallet fork seam: pin the PartyWallet rehearsal feed.
+    const STAGING = 'https://releases.partywallet.io/_rehearsal-7f3a91c2/desktop/';
     const bare = dockerRunArgv(null);
     const empty = dockerRunArgv('');
     const set = dockerRunArgv(STAGING);
@@ -727,7 +728,8 @@ function jobBlock(name) {
         + 'than deleting it.');
     const [, stagingDir, productionDir] = outputs;
 
-    const STAGING = 'https://downloads.xchain.io/wallet/_rehearsal-7f3a91c2/desktop/';
+    // PartyWallet fork seam: pin the PartyWallet rehearsal feed.
+    const STAGING = 'https://releases.partywallet.io/_rehearsal-7f3a91c2/desktop/';
     assert.deepEqual(select(STAGING), { dir: stagingDir, variant: 'staging' },
         `a rehearsal build does not manifest ${stagingDir}/, which is where `
         + 'electron-builder.config.cjs puts it. The manifest would cover whatever else is '
@@ -825,7 +827,8 @@ function jobBlock(name) {
         return r.stdout.split('\n').filter((l) => l !== '');
     }
 
-    const STAGING = 'https://downloads.xchain.io/wallet/_rehearsal-7f3a91c2/desktop/';
+    // PartyWallet fork seam: pin the PartyWallet rehearsal feed.
+    const STAGING = 'https://releases.partywallet.io/_rehearsal-7f3a91c2/desktop/';
     const bare = dockerRunArgv(null);
     const empty = dockerRunArgv('');
     const set = dockerRunArgv(STAGING);
@@ -948,7 +951,8 @@ function jobBlock(name) {
         + 'than deleting it.');
     const [, stagingDir, productionDir] = outputs;
 
-    const STAGING = 'https://downloads.xchain.io/wallet/_rehearsal-7f3a91c2/desktop/';
+    // PartyWallet fork seam: pin the PartyWallet rehearsal feed.
+    const STAGING = 'https://releases.partywallet.io/_rehearsal-7f3a91c2/desktop/';
     assert.deepEqual(select(STAGING), { dir: stagingDir, variant: 'staging' },
         `a rehearsal build does not manifest ${stagingDir}/, which is where `
         + 'electron-builder.config.cjs puts it. The manifest would cover whatever else is '

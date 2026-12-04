@@ -27,6 +27,9 @@
 //   which Vite rewrites at build time to a hashed static-asset URL. In
 //   Node (tests), it returns a file:// URL that still resolves on disk.
 
+// PartyWallet fork seam: share release URLs with native builds and release tooling.
+import partyReleaseFeed from '../../../party/src/releaseFeed.cjs';
+
 // PartyWallet fork seam: Replace the user-facing product identity while retaining upstream internals.
 export const PRODUCT_NAME = 'PartyWallet';
 // Short enough for one line on every width (operator pick 2026-11-15).
@@ -56,8 +59,8 @@ export const DEFAULT_HUB_BASE = 'https://hub.partywallet.invalid';
 export const COINGECKO_API_BASE = 'https://api.coingecko.com/api/v3';
 export const IPFS_GATEWAY_BASE = 'https://ipfs.io/ipfs';
 export const ARWEAVE_GATEWAY_BASE = 'https://arweave.net';
-export const ANDROID_UPDATE_FEED_URL = 'https://releases.partywallet.io/android/latest.json';
-export const WALLET_RELEASE_FEED_URL = 'https://releases.partywallet.io/releases.json';
+export const ANDROID_UPDATE_FEED_URL = partyReleaseFeed.PARTY_ANDROID_FEED_URL;
+export const WALLET_RELEASE_FEED_URL = partyReleaseFeed.PARTY_RELEASES_FEED_URL;
 export const WEB_WALLET_URL = 'https://wallet.partywallet.io';
 export const TREZOR_CONNECT_ORIGIN = 'https://connect.trezor.io';
 export const TREZOR_CONNECT_SCRIPT_URL = `${TREZOR_CONNECT_ORIGIN}/9/trezor-connect.js`;

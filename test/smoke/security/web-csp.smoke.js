@@ -73,7 +73,8 @@ const EXPECTED_DIRECTIVES = {
         'https://api.coingecko.com',
         'https://ipfs.io',
         'https://arweave.net',
-        'https://downloads.xchain.io',
+        // PartyWallet fork seam: pin the PartyWallet update host.
+        'https://releases.partywallet.io',
         'http://localhost:18080',
         'http://localhost:3023',
         'http://localhost:10000',

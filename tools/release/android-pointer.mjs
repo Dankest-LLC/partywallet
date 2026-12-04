@@ -40,7 +40,8 @@
 // Usage:
 //   node tools/release/android-pointer.mjs --tag vX.Y.Z \
 //     --target <release-host>:wallet \
-//     --public-base https://downloads.xchain.io/wallet \
+// PartyWallet fork seam: point the usage example at PartyWallet's release root.
+//     --public-base https://releases.partywallet.io \
 //     --rehearsal <REHEARSAL-vX.Y.Z.json> [--release-record <file>] [--dry-run]
 //
 // Exits 0 written, already current or dry run / 1 refused / 2 usage.

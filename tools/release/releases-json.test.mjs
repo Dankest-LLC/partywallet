@@ -12,17 +12,18 @@ import { parseReleaseFeed } from '../../packages/core/src/shared/releaseFeed.js'
 import { buildReleaseJson } from './releases-json.mjs';
 
 const TOOL = fileURLToPath(new URL('./releases-json.mjs', import.meta.url));
+// PartyWallet fork seam: validate PartyWallet web and direct release hosts.
 const VALID = Object.freeze({
     latest: '1.2.3',
     channels: {
-        web: { version: '1.2.2', url: 'https://wallet.xchain.io/' },
+        web: { version: '1.2.2', url: 'https://wallet.partywallet.io/' },
         chrome: {
             version: '1.2.1',
             url: 'https://chromewebstore.google.com/detail/xchain-wallet/item-id',
         },
         'desktop-direct': {
             version: '1.2.3',
-            url: 'https://downloads.xchain.io/wallet/desktop/',
+            url: 'https://releases.partywallet.io/desktop/',
         },
     },
 });
@@ -57,11 +58,11 @@ test('build writes valid, sorted JSON with two-space indentation and a trailing 
       "version": "1.2.1"
     },
     "desktop-direct": {
-      "url": "https://downloads.xchain.io/wallet/desktop/",
+      "url": "https://releases.partywallet.io/desktop/",
       "version": "1.2.3"
     },
     "web": {
-      "url": "https://wallet.xchain.io/",
+      "url": "https://wallet.partywallet.io/",
       "version": "1.2.2"
     }
   },
@@ -153,7 +154,7 @@ test('producer output and the client parser agree on the normalized fixture', as
     const { input, out } = fixture({
         latest: 'v1.2.3',
         channels: {
-            web: { version: 'v1.2.2', url: 'https://wallet.xchain.io' },
+            web: { version: 'v1.2.2', url: 'https://wallet.partywallet.io' },
         },
     });
     const produced = await buildReleaseJson({ input, out });
@@ -161,7 +162,7 @@ test('producer output and the client parser agree on the normalized fixture', as
     assert.deepEqual(clientParsed, produced.feed);
     assert.deepEqual(clientParsed, {
         latest: '1.2.3',
-        channels: { web: { version: '1.2.2', url: 'https://wallet.xchain.io/' } },
+        channels: { web: { version: '1.2.2', url: 'https://wallet.partywallet.io/' } },
     });
 });
 

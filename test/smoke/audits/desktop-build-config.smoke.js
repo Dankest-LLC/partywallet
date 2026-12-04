@@ -60,7 +60,8 @@ const OWNED_VARS = [...Object.keys(AZURE_VARS), 'WIN_CSC_SUBJECT_NAME', 'APPLE_A
     // target-list assertions below test the caller's shell, not the config.
     'XCHAIN_BUILD_MAS', 'XCHAIN_BUILD_APPX', 'XCHAIN_BUILD_SNAP'];
 
-const STAGING_URL = 'https://downloads.xchain.io/wallet/_rehearsal-7f3a91c2/desktop/';
+// PartyWallet fork seam: pin production and rehearsal desktop feeds.
+const STAGING_URL = 'https://releases.partywallet.io/_rehearsal-7f3a91c2/desktop/';
 
 /** Load the config fresh under a given environment. */
 function loadConfig(env = {}) {
@@ -266,7 +267,7 @@ function loadConfig(env = {}) {
 
     // Stage 1's contract, re-checked here because the upgrade touched this file.
     assert.equal(cfg.publish[0].channel, 'stable');
-    assert.equal(cfg.publish[0].url, 'https://downloads.xchain.io/wallet/desktop/');
+    assert.equal(cfg.publish[0].url, 'https://releases.partywallet.io/desktop/');
     assert.equal(cfg.directories.output, 'dist');
 }
 
@@ -333,7 +334,7 @@ function loadConfig(env = {}) {
     }
     for (const env of [{}, { XCHAIN_STAGING_FEED_URL: '' }]) {
         const cfg = loadConfig(env);
-        assert.equal(cfg.publish[0].url, 'https://downloads.xchain.io/wallet/desktop/',
+        assert.equal(cfg.publish[0].url, 'https://releases.partywallet.io/desktop/',
             'an unset or empty staging feed URL still loads as a production build');
         assert.equal(cfg.publish[0].channel, 'stable');
     }

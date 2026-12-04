@@ -16,6 +16,7 @@ import {
 import { WINDOWS_APP_USER_MODEL_ID } from '../../../../packages/desktop/main/appUserModelId.js';
 import rendererHtml from '../../../../packages/desktop/renderer/index.html?raw';
 import updaterSource from '../../../../packages/desktop/main/updater.js?raw';
+import partyReleaseFeed from '../../../../packages/party/src/releaseFeed.cjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..', '..');
@@ -58,7 +59,14 @@ describe('PartyWallet desktop identity', () => {
         expect(config.deb.artifactName).toMatch(/^partywallet-desktop_/);
         expect(config.snapcraft.artifactName).toMatch(/^partywallet-desktop_/);
         expect(config.publish[0].url).toBe('https://releases.partywallet.io/desktop/');
-        expect(updaterSource).toContain("UPDATE_FEED_BASE_URL = 'https://releases.partywallet.io/'");
+        expect(partyReleaseFeed.PARTY_RELEASE_FEED_BASE_URL).toBe('https://releases.partywallet.io/');
+        expect(partyReleaseFeed.PARTY_RELEASES_HOST).toBe('releases.partywallet.io');
+        expect(partyReleaseFeed.PARTY_DESKTOP_FEED_URL).toBe('https://releases.partywallet.io/desktop/');
+        expect(partyReleaseFeed.PARTY_ANDROID_FEED_URL)
+            .toBe('https://releases.partywallet.io/android/latest.json');
+        expect(partyReleaseFeed.PARTY_RELEASES_FEED_URL)
+            .toBe('https://releases.partywallet.io/releases.json');
+        expect(updaterSource).toContain('partyReleaseFeed.PARTY_RELEASE_FEED_BASE_URL');
     });
 
     it('advertises only PartyWallet, Bitcoin, and Dogecoin URI metadata', () => {

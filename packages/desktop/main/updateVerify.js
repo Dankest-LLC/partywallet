@@ -17,7 +17,8 @@
 // caught even if the feed lies. On Linux there is no such factor: the
 // AppImage is unsigned, and the hash it is checked against is served
 // from the same host as the binary. So whoever owns
-// downloads.xchain.io, or the Cloudflare account in front of it (K12),
+// PartyWallet fork seam: describe the host whose compromise this verifier limits.
+// releases.partywallet.io, or the edge account in front of it (K12),
 // can serve a matching hash for attacker code and silently update every
 // Linux desktop user. The yml is not a signature. It is a checksum from
 // the same party that served the file.
@@ -656,7 +657,7 @@ async function readBodyCapped(res, maxBytes) {
  * it still behaves.
  *
  * @param {Object} params
- * @param {string} params.feedBaseUrl  e.g. 'https://downloads.xchain.io/wallet/'
+ * @param {string} params.feedBaseUrl  e.g. 'https://releases.partywallet.io/'
  * @param {string} params.pointerName  e.g. 'stable-linux.yml'
  * @param {typeof fetch} [params.fetch]
  * @returns {Promise<{ ok: boolean, reason?: string, pointerText?: string }>}
@@ -697,7 +698,7 @@ export async function fetchChannelPointer({ feedBaseUrl, pointerName, fetch: fet
  * back would risk changing what is verified.
  *
  * @param {Object} params
- * @param {string} params.feedBaseUrl  e.g. 'https://downloads.xchain.io/wallet/'
+ * @param {string} params.feedBaseUrl  e.g. 'https://releases.partywallet.io/'
  * @param {string} params.tag          e.g. 'v0.334.0'
  * @param {typeof fetch} [params.fetch]
  * @returns {Promise<{ ok: boolean, reason?: string, manifestBytes?: Uint8Array, armoredSignature?: string }>}

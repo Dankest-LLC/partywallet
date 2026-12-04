@@ -213,7 +213,8 @@ test('dark sweep', async ({ page }, testInfo) => {
 test('rtl sweep', async ({ page }, testInfo) => {
     test.skip(testInfo.project.metadata.mode !== 'rtl');
     test.setTimeout(60 * 60 * 1000);
-    await page.route('https://downloads.xchain.io/wallet/releases.json', (route) => route.fulfill({
+    // PartyWallet fork seam: mock the PartyWallet release feed.
+    await page.route('https://releases.partywallet.io/releases.json', (route) => route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ latest: '0.0.0', channels: {} }),

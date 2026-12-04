@@ -45,7 +45,7 @@ const {
     installSnapcraftDesktopCompatibility,
 } = require('./scripts/snapcraft-desktop.cjs');
 // PartyWallet fork seam: apply store and installer identity outside the upstream config.
-const { applyPartyDesktopIdentity } = require('../party/src/desktop/identity.cjs');
+const { PARTY_DESKTOP_FEED_URL, applyPartyDesktopIdentity } = require('../party/src/desktop/identity.cjs');
 
 const SNAPCRAFT_DESKTOP_NORMALIZATIONS = new WeakMap();
 
@@ -127,7 +127,8 @@ const epoch = process.env.SOURCE_DATE_EPOCH
 // (stable.yml / stable-mac.yml / stable-linux.yml / stable-linux-arm64.yml).
 // Any installed build keeps asking for the name it was built with, forever.
 // Treat both as a wire format.
-const PROD_FEED_URL = 'https://downloads.xchain.io/wallet/desktop/';
+// PartyWallet fork seam: the identity overlay supplies PartyWallet's production feed.
+const PROD_FEED_URL = PARTY_DESKTOP_FEED_URL;
 const PROD_CHANNEL = 'stable';
 
 // §7.5 rehearsal variants. `XCHAIN_STAGING_FEED_URL` is a BUILD-TIME input

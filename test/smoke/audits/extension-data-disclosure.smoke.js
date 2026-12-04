@@ -114,7 +114,8 @@ assert.deepEqual(contradictions, [],
 // ---------------------------------------------------------------------------
 
 // Scoped to the section, not the whole file: the prose after the table names
-// `downloads.xchain.io` and `connect.trezor.io` precisely in order to say the
+// PartyWallet fork seam: explain why the PartyWallet release host is extension-absent.
+// `releases.partywallet.io` and `connect.trezor.io` precisely in order to say the
 // extension does NOT contact them, and a whole-file scan would read those as
 // claims. Section-scoping is what lets the document explain an absence.
 const sectionOf = (text, heading) => {
@@ -174,11 +175,11 @@ assert.deepEqual(documented, actual,
 // is the same exact-match check as `.includes()` here; spelled out this way
 // so it reads unambiguously as an exact-equality membership test rather
 // than a substring search that could match a lookalike host.
-assert.ok(!documented.some((host) => host === 'downloads.xchain.io'),
-    `${DISCLOSURE} §3 claims downloads.xchain.io. That is the desktop update feed; the extension updates `
+assert.ok(!documented.some((host) => host === 'releases.partywallet.io'),
+    `${DISCLOSURE} §3 claims releases.partywallet.io. That is the desktop update feed; the extension updates `
     + 'through the browser store and never requests it.');
-assert.ok(/downloads\.xchain\.io\W+(?:is deliberately absent|is not contacted)/.test(doc),
-    `${DISCLOSURE} must say why downloads.xchain.io is absent from the egress table, so the next reader `
+assert.ok(/releases\.partywallet\.io\W+(?:is deliberately absent|is not contacted)/.test(doc),
+    `${DISCLOSURE} must say why releases.partywallet.io is absent from the egress table, so the next reader `
     + 'can tell a deliberate omission from a forgotten host.');
 
 // Party and "no user control" are derived per host, because those two cells

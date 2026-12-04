@@ -92,7 +92,7 @@
 //
 // Usage:
 //   node tools/release/verify-edge-cache.mjs \
-//       --base https://downloads.xchain.io/wallet [--channel stable]
+//       --base https://releases.partywallet.io [--channel stable]
 //       [--artifact <name>]
 //
 // Exit 0 only if every probe met the contract AND every probe was real.
@@ -101,6 +101,8 @@ import { pointerNameFor } from './update-info.mjs';
 import { DESKTOP_POINTER_LANES } from './pointer-gate.mjs';
 import { UPDATE_FEED_URL } from '../../packages/web/src/update/directUpdateCheck.js';
 import { isInvokedDirectly } from './is-invoked-directly.mjs';
+// PartyWallet fork seam: verify the shared PartyWallet release root by default.
+import partyReleaseFeed from '../../packages/party/src/releaseFeed.cjs';
 
 const BAD_NAME = /^latest/;
 
@@ -109,7 +111,7 @@ const BAD_NAME = /^latest/;
  * URL the app itself fetches.
  *
  * Fails shut rather than guessing. If the app's feed ever moves out from
- * under `/wallet/`, the lazy read of this would silently yield an absolute
+ * under the shared PartyWallet release root, a path-only derivation would yield a
  * path and probe a URL nobody serves - which is the `latest*` failure
  * wearing different clothes, and it would report UNPROVEN (a 404) rather
  * than admitting the tool no longer knows where the pointer lives.
@@ -118,14 +120,15 @@ const BAD_NAME = /^latest/;
  * @returns {string} e.g. "android/latest.json"
  */
 export function androidPointerPath(feedUrl) {
-    const { pathname } = new URL(feedUrl);
-    const m = /\/wallet\/(.+)$/.exec(pathname);
-    if (!m) {
+    const feed = new URL(feedUrl);
+    const root = new URL(partyReleaseFeed.PARTY_RELEASE_FEED_BASE_URL);
+    const path = feed.pathname.slice(root.pathname.length);
+    if (feed.origin !== root.origin || !feed.pathname.startsWith(root.pathname) || !path) {
         throw new Error(`cannot derive the Android pointer path from "${feedUrl}": it is `
-            + 'no longer under a /wallet/ feed root, so this tool does not know what to '
+            + 'no longer under the PartyWallet release root, so this tool does not know what to '
             + 'probe. Fix the derivation rather than hardcoding a name.');
     }
-    return m[1];
+    return path;
 }
 
 function arg(name, fallback) {
@@ -143,11 +146,11 @@ cache contract? (§3.)
 
 Usage:
   node tools/release/verify-edge-cache.mjs \\
-      --base https://downloads.xchain.io/wallet [--channel stable] \\
+      --base https://releases.partywallet.io [--channel stable] \\
       [--artifact <name>]
 
 Options:
-  --base <url>       feed root, default https://downloads.xchain.io/wallet
+  --base <url>       feed root, default https://releases.partywallet.io
   --channel <name>   update channel, default stable
   --artifact <name>  also probe one artifact. A bare name is read as a
                      desktop name; pass a lane to probe another, e.g.
@@ -181,7 +184,7 @@ if (isMain && process.argv.slice(2).some((a) => a === '--help' || a === '-h')) {
     process.exit(0);
 }
 
-const base = (arg('base') || 'https://downloads.xchain.io/wallet').replace(/\/+$/, '');
+const base = (arg('base') || partyReleaseFeed.PARTY_RELEASE_FEED_BASE_URL).replace(/\/+$/, '');
 const channel = arg('channel', 'stable');
 const artifact = arg('artifact');
 

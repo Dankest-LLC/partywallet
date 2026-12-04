@@ -722,7 +722,8 @@ echo
 echo "==> staged in $OUTPUT_DIR:"
 echo "    $AAB_NAME   (Play upload; NEVER hosted publicly)"
 echo "    $WEAR_AAB_NAME   (Play upload, Wear OS; NEVER hosted publicly)"
-echo "    $APK_NAME   (direct download, STORE feature set; hosted on downloads.xchain.io)"
+# PartyWallet fork seam: name the PartyWallet direct-download host.
+echo "    $APK_NAME   (direct download, STORE feature set; hosted on releases.partywallet.io)"
 if [ -n "${XCHAIN_BUILD_ANDROID_FULL:-}" ]; then
     echo "    $FULL_APK_NAME   (direct download, FULL feature set)"
     echo

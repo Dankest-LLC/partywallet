@@ -38,7 +38,8 @@
 //   - Only DISCLOSURE passages, identified by the documents' own house style:
 //     a bold lead-in paragraph (`**Block-explorer icons...**`) in the policy,
 //     or a table row in the record. This is not a nicety. The policy also
-//     names `downloads.xchain.io` in a paragraph about which addresses our
+// PartyWallet fork seam: scope privacy prose around PartyWallet's release host.
+//     names `releases.partywallet.io` in a paragraph about which addresses our
 //     servers write to their logs, alongside three sibling hosts; that
 //     passage discloses no per-shell contact and naming a shell in it would
 //     be wrong, so an unscoped rule fires on prose that is already correct.

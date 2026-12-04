@@ -1222,7 +1222,8 @@ const check = (over) => assertRecord({
     // RELEASE_HASHES/ is shared with every other lane and sits one level up,
     // so a resolver that kept `desktop/` would 404 every previous release and
     // silently bootstrap the world.
-    assert.equal(resolveProdFeed(root), 'https://downloads.xchain.io/wallet',
+    // PartyWallet fork seam: resolve production rehearsals to PartyWallet's root.
+    assert.equal(resolveProdFeed(root), 'https://releases.partywallet.io',
         'resolveProdFeed must return the feed root, with the desktop directory dropped');
 
     // The previous release is the newest earlier tag the feed PUBLISHED, so an unpublished tag between is skipped.

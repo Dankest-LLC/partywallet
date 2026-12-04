@@ -1390,7 +1390,8 @@ assert.match(webApp, /<UpdateNoticeBanner \/>/, 'the notice is mounted in the sh
 const updateClient = readFileSync(
     join(wsRoot, 'packages', 'web', 'src', 'update', 'directUpdateCheck.js'), 'utf8',
 );
-assert.match(updateClient, /downloads\.xchain\.io\/wallet\/android\/latest\.json/);
+// PartyWallet fork seam: pin the Android update pointer to PartyWallet's host.
+assert.match(updateClient, /releases\.partywallet\.io\/android\/latest\.json/);
 assert.match(updateClient, /credentials: 'omit'/, 'the request identifies nobody');
 assert.match(updateClient, /redirect: 'error'/, 'a redirect off our origin is not our feed');
 assert.doesNotMatch(
@@ -1508,7 +1509,8 @@ for (const host of [
     'explorer.xchain.io',
     'encoder.xchain.io',
     'hub.xchain.io',
-    'downloads.xchain.io',
+    // PartyWallet fork seam: disclose PartyWallet's release host in mobile data safety.
+    'releases.partywallet.io',
 ]) {
     assert.ok(dataSafety.includes(host), `the wire audit lists ${host}`);
 }

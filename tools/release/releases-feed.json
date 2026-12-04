@@ -11,7 +11,7 @@
     },
     "android-direct": {
       "version": "0.343.1",
-      "url": "https://downloads.xchain.io/wallet/android/xchain-wallet-v0.343.1.apk"
+      "url": "https://releases.partywallet.io/android/xchain-wallet-v0.343.1.apk"
     },
     "android-play": {
       "version": "0.343.1",
@@ -19,7 +19,7 @@
     },
     "desktop-direct": {
       "version": "0.343.1",
-      "url": "https://downloads.xchain.io/wallet/desktop/"
+      "url": "https://releases.partywallet.io/desktop/"
     },
     "windows-store": {
       "version": "0.343.0",

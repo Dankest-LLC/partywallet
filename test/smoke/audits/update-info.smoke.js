@@ -94,8 +94,9 @@ const EXPECTED_POINTERS = [
     const cfg = readFileSync(join(root, 'packages/desktop/electron-builder.config.cjs'), 'utf8');
     assert.ok(/const PROD_CHANNEL = 'stable';/.test(cfg),
         'desktop publishes on channel `stable` (the §7.1 pointer names assume it)');
-    assert.ok(/const PROD_FEED_URL = 'https:\/\/downloads\.xchain\.io\/wallet\/desktop\/';/.test(cfg),
-        'desktop publishes to the downloads.xchain.io feed');
+    // PartyWallet fork seam: require desktop packaging to consume the shared feed.
+    assert.ok(/const PROD_FEED_URL = PARTY_DESKTOP_FEED_URL;/.test(cfg),
+        'desktop publishes to the releases.partywallet.io feed');
 }
 
 // ------------------------------------------ one rule, two spellings
@@ -216,12 +217,12 @@ assert.deepEqual(
         const res = join(dir, 'mac-arm64', 'XChain Wallet.app', 'Contents', 'Resources');
         mkdirSync(res, { recursive: true });
         writeFileSync(join(res, 'app-update.yml'),
-            'provider: generic\nurl: https://downloads.xchain.io/wallet/desktop/\nchannel: stable\n');
+            'provider: generic\nurl: https://releases.partywallet.io/desktop/\nchannel: stable\n');
 
         const found = readBundledFeedConfigs(dir);
         assert.equal(found.length, 1, 'the bundled app-update.yml is found inside the .app');
         assert.equal(found[0].config.channel, 'stable');
-        assert.equal(found[0].config.url, 'https://downloads.xchain.io/wallet/desktop/');
+        assert.equal(found[0].config.url, 'https://releases.partywallet.io/desktop/');
 
         assert.deepEqual(readBundledFeedConfigs(join(dir, 'nope')), [],
             'a missing directory reads as no configs, not a throw');
@@ -253,7 +254,7 @@ assert.deepEqual(
         // can name it is one edit from uploading to it.
         assert.ok(/--from-config packages\/desktop\/electron-builder\.config\.cjs/.test(lane),
             `desktop-${name} takes the expected feed from the config, not a literal`);
-        assert.ok(!/downloads\.xchain\.io/.test(lane),
+        assert.ok(!/releases\.partywallet\.io/.test(lane),
             `desktop-${name} does not name the feed URL`);
 
         // §7.5 rehearsal variant. Built from the SAME lane so it
@@ -312,7 +313,7 @@ assert.deepEqual(
 {
     const cfg = readPublishConfig(join(root, 'packages/desktop/electron-builder.config.cjs'));
     assert.equal(cfg.channel, 'stable', 'readPublishConfig recovers the channel');
-    assert.equal(cfg.url, 'https://downloads.xchain.io/wallet/desktop/',
+    assert.equal(cfg.url, 'https://releases.partywallet.io/desktop/',
         'readPublishConfig recovers the feed URL');
 }
 

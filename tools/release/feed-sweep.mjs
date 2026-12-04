@@ -49,6 +49,8 @@ import { spawnSync } from 'node:child_process';
 
 import { isUpdateInfoContent } from './update-info.mjs';
 import { classifyPinnedSignature } from './gpg-signature-status.mjs';
+// PartyWallet fork seam: sweep the same release root shipped by the desktop app.
+import partyReleaseFeed from '../../packages/party/src/releaseFeed.cjs';
 
 // THE ANDROID LANE IS HERE BECAUSE IT IS THE ONLY ONE THAT HAS PUBLISHED.
 // This list read ['desktop', 'extension', 'web'] from the day it was written
@@ -68,7 +70,7 @@ export const PAYLOAD_DIRS = ['desktop', 'extension', 'web', 'android'];
 /** Where signed manifests live, one per release, append-only (§7.3). */
 export const MANIFEST_DIR = 'RELEASE_HASHES';
 
-export const RELEASE_FEED_BASE_URL = ['https://downloads', 'xchain', 'io/wallet/'].join('.');
+export const RELEASE_FEED_BASE_URL = partyReleaseFeed.PARTY_RELEASE_FEED_BASE_URL;
 
 const RELEASE_CHANNELS = Object.freeze([
     'web', 'chrome', 'firefox', 'edge', 'ios', 'macos-appstore',
@@ -76,7 +78,8 @@ const RELEASE_CHANNELS = Object.freeze([
 ]);
 const releaseHost = (...parts) => parts.join('.');
 const RELEASE_HOSTS = Object.freeze({
-    web: [releaseHost('wallet', 'xchain', 'io')],
+    // PartyWallet fork seam: validate web releases against the PartyWallet host.
+    web: [releaseHost('wallet', 'partywallet', 'io')],
     chrome: [releaseHost('chromewebstore', 'google', 'com')],
     firefox: [releaseHost('addons', 'mozilla', 'org')],
     edge: [releaseHost('microsoftedge', 'microsoft', 'com')],

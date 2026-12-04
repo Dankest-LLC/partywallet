@@ -176,15 +176,16 @@ for (const cfCache of ['HIT', 'MISS', 'EXPIRED', 'REVALIDATED', 'STALE', 'UPDATI
     assert.equal(androidPointerPath(UPDATE_FEED_URL), 'android/latest.json',
         'the direct-APK pointer path must come from the app\'s own UPDATE_FEED_URL');
 
-    assert.equal(androidPointerPath('https://downloads.xchain.io/wallet/android/beta.json'),
+    // PartyWallet fork seam: derive Android pointers only from PartyWallet's release root.
+    assert.equal(androidPointerPath('https://releases.partywallet.io/android/beta.json'),
         'android/beta.json',
         'the derivation must follow the app, not a name written in this tool');
 
-    // Fails SHUT. A feed that moves out from under /wallet/ must stop the
+    // Fails SHUT. A feed that moves off the PartyWallet release root must stop the
     // tool rather than yield an absolute path: that would probe a URL
     // nobody serves and report UNPROVEN, which reads as "not published
     // yet" rather than "this tool no longer knows where to look".
-    assert.throws(() => androidPointerPath('https://downloads.xchain.io/mobile/latest.json'),
+    assert.throws(() => androidPointerPath('https://example.invalid/mobile/latest.json'),
         /does not know what to probe/,
         'an underivable feed path must throw, never guess');
 }

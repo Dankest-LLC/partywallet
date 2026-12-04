@@ -46,8 +46,9 @@ import {
     UPDATE_DEFAULT_CHANNEL,
 } from '../../../packages/desktop/main/updater.js';
 
-const PROD_FEED = 'https://downloads.xchain.io/wallet/desktop/';
-const STAGING_FEED = 'https://downloads.xchain.io/wallet/_rehearsal-7f3a91c2/desktop/';
+// PartyWallet fork seam: pin production and rehearsal manifest roots.
+const PROD_FEED = 'https://releases.partywallet.io/desktop/';
+const STAGING_FEED = 'https://releases.partywallet.io/_rehearsal-7f3a91c2/desktop/';
 
 /** A readFile stub that serves one app-update.yml and nothing else. */
 const bundleWith = (body, resourcesPath = '/app/Resources') => (path, enc) => {
@@ -61,17 +62,17 @@ const bundleWith = (body, resourcesPath = '/app/Resources') => (path, enc) => {
 describe('manifestBaseFromFeedUrl', () => {
     it('strips the desktop/ segment: the feed is <base>desktop/, manifests are <base>RELEASE_HASHES/', () => {
         expect(manifestBaseFromFeedUrl(PROD_FEED))
-            .toBe('https://downloads.xchain.io/wallet/');
+            .toBe('https://releases.partywallet.io/');
     });
 
     it('keeps a staging feed on its own base rather than collapsing to prod', () => {
         expect(manifestBaseFromFeedUrl(STAGING_FEED))
-            .toBe('https://downloads.xchain.io/wallet/_rehearsal-7f3a91c2/');
+            .toBe('https://releases.partywallet.io/_rehearsal-7f3a91c2/');
     });
 
     it('tolerates a missing trailing slash', () => {
-        expect(manifestBaseFromFeedUrl('https://downloads.xchain.io/wallet/desktop'))
-            .toBe('https://downloads.xchain.io/wallet/');
+        expect(manifestBaseFromFeedUrl('https://releases.partywallet.io/desktop'))
+            .toBe('https://releases.partywallet.io/');
     });
 
     it('leaves a URL that does not end in desktop/ alone', () => {
@@ -91,7 +92,7 @@ describe('resolveFeedBaseUrl', () => {
             `provider: generic\nurl: ${PROD_FEED}\nchannel: stable\n`,
         );
         expect(resolveFeedBaseUrl({ resourcesPath: '/app/Resources', readFile }))
-            .toBe('https://downloads.xchain.io/wallet/');
+            .toBe('https://releases.partywallet.io/');
     });
 
     it('follows a REHEARSAL build to the staging base', () => {
@@ -99,13 +100,13 @@ describe('resolveFeedBaseUrl', () => {
             `provider: generic\nurl: ${STAGING_FEED}\nchannel: staging\n`,
         );
         expect(resolveFeedBaseUrl({ resourcesPath: '/app/Resources', readFile }))
-            .toBe('https://downloads.xchain.io/wallet/_rehearsal-7f3a91c2/');
+            .toBe('https://releases.partywallet.io/_rehearsal-7f3a91c2/');
     });
 
     it('strips quotes electron-builder may add around the value', () => {
         const readFile = bundleWith(`url: '${PROD_FEED}'\nchannel: stable\n`);
         expect(resolveFeedBaseUrl({ resourcesPath: '/app/Resources', readFile }))
-            .toBe('https://downloads.xchain.io/wallet/');
+            .toBe('https://releases.partywallet.io/');
     });
 
     // Dev runs from source, where no app-update.yml is packaged. The

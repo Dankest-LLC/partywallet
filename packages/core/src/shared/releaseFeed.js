@@ -1,6 +1,9 @@
 // Copyright © 2025–2026 Dankest, LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// PartyWallet fork seam: validate direct downloads against the shared release host.
+import partyReleaseFeed from '../../../party/src/releaseFeed.cjs';
+
 export const UPDATE_FEED_MAX_BYTES = 4096;
 export const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 export const UPDATE_CHANNELS = Object.freeze([
@@ -25,9 +28,9 @@ export const UPDATE_HOSTS = Object.freeze({
     ios: ['apps.apple.com'],
     'macos-appstore': ['apps.apple.com'],
     'android-play': ['play.google.com'],
-    'android-direct': ['releases.partywallet.io'],
+    'android-direct': [partyReleaseFeed.PARTY_RELEASES_HOST],
     'windows-store': ['apps.microsoft.com', 'www.microsoft.com'],
-    'desktop-direct': ['releases.partywallet.io'],
+    'desktop-direct': [partyReleaseFeed.PARTY_RELEASES_HOST],
     snap: ['snapcraft.io'],
 });
 

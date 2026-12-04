@@ -268,7 +268,8 @@ required  *.deb                             default  x64,arm64 none
 #          the Data Layer requires both apps to have the same signature.
 #          Uploaded to Play with the phone app and NEVER hosted publicly.
 #   .apk   the DIRECT download, signed by K10, hosted on
-#          downloads.xchain.io. This is the only verifiable Android
+# PartyWallet fork seam: name the PartyWallet direct-download host.
+#          releases.partywallet.io. This is the only verifiable Android
 #          artifact, and the one users check by hand
 #          (`apksigner verify --print-certs`), so it is the one whose
 #          absence from a manifest would matter most.

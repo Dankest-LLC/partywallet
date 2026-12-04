@@ -4,7 +4,7 @@
 
 'use strict';
 
-const PARTY_DESKTOP_FEED_URL = 'https://releases.partywallet.io/desktop/';
+const { PARTY_DESKTOP_FEED_URL } = require('../releaseFeed.cjs');
 
 /** Apply user-facing PartyWallet identity without renaming upstream internals. */
 function applyPartyDesktopIdentity(config, { stagingFeedUrl = null } = {}) {

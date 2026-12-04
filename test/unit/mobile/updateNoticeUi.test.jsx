@@ -44,7 +44,8 @@ function lane({ notice = null, version = '9.9.9', enabled = true, onEnable = () 
         check,
         isEnabled: () => enabled,
         setEnabled: onEnable,
-        feedUrl: 'https://downloads.xchain.io/wallet/android/latest.json',
+        // PartyWallet fork seam: render notices from PartyWallet's Android feed.
+        feedUrl: 'https://releases.partywallet.io/android/latest.json',
     });
     return check;
 }

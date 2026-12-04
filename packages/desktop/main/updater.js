@@ -12,7 +12,8 @@
 //
 // Checks for updates against the URL declared in
 // electron-builder.config.cjs's `publish` block (currently
-// https://downloads.xchain.io/wallet/desktop/).
+// PartyWallet fork seam: document the PartyWallet feed configured below.
+// https://releases.partywallet.io/desktop/).
 //
 // electron-updater fetches the update-info file for its CHANNEL, not a
 // file called "latest". Our channel is `stable`, so the shipped §2
@@ -87,10 +88,12 @@ import {
     verifyDownloadedUpdate,
 } from './updateVerify.js';
 import { reportMainFailure } from './errorBoundary.js';
+// PartyWallet fork seam: share the release origin with build and release tooling.
+import partyReleaseFeed from '../../party/src/releaseFeed.cjs';
 
 /** Where the signed release manifests live. Matches the publish block. */
 // PartyWallet fork seam: verify desktop updates against PartyWallet release manifests.
-export const UPDATE_FEED_BASE_URL = 'https://releases.partywallet.io/';
+export const UPDATE_FEED_BASE_URL = partyReleaseFeed.PARTY_RELEASE_FEED_BASE_URL;
 
 /**
  * Headers pinned on every update request, and the reason is one header.

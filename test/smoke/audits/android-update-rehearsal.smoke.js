@@ -726,7 +726,8 @@ function assertRecordAgainst(lane, over) {
     assert.equal(LANE.client, 'packages/web/src/update/directUpdateCheck.js');
     assert.ok(UPDATE_FEED_URL.endsWith(LANE.feed),
         `the matrix says the feed is ${LANE.feed} and the client reads ${UPDATE_FEED_URL}`);
-    assert.ok(UPDATE_FEED_URL.startsWith('https://downloads.xchain.io/'),
+    // PartyWallet fork seam: rehearse the PartyWallet Android feed.
+    assert.ok(UPDATE_FEED_URL.startsWith('https://releases.partywallet.io/'),
         'the direct feed is served from the downloads host and nowhere else');
 }
 

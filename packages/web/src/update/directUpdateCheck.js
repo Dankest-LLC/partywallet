@@ -36,7 +36,7 @@
 // The endpoint is on the §5 wire-audit list, which the Play Data safety
 // answers are derived from. It is a static file: no query string, no
 // identifiers, no headers we control beyond the request itself.
-// Production feed: https://downloads.xchain.io/wallet/android/latest.json
+// PartyWallet fork seam: Production feed is https://releases.partywallet.io/android/latest.json.
 
 // PartyWallet fork seam: Brand direct-update copy through shared branding.
 import { ANDROID_UPDATE_FEED_URL, PRODUCT_NAME } from '../../../core/src/branding/branding.js';

@@ -36,7 +36,8 @@
 // through Google's signing pipeline, so nothing injects the check into it.
 //
 // WHICH IS WHY THIS IS A GATE AND NOT A NOTE IN THE SPEC. The reasoning stops
-// holding the moment a Play-derived artifact reaches downloads.xchain.io - a
+// PartyWallet fork seam: name the PartyWallet public APK host.
+// holding the moment a Play-derived artifact reaches releases.partywallet.io - a
 // console "download signed APK" copied into the publish set to save a ceremony
 // run would do it - and the symptom is not a build failure. It is every direct
 // installer being bounced to the Play Store on first launch, discovered by the

@@ -30,6 +30,9 @@
 // browser, which is the browser's contact, not the app's. Only automatic,
 // app-initiated requests are registered.
 
+// PartyWallet fork seam: disclose the shared PartyWallet release host.
+import partyReleaseFeed from '../../../party/src/releaseFeed.cjs';
+
 /**
  * @typedef {object} EgressEntry
  * @property {string} host                    the hostname contacted (default host, where the endpoint is user-configurable)
@@ -150,7 +153,7 @@ export const WIRE_AUDIT = Object.freeze([
         // is true of the shell, the Play Data safety form is safer describing
         // a request the Play build does not make than omitting one it might,
         // and the lane restriction is stated here for whoever fills the form.
-        host: 'downloads.xchain.io',
+        host: partyReleaseFeed.PARTY_RELEASES_HOST,
         party: 'first',
         why: 'update notice for installs no store keeps current (the desktop feed, and the direct Android APK)',
         carries: 'the requesting IP only, at most once a day; the running version is not sent (the comparison happens on the device); no addresses, no identifiers',

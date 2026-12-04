@@ -143,7 +143,8 @@ describe('wire audit: the mobile egress set is pinned', () => {
         // away, because a store form is safer describing a request the store
         // build does not make than omitting one it might. The lane gate itself
         // is pinned by the `has no path into a store build` block above.
-        'downloads.xchain.io',
+        // PartyWallet fork seam: pin the PartyWallet release egress host.
+        'releases.partywallet.io',
         'encoder.xchain.io',
         'explorer.xchain.io',
         'hub.xchain.io',
@@ -190,9 +191,9 @@ describe('wire audit: the mobile egress set is pinned', () => {
         // asserted absent, because D4 was unwired. Now the row has to name
         // both, and the row's own `control` field is what carries the fact
         // that a Play-installed build never makes the request.
-        expect(egressHostsFor('desktop')).toContain('downloads.xchain.io');
-        expect(egressHostsFor('mobile')).toContain('downloads.xchain.io');
-        const row = WIRE_AUDIT.find((e) => e.host === 'downloads.xchain.io');
+        expect(egressHostsFor('desktop')).toContain('releases.partywallet.io');
+        expect(egressHostsFor('mobile')).toContain('releases.partywallet.io');
+        const row = WIRE_AUDIT.find((e) => e.host === 'releases.partywallet.io');
         expect(row.party).toBe('first');
         expect(
             row.control,
@@ -293,7 +294,7 @@ describe('wire audit: the update feed has no path into a store build', () => {
         const src = readFileSync(
             resolve(REPO, 'packages/core/src/flows/directUpdate.js'), 'utf8',
         );
-        expect(src, 'core must not name the feed host').not.toMatch(/downloads\.xchain\.io/);
+        expect(src, 'core must not name the feed host').not.toMatch(/releases\.partywallet\.io/);
     });
 
     it('the iOS plugin implements no install-origin method, so it can never have a lane', () => {
