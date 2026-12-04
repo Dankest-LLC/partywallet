@@ -117,6 +117,22 @@ const messages = {
     'home.wide.nft.worthLastSale': '按上次成交价计算，约值 {value}。',
     'home.filter.searchAll': '搜索币、代币和 NFT…',
     'home.filter.searchAllByName': '按名称搜索币、代币和 NFT',
+    'home.homeCouldntLoadBalancesReason': '无法加载余额。{reason}',
+    'home.homeCouldntLoadBalancesTryAgain': '无法加载余额。请重试。',
+    'home.homeCouldntRefreshBalancesRateLimited':
+        '无法刷新余额。服务要求钱包降低请求频率。请稍后重试。',
+    'home.homeCouldntRefreshBalancesTryAgain': '无法刷新余额。请重试。',
+    'home.homeFailedToLoadWallets': '无法加载钱包。',
+    'home.homeHideCount': '隐藏 {count} 项',
+    'home.homeLikelySpamTokensDetected':
+        '{count, plural, one {检测到 # 个疑似垃圾代币。是否批量隐藏？} other {检测到 # 个疑似垃圾代币。是否批量隐藏？}}',
+    'home.homeLoadBalances': '加载余额',
+    'home.homeNetworkActionNeedsConnection': '{label}需要网络连接。',
+    'home.homeNoWalletsFound': '未找到钱包。',
+    'home.homeRefreshBalances': '刷新余额',
+    'home.homeRefreshingBalances': '正在刷新余额',
+    'home.homeSavedBalancesAfterError':
+        '{error} 正在显示上次成功同步时保存的余额。',
 };
 
 addEnglish(messages);

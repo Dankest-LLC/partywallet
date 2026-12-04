@@ -43,6 +43,33 @@ const messages = {
     'onboarding.OnboardingStartDemoError': '无法启动演示模式。',
     'onboarding.OnboardingConfirmDemoClearedError': '无法确认演示钱包已清除。请重新加载后重试。',
     'onboarding.OnboardingClearDemoError': '无法清除演示钱包。',
+    'onboarding.importWalletAcknowledgeBackupWarning':
+        '导入此私钥前，请确认您已了解备份警告。',
+    'onboarding.importWalletCouldntAllocateDrawingContext': '无法分配 2D 绘图上下文。',
+    'onboarding.importWalletCouldntImportPrivateKey':
+        '无法导入该私钥。请检查私钥和网络，然后{tryAgain}。',
+    'onboarding.importWalletTryAgainLower': '重试',
+    'onboarding.importWalletCouldntLoadDroppedImage': '无法加载拖入的图像。',
+    'onboarding.importWalletCouldntReadFile': '无法读取该文件。请选择其他文件并重试。',
+    'onboarding.importWalletCouldntReadQrCode':
+        '无法从该图像中读取 QR 码。请选择其他图像，或使用“扫描 QR”。',
+    'onboarding.importWalletDroppedImageHasNoDimensions': '拖入的图像没有可解码的尺寸。',
+    'onboarding.importWalletEnterRecoveryPhrase': '请输入助记词。',
+    'onboarding.importWalletImageQrRequiresBarcodeDetector':
+        '图像 QR 码解码需要支持 BarcodeDetector 的浏览器。请使用 Chrome 或 Edge，或改用“扫描 QR”按钮。',
+    'onboarding.importWalletImportedWallet': '已导入的钱包',
+    'onboarding.importWalletNoQrCodeInDroppedImage':
+        '拖入的图像中未找到 QR 码。请选择其他图像，或使用“扫描 QR”。',
+    'onboarding.importWalletPasswordMinimumLength': '密码必须至少包含 {minimum} 个字符。',
+    'onboarding.importWalletPrivateKeyImportUnavailable': '此应用版本不支持导入私钥。',
+    'onboarding.importWalletRestoredPublishedLabels':
+        '已从您发布的标签中恢复{labelState, select, both {{contacts, plural, one {# 位联系人} other {# 位联系人}}和{labels, plural, one {# 个地址标签} other {# 个地址标签}}} contacts {{contacts, plural, one {# 位联系人} other {# 位联系人}}} other {{labels, plural, one {# 个地址标签} other {# 个地址标签}}}}。',
+    'onboarding.importWalletUnsupportedDroppedFile':
+        '只能将纯文本文件（.txt / .asc）或 QR 图像（.png / .jpg）拖入此处。',
+    'onboarding.importWalletWalletImportedButCouldntContinue':
+        '钱包已导入，但应用无法继续。请重试。',
+    'onboarding.importWalletWalletNameMaximumLength': '钱包名称不得超过 {maximum} 个字符。',
+    'onboarding.importWalletWifPrivateKeyRequired': '必须输入 WIF 私钥。',
 };
 addEnglish(messages);
 export default messages;
