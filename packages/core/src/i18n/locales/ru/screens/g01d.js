@@ -51,7 +51,7 @@ const messages = {
     "screen.BackupSection.failedToLoadNetworks": "Не удалось загрузить сети.",
     "screen.BackupSection.failedToPublishLabels": "Не удалось опубликовать метки.",
     "screen.BackupSection.indexNumber": "индекс {index}",
-    "screen.BackupSection.invalidRecoveryPhrase": "Эта фраза восстановления недействительна. Сверьте каждое слово и их порядок с резервной копией этого кошелька.",
+    "screen.BackupSection.invalidRecoveryPhrase": "Эта фраза восстановления недействительна. Сверьте каждое слово и порядок слов с резервной копией этого кошелька.",
     "screen.BackupSection.labelPreparationNotWired": "Подготовка меток пока не подключена в этой оболочке.",
     "screen.BackupSection.labelPublishNotWired": "Публикация меток пока не подключена в этой оболочке.",
     "screen.BackupSection.networkRestoreNotWired": "Восстановление из сети пока не подключено в этой оболочке.",

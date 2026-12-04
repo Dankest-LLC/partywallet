@@ -20,7 +20,7 @@ const messages = {
     'unbindForm.noSourceSelected': 'Нет доступного адреса отправителя.',
     'unbindForm.sourceInvalid': 'Выбранный адрес отправителя недействителен для этой сети.',
     'unbindForm.ownerPending': 'Подождите, пока кошелек проверит текущего владельца {tick}.',
-    'unbindForm.classesRefreshing': 'Классы действий для этой сети еще обновляются. Повторите попытку через минуту.',
+    'unbindForm.classesRefreshing': 'Классы действий для этой сети еще обновляются. Повторите попытку через несколько секунд.',
     'unbindForm.failed': 'Не удалось отвязать.',
     'unbindForm.networkHelp': 'Сеть, в которой находятся токен или адрес и его контроллер. Ваш адрес отправителя и комиссия относятся к этой сети.',
     'unbindForm.from': 'Отправитель',
@@ -40,7 +40,7 @@ const messages = {
     'unbindForm.actionClass': 'Класс действий',
     'unbindForm.actionClassHelp': 'Класс, у которого убирается контроллер. Одна отвязка убирает один класс.',
     'unbindForm.allNote': 'Убирает общую привязку. Привязки для отдельных классов остаются на месте.',
-    'unbindForm.ownershipNote': 'владение: передача самого токена (включая сбор), а не передача его балансов.',
+    'unbindForm.ownershipNote': 'владение: передача самого токена (включая сбор средств), а не передача его балансов.',
     'unbindForm.watcherNote': 'Для этого кошелька подписывает другой телефон, поэтому здесь создается неподписанная транзакция, и подписать ее здесь нельзя.',
     'unbindForm.memo': 'Заметка',
     'unbindForm.none': 'Нет',
@@ -51,7 +51,7 @@ const messages = {
     'unbindForm.transactionId': 'ID транзакции',
     'unbindForm.noTokensTitle': 'Нет принадлежащих токенов',
     'unbindForm.noTokensBody': 'Токены, которыми владеет этот кошелек в этой сети, появятся здесь.',
-    'unbindForm.networkFee': 'Сетевая комиссия: {amount} {coin}',
+    'unbindForm.networkFee': 'Комиссия сети: {amount} {coin}',
 };
 
 export default messages;
