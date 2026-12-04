@@ -27,7 +27,7 @@ const messages = {
     'walletMenu.row.myDelegations': 'Мои делегирования',
     'walletMenu.row.multisigSigning': 'Сеансы мультиподписи',
     'walletMenu.row.agentAccounts': 'Мои агенты',
-    'walletMenu.row.pairHardware': 'Подключить аппаратный кошелёк',
+    'walletMenu.row.pairHardware': 'Подключить устройство',
     'walletMenu.row.verifySignature': 'Проверить подпись',
     'walletMenu.row.signTransaction': 'Подписать транзакцию',
     'walletMenu.row.myWallets': 'Мои кошельки',
