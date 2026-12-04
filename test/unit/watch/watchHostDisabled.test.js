@@ -1,14 +1,24 @@
-// @vitest-environment node
 // Copyright © 2025-2026 Dankest, LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { watchControls } from '../../../packages/core/src/shared/components/settings/watchSectionControls.js';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import React from 'react';
 import {
     publishHomeState,
     startWatchHost,
     stopWatchHost,
 } from '../../../packages/core/src/watch/watchHost.js';
+
+let settingsState;
+
+vi.mock('../../../packages/core/src/shared/hooks/useSettings.js', () => ({
+    useSettings: () => settingsState,
+}));
+
+const { WatchSection } = await import(
+    '../../../packages/core/src/shared/components/settings/WatchSection.jsx'
+);
 
 const nativeTarget = () => ({
     Capacitor: { isNativePlatform: () => true },
@@ -42,7 +52,10 @@ const enabledState = () => ({
 });
 
 describe('watch host disabled publishing', () => {
-    afterEach(() => stopWatchHost());
+    afterEach(() => {
+        cleanup();
+        stopWatchHost();
+    });
 
     it('publishes an empty disabled snapshot when Settings toggles off without Home mounted', async () => {
         const watchBridge = bridge();
@@ -56,10 +69,18 @@ describe('watch host disabled publishing', () => {
         expect(watchBridge.sendSnapshot.mock.calls[0][0].rows).toHaveLength(1);
 
         const update = vi.fn(async (patch) => ({ ...enabledState().settings, ...patch }));
-        await watchControls.enabled.write(false, update);
+        settingsState = {
+            settings: enabledState().settings,
+            loading: false,
+            error: null,
+            update,
+        };
+        render(React.createElement(WatchSection));
+        fireEvent.click(screen.getByRole('switch', { name: 'Show wallet on watch' }));
 
+        await waitFor(() => expect(watchBridge.sendSnapshot).toHaveBeenCalledTimes(2));
+        expect(update).toHaveBeenCalledOnce();
         expect(update).toHaveBeenCalledWith({ watch: { enabled: false } });
-        expect(watchBridge.sendSnapshot).toHaveBeenCalledTimes(2);
         expect(watchBridge.sendSnapshot.mock.calls[1][0]).toMatchObject({
             rows: [],
             hidden: false,
@@ -76,10 +97,22 @@ describe('watch host disabled publishing', () => {
         publishHomeState(enabledState());
 
         const failure = new Error('save failed');
-        await expect(watchControls.enabled.write(false, async () => { throw failure; }))
-            .rejects.toBe(failure);
+        const update = vi.fn(async () => { throw failure; });
+        settingsState = {
+            settings: enabledState().settings,
+            loading: false,
+            error: null,
+            update,
+        };
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+        render(React.createElement(WatchSection));
+        fireEvent.click(screen.getByRole('switch', { name: 'Show wallet on watch' }));
 
+        await waitFor(() => expect(consoleError).toHaveBeenCalledOnce());
+
+        expect(update).toHaveBeenCalledWith({ watch: { enabled: false } });
         expect(watchBridge.sendSnapshot).toHaveBeenCalledOnce();
         expect(watchBridge.sendSnapshot.mock.calls[0][0].settings.enabled).toBe(true);
+        consoleError.mockRestore();
     });
 });
