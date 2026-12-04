@@ -138,7 +138,7 @@ const messages = {
     "screen.TokenAdminForm.bridgeSettingsUpdate": "ブリッジ設定の更新",
     "screen.TokenAdminForm.bridgeSettingsUpdated": "ブリッジ設定を更新しました",
     "screen.TokenAdminForm.bridgeTokenHelp": "ブリッジを開放または閉鎖するトークンです。移動元アドレスがその所有者である必要があります。",
-    "screen.TokenAdminForm.bridgingLetsHoldersLockThisTokenHereAnd": "ブリッジを使うと、保有者はこのチェーンでトークンをロックし、別のチェーンでそのコピーを受け取れます。あなたが有効にするまで無効で、有効にできるのはあなただけです。チェーンを再び閉じた後も、保有者はいつでもコピーを戻せます。すべてのネットワークをオフにすると、NEW（新規）転送に対してブリッジが閉じられます。すでに外部にあるコピーには影響せず、保有者は引き続きそれらを戻せます。",
+    "screen.TokenAdminForm.bridgingLetsHoldersLockThisTokenHereAnd": "ブリッジを使うと、保有者はこのチェーンでトークンをロックし、別のチェーンでそのコピーを受け取れます。あなたが有効にするまで無効で、有効にできるのはあなただけです。チェーンを再び閉じた後も、保有者はいつでもコピーを戻せます。すべてのネットワークをオフにすると、新規転送に対してブリッジが閉じられます。すでに外部にあるコピーには影響せず、保有者は引き続きそれらを戻せます。",
     "screen.TokenAdminForm.callbackAmount": "コールバック数量",
     "screen.TokenAdminForm.callbackAmountHelp": "コールバックを実行すると、各保有者が保有するすべての{ticker}を返し、1単位ごとにこの数量のコールバックトークンを受け取ります。供給が配布される前にのみ設定できます。現在の値を維持するには空欄のままにします。",
     "screen.TokenAdminForm.callbackAmountMustBeAPositiveNumber": "コールバック数量は正の数にしてください。",

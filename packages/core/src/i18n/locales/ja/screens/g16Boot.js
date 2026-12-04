@@ -138,7 +138,7 @@ const messages = {
     "screen.useDocumentTitle.pairSigner": "ハードウェアウォレットをペアリング",
     "screen.useDocumentTitle.parallelCompose": "操作キュー",
     "screen.useDocumentTitle.signPsbt": "トランザクションに署名",
-    "screen.useDocumentTitle.stakeNew": "新しいステーク",
+    "screen.useDocumentTitle.stakeNew": "新しいステーキング",
     "screen.useDocumentTitle.stakingDashboard": "ステーキング",
     "screen.useDocumentTitle.swap": "トークンをスワップ",
     "screen.useDocumentTitle.swapDetail": "スワップの詳細",
