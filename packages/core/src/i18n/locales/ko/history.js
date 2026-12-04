@@ -86,7 +86,7 @@ const messages = {
     'history.row.linkedTo': "{ticker} #{index}에 연결됨",
     'history.row.block': "블록 {block}",
     'history.row.confirmations': "{count, plural, one {확인 #회} other {확인 #회}}",
-    'history.row.receivedAt': "{label}에서 받음",
+    'history.row.receivedAt': "{label} 주소로 받음",
     'history.group.latest': "최근 {when}",
     'history.group.linked': "연결됨",
     'history.status.confirmed': "확인됨",
