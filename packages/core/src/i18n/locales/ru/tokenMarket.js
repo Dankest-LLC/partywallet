@@ -27,17 +27,17 @@ const messages = {
     'tokenMarket.noTrades': 'Сделок на DEX пока нет',
     'tokenMarket.loadFailed': 'Не удалось прочитать прямо сейчас',
     'tokenMarket.disabled': 'Выключено в разделе «Настройки» > «Конфиденциальность»',
-    'tokenMarket.dispenser': 'Раздатчик',
+    'tokenMarket.dispenser': 'DISPENSER',
     'tokenMarket.sellOrder': 'Ордер на продажу на DEX',
     'tokenMarket.buyOrder': 'Ордер на покупку на DEX',
     'tokenMarket.orderTerms': '{give} за {get}',
     'tokenMarket.tradesOn': 'Торгуется на',
-    'tokenMarket.tradesOnNone': 'Нет открытых ордеров или раздатчиков',
-    'tokenMarket.dispenserCount': '{count, plural, one {# раздатчик} other {# раздатчиков}}',
+    'tokenMarket.tradesOnNone': 'Нет открытых ордеров или DISPENSER',
+    'tokenMarket.dispenserCount': '{count, plural, one {# DISPENSER} other {# DISPENSER}}',
     'tokenMarket.orderCount': '{count, plural, one {# ордер DEX} other {# ордеров DEX}}',
     'tokenMarket.countJoin': '{a}, {b}',
     'tokenMarket.openDex': 'Открыть рынок DEX',
-    'tokenMarket.openDispensers': 'Открыть раздатчики',
+    'tokenMarket.openDispensers': 'Открыть DISPENSER',
 };
 
 export default messages;
