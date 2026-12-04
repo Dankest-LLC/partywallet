@@ -829,6 +829,8 @@ describe('translations', () => {
             ['screen.routeRegistry.pairSigner', 'walletDetails.originLabel.connectedHardware'],
             // The signature verification route and wallet menu row name the same destination.
             ['screen.routeRegistry.verifySignature', 'walletMenu.row.verifySignature'],
+            // Settings names its App section while Sign approval names the requesting app field.
+            ['screen.Settings.appSection', 'screen.SignApproval.appLabel'],
             // The Settings action and its route title use the same signer-pairing wording.
             ['screen.Settings.useAnotherPhoneAsSigner', 'screen.routeRegistry.pairPartner'],
             // A network status line naming an unrecognised chain and a staking list cell.

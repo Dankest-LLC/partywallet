@@ -9,7 +9,6 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import bitcoin from 'bitcoinjs-lib';
 
 import { createJobStore, LARGE_MULTI_SEND_JOB_KIND } from '../../packages/core/src/flows/largeMultiSend/jobStore.js';
 import { parseSendCsv } from '../../packages/core/src/flows/largeMultiSend/parseSendCsv.js';
@@ -180,31 +179,59 @@ function storesFor(file) {
     return { jobs, snapshots };
 }
 
-function fakePsbt(request, requests) {
-    const txid = request.utxos?.[0]?.txid ?? sha256(JSON.stringify(request)).toString('hex');
-    const network = bitcoin.networks.testnet;
-    const psbt = new bitcoin.Psbt({ network });
-    psbt.addInput({
-        hash: txid,
-        index: request.utxos?.[0]?.vout ?? 0,
-        witnessUtxo: {
-            script: bitcoin.address.toOutputScript(request.sourceAddress, network),
-            value: request.utxos?.[0]?.value ?? 100_000_000,
-        },
-    });
-    if (request.customOutputs) {
-        for (const output of request.customOutputs) psbt.addOutput(output);
-    } else {
-        const inner = bitcoin.script.compile([Buffer.from(request.data, 'utf8')]);
-        const plain = Buffer.concat([Buffer.from('XCHN'), inner]);
-        const cipher = createCipheriv('aes-128-ctr', txid.slice(0, 16), txid.slice(16, 32));
-        const payload = Buffer.concat([cipher.update(plain), cipher.final()]);
-        psbt.addOutput({ script: bitcoin.script.compile([bitcoin.opcodes.OP_RETURN, payload]), value: 0 });
-        psbt.addOutput({ address: request.change, value: 1 });
+function compactSize(value) {
+    if (value < 0xfd) return Buffer.from([value]);
+    if (value <= 0xffff) {
+        const encoded = Buffer.allocUnsafe(3);
+        encoded[0] = 0xfd;
+        encoded.writeUInt16LE(value, 1);
+        return encoded;
     }
-    const encoded = psbt.toHex();
-    requests.set(encoded, request);
+    const encoded = Buffer.allocUnsafe(5);
+    encoded[0] = 0xfe;
+    encoded.writeUInt32LE(value, 1);
     return encoded;
+}
+
+function scriptPush(value) {
+    const data = Buffer.from(value);
+    if (data.length < 0x4c) return Buffer.concat([Buffer.from([data.length]), data]);
+    if (data.length <= 0xff) return Buffer.concat([Buffer.from([0x4c, data.length]), data]);
+    const length = Buffer.allocUnsafe(3);
+    length[0] = 0x4d;
+    length.writeUInt16LE(data.length, 1);
+    return Buffer.concat([length, data]);
+}
+
+function fakeActionPsbt(request) {
+    const inputHash = sha256(JSON.stringify(request));
+    const inputTxid = Buffer.from(inputHash).reverse().toString('hex');
+    const plain = Buffer.concat([
+        Buffer.from('XCHN'),
+        scriptPush(Buffer.from(request.data)),
+    ]);
+    const cipher = createCipheriv('aes-128-ctr', inputTxid.slice(0, 16), inputTxid.slice(16, 32));
+    const payload = Buffer.concat([cipher.update(plain), cipher.final()]);
+    const outputScript = Buffer.concat([Buffer.from([0x6a]), scriptPush(payload)]);
+    const transaction = Buffer.concat([
+        Buffer.from('02000000', 'hex'),
+        Buffer.from([1]), inputHash, Buffer.alloc(4), Buffer.from([0]), Buffer.from('ffffffff', 'hex'),
+        Buffer.from([1]), Buffer.alloc(8), compactSize(outputScript.length), outputScript,
+        Buffer.alloc(4),
+    ]);
+    return Buffer.concat([
+        Buffer.from('70736274ff0100', 'hex'), compactSize(transaction.length), transaction,
+        Buffer.from([0, 0, 0]),
+    ]).toString('hex');
+}
+
+function fakePsbt(request) {
+    if (request.data) return fakeActionPsbt(request);
+    return Buffer.from(JSON.stringify(request)).toString('base64url');
+}
+
+function decodeFakePsbt(psbt) {
+    return JSON.parse(Buffer.from(psbt, 'base64url').toString('utf8'));
 }
 
 function actionRows(actionString) {
@@ -221,19 +248,17 @@ function actionRows(actionString) {
 }
 
 function fakeRuntime({ network, storedJob = null }) {
+    // An action PSBT is real bytes, so its request comes from this map; a
+    // funding PSBT is base64url JSON and decodes itself.
     const requests = new Map();
     for (const batch of storedJob?.batches ?? []) {
+        if (!batch.actionString) continue;
         const carried = { data: batch.actionString };
         for (const encoded of [batch.signedHex, batch.txHex, batch.revealTxHex]) {
             if (encoded) requests.set(encoded, carried);
         }
-        if (batch.fundingTxHex) requests.set(batch.fundingTxHex, {});
     }
-    const decodeFakePsbt = (psbt) => {
-        const request = requests.get(psbt);
-        if (!request) throw new Error('unknown fake PSBT');
-        return request;
-    };
+    const requestFor = (psbt) => requests.get(psbt) ?? decodeFakePsbt(psbt);
     const balances = new Map();
     const source = storedJob?.from ?? deterministicP2pkh('large-proof-source');
     const total = storedJob?.proof?.total ?? '0';
@@ -255,25 +280,27 @@ function fakeRuntime({ network, storedJob = null }) {
             async getFeeTiers() { return { high: { rate: 2 } }; },
             async getTxBlock() { return { block_height: 1 }; },
             async createTx(request) {
+                const psbt = fakePsbt(request);
+                requests.set(psbt, request);
                 if (request.customOutputs) {
                     return {
-                        psbt: fakePsbt(request, requests),
+                        psbt,
                         outputs: request.customOutputs.map((output, vout) => ({
                             ...output, vout, scriptPubKey: `fake-script-${vout}`,
                         })),
                     };
                 }
-                return { psbt: fakePsbt(request, requests), encoding: 'OP_RETURN' };
+                return { psbt, encoding: 'OP_RETURN' };
             },
             async broadcastTx(txHex) {
                 broadcasts.push(txHex);
-                const request = decodeFakePsbt(txHex);
+                const request = requestFor(txHex);
                 if (request.data) apply(request.data);
             },
         },
         wallet: {
             decomposePsbt(psbt) {
-                const request = decodeFakePsbt(psbt);
+                const request = requestFor(psbt);
                 const funding = request.utxos?.[0];
                 return {
                     // A batch spends exactly its funding output and pays a data output plus change.
@@ -289,7 +316,7 @@ function fakeRuntime({ network, storedJob = null }) {
         },
         decoder: {
             assertCarrierBinding({ psbt, actionString }) {
-                if (decodeFakePsbt(psbt).data !== actionString) throw new Error('fake carrier mismatch');
+                if (requestFor(psbt).data !== actionString) throw new Error('fake carrier mismatch');
             },
         },
         async getBalancesBatch(addresses) {

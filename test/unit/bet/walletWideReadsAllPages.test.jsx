@@ -81,7 +81,7 @@ describe('wallet-wide bet reads follow every page', () => {
         const messaging = messagingFor({ feeds: { data: [] }, bets: walked([], true) });
         await mount(<BetFeedsList walletId="w" view="bets" onOpenMarket={() => {}} onBack={() => {}} />, messaging);
 
-        expect(await screen.findByText(/Some older positions could not be loaded/)).toBeInTheDocument();
+        expect(await screen.findByText(/Some older positions couldn't be loaded/)).toBeInTheDocument();
         expect(messaging.bets).toHaveBeenCalledWith(expect.objectContaining({
             query: OWN, type: 'address', allPages: true,
         }));

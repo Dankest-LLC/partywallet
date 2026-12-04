@@ -129,6 +129,7 @@ const messages = {
     'components.demoExitConfirm.exitDemoAndDeleteIts': 'Exit demo and delete its data?',
     'components.watchOnlyBadge.watchOnlyWallet': 'Another phone signs for this wallet',
     'components.watchOnlyBadge.watchOnly': 'Signs on another phone',
+    'tokenDetail.tabs.actions': 'Actions',
     'ui.input.capsLockIsOn': 'Caps Lock is on',
     'ui.pageHeader.backToPreviousScreen': 'Back to previous screen',
 };

@@ -30,6 +30,12 @@ import '@xchain-wallet/core/i18n/locales/en/extension.js';
 import '@xchain-wallet/core/i18n/locales/en/components.js';
 import '@xchain-wallet/core/i18n/locales/en/send.js';
 import '@xchain-wallet/core/i18n/locales/en/signerSelect.js';
+import '@xchain-wallet/core/i18n/locales/en/addressPreferences.js';
+import '@xchain-wallet/core/i18n/locales/en/composeMessage.js';
+import '@xchain-wallet/core/i18n/locales/en/screens/g01a.js';
+import '@xchain-wallet/core/i18n/locales/en/screens/g02b.js';
+import '@xchain-wallet/core/i18n/locales/en/screens/g11.js';
+import '@xchain-wallet/core/i18n/locales/en/screens/g13.js';
 import { PanicSignStatus, usePanicFreeze } from '@xchain-wallet/core/shared/safety/PanicFreezeNotice.jsx';
 import { PANIC_SURFACE_REJECT_ONLY } from '@xchain-wallet/core/shared/safety/panicNotice.js';
 import { amountLabel, barePsbtSendPresentation } from '@xchain-wallet/core/shared/components/PsbtIntentPanel.jsx';
@@ -109,10 +115,10 @@ async function resolveTickName(chainId, ref) {
 }
 
 const KIND_TITLE = {
-    signMessage: 'Sign Message',
-    signPsbt: 'Sign Transaction',
-    signAction: 'Sign Action',
-    coSign: 'Co-sign Transaction',
+    signMessage: t('screen.SignMessageForm.signMessage', {}, 'Sign Message'),
+    signPsbt: t('screen.psbtSignForm.title', {}, 'Sign Transaction'),
+    signAction: t('screen.AdvancedActionsForm.signAction', {}, 'Sign Action'),
+    coSign: t('screen.SignApproval.coSignTransaction', {}, 'Co-sign Transaction'),
 };
 
 /**
@@ -243,7 +249,8 @@ export function SignApproval({ id, kind, payload, onReject }) {
         const pick = (wallet) => {
             picked = wallet;
             setWalletId(wallet.id);
-            setSigningWith(String(wallet.name || wallet.label || 'Wallet'));
+            setSigningWith(String(wallet.name || wallet.label
+                || t('settings.thisWallet.wallet', {}, 'Wallet')));
         };
         async function loadSigningWallet() {
             try {
@@ -253,7 +260,7 @@ export function SignApproval({ id, kind, payload, onReject }) {
                     ? list.filter((wallet) => typeof wallet?.id === 'string' && wallet.id)
                     : [];
                 if (wallets.length === 0) {
-                    setError('No signing wallet is available.');
+                    setError(t('screen.SignApproval.noSigningWallet', {}, 'No signing wallet is available.'));
                     return;
                 }
 
@@ -311,6 +318,7 @@ export function SignApproval({ id, kind, payload, onReject }) {
                         setWatchOnlyBlocked(true);
                         setError(WATCH_ONLY_SIGNING_MESSAGE);
                     } else {
+                        // i18n-ignore: test/unit/approval/signApprovalCoverageBranches.test.jsx test/unit/approval/signApprovalFailures.test.jsx
                         setError('The requested signing account is not available in this wallet.');
                     }
                     return;
@@ -328,7 +336,10 @@ export function SignApproval({ id, kind, payload, onReject }) {
             } catch (err) {
                 if (cancelled) return;
                 // Show the error but still let the user reject cleanly.
-                setError(userFacingMessage(err, 'Failed to load wallets.'));
+                setError(userFacingMessage(
+                    err,
+                    t('screen.SignApproval.failedToLoadWallets', {}, 'Failed to load wallets.'),
+                ));
             } finally {
                 // Every answer, a match, no match or a failure, settles the
                 // list so the PSBT decode runs exactly once.
@@ -390,7 +401,9 @@ export function SignApproval({ id, kind, payload, onReject }) {
                     const byChain = await getAddressesByChain(walletId);
                     address = byChain?.[chainId]?.[0]?.address || null;
                 }
-                if (!address) throw new Error('no signing address');
+                if (!address) {
+                    throw new Error(t('screen.SignApproval.noSigningAddress', {}, 'no signing address'));
+                }
                 const sdkShape = await getAddressBalances(chainId, address);
                 if (cancelled) return;
                 setPreviewBalances({ loading: false, error: null, sdkShape, fromAddress: address });
@@ -398,7 +411,10 @@ export function SignApproval({ id, kind, payload, onReject }) {
                 if (cancelled) return;
                 setPreviewBalances({
                     loading: false,
-                    error: userFacingMessage(err, 'Could not check your balance.'),
+                    error: userFacingMessage(
+                        err,
+                        t('screen.SignApproval.couldNotCheckBalance', {}, "Couldn't check your balance."),
+                    ),
                     sdkShape: null,
                     fromAddress: address,
                 });
@@ -450,9 +466,11 @@ export function SignApproval({ id, kind, payload, onReject }) {
             .filter((delta) => !delta.isFee && delta.tick && delta.after !== '')
             .map((delta, index) => ({
                 key: `balance-after-${String(delta.tick).toLowerCase()}-${index}`,
-                label: `Balance after (${String(delta.tick).toUpperCase()})`,
+                label: t('screen.SignApproval.balanceAfter', {
+                    ticker: String(delta.tick).toUpperCase(),
+                }, 'Balance after ({ticker})'),
                 value: delta.afterUnknown || delta.beforeUnknown
-                    ? 'Unknown'
+                    ? t('screen.StakingList.unknown', {}, 'Unknown')
                     : `${formatWithThousands(String(delta.after))} ${String(delta.tick).toUpperCase()}`,
             }));
     }, [kind, resolvedPayload, previewBalances, chainId]);
@@ -475,6 +493,7 @@ export function SignApproval({ id, kind, payload, onReject }) {
         if (!chainId || !psbtHexForSign) {
             setPsbtIntent({
                 loading: false,
+                // i18n-ignore: test/unit/approval/signApprovalFailures.test.jsx
                 error: !chainId ? 'No chain specified. Cannot decode this transaction.' : null,
                 decomposed: null,
                 ownAddresses: new Set(),
@@ -539,7 +558,11 @@ export function SignApproval({ id, kind, payload, onReject }) {
                 if (cancelled) return;
                 setPsbtIntent({
                     loading: false,
-                    error: err?.message || 'Failed to decode transaction.',
+                    error: err?.message || t(
+                        'screen.SignApproval.failedToDecodeTransaction',
+                        {},
+                        'Failed to decode transaction.',
+                    ),
                     decomposed: null,
                     ownAddresses: new Set(),
                     action: null,
@@ -631,7 +654,11 @@ export function SignApproval({ id, kind, payload, onReject }) {
     useEffect(() => {
         if (kind !== 'coSign') return undefined;
         if (!coSignAccountId || !coSignPsbtHex) {
-            setCoSignPreview({ loading: false, error: 'Missing co-sign request details.', preview: null });
+            setCoSignPreview({
+                loading: false,
+                error: t('screen.SignApproval.missingCoSignDetails', {}, 'Missing co-sign request details.'),
+                preview: null,
+            });
             return undefined;
         }
         let cancelled = false;
@@ -641,7 +668,15 @@ export function SignApproval({ id, kind, payload, onReject }) {
                 const preview = await parseCoSign({ accountId: coSignAccountId, psbtHex: coSignPsbtHex });
                 if (!cancelled) setCoSignPreview({ loading: false, error: null, preview });
             } catch (err) {
-                if (!cancelled) setCoSignPreview({ loading: false, error: err?.message || 'Failed to decode the co-sign request.', preview: null });
+                if (!cancelled) setCoSignPreview({
+                    loading: false,
+                    error: err?.message || t(
+                        'screen.SignApproval.failedToDecodeCoSign',
+                        {},
+                        'Failed to decode the co-sign request.',
+                    ),
+                    preview: null,
+                });
             }
         })();
         return () => { cancelled = true; };
@@ -699,7 +734,7 @@ export function SignApproval({ id, kind, payload, onReject }) {
 
     const title = kind === 'signIn'
         ? t('extension.sign.loginTitle')
-        : KIND_TITLE[kind] ?? 'Approve Request';
+        : KIND_TITLE[kind] ?? t('screen.SignApproval.approveRequest', {}, 'Approve Request');
     const showSavePermanent =
         (kind === 'signAction' && !payload?.payload?.alreadyGranted) ||
         (kind === 'signMessage' && !payload?.payload?.alreadyGranted);
@@ -758,18 +793,26 @@ export function SignApproval({ id, kind, payload, onReject }) {
     const psbtSighashFailure = kind === 'signPsbt' && psbtIntent.decomposed
         ? psbtSigningPaths.map((path) => {
             const input = psbtIntent.decomposed.inputs?.[path?.inputIndex];
-            if (!input) return `Signing input ${Number(path?.inputIndex) + 1} is not in this transaction.`;
+            if (!input) {
+                return t('screen.SignApproval.signingInputMissing', {
+                    number: Number(path?.inputIndex) + 1,
+                }, "Signing input {number} isn't in this transaction.");
+            }
             const requested = path?.sighashType;
             const carried = input.sighashType;
             if (requested !== undefined && carried !== undefined && carried !== null
                 && Number(requested) !== Number(carried)) {
-                return `Input ${Number(path.inputIndex) + 1} asks for conflicting signature flags.`;
+                return t('screen.SignApproval.conflictingSignatureFlags', {
+                    number: Number(path.inputIndex) + 1,
+                }, 'Input {number} asks for conflicting signature flags.');
             }
             const type = requested ?? carried;
             if (type === undefined || type === null) return null;
             const allowed = input.scriptType === 'p2tr' ? 0 : 1;
             return Number(type) === allowed ? null
-                : `Input ${Number(path.inputIndex) + 1} asks for a signature that leaves part of the transaction open to change after you sign.`;
+                : t('screen.SignApproval.signatureLeavesTransactionOpen', {
+                    number: Number(path.inputIndex) + 1,
+                }, 'Input {number} asks for a signature that leaves part of the transaction open to change after you sign.');
         }).find(Boolean) || null
         : null;
     const explainedAddresses = explainedOutputAddresses(
@@ -800,18 +843,21 @@ export function SignApproval({ id, kind, payload, onReject }) {
     const psbtFailureText = psbtPayloadMissing
         ? t('extension.sign.psbtMissing')
         : psbtIntent.error
+            // i18n-ignore: test/unit/approval/signApprovalPsbtConfirm.test.jsx
             ? userFacingMessage(psbtIntent.error, 'This transaction could not be read.')
             : isUnreadableActionReason(psbtIntent.actionDecodeReason)
+                // i18n-ignore: test/unit/approval/signApprovalPsbtConfirm.test.jsx
                 ? `The XChain action inside this transaction could not be read${unreadableWhy ? ` because ${unreadableWhy}` : ''}.`
                 : psbtDescriptionFailed
-                    ? 'The action inside this transaction could not be explained safely.'
+                    ? t('screen.SignApproval.actionNotExplained', {}, "The action inside this transaction couldn't be explained safely.")
                     : barePaymentExpected && !barePayment
+                        // i18n-ignore: test/unit/approval/signApprovalPsbtIntent.test.jsx
                         ? 'This coin payment contains an output the wallet cannot explain safely.'
                         : kind === 'signPsbt' && psbtIntent.decomposed && psbtFeeSats === null
-                            ? 'The wallet could not verify this transaction\'s network fee.'
+                            ? t('screen.psbtSignForm.feeUnverified', {}, "The wallet couldn't verify this transaction's network fee.")
                             : psbtSighashFailure
                                 || (unexplainedOutput
-                                    ? 'This transaction pays an address the decoded action does not explain.'
+                                    ? t('screen.SignApproval.paymentAddressUnexplained', {}, "This transaction pays an address the decoded action doesn't explain.")
                                     : null);
 
     // For a PSBT sign, block approval when the request has no usable payload
@@ -885,8 +931,8 @@ export function SignApproval({ id, kind, payload, onReject }) {
 
     const watcherMode = walletMode === 'watcher';
     const watcherCopy = ['signPsbt', 'signAction', 'coSign'].includes(kind)
-        ? 'Another phone signs for this wallet, so it never signs or asks for a password. Reject this request and take its unsigned transaction to the phone that signs.'
-        : 'Another phone signs for this wallet, so it never signs or asks for a password. Reject this request, or use a wallet that signs on this device.';
+        ? t('screen.SignApproval.watcherTransaction', {}, 'Another phone signs for this wallet, so it never signs or asks for a password. Reject this request and take its unsigned transaction to the phone that signs.')
+        : t('screen.SignApproval.watcherOther', {}, 'Another phone signs for this wallet, so it never signs or asks for a password. Reject this request, or use a wallet that signs on this device.');
     // A freeze the user armed is stated first and the window asks for no
     // password, since the worker refuses the signature whatever is typed. A
     // duress-armed freeze leaves the window looking as it always does
@@ -956,8 +1002,11 @@ export function SignApproval({ id, kind, payload, onReject }) {
             } else {
                 setError(
                     err?.name === 'InvalidPasswordError'
-                        ? 'Incorrect password.'
-                        : userFacingMessage(err, 'Approval failed.'),
+                        ? t('composeMessage.incorrectPassword', {}, 'Incorrect password.')
+                        : userFacingMessage(
+                            err,
+                            t('screen.SignApproval.approvalFailed', {}, 'Approval failed.'),
+                        ),
                 );
             }
             setBusy(false);
@@ -1077,13 +1126,13 @@ export function SignApproval({ id, kind, payload, onReject }) {
         }] : []),
         ...(descriptor?.displayName ? [{
             key: 'network',
-            label: 'Network',
+            label: t('send.fields.chain', {}, 'Network'),
             value: descriptor.displayName,
             testId: 'confirm-network',
         }] : []),
         ...(confirmationSource ? [{
             key: 'address',
-            label: 'Address',
+            label: t('addressPreferences.address', {}, 'Address'),
             value: confirmationSource,
             address: true,
             testId: 'confirm-address',
@@ -1102,7 +1151,8 @@ export function SignApproval({ id, kind, payload, onReject }) {
         }] : []),
         ...(appName && !linkMode ? [{
             key: 'app-name',
-            label: t('extension.sign.declaredName', { name: '' }).replace(/[:\s]+$/, '') || 'App',
+            label: t('extension.sign.declaredName', { name: '' }).replace(/[:\s]+$/, '')
+                || t('screen.SignApproval.appLabel', {}, 'App'),
             value: appName,
         }] : []),
         ...(kind === 'signPsbt' && Array.isArray(resolvedPayload?.payload?.signingPaths)
@@ -1128,7 +1178,7 @@ export function SignApproval({ id, kind, payload, onReject }) {
         }] : []),
         ...(kind === 'coSign' && coSignPreview.preview?.needsConfirmation ? [{
             key: 'confirmation-threshold',
-            label: 'Confirmation',
+            label: t('screen.SignApproval.confirmation', {}, 'Confirmation'),
             value: t('extension.sign.confirmThreshold'),
         }] : []),
         ...psbtPaymentFacts,
@@ -1147,7 +1197,7 @@ export function SignApproval({ id, kind, payload, onReject }) {
         ...(watchOnlyBlocked ? [WATCH_ONLY_SIGNING_MESSAGE] : []),
         ...(watcherMode ? [watcherCopy] : []),
         ...(kind === 'signAction' && previewBalances.error
-            ? ['Balance preview unavailable.'] : []),
+            ? [t('screen.SignApproval.balancePreviewUnavailable', {}, 'Balance preview unavailable.')] : []),
     ];
     const preflightChecking = Boolean(preflightActionString)
         && (preflightState.loading || preflightState.actionString !== preflightActionString);
@@ -1156,7 +1206,7 @@ export function SignApproval({ id, kind, payload, onReject }) {
     // a request that has one to check, the checking line while it runs.
     const confirmationStatus = psbtFailureText && !psbtIntent.loading ? {
         tone: 'danger',
-        title: 'Not checked',
+        title: t('screen.SignApproval.notChecked', {}, 'Not checked'),
         points: [{ key: 'psbt-refusal', text: psbtFailureText }],
         overrides: [],
         role: 'alert',
@@ -1371,8 +1421,13 @@ function sentenceForSite(sentence, site) {
     const sentenceText = String(sentence || '').trim();
     if (!site) return sentenceText;
     const base = sentenceText.replace(/[.]+$/, '');
-    if (/\bto$/i.test(base)) return `${base} the address below for ${site}`;
-    return `${base} for ${site}`;
+    if (/\bto$/i.test(base)) {
+        return t('screen.SignApproval.addressBelowForSite', {
+            sentence: base,
+            site,
+        }, '{sentence} the address below for {site}');
+    }
+    return t('screen.SignApproval.forSite', { sentence: base, site }, '{sentence} for {site}');
 }
 
 function coSignWarningLines(coSignPreview) {
@@ -1484,6 +1539,7 @@ function formatApprovalFee(requestedFee, nativeTicker, formatNativeFee) {
     });
 }
 
+// i18n-ignore: test/unit/approval/signApprovalCoSign.test.jsx
 const COSIGN_UNREADABLE = 'This co-sign request could not be read.';
 
 /**
@@ -1509,8 +1565,14 @@ function coSignErrorSentence(error) {
 function coSignUndecodedSentence(decodeReason) {
     const why = describeUnreadableReason(decodeReason);
     return why
-        ? `The action in this co-sign request could not be read because ${why}.`
-        : 'The action in this co-sign request could not be read.';
+        ? (
+            // i18n-ignore: test/unit/approval/signApprovalCoSign.test.jsx
+            `The action in this co-sign request could not be read because ${why}.`
+        )
+        : (
+            // i18n-ignore: test/unit/approval/signApprovalCoSign.test.jsx
+            'The action in this co-sign request could not be read.'
+        );
 }
 
 /**
@@ -1523,8 +1585,10 @@ function coSignUndecodedSentence(decodeReason) {
 function coSignPolicySentence(policyReason) {
     const why = describePolicyReason(policyReason);
     return why
-        ? `This request is outside the account policy because ${why}.`
-        : 'This request is outside the account policy.';
+        ? t('screen.SignApproval.outsideAccountPolicyBecause', {
+            reason: why,
+        }, 'This request is outside the account policy because {reason}.')
+        : t('screen.SignApproval.outsideAccountPolicy', {}, 'This request is outside the account policy.');
 }
 
 /**
