@@ -45,7 +45,7 @@ const messages = {
     'screen.PlaceOrderPanel.waitsAsAsk': 'يبقى في دفتر الطلبات كطلب بيع',
     'screen.PlaceOrderPanel.atPrice': 'بسعر {price} {tick}',
 
-    'screen.PortfolioChart.twentyFourHours': '٢٤ ساعة',
+    'screen.PortfolioChart.twentyFourHours': '٢٤ س',
     'screen.PortfolioChart.sixMonths': '6M (٦ أشهر)',
     'screen.PortfolioChart.oneYear': '1Y (سنة واحدة)',
     'screen.PortfolioChart.yearToDate': 'YTD (منذ بداية السنة)',
@@ -55,7 +55,7 @@ const messages = {
     'screen.PreflightPanel.networkExpectsSuccess': 'تحققت الشبكة من هذا الإجراء وتتوقع نجاحه.',
     'screen.PreflightPanel.expirationNotChecked': 'تتحقق الشبكة من انتهاء صلاحية هذه الصفقة عند تأكيد المعاملة. لم يُتحقق منه هنا.',
     'screen.PreflightPanel.noBalanceCheck': 'ما تقدمه هذه الصفقة لا يُسحب من رصيد رمز مميز، ولذلك لا ينطبق عليه فحص الرصيد.',
-    'screen.PreflightPanel.noticeFallback': 'أضافت فحوص ما قبل التنفيذ ملاحظة حول هذا الإجراء.',
+    'screen.PreflightPanel.noticeFallback': 'أضافت فحوص ما قبل الإرسال ملاحظة حول هذا الإجراء.',
     'screen.PreflightPanel.willLikelyFail': 'من المرجح أن يفشل',
     'screen.PreflightPanel.reviewWarnings': 'راجع التحذيرات',
     'screen.PreflightPanel.localChecksOnly': 'فحوص محلية فقط',

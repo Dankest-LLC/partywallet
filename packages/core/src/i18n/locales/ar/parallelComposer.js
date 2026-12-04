@@ -9,17 +9,17 @@
 // contact legal@dankest.llc.
 
 const messages = {
-    'parallelComposer.title': 'قائمة انتظار العمل',
-    'parallelComposer.summary': '{actions, plural, one{# العمل} other{# الإجراءات}} عبر {networks, plural, one{#شبكة} other{#الشبكات}}',
+    'parallelComposer.title': 'قائمة انتظار الإجراءات',
+    'parallelComposer.summary': '{actions, plural, one {# إجراء} other {# إجراءات}} عبر {networks, plural, one {# شبكة} other {# شبكات}}',
     'parallelComposer.noRollback': 'لا يتم تسوية الإجراءات على الشبكات المختلفة كوحدة واحدة؛ فقط المبادلة الفردية تكتمل معًا.',
-    'parallelComposer.confirmNotice': 'يتم توقيع كل إجراء في قائمة الانتظار ويبث من تلقاء نفسه: إذا فشل إجراء لاحق، فستظل الإجراءات المرسلة بالفعل مرسلة.',
+    'parallelComposer.confirmNotice': 'يُوقّع كل إجراء في قائمة الانتظار ويُبث بصورة مستقلة: إذا فشل إجراء لاحق، فستظل الإجراءات التي أُرسلت مرسلة.',
     'parallelComposer.statusPrefix': 'الحالة',
     'parallelComposer.rowStatusPrefix': 'حالة الصف {row}',
     'parallelComposer.rowEmpty': 'لا يوجد إجراء حتى الآن',
     'parallelComposer.fileLabel': 'محتويات الملف',
-    'parallelComposer.fileHelp': 'اختر الملف الذي ينشر هذا الإجراء FILE وحدات البايت الخاصة به.',
+    'parallelComposer.fileHelp': 'اختر الملف الذي ينشر إجراء FILE هذا وحدات البايت الخاصة به.',
     'parallelComposer.fileHint': 'مطلوب ملف غير فارغ قبل المراجعة أو التوقيع.',
-    'parallelComposer.fileLoading': 'جاري التحميل {name}…',
+    'parallelComposer.fileLoading': 'جارٍ تحميل {name}…',
     'parallelComposer.fileSelected': 'المحدد: {name}',
     'parallelComposer.fileFallbackName': 'ملف',
     'parallelComposer.fileRequired': 'اختر ملفًا غير فارغ للنشر.',
