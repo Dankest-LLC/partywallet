@@ -40,13 +40,13 @@ final class WatchDesignRegistryTests: XCTestCase {
     func testRegistryUsesDesign9ForMenuAndProductionForNil() throws {
         let model = WatchGalleryFixture.model(for: "menu")
         let design9Implementation = try XCTUnwrap(WatchDesignRegistry.design(number: 9))
-        let stubImplementation = try XCTUnwrap(WatchDesignRegistry.design(number: 1))
+        let stubImplementation = try XCTUnwrap(WatchDesignRegistry.design(number: 11))
 
         let design9 = WatchDesignRegistry.content(design: 9, screen: "menu", model: model)
         XCTAssertEqual(design9.designNumber, 9)
         XCTAssertNotNil(design9Implementation.view(screen: "menu", model: model))
 
-        let fallback = WatchDesignRegistry.content(design: 1, screen: "menu", model: model)
+        let fallback = WatchDesignRegistry.content(design: 11, screen: "menu", model: model)
         XCTAssertEqual(fallback.designNumber, 0)
         XCTAssertNil(stubImplementation.view(screen: "menu", model: model))
     }
@@ -60,14 +60,14 @@ final class WatchDesignRegistryTests: XCTestCase {
         }
     }
 
-    func testStubDesignsFallBackForEveryGalleryScreen() throws {
+    func testBalanceDesignsImplementEveryGalleryScreen() throws {
         for number in 1 ... 5 {
             let design = try XCTUnwrap(WatchDesignRegistry.design(number: number))
             for screen in WatchGalleryFixture.screenNames.sorted() {
                 let model = WatchGalleryFixture.model(for: screen)
-                XCTAssertNil(
+                XCTAssertNotNil(
                     design.view(screen: screen, model: model),
-                    "Design \(number) unexpectedly implemented \(screen)"
+                    "Design \(number) did not implement \(screen)"
                 )
             }
         }

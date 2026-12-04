@@ -15,6 +15,7 @@
 import './bootCsp.js';
 import { createRoot } from 'react-dom/client';
 import { defaultRegistry } from '../../core/src/registry/index.js';
+import { enableLocaleChunkRetry } from '../../core/src/i18n/index.js';
 import { logConsole } from '@xchain-wallet/core/shared/utils/logConsole.js';
 import '@xchain-wallet/core/ui/tokens.css';
 import { App } from './App.jsx';
@@ -32,6 +33,7 @@ import { hideNativeSplash, NativeShellReady } from './platform/nativeShellReady.
 import { installNativeFontScale } from './platform/nativeFontScale.js';
 import { installNativeFold } from './platform/nativeFold.js';
 import { chunkFailureClaimed, noteChunkFailure, recoverFailedChunk } from './chunkRecovery.js';
+import { importDevLocaleChunk } from './localeChunkRetry.js';
 
 logConsole.attach();
 
@@ -39,6 +41,12 @@ logConsole.attach();
 installShellErrorCapture();
 installNativeFontScale();
 installNativeFold();
+
+// The dev server's chunks carry no integrity pin, so a failed locale chunk is
+// retried in the page under a fresh URL. A built page pins each chunk by its
+// exact URL, so it never registers this and recovers a locale chunk through
+// the pinned check in the preload handler below.
+if (import.meta.env.DEV) enableLocaleChunkRetry(importDevLocaleChunk);
 
 // Install before React mounts so every mobile KDF entry uses the native
 // provider, including callers that do not request session status first.
