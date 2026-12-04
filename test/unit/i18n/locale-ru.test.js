@@ -22,7 +22,7 @@ const sdkActionNames = new Set(Object.keys(require('xchain-sdk/src/protocol/form
 const translatedUiLabels = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
-    'DUE', 'SENT', 'FAILED', 'PENDING', 'ID', 'MB', 'US', 'NOT',
+    'DUE', 'SENT', 'FAILED', 'PENDING', 'ID', 'MB', 'US', 'NOT', 'ONLY',
 ]);
 const copiedIdentifierLowercaseTokens = new Set([
     'txt', 'psbt', 'base64', 'bitcoin', 'xchain',
