@@ -24,6 +24,11 @@ enum WatchDesignRegistry {
         case 4: Design4()
         case 5: Design5()
         case 9: Design9()
+        case 11: Design11()
+        case 12: Design12()
+        case 13: Design13()
+        case 14: Design14()
+        case 15: Design15()
         default: nil
         }
     }
