@@ -249,7 +249,7 @@ const messages = {
     "screen.transactionReceipt.date": "Дата: {value}",
     "screen.transactionReceipt.explorer": "Обозреватель: {value}",
     "screen.transactionReceipt.networkFee": "Комиссия сети: {value}",
-    "screen.transactionReceipt.transactionId": "Идентификатор транзакции: {value}",
+    "screen.transactionReceipt.transactionId": "ID транзакции: {value}",
     "screen.useConfirmAction.confirmationAlreadyInProgress": "В этом окне уже выполняется подтверждение.",
     "screen.useConfirmAction.confirmOnPhone": "Подтвердите запрос на действие «{action}» на телефоне.",
     "screen.useConfirmAction.firmwareTooOld": "Прошивка аппаратного кошелька устарела. Обновите её с помощью приложения производителя, снова подключите и разблокируйте устройство, затем ещё раз выберите «Одобрить».",

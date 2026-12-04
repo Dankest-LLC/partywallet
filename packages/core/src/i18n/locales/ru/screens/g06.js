@@ -316,7 +316,7 @@ const messages = {
     "screen.DispenserDetail.dispenserDetails2": "Сведения о раздатчике",
     "screen.DispenserDetail.dispenseRefused": "В выдаче отказано",
     "screen.DispenserDetail.dispenserIdentity": "Идентификация раздатчика",
-    "screen.DispenserDetail.dispenserIdMustBeAWholeNumber": "Идентификатор раздатчика должен быть целым числом.",
+    "screen.DispenserDetail.dispenserIdMustBeAWholeNumber": "ID раздатчика должен быть целым числом.",
     "screen.DispenserDetail.dispenserNotFound": "Раздатчик не найден",
     "screen.DispenserDetail.dispenserSections": "Разделы раздатчика",
     "screen.DispenserDetail.dispenserUpdate": "обновление раздатчика",
