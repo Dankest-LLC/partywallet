@@ -123,6 +123,19 @@ const messages = {
     'home.wide.nft.worthLastSale': "마지막 판매가 기준 약 {value}입니다.",
     'home.filter.searchAll': "코인, 토큰 및 NFT 검색…",
     'home.filter.searchAllByName': "이름으로 코인, 토큰 및 NFT 검색",
+    'home.homeCouldntLoadBalancesReason': "잔액을 불러올 수 없습니다. {reason}",
+    'home.homeCouldntLoadBalancesTryAgain': "잔액을 불러올 수 없습니다. 다시 시도하세요.",
+    'home.homeCouldntRefreshBalancesRateLimited': "잔액을 새로 고칠 수 없습니다. 서비스에서 지갑의 요청 속도를 낮추도록 요구했습니다. 잠시 후 다시 시도하세요.",
+    'home.homeCouldntRefreshBalancesTryAgain': "잔액을 새로 고칠 수 없습니다. 다시 시도하세요.",
+    'home.homeFailedToLoadWallets': "지갑을 불러오지 못했습니다.",
+    'home.homeHideCount': "{count}개 숨기기",
+    'home.homeLikelySpamTokensDetected': "{count, plural, one {스팸일 가능성이 높은 토큰 #개} other {스팸일 가능성이 높은 토큰 #개}}가 감지되었습니다. 모두 숨기시겠습니까?",
+    'home.homeLoadBalances': "잔액 불러오기",
+    'home.homeNetworkActionNeedsConnection': "{label} 작업에는 네트워크 연결이 필요합니다.",
+    'home.homeNoWalletsFound': "지갑을 찾을 수 없습니다.",
+    'home.homeRefreshBalances': "잔액 새로 고침",
+    'home.homeRefreshingBalances': "잔액 새로 고치는 중",
+    'home.homeSavedBalancesAfterError': "{error} 마지막으로 동기화에 성공했을 때 저장한 잔액을 표시합니다.",
 };
 
 export default messages;
