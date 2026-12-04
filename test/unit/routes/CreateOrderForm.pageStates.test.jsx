@@ -155,7 +155,7 @@ describe('CreateOrderForm: the load error, loading line and broadcast panel rend
             .filter((arg) => !['FormPage', 'FormFrame', 'ResultScreen'].includes(rootName(arg)))
             .map((arg) => `CreateOrderForm.jsx:${arg?.loc?.start.line} wrap(${rootName(arg)})`);
         expect(faults).toEqual([]);
-        const broadcast = calls.filter((arg) => hasDescendant(arg, (node) => node.type === 'JSXText'
+        const broadcast = calls.filter((arg) => hasDescendant(arg, (node) => ['JSXText', 'StringLiteral'].includes(node.type)
             && node.value.includes('Order broadcast')));
         expect(broadcast.map(rootName)).toEqual(['FormPage']);
     });
