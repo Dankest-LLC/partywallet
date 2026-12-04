@@ -150,6 +150,15 @@ for destination in watch49 watch41; do
     [ -d "$app" ] || die "WatchApp was not built at $app"
     xcrun simctl install "$udid" "$app"
 
+    launch_arguments=(-WatchGalleryScreen "${screen_names[0]}")
+    if [ "$design" != 0 ]; then
+        launch_arguments+=(-WatchGalleryDesign "$design")
+    fi
+    xcrun simctl launch --terminate-running-process "$udid" "$bundle_id" \
+        "${launch_arguments[@]}" >/dev/null
+    sleep "${WATCH_GALLERY_SETTLE_SECONDS:-3}"
+    xcrun simctl terminate "$udid" "$bundle_id"
+
     for index in "${!screen_names[@]}"; do
         name="${screen_names[$index]}"
         file="$gallery_dir/${screen_numbers[$index]}-$name-$device.png"
@@ -159,7 +168,11 @@ for destination in watch49 watch41; do
         fi
         xcrun simctl launch --terminate-running-process "$udid" "$bundle_id" \
             "${launch_arguments[@]}" >/dev/null
-        sleep "${WATCH_GALLERY_SETTLE_SECONDS:-3}"
+        settle_seconds="${WATCH_GALLERY_SETTLE_SECONDS:-3}"
+        if [ "$index" -eq 0 ]; then
+            settle_seconds=8
+        fi
+        sleep "$settle_seconds"
         xcrun simctl io "$udid" screenshot "$file"
     done
 
