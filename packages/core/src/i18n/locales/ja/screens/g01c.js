@@ -19,8 +19,8 @@ const messages = {
     'screen.OpenOrdersPanel.changeAutoPay': 'この注文の自動支払いを変更する',
     'screen.OpenOrdersPanel.loadOrders': '注文を読み込む',
     'screen.OpenOrdersPanel.yourOrders': 'あなたの注文',
-    'screen.OpenOrdersPanel.getAddressesMalformed': 'チェーン別アドレス取得: 応答の形式が不正です',
-    'screen.OpenOrdersPanel.getMarketOrdersMalformed': '市場の注文取得: 応答の形式が不正です',
+    'screen.OpenOrdersPanel.getAddressesMalformed': 'getAddressesByChain: 応答の形式が不正です',
+    'screen.OpenOrdersPanel.getMarketOrdersMalformed': 'getMarketOrders: 応答の形式が不正です',
 
     'screen.PlaceOrderPanel.defaultWindow': '既定の期間',
     'screen.PlaceOrderPanel.priceAndSizeTotal': '価格と数量の合計額',

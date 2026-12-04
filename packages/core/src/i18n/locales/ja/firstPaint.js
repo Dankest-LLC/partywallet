@@ -109,6 +109,12 @@ const messages = {
     'tokenDetail.tabs.actions': '操作',
     'ui.input.capsLockIsOn': 'キャプスロックがオンです',
     'ui.pageHeader.backToPreviousScreen': '前の画面に戻る',
+    'multisig.signingLink.invalid': 'これは有効なマルチシグ署名リンクではありません。',
+    'multisig.signingLink.missingRequest': 'この署名リンクには署名リクエストが含まれていません。',
+    'multisig.signingLink.tooLarge': 'この署名リンクは大きすぎるため安全に開けません。',
+    'multisig.signingLink.badEncoding': 'この署名リンクには無効なエンコードデータが含まれています。',
+    'multisig.signingLink.badRequest': 'この署名リンクには無効な署名リクエストが含まれています。',
+    'multisig.signingLink.requestOnly': 'このリンクはマルチシグ署名リクエストではありません。',
 };
 
 export default messages;

@@ -74,9 +74,9 @@ const messages = {
     "screen.ThisWalletSection.readKeysFailed": "تعذرت قراءة المفاتيح العامة الموسعة.",
     "screen.ThisWalletSection.removalUnavailable": "لم تُوصَّل إزالة المحفظة بعد في هذه الواجهة.",
     "screen.ThisWalletSection.removeFailed": "فشلت إزالة المحفظة.",
-    "screen.TickerIcon.token": "أصل رقمي من نوع {ticker}",
+    "screen.TickerIcon.token": "رمز مميز {ticker}",
     "screen.TickerIcon.tokenOnChain": "{ticker} على {chain}",
-    "screen.TickerIcon.unknownToken": "أصل رقمي غير معروف",
+    "screen.TickerIcon.unknownToken": "رمز مميز غير معروف",
 };
 
 export default messages;

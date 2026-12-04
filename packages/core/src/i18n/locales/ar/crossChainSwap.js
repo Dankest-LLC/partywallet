@@ -9,8 +9,8 @@
 // contact legal@dankest.llc.
 
 const messages = {
-    'crossChainSwap.success.giveTxLabel': 'إعطاء معاملة الشبكة',
-    'crossChainSwap.success.hint': 'عرضك مفتوح على شبكة العطاء. يتم تسوية المبادلة تلقائيًا عندما يملأها الطرف المقابل على شبكة الحصول؛ وحتى ذلك الحين لن تتحرك أي أموال.',
+    'crossChainSwap.success.giveTxLabel': 'معاملة شبكة التقديم',
+    'crossChainSwap.success.hint': 'عرضك مفتوح على شبكة التقديم. تُسوّى المبادلة ذريًا عندما ينفذها طرف مقابل على شبكة الاستلام؛ وحتى ذلك الحين لا تتحرك أي أموال.',
 };
 
 export default messages;

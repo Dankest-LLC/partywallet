@@ -47,6 +47,9 @@ const TRANSLATED_UI_WORDS = new Set([
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
     'DUE', 'SENT', 'FAILED', 'PENDING', 'NOT',
 ]);
+const COPIED_IDENTIFIER_LOWERCASE_TOKENS = new Set([
+    'txt', 'psbt', 'base64', 'bitcoin', 'xchain',
+]);
 const LATIN_IDENTIFIER_EXEMPTIONS = new Map([
     ['contacts.exportCard.actionLine', {
         identifiers: ['vCard'],
@@ -281,6 +284,27 @@ function protectedIdentifiers(message) {
         .sort();
 }
 
+function escapeRegExp(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}
+
+function removeCopiedLatinIdentifiers(text, english) {
+    const englishText = literalText(english);
+    const words = text.match(/[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*/gu) ?? [];
+    let result = text;
+    for (const word of new Set(words)) {
+        const identifierLike = /\d/u.test(word)
+            || /[A-Z]/u.test(word.slice(1))
+            || /^[a-f\d]+$/u.test(word)
+            || COPIED_IDENTIFIER_LOWERCASE_TOKENS.has(word);
+        const pattern = `(?<![A-Za-z0-9])${escapeRegExp(word)}(?![A-Za-z0-9])`;
+        if (identifierLike && new RegExp(pattern, 'u').test(englishText)) {
+            result = result.replace(new RegExp(pattern, 'gu'), ' ');
+        }
+    }
+    return result;
+}
+
 function latinWords(message, english, key) {
     let text = withoutAllowedLiterals(message, english);
     const englishText = literalText(english);
@@ -288,7 +312,8 @@ function latinWords(message, english, key) {
     for (const identifier of exemption?.identifiers ?? []) {
         if (englishText.includes(identifier)) text = text.replaceAll(identifier, ' ');
     }
-    return text.match(/\p{Script=Latin}{3,}/gu) ?? [];
+    return removeCopiedLatinIdentifiers(text, english)
+        .match(/\p{Script=Latin}{3,}/gu) ?? [];
 }
 
 describe('Korean locale', () => {
@@ -430,5 +455,11 @@ describe('Korean locale', () => {
         });
 
         expect(untranslated).toEqual([]);
+    });
+
+    it('allows copied technical identifiers but rejects ordinary English words', () => {
+        const english = 'Keep token2 releaseFunds abcdef txt psbt base64 bitcoin xchain wallet';
+        const korean = 'token2 releaseFunds abcdef txt psbt base64 bitcoin xchain wallet';
+        expect(latinWords(korean, english, 'fixture')).toEqual(['wallet']);
     });
 });

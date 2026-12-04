@@ -48,7 +48,7 @@ const messages = {
     'hardwareConnect.help.pin': "{vendor}에서 PIN을 입력해 잠금을 해제하고 홈 화면을 열어 두세요.",
     'hardwareConnect.help.ledgerApp': "Bitcoin 등 Ledger에서 원하는 네트워크에 대한 앱을 엽니다.",
     'hardwareConnect.help.trezorPopup': "Trezor 연결 창이 열리면 연결을 승인하세요.",
-    'hardwareConnect.help.otherApps': "Trezor 스위트, Ledger 라이브 및 장치를 보관할 수 있는 기타 지갑 탭을 닫습니다.",
+    'hardwareConnect.help.otherApps': "Trezor 스위트, Ledger 라이브 및 장치를 점유하고 있을 수 있는 다른 지갑 탭을 닫으세요.",
     'hardwareConnect.help.browser': "컴퓨터에서 Chrome, Edge 또는 Brave를 사용하고 브라우저의 요청이 표시되면 기기를 허용하세요.",
 
     'hardwareConnect.error.notFound': "{vendor}를 찾을 수 없습니다. 플러그를 꽂고 잠금을 해제한 후 다시 시도해 보세요.",
@@ -99,7 +99,7 @@ const messages = {
     'hardwareConnect.accounts.tryAgainOn': "{network}에서 다시 시도하세요.",
     'hardwareConnect.accounts.differentDevice': "처음 사용한 Ledger 기기가 아닙니다. 처음 사용한 기기를 연결한 뒤 다시 시도하세요.",
 
-    'hardwareConnect.accounts.addAccountLine': "연결된 모든 네트워크의 다음 계정",
+    'hardwareConnect.accounts.addAccountLine': "활성화된 모든 네트워크의 다음 계정",
     'hardwareConnect.accounts.addWallet': "지갑 추가",
     'hardwareConnect.accounts.saveFailed': "지갑을 추가할 수 없습니다. 다시 시도해 보세요.",
     'hardwareConnect.accounts.saveUnavailable': "이 앱은 아직 하드웨어 지갑을 추가할 수 없습니다.",

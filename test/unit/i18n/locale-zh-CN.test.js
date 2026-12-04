@@ -34,6 +34,9 @@ const allowedLatinTechnicalTokens = new Set([
     'bitcoin', 'console', 'csv', 'forkcoin-regtest', 'http', 'https', 'ipfs',
     'json', 'txt', 'xchain-wallet', 'xchain',
 ]);
+const copiedIdentifierLowercaseTokens = new Set([
+    'txt', 'psbt', 'base64', 'bitcoin', 'xchain',
+]);
 const allowedLatinWordsByKey = new Map([
     ['contacts.exportCard.actionLine', new Set(['vCard'])],
     ['contacts.profile.error.email', new Set(['name'])],
@@ -224,6 +227,23 @@ function technicalTokenPattern(token, flags = 'u') {
     return new RegExp(`(?<![\\p{L}\\p{N}-])${escaped}(?![\\p{L}\\p{N}-])`, flags);
 }
 
+function removeCopiedLatinIdentifiers(text, english) {
+    const englishText = literalText(english);
+    const words = text.match(/[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*/gu) ?? [];
+    let result = text;
+    for (const word of new Set(words)) {
+        const identifierLike = /\d/u.test(word)
+            || /[A-Z]/u.test(word.slice(1))
+            || /^[a-f\d]+$/u.test(word)
+            || copiedIdentifierLowercaseTokens.has(word);
+        const pattern = `(?<![A-Za-z0-9])${word}(?![A-Za-z0-9])`;
+        if (identifierLike && new RegExp(pattern, 'u').test(englishText)) {
+            result = result.replace(new RegExp(pattern, 'gu'), ' ');
+        }
+    }
+    return result;
+}
+
 function latinWords(chinese, english, key) {
     const englishCapitals = new Set(allCapitalTokens(english));
     const englishText = literalText(english);
@@ -237,6 +257,7 @@ function latinWords(chinese, english, key) {
     for (const token of allowedLatinWordsByKey.get(key) ?? []) {
         text = text.replace(technicalTokenPattern(token, 'gu'), ' ');
     }
+    text = removeCopiedLatinIdentifiers(text, english);
     return (text.match(/\p{Script=Latin}+/gu) ?? []).filter((word) => {
         if (word.length < 3) return false;
         if (sdkActionNames.has(word) || englishCapitals.has(word)) return false;
@@ -344,6 +365,12 @@ describe('Chinese (Simplified) locale', () => {
             return words.length === 0 ? [] : [`${key}: ${words.join(', ')}`];
         });
         expect(untranslated).toEqual([]);
+    });
+
+    it('allows copied technical identifiers but rejects ordinary English words', () => {
+        const english = 'Keep token2 releaseFunds abcdef txt psbt base64 bitcoin xchain wallet';
+        const chinese = 'token2 releaseFunds abcdef txt psbt base64 bitcoin xchain wallet';
+        expect(latinWords(chinese, english, 'fixture')).toEqual(['wallet']);
     });
 
     it('preserves brands, services, products, chains, and hardware names', () => {

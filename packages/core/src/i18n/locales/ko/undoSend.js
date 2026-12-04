@@ -10,7 +10,7 @@
 
 const messages = {
 
-    'undoSend.toast.sendingInS': "{remaining}초 후 보내는 중",
+    'undoSend.toast.sendingInS': "{remaining}초 후 보내기",
     'undoSend.toast.sendCancelled': "보내기 취소됨",
     'undoSend.handoff.sendingInS': "{remaining}초 후 보내기가 실행됩니다.",
     'undoSend.handoff.sent': "보류했던 보내기를 브로드캐스트했습니다. 내역에서 확인할 수 있습니다.",

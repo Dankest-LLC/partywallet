@@ -54,7 +54,7 @@ const messages = {
     'screen.MarketLifecycleTimeline.loadTimelineFailed': 'Не удалось загрузить хронологию.',
     'screen.MarketLifecycleTimeline.timelineUnavailable': 'Хронология недоступна.',
     'screen.MultipartUploadPanel.allPartsUploaded': 'Загружены все части ({totalParts}). Ожидание завершения сборки файла.',
-    'screen.MultipartUploadPanel.paidTransactions': '{count} {count, plural, one {уже оплаченная транзакция} other {уже оплаченных транзакций}}',
+    'screen.MultipartUploadPanel.paidTransactions': '{count}: {count, plural, one {столько транзакций уже оплачено} other {столько транзакций уже оплачено}}',
     'screen.MultipartUploadPanel.uploadingPart': 'Загрузка части {currentPart} из {totalParts}',
     'screen.MultipartUploadPanel.waitingForFileAssembly': 'Ожидание сборки файла',
 };

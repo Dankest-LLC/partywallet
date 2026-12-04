@@ -1,3 +1,5 @@
+import '../../i18n/locales/en/screens/g16.js';
+import { t } from '../../i18n/index.js';
 // Copyright © 2025–2026 Dankest, LLC
 // Based on XChain Platform by Dankest, LLC – https://dankest.llc
 //
@@ -68,51 +70,58 @@ export const LOCK_FLAGS = [
     {
         key: 'max_supply',
         field: 'LOCK_MAX_SUPPLY',
-        label: 'Max supply',
+        label: t('screen.issueAdvancedFields.maxSupply', {}, 'Max supply'),
+        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx pins this wording
         hint: 'No one can raise the supply cap',
-        help: 'Turn this on to fix the maximum supply for good. It cannot be undone.',
+        help: t('screen.issueAdvancedFields.maxSupplyHelp', {}, "Turn this on to fix the maximum supply for good. It can't be undone."),
     },
     {
         key: 'max_mint',
         field: 'LOCK_MAX_MINT',
-        label: 'Max mint per transaction',
+        label: t("screen.issueAdvancedFields.maxMintPerTransaction", {}, "Max mint per transaction"),
+        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx pins this wording
         hint: 'That limit never changes',
-        help: 'Turn this on to freeze the per-transaction mint limit for good. It cannot be undone.',
+        help: t('screen.issueAdvancedFields.maxMintHelp', {}, "Turn this on to freeze the per-transaction mint limit for good. It can't be undone."),
     },
     {
         key: 'mint',
         field: 'LOCK_MINT',
-        label: 'Minting',
+        label: t('screen.issueAdvancedFields.minting', {}, 'Minting'),
+        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx pins this wording
         hint: 'Blocks the public MINT',
-        help: 'Turn this on to shut off public minting for good. It cannot be undone.',
+        help: t('screen.issueAdvancedFields.mintingHelp', {}, "Turn this on to shut off public minting for good. It can't be undone."),
     },
     {
         key: 'mint_supply',
         field: 'LOCK_MINT_SUPPLY',
-        label: 'Mint supply',
+        label: t('screen.issueAdvancedFields.mintSupply', {}, 'Mint supply'),
+        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx pins this wording
         hint: "Blocks the owner's MINT_SUPPLY through ISSUE",
-        help: 'Turn this on to stop the owner from ever setting a mint supply. It cannot be undone.',
+        help: t('screen.issueAdvancedFields.mintSupplyHelp', {}, "Turn this on to stop the owner from ever setting a mint supply. It can't be undone."),
     },
     {
         key: 'description',
         field: 'LOCK_DESCRIPTION',
-        label: 'Description',
+        label: t('screen.actionTextSafety.DESCRIPTION', {}, 'Description'),
+        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx pins this wording
         hint: 'Description can never change',
-        help: 'Turn this on to keep the token description as it is for good. It cannot be undone.',
+        help: t('screen.issueAdvancedFields.descriptionHelp', {}, "Turn this on to keep the token description unchanged for good. It can't be undone."),
     },
     {
         key: 'sleep',
         field: 'LOCK_SLEEP',
-        label: 'Pause',
+        label: t('screen.issueAdvancedFields.pause', {}, 'Pause'),
+        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx and test/unit/shared/utils/issueAdvancedFields.test.js pin this wording
         hint: 'The token can never be paused',
-        help: 'Turn this on so the token can never be paused. It cannot be undone.',
+        help: t('screen.issueAdvancedFields.pauseHelp', {}, "Turn this on so the token can never be paused. It can't be undone."),
     },
     {
         key: 'callback',
         field: 'LOCK_CALLBACK',
-        label: 'Callback',
+        label: t('screen.issueAdvancedFields.callback', {}, 'Callback'),
+        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx pins this wording
         hint: 'No one can ever run a callback on this token again, and its block, token and amount never change',
-        help: 'Turn this on to disable the callback feature for good. It cannot be undone.',
+        help: t('screen.issueAdvancedFields.callbackHelp', {}, "Turn this on to disable the callback feature for good. It can't be undone."),
     },
 ];
 
@@ -206,15 +215,16 @@ export function validateAdvancedIssueFields(advanced, ctx = {}) {
     // three callback fields are only meaningful together, and a token
     // issued with a partial config can never fire its callback.
     if (anyCallback && !(tick && amount && block)) {
-        return 'A callback needs all three: a payout token, a payout amount, and the block it unlocks at. Fill all three, or clear them to create the token without a callback.';
+        return t('screen.issueAdvancedFields.callbackFieldsError', {}, 'A callback needs all three: a payout token, a payout amount, and the block it unlocks at. Fill all three, or clear them to create the token without a callback.');
     }
 
-    const tickError = tick ? tickerReferenceError(tick, { noun: 'Callback token' }) : null;
+    const callbackToken = t('screen.issueAdvancedFields.callbackToken', {}, 'Callback token');
+    const tickError = tick ? tickerReferenceError(tick, { noun: callbackToken }) : null;
     if (tickError) return tickError;
 
     if (amount) {
         if (!POSITIVE_DECIMAL_RE.test(amount) || !/[1-9]/.test(amount)) {
-            return 'Callback payout per unit must be a positive number.';
+            return t('screen.issueAdvancedFields.callbackPayoutError', {}, 'Callback payout per unit must be a positive number.');
         }
         const digits = fractionalDigits(amount);
         // The indexer prices CALLBACK_AMOUNT in the CALLBACK TOKEN's
@@ -225,17 +235,20 @@ export function validateAdvancedIssueFields(advanced, ctx = {}) {
         // always composes a valid ISSUE.
         if (digits > 0) {
             if (callbackTickDecimals == null) {
-                return `Callback payout must be a whole number unless ${tick || 'the callback token'} is a token the wallet can confirm is divisible. A fractional payout on a token the network reads as indivisible makes the whole creation invalid, and the token is never created.`;
+                const token = tick || t('screen.issueAdvancedFields.theCallbackToken', {}, 'the callback token');
+                return t('screen.issueAdvancedFields.callbackWholeNumberError', { token }, 'Callback payout must be a whole number unless {token} is a token the wallet can confirm is divisible. A fractional payout on a token the network reads as indivisible makes the whole creation invalid, and the token is never created.');
             }
             if (digits > callbackTickDecimals) {
-                return `Callback payout carries ${digits} decimal places but ${tick} only has ${callbackTickDecimals}. Round it to ${callbackTickDecimals} decimal place${callbackTickDecimals === 1 ? '' : 's'}.`;
+                return t('screen.issueAdvancedFields.callbackDecimalsError', {
+                    digits, tick, decimals: callbackTickDecimals,
+                }, 'Callback payout carries {digits} decimal places but {tick} only has {decimals}. Round it to {decimals} decimal {decimals, plural, one {place} other {places}}.');
             }
         }
     }
 
     if (block) {
         if (!WHOLE_RE.test(block)) {
-            return 'Callback block must be a whole block height.';
+            return t('screen.issueAdvancedFields.callbackBlockWholeError', {}, 'Callback block must be a whole block height.');
         }
         // The indexer's own future-block guard is written as
         // `tokenInfo && ...`, so it does NOT run on a create. Without
@@ -243,7 +256,7 @@ export function validateAdvancedIssueFields(advanced, ctx = {}) {
         // unlocked, letting the owner recall every holder's balance
         // the moment supply moves.
         if (currentHeight != null && Number(block) <= currentHeight) {
-            return `Callback block must be in the future. The chain is at block ${String(currentHeight)}; a callback set at or below that is live the moment the token is created.`;
+            return t('screen.issueAdvancedFields.callbackBlockFutureError', { block: String(currentHeight) }, 'Callback block must be in the future. The chain is at block {block}; a callback set at or below that is live the moment the token is created.');
         }
     }
 
@@ -251,7 +264,7 @@ export function validateAdvancedIssueFields(advanced, ctx = {}) {
     // LOCK_MAX_SUPPLY (no max supply)"), and that guard DOES run on a
     // create.
     if (checks.max_supply && !text(supply)) {
-        return 'Locking max supply needs a supply to lock. Enter a supply, or clear that lock.';
+        return t('screen.issueAdvancedFields.maxSupplyLockError', {}, 'Locking max supply needs a supply to lock. Enter a supply, or clear that lock.');
     }
 
     return null;
@@ -273,16 +286,16 @@ export function advancedIssueWarnings(advanced) {
         && text(advanced.callbackAmount)
         && text(advanced.callbackBlock));
     if (checks.callback && !hasCallback) {
-        out.push('You are locking the callback with no callback configured. This token will never be able to have one - a permanent promise to holders that you can never recall their balances.');
+        out.push(t('screen.issueAdvancedFields.emptyCallbackLockWarning', {}, 'You are locking the callback with no callback configured. This token will never be able to have one - a permanent promise to holders that you can never recall their balances.'));
     }
     if (checks.callback && hasCallback) {
-        out.push('You are locking the callback settings you entered above. The payout token, amount, and block can never be changed again.');
+        out.push(t('screen.issueAdvancedFields.callbackLockWarning', {}, 'You are locking the callback settings you entered above. The payout token, amount, and block can never be changed again.'));
     }
     if (checks.mint && checks.mint_supply) {
-        out.push('Minting and mint-now are both locked, so this token\'s supply is fixed at whatever is created in this transaction.');
+        out.push(t('screen.issueAdvancedFields.mintLocksWarning', {}, "Minting and mint-now are both locked, so this token's supply is fixed at whatever is created in this transaction."));
     }
     if (advanced.allowListIdx) {
-        out.push('An allow-list means ONLY addresses on that list can hold or trade this token. The list can be replaced later, but never removed.');
+        out.push(t('screen.issueAdvancedFields.allowListWarning', {}, 'An allow-list means ONLY addresses on that list can hold or trade this token. The list can be replaced later, but never removed.'));
     }
     return out;
 }

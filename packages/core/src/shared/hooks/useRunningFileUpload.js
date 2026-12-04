@@ -41,13 +41,13 @@ function schedulePoll(session, sessionRef, mountedRef, setPanel) {
 
 function validateHook(messaging, walletId) {
     if (typeof walletId !== 'string' || walletId.trim().length === 0) {
-        throw hookError('FILE_UPLOAD_HOOK_INVALID', 'Running file upload requires a walletId');
+        throw hookError('FILE_UPLOAD_HOOK_INVALID', /* i18n-ignore: developer-only hook contract */ 'Running file upload requires a walletId');
     }
     if (typeof messaging?.fileMultipart !== 'function') {
-        throw hookError('FILE_UPLOAD_HOOK_INVALID', 'Running file upload requires fileMultipart');
+        throw hookError('FILE_UPLOAD_HOOK_INVALID', /* i18n-ignore: developer-only hook contract */ 'Running file upload requires fileMultipart');
     }
     if (typeof messaging.listPendingFileUploads !== 'function') {
-        throw hookError('FILE_UPLOAD_HOOK_INVALID', 'Running file upload requires listPendingFileUploads');
+        throw hookError('FILE_UPLOAD_HOOK_INVALID', /* i18n-ignore: developer-only hook contract */ 'Running file upload requires listPendingFileUploads');
     }
 }
 
@@ -73,7 +73,7 @@ export function useRunningFileUpload({ messaging, walletId, pollMs = 2000 }) {
         findActiveUpload([], match);
         validateHook(messaging, walletId);
         if (sessionRef.current) {
-            throw hookError('FILE_UPLOAD_ALREADY_RUNNING', 'A file upload is already running');
+            throw hookError('FILE_UPLOAD_ALREADY_RUNNING', /* i18n-ignore: developer-only hook contract */ 'A file upload is already running');
         }
         const session = { active: true, match, messaging, pollMs, timer: null, walletId };
         sessionRef.current = session;

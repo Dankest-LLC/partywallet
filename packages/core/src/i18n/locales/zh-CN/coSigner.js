@@ -10,7 +10,7 @@ const messages = {
     'coSigner.provision.rollingToken': '每 {hours} 小时最多 {amount} {tick}',
     'coSigner.provision.confirmThreshold': '将超过 {amount} {tick} 的请求标记为大额',
     'coSigner.policy.tokens.title': '允许的代币',
-    'coSigner.policy.tokens.help': '选择代理可以转移的代币。BTC 等网络币始终可用于支付费用和订单。',
+    'coSigner.policy.tokens.help': '选择代理可以转移的代币。BTC 等网络币始终可用于支付费用和订单款项。',
     'coSigner.policy.tokens.legend': '代理可以转移的代币',
     'coSigner.policy.tokens.any': '任意代币',
     'coSigner.policy.tokens.anyHelp': '代理可以转移此账户持有的所有代币。',

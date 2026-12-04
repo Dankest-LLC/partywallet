@@ -26,7 +26,7 @@ const messages = {
     'actionWarnings.delegationClear.stops': 'Cuando se confirme, tu delegado dejará de votar con el peso de tus tokens.',
     'actionWarnings.callback.recallsAll': 'Esto recupera todas las unidades de todos los titulares según las condiciones de recuperación.',
     'actionWarnings.marketCreate.title': 'Las condiciones del mercado son definitivas',
-    'actionWarnings.marketCreate.oracleDuty': 'Eres el oráculo: resuélvelo o cancélalo; de lo contrario, los participantes recibirán un reembolso cuando quede registrado.',
+    'actionWarnings.marketCreate.oracleDuty': 'Eres el oráculo: resuélvelo o cancélalo; de lo contrario, el reembolso de los participantes quedará en tu historial.',
     'actionWarnings.marketResolve.paysOut': 'Quienes respaldan este resultado se reparten el fondo y los demás pierden su posición.',
     'actionWarnings.marketCancel.refundsAll': 'Se reembolsa por completo cada posición abierta y el mercado termina.',
     'actionWarnings.bridgeMove.noUndo': 'No se puede redirigir una vez aplicado, así que comprueba la dirección y la cadena.',

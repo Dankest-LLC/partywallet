@@ -14,7 +14,7 @@ const messages = {
     'alerts.filterType': '通知の種類',
     'alerts.filterTypeHelp': '選択した通知だけを表示します。未読、または支払いやセキュリティなど一つ以上の種類を選べます。',
     'alerts.matches': '{count} 件の通知が一致',
-    'alerts.paymentDue.autoPayCannotSign': '自動支払いではこのアドレスに署名できません。タップして支払ってください。',
+    'alerts.paymentDue.autoPayCannotSign': '自動支払いではこのアドレスのトランザクションに署名できません。タップして支払ってください。',
     'alerts.type.all': 'すべての種類',
     'alerts.type.payments': '支払い',
     'alerts.type.messages': 'メッセージ',

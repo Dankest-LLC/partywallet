@@ -538,6 +538,8 @@ describe('translations', () => {
         expect(duplicateKeyGroups).toEqual([
             // The account picker's default account name and a found account's row name on the hardware connect flow.
             ['accountPicker.defaultName', 'hardwareConnect.accounts.accountName'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['accountPicker.pageTitle', 'screen.useDocumentTitle.accountPicker'],
             // The account picker title, the hardware connect Accounts tab and its third step name.
             ['accountPicker.title', 'hardwareConnect.accounts.accountsTab', 'hardwareConnect.step.accounts'],
             // The Action detail Verification field and About's Verification section title.
@@ -550,6 +552,10 @@ describe('translations', () => {
             ['actionDetail.step.signed', 'txTimeline.signed.label'],
             // A finished Action detail step and a finished transaction timeline stage.
             ['actionDetail.stepState.done', 'txTimeline.state.complete'],
+            // A payment-due alert names its action the way the Actions menu row does.
+            ['actionsMenu.coinpayLabel', 'screen.actionEntries.payForAMatchedOrder'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['actionsMenu.title', 'screen.useDocumentTitle.actions'],
             // The address detail's Actions heading reuses the menu group, token page heading and tab, and multisig start label.
             ['addressList.detail.actions', 'multisig.start.actionsLabel', 'routes.manageToken.actions', 'tokenDetail.tabs.actions', 'walletMenu.group.actions'],
             // The address detail's Balance row and Manage token's Balance row.
@@ -567,13 +573,13 @@ describe('translations', () => {
             // The Details heading on the address detail, the reachability line's link and the token page's Details tab.
             ['addressList.detail.details', 'components.reachabilityLine.details', 'tokenDetail.tabs.details'],
             // The address detail's Dispensers row and the wallet menu row.
-            ['addressList.detail.dispensers', 'walletMenu.row.dispensers'],
+            ['addressList.detail.dispensers', 'screen.useDocumentTitle.dispensersList', 'walletMenu.row.dispensers'],
             // The address detail's block explorer link and the Explorer donation recipient on the confirm line and Settings.
             ['addressList.detail.explorer', 'components.confirmSummary.donationRecipientExplorer'],
             // Hiding an address and hiding a developer value.
             ['addressList.detail.hide', 'settings.developer.hide'],
             // The address detail's Label section and the address list's Label field.
-            ['addressList.detail.labelSection', 'routes.addressList.label'],
+            ['addressList.detail.labelSection', 'routes.addressList.label', 'screen.actionTextSafety.LABEL'],
             // The loading state of the address detail and the common loading label.
             ['addressList.detail.loading', 'common.loading'],
             // The address detail's Multisig row and the wallet menu row.
@@ -597,9 +603,13 @@ describe('translations', () => {
             // The Airdrop form's token picker and section title reuse the wording of the Roster picker and the palette command.
             ['airdrop.picker.addToken', 'projectRoster.pickerTitle'],
             // The wallet menu's Assets row carries the same name.
-            ['airdrop.section.airdrop', 'palette.createAirdrop.title', 'walletMenu.row.airdrop'],
+            ['airdrop.section.airdrop', 'palette.createAirdrop.title', 'screen.actionDisplayLabel.AIRDROP', 'walletMenu.row.airdrop'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['airdrop.title.compose', 'screen.useDocumentTitle.airdrop'],
             // The alerts page title, its notifications heading, the header bell label and the wallet menu row.
             ['alerts.notificationsTitle', 'alerts.title', 'shell.header.notifications', 'walletMenu.row.alerts'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['alerts.type.messages', 'screen.walletAlerts.messages'],
             // An action count: a Batch transaction's summary and a co-signer account's window.
             ['batch.actionCount', 'coSigner.detail.windowCount'],
             // The network fee line on Batch and on Send.
@@ -611,15 +621,39 @@ describe('translations', () => {
             // The shared Done button and Multisig Sessions' Done tab (finished sessions).
             ['common.done', 'multisig.sessions.tabDone'],
             // The confirm summary's Batch verb and the wallet menu row that opens Batch.
-            ['components.confirmSummary.verbBatch', 'walletMenu.row.batch'],
+            ['components.confirmSummary.verbBatch', 'screen.actionDisplayLabel.BATCH', 'walletMenu.row.batch'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.confirmSummary.verbBindController', 'screen.useDocumentTitle.controllerBind'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.confirmSummary.verbCreateList', 'screen.useDocumentTitle.listCreate'],
             // The confirm summary verb and wallet menu row name the same action.
             ['components.confirmSummary.verbCreatePoll', 'walletMenu.row.createPoll'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.confirmSummary.verbDelegate', 'screen.actionDisplayLabel.DELEGATE'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.confirmSummary.verbEditList', 'screen.useDocumentTitle.listFork'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.confirmSummary.verbIssue', 'screen.actionDisplayLabel.ISSUE'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.confirmSummary.verbLink', 'screen.actionDisplayLabel.LINK'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.confirmSummary.verbPayDividend', 'screen.useDocumentTitle.dividend'],
             // The prediction purchase and order purchase buttons share the short action label.
             ['components.confirmSummary.verbPlaceBet', 'components.placeOrderPanel.buy'],
             // The confirm summary's verb names the same action as the Trade page's one button.
             ['components.confirmSummary.verbPlaceOrder', 'market.trade.placeOrder'],
             // The confirm summary's verb names the token page's Sell Ownership action (operator 2026-11-15 rename).
             ['components.confirmSummary.verbSellOwnership', 'routes.manageToken.sellName'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.confirmSummary.verbShareList', 'screen.useDocumentTitle.listShare'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.confirmSummary.verbStake', 'screen.actionDisplayLabel.STAKE'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.confirmSummary.verbSweep', 'screen.actionDisplayLabel.SWEEP'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.confirmSummary.verbTransferList', 'screen.useDocumentTitle.listTransfer'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.confirmSummary.verbUnstake', 'screen.actionDisplayLabel.UNSTAKE'],
             // The wallet menu reuses the label the same destination carries elsewhere.
             ['components.contactsPickerScreen.contacts', 'walletMenu.row.contacts'],
             // Draft notices and the Send draft use the same restore action.
@@ -636,12 +670,14 @@ describe('translations', () => {
             ['components.leftNav.groupWallet', 'settings.backup.walletFallback', 'settings.thisWallet.wallet', 'walletMenu.group.wallet'],
             // The order book's size column and its size field label, and the Publish File review's size row.
             ['components.orderbookPanel.size', 'components.orderbookPanel.sizeLabel', 'publishFile.details.size'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.placeOrderPanel.enableCoinpayAutoPay', 'screen.alertCopy.autoPay'],
             // The order panel's Market label and the token page's Market section.
             ['components.placeOrderPanel.market', 'tokenMarket.label'],
             // The order panel's price field and the token page's price row.
-            ['components.placeOrderPanel.price', 'tokenMarket.price'],
+            ['components.placeOrderPanel.price', 'screen.actionDisplayLabel.PRICE', 'tokenMarket.price'],
             // The Trade page's Swap mode in its Swap | Limit | Market toggle and the command palette's Swap entry.
-            ['components.placeOrderPanel.swap', 'palette.tradeSwap.title'],
+            ['components.placeOrderPanel.swap', 'palette.tradeSwap.title', 'screen.actionDisplayLabel.SWAP'],
             // The signing screen, route title and wallet menu row name the same Sign transaction destination.
             ['components.psbtConfirmScreen.signTransaction', 'screen.routeRegistry.signPsbt', 'walletMenu.row.signTransaction'],
             // Re-sending an interrupted queued send, retrying a desktop update
@@ -653,6 +689,8 @@ describe('translations', () => {
             ['components.tickItemsEditor.tokens', 'home.tabs.tokens'],
             // The token field's empty state and the unbind form's token placeholder.
             ['components.tokenField.selectAToken', 'unbindForm.selectToken'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['components.totalBalanceHero.openSettings', 'screen.shortcuts.openSettings'],
             // The header badge and the wallet mode it names: Signs on another phone (§20).
             ['components.watchOnlyBadge.watchOnly', 'walletDetails.walletMode.watcher'],
             // The Compose message byte counter's encrypted and plain forms read the same.
@@ -660,7 +698,7 @@ describe('translations', () => {
             // The address-load failure on Compose message and on the unbind form.
             ['composeMessage.loadFailed', 'unbindForm.loadFailed'],
             // The Compose message page title and the wallet menu's People row.
-            ['composeMessage.newTitle', 'walletMenu.row.newMessage'],
+            ['composeMessage.newTitle', 'screen.useDocumentTitle.composeMessage', 'walletMenu.row.newMessage'],
             // The noun the queued-result panel names for a held message and the noun the signing warning names.
             ['composeMessage.whatMessage', 'extension.sign.warningNoun.message'],
             // The confirm page's change-back fact row and a governance proposal's Change field.
@@ -681,10 +719,18 @@ describe('translations', () => {
             ['contacts.profile.postal.recipient', 'screen.ComposeMessage.recipient'],
             // The empty-activity title on a co-signer's detail page and on History.
             ['coSigner.detail.activityEmptyTitle', 'history.empty.noActivityTitle'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['coSigner.detail.title', 'screen.useDocumentTitle.cosignerDetail'],
             // Turning an agent account on (an action row) and a Settings switch's on label.
             ['coSigner.detail.turnOn', 'settings.toggle.turnOn'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['coSigner.detail.withdraw', 'screen.actionDisplayLabel.WITHDRAW'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['coSigner.look.title', 'screen.useDocumentTitle.listLook'],
             // A token count on an agent account and the Project Tokens section's closed summary.
             ['coSigner.tokenCount', 'projectRoster.tokenCount'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['createWallet.createWallet', 'screen.useDocumentTitle.create'],
             // The Extra Passphrase section's closed summary reads Off or On, as the Watch and Settings switch states do;
             // Off is also the localhost password timeout's off choice (its help says Off asks every time),
             // the form-draft dropdown's off choice and the Settings row status for a feature that is off.
@@ -692,18 +738,32 @@ describe('translations', () => {
             ['createWallet.extraPassphraseOn', 'settings.page.on', 'watch.value.on'],
             // Every action form's From field: Execute contract, Send and Unbind controller.
             ['execute.caller', 'send.fields.from', 'unbindForm.from'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['execute.deposit', 'screen.actionDisplayLabel.DEPOSIT'],
             // Loading addresses on Execute contract and on the unbind form.
             ['execute.loadingAddresses', 'unbindForm.loadingAddresses'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['execute.method', 'screen.actionTextSafety.METHOD'],
             // The asset route titles and Token fields on Execute contract, Send and the unbind form share the noun.
-            ['execute.tokenLabel', 'screen.routeRegistry.manageToken', 'screen.routeRegistry.tokenDetail', 'send.fields.token', 'unbindForm.token'],
+            ['execute.tokenLabel', 'screen.routeRegistry.manageToken', 'screen.routeRegistry.tokenDetail', 'screen.useDocumentTitle.manageToken', 'send.fields.token', 'unbindForm.token'],
             // Connect field help uses the shared field help label.
             ['extension.connect.aboutField', 'ui.field.about'],
             // The dApp connect page's network list and the hardware connect Networks tab and list.
             ['extension.connect.chains', 'hardwareConnect.accounts.networksLabel', 'hardwareConnect.accounts.networksTab'],
             // Both shell recovery paths use the same concise reload action.
             ['extension.connection.reload', 'home.sdkLoadFailure.reload'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['gatedPublish.sectionFile', 'screen.actionDisplayLabel.FILE'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['gatedPublish.titleField', 'screen.actionTextSafety.TITLE'],
             // The empty token list on Gated publish and on the unbind form.
             ['gatedPublish.tokens.noneTitle', 'unbindForm.noTokensTitle'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['governance.closesAtBlock', 'screen.alertCopy.closesAtBlock'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['governance.delegations.title', 'screen.useDocumentTitle.governanceDelegations'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['governance.detail.vote', 'screen.actionDisplayLabel.VOTE'],
             // The governance page, route title and wallet menu use the same My delegations destination name.
             ['governance.myDelegations', 'screen.routeRegistry.governanceDelegations', 'walletMenu.row.myDelegations'],
             // Poll and History filters share the same all-status label.
@@ -716,12 +776,16 @@ describe('translations', () => {
             ['governance.statusFilter.open', 'settings.developer.open'],
             // A governance proposal that has not opened and a transaction timeline stage not reached yet.
             ['governance.statusFilter.pending', 'txTimeline.state.notStarted'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['governance.title', 'screen.useDocumentTitle.governancePolls'],
             // The Add Wallet button on the hardware connect flow and on the wallet picker.
             ['hardwareConnect.accounts.addWallet', 'walletPicker.add'],
             // A found account's balance line and the faucet's amount line: the amount and its ticker.
             ['hardwareConnect.accounts.amount', 'settings.testNetworks.faucet.amountLine'],
             // The Wallet name field on the hardware connect flow and on Rename wallet.
             ['hardwareConnect.accounts.name', 'renameWallet.name'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['hardwareConnect.accounts.networkName', 'screen.addressValidation.networkName'],
             // The Help with connecting row on the connect step and the help page's form label.
             ['hardwareConnect.connect.help', 'hardwareConnect.help.formLabel'],
             // The Try again row on the connect step and the vault-unavailable retry row.
@@ -735,6 +799,14 @@ describe('translations', () => {
             ['hardwareConnect.vendor.trezor', 'send.device.trezor'],
             // Saving a custom notification sound and a contact share the action label.
             ['history.contact.save', 'settings.notifications.saveSound'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['history.export.title', 'screen.shortcuts.exportHistory'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['history.filters.typeAnnouncement', 'screen.actionDisplayLabel.BROADCAST'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['history.filters.typeCrossChainLink', 'screen.actionDisplayLabel.CROSSCHAIN'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['history.filters.typeDispense', 'screen.actionDisplayLabel.DISPENSE'],
             // Loading the History page and the token page's History tab.
             ['history.loading', 'tokenDetail.history.loading'],
             // The History status chip and the timeline stage heading for a confirmed transaction.
@@ -767,80 +839,230 @@ describe('translations', () => {
             ['importWallet.tab.backup', 'settings.page.backup'],
             // Import and Receive share the address-type field label.
             ['importWallet.wif.addressType', 'receive.addressType'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['issue.callbackTick', 'screen.issueAdvancedFields.callbackToken'],
             // The Issue form's supply cap field and Manage token's supply cap lock.
-            ['issue.maxSupply', 'routes.manageToken.lockMaxSupply'],
+            ['issue.maxSupply', 'routes.manageToken.lockMaxSupply', 'screen.issueAdvancedFields.maxSupply'],
             // The Issue form's Callback section header and Manage token's callback lock.
-            ['issue.section.callback', 'routes.manageToken.lockCallback'],
+            ['issue.section.callback', 'routes.manageToken.lockCallback', 'screen.issueAdvancedFields.callback'],
             // The Issue form's Description section header and Manage token's description action and detail row.
-            ['issue.section.description', 'routes.manageToken.description'],
+            ['issue.section.description', 'routes.manageToken.description', 'screen.actionTextSafety.DESCRIPTION'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
             // The issue list summary and the duress settings action.
             ['issue.summary.set', 'settings.duress.set'],
-            // The Issue form heading and its route title name the same page.
-            ['issue.title', 'screen.routeRegistry.wizard'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['issue.title', 'screen.routeRegistry.wizard', 'screen.useDocumentTitle.issue'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['keyboard.shortcutHelp.keyboardShortcuts', 'screen.shortcuts.keyboardShortcuts'],
             // Locked recovery uses the same phrase title for its page and action.
             ['locked.forgot.phrase.pageTitle', 'locked.forgot.phrase.submit'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
             // The wallet menu reuses the label the same destination carries elsewhere.
             ['market.myOrders', 'walletMenu.row.myOrders'],
             // The 24-hour high on the market page and on the token page.
             ['market.stats.high24h', 'tokenMarket.high24h'],
             // The 24-hour low on the market page and on the token page.
             ['market.stats.low24h', 'tokenMarket.low24h'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['migration.title', 'screen.useDocumentTitle.migrateBip39'],
             // The Multisig Sessions list's name, and the palette command and wallet menu row that open it.
             ['multisig.sessions.listLabel', 'palette.navMultisigSign.title', 'walletMenu.row.multisigSigning'],
             // A ready-to-finalize session's pill and the Ready tab (sessions that need you).
             ['multisig.sessions.pillReady', 'multisig.sessions.tabReady'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['multisig.share.title', 'screen.useDocumentTitle.multisigShare'],
             // The Send page, its menu row and intent title, the token page's Send action and the multisig start action.
             ['multisig.start.actionSend', 'send.title', 'tokenDetail.actions.send', 'uri.intent.send', 'walletMenu.row.send'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['mySwaps.detail.title', 'screen.useDocumentTitle.swapDetail'],
             // The raw action tool in the palette, route title, Settings and the wallet menu share its name.
             ['palette.createAdvanced.title', 'screen.routeRegistry.advanced', 'settings.developer.advancedAction', 'walletMenu.row.advancedAction'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
             // The wallet menu rows reuse the palette command they replace in search.
             ['palette.createDispenser.title', 'walletMenu.row.createDispenser'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['palette.createMint.title', 'screen.issueAdvancedFields.mintSupply'],
             // The wallet menu row, the palette entry it replaces in search and the Publish File form's label.
             ['palette.createPublishFile.title', 'publishFile.formLabel', 'walletMenu.row.publishFile'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['palette.createToken.title', 'walletMenu.row.createToken'],
             // The wallet menu reuses the label the same destination carries elsewhere.
             ['palette.navBrowseDispensers.title', 'walletMenu.row.browseDispensers'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['palette.navMySwaps.title', 'walletMenu.row.mySwaps'],
             ['palette.tradeCoinpay.title', 'walletMenu.row.payOrder'],
             ['palette.tradeOrder.title', 'walletMenu.row.createOrder'],
             ['palette.tradeXchainOrder.title', 'walletMenu.row.crossChainOrder'],
             ['palette.tradeXchainSwap.title', 'walletMenu.row.crossChainSwap'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['parallelComposer.title', 'screen.useDocumentTitle.parallelCompose'],
             // The pending detail headline for a transaction replaced elsewhere and the timeline label for one the user replaced.
             ['pending.detail.replacedElsewhere', 'txTimeline.mempool.replacedLabel'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['publishFile.done.transaction', 'screen.alertCopy.transaction'],
             // The command palette's About entry and the About page's title name the same destination.
             ['routes.addressList.about', 'settings.about.pageTitle'],
             // An address list row's Hidden state and the Hide Small Balances preview's tag on a folded balance.
             ['routes.addressList.hidden', 'settings.smallBalances.tagHidden'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
             // Manage token's controller row and the unbind form's Controller section.
             ['routes.manageToken.controller', 'unbindForm.section'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['routes.manageToken.destroy', 'screen.actionDisplayLabel.DESTROY'],
             // Manage token's dispenser action and the token page's dispenser row.
-            ['routes.manageToken.dispenser', 'tokenMarket.dispenser'],
+            ['routes.manageToken.dispenser', 'screen.actionDisplayLabel.DISPENSER', 'tokenMarket.dispenser'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['routes.manageToken.dividend', 'screen.actionDisplayLabel.DIVIDEND'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['routes.manageToken.lockMinting', 'screen.issueAdvancedFields.minting'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['routes.manageToken.mint', 'screen.actionDisplayLabel.MINT'],
             // Manage token's Unbind controller action and the form it opens.
             ['routes.manageToken.unbindController', 'unbindForm.label'],
             // The wallet menu reuses the label the same destination carries elsewhere.
             ['scan.title', 'walletMenu.row.scan'],
+            ['screen.actionDisplayLabel.DEPLOY', 'walletMenu.row.publishContract'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.actionDisplayLabel.MESSAGE', 'verifySignature.message'],
+            // The Memo field on Send and on the unbind form.
+            ['screen.actionTextSafety.MEMO', 'send.memo', 'unbindForm.memo'],
+            // A custom sound and wallet detail share the Name field label.
+            ['screen.actionTextSafety.NAME', 'settings.notifications.soundName', 'walletDetails.name'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.activeNetworkSwitch.mainnet', 'settings.testNetworks.kind.mainnet'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.activeNetworkSwitch.regtest', 'settings.testNetworks.kind.regtest'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.activeNetworkSwitch.testnet', 'settings.testNetworks.kind.testnet'],
+            // Shared validation and Send use the same chain names.
+            ['screen.addressValidation.bitcoin', 'screen.send.bitcoin'],
+            ['screen.addressValidation.dogecoin', 'screen.send.dogecoin'],
+            ['screen.addressValidation.litecoin', 'screen.send.litecoin'],
+            // Advanced actions reuse shared startup-path copy.
+            ['screen.AdvancedActionsForm.actionLower', 'screen.chunkLaneCopy.action'],
+            ['screen.AdvancedActionsForm.title', 'screen.useDocumentTitle.advanced'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.alertCopy.deadlines', 'settings.notifications.deadlines'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.alertCopy.priceAlert', 'tokenDetail.actions.priceAlert'],
+            // Bridge move heading and document title name the same action.
+            ['screen.BridgeMoveForm.moveAcrossNetworksTitle', 'screen.useDocumentTitle.bridgeMove'],
+            // Callback forms and advanced callback settings share the same payout validation.
+            ['screen.CallbackForm.payoutPositiveError', 'screen.issueAdvancedFields.callbackPayoutError'],
+            // The Coinpay form heading and its document title name the same action.
+            ['screen.CoinpayForm.payMatchedOrder', 'screen.useDocumentTitle.coinpay'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['screen.ConnectedSitesSection.justNow', 'shell.queuedBroadcastBanner.justNow'],
             // The contact menu edits a saved contact while the trade terms row edits a trade's terms.
             ['screen.ContactsList.edit', 'screen.GiveGetQuick.edit'],
+            // Contact validation and CSV import use the same mismatch message.
+            ['screen.ContactsSection.addressBelongsToNetwork', 'screen.contactsCsv.chainMismatch'],
+            // A contract funds field and list action size copy use the same lowercase address noun.
+            ['screen.ContractFundsForm.addressLower', 'screen.listActionSize.address'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.CoSignerProvision.newTitle', 'screen.useDocumentTitle.cosignerProvision'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.CreateBetFeedForm.category', 'screen.actionTextSafety.CATEGORY'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.CreateBetFeedForm.outcomeNote', 'screen.actionTextSafety.OUTCOMEDETAILS'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.CreateBetFeedForm.outcomeNoun', 'screen.actionTextSafety.OUTCOMES'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.CreateBetFeedForm.question', 'screen.actionTextSafety.QUESTION'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.CreateBetFeedForm.resultSource', 'screen.actionTextSafety.SOURCE'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.CreateBetFeedForm.settlementRule', 'screen.actionTextSafety.RESOLUTIONCRITERIA'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.CreateOrderForm.order', 'screen.actionDisplayLabel.ORDER'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.CreatePollForm.option', 'screen.actionTextSafety.OPTION'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.CrossChainOrderForm.crossChainOrder', 'screen.useDocumentTitle.crossChainOrder'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.CrossChainSwapForm.crossChainSwap', 'screen.useDocumentTitle.crossChainSwap'],
             // Clearing delegation uses the same wording on the form and in the route title.
             ['screen.DelegateVoteForm.clearVoteDelegation', 'screen.routeRegistry.governanceClearDelegation'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.DeployContractForm.publishContract', 'screen.useDocumentTitle.contractDeploy'],
+            // Form and document title name the same dispenser action.
+            ['screen.DispenserForm.createDispenser', 'screen.useDocumentTitle.dispenser'],
+            // Dispenser list and reopen checks share terminal-state copy.
+            ['screen.DispensersList.limitReached', 'screen.dispenserReopen.maxDispensesReached'],
+            ['screen.DispensersList.soldOut', 'screen.dispenserReopen.complete'],
+            // Dividend form and action list use the same action label.
+            // Execute contract and action safety use the same parameter label.
+            ['screen.ExecuteContractForm.parameter', 'screen.actionTextSafety.PARAMS'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.issueAdvancedFields.pause', 'ui.animatedQrFrames.pause'],
+            // Language settings and fiat helpers use the same currency names.
+            ['screen.LanguageRegionSection.australianDollar', 'screen.fiatCurrencies.audName'],
+            ['screen.LanguageRegionSection.brazilianReal', 'screen.fiatCurrencies.brlName'],
+            ['screen.LanguageRegionSection.britishPound', 'screen.fiatCurrencies.gbpName'],
+            ['screen.LanguageRegionSection.canadianDollar', 'screen.fiatCurrencies.cadName'],
+            ['screen.LanguageRegionSection.chineseYuan', 'screen.fiatCurrencies.cnyName'],
+            ['screen.LanguageRegionSection.euro', 'screen.fiatCurrencies.eurName'],
+            ['screen.LanguageRegionSection.indianRupee', 'screen.fiatCurrencies.inrName'],
+            ['screen.LanguageRegionSection.japaneseYen', 'screen.fiatCurrencies.jpyName'],
+            ['screen.LanguageRegionSection.mexicanPeso', 'screen.fiatCurrencies.mxnName'],
+            ['screen.LanguageRegionSection.southAfricanRand', 'screen.fiatCurrencies.zarName'],
+            ['screen.LanguageRegionSection.swissFranc', 'screen.fiatCurrencies.chfName'],
+            ['screen.LanguageRegionSection.usDollar', 'screen.fiatCurrencies.usdName'],
+            // Shared action sizing and poll detail use the same token noun.
+            ['screen.listActionSize.token', 'screen.pollDetail.token'],
+            // Route headings and document titles share their screen names.
+            ['screen.MarketsList.titleDecentralizedExchange', 'screen.useDocumentTitle.markets'],
+            ['screen.MessagingInbox.newMessage', 'screen.alertCopy.newMessage'],
+            ['screen.MessagingInbox.unreadMessages', 'screen.walletAlerts.unreadMessages'],
+            ['screen.MultisigCreate.createMultisig', 'screen.useDocumentTitle.multisigCreate'],
+            ['screen.MultisigSigningSession.multisigSessions', 'screen.useDocumentTitle.multisigSign'],
+            ['screen.MyLists.title', 'screen.useDocumentTitle.lists'],
+            ['screen.ObligationsView.payAmount', 'screen.alertCopy.payAmount'],
+            ['screen.ObligationsView.title', 'screen.useDocumentTitle.obligations'],
+            ['screen.OracleForm.title', 'screen.useDocumentTitle.oracle'],
+            ['screen.psbtSignForm.title', 'screen.useDocumentTitle.signPsbt'],
             // The hardware-backed wallet kind and its pairing route share the same title.
             ['screen.routeRegistry.pairSigner', 'walletDetails.originLabel.connectedHardware'],
-            // The signature verification route and wallet menu row name the same destination.
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['screen.routeRegistry.verifySignature', 'walletMenu.row.verifySignature'],
+            // Send and dispenser destination use the same recipient label.
+            ['screen.send.recipientNumber', 'screen.useDispenserDestination.recipient'],
             // Settings names its App section while Sign approval names the requesting app field.
             ['screen.Settings.appSection', 'screen.SignApproval.appLabel'],
             // The Settings action and its route title use the same signer-pairing wording.
             ['screen.Settings.useAnotherPhoneAsSigner', 'screen.routeRegistry.pairPartner'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
             // A network status line naming an unrecognised chain and a staking list cell.
             ['screen.StakingList.unknown', 'shell.reachabilityLine.unknown'],
+            // Route headings and document titles share their action names.
+            ['screen.SwapForm.swapTokens', 'screen.useDocumentTitle.swap'],
+            ['screen.SweepForm.sweepAddressTitle', 'screen.useDocumentTitle.sweep'],
+            // Token administration reuses shared action copy.
+            ['screen.TokenAdminForm.maxMintPerTransaction', 'screen.issueAdvancedFields.maxMintPerTransaction'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.useDocumentTitle.contractsList', 'walletMenu.row.contracts'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.useDocumentTitle.controllerUnbind', 'unbindForm.title'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.useDocumentTitle.market', 'walletMenu.row.marketplace'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.useDocumentTitle.stakeNew', 'stakeNew.title'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.useDocumentTitle.stakingDashboard', 'walletMenu.row.staking'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.useDocumentTitle.walletPicker', 'walletPicker.title'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.walletAlerts.continueMigration', 'walletDetails.continueMigration'],
+            // Startup-path copy kept out of a route namespace for the initial bundle budget.
+            ['screen.walletAlerts.upgradeRecoveryPhrase', 'walletDetails.upgradeRecovery'],
             // An empty value on Send's advanced options and in the unbind form's summary.
             ['send.advanced.none', 'unbindForm.none'],
             // The From address picker title on Send and on the unbind form.
             ['send.fromAddress', 'unbindForm.fromPickerTitle'],
-            // The Memo field on Send and on the unbind form.
-            ['send.memo', 'unbindForm.memo'],
             // Multi-send updates a recipient while About updates the application.
             ['send.multi.save', 'settings.about.updateAction'],
             // The source-address picker button on Send and on the unbind form.
@@ -853,8 +1075,6 @@ describe('translations', () => {
             ['settings.help.backup.exportBackup', 'walletDetails.exportBackupAction'],
             // The governance notification switch and the wallet menu row name the same polls.
             ['settings.notifications.governancePolls', 'walletMenu.row.governancePolls'],
-            // A custom sound and wallet detail share the Name field label.
-            ['settings.notifications.soundName', 'walletDetails.name'],
             // The Settings Wallets page and the wallet menu's Wallets group.
             ['settings.page.walletsList', 'walletMenu.group.wallets'],
             // Browser Never and desktop or native Never have different auto-lock lifetimes.

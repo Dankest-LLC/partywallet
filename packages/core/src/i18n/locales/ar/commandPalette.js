@@ -11,13 +11,13 @@
 const messages = {
     'commandPalette.commandPalette.commandPalette': 'لوحة الأوامر',
     'commandPalette.commandPalette.closeCommandPalette': 'إغلاق لوحة الأوامر',
-    'commandPalette.commandPalette.searchActionsTokensContacts': 'إجراءات البحث والرموز المميزة وجهات الاتصال ...',
-    'commandPalette.commandPalette.searchCommands': 'أوامر البحث',
+    'commandPalette.commandPalette.searchActionsTokensContacts': 'ابحث في الإجراءات والرموز المميزة وجهات الاتصال...',
+    'commandPalette.commandPalette.searchCommands': 'ابحث في الأوامر',
     'commandPalette.commandPalette.esc': 'خروج',
     'commandPalette.commandPalette.shortcut': 'كمد / السيطرة + ك',
     'commandPalette.commandPalette.commands': 'الأوامر',
     'commandPalette.commandPalette.noMatchesFor': 'لا توجد تطابقات لـ "',
-    'commandPalette.actionQueue.title': 'قائمة انتظار العمل',
+    'commandPalette.actionQueue.title': 'قائمة انتظار الإجراءات',
     'commandPalette.actionQueue.subtitle': 'إنشاء الإجراءات عبر الشبكات',
 };
 

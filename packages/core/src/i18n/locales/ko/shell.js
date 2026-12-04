@@ -30,7 +30,7 @@ const messages = {
     'shell.queuedBroadcastBanner.transactionRemoved': "거래를 대기열에서 제거했습니다.",
     'shell.queuedBroadcastBanner.removeFailed': "이 거래를 제거하지 못했습니다. 아직 보내기 대기열에 있습니다.",
     'shell.queuedBroadcastBanner.removeUnconfirmed': "이 거래가 제거되었는지 확인할 수 없습니다. 대기열을 다시 확인하세요.",
-    'shell.queuedBroadcastBanner.permanentFailureRemoved': "네트워크가 이 거래를 영구적으로 거부하여 대기열에서 제거되었습니다. 이미 보내졌을 수도 있으므로 먼저 활동을 확인하세요.",
+    'shell.queuedBroadcastBanner.permanentFailureRemoved': "네트워크가 이 거래를 영구적으로 거부하여 대기열에서 제거되었습니다. 이미 처리되었을 수도 있으므로 먼저 활동을 확인하세요.",
     'shell.queuedBroadcastBanner.removedWithoutSending': "이 거래는 더 이상 대기열에 없으며 이번에는 보내지지 않았습니다. 활동에서 이 거래에 무슨 일이 있었는지 확인하세요.",
     'shell.queuedBroadcastBanner.sendingElsewhere': "이 거래를 다른 창에서 보내고 있습니다. 보내기가 끝날 때까지 기다리세요.",
     'shell.queuedBroadcastBanner.retryAfter': "보내기에 실패했으며 거래가 아직 대기열에 있습니다. {seconds}{seconds, plural, one {초} other {초}} 후에 다시 시도하세요.",

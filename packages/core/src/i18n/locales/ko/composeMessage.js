@@ -35,7 +35,7 @@ const messages = {
     'composeMessage.keepEncrypted': "암호화된 상태로 유지",
     'composeMessage.keyMissing': "아직 수신자의 공개키를 모르기 때문에 암호화할 수 없습니다. 먼저 거래를 보내거나 아래에서 '일반 텍스트'를 선택해야 합니다.",
     'composeMessage.requestSession': "암호화된 세션 요청(키 게시)",
-    'composeMessage.keyRequestSent': "키 요청이 전송되었습니다. 고객이 응답하거나 거래를 보내면 암호화된 메시지를 보낼 수 있습니다.",
+    'composeMessage.keyRequestSent': "키 요청이 전송되었습니다. 수신자가 응답하거나 거래를 보내면 암호화된 메시지를 보낼 수 있습니다.",
     'composeMessage.keyLookingUp': "수신자의 공개 키를 찾는 중…",
     'composeMessage.keyFound': "✓ 수신자 공개 키를 찾았습니다.",
     'composeMessage.keyUnavailable': "수신자의 암호화 키를 더 이상 사용할 수 없습니다. 새로고침하고 다시 시도하세요.",
@@ -45,7 +45,7 @@ const messages = {
 
     'composeMessage.noAddresses': "아직 주소가 없습니다. 보내기 전에 받기에서 주소를 만드세요.",
     'composeMessage.loadFailed': "주소를 로드하지 못했습니다.",
-    'composeMessage.noSigningAddress': "이 배송 네트워크에는 서명 주소가 없습니다.",
+    'composeMessage.noSigningAddress': "이 메시지 전달 네트워크에는 서명 주소가 없습니다.",
     'composeMessage.enterRecipient': "수신자 주소를 입력하세요.",
     'composeMessage.enterMessage': "보낼 메시지를 작성하세요.",
     'composeMessage.invalidAddress': "유효한 주소를 입력하세요.",
@@ -55,8 +55,8 @@ const messages = {
     'composeMessage.subjectPlain': "메시지는 다음과 같습니다",
     'composeMessage.subjectEncrypted': "암호화된 메시지는",
     'composeMessage.tooLong': "{subject} {bytes} 바이트; 네트워크는 최대 {max}바이트를 허용합니다.",
-    'composeMessage.byteCountPlain': "{bytes}의 {max}",
-    'composeMessage.byteCountEncrypted': "{bytes}의 {max}",
+    'composeMessage.byteCountPlain': "{max} 중 {bytes}",
+    'composeMessage.byteCountEncrypted': "{max} 중 {bytes}",
     'composeMessage.whatKeyRequest': "키 요청",
     'composeMessage.whatMessage': "메시지",
 

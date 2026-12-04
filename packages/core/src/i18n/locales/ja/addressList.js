@@ -54,7 +54,7 @@ const messages = {
     'addressList.detail.multisig': 'マルチシグ',
     'addressList.detail.preferences': 'オンチェーン設定',
     'addressList.detail.protocolFee': 'プロトコル手数料',
-    'addressList.detail.incomingSends': '受信する送信',
+    'addressList.detail.incomingSends': '受信する送金',
     'addressList.detail.dispensers': 'ディスペンサー',
     'addressList.detail.loading': '読み込んでいます…',
     'addressList.detail.help': '{label} のヘルプ',

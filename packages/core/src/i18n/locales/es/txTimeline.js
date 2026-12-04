@@ -13,7 +13,7 @@ const messages = {
     'txTimeline.mempool.replacedSub': 'Has reemplazado esta transacción por una versión con una comisión mayor',
     'txTimeline.mempool.localFailureSub': 'Este envío no llegó a la red. Revisa el motivo del fallo en los detalles de esta transacción, corrige el problema y vuelve a intentarlo',
     'txTimeline.mempool.acceptedLabel': 'Aceptada',
-    'txTimeline.mempool.acceptedSub': 'Recogida al minarse el bloque',
+    'txTimeline.mempool.acceptedSub': 'Incluida al minarse el bloque',
     'txTimeline.mempool.pendingBroadcastLabel': 'Transmisión pendiente',
     'txTimeline.signed.label': 'Firmada',
     'txTimeline.signed.approved': 'Aprobada y firmada',

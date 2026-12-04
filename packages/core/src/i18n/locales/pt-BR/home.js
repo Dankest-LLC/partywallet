@@ -98,7 +98,7 @@ const messages = {
     "home.wide.allocation.legend": "Parcela do valor da carteira por ativo",
     "home.wide.allocation.empty": "Ainda não há ativos com preço para mostrar.",
     "home.wide.allocation.other": "Outros",
-    "home.wide.allocation.otherIs": "Outros são {tick} + mais {count}",
+    "home.wide.allocation.otherIs": "Outros incluem {tick} e mais {count}",
     "home.wide.allocation.asset": "Ativo",
     "home.wide.allocation.share": "Parcela",
     "home.wide.allocation.assetWord": "ativo",

@@ -24,15 +24,15 @@ const messages = {
     'common.password': "비밀번호",
     'common.showPassword': "비밀번호 표시",
     'common.hidePassword': "비밀번호 숨기기",
-    'common.showPassphrase': "암호 표시",
-    'common.hidePassphrase': "암호 숨기기",
+    'common.showPassphrase': "암호 문구 표시",
+    'common.hidePassphrase': "암호 문구 숨기기",
     'common.confirm': "확인",
     'common.typedConfirmationHint': "공백 없이 정확하게 대문자로 {word}를 입력하세요.",
 
     'common.recoveryPhraseWarning': "복구 문구를 절대 공유하지 마세요. 이 문구를 가진 사람은 누구나 내 자금을 사용할 수 있습니다.",
     'common.privateKeyWarning': "이 개인 키를 절대 공유하지 마세요. 키를 가진 사람은 누구나 이 주소의 자금을 사용할 수 있습니다.",
     'common.contractCallWarning':
-        "내용을 이해한 계약 호출만 승인하세요. 먼저 계약, 메서드, 금액, 권한을 검토하세요.",
+        "내용을 이해한 컨트랙트 호출만 승인하세요. 먼저 컨트랙트, 메서드, 금액, 권한을 검토하세요.",
 
     'common.typedConfirmationOracleHint':
         "게시 가격이 {deviationPct}만큼 바뀌며 24시간 동안 되돌릴 수 없습니다. 공백 없이 PUBLISH를 정확히 입력하세요.",

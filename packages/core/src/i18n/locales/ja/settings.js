@@ -694,7 +694,7 @@ const messages = {
     'settings.endpoints.encoderUrl': 'エンコーダーのURL',
     'settings.endpoints.hubUrl': 'ハブのURL',
     'settings.endpoints.savingPointsThisChainS': '保存すると、このネットワークの残高、履歴、ブロードキャストが、ただちにこれらのアドレスを参照するようになります。',
-    'settings.endpoints.urlFormatIsCheckedHere': 'ウェブアドレスの形式はここで確認されますが、ウォレットが実際に使うまでホストには接続しません。到達できない場合、このネットワークの残高、履歴、トランザクションが利用できなくなることがあります。',
+    'settings.endpoints.urlFormatIsCheckedHere': '保存時にホストへの接続が確認されます。後で到達できなくなった場合、このネットワークの残高、履歴、トランザクションを利用できないことがあります。',
     'settings.endpoints.checkingEndpoints': 'エンドポイントを確認中…',
     'settings.endpoints.endpointCheckFailed': '次のサーバーの確認に失敗したため、保存できませんでした：{servers}。',
     'settings.endpoints.resetToDefault': '初期設定に戻す',

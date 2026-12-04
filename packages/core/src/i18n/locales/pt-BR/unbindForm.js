@@ -30,7 +30,7 @@ const messages = {
     'unbindForm.actionClass': 'Classe de ação',
     'unbindForm.actionClassHelp': 'A classe cujo controlador será removido. Cada desvinculação remove uma classe.',
     'unbindForm.allNote': 'Remove a vinculação geral. As vinculações específicas de cada classe permanecem.',
-    'unbindForm.ownershipNote': 'propriedade: transferências do próprio token, inclusive uma varredura, não transferências de seus saldos.',
+    'unbindForm.ownershipNote': 'propriedade: transferências do próprio token (inclusive uma operação para transferir tudo), não transferências de seus saldos.',
     'unbindForm.watcherNote': 'Outro telefone assina por esta carteira, então isto cria uma transação não assinada e não pode assiná-la.',
     'unbindForm.memo': 'Memorando',
     'unbindForm.none': 'Nenhuma',

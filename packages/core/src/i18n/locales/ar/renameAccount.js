@@ -11,7 +11,7 @@
 const messages = {
     'renameAccount.title': 'تحرير الحساب',
     'renameAccount.saveChanges': 'حفظ التغييرات',
-    'renameAccount.look': 'انظر',
+    'renameAccount.look': 'المظهر',
     'renameAccount.name': 'اسم الحساب',
     'renameAccount.nameHelp': 'يظهر اسم هذا الحساب وعناوينه في منتقي الحساب، وهو محفوظ على هذا الجهاز فقط.',
     'renameAccount.error': 'فشلت إعادة تسمية الحساب.',

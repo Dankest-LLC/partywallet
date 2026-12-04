@@ -75,7 +75,7 @@ const messages = {
     "screen.AddressPreferencesForm.formLabel": "Preferências do endereço",
     "screen.AddressPreferencesForm.incomingSendsHint": "Útil para uma corretora ou serviço que distingue clientes pelo memo.",
     "screen.AddressPreferencesForm.incomingSendsTitle": "Envios recebidos",
-    "screen.AddressPreferencesForm.liveReadRequired": "{lead} A revisão exige uma leitura ao vivo, pois cada gravação redefine as três preferências.",
+    "screen.AddressPreferencesForm.liveReadRequired": "{lead} A revisão exige uma consulta em tempo real, pois cada gravação redefine as três preferências.",
     "screen.AddressPreferencesForm.loadCurrentAction": "carregar as preferências atuais",
     "screen.AddressPreferencesForm.loadCurrentFailed": "Não foi possível carregar as preferências atuais.",
     "screen.AddressPreferencesForm.loadCurrentRetry": "Não foi possível carregar as preferências atuais. Tente novamente em instantes.",

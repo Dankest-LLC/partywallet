@@ -12,20 +12,20 @@ const messages = {
 
     'gatedPublish.title': "접근 제한 콘텐츠 · {tick}",
     'gatedPublish.watcherSavedKey':
-        "팩 키는 이 지갑에 저장됩니다. 이 지갑에 서명한 휴대폰에서 거래에 서명한 다음 이를 네트워크로 보낼 수 있는 지갑에서 브로드캐스팅합니다.",
+        "팩 키는 이 지갑에 저장됩니다. 이 지갑의 거래에 서명하는 휴대전화에서 거래에 서명한 다음, 네트워크로 전송할 수 있는 지갑에서 브로드캐스트하세요.",
     'gatedPublish.queuedWhat': "접근 제한 파일 게시",
     'gatedPublish.success': "암호화된 파일이 게시되었습니다.",
     'gatedPublish.transaction': "거래:",
     'gatedPublish.packKeyHash': "팩 키 해시:",
     'gatedPublish.successHint.beforeToken':
-        "복호화 키는 이 지갑에 저장되며 자신의 주소로 암호화된 온체인으로 기록됩니다. 받는 사람은 누구나",
+        "복호화 키는 이 지갑에 저장되며 자신의 주소로 암호화된 온체인으로 기록됩니다. 누구든지",
     'gatedPublish.successHint.afterToken':
-        "정상적인 전송을 통해 자동으로 키를 가져옵니다. 함께 잠금 해제되는 파일을 더 추가하려면 다시 게시하고 이 팩을 선택하세요.",
+        "을(를) 일반 전송으로 받으면 키도 자동으로 받습니다. 함께 잠금 해제되는 파일을 더 추가하려면 다시 게시하고 이 팩을 선택하세요.",
     'gatedPublish.pack.new': "새 팩(새 키)",
     'gatedPublish.previewAlt': "{file} 미리보기",
     'gatedPublish.fileMetadata': "{name} · {bytes} · {type}",
     'gatedPublish.pack': "팩",
-    'gatedPublish.unlockThreshold': "임계값 잠금 해제",
+    'gatedPublish.unlockThreshold': "잠금 해제 기준",
     'gatedPublish.permanentHint':
         "영구 저장됩니다. 암호화된 파일은 체인에 계속 남고 나중에 접근 제한을 없앨 수 없으며, 키만 다시 공유할 수 있습니다. 한 거래에서 파일을 게시하고 키의 복구 사본도 기록하므로 키 없이 기다리는 시간은 없습니다.",
     'gatedPublish.watcherHint':
@@ -35,14 +35,14 @@ const messages = {
         "이 토큰의 현재 소유자만이 이에 대한 제한 파일을 게시할 수 있습니다.",
     'gatedPublish.tokens.noneTitle': "소유한 토큰 없음",
     'gatedPublish.tokens.noneBody':
-        "내가 소유한 토큰의 보유자에게만 접근 제한 파일을 게시할 수 있습니다.",
+        "소유한 토큰에 대해서만 보유자용 접근 제한 파일을 게시할 수 있습니다.",
     'gatedPublish.tokens.lookupFailed':
         "소유한 모든 토큰을 조회할 수 없습니다. 현재 게이트 토큰은 계속 사용할 수 있습니다.",
     'gatedPublish.tokens.lookupPartial':
         "일부 토큰 소유권 확인에 실패했습니다. 토큰 목록이 불완전할 수 있습니다.",
-    'gatedPublish.formHint.beforeToken': "소유자만 파일을 게시합니다.",
+    'gatedPublish.formHint.beforeToken': "다음 토큰을 보유한 사람만 읽을 수 있는 파일을 게시하세요:",
     'gatedPublish.formHint.afterToken':
-        "읽을 수 있습니다. 파일은 네트워크에 접근하기 전에 암호화됩니다. 키는 토큰을 정상적으로 보낼 때마다 자동으로 이동합니다.",
+        ". 파일은 네트워크에 접근하기 전에 암호화됩니다. 키는 토큰을 정상적으로 보낼 때마다 자동으로 이동합니다.",
     'gatedPublish.fileLimit': "파일(최대 {bytes})",
     'gatedPublish.fileToPublish': "게시할 파일",
     'gatedPublish.titleField': "제목",
@@ -50,7 +50,7 @@ const messages = {
         "토큰 보유자가 암호화된 파일과 함께 볼 수 있는 선택적 제목을 추가하세요.",
     'gatedPublish.noThreshold': "임계값 없음",
     'gatedPublish.thresholdHint':
-        "소유자는 잠금 해제 키를 받으려면 전송 후 최소한 이 숫자의 {tick}가 필요합니다. 이는 복사 방지가 아닌 최초 액세스 잠금입니다. 나중에 키를 덜 보유하더라도 키를 얻은 사람은 누구나 해당 키를 유지합니다.",
+        "보유자는 잠금 해제 키를 받으려면 전송 후 최소 이만큼의 {tick}을(를) 보유해야 합니다. 이는 복사 방지가 아닌 최초 액세스 잠금입니다. 나중에 보유량이 줄어도 키를 받은 사람은 계속 키를 보유합니다.",
     'gatedPublish.pack.add': "팩에 추가",
     'gatedPublish.pack.unlockTogether': "(이 팩의 파일은 함께 잠금 해제됩니다)",
     'gatedPublish.pack.loading': "재사용 가능한 팩 로드 중…",
@@ -63,14 +63,14 @@ const messages = {
         "암호화된 파일은 영원히 블록체인에 유지되며 {tick} 보유자만이 잠금을 해제할 수 있습니다.",
     'gatedPublish.tokenHelp':
         "보유자가 이 파일을 잠금 해제할 수 있는 토큰입니다. 내가 소유한 토큰만 표시됩니다.",
-    'gatedPublish.tokens.pickToken': "소유자가 이 파일을 잠금 해제할 수 있는 토큰을 선택하세요.",
+    'gatedPublish.tokens.pickToken': "보유자가 이 파일을 잠금 해제할 수 있는 토큰을 선택하세요.",
     'gatedPublish.tokens.noneSummary': "접근 제한",
     'gatedPublish.tokens.lookingUp': "소유한 토큰을 찾는 중…",
     'gatedPublish.tokens.lookupUnavailable': "이 지갑은 제한 게시를 위한 토큰을 조회할 수 없습니다.",
     'gatedPublish.tokens.lookupFailedNoToken':
         "제한 게시를 위한 토큰을 조회할 수 없습니다. 연결을 확인하고 이 화면을 다시 열어보세요.",
     'gatedPublish.tokens.noneToGate':
-        "토큰 소유자만 이에 대한 제한 파일을 게시할 수 있으므로 먼저 토큰을 만든 다음 소유자를 위해 제한 콘텐츠를 게시하세요.",
+        "토큰 소유자만 이에 대한 제한 파일을 게시할 수 있으므로 먼저 토큰을 만든 다음 토큰 보유자를 위한 제한 콘텐츠를 게시하세요.",
     'gatedPublish.formHint.noToken':
         "선택한 토큰 보유자만 읽을 수 있는 파일을 게시하세요. 파일은 네트워크에 접근하기 전에 암호화됩니다. 키는 토큰을 정상적으로 보낼 때마다 자동으로 이동합니다.",
     'gatedPublish.carriedTooLarge':

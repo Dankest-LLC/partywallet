@@ -31,7 +31,7 @@ const messages = {
     'receive.qrCodeFor': "{address}의 QR 코드",
     'receive.renderingQr': "QR 렌더링 중…",
     'receive.chooseReceiveAddress': "받기 주소 선택",
-    'receive.addressHelp': "지불자가 보내는 주소입니다. 선택하여 복사하거나 목록 버튼으로 다른 주소 또는 네트워크를 선택하세요.",
+    'receive.addressHelp': "지불자가 자금을 보내는 대상 주소입니다. 선택하여 복사하거나 목록 버튼으로 내 다른 주소 또는 네트워크를 선택하세요.",
     'receive.assetHelp': "지급받을 코인 또는 토큰입니다. 주소와 함께 QR 코드와 결제 링크에 들어갑니다.",
     'receive.amountHelp': "선택 사항입니다. 요청할 금액이며 QR 코드와 결제 링크에 들어가 지불자의 지갑에 자동 입력됩니다.",
     'receive.verifyThisReceiveAddressOn': "하드웨어 지갑에서 이 받기 주소 확인",

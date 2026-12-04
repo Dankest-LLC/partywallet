@@ -9,13 +9,13 @@
 // contact legal@dankest.llc.
 
 const messages = {
-    'shell.markets.selectAsset': 'اختر الأصول',
+    'shell.markets.selectAsset': 'اختر أصلًا',
     'shell.markets.back': 'العودة إلى الأسواق',
     'shell.settings.back': 'العودة إلى الإعدادات',
-    'shell.privateKeyQr': 'المفتاح الخاص QR',
+    'shell.privateKeyQr': 'رمز QR للمفتاح الخاص',
     'shell.messageSent': 'تم إرسال الرسالة',
     'shell.cannotOpenLink': 'لا يمكن فتح الرابط',
-    'shell.waitingLinkDropped': 'تم إسقاط رابط الدفع المنتظر.',
+    'shell.waitingLinkDropped': 'تم تجاهل رابط الدفع المنتظر.',
     'shell.dismiss': 'تجاهل الإشعار',
     'shell.unknownState': 'حالة غير معروفة "{state}"',
     'shell.reachabilityLine.lastChecked': 'آخر فحص منذ {time}.',
@@ -51,8 +51,8 @@ const messages = {
     'shell.devVariantBadge.autoByViewport': 'تلقائي · من خلال منفذ العرض',
     'shell.devVariantBadge.smallMobile': 'صغير · متنقل',
     'shell.devVariantBadge.fullDesktop': 'كامل · سطح المكتب',
-    'shell.devVariantBadge.sidebarChromePanel': 'الشريط الجانبي · لوحة الكروم',
-    'shell.devVariantBadge.extensionChromePopup': 'ملحق كروم المنبثقة',
+    'shell.devVariantBadge.sidebarChromePanel': 'الشريط الجانبي · لوحة Chrome',
+    'shell.devVariantBadge.extensionChromePopup': 'إضافة · نافذة Chrome المنبثقة',
 };
 
 export default messages;

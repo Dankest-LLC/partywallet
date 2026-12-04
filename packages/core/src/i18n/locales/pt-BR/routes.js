@@ -1,6 +1,6 @@
 const messages = {
     "routes.contractsList.myContracts": "Meus contratos",
-    "routes.dispensersList.myDispensers": "Meus dispensadores",
+    "routes.dispensersList.myDispensers": "Meus distribuidores",
     "routes.stakeDetail.stakedWithRewards": "Em staking + recompensas",
     "routes.contractDetail.key": "Chave",
     "routes.marketsList.loading": "Carregando mercados",
@@ -45,7 +45,7 @@ const messages = {
     "routes.manageToken.mintSettings": "Configurações de cunhagem",
     "routes.manageToken.lockSettings": "Configurações de bloqueio",
     "routes.manageToken.destroy": "Destruir",
-    "routes.manageToken.dispenser": "Dispensador",
+    "routes.manageToken.dispenser": "Distribuidor",
     "routes.manageToken.sellName": "Vender propriedade",
     "routes.manageToken.description": "Descrição",
     "routes.manageToken.artwork": "Arte",

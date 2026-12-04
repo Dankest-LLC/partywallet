@@ -29,7 +29,7 @@ const messages = {
     'screen.Settings.blurWhenWindowLosesFocus': 'تمويه الشاشة عند فقدان النافذة التركيز',
     'screen.Settings.browserNotificationAccessHelp': 'يسأل المتصفح أو النظام مرة واحدة عما إذا كان يجوز لـ XChain Wallet عرض الإشعارات؛ وتتطلب التنبيهات أدناه هذا الإذن.',
     'screen.Settings.cancelSignedSendTime': 'مهلة إلغاء عملية إرسال موقعة',
-    'screen.Settings.changeAddressLine': 'عنوان تغيير جديد مع كل عملية إرسال',
+    'screen.Settings.changeAddressLine': 'عنوان باقٍ جديد مع كل عملية إرسال',
     'screen.Settings.checkPhraseAgainstWallet': 'التحقق من تطابق عبارة مع هذه المحفظة',
     'screen.Settings.clearCopiedValuesAfter': 'مسح القيم المنسوخة بعد',
     'screen.Settings.clearFiltersSummary': 'تنسى كل قائمة آخر شبكة اخترتها وتعرض جميع الشبكات مجددًا',

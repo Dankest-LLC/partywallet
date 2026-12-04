@@ -18,7 +18,7 @@ const messages = {
     'send.recipient.remove': 'Quitar',
     'extensionBanner.activeTitle': 'Estás usando la cartera de la extensión.',
     'extensionBanner.activeBody': 'La firma y el acceso a cuentas de este sitio se realizan mediante la extensión XChain Wallet.',
-    'extensionBanner.switchBack': 'Volver a cambiar',
+    'extensionBanner.switchBack': 'Volver a la aplicación web',
     'extensionBanner.detectedTitle': 'Se detectó la extensión XChain Wallet.',
     'extensionBanner.detectedBody': 'Usa la cartera de la extensión en este sitio en lugar de la aplicación web.',
     'extensionBanner.connecting': 'Conectando…',
@@ -96,6 +96,12 @@ const messages = {
     'tokenDetail.tabs.actions': 'Acciones',
     'ui.input.capsLockIsOn': 'Bloq Mayús está activado',
     'ui.pageHeader.backToPreviousScreen': 'Volver a la pantalla anterior',
+    'multisig.signingLink.invalid': 'Este no es un enlace de firma multifirma válido.',
+    'multisig.signingLink.missingRequest': 'Este enlace de firma no contiene ninguna solicitud de firma.',
+    'multisig.signingLink.tooLarge': 'Este enlace de firma es demasiado grande para abrirlo de forma segura.',
+    'multisig.signingLink.badEncoding': 'Este enlace de firma contiene datos codificados no válidos.',
+    'multisig.signingLink.badRequest': 'Este enlace de firma contiene una solicitud de firma no válida.',
+    'multisig.signingLink.requestOnly': 'Este enlace no es una solicitud de firma multifirma.',
 };
 
 export default messages;

@@ -94,7 +94,7 @@ const messages = {
     "screen.MarketsList.showWatchlist": "ウォッチリストを表示",
     "screen.MarketsList.selectCoinOrToken": "コインまたはトークンを選択",
     "screen.MarketsList.titleDecentralizedExchange": "分散型取引所",
-    "screen.MarketsList.marketsResults": "市場の結果",
+    "screen.MarketsList.marketsResults": "市場の検索結果",
     "screen.MarketsList.titleNoAssetSelected": "資産が選択されていません",
     "screen.MarketsList.bodyChooseACoinOrTokenToView": "コインまたはトークンを選択すると、その市場を表示できます。",
     "screen.MarketsList.actionlabelChooseAnAsset": "資産を選択",

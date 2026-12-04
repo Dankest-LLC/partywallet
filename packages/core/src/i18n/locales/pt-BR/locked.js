@@ -14,7 +14,7 @@ const messages = {
     "locked.demoPasswordHint": "A senha da carteira de demonstração é “{password}”.",
     "locked.forgotPassword": "Esqueceu a senha?",
     "locked.forgot.introTitle": "Opções de recuperação",
-    "locked.forgot.intro": "Escolha como recuperar o acesso à sua carteira. Uma frase ou um backup correspondente pode restaurá-lo agora. Outras formas de apagar aguardam 48 horas.",
+    "locked.forgot.intro": "Escolha como recuperar o acesso à sua carteira. Uma frase ou um backup correspondente pode restaurá-lo agora. As outras opções de apagamento exigem uma espera de 48 horas.",
     "locked.forgot.checking": "Verificando o que este dispositivo pode fazer…",
     "locked.forgot.typeWipe": "Digite WIPE exatamente para continuar.",
     "locked.forgot.eraseFailed": "Não foi possível apagar os dados da carteira. Feche e abra o aplicativo e tente novamente.",

@@ -333,7 +333,7 @@ const messages = {
     "screen.TokenDetail.noTokenGatedContent": "토큰 제한 콘텐츠 없음",
     "screen.TokenDetail.noTokenInformation": "토큰 정보 없음",
     "screen.TokenDetail.noUnlockableAddressesForThisNetworkHoldersNeed": "이 네트워크에 잠금 해제가 가능한 주소가 없습니다. 보유자에게는 토큰을 보유한 HD 주소나 가져온 WIF 주소가 필요합니다.",
-    "screen.TokenDetail.officialPartOfThe": "공식:",
+    "screen.TokenDetail.officialPartOfThe": "공식: 다음 프로젝트의 일부",
     "screen.TokenDetail.openExternalLink": "외부 링크를 여시겠습니까?",
     "screen.TokenDetail.openFile": "파일 열기",
     "screen.TokenDetail.openFileLabel": "{file} 열기",

@@ -47,7 +47,7 @@ const messages = {
 
     'screen.ViewPrivateKey.noExportableKeyError': 'Este endereço não tem uma chave privada exportável.',
     'screen.ViewPrivateKey.loadKeyFailed': 'Não foi possível confirmar a senha nem carregar esta chave privada.',
-    'screen.ViewPrivateKey.hardwareTitle': 'A chave privada está no seu dispositivo de assinatura',
+    'screen.ViewPrivateKey.hardwareTitle': 'A chave privada está no seu dispositivo de hardware',
     'screen.ViewPrivateKey.hardwareBody': 'A chave privada deste endereço fica no seu {device}. A carteira nunca a acessa nem armazena.',
     'screen.ViewPrivateKey.hardwareRecoveryBody': 'Para recuperar esta chave, use as ferramentas de recuperação do próprio {device} (frase de recuperação, cartão de recuperação ou aplicativo de recuperação do fabricante).',
     'screen.ViewPrivateKey.watchOnlyTitle': 'Este endereço não tem chave privada',

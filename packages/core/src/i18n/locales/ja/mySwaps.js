@@ -8,7 +8,7 @@ const messages = {
     'mySwaps.row.for': '{amount}と交換',
     'mySwaps.ring.filled': '{percent}%約定',
     'mySwaps.detail.swapping': 'スワップ中',
-    'mySwaps.detail.matches': '一致',
+    'mySwaps.detail.matches': '約定',
     'mySwaps.detail.placed': '作成日時',
     'mySwaps.actions.label': 'スワップ操作',
     'mySwaps.actions.edit': 'スワップを編集',

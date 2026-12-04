@@ -12,7 +12,7 @@ const messages = {
     'migration.verifyNote': 'Introduce las palabras solicitadas de la frase de recuperación que acabas de anotar. La nueva cartera solo se creará cuando todas coincidan.',
     'migration.wordLabel': 'Palabra {position}',
     'migration.wordHelp': 'Escribe la palabra {position} de la nueva frase de recuperación que acabas de anotar.',
-    'migration.doneNote': 'Tu nueva frase de recuperación está verificada y la cartera se ha guardado. Tu cartera antigua no se ha modificado y nada se moverá hasta que revises y envíes un barrido. Cada barrido puede mover saldos y propiedades de tokens, y primero comprueba que las claves de desbloqueo del contenido protegido estén almacenadas de forma segura.',
+    'migration.doneNote': 'Tu nueva frase de recuperación está verificada y la cartera se ha guardado. Tu cartera antigua no se ha modificado y nada se moverá hasta que revises y envíes un barrido. Cada barrido puede mover saldos y titularidades de tokens, y primero comprueba que las claves de desbloqueo del contenido restringido estén almacenadas de forma segura.',
     'migration.sendCoinsSeparately': 'Envía por separado los saldos de monedas nativas.',
     'migration.loadFailed': 'No se pudieron cargar algunas direcciones de migración.',
     'migration.loading': 'Cargando direcciones de migración…',

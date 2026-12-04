@@ -22,7 +22,7 @@ const messages = {
     'shell.reachabilityLine.seconds': '{value} с',
     'shell.reachabilityLine.minutes': '{value} мин',
     'shell.reachabilityLine.hours': '{value} ч',
-    'shell.reachabilityLine.unknown': 'Неизвестная сеть',
+    'shell.reachabilityLine.unknown': 'Неизвестно',
     'shell.queuedBroadcastBanner.transactionsReady': '{count, plural, one {# транзакция готова к отправке.} few {# транзакции готовы к отправке.} many {# транзакций готовы к отправке.} other {{count} транзакции готовы к отправке.}}',
     'shell.queuedBroadcastBanner.review': 'Просмотреть',
     'shell.queuedBroadcastBanner.transactionSent': 'Транзакция отправлена.',

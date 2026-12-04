@@ -1,3 +1,5 @@
+import '../../i18n/locales/en/screens/g16Boot.js';
+import { t } from '../../i18n/index.js';
 // Copyright © 2025–2026 Dankest, LLC
 // Based on XChain Platform by Dankest, LLC – https://dankest.llc
 //
@@ -154,7 +156,7 @@ export async function scanCoinpayObligations({ messaging, walletId, accountId })
             }))
             .catch((error) => ({ ...p, rows: [], failed: true, error }))));
     if (results.length > 0 && results.every((result) => result.failed)) {
-        throw results[0].error || new Error('Failed to scan for payments due.');
+        throw results[0].error || new Error(t("screen.useCoinpayObligations.failedToScanForPaymentsDue", {}, "Failed to scan for payments due."));
     }
     // A failed emphasis read must not hide payments that are still owed.
     const attentionIds = await readCoinpayAttentionIds(messaging, walletId) ?? new Set();

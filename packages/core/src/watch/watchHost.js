@@ -78,6 +78,14 @@ export function publishHomeState(state) {
     else pendingHomeState = state;
 }
 
+export function publishWatchEnabled(enabled) {
+    if (typeof enabled !== 'boolean') throw new TypeError();
+    if (activeHost) return activeHost.publishEnabled(enabled);
+    if (pendingHomeState === undefined) return false;
+    pendingHomeState = stateWithWatchEnabled(pendingHomeState, enabled);
+    return true;
+}
+
 export function setPendingRequest(request) {
     activeHost?.requests.set(request);
 }
@@ -95,6 +103,19 @@ function stopActiveHost() {
     activeHost.sync.cancel();
     activeHost.requests.dispose();
     activeHost = null;
+}
+
+function stateWithWatchEnabled(state, enabled) {
+    return {
+        ...state,
+        settings: {
+            ...state?.settings,
+            watch: {
+                ...state?.settings?.watch,
+                enabled,
+            },
+        },
+    };
 }
 
 export function stopWatchHost() {
@@ -205,6 +226,11 @@ export async function startWatchHost({
             if (!homeState) return false;
             testAlert = entry;
             send({ force: true, requestChanged: true });
+            return true;
+        },
+        publishEnabled(enabled) {
+            if (!homeState) return false;
+            this.publish(stateWithWatchEnabled(homeState, enabled));
             return true;
         },
         publish(state) {
