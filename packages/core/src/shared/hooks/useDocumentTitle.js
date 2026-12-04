@@ -5,8 +5,6 @@ import { t } from '../../i18n/index.js';
 
 import { useEffect, useSyncExternalStore } from 'react';
 
-const APP_TITLE = t('components.leftNav.xchainWallet', {}, 'XChain Wallet');
-
 const KNOWN_ROUTES = new Set([
     'home', 'send', 'send-picker', 'receive', 'scan',
     'wizard', 'actions', 'my-tokens', 'manage-token', 'token-detail',
@@ -43,7 +41,8 @@ const KNOWN_ROUTES = new Set([
 // Routes whose page heading differs from the words of the route id read as
 // that heading, so the window title names the page the user is looking at.
 // Every other route reads as its id in sentence case, the way headings do.
-const ROUTE_LABELS = {
+function routeLabels() {
+    return {
     alerts: t("alerts.notificationsTitle", {}, "Notifications"),
     // The picker's heading is "Asset" (G60); the window title follows it.
     'send-picker': t("home.wide.allocation.asset", {}, "Asset"),
@@ -111,15 +110,18 @@ const ROUTE_LABELS = {
     // The one asset page names its coin or token (below); until it does, "Token".
     'token-detail': t("screen.useDocumentTitle.manageToken", {}, "Token"),
     'manage-token': t("screen.useDocumentTitle.manageToken", {}, "Token"),
-};
+    };
+}
 
-const ONBOARDING_LABELS = {
-    welcome: t("screen.useDocumentTitle.welcome", {}, "Welcome"),
-    create: t("screen.useDocumentTitle.create", {}, "Create Wallet"),
-    import: t("importWallet.title", {}, "Import Wallet"),
-    'import-freewallet': t("screen.useDocumentTitle.importFreewallet", {}, "Import FreeWallet"),
-    'pair-partner': t("screen.useDocumentTitle.pairPartner", {}, "Use Another Phone as a Signer"),
-};
+function onboardingLabels() {
+    return {
+        welcome: t("screen.useDocumentTitle.welcome", {}, "Welcome"),
+        create: t("screen.useDocumentTitle.create", {}, "Create Wallet"),
+        import: t("importWallet.title", {}, "Import Wallet"),
+        'import-freewallet': t("screen.useDocumentTitle.importFreewallet", {}, "Import FreeWallet"),
+        'pair-partner': t("screen.useDocumentTitle.pairPartner", {}, "Use Another Phone as a Signer"),
+    };
+}
 
 // Title case: short articles, conjunctions and prepositions stay lowercase
 // after the first word.
@@ -127,7 +129,8 @@ const SMALL_WORDS = new Set(['a', 'an', 'the', 'and', 'or', 'to', 'of', 'for', '
 
 function labelForRoute(route) {
     if (!KNOWN_ROUTES.has(route)) return null;
-    if (ROUTE_LABELS[route]) return ROUTE_LABELS[route];
+    const label = routeLabels()[route];
+    if (label) return label;
     return route.split('-')
         .map((word, index) => (index > 0 && SMALL_WORDS.has(word) ? word : word.charAt(0).toUpperCase() + word.slice(1)))
         .join(' ');
@@ -173,13 +176,14 @@ export function useDocumentTitleSection(label) {
 }
 
 export function documentTitleFor({ statusState, onboardingStep, unlockedView, section = null }) {
+    const appTitle = t('components.leftNav.xchainWallet', {}, 'XChain Wallet');
     let label = null;
     if (statusState === 'locked') label = t('onboarding.demo.unlock', {}, 'Unlock');
     // An onboarding screen with steps of its own names the one it is showing.
     if (statusState === 'no-wallet') {
         label = typeof section === 'string' && section
             ? section
-            : ONBOARDING_LABELS[onboardingStep] || t('screen.useDocumentTitle.welcome', {}, 'Welcome');
+            : onboardingLabels()[onboardingStep] || t('screen.useDocumentTitle.welcome', {}, 'Welcome');
     }
     if (statusState === 'error') label = t('screen.useDocumentTitle.error', {}, 'Error');
     if (statusState === 'unlocked') {
@@ -188,8 +192,8 @@ export function documentTitleFor({ statusState, onboardingStep, unlockedView, se
             : labelForRoute(unlockedView);
     }
     return label
-        ? t('screen.useDocumentTitle.titleWithLabel', { app: APP_TITLE, label }, '{app} - {label}')
-        : APP_TITLE;
+        ? t('screen.useDocumentTitle.titleWithLabel', { app: appTitle, label }, '{app} - {label}')
+        : appTitle;
 }
 
 export function useDocumentTitle({ statusState, onboardingStep, unlockedView, enabled = true }) {
