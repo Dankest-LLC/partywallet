@@ -109,6 +109,8 @@ const messages = {
     'components.routeErrorBoundary.thisScreenCouldNotBe': "이 화면을 표시할 수 없습니다.",
     'components.routeErrorBoundary.somethingWentWrongWhileShowing':
         "이 화면을 표시하는 중에 문제가 발생했습니다. 다시 시도하거나 홈으로 이동하세요.",
+    'components.routeErrorBoundary.thisScreenCouldNotBeLoaded': '이 화면을 불러올 수 없습니다',
+    'components.routeErrorBoundary.partOfTheWalletDidNotLoad': '지갑의 일부가 제대로 로드되지 않았습니다. 다시 시도하거나 홈으로 이동하세요.',
     'components.toastHost.more': "+{hiddenCount} 더보기",
     'components.toastHost.dismissNotification': "알림 닫기",
     'components.demoExitConfirm.exitDemoAndDeleteIts': "데모를 종료하고 데이터를 삭제하시겠습니까?",

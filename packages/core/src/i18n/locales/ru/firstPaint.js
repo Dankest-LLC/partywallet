@@ -87,6 +87,8 @@ const messages = {
     'components.reachabilityLine.affectedCoins': 'Затронутые монеты',
     'components.routeErrorBoundary.thisScreenCouldNotBe': 'Не удалось показать этот экран',
     'components.routeErrorBoundary.somethingWentWrongWhileShowing': 'При отображении этого экрана произошла ошибка. Попробуйте снова или перейдите на главную.',
+    'components.routeErrorBoundary.thisScreenCouldNotBeLoaded': 'Не удалось загрузить этот экран',
+    'components.routeErrorBoundary.partOfTheWalletDidNotLoad': 'Часть кошелька не загрузилась правильно. Попробуйте снова или перейдите на главную.',
     'components.toastHost.more': 'Ещё: +{hiddenCount}',
     'components.toastHost.dismissNotification': 'Закрыть уведомление',
     'components.demoExitConfirm.exitDemoAndDeleteIts': 'Выйти из деморежима и удалить его данные?',

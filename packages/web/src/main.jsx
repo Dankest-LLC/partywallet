@@ -31,7 +31,7 @@ import { deferNonCriticalWork } from './deferNonCriticalWork.js';
 import { hideNativeSplash, NativeShellReady } from './platform/nativeShellReady.jsx';
 import { installNativeFontScale } from './platform/nativeFontScale.js';
 import { installNativeFold } from './platform/nativeFold.js';
-import { CHUNK_RETRY_DELAYS_MS } from './retryablePromise.js';
+import { chunkFailureClaimed, noteChunkFailure, recoverFailedChunk } from './chunkRecovery.js';
 
 logConsole.attach();
 
@@ -114,52 +114,23 @@ function renderBlockingPanel(heading, message) {
     container.append(panel);
 }
 
-function failedChunkUrl(error) {
-    const candidates = [error?.url, error?.message, error?.stack, String(error || '')];
-    for (const candidate of candidates) {
-        if (typeof candidate !== 'string') continue;
-        const match = candidate.match(/(?:https?:\/\/|\/)[^\s"'`]+?\.(?:m?js|css)(?:\?[^\s"'`]*)?/i);
-        if (match) return match[0].replace(/[),.;]+$/, '');
-    }
-    return null;
-}
-
-const waitForChunkRetry = (delayMs) => new Promise((resolve) => setTimeout(resolve, delayMs));
-const CHUNK_RELOAD_KEY = 'xc:chunk-reload';
-const CHUNK_RELOAD_WINDOW_MS = 60_000;
 let preloadRecoveryRunning = false;
 
-/** Return the page's integrity pin for a chunk, or fail closed on a missing pin. */
-function chunkIntegrity(chunkUrl) {
-    const map = document.querySelector('script[type="importmap"]');
-    if (!map) return null;
-    try {
-        const integrity = JSON.parse(map.textContent || '{}').integrity || {};
-        for (const [key, pin] of Object.entries(integrity)) {
-            if (new URL(key, document.baseURI).href === chunkUrl) return pin;
-        }
-    } catch { /* reject malformed import maps below */ }
-    throw new Error('Refusing to retry a JavaScript chunk without an integrity pin');
-}
-
-/** Refuse a second reload for the same chunk during one recovery window. */
-function recentlyReloaded(chunkUrl) {
-    try {
-        const record = JSON.parse(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 'null');
-        return record?.url === chunkUrl && Date.now() - record.time < CHUNK_RELOAD_WINDOW_MS;
-    } catch {
-        return true;
+/**
+ * End a recovery that found no loadable chunk. A route screen that claimed
+ * the failure already shows its in-app card, so only an unclaimed failure
+ * replaces the app with the full-page load error.
+ */
+async function finishFailedRecovery(failure) {
+    if (await chunkFailureClaimed(failure)) {
+        preloadRecoveryRunning = false;
+        return;
     }
-}
-
-/** Record a reload guard, returning false when storage is unavailable. */
-function rememberReload(chunkUrl) {
-    try {
-        sessionStorage.setItem(CHUNK_RELOAD_KEY, JSON.stringify({ url: chunkUrl, time: Date.now() }));
-        return true;
-    } catch {
-        return false;
-    }
+    renderBlockingPanel(
+        'XChain Wallet could not finish loading',
+        'Part of the wallet did not load. Reload the page to try again.',
+    );
+    hideNativeSplash();
 }
 
 // Vite emits this event when a lazy chunk or one of its preload dependencies
@@ -168,50 +139,10 @@ function rememberReload(chunkUrl) {
 // boot so the browser imports JavaScript through the page's pinned URL.
 window.addEventListener('vite:preloadError', (event) => {
     event.preventDefault();
+    const failure = noteChunkFailure(event.payload);
     if (preloadRecoveryRunning) return;
     preloadRecoveryRunning = true;
-    const chunkUrl = failedChunkUrl(event.payload);
-    void (async () => {
-        if (!chunkUrl) throw event.payload || new Error('Failed chunk URL unavailable');
-        const bareUrl = new URL(chunkUrl, location.href);
-        if (bareUrl.origin !== location.origin) {
-            throw new Error('Refusing to retry a chunk from another origin');
-        }
-        bareUrl.search = '';
-        bareUrl.hash = '';
-        const isJavaScript = /\.m?js$/i.test(bareUrl.pathname);
-        const integrity = isJavaScript ? chunkIntegrity(bareUrl.href) : null;
-        if (recentlyReloaded(bareUrl.href)) throw new Error('Chunk reload already attempted');
-        let lastError = event.payload;
-        for (let attempt = 0; attempt < CHUNK_RETRY_DELAYS_MS.length; attempt += 1) {
-            await waitForChunkRetry(CHUNK_RETRY_DELAYS_MS[attempt]);
-            try {
-                if (!isJavaScript) {
-                    const retryUrl = new URL(bareUrl);
-                    retryUrl.searchParams.set('xchain-preload-retry', String(attempt + 1));
-                    const response = await fetch(retryUrl, { cache: 'no-store' });
-                    if (!response.ok) throw new Error(`Chunk retry returned HTTP ${response.status}`);
-                } else {
-                    const options = { cache: 'reload', credentials: 'same-origin' };
-                    if (integrity) options.integrity = integrity;
-                    const response = await fetch(bareUrl.href, options);
-                    if (!response.ok) throw new Error(`Chunk retry returned HTTP ${response.status}`);
-                }
-                if (!rememberReload(bareUrl.href)) throw new Error('Chunk reload guard unavailable');
-                location.reload();
-                return;
-            } catch (error) {
-                lastError = error;
-            }
-        }
-        throw lastError;
-    })().catch(() => {
-        renderBlockingPanel(
-            'XChain Wallet could not finish loading',
-            'Part of the wallet did not load. Reload the page to try again.',
-        );
-        hideNativeSplash();
-    });
+    recoverFailedChunk(event.payload).catch(() => finishFailedRecovery(failure));
 });
 
 // A NATIVE shell whose vault plugin never registered.

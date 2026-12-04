@@ -88,6 +88,8 @@ const messages = {
     'components.reachabilityLine.affectedCoins': '受影响的币',
     'components.routeErrorBoundary.thisScreenCouldNotBe': '无法显示此页面',
     'components.routeErrorBoundary.somethingWentWrongWhileShowing': '显示此页面时出现问题。请重试或前往首页。',
+    'components.routeErrorBoundary.thisScreenCouldNotBeLoaded': '无法加载此页面',
+    'components.routeErrorBoundary.partOfTheWalletDidNotLoad': '钱包的部分内容未能正确加载。请重试或前往首页。',
     'components.toastHost.more': '另有 {hiddenCount} 条',
     'components.toastHost.dismissNotification': '关闭通知',
     'components.demoExitConfirm.exitDemoAndDeleteIts': '退出演示并删除其数据？',

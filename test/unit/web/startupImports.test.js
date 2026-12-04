@@ -246,7 +246,7 @@ describe('web startup imports', () => {
             "const ShortcutHelp = lazyRoute(() => import('@xchain-wallet/core/shared/keyboard/ShortcutHelp.jsx'), 'ShortcutHelp');",
         );
         expect(appSource).toContain(
-            "const DevVariantBadge = lazyRoute(() => import('./DevVariantBadge.jsx'), 'DevVariantBadge');",
+            "const DevVariantBadge = lazyExport(() => import('./DevVariantBadge.jsx'), 'DevVariantBadge');",
         );
         expect(appSource).not.toMatch(/from '@xchain-wallet\/core\/shared\/commandPalette\/(CommandPalette\.jsx|commandRegistry\.js)'/);
         expect(appSource).not.toMatch(/from '@xchain-wallet\/core\/shared\/keyboard\/ShortcutHelp\.jsx'/);

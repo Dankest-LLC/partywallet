@@ -121,9 +121,12 @@ import { ExtensionBanner } from './components/ExtensionBanner.jsx';
 import { IosInstallHint, usePwaInstall } from './components/PwaInstall.jsx';
 import { useActiveVariant, shellForVariant } from './devVariant.js';
 import { deferNonCriticalWork } from './deferNonCriticalWork.js';
+import { lazyExport, lazyRoute } from './chunkRecovery.js';
 import devShellStyles from './DevVariantShell.module.css';
 
-const lazyRoute = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })));
+// Everything loaded with lazyRoute renders under a RouteErrorBoundary. The
+// link handoff and the developer badge render outside every boundary, so they
+// use lazyExport and leave a refused chunk to the full-page error.
 
 // The queue is read after unlock and the banner shows only when it holds an
 // entry, so the banner and its styles load on idle instead of at startup.
@@ -146,7 +149,7 @@ const EraseScheduledNotice = onDemandComponent(
 const loadCommandPaletteHost = () => import('./CommandPaletteHost.jsx');
 const CommandPaletteHost = lazyRoute(loadCommandPaletteHost, 'CommandPaletteHost');
 const ShortcutHelp = lazyRoute(() => import('@xchain-wallet/core/shared/keyboard/ShortcutHelp.jsx'), 'ShortcutHelp');
-const DevVariantBadge = lazyRoute(() => import('./DevVariantBadge.jsx'), 'DevVariantBadge');
+const DevVariantBadge = lazyExport(() => import('./DevVariantBadge.jsx'), 'DevVariantBadge');
 
 // An unknown view renders inside the route outlet's Suspense like every other
 // route, so its EmptyState and ListPage styles stay out of the startup CSS.
@@ -155,7 +158,7 @@ const NewerWalletNeeded = lazyRoute(() => import('@xchain-wallet/core/shared/rou
 const SiteRequestApproval = lazyRoute(() => import('@xchain-wallet/core/shared/routes/NewerWalletNeeded.jsx'), 'SiteRequestApproval');
 const SignApproval = lazyRoute(() => import('@xchain-wallet/core/shared/approval/SignApproval.jsx'), 'SignApproval');
 const loadLinkHandoff = import.meta.glob('./routes/LinkHandoff.jsx')['./routes/LinkHandoff.jsx'];
-const LinkHandoff = loadLinkHandoff ? lazyRoute(loadLinkHandoff, 'LinkHandoff') : null;
+const LinkHandoff = loadLinkHandoff ? lazyExport(loadLinkHandoff, 'LinkHandoff') : null;
 const AddAccountForm = lazyRoute(() => import('@xchain-wallet/core/shared/routes/AddAccountForm.jsx'), 'AddAccountForm');
 const WalletPicker = lazyRoute(() => import('@xchain-wallet/core/shared/routes/WalletPicker.jsx'), 'WalletPicker');
 const AccountPicker = lazyRoute(() => import('@xchain-wallet/core/shared/routes/AccountPicker.jsx'), 'AccountPicker');

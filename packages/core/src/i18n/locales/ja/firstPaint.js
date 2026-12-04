@@ -101,6 +101,8 @@ const messages = {
     'components.routeErrorBoundary.thisScreenCouldNotBe': 'この画面を表示できませんでした',
     'components.routeErrorBoundary.somethingWentWrongWhileShowing':
         'この画面の表示中に問題が発生しました。もう一度試すか、ホームへ移動してください。',
+    'components.routeErrorBoundary.thisScreenCouldNotBeLoaded': 'この画面を読み込めませんでした',
+    'components.routeErrorBoundary.partOfTheWalletDidNotLoad': 'ウォレットの一部が正しく読み込まれませんでした。もう一度試すか、ホームへ移動してください。',
     'components.toastHost.more': 'ほか{hiddenCount}件',
     'components.toastHost.dismissNotification': '通知を閉じる',
     'components.demoExitConfirm.exitDemoAndDeleteIts': 'デモを終了して、そのデータを削除しますか？',
