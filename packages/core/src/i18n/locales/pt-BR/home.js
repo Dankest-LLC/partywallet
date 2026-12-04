@@ -60,7 +60,7 @@ const messages = {
     "home.tabs.defiPositionsUnavailable": "As posições DeFi estão indisponíveis",
     "home.tabs.defiPositionsUnavailableBody": "Tente abrir esta aba novamente quando a rede estiver disponível.",
     "home.tabs.noDefiPositionsYet": "Ainda não há posições DeFi",
-    "home.tabs.stakingDispensersContractBalancesAnd": "Staking, distribuidores, saldos de contratos e ordens abertas aparecerão aqui.",
+    "home.tabs.stakingDispensersContractBalancesAnd": "Staking, dispensadores, saldos de contratos e ordens abertas aparecerão aqui.",
     "home.filter.searchTokens": "Pesquisar tokens…",
     "home.filter.searchTokensByName": "Pesquisar tokens por nome",
     "home.filter.searchCoins": "Pesquisar moedas…",
