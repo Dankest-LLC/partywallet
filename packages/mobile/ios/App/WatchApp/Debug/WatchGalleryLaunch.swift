@@ -8,23 +8,35 @@ import WatchConnectivity
 
 @MainActor
 struct WatchGalleryLaunch: View {
+    typealias ContentProvider = @MainActor (
+        _ design: Int,
+        _ screen: String,
+        _ model: RootViewModel
+    ) -> WatchDesignContent
+
     static let argument = "-WatchGalleryScreen"
     static let designArgument = "-WatchGalleryDesign"
 
     let screen: String
     let designNumber: Int
+    private let contentProvider: ContentProvider
     @StateObject private var model: RootViewModel
 
     init(screen: String) {
         self.init(
             screen: screen,
-            designNumber: Self.designNumber(arguments: ProcessInfo.processInfo.arguments)
+            arguments: ProcessInfo.processInfo.arguments
         )
     }
 
-    init(screen: String, designNumber: Int) {
+    init(
+        screen: String,
+        arguments: [String],
+        contentProvider: @escaping ContentProvider = WatchDesignRegistry.content
+    ) {
         self.screen = screen
-        self.designNumber = designNumber
+        self.designNumber = Self.designNumber(arguments: arguments)
+        self.contentProvider = contentProvider
         _model = StateObject(wrappedValue: WatchGalleryFixture.model(for: screen))
     }
 
@@ -44,17 +56,13 @@ struct WatchGalleryLaunch: View {
 
     var body: some View {
         NavigationStack {
-            if let design = WatchDesignRegistry.view(
-                number: designNumber,
-                screen: screen,
-                model: model
-            ) {
-                design
-            } else {
-                WatchGalleryProductionScreen(screen: screen, model: model)
-            }
+            content.view
         }
         .environment(\.colorScheme, .dark)
+    }
+
+    var content: WatchDesignContent {
+        contentProvider(designNumber, screen, model)
     }
 }
 

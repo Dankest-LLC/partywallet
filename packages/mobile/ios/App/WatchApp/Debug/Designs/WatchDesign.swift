@@ -9,6 +9,11 @@ protocol WatchDesign {
     func view(screen: String, model: RootViewModel) -> AnyView?
 }
 
+struct WatchDesignContent {
+    let designNumber: Int
+    let view: AnyView
+}
+
 @MainActor
 enum WatchDesignRegistry {
     static func design(number: Int) -> (any WatchDesign)? {
@@ -23,7 +28,21 @@ enum WatchDesignRegistry {
         }
     }
 
-    static func view(number: Int, screen: String, model: RootViewModel) -> AnyView? {
+    static func content(
+        design number: Int,
+        screen: String,
+        model: RootViewModel
+    ) -> WatchDesignContent {
+        if let view = view(number: number, screen: screen, model: model) {
+            return WatchDesignContent(designNumber: number, view: view)
+        }
+        return WatchDesignContent(
+            designNumber: 0,
+            view: AnyView(WatchGalleryProductionScreen(screen: screen, model: model))
+        )
+    }
+
+    private static func view(number: Int, screen: String, model: RootViewModel) -> AnyView? {
         design(number: number)?.view(screen: screen, model: model)
     }
 }

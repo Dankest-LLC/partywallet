@@ -1,7 +1,6 @@
 // Copyright © 2025-2026 Dankest, LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import CoreGraphics
 import Foundation
 import SwiftUI
 import XCTest
@@ -16,27 +15,40 @@ final class WatchDesignRegistryTests: XCTestCase {
             "-WatchGalleryDesign", "9",
         ]
 
-        let screen = try XCTUnwrap(WatchGalleryLaunch.screenName(arguments: arguments))
-        XCTAssertEqual(screen, "menu")
-        let number = WatchGalleryLaunch.designNumber(arguments: arguments)
-        XCTAssertEqual(number, 9)
-        XCTAssertTrue(try XCTUnwrap(WatchDesignRegistry.design(number: number)) is Design9)
-
-        let size = CGSize(width: 205, height: 251)
-        let selected = try XCTUnwrap(WatchRender.image(
-            WatchGalleryLaunch(screen: screen, designNumber: number),
-            size: size
-        ))
-        let production = try XCTUnwrap(WatchRender.image(
-            WatchGalleryLaunch(screen: screen, designNumber: 0),
-            size: size
-        ))
-
-        XCTAssertNotEqual(
-            pixelData(selected),
-            pixelData(production),
-            "WatchGalleryLaunch.body ignored the selected Design9 view"
+        var recordedDesign: Int?
+        var recordedScreen: String?
+        var recordedCalls = 0
+        let launch = WatchGalleryLaunch(
+            screen: try XCTUnwrap(WatchGalleryLaunch.screenName(arguments: arguments)),
+            arguments: arguments,
+            contentProvider: { design, screen, _ in
+                recordedCalls += 1
+                recordedDesign = design
+                recordedScreen = screen
+                return WatchDesignContent(designNumber: design, view: AnyView(EmptyView()))
+            }
         )
+
+        XCTAssertEqual(launch.screen, "menu")
+        XCTAssertEqual(launch.designNumber, 9)
+        XCTAssertEqual(launch.content.designNumber, 9)
+        XCTAssertEqual(recordedDesign, 9)
+        XCTAssertEqual(recordedScreen, "menu")
+        XCTAssertEqual(recordedCalls, 1)
+    }
+
+    func testRegistryUsesDesign9ForMenuAndProductionForNil() throws {
+        let model = WatchGalleryFixture.model(for: "menu")
+        let design9Implementation = try XCTUnwrap(WatchDesignRegistry.design(number: 9))
+        let stubImplementation = try XCTUnwrap(WatchDesignRegistry.design(number: 1))
+
+        let design9 = WatchDesignRegistry.content(design: 9, screen: "menu", model: model)
+        XCTAssertEqual(design9.designNumber, 9)
+        XCTAssertNotNil(design9Implementation.view(screen: "menu", model: model))
+
+        let fallback = WatchDesignRegistry.content(design: 1, screen: "menu", model: model)
+        XCTAssertEqual(fallback.designNumber, 0)
+        XCTAssertNil(stubImplementation.view(screen: "menu", model: model))
     }
 
     func testDesign9ImplementsEveryGalleryScreen() throws {
@@ -73,9 +85,5 @@ final class WatchDesignRegistryTests: XCTestCase {
             "WatchApp", "-WatchGalleryDesign", "6",
         ]), 0)
         XCTAssertNil(WatchDesignRegistry.design(number: 0))
-    }
-
-    private func pixelData(_ image: CGImage) -> Data? {
-        image.dataProvider?.data as Data?
     }
 }
