@@ -87,6 +87,7 @@ import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/screens/g03.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g10d.js';
+import '../../i18n/locales/en/screens/pinned17c.js';
 // The compose stage sits on the Wallet Form Standard frame.
 import {
     FeeSection,
@@ -224,11 +225,10 @@ function parseRowParams(json) {
         }
         return { params: parsed };
     } catch (err) {
-        // i18n-ignore: test/unit/routes/BatchComposerForm.rows.test.jsx pins this copy
         return {
             error: userFacingMessage(
                 err,
-                'Params JSON is not valid. Check the syntax and try again.',
+                t('screen.BatchComposerForm.paramsJsonInvalid', undefined, 'Params JSON is not valid. Check the syntax and try again.'),
             ),
         };
     }
@@ -451,8 +451,11 @@ export function BatchComposerForm({ walletId, onBack, hasDexSurface = true }) {
                 // A chain switch keeps queued rows, so every row is checked
                 // against the chain its own transaction goes to.
                 else if (!isActionOfferedOnChain(chainRegistry, tx.chainId, pr.row.action)) {
-                    // i18n-ignore: test/unit/routes/composerFallbackActions.test.jsx pins this copy
-                    error = `Step ${i + 1}: ${actionDisplayLabel(pr.row.action)} is not available on the selected network.`;
+                    error = t(
+                        'screen.BatchComposerForm.stepUnavailableOnNetwork',
+                        { number: i + 1, action: actionDisplayLabel(pr.row.action) },
+                        'Step {number}: {action} is not available on the selected network.',
+                    );
                 } else if (!isActionDataOfferedInBuild({ action: pr.row.action, params: pr.params }, { hasDexSurface })) {
                     error = t('screen.BatchComposerForm.stepUnavailableInBuild', { number: i + 1, action: actionDisplayLabel(pr.row.action) }, "Step {number}: {action} isn't available in this build.");
                 } else if (rowValidationErrors[pr.row.id]) {
