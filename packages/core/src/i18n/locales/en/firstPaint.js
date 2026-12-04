@@ -124,6 +124,8 @@ const messages = {
     'components.routeErrorBoundary.thisScreenCouldNotBe': "This screen couldn't be shown",
     'components.routeErrorBoundary.somethingWentWrongWhileShowing':
         'Something went wrong while showing this screen. Try again or go to Home.',
+    'components.routeErrorBoundary.thisScreenCouldNotBeLoaded': "This screen couldn't be loaded",
+    'components.routeErrorBoundary.partOfTheWalletDidNotLoad': "Part of the wallet didn't load correctly. Try again or go to Home.",
     'components.toastHost.more': '+{hiddenCount} more',
     'components.toastHost.dismissNotification': 'Dismiss notification',
     'components.demoExitConfirm.exitDemoAndDeleteIts': 'Exit demo and delete its data?',

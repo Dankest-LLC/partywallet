@@ -65,7 +65,7 @@ function unreachedPoint(f, key) {
 }
 
 // Decoded labels that name where the action goes.
-const ADDRESS_LABEL = /^(?:to|destination|recipient|receive address|dispenser address|delegate to|transfer ownership to|transfer initial supply to|transfer minted supply to|credit to|release to)$/i;
+export const ADDRESS_LABEL = /^(?:to|destination|recipient|receive address|dispenser address|delegate to|transfer ownership to|transfer initial supply to|transfer minted supply to|credit to|release to)$/i;
 // Decoded labels whose value the sentence already says.
 const SENTENCE_LABEL = /^(?:token|amount|quantity|give|get|name|token \(give\))$/i;
 
@@ -74,7 +74,7 @@ function escapeRegExp(value) {
 }
 
 /** A decoded value without the decoder's "(your address)" or "(contact: …)" mark. */
-function bareValue(value) {
+export function bareValue(value) {
     return String(value ?? '').replace(/\s+\((?:your address|contact: [^)]*)\)$/, '').trim();
 }
 

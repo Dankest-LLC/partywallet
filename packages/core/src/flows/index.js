@@ -20,6 +20,7 @@ export { defaultAddressTypeForAccount } from './_addressIndexSpace.js';
 // as much as any flow does. Exporting it here is what keeps that host from
 // growing a sixth private copy of the rule.
 export {
+    addressBelongsToWallet,
     importedAddressIdsFor,
     importedAddressIdsForStrict,
     importedAddressIdsOfWallet,

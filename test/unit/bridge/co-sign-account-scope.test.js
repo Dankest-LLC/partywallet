@@ -149,6 +149,34 @@ describe('bridge.coSign: connect-time account scope', () => {
         expect(res.error.message).toMatch(/ADDRESS_NOT_PERMITTED/);
     });
 
+    it('gives scoped sites the same refusal for unknown and out-of-grant addresses', async () => {
+        const vault = fakeVault({ grantedAccounts: ['acct-a'] });
+        const approvals = fakeApprovals({ approved: true, password: 'pw' });
+        const unknownAddress = 'bcrt1pnone';
+        const unknown = await coSign(vault, { approvals, req: { aggregateAddress: unknownAddress } });
+        const outside = await coSign(vault, {
+            approvals,
+            req: { aggregateAddress: COSIGNER_B.aggregateAddress },
+        });
+
+        expect(approvals.calls).toHaveLength(0);
+        expect(unknown.error.code).toBe('ADDRESS_NOT_AUTHORIZED');
+        expect(outside.error.code).toBe('ADDRESS_NOT_AUTHORIZED');
+        expect(unknown.error.message).toBe(`bridge: ADDRESS_NOT_PERMITTED (${unknownAddress})`);
+        expect(outside.error.message).toBe(`bridge: ADDRESS_NOT_PERMITTED (${COSIGNER_B.aggregateAddress})`);
+        expect(Object.keys(unknown.error)).toEqual(Object.keys(outside.error));
+    });
+
+    it('keeps the precise unknown-account refusal for a wildcard grant', async () => {
+        const vault = fakeVault({ grantedAccounts: [] });
+        const approvals = fakeApprovals({ approved: false });
+        const res = await coSign(vault, { approvals, req: { aggregateAddress: 'bcrt1pnone' } });
+
+        expect(approvals.calls).toHaveLength(0);
+        expect(res.error.code).toBe('ACCOUNT_NOT_AUTHORIZED');
+        expect(res.error.message).toMatch(/UNKNOWN_COSIGNER_ACCOUNT/);
+    });
+
     it('still prompts for a co-sign request inside the grant', async () => {
         const vault = fakeVault({ grantedAccounts: ['acct-a'] });
         // The approval stub rejects, so the assertion below proves the scope

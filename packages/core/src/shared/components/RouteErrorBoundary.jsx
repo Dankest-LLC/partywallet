@@ -22,15 +22,28 @@ import { t } from '../../i18n/index.js';
  * back to reloading the application entry point. When the failing route is
  * Home itself (atHome), the Home action has nowhere to go, so the screen
  * offers only Try again, which remounts the route.
+ *
+ * A chunk-load error may carry its own retryLoad, supplied by the shell that
+ * loaded it. Try again then runs only that retry, which reloads the page
+ * itself once the chunk can load and rejects otherwise, leaving this card up.
  */
 export class RouteErrorBoundary extends Component {
     constructor(props) {
         super(props);
-        this.state = { failed: false, chunkFailed: false };
+        this.state = { failed: false, chunkFailed: false, retryLoad: null, retrying: false };
     }
 
     static getDerivedStateFromError(error) {
-        return { failed: true, chunkFailed: isChunkLoadError(error) };
+        const retryLoad = typeof error?.retryLoad === 'function' ? error.retryLoad : null;
+        return { failed: true, chunkFailed: isChunkLoadError(error), retryLoad, retrying: false };
+    }
+
+    componentDidMount() {
+        this.mounted = true;
+    }
+
+    componentWillUnmount() {
+        this.mounted = false;
     }
 
     componentDidCatch(error, info) {
@@ -68,7 +81,22 @@ export class RouteErrorBoundary extends Component {
         if (typeof window !== 'undefined') window.location.reload();
     };
 
+    retryChunk = (retryLoad) => {
+        if (this.state.retrying) return;
+        this.setState({ retrying: true });
+        Promise.resolve()
+            .then(retryLoad)
+            .catch(() => { /* the chunk still cannot load; the card stays */ })
+            .then(() => {
+                if (this.mounted) this.setState({ retrying: false });
+            });
+    };
+
     retry = () => {
+        if (this.state.retryLoad) {
+            this.retryChunk(this.state.retryLoad);
+            return;
+        }
         // The browser remembers the failed chunk fetch, so only a reload can load it.
         if (this.state.chunkFailed) {
             this.reload();
@@ -96,19 +124,30 @@ export class RouteErrorBoundary extends Component {
                         {t('components.routeErrorBoundary.goToHome')}
                     </Button>
                 )}
-                <Button type="button" variant="primary" icon={<Icon.RefreshIcon />} onClick={this.retry}>
+                <Button
+                    type="button"
+                    variant="primary"
+                    icon={<Icon.RefreshIcon />}
+                    loading={this.state.retrying}
+                    onClick={this.retry}
+                >
                     {t('common.tryAgain')}
                 </Button>
             </>
         );
 
+        // A chunk that did not load is named as such; any other failure keeps the general wording.
+        const title = this.state.chunkFailed
+            ? t('components.routeErrorBoundary.thisScreenCouldNotBeLoaded')
+            : t('components.routeErrorBoundary.thisScreenCouldNotBe');
+        const body = this.state.chunkFailed
+            ? t('components.routeErrorBoundary.partOfTheWalletDidNotLoad')
+            : t('components.routeErrorBoundary.somethingWentWrongWhileShowing');
         return (
             <div role="alert" className={styles.recovery}>
-                <FormPage label={t('components.routeErrorBoundary.thisScreenCouldNotBe')} actions={actions}>
-                    <h1 className={styles.title}>{t('components.routeErrorBoundary.thisScreenCouldNotBe')}</h1>
-                    <p className={styles.body}>
-                        {t('components.routeErrorBoundary.somethingWentWrongWhileShowing')}
-                    </p>
+                <FormPage label={title} actions={actions}>
+                    <h1 className={styles.title}>{title}</h1>
+                    <p className={styles.body}>{body}</p>
                 </FormPage>
             </div>
         );

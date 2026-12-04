@@ -158,6 +158,31 @@ describe('exportBackupFile', () => {
         expect(result.fileContent).toContain('\n  "magic": "XCHAIN-WALLET-BACKUP"');
     });
 
+    it('does not export an imported-key id attached to another wallet account', async () => {
+        const fixture = vaultFixture();
+        const smuggled = {
+            id: 'smuggled-address',
+            accountId: 'account-2',
+            address: 'bc1qsmuggled',
+        };
+        fixture.wallet.importedKeys.push({ addressId: smuggled.id });
+        fixture.vault.addresses = collection([
+            fixture.ownAddress,
+            fixture.importedAddress,
+            smuggled,
+        ]);
+
+        await exportBackupFile({
+            vault: fixture.vault,
+            walletId: fixture.wallet.id,
+            password: 'backup-secret',
+            kdfParams: KDF_PARAMS,
+        });
+
+        expect(capture.encoded.payload.addresses.map(({ id }) => id))
+            .toEqual([fixture.ownAddress.id, fixture.importedAddress.id]);
+    });
+
     it('restores an address label already carried by the backup payload', async () => {
         const source = vaultFixture();
         source.wallet.schemaVersion = 3;

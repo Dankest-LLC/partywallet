@@ -6,11 +6,17 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-const { assertCarrierBinding } = vi.hoisted(() => ({
+vi.mock('../../../../packages/core/src/flows/buildGuards/ownSpend.js',
+    async () => (await import('../buildGuards/guardStubs.js')).ownSpendStub());
+
+const { assertCarrierBinding, assertPhaseFundingBound } = vi.hoisted(() => ({
     assertCarrierBinding: vi.fn(),
+    assertPhaseFundingBound: vi.fn(),
 }));
 
-vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({ assertCarrierBinding }));
+vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({
+    assertCarrierBinding, assertPhaseFundingBound,
+}));
 vi.mock('xchain-sdk/src/carrier/bind_reveal_inputs.js', () => ({
     assertRevealInputsBound: vi.fn(),
 }));

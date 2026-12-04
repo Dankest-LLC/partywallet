@@ -88,6 +88,8 @@ const messages = {
     'components.reachabilityLine.affectedCoins': 'Monedas afectadas',
     'components.routeErrorBoundary.thisScreenCouldNotBe': 'No se pudo mostrar esta pantalla',
     'components.routeErrorBoundary.somethingWentWrongWhileShowing': 'Algo salió mal al mostrar esta pantalla. Inténtalo de nuevo o ve a Inicio.',
+    'components.routeErrorBoundary.thisScreenCouldNotBeLoaded': 'No se pudo cargar esta pantalla',
+    'components.routeErrorBoundary.partOfTheWalletDidNotLoad': 'Una parte de la cartera no se cargó correctamente. Inténtalo de nuevo o ve a Inicio.',
     'components.toastHost.more': '+{hiddenCount} más',
     'components.toastHost.dismissNotification': 'Descartar notificación',
     'components.demoExitConfirm.exitDemoAndDeleteIts': '¿Salir de la demostración y eliminar sus datos?',

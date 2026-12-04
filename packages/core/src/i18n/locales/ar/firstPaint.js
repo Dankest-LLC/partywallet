@@ -94,6 +94,8 @@ const messages = {
     'components.reachabilityLine.affectedCoins': 'العملات المتضررة',
     'components.routeErrorBoundary.thisScreenCouldNotBe': 'تعذر عرض هذه الشاشة',
     'components.routeErrorBoundary.somethingWentWrongWhileShowing': 'حدث خطأ ما أثناء عرض هذه الشاشة. حاول مرة أخرى أو انتقل إلى الصفحة الرئيسية.',
+    'components.routeErrorBoundary.thisScreenCouldNotBeLoaded': 'تعذر تحميل هذه الشاشة',
+    'components.routeErrorBoundary.partOfTheWalletDidNotLoad': 'لم يتم تحميل جزء من المحفظة بشكل صحيح. حاول مرة أخرى أو انتقل إلى الصفحة الرئيسية.',
     'components.toastHost.more': '+{hiddenCount} المزيد',
     'components.toastHost.dismissNotification': 'تجاهل الإشعار',
     'components.demoExitConfirm.exitDemoAndDeleteIts': 'هل تريد الخروج من العرض التوضيحي وحذف بياناته؟',

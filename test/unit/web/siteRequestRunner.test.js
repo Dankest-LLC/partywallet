@@ -70,6 +70,22 @@ describe('web site request runner', () => {
         expect(done).toHaveBeenCalledWith('delivered');
     });
 
+    it('stamps link provenance after removing transport-owned request params', async () => {
+        const h = harness(async () => ({ ok: true }));
+        await h.runner.run(request({
+            method: 'signAction',
+            return: 'https://localhost:5173/back',
+            params: {
+                action: 'SEND', origin: 'https://evil.example', linkOrigin: false,
+                requesterTabId: 7, siteIcon: 'data:image/png;base64,bad',
+            },
+        })).completed;
+        const body = h.calls.find((call) => call.type === 'bridge.signAction').body;
+        expect(body).toMatchObject({ action: 'SEND', origin: 'https://localhost:5173', linkOrigin: true });
+        expect(body).not.toHaveProperty('requesterTabId');
+        expect(body).not.toHaveProperty('siteIcon');
+    });
+
     it('delivers without navigating when the request has no return', async () => {
         const h = harness(async ({ approvals }) => {
             await approvals.signIn({});

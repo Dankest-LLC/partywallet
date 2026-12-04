@@ -248,6 +248,17 @@ function actionRows(actionString) {
 }
 
 function fakeRuntime({ network, storedJob = null }) {
+    // An action PSBT is real bytes, so its request comes from this map; a
+    // funding PSBT is base64url JSON and decodes itself.
+    const requests = new Map();
+    for (const batch of storedJob?.batches ?? []) {
+        if (!batch.actionString) continue;
+        const carried = { data: batch.actionString };
+        for (const encoded of [batch.signedHex, batch.txHex, batch.revealTxHex]) {
+            if (encoded) requests.set(encoded, carried);
+        }
+    }
+    const requestFor = (psbt) => requests.get(psbt) ?? decodeFakePsbt(psbt);
     const balances = new Map();
     const source = storedJob?.from ?? deterministicP2pkh('large-proof-source');
     const total = storedJob?.proof?.total ?? '0';
@@ -262,10 +273,6 @@ function fakeRuntime({ network, storedJob = null }) {
         if (['broadcast', 'confirmed'].includes(batch.state)) apply(batch.actionString);
     }
     const broadcasts = [];
-    const requestsByPsbt = new Map((storedJob?.batches ?? []).flatMap((batch) => {
-        const psbt = batch.txHex ?? batch.signedHex;
-        return psbt && batch.actionString ? [[psbt, { data: batch.actionString }]] : [];
-    }));
     let signCalls = 0;
     const sdk = {
         config: { network },
@@ -274,7 +281,7 @@ function fakeRuntime({ network, storedJob = null }) {
             async getTxBlock() { return { block_height: 1 }; },
             async createTx(request) {
                 const psbt = fakePsbt(request);
-                requestsByPsbt.set(psbt, request);
+                requests.set(psbt, request);
                 if (request.customOutputs) {
                     return {
                         psbt,
@@ -287,22 +294,29 @@ function fakeRuntime({ network, storedJob = null }) {
             },
             async broadcastTx(txHex) {
                 broadcasts.push(txHex);
-                const request = requestsByPsbt.get(txHex) ?? decodeFakePsbt(txHex);
+                const request = requestFor(txHex);
                 if (request.data) apply(request.data);
             },
         },
         wallet: {
             decomposePsbt(psbt) {
-                const request = decodeFakePsbt(psbt);
+                const request = requestFor(psbt);
+                const funding = request.utxos?.[0];
                 return {
-                    inputs: [{}],
-                    outputs: (request.customOutputs ?? []).map((output, vout) => ({ ...output, vout })),
+                    // A batch spends exactly its funding output and pays a data output plus change.
+                    inputs: [funding ? { prevTxHash: funding.txid, prevTxIndex: funding.vout } : {}],
+                    outputs: request.customOutputs
+                        ? request.customOutputs.map((output, vout) => ({ ...output, vout }))
+                        : [
+                            { address: null, value: 0, scriptPubKeyHex: '6a00', vout: 0 },
+                            { address: request.change, value: 1, vout: 1 },
+                        ],
                 };
             },
         },
         decoder: {
             assertCarrierBinding({ psbt, actionString }) {
-                if (decodeFakePsbt(psbt).data !== actionString) throw new Error('fake carrier mismatch');
+                if (requestFor(psbt).data !== actionString) throw new Error('fake carrier mismatch');
             },
         },
         async getBalancesBatch(addresses) {

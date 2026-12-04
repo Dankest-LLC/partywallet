@@ -90,25 +90,6 @@ try {
 
 const LOCALE_PATH_RE = /\/locales\/([^/]+)\/index\.js$/;
 
-// A browser remembers a module URL whose dynamic import failed (a 404, an
-// offline fetch), so calling the same importer again rejects at once
-// without a request. A locale whose chunk failed is retried by importing
-// its URL with a fresh query, which the module map treats as a new module.
-// The chunk's own imports keep their URLs, so the shared English store is
-// the same instance either way.
-//
-// Core holds no variable import() of its own: a shell whose chunks travel
-// over a network (the web app) opts in through enableLocaleChunkRetry. The
-// packaged extension never does, since its chunks ship inside the package
-// and Manifest V3 forbids loading code from a computed URL. Without an
-// importer a later pick simply calls the bundler's own loader again.
-let freshImport = null;
-const failedChunkUrls = new Map();
-let retryCounter = 0;
-
-// Chromium and Firefox name the failed module URL in the error message.
-const FAILED_MODULE_URL_RE = /\b[a-z][a-z0-9+.-]*:\/\/[^\s'"<>]+/i;
-
 /** Return the lazy importer for `code` and its glob path, or null. */
 function lazyLoaderFor(code) {
     for (const path in LAZY_LOADERS) {
@@ -118,55 +99,9 @@ function lazyLoaderFor(code) {
     return null;
 }
 
-/**
- * The URL of a chunk whose import failed: the one the error names, else
- * the glob path resolved against this module (the dev server layout).
- * Only a .js module on this module's own scheme and host qualifies, so an
- * error message can never steer the retry to another origin.
- */
-function failedChunkUrl(err, path) {
-    const m = FAILED_MODULE_URL_RE.exec(String((err && err.message) || ''));
-    const candidate = m ? m[0].replace(/[),.;]+$/, '') : path;
-    try {
-        const self = new URL(import.meta.url);
-        const url = new URL(candidate, self);
-        if (url.protocol !== self.protocol || url.host !== self.host) return null;
-        if (!url.pathname.endsWith('.js') || url.username || url.password) return null;
-        url.searchParams.delete('locale-retry');
-        url.hash = '';
-        return url.href;
-    } catch (_err) {
-        return null;
-    }
-}
-
-/** Import `url` under a query the browser has not seen fail. */
-function importFresh(url) {
-    const busted = new URL(url);
-    retryCounter += 1;
-    busted.searchParams.set('locale-retry', `${Date.now().toString(36)}-${retryCounter}`);
-    return freshImport(busted.href);
-}
-
-/**
- * Let a shell retry a failed locale chunk under a fresh URL. The importer
- * receives only a same-origin .js URL that failedChunkUrl accepted.
- *
- * @param {(url: string) => Promise<unknown>} importer
- */
-export function enableLocaleChunkRetry(importer) {
-    if (typeof importer !== 'function') throw new TypeError('enableLocaleChunkRetry: importer must be a function');
-    freshImport = importer;
-}
-
-/**
- * Swap the lazy importer map and the fresh-URL importer. Tests drive the
- * chunk failure and retry paths through this; production never calls it.
- */
-export function __setLazyLocaleLoadersForTests(loaders, importer) {
+/** Swap the lazy importer map. Tests drive chunk failures through this. */
+export function __setLazyLocaleLoadersForTests(loaders) {
     LAZY_LOADERS = loaders || {};
-    if (importer) freshImport = importer;
-    failedChunkUrls.clear();
 }
 
 // --- text direction (§54 FOLLOWUP 3) ---------------------------------
@@ -246,8 +181,9 @@ function applyLocale(locale) {
  * chunk, returns a promise that resolves after the chunk loads and the
  * locale is applied; a chunk-load failure keeps the current locale
  * (falling back to English's always-present dictionary) rather than
- * rejecting, and a later pick of that locale retries the chunk under a
- * fresh URL. Only the latest request applies, so a slower chunk cannot
+ * rejecting, and a later pick calls the bundler loader again. In the web
+ * build, the page-level preload handler verifies the pinned chunk before
+ * reloading. Only the latest request applies, so a slower chunk cannot
  * overwrite a newer picker choice. Throws synchronously only when the
  * locale is neither registered nor lazily discoverable.
  *
@@ -270,13 +206,8 @@ export function setLocale(locale) {
         throw new Error(`setLocale: unknown locale "${locale}"`);
     }
     const requestId = ++localeRequestId;
-    // After a failed load the original importer only replays the cached
-    // failure, so the retry imports the chunk under a fresh URL.
-    const retryUrl = failedChunkUrls.get(locale);
-    const pending = retryUrl && freshImport ? importFresh(retryUrl) : loader.load();
-    return pending
+    return loader.load()
         .then((mod) => {
-            failedChunkUrls.delete(locale);
             // `{ import: 'default' }` hands back the default export
             // directly, but tolerate a namespace object too.
             DICTIONARIES[locale] = mod && mod.default ? mod.default : mod;
@@ -285,10 +216,6 @@ export function setLocale(locale) {
             return locale;
         })
         .catch((err) => {
-            if (freshImport && !failedChunkUrls.has(locale)) {
-                const url = failedChunkUrl(err, loader.path);
-                if (url) failedChunkUrls.set(locale, url);
-            }
             if (typeof console !== 'undefined') {
                 console.warn(
                     `setLocale: failed to load "${locale}"; keeping "${currentLocale}"`,

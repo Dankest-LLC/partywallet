@@ -121,6 +121,7 @@ const {
     importedAddressIdsFor,
     importedAddressIdsForStrict,
     importedAddressIdsOfWallet,
+    addressBelongsToWallet,
     createAccount,
     activateChain,
     renameWallet,
@@ -4554,7 +4555,7 @@ export function createBackgroundHost(deps) {
         const addresses = await vault.addresses.list();
         const importedAddressIds = await importedAddressIdsForStrict(vault, walletId);
         const walletAddresses = addresses.filter((address) => (
-            accountIds.has(address.accountId) || importedAddressIds.has(address.id)
+            addressBelongsToWallet(address, accountIds, importedAddressIds)
         ));
         // A replacement whose landed write was only journaled settles now, so the guard below reads it as sent.
         await flushOwedSettlements(vault);

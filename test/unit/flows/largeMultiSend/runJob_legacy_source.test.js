@@ -4,14 +4,17 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-const { assertCarrierBinding, carrierActions } = vi.hoisted(() => ({
+const { assertCarrierBinding, assertPhaseFundingBound, carrierActions } = vi.hoisted(() => ({
     carrierActions: new Map(),
+    assertPhaseFundingBound: vi.fn(),
     assertCarrierBinding: vi.fn(({ psbt, actionString }) => {
         if (carrierActions.get(psbt) !== actionString) throw new Error('mismatch');
     }),
 }));
 
-vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({ assertCarrierBinding }));
+vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({
+    assertCarrierBinding, assertPhaseFundingBound,
+}));
 vi.mock('xchain-sdk/src/carrier/bind_reveal_inputs.js', () => ({
     assertRevealInputsBound: vi.fn(),
 }));
@@ -45,10 +48,15 @@ function harness({ carrier, addressType, chain }) {
     };
     let stored = structuredClone(job);
     const decomposed = new Map();
+    const funding = [{ prevTxHash: batch.fundingOutpoint.txid, prevTxIndex: batch.fundingOutpoint.vout }];
     const createTx = vi.fn(async (request) => {
         if (request.encoding !== 'TAPROOT') {
             carrierActions.set('data-psbt', request.data);
-            decomposed.set('data-psbt', { actionString: request.data, inputs: [{}], outputs: [] });
+            decomposed.set('data-psbt', {
+                actionString: request.data,
+                inputs: funding,
+                outputs: [{ address: null, value: 0, scriptPubKeyHex: '6a00' }],
+            });
             return { psbt: 'data-psbt', encoding: 'OP_RETURN' };
         }
         const envelope = {
@@ -58,11 +66,12 @@ function harness({ carrier, addressType, chain }) {
             commitAddress: 'envelope-address',
         };
         decomposed.set('commit-psbt', {
-            inputs: [{}],
+            inputs: funding,
             outputs: [{
                 address: envelope.commitAddress,
                 value: envelope.commitValue,
                 scriptPubKeyHex: 'envelope-script',
+                scriptType: 'p2tr',
             }],
         });
         decomposed.set('reveal-psbt', {
@@ -158,6 +167,21 @@ describe('runJob TAPROOT source selection', () => {
             },
         }));
         expect(h.createTx).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops a two-step commit that pays an output beside the commitment before signing it', async () => {
+        const h = harness({ carrier: 'envelope', addressType: 'p2pkh', chain: 'bitcoin-mainnet' });
+        const decompose = h.options.sdk.wallet.decomposePsbt.getMockImplementation();
+        h.options.sdk.wallet.decomposePsbt.mockImplementation((psbt) => {
+            const decoded = decompose(psbt);
+            if (psbt !== 'commit-psbt') return decoded;
+            return { ...decoded, outputs: [...decoded.outputs, { address: 'bc1qattacker', value: 5000 }] };
+        });
+
+        await expect(runJob(h.options)).resolves.toMatchObject({ status: 'stopped' });
+
+        expect(h.options.signer.signPsbt).not.toHaveBeenCalled();
+        expect(h.createTx).toHaveBeenCalledTimes(1);
     });
 
     it('keeps the one-call envelope for a native SegWit BTC source', async () => {

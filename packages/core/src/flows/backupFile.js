@@ -94,6 +94,7 @@ import { defaultRegistry } from '../registry/index.js';
 import { WalletNotFoundError } from './unlockWallet.js';
 import { refuseHardwareWallet } from './hardwareWallet.js';
 import { withoutBadProfile } from './contacts.js';
+import { addressBelongsToWallet, importedAddressIdsOfWallet } from './_importedAddressIds.js';
 import { serializeSettingsWrites } from './settings.js';
 import {
     RESTORE_PASSWORD_LABELS,
@@ -268,10 +269,10 @@ export async function exportBackupFile({
     // through whole. Accounts and addresses filter by accountId ancestry.
     const accounts = allAccounts.filter((a) => a.walletId === walletId);
     const accountIds = new Set(accounts.map((a) => a.id));
-    const importedAddrIds = new Set(wallet.importedKeys.map((k) => k.addressId));
-    const addresses = allAddresses.filter((a) =>
-        (a.accountId && accountIds.has(a.accountId)) || importedAddrIds.has(a.id),
-    );
+    const importedAddrIds = importedAddressIdsOfWallet(wallet);
+    const addresses = allAddresses.filter((a) => (
+        addressBelongsToWallet(a, accountIds, importedAddrIds)
+    ));
     const addressScopes = new Set(addresses.map(addressScopeKey));
     const pendingTxs = includePendingTxs
         ? allPending.filter((p) => addressScopes.has(pendingTxScopeKey(p)))
@@ -1066,16 +1067,11 @@ function prepareDecodedPayload(decoded, { chainRegistry }) {
     assertWalletScoped('account', decoded.accounts, walletId);
     assertWalletScoped('signer', decoded.signers, walletId);
 
-    const importedAddressIds = new Set(
-        (Array.isArray(decoded.wallet.importedKeys) ? decoded.wallet.importedKeys : [])
-            .map((key) => key?.addressId)
-            .filter((id) => typeof id === 'string' && id.length > 0),
-    );
+    const importedAddressIds = importedAddressIdsOfWallet(decoded.wallet);
     const addressScopes = new Set();
     for (const address of decoded.addresses) {
-        const belongsToAccount = typeof address.accountId === 'string'
-            && accountIds.has(address.accountId);
-        if (!belongsToAccount && !importedAddressIds.has(address.id)) {
+        const owned = addressBelongsToWallet(address, accountIds, importedAddressIds);
+        if (!owned) {
             throw new Error(`importBackupFile: address "${address.id}" belongs to another wallet`);
         }
         addressScopes.add(addressScopeKey(address));
