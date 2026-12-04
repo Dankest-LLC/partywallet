@@ -42,6 +42,7 @@ import { userFacingMessage } from '../../utils/userFacingMessage.js';
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/settings.js';
 import '../../../i18n/locales/en/screens/g02a.js';
+import '../../../i18n/locales/en/screens/pinned18.js';
 
 // Each group is a region named by its SectionHeader. The space above a group
 // sits on the section, so the title and the rows under it keep their places.
@@ -172,8 +173,12 @@ export function KeyboardSection({ hasDexSurface }) {
                     }, '{label} is now {binding}.'),
                 }))
                 .catch((err) => setStatus({
-                    // i18n-ignore: test/unit/keyboard/KeyboardSection.test.jsx
-                    kind: 'error', text: userFacingMessage(err, 'Could not save this shortcut. Try again.'),
+                    kind: 'error',
+                    text: userFacingMessage(err, t(
+                        'screen.KeyboardSection.saveFailed',
+                        undefined,
+                        'Could not save this shortcut. Try again.',
+                    )),
                 }));
         };
 
@@ -212,8 +217,12 @@ export function KeyboardSection({ hasDexSurface }) {
                 text: t('screen.KeyboardSection.shortcutReset', {}, 'Shortcut reset to its default.'),
             }))
             .catch((err) => setStatus({
-                // i18n-ignore: test/unit/keyboard/KeyboardSection.test.jsx
-                kind: 'error', text: userFacingMessage(err, 'Could not reset this shortcut. Try again.'),
+                kind: 'error',
+                text: userFacingMessage(err, t(
+                    'screen.KeyboardSection.resetFailed',
+                    undefined,
+                    'Could not reset this shortcut. Try again.',
+                )),
             }));
     };
     const resetAll = () => {
@@ -225,8 +234,12 @@ export function KeyboardSection({ hasDexSurface }) {
                 text: t('screen.KeyboardSection.allShortcutsReset', {}, 'All shortcuts reset to defaults.'),
             }))
             .catch((err) => setStatus({
-                // i18n-ignore: test/unit/keyboard/KeyboardSection.test.jsx
-                kind: 'error', text: userFacingMessage(err, 'Could not reset shortcuts. Try again.'),
+                kind: 'error',
+                text: userFacingMessage(err, t(
+                    'screen.KeyboardSection.resetAllFailed',
+                    undefined,
+                    'Could not reset shortcuts. Try again.',
+                )),
             }));
     };
 

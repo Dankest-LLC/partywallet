@@ -33,6 +33,7 @@ import {
 import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/settings.js';
 import '../../../i18n/locales/en/screens/g01d.js';
+import '../../../i18n/locales/en/screens/pinned18.js';
 
 export const THEME_OPTIONS = /** @type {const} */ ([
     { value: 'system', label: t('screen.AppearanceSection.systemDefault', {}, 'System default') },
@@ -75,8 +76,11 @@ export function AppearanceSection({ only = null } = {}) {
         try {
             await update({ theme: next });
         } catch (err) {
-            // i18n-ignore: test/unit/components/settingsPrimitives.audit.test.jsx
-            setSaveError(userFacingMessage(err, 'Could not save appearance settings. Try again.'));
+            setSaveError(userFacingMessage(err, t(
+                'screen.AppearanceSection.saveFailed',
+                undefined,
+                'Could not save appearance settings. Try again.',
+            )));
             // eslint-disable-next-line no-console
             console.error('appearance.theme update failed:', err);
         }
@@ -86,8 +90,11 @@ export function AppearanceSection({ only = null } = {}) {
         try {
             await update({ reducedMotion: next });
         } catch (err) {
-            // i18n-ignore: test/unit/components/settingsPrimitives.audit.test.jsx
-            setSaveError(userFacingMessage(err, 'Could not save appearance settings. Try again.'));
+            setSaveError(userFacingMessage(err, t(
+                'screen.AppearanceSection.saveFailed',
+                undefined,
+                'Could not save appearance settings. Try again.',
+            )));
             // eslint-disable-next-line no-console
             console.error('appearance.reducedMotion update failed:', err);
         }
