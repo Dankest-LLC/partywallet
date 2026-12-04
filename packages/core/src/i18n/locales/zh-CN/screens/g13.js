@@ -51,7 +51,7 @@ const messages = {
     "screen.SharedListDirectory.value0Actions": "{value0}操作",
     "screen.SharedListDirectory.value0MemberValue1": "{value0, plural, one {# 名成员} other {# 名成员}}",
     "screen.SignerSelectForm.softwareWalletThisSeed": "软件钱包（此助记词）",
-    "screen.SignerSelectForm.usesThisWalletSRecoveryPhraseOnThisDeviceUnlockItWithTh": "使用此设备上该钱包的恢复短语。请用钱包密码解锁。",
+    "screen.SignerSelectForm.usesThisWalletSRecoveryPhraseOnThisDeviceUnlockItWithTh": "使用此设备上该钱包的助记词。请用钱包密码解锁。",
     "screen.SignMessageForm.chooseAddress": "选择地址",
     "screen.SignMessageForm.copySignature": "复制签名",
     "screen.SignMessageForm.noAddressesOnAnyNetworkYetUseReceiveToGenerateOneBefore": "任何网络上都还没有地址。请先使用“接收”生成一个地址，再进行签名。",
