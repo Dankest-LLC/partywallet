@@ -9,8 +9,8 @@
 // contact legal@dankest.llc.
 
 const messages = {
-    'screen.OrderDetail.autoPayOff': 'إيقاف الدفع التلقائي (الإشعار فقط)',
-    'screen.OrderDetail.autoPayOn': 'تشغيل الدفع التلقائي',
+    'screen.OrderDetail.autoPayOff': 'الدفع التلقائي متوقف (الإشعار فقط)',
+    'screen.OrderDetail.autoPayOn': 'الدفع التلقائي مفعّل',
     'screen.OrderDetail.openMarket': 'افتح سوق {base} / {quote}',
     'screen.OrderDetail.openMarketDesc': 'اعرض سجل الطلبات وتداول',
     'screen.OrderDetail.orderActions': 'إجراءات الطلب',
@@ -35,14 +35,14 @@ const messages = {
     'screen.PairPartnerWallet.matchingNetworks': 'الشبكات المتطابقة: {networks}.',
     'screen.PairPartnerWallet.missingWalletId': 'أُضيفت المحفظة، لكن غلاف التطبيق لم يُرجع معرّفًا للمحفظة، لذلك لا يمكن متابعة الاقتران.',
     'screen.PairPartnerWallet.noPairingCode': 'لا يوجد رمز اقتران بعد.',
-    'screen.PairPartnerWallet.offlinePhoneDescription': 'يبقى هذا الهاتف غير متصل. يحتفظ بعبارة الاسترداد ويوقّع المعاملات التي ينشئها الهاتف الآخر.',
-    'screen.PairPartnerWallet.onlinePhoneDescription': 'يبقى هذا الهاتف متصلًا. لا يحتفظ بأي مفاتيح قادرة على التوقيع، وينشئ المعاملات ويعرض الأرصدة.',
+    'screen.PairPartnerWallet.offlinePhoneDescription': 'يبقى هذا الهاتف دون اتصال بالشبكة. يحتفظ بعبارة الاسترداد ويوقّع المعاملات التي ينشئها الهاتف الآخر.',
+    'screen.PairPartnerWallet.onlinePhoneDescription': 'يبقى هذا الهاتف متصلًا بالشبكة. لا يحتفظ بأي مفاتيح قادرة على التوقيع، وينشئ المعاملات ويعرض الأرصدة.',
     'screen.PairPartnerWallet.otherPhoneCode': 'رمز الهاتف الآخر',
     'screen.PairPartnerWallet.paired': 'تم الاقتران.',
     'screen.PairPartnerWallet.pairedWallet': 'المحفظة المقترنة',
     'screen.PairPartnerWallet.pair': 'إقران',
     'screen.PairPartnerWallet.pairingCodeAlt': 'رمز اقتران تمسحه المحفظة الشريكة',
-    'screen.PairPartnerWallet.pairingIntro': 'أنت تقرن هذا الهاتف بهاتف ثانٍ يحتفظ بالمفاتيح دون اتصال.',
+    'screen.PairPartnerWallet.pairingIntro': 'أنت تقرن هذا الهاتف بهاتف ثانٍ يحتفظ بالمفاتيح دون اتصال بالشبكة.',
     'screen.PairPartnerWallet.pairingSetup': 'إعداد الاقتران',
     'screen.PairPartnerWallet.partnerCodeExchange': 'تبادل رمز الشريك',
     'screen.PairPartnerWallet.partnerCodeHelp': 'رمز الاقتران الذي تعرضه المحفظة الأخرى. الصقه هنا أو امسح رمز QR الخاص بها لربط المحفظتين.',
