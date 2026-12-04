@@ -202,7 +202,7 @@ const messages = {
     "screen.humanizeError.rejected": "تعذر {verb}. رفضت الشبكة هذه المعاملة.",
     "screen.humanizeError.withDetail": "تعذر {verb}. {detail}",
     "screen.humanizeError.withoutDetail": "تعذر {verb}.",
-    "screen.issueAdvancedFields.allowListWarning": "تعني قائمة السماح أن العناوين الموجودة في تلك القائمة فقط يمكنها الاحتفاظ بهذا الرمز المميز أو تداوله. يمكن استبدال القائمة لاحقا، ولكن لا يمكن إزالتها أبدا.",
+    "screen.issueAdvancedFields.allowListWarning": "تعني قائمة السماح أن العناوين الموجودة في تلك القائمة ONLY يمكنها الاحتفاظ بهذا الرمز المميز أو تداوله. يمكن استبدال القائمة لاحقا، ولكن لا يمكن إزالتها أبدا.",
     "screen.issueAdvancedFields.callback": "رد الاتصال",
     "screen.issueAdvancedFields.callbackBlockFutureError": "يجب أن تكون كتلة رد الاتصال في المستقبل. السلسلة عند الكتلة {block}؛ يصبح رد الاتصال المحدد عندها أو قبلها فعالا فور إنشاء الرمز المميز.",
     "screen.issueAdvancedFields.callbackBlockWholeError": "يجب أن يكون ارتفاع كتلة رد الاتصال عددا صحيحا.",
