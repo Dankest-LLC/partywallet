@@ -14,6 +14,7 @@ import { OverlaySurface } from './OverlaySurface.jsx';
 import { useBackHandler } from '../../ui/backStack.js';
 import { useFocusTrap } from '../utils/focusTrap.js';
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/pinned14b.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 
 /**
@@ -134,8 +135,7 @@ export function ConfirmModal({
                 <StatusMessage variant="error">
                     {userFacingMessage(
                         error,
-                        // i18n-ignore: test/unit/components/shared/NoticeConfirmModal.test.jsx
-                        'Could not complete this request. Try again.',
+                        t('screen.ConfirmModal.couldNotCompleteRequest', undefined, 'Could not complete this request. Try again.'),
                     )}
                 </StatusMessage>
             ) : null}

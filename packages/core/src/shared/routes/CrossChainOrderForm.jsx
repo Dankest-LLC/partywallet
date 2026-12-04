@@ -82,6 +82,7 @@ import { normalizeProtocolFee } from '../../flows/protocolFeeRow.js';
 import styles from './IssueTokenForm.module.css';
 import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned14b.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 const NO_ACKNOWLEDGMENTS = new Set();
@@ -326,8 +327,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
             return t('screen.CrossChainOrderForm.aCrossChainOrderCanTGiveNative', { giveCoinTicker }, "A cross-chain order can't give native {giveCoinTicker}. Pick a token to offer.");
         }
         if (getTick && getTick.trim().toUpperCase() === getCoinTicker) {
-            // i18n-ignore: test/unit/routes/CrossChainOrderForm.test.jsx
-            return `A cross-chain order cannot get native ${getCoinTicker}; ask for a token on the get network.`;
+            return t('screen.CrossChainOrderForm.cannotGetNative', { getCoinTicker }, 'A cross-chain order cannot get native {getCoinTicker}; ask for a token on the get network.');
         }
         if (giveTick.trim()) {
             const tickError = tickerReferenceError(giveTick, { noun: t('screen.CrossChainOrderForm.giveToken', {}, "Give token"), allowRef: true });
@@ -640,21 +640,18 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
         }
         return wrap(
             <ListPage>
-                {/* i18n-ignore: test/unit/routes/tokenIssuance.mobileLayout.test.js */}
-                <SectionHeader title="Cross-chain order broadcast" />
+                <SectionHeader title={t('screen.CrossChainOrderForm.broadcastTitle', undefined, 'Cross-chain order broadcast')} />
                 {txid ? (
                     <>
                         <p className={styles.successLabel}>{t('crossChainSwap.success.giveTxLabel')}</p>
                         <code className={styles.txid}>{txid}</code>
-                        {/* i18n-ignore: test/unit/routes/tokenIssuance.mobileLayout.test.js */}
-                        <CopyButton value={txid} label="Copy Transaction ID" />
+                        <CopyButton value={txid} label={t('common.copyTransactionId', undefined, 'Copy Transaction ID')} />
                     </>
                 ) : <p className={styles.hint}>{t('issue.broadcastComplete', {}, "Broadcast complete.")}</p>}
                 <p className={styles.hint}>{t('crossChainOrder.success.hint', { tick: giveTick.trim().toUpperCase() })}</p>
                 <div className={styles.actions}>
                     {onManageOrders ? <Button variant="secondary" icon={<Icon.MarketIcon />} onClick={onManageOrders}>{t('palette.navMyOrders.title', {}, "My Orders")}</Button> : null}
-                    {/* i18n-ignore: test/unit/routes/resultDoneGreen.test.js */}
-                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button>
+                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done', undefined, 'Done')}</Button>
                 </div>
             </ListPage>,
         );
