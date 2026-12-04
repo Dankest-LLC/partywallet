@@ -115,6 +115,22 @@ const messages = {
     'home.wide.nft.worthLastSale': '前回の販売価格では約{value}です。',
     'home.filter.searchAll': 'コイン、トークン、NFTを検索…',
     'home.filter.searchAllByName': '名前でコイン、トークン、NFTを検索',
+    'home.homeCouldntLoadBalancesReason': '残高を読み込めませんでした。{reason}',
+    'home.homeCouldntLoadBalancesTryAgain': '残高を読み込めませんでした。もう一度お試しください。',
+    'home.homeCouldntRefreshBalancesRateLimited':
+        '残高を更新できませんでした。サービスからウォレットにリクエスト頻度を下げるよう求められました。しばらくしてからもう一度お試しください。',
+    'home.homeCouldntRefreshBalancesTryAgain': '残高を更新できませんでした。もう一度お試しください。',
+    'home.homeFailedToLoadWallets': 'ウォレットの読み込みに失敗しました。',
+    'home.homeHideCount': '{count}件を非表示',
+    'home.homeLikelySpamTokensDetected':
+        '{count, plural, one {スパムの可能性があるトークンを#件検出しました。一括で非表示にしますか？} other {スパムの可能性があるトークンを#件検出しました。一括で非表示にしますか？}}',
+    'home.homeLoadBalances': '残高を読み込む',
+    'home.homeNetworkActionNeedsConnection': '{label}にはネットワーク接続が必要です。',
+    'home.homeNoWalletsFound': 'ウォレットが見つかりません。',
+    'home.homeRefreshBalances': '残高を更新',
+    'home.homeRefreshingBalances': '残高を更新中',
+    'home.homeSavedBalancesAfterError':
+        '{error} 最後に正常に同期された保存済みの残高を表示しています。',
 };
 
 export default messages;
