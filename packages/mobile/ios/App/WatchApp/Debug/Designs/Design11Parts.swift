@@ -10,6 +10,43 @@ enum D11Mode {
     case coins
 }
 
+struct D11Balances: View {
+    let snapshot: Snapshot?
+    let unitsMode: WatchUnitsMode
+    let startIndex: Int
+
+    @State private var mode: D11Mode
+
+    init(
+        snapshot: Snapshot?,
+        unitsMode: WatchUnitsMode,
+        initialMode: D11Mode,
+        startIndex: Int
+    ) {
+        self.snapshot = snapshot
+        self.unitsMode = unitsMode
+        self.startIndex = startIndex
+        _mode = State(initialValue: initialMode)
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            switch mode {
+            case .list:
+                D11BalanceList(snapshot: snapshot, mode: unitsMode) { mode = $0 }
+            case .coins:
+                D11CoinPager(
+                    snapshot: snapshot,
+                    mode: unitsMode,
+                    startIndex: startIndex
+                ) { mode = $0 }
+            }
+        }
+        .fontDesign(.rounded)
+    }
+}
+
 struct D11ModeSwitch: View {
     let mode: D11Mode
     let onChange: (D11Mode) -> Void
