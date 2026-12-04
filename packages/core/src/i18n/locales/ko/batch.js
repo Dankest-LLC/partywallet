@@ -25,7 +25,7 @@ const messages = {
     'batch.removeTransactionDesc': "거래 {number}와 거래에 포함된 {actions} 삭제",
     'batch.addTransaction': "거래 추가",
     'batch.addTransactionDesc': "다른 네트워크 또는 같은 네트워크의 다른 주소 추가",
-    'batch.review': "{count, plural, one {검토 # 거래} other {검토 # 거래}}",
+    'batch.review': "{count, plural, one {거래 #건 검토} other {거래 #건 검토}}",
     'batch.chooseAction': "작업을 선택하세요",
     'batch.rowSupply': "공급량 {supply}",
     'batch.editRow': "작업 {number} 수정",
@@ -37,7 +37,7 @@ const messages = {
     'batch.networkFeeFor': "네트워크 수수료: {amount} {ticker}",
     'batch.partialSent':
         "{sent, plural, one {거래 #개가 전송된 뒤} other {거래 #개가 전송된 뒤}} 나머지 전송이 중단되었습니다. 다른 거래는 보내지지 않았습니다.",
-    'batch.allSent': "{count, plural, one {# 거래 전송됨} other {# 거래 전송됨}}",
+    'batch.allSent': "{count, plural, one {거래 #건 전송됨} other {거래 #건 전송됨}}",
 };
 
 export default messages;

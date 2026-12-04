@@ -48,7 +48,7 @@ const messages = {
     "screen.OracleRecord.noSettlementFeesBody": "시장을 정산한 대가로 이 주소에 지급된 수수료가 여기에 표시됩니다.",
     "screen.OracleRecord.unknownToken": "알 수 없는 토큰",
     "screen.OracleRecord.feesEarnedHint": "시장이 정산될 때 해당 시장을 만들 당시 설정한 수수료율에 따라 총 금액에서 차감됩니다. 오라클이 시장을 취소하거나 무효화하거나 만료되게 두면 수수료를 받지 못합니다.",
-    "screen.OracleRecord.recordNotGuarantee": "이 기록이 보증이라는 {isWord} {guaranteeState, select, negative {없습니다} other {있습니다}}.",
+    "screen.OracleRecord.recordNotGuarantee": "이 기록{isWord} {guaranteeState, select, negative {보증이 아닙니다} other {보증입니다}}.",
     "screen.OracleRecord.trustNoteBeforeUnknown": "예측 시장을 뒷받침하는 스테이킹은 없습니다. 이 기록은 하나의 주소에 속하며 누구나 새 주소로 다시 시작할 수 있으므로, 기록이 없거나 짧다는 것은",
     "screen.OracleRecord.unknownEmphasis": " 알 수 없다는 뜻이고",
     "screen.OracleRecord.trustNoteBetweenEmphasis": ", ",
