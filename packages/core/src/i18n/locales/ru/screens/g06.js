@@ -416,7 +416,7 @@ const messages = {
     "screen.DispenserDetail.sendExactly": "Отправить ровно",
     "screen.DispenserDetail.sendPerFillTokensDispenseWhenTheSend": "Отправляйте {amount} {getTick} за выдачу. Токены выдаются, когда SEND подтвержден, а раздатчик все еще открыт.",
     "screen.DispenserDetail.setByAnOracleIn": "Задано оракулом в {fiatCode}",
-    "screen.DispenserDetail.setByTheOracleAtInAndIt": "Задано оракулом по адресу {oracleAddress} в {fiatCode}, но сейчас он не публикует цену, которую может прочитать этот кошелёк. Платеж при недоступном оракуле отклоняется и НЕ возвращается.",
+    "screen.DispenserDetail.setByTheOracleAtInAndIt": "Задано оракулом по адресу {oracleAddress} в {fiatCode}, но сейчас он не публикует цену, которую может прочитать этот кошелёк. Платеж при недоступном оракуле отклоняется и NOT (НЕ) возвращается.",
     "screen.DispenserDetail.settlementAlsoChecksThe": " При расчете также проверяется: {join}.",
     "screen.DispenserDetail.shownBeforeYouSign": "Будет показано перед подписанием",
     "screen.DispenserDetail.source": "Источник",
