@@ -17,17 +17,17 @@ const messages = {
     'tokenMarket.noTrades': 'Ainda não há negociações na DEX',
     'tokenMarket.loadFailed': 'Não foi possível ler agora',
     'tokenMarket.disabled': 'Desativado em Configurações, Privacidade',
-    'tokenMarket.dispenser': 'Distribuidor',
+    'tokenMarket.dispenser': 'Dispensador',
     'tokenMarket.sellOrder': 'Ordem de venda na DEX',
     'tokenMarket.buyOrder': 'Ordem de compra na DEX',
     'tokenMarket.orderTerms': '{give} por {get}',
     'tokenMarket.tradesOn': 'Negociado em',
-    'tokenMarket.tradesOnNone': 'Nenhuma ordem ou distribuidor aberto',
-    'tokenMarket.dispenserCount': '{count, plural, one {# distribuidor} other {# distribuidores}}',
+    'tokenMarket.tradesOnNone': 'Nenhuma ordem ou dispensador aberto',
+    'tokenMarket.dispenserCount': '{count, plural, one {# dispensador} other {# dispensadores}}',
     'tokenMarket.orderCount': '{count, plural, one {# ordem na DEX} other {# ordens na DEX}}',
     'tokenMarket.countJoin': '{a}, {b}',
     'tokenMarket.openDex': 'Abrir mercado DEX',
-    'tokenMarket.openDispensers': 'Abrir distribuidores',
+    'tokenMarket.openDispensers': 'Abrir dispensadores',
 };
 
 export default messages;
