@@ -9,7 +9,7 @@
 // contact legal@dankest.llc.
 
 const messages = {
-    'hardwareSign.title': 'قم بتسجيل الدخول {vendor}',
+    'hardwareSign.title': 'وقّع على {vendor}',
     'hardwareSign.backToConfirm': 'العودة إلى التأكيد',
     'hardwareSign.heading': 'قم بالتأكيد على {vendor} الخاص بك',
     'hardwareSign.checkSend': 'تحقق من المبلغ والعنوان على شاشته',
