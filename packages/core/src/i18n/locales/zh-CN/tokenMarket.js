@@ -27,17 +27,17 @@ const messages = {
     'tokenMarket.noTrades': '暂无 DEX 交易',
     'tokenMarket.loadFailed': '目前无法读取',
     'tokenMarket.disabled': '已在“设置 > 隐私”中关闭',
-    'tokenMarket.dispenser': '自动售卖器',
+    'tokenMarket.dispenser': '自动售货机',
     'tokenMarket.sellOrder': 'DEX 卖出订单',
     'tokenMarket.buyOrder': 'DEX 买入订单',
     'tokenMarket.orderTerms': '用{give}换取{get}',
     'tokenMarket.tradesOn': '交易渠道',
-    'tokenMarket.tradesOnNone': '没有开放订单或自动售卖器',
-    'tokenMarket.dispenserCount': '{count, plural, one {# 个自动售卖器} other {# 个自动售卖器}}',
+    'tokenMarket.tradesOnNone': '没有开放订单或自动售货机',
+    'tokenMarket.dispenserCount': '{count, plural, one {# 个自动售货机} other {# 个自动售货机}}',
     'tokenMarket.orderCount': '{count, plural, one {# 个 DEX 订单} other {# 个 DEX 订单}}',
     'tokenMarket.countJoin': '{a}，{b}',
     'tokenMarket.openDex': '打开 DEX 市场',
-    'tokenMarket.openDispensers': '打开自动售卖器',
+    'tokenMarket.openDispensers': '打开自动售货机',
 };
 
 export default messages;
