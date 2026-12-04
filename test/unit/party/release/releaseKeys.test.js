@@ -10,6 +10,7 @@ import {
     readFileSync,
     writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -113,8 +114,8 @@ describe('PartyWallet release keys', () => {
     });
 
     it('refuses a manifest signed by another key', () => {
-        mkdirSync(scratchRoot, { recursive: true });
-        const fixture = mkdtempSync(join(scratchRoot, 'release-wrong-key-'));
+        // Keep the gpg home short (the agent socket path must fit the 104-byte macOS limit).
+        const fixture = mkdtempSync(join(tmpdir(), 'pw-wrong-key-'));
         const gpgHome = join(fixture, 'gnupg');
         mkdirSync(gpgHome, { mode: 0o700 });
 
