@@ -25,7 +25,7 @@ const messages = {
     'batch.editRow': 'アクション {number} を編集',
     'batch.pickFrom': 'トランザクション {number}: 送信元アドレスを選択してください。',
     'batch.duplicate': 'トランザクション {number} はトランザクション {first} と同じネットワークと送信元アドレスを使用しています。代わりに、そちらへアクションを追加してください。',
-    'batch.notAtomic': 'これは {count} 件の別々のトランザクションで、順番に署名されます。それぞれ個別に承認されるため、後のトランザクションが失敗しても、それより前のものはすでに完了しています。',
+    'batch.notAtomic': 'これは {count} 件の別々のトランザクションで、順番に署名されます。それぞれ個別に確定するため、後のトランザクションが失敗しても、それより前のものはすでに完了しています。',
     'batch.networkFeeFor': 'ネットワーク手数料: {amount} {ticker}',
     'batch.partialSent': '残りが停止する前に {sent, plural, one {# 件のトランザクションが完了しました} other {# 件のトランザクションが完了しました}}。ほかは送信されていません。',
     'batch.allSent': '{count, plural, one {# 件のトランザクションを送信しました} other {# 件のトランザクションを送信しました}}',
