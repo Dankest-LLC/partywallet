@@ -577,7 +577,7 @@ const messages = {
     "settings.about.pendingStoreReview": "A versão v{version} foi lançada, mas ainda aguarda a análise da {storeName}. Sua atualização chegará lá em breve. Para usar a nova versão agora, abra a carteira web.",
     "settings.choice.delete": "Excluir {title}",
     "settings.about.license": "Licença",
-    "settings.about.notice": "Avisos",
+    "settings.about.notice": "Aviso",
     "settings.about.reproducibleBuild": "Compilação reproduzível",
     "settings.about.verifyARelease": "Verificar uma versão",
     "settings.about.releaseSignatures": "Assinaturas da versão",
@@ -596,7 +596,7 @@ const messages = {
     "settings.about.copyDiagnosticsTitle": "Copiar diagnósticos",
     "settings.about.copyDiagnosticsDesc": "Copie um relatório, com dados sensíveis removidos, do estado desta carteira para um relato de bug",
     "settings.about.reportAProblemTitle": "Relatar um problema",
-    "settings.about.reportAProblemDesc": "Abra uma nova issue no rastreador público da carteira",
+    "settings.about.reportAProblemDesc": "Abra um novo problema no rastreador público da carteira",
     "settings.ads.offTitle": "Doações automáticas desativadas",
     "settings.ads.summaryLine":
         "Cada transação na mainnet acrescenta {perTransaction}. Quando o total chega a {sendAt}, ele vai para {recipient} junto com o seu próximo envio na mainnet que puder cobri-lo.",
@@ -713,7 +713,7 @@ const messages = {
     "settings.endpoints.savingPointsThisChainS":
         "Salvar passa a usar estes endereços de imediato para os saldos, o histórico e as transmissões desta rede.",
     "settings.endpoints.urlFormatIsCheckedHere":
-        "O formato da URL é verificado aqui, mas o host só é contatado quando a carteira o usa. Se ele estiver inacessível, os saldos, o histórico e as transações desta rede podem ficar indisponíveis.",
+        "O host é verificado quando você salva. Se ele ficar inacessível, os saldos, o histórico e as transações desta rede podem ficar indisponíveis.",
     "settings.endpoints.checkingEndpoints": "Verificando endpoints",
     "settings.endpoints.endpointCheckFailed":
         "Não foi possível salvar porque estes servidores falharam nas verificações: {servers}.",
@@ -832,9 +832,9 @@ const messages = {
     "settings.notifications.governancePolls": "Enquetes de governança",
     "settings.notifications.notifyWhenANewPoll": "Enquetes dos tokens que você tem; as vinculantes são sinalizadas.",
     "settings.notifications.deadlines": "Prazos",
-    "settings.notifications.notifyBeforeOneOfYour": "Antes de negociações, dispensadores ou enquetes encerrarem.",
-    "settings.notifications.dispenserRunningLow": "Dispensador quase vazio",
-    "settings.notifications.dispenserFills": "Vendas do dispensador",
+    "settings.notifications.notifyBeforeOneOfYour": "Antes de negociações, distribuidores ou enquetes encerrarem.",
+    "settings.notifications.dispenserRunningLow": "Distribuidor quase vazio",
+    "settings.notifications.dispenserFills": "Vendas do distribuidor",
     "settings.notifications.orderFills": "Execuções de ordens",
     "settings.notifications.priceAlerts": "Alertas de preço",
     "settings.page.thisWallet": "Esta carteira",
@@ -1085,7 +1085,7 @@ const messages = {
     "settings.appearancePages.formatFull": "Todas as casas decimais",
     "settings.appearancePages.formatTrim": "Remover zeros finais",
     "settings.appearancePages.formatPlain": "Sem separador, todas as casas decimais",
-    "settings.appearancePages.formatHelp": "Todas as casas decimais mostra todas as casas decimais que a moeda ou o token tem. Remover zeros finais elimina os zeros do final. Sem separador mostra todas as casas decimais sem o separador de milhares. O número de casas decimais sempre segue cada moeda ou token.",
+    "settings.appearancePages.formatHelp": "A opção Todas as casas decimais mostra todas as casas decimais que a moeda ou o token tem. Remover zeros finais elimina os zeros do final. Sem separador mostra todas as casas decimais sem o separador de milhares. O número de casas decimais sempre segue cada moeda ou token.",
     "settings.appearancePages.clearFiltersBody": "O Histórico lembra a rede que você escolheu por último em cada carteira. Limpar faz com que ele esqueça essa rede e volte a mostrar todas as redes.",
     "settings.appearancePages.clearFiltersKeeps": "Os saldos, os tokens e as suas outras configurações permanecem como estão.",
     "settings.appearancePages.clearFiltersAction": "Limpar filtros de rede",
