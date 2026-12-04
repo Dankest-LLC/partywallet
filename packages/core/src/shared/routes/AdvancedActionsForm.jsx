@@ -987,7 +987,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                 summary={actionSummary}
             >
             {/* i18n-ignore: test/unit/styleGuideContract.test.js pins this source shape */}
-            <Select label="Action"
+            <Select label={t('actionDetail.title', undefined, 'Action')}
                 help={t('screen.AdvancedActionsForm.actionHelp', undefined, 'Pick any XChain action to compose it from its raw fields.')}
                 className={styles.picker}
                 value={action}

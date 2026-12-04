@@ -28,6 +28,13 @@ describe('locale placeholder parity', () => {
         expect(unparsable).toEqual([]);
     });
 
+    it.each(localeCodes)('%s has every English key', async (code) => {
+        const translated = await loadLocaleDictionary(code);
+
+        expect(translated).not.toBeNull();
+        expect(compareLocale({ english, translated }).missing).toEqual([]);
+    });
+
     it.each(localeCodes)('%s has no key English lacks', async (code) => {
         const translated = await loadLocaleDictionary(code);
 

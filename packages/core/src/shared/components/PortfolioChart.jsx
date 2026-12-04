@@ -41,14 +41,14 @@ import '../../i18n/locales/en/screens/g07.js';
 // wallets synthesize every range via the same helper TokenDetail uses.
 // Point counts are fixed (YTD included) so captures stay reproducible.
 export const RANGES = [
-    { id: '24h', label: t('screen.PortfolioChart.twentyFourHours', {}, '24h'), points: 24,  source: 'hourly' },
-    { id: '1w',  label: t('screen.DispenserHero.oneWeek', {}, '1W'), points: 168, source: 'hourly' },
-    { id: '1m',  label: t('screen.DispenserHero.oneMonth', {}, '1M'), points: 60,  source: 'daily' },
-    { id: '3m',  label: t('screen.DispenserHero.threeMonths', {}, '3M'), points: 90,  source: 'daily' },
-    { id: '6m',  label: t('screen.PortfolioChart.sixMonths', {}, '6M'), points: 120, source: 'daily' },
-    { id: '1y',  label: t('screen.PortfolioChart.oneYear', {}, '1Y'), points: 180, source: 'daily' },
-    { id: 'ytd', label: t('screen.PortfolioChart.yearToDate', {}, 'YTD'), points: 150, source: 'daily' },
-    { id: 'all', label: t('components.listPickerScreen.tabAll', {}, 'All'), points: 240, source: 'daily' },
+    { id: '24h', get label() { return t('screen.PortfolioChart.twentyFourHours', {}, '24h'); }, points: 24,  source: 'hourly' },
+    { id: '1w',  get label() { return t('screen.DispenserHero.oneWeek', {}, '1W'); }, points: 168, source: 'hourly' },
+    { id: '1m',  get label() { return t('screen.DispenserHero.oneMonth', {}, '1M'); }, points: 60,  source: 'daily' },
+    { id: '3m',  get label() { return t('screen.DispenserHero.threeMonths', {}, '3M'); }, points: 90,  source: 'daily' },
+    { id: '6m',  get label() { return t('screen.PortfolioChart.sixMonths', {}, '6M'); }, points: 120, source: 'daily' },
+    { id: '1y',  get label() { return t('screen.PortfolioChart.oneYear', {}, '1Y'); }, points: 180, source: 'daily' },
+    { id: 'ytd', get label() { return t('screen.PortfolioChart.yearToDate', {}, 'YTD'); }, points: 150, source: 'daily' },
+    { id: 'all', get label() { return t('components.listPickerScreen.tabAll', {}, 'All'); }, points: 240, source: 'daily' },
 ];
 
 const HISTORY_RETRY_BACKOFF_MS = [2000, 4000, 8000];
