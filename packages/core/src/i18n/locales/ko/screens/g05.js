@@ -370,7 +370,7 @@ const messages = {
     "screen.CreatePollForm.maximumSelections": "최대 선택 수",
     "screen.CreatePollForm.maxSelectionsInvalid": "최대 선택 수는 1에서 {count} 사이의 정수여야 합니다.",
     "screen.CreatePollForm.methodToRun": "실행할 메서드",
-    "screen.CreatePollForm.methodToRunHelp": "해당 컨트랙트의 메서드 이름입니다. 예: 자금해제.",
+    "screen.CreatePollForm.methodToRunHelp": "해당 컨트랙트의 메서드 이름입니다. 예: releaseFunds.",
     "screen.CreatePollForm.minimumBalanceInvalid": "최소 투표 잔액은 음수가 아닌 금액이어야 합니다.",
     "screen.CreatePollForm.minimumBalanceSummary": "최소 잔액 {balance}",
     "screen.CreatePollForm.minimumOptions": "투표에는 선택지가 두 개 이상 필요합니다",
