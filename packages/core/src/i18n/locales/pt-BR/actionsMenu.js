@@ -46,7 +46,7 @@ const messages = {
     'actionsMenu.pairSignerLedgerOnly': 'Adicione um Ledger a esta carteira. O emparelhamento com Trezor está disponível nas carteiras XChain para web e desktop.',
     'actionsMenu.publishFileDescription': 'Armazene um arquivo na blockchain: público ou criptografado para que somente os detentores do seu token possam abri-lo.',
     'actionsMenu.signMessageDescription': 'Assine uma mensagem qualquer com um de seus endereços para comprovar que o endereço é seu.',
-    'actionsMenu.signPsbtDescription': 'Cole uma transação não assinada (hexadecimal / base64) e assine-a com uma de suas chaves.',
+    'actionsMenu.signPsbtDescription': 'Cole uma transação não assinada e assine-a com uma de suas chaves.',
     'actionsMenu.swapDescription': 'Troca de um par de tokens, tudo ou nada (os dois lados são concluídos juntos ou nenhum deles é): sem moeda nativa e sem necessidade de pagamento posterior.',
     'actionsMenu.sweepDescription': 'Transfira todos os saldos e toda a propriedade de tokens de um endereço para um destino e, opcionalmente, force o fechamento das ofertas abertas desse endereço.',
     'actionsMenu.title': 'Todas as ações',

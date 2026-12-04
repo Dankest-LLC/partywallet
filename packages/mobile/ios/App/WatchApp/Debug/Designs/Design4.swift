@@ -6,7 +6,8 @@ import SwiftUI
 
 struct Design4: WatchDesign {
     func view(screen: String, model: RootViewModel) -> AnyView? {
-        nil
+        guard HaloScreen.supportedScreens.contains(screen) else { return nil }
+        return AnyView(HaloScreen(screen: screen, model: model))
     }
 }
 #endif

@@ -220,7 +220,7 @@ const messages = {
     'screen.StakingForm.revokeSigningKeyHelp': '이 주소의 허브 작업 서명을 중지할 64자 16진수 Ed25519 공개 키입니다. 가장 최근의 활성 위임으로 미리 채워집니다. 특정 이전 키를 철회하려면 변경하세요.',
     'screen.StakingForm.signingKey64': '서명 공개 키는 정확히 64자의 16진수여야 합니다.',
     'screen.StakingForm.signingKey64Ed25519': '서명 공개 키는 정확히 64자의 16진수여야 합니다(Ed25519).',
-    'screen.StakingForm.signingKeyInvalidCharacters': '{key}은(는) 숫자 0~9와 영문자 에이~에프의 대소문자만 사용한 정확히 64자여야 합니다.',
+    'screen.StakingForm.signingKeyInvalidCharacters': '{key}은(는) 숫자 0~9와 영문자 a~f의 대소문자만 사용한 정확히 64자여야 합니다.',
     'screen.StakingForm.signingKeyTitle': '서명 키',
     'screen.StakingForm.signingPubkey': '서명 공개 키',
     'screen.StakingForm.signingPubkey64Hex': '서명 공개 키는 정확히 64자의 16진수여야 합니다(Ed25519 공개 키).',

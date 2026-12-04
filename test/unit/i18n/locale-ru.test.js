@@ -22,7 +22,10 @@ const sdkActionNames = new Set(Object.keys(require('xchain-sdk/src/protocol/form
 const translatedUiLabels = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
-    'DUE', 'SENT', 'FAILED', 'PENDING', 'ID', 'MB', 'US', 'NOT',
+    'DUE', 'SENT', 'FAILED', 'PENDING', 'ID', 'MB', 'US', 'NOT', 'ONLY',
+]);
+const copiedIdentifierLowercaseTokens = new Set([
+    'txt', 'psbt', 'base64', 'bitcoin', 'xchain',
 ]);
 const protectedIdentifiersByKey = new Map([
     ['contacts.exportCard.actionLine', {
@@ -249,6 +252,23 @@ function escapeRegExp(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 }
 
+function removeCopiedLatinIdentifiers(text, english) {
+    const englishText = literalText(english);
+    const words = text.match(/[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*/gu) ?? [];
+    let result = text;
+    for (const word of new Set(words)) {
+        const identifierLike = /\d/u.test(word)
+            || /[A-Z]/u.test(word.slice(1))
+            || /^[a-f\d]+$/u.test(word)
+            || copiedIdentifierLowercaseTokens.has(word);
+        const pattern = `(?<![A-Za-z0-9])${escapeRegExp(word)}(?![A-Za-z0-9])`;
+        if (identifierLike && new RegExp(pattern, 'u').test(englishText)) {
+            result = result.replace(new RegExp(pattern, 'gu'), ' ');
+        }
+    }
+    return result;
+}
+
 function containsProtectedName(text, name) {
     return new RegExp(`\\b${escapeRegExp(name)}\\b`, 'gu').test(text);
 }
@@ -278,7 +298,7 @@ function removeAllowedLatin(russian, english, key) {
             ? ' '
             : token
     ));
-    return text;
+    return removeCopiedLatinIdentifiers(text, english);
 }
 
 function requiresTranslation(message) {
@@ -379,6 +399,14 @@ describe('Russian locale', () => {
             return words.map((word) => `${key}: ${word}`);
         });
         expect(problems).toEqual([]);
+    });
+
+    it('allows copied technical identifiers but rejects ordinary English words', () => {
+        const english = 'Keep token2 releaseFunds abcdef txt psbt base64 bitcoin xchain ordinary';
+        const russian = 'token2 releaseFunds abcdef txt psbt base64 bitcoin xchain ordinary';
+        const words = removeAllowedLatin(russian, english, 'fixture')
+            .match(/[A-Za-z]{3,}/gu) ?? [];
+        expect(words).toEqual(['ordinary']);
     });
 
     it('preserves brands, product names and all-capital Latin tokens', () => {
