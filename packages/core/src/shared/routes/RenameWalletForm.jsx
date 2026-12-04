@@ -17,6 +17,7 @@ import { NAME_MAX_LENGTH, hasVisibleText, nameKey, nameLength } from '../../util
 import '../../i18n/locales/en/renameAccount.js';
 import '../../i18n/locales/en/renameWallet.js';
 import '../../i18n/locales/en/screens/g11.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { readActiveWallet, writeActiveWallet } from '../utils/activeWalletMemory.js';
 // The wallet tile, for its colour and image.
@@ -115,8 +116,7 @@ export function RenameWalletForm({ walletId, initialName = '', onBack, onRenamed
         }
         // Refuse submission when this shell cannot persist the new name.
         if (typeof messaging.renameWallet !== 'function') {
-            // i18n-ignore: test/unit/routes/RenameWalletForm.test.jsx pins it
-            setError('messaging.renameWallet is not available in this shell.'); // i18n-ignore: test/unit/routes/RenameWalletForm.test.jsx pins it
+            setError(t('screen.pinned22.renameWalletUnavailable', undefined, 'messaging.renameWallet is not available in this shell.'));
             return;
         }
         setError(null);

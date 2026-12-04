@@ -32,6 +32,7 @@ import { isUnreadableActionReason } from './psbtDecodeReasons.js';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/extension.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 
 /**
  * The §5.5 fail-closed rule, as a pure predicate so it can be unit-tested
@@ -56,10 +57,11 @@ export function psbtRefusalReason({
     if (!spendsOwnInputs) return null;
     if (actionDecoded) return null;
     if (!isUnreadableActionReason(decodeReason)) return null;
-    // i18n-ignore: test/unit/components/confirm-variants.test.jsx
-    return 'This transaction spends from your wallet and carries XChain action data '
-        + 'the wallet cannot read. It will not sign what it cannot show you. Turn on '
-        + 'developer mode if you need to inspect and sign it anyway.';
+    return t(
+        'screen.pinned22.psbtRefusal',
+        undefined,
+        'This transaction spends from your wallet and carries XChain action data the wallet cannot read. It will not sign what it cannot show you. Turn on developer mode if you need to inspect and sign it anyway.',
+    );
 }
 
 /**

@@ -38,6 +38,7 @@ import '../../i18n/locales/en/screens/g10a.js';
 import '../../i18n/locales/en/screens/g10b.js';
 import '../../i18n/locales/en/screens/g10c.js';
 import '../../i18n/locales/en/screens/g13.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 import '../../i18n/locales/en/send.js';
 
 /** The tab ids a caller may open the list on. */
@@ -317,8 +318,7 @@ export function BetFeedsList({
                     // are still the best thing known about the chain, and
                     // replacing them with an error would punish a momentary blip.
                     if (cancelled || requestId !== latestRequestId) return;
-                    // i18n-ignore: test/unit/routes/ALRouteLoadingStates.test.jsx
-                    if (clear) setError(userFacingMessage(err, 'Could not load prediction markets. Try again.'));
+                    if (clear) setError(userFacingMessage(err, t('screen.pinned22.predictionMarketsLoadFailed', undefined, 'Could not load prediction markets. Try again.')));
                 });
         };
 
