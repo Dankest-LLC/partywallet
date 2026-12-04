@@ -12,21 +12,21 @@ const messages = {
 
     'createWallet.backToPreviousStep': "이전 단계로 돌아가기",
     'createWallet.walletCreationStatus': "지갑 생성 상태",
-    'createWallet.step3Of3': "3의 3 단계",
+    'createWallet.step3Of3': "3단계 중 3단계",
     'createWallet.createWallet': "지갑 생성",
     'createWallet.walletAlreadyCreated': "지갑이 이미 생성되었습니다.",
-    'createWallet.staleWindowNotice': "다른 창에서 지갑을 생성했기 때문에 이 창에 표시된 복구 문구가 저장되지 않았습니다. 이 창에는 아무것도 적지 마세요.",
+    'createWallet.staleWindowNotice': "다른 창에서 지갑을 생성했기 때문에 이 창에 표시된 복구 문구는 저장되지 않았습니다. 이 창의 내용은 아무것도 적어 두지 마세요.",
     'createWallet.verifyRecoveryPhrase': "복구 문구 확인",
     'createWallet.word': "단어 {p}",
-    'createWallet.wordHelp': "방금 적어 둔 복구 문구의 단어 번호 {p}를 적힌 대로 정확하게 입력했습니다.",
-    'createWallet.step2Of3': "3의 2 단계",
+    'createWallet.wordHelp': "방금 적어 둔 복구 문구의 {p}번째 단어를 적힌 그대로 정확하게 입력하세요.",
+    'createWallet.step2Of3': "3단계 중 2단계",
     'createWallet.copyingIsDisabledToKeep':
         "복구 문구가 공유 클립보드에 남지 않도록 복사 기능을 껐습니다.",
     'createWallet.iHaveSavedMyRecovery': "복구 문구를 안전하게 저장했습니다.",
-    'createWallet.revealPhraseFirst': "먼저 문구를 공개하세요.",
+    'createWallet.revealPhraseFirst': "먼저 복구 문구를 표시하세요.",
     'createWallet.tickSavedFirst': "문구를 저장한 후 이 상자를 선택하세요.",
     'createWallet.savedPhraseHelp': "복구 문구를 안전한 곳에 기록했는지 확인합니다. 다음 단계에서 몇 개의 단어를 다시 입력해 확인합니다.",
-    'createWallet.step1Of3': "3의 1 단계",
+    'createWallet.step1Of3': "3단계 중 1단계",
     'createWallet.walletNameHelp': "이 지갑이 이 기기에 표시되는 이름입니다. 나중에 이름을 바꿀 수 있습니다.",
     'createWallet.passwordAdvice':
         "비밀번호는 이 기기에서 지갑을 암호화합니다. 잊어버리면 다음에 표시되는 복구 문구로 지갑을 복원할 수 있습니다. {MIN_PASSWORD_LENGTH}자 이상인 고유한 비밀번호를 사용하세요. 길수록 안전합니다.",
@@ -41,18 +41,18 @@ const messages = {
     'createWallet.thisExtraSecretCombinesWith':
         "이 추가 비밀은 복구 문구와 결합하여 다른 지갑을 생성하며 복원 시 정확히 일치해야 합니다. 하드웨어 지갑은 장치에서 이를 처리합니다.",
     'createWallet.saveThisPassphraseSeparatelyFrom':
-        "이 암호를 복구 문구와 별도로 저장하세요. 이 지갑을 복원하려면 둘 다 필요합니다. 재설정하거나 복구할 수 없으며, 비밀번호 문구가 누락되거나 잘못 입력되면 경고 없이 다른 지갑이 열립니다. 대문자와 공백이 중요합니다.",
+        "이 암호를 복구 문구와 별도로 저장하세요. 이 지갑을 복원하려면 둘 다 필요합니다. 재설정하거나 복구할 수 없으며, 추가 암호가 누락되거나 잘못 입력되면 경고 없이 다른 지갑이 열립니다. 대문자와 공백이 중요합니다.",
     'createWallet.requiredWhenEnabled': "활성화된 경우 필수입니다.",
     'createWallet.recoveryPhraseLength': "복구 문구 길이",
     'createWallet.xchainPlatformIsEncryptingYour':
-        "XChain Platform이 비밀번호로 지갑을 암호화하고 있습니다. 일부 기기에서는 몇 분 정도 걸릴 수 있습니다. 앱을 열어 두세요.",
+        "XChain Platform이 비밀번호로 지갑을 암호화하고 있습니다. 일부 기기에서는 1분 정도 걸릴 수 있습니다. 앱을 열어 두세요.",
     'createWallet.showRecoveryPhraseTitle': "복구 문구 표시",
     'createWallet.showRecoveryPhrasePasswordHelp':
         "이 기기에서 지갑을 잠금 해제할 때 쓰는 비밀번호를 입력한 뒤 표시를 누르세요. 확인을 마친 뒤에만 복구 문구가 나타납니다.",
     'createWallet.recoveryPhraseScreenShare':
         "화면을 공유하거나 녹화 중이라면 지금 중지하세요.",
     'createWallet.recoveryPhraseNotice':
-        "이 단어를 적어서 오프라인으로 유지하고 누구와도 공유하지 마세요.",
+        "이 단어들을 적어 네트워크에 연결되지 않은 곳에 보관하고 누구와도 공유하지 마세요.",
     'createWallet.enterTheExtraPassphraseOrUncheck':
         "추가 암호를 입력하거나 상자를 선택 취소하여 암호 없이 지갑을 생성하세요.",
     'createWallet.extraPassphrasesDoNotMatch': "추가 암호가 일치하지 않습니다.",

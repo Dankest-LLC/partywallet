@@ -73,7 +73,7 @@ const messages = {
     "screen.OrderActionForms.loadingOrder": "주문 불러오는 중…",
     "screen.OrderActionForms.orderNotFoundTitle": "주문을 찾을 수 없습니다",
     "screen.OrderActionForms.orderNotFoundBody": "아직 색인되지 않았을 수 있습니다.",
-    "screen.OrderActionPanel.networkHelp": "이 주문이 존재하는 네트워크입니다. 주문 변경 사항은 이 네트워크로 전송되고 네트워크 수수료도 이 네트워크에서 지불됩니다.",
+    "screen.OrderActionPanel.networkHelp": "이 주문이 존재하는 네트워크입니다. 거래의 거스름돈은 이 네트워크로 전송되고 네트워크 수수료도 이 네트워크에서 지불됩니다.",
     "screen.OrderActionPanel.fromHelp": "이 주문을 낸 주소입니다. 이 주소만 주문을 수정하거나 취소할 수 있으며 네트워크 수수료도 이 주소가 지불합니다.",
     "screen.OrderActionPanel.expirationHelp": "이 주문이 더 이상 체결되지 않는 날짜와 시간입니다. 비워 두면 현재 만료 시간이 유지되며 변경하면 만료 수수료가 다시 부과됩니다.",
     "screen.OrderActionPanel.allowListHelp": "이 목록에 있는 주소만 주문을 체결할 수 있습니다. 본인이 소유한 목록을 선택하세요. 변경하지 않은 필드에는 현재 목록이 유지됩니다.",
