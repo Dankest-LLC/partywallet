@@ -67,8 +67,8 @@ describe('plain-language transaction labels in signing and broadcast screens', (
         expectSource(read(FILES.rawPsbtViewer), "copyLabel('psbt', 'Unsigned Transaction Code')");
         expect(read(FILES.broadcastForm)).not.toContain('Signed transaction code');
         const sign = read(FILES.psbtSignForm);
-        expectSource(sign, 'label="Unsigned transaction code"');
-        expectSource(sign, 'aria-label="Unsigned transaction code"');
+        expectSource(sign, "label={t('components.watcherResultPanel.unsignedTransactionHex2')}");
+        expectSource(sign, "aria-label={t('components.watcherResultPanel.unsignedTransactionHex2')}");
         expectSource(sign, 'label="Signed PSBT (code)"');
         expectSource(sign, 'label="Signed transaction (code)"');
     });
