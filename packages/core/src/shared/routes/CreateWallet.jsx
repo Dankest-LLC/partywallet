@@ -39,6 +39,7 @@ import '../../i18n/locales/en/firstPaint.js';
 import '../../i18n/locales/en/locked.js';
 import '../../i18n/locales/en/onboarding.js';
 import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/pinned19.js';
 
 const MIN_PASSWORD_LENGTH = 8;
 // The "I have saved my recovery phrase" checkbox: its id keys its error entry.
@@ -283,8 +284,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
         else if (walletPasswordCollidesWithDuress(password)) passwordProblem = DURESS_PASSWORD_COLLISION_MESSAGE;
         let confirmProblem = null;
         if (confirm.length === 0) confirmProblem = t('screen.CreateWallet.confirmPassword', {}, 'Confirm your password.');
-        // i18n-ignore: test/unit/routes/Onboarding.keyboard.test.jsx
-        else if (password !== confirm) confirmProblem = 'Passwords do not match.';
+        else if (password !== confirm) confirmProblem = t('screen.CreateWallet.passwordsDoNotMatch', undefined, 'Passwords do not match.');
         // Same rule as the import screen: a checked box with nothing typed
         // is a contradiction, not a wallet without a passphrase.
         let passphraseProblem = null;
@@ -347,8 +347,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
         if (stage !== 'verify' || !mnemonic || !saved) return;
         if (quizPositions.length === 0) {
             quizErrors.validate({});
-            // i18n-ignore: test/unit/routes/CreateWallet.lifecycle.test.jsx
-            quizErrors.fail('Recovery phrase verification could not start. Go back and try again.');
+            quizErrors.fail(t('screen.CreateWallet.verificationCouldNotStart', undefined, 'Recovery phrase verification could not start. Go back and try again.'));
             return;
         }
         const words = mnemonic.trim().split(/\s+/);
@@ -358,8 +357,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
             const expected = (words[p - 1] || '').trim().toLowerCase();
             const got = (quizAnswers[p] || '').trim().toLowerCase();
             if (got.length === 0) problems[`create-quiz-word-${p}`] = t('screen.CreateWallet.fillEveryWord', {}, 'Fill in every word.');
-            // i18n-ignore: test/unit/routes/CreateWallet.lifecycle.test.jsx
-            else if (got !== expected) problems[`create-quiz-word-${p}`] = `Word ${p} does not match your written copy.`;
+            else if (got !== expected) problems[`create-quiz-word-${p}`] = t('screen.CreateWallet.wordDoesNotMatch', { position: p }, 'Word {position} does not match your written copy.');
         }
         if (!quizErrors.validate(problems)) return;
         void handlePersist();

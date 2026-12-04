@@ -56,10 +56,11 @@ import '../../i18n/locales/en/verifySignature.js';
 import '../../i18n/locales/en/walletMenu.js';
 import '../../i18n/locales/en/screens/g13.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned19.js';
 
 const chainRegistry = registryLib.defaultRegistry();
-const MESSAGE_SIGNING_UNAVAILABLE = 'Message signing is not available in this app.'; // i18n-ignore: test/unit/routes/multisigSlicePresentation.test.js pins it
-const WATCH_ONLY_MESSAGE = 'This watch-only wallet cannot sign messages. Open the message on your offline signer to sign it.'; // i18n-ignore: test/unit/routes/watchOnlyAudit.test.jsx pins it
+const MESSAGE_SIGNING_UNAVAILABLE = t('screen.SignMessageForm.signingUnavailable', undefined, 'Message signing is not available in this app.');
+const WATCH_ONLY_MESSAGE = t('screen.SignMessageForm.watchOnlyCannotSign', undefined, 'This watch-only wallet cannot sign messages. Open the message on your offline signer to sign it.');
 
 /**
  * Why a message cannot be signed, worded for the person typing it, or null

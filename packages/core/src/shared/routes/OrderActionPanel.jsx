@@ -21,6 +21,7 @@ import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g10c.js';
+import '../../i18n/locales/en/screens/pinned19.js';
 import { deriveStatus, extractRows, fillStateOf, sideAmountText } from '../utils/orderView.js';
 import { TradeOwnerActionForm } from './TradeOwnerActionForm.jsx';
 
@@ -106,12 +107,10 @@ export const ORDER_KIND = {
             const freshFill = fillStateOf(freshDetail);
             if (freshFill) {
                 const status = deriveStatus({ ...item, fill: freshFill }, freshCancelledKeys, Math.floor(Date.now() / 1000));
-                // i18n-ignore: test/unit/routes/MyOrdersView.fillStatus.test.jsx pins this wording
-                if (status !== 'open') return 'This order is not open. Refresh My orders and try again.';
+                if (status !== 'open') return t('screen.OrderActionPanel.orderNotOpenError', undefined, 'This order is not open. Refresh My orders and try again.');
             }
         }
-        // i18n-ignore: test/unit/routes/MyOrdersView.fillStatus.test.jsx pins this wording
-        if (freshCancelledKeys.has(item.key)) return 'This order is not open. Refresh My orders and try again.';
+        if (freshCancelledKeys.has(item.key)) return t('screen.OrderActionPanel.orderNotOpenError', undefined, 'This order is not open. Refresh My orders and try again.');
         return null;
     },
     // cancelOrder takes the memo as `memo`, editOrder as params.MEMO; a blank
@@ -119,8 +118,9 @@ export const ORDER_KIND = {
     submitExtra: ({ isCancel, actionIndex, editParams, memo }) => (isCancel
         ? { orderActionIndex: actionIndex, ...(memo ? { memo } : {}) }
         : { orderActionIndex: actionIndex, params: memo ? { ...editParams, MEMO: memo } : editParams }),
-    // i18n-ignore: test/unit/routes/MyOrdersView.fillStatus.test.jsx pins this wording
-    failFallback: (_err, isCancel) => `Could not ${isCancel ? 'cancel' : 'edit'} the order. Try again.`,
+    failFallback: (_err, isCancel) => (isCancel
+        ? t('screen.OrderActionPanel.cancelOrderError', undefined, 'Could not cancel the order. Try again.')
+        : t('screen.OrderActionPanel.editOrderError', undefined, 'Could not edit the order. Try again.')),
 };
 
 /**
