@@ -267,7 +267,7 @@ const messages = {
     'screen.ContractsList.contractsOn': '{network}のコントラクト',
     'screen.ContractsList.filterContracts': 'コントラクトを絞り込む',
     'screen.ContractsList.interactions': '操作履歴',
-    'screen.ContractsList.lastBlock': '{kinds} · 最終ブロック{block}',
+    'screen.ContractsList.lastBlock': '{kinds} · 最新ブロック{block}',
     'screen.ContractsList.listLabel': 'コントラクト一覧',
     'screen.ContractsList.loadActivityFailed': 'コントラクトのアクティビティを読み込めませんでした。',
     'screen.ContractsList.loadContractsFailed': 'コントラクトを読み込めませんでした。',
