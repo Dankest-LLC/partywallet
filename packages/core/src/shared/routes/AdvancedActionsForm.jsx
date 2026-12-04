@@ -770,8 +770,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                     <p className={styles.hint}>Broadcast complete.</p>
                 )}
                 <div className={styles.actions}>
-                    {/* i18n-ignore: test/unit/routes/advancedActionsRulings.test.jsx pins this source shape */}
-                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button>
+                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done', undefined, 'Done')}</Button>
                 </div>
             </ListPage>,
         );
