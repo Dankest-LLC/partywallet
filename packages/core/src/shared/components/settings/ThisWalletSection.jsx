@@ -49,6 +49,7 @@ import '../../../i18n/locales/en/settings.js';
 import '../../../i18n/locales/en/walletDetails.js';
 import '../../../i18n/locales/en/screens/g02a.js';
 import '../../../i18n/locales/en/screens/g04.js';
+import '../../../i18n/locales/en/screens/pinned18.js';
 
 const PUBLIC_EXTENDED_KEY_RE = /^(?:xpub|tpub)[1-9A-HJ-NP-Za-km-z]+$/;
 
@@ -227,8 +228,11 @@ export function ThisWalletSection({
             setExportPassword('');
             setExportError(isWrongPasswordError(err)
                 ? t('composeMessage.incorrectPassword', {}, 'Incorrect password.')
-                // i18n-ignore: test/unit/components/ThisWalletSection.publicExport.test.jsx
-                : userFacingMessage(err, 'Could not export this wallet\'s extended public keys.'));
+                : userFacingMessage(err, t(
+                    'screen.ThisWalletSection.publicKeyExportFailed',
+                    undefined,
+                    'Could not export this wallet\'s extended public keys.',
+                )));
         } finally {
             setExporting(false);
         }
@@ -454,8 +458,11 @@ function ChangePasswordRow({ walletId, disabled, direct = false }) {
                 'Current wallet password is incorrect.',
             ), 'current');
             else {
-                // i18n-ignore: test/unit/components/ThisWalletSection.publicExport.test.jsx
-                setError(userFacingMessage(err, 'Could not change the wallet password.'));
+                setError(userFacingMessage(err, t(
+                    'screen.ThisWalletSection.passwordChangeFailed',
+                    undefined,
+                    'Could not change the wallet password.',
+                )));
             }
             setBusy(false);
             return;
@@ -478,9 +485,12 @@ function ChangePasswordRow({ walletId, disabled, direct = false }) {
         setBusy(false);
         if (biometricError) {
             showToast({
-                // i18n-ignore: test/unit/components/ThisWalletSection.biometricRetire.test.jsx
-                message: 'Wallet password changed, but biometric unlock could not be turned off. '
-                    + 'Turn it off in Settings, then turn it on again with the new password.',
+                message: t(
+                    'screen.ThisWalletSection.passwordChangedBiometricRetireFailed',
+                    undefined,
+                    'Wallet password changed, but biometric unlock could not be turned off. '
+                        + 'Turn it off in Settings, then turn it on again with the new password.',
+                ),
                 variant: 'error',
             });
         } else if (biometricCleared) {
