@@ -55,6 +55,7 @@ import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/screens/g07.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 import {
     applyHistoryFilters,
     classifyEntryStatus,
@@ -1037,8 +1038,7 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
                 setShowingCachedHistory(true);
             } else {
                 setHistoryLoaded(true);
-                // i18n-ignore: test/unit/routes/History.partialChains.test.jsx
-                setLoadError('Could not load history. Try again.');
+                setLoadError(t('screen.pinned23.historyLoadFailed', undefined, 'Could not load history. Try again.'));
             }
         });
 

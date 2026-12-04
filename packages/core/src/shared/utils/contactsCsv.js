@@ -1,5 +1,6 @@
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g16.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 import { t } from '../../i18n/index.js';
 // Copyright © 2025-2026 Dankest, LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
@@ -195,8 +196,9 @@ function validateRow(value, row, width) {
     if (!value.address?.trim()) return t('screen.contactsCsv.addressRequired', {}, 'address is required.');
     if (value.schemaVersion?.trim() && Number(value.schemaVersion) !== 1) return t('screen.contactsCsv.schemaVersion', {}, 'schemaVersion must be 1.');
     const address = value.address.trim();
-    // i18n-ignore: test/unit/shared/utils/contactsCsv.test.js pins this wording
-    if (!isValidAddressAnyNetwork(address)) return `"${address}" is not a valid supported address.`;
+    if (!isValidAddressAnyNetwork(address)) {
+        return t('screen.pinned23.unsupportedAddress', { address }, '"{address}" is not a valid supported address.');
+    }
     const chain = value.chain.trim().toLowerCase();
     if (!['bitcoin', 'litecoin', 'dogecoin'].includes(chain)) {
         return t('screen.contactsCsv.invalidChain', {}, 'chain must be bitcoin, litecoin, or dogecoin.');

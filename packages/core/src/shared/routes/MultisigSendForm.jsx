@@ -40,11 +40,11 @@ import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/hardwareConnect.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/multisig.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 import { useMessaging } from '../useMessaging.js';
 
 const chainRegistry = registryLib.defaultRegistry();
-// i18n-ignore: test/unit/routes/MultisigSendForm.test.jsx
-const TAPROOT_MESSAGE = 'Sending from a Taproot multisig is not available yet.';
+const TAPROOT_MESSAGE = t('screen.pinned23.taprootMultisigUnavailable', undefined, 'Sending from a Taproot multisig is not available yet.');
 
 function amountToBaseUnits(raw, descriptor) {
     const value = String(raw || '').trim();

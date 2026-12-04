@@ -1,4 +1,5 @@
 import '../../i18n/locales/en/screens/g16.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 // Copyright © 2025-2026 Dankest, LLC
 // Based on XChain Platform by Dankest, LLC - https://dankest.llc
 //
@@ -126,6 +127,5 @@ export async function persistActiveNetwork({ messaging, update, walletId, networ
         if (walletId) writeLastView(walletId, 'home');
         return { settings };
     }
-    // i18n-ignore: test/unit/shared/utils/activeNetworkSwitchCsv.test.js pins this wording
-    throw new Error('Active network switching is not available in this shell.');
+    throw new Error(t('screen.pinned23.activeNetworkSwitchUnavailable', undefined, 'Active network switching is not available in this shell.'));
 }

@@ -10,6 +10,7 @@
 
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/screens/g16.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 
 /**
  * The identity a pre-flight finding is acknowledged under (§4.2 override).
@@ -92,8 +93,11 @@ export function consensusRefusalMessage(f) {
         : t('screen.preflightFindingKey.thisAction', {}, 'this action');
     if (UNINFORMATIVE_REFUSAL.test(reason)) {
         const capitalizedSubject = subject.charAt(0).toUpperCase() + subject.slice(1);
-        // i18n-ignore: test/unit/utils/preflightFindingKey.test.js pins this wording
-        return `${capitalizedSubject} would be refused for a reason the wallet could not explain.`;
+        return t(
+            'screen.pinned23.unexplainedRefusal',
+            { subject: capitalizedSubject },
+            '{subject} would be refused for a reason the wallet could not explain.',
+        );
     }
     const plainReason = /^[A-Z][a-z]/.test(reason)
         ? reason.charAt(0).toLowerCase() + reason.slice(1)

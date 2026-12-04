@@ -26,6 +26,7 @@ import { registry as registryLib } from '@xchain-wallet/core';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/screens/g09.js';
 import '../../i18n/locales/en/multisig.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 import { KeyQR } from '../components/KeyQR.jsx';
 import { OwnAddressPickerScreen } from '../components/OwnAddressPickerScreen.jsx';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
@@ -113,8 +114,7 @@ export function MultisigCosignerShare({
         setInfo(null);
         setError(null);
         if (typeof messaging.getMultisigCosignerInfo !== 'function') {
-            // i18n-ignore: test/unit/routes/MultisigCosignerShare.test.jsx
-            setError('Sharing cosigner keys is not available in this shell.');
+            setError(t('screen.pinned23.cosignerShareUnavailable', undefined, 'Sharing cosigner keys is not available in this shell.'));
             return;
         }
         setLoading(true);
