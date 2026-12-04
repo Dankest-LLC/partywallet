@@ -531,7 +531,7 @@ export function SwapForm({ walletId, onBack, initialChainId, initialGiveTick, in
             });
             setResult(res);
             setPassword('');
-            // i18n-ignore: test/smoke/actions/swap-form.smoke.js
+            // i18n-ignore: internal state identifier
             setStage('done');
             recordLastUsedChain(messaging, chainId);
         } catch (err) {
@@ -587,7 +587,7 @@ export function SwapForm({ walletId, onBack, initialChainId, initialGiveTick, in
             void openConfirmScreen();
             return;
         }
-        // i18n-ignore: test/smoke/actions/swap-form.smoke.js
+        // i18n-ignore: internal state identifier
         setStage('review');
     }
 
@@ -605,7 +605,7 @@ export function SwapForm({ walletId, onBack, initialChainId, initialGiveTick, in
         if (!isWatcherMode && hw && hwStatus !== 'available') return;
 
         submitPendingRef.current = true;
-        // i18n-ignore: test/smoke/actions/swap-form.smoke.js
+        // i18n-ignore: internal state identifier
         setStage('submitting');
         setSubmitError(null);
         try {
@@ -642,7 +642,7 @@ export function SwapForm({ walletId, onBack, initialChainId, initialGiveTick, in
                 r = await messaging.swapAction({ ...base, password });
             }
             setResult(r);
-            // i18n-ignore: test/smoke/actions/swap-form.smoke.js
+            // i18n-ignore: internal state identifier
             setStage('done');
             recordLastUsedChain(messaging, chainId);
         } catch (err) {
@@ -659,7 +659,7 @@ export function SwapForm({ walletId, onBack, initialChainId, initialGiveTick, in
             );
             // Stay on review rather than dropping back to the form so the
             // user can correct their password without re-entering swap terms.
-            // i18n-ignore: test/smoke/actions/swap-form.smoke.js
+            // i18n-ignore: internal state identifier
             setStage('review');
             if (!isWatcherMode && !hw) {
                 passwordRef.current?.focus();
@@ -673,7 +673,7 @@ export function SwapForm({ walletId, onBack, initialChainId, initialGiveTick, in
     function handleBuildAnother() {
         setResult(null);
         setSubmitError(null);
-        // i18n-ignore: test/smoke/actions/swap-form.smoke.js
+        // i18n-ignore: internal state identifier
         setStage('form');
     }
     const header = (
@@ -681,7 +681,7 @@ export function SwapForm({ walletId, onBack, initialChainId, initialGiveTick, in
             nested={stage === 'review'}
             onBack={stage === 'review'
                 ? () => {
-                    // i18n-ignore: test/smoke/actions/swap-form.smoke.js
+                    // i18n-ignore: internal state identifier
                     setStage('form'); setSubmitError(null);
                 }
                 : onBack}
@@ -743,8 +743,7 @@ export function SwapForm({ walletId, onBack, initialChainId, initialGiveTick, in
                 as="div"
                 label={t("screen.SwapForm.swapResult", {}, "Swap result")}
                 status={[offlineNotice]}
-                // i18n-ignore: test/unit/routes/resultDoneGreen.test.js
-                actions={<Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button>}
+                actions={<Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done', undefined, 'Done')}</Button>}
             >
                 <p style={{ margin: '0 0 0.5rem', fontWeight: 600 }}>{t("screen.SwapForm.swapSent", {}, "Swap sent")}</p>
                 {txid ? (
@@ -780,7 +779,7 @@ export function SwapForm({ walletId, onBack, initialChainId, initialGiveTick, in
                 canApprove={stage === 'review'}
                 onApprove={() => handleSubmit({ preventDefault() {} })}
                 onReject={() => {
-                    // i18n-ignore: test/smoke/actions/swap-form.smoke.js
+                    // i18n-ignore: internal state identifier
                     setStage('form'); setSubmitError(null);
                 }}
                 decoded={legacyDecoded}
@@ -1168,7 +1167,7 @@ export function SwapForm({ walletId, onBack, initialChainId, initialGiveTick, in
                             expiresHelp={t('screen.SwapForm.expirationHelp', {}, 'When the swap offer stops being valid. Set by the Expiration choice, or pick a time to expire at a specific time.')}
                         />
                         {expError ? <FieldNote variant="error">{expError}</FieldNote> : null}
-                        {/* i18n-ignore: test/unit/routes/sharedButtonUsage.test.js */}<AddressField label="Receive at"
+                        <AddressField label={t('screen.CrossChainOrderForm.receiveAt2', undefined, 'Receive at')}
                             help={t("screen.CreateOrderForm.receiveHelp", {}, "Address where you receive the get side. Defaults to your source address.")}
                             value={getAddress}
                             onChange={(e) => setGetAddress(e.target.value)}
@@ -1187,7 +1186,7 @@ export function SwapForm({ walletId, onBack, initialChainId, initialGiveTick, in
     const listsFields = (
         <>
                         {/* Allow and block lists are picker fields like Token, never grey buttons. */}
-                        {/* i18n-ignore: test/unit/routes/sharedButtonUsage.test.js */}<ListField label="Allow list"
+                        <ListField label={t('issue.allowList', undefined, 'Allow list')}
                             help={t("screen.SwapForm.onlyAddressesOnThisListCanMatchThe", {}, "Only addresses on this list can match the swap. Pick an address list you published in My Lists.")}
                             placeholder={t("issue.listNoneSet", {}, "None set")}
                             valueText={allowListText}
@@ -1198,7 +1197,7 @@ export function SwapForm({ walletId, onBack, initialChainId, initialGiveTick, in
                             onClear={() => setAllowListIdx('')}
                             clearLabel={t("screen.CreateBetFeedForm.clearAllowList", {}, "Clear allow list")}
                         />
-                        {/* i18n-ignore: test/unit/routes/sharedButtonUsage.test.js */}<ListField label="Block list"
+                        <ListField label={t('issue.blockList', undefined, 'Block list')}
                             help={t("screen.SwapForm.addressesOnThisListCannotMatchTheSwap", {}, "Addresses on this list can't match the swap. Pick an address list you published in My Lists.")}
                             placeholder={t("issue.listNoneSet", {}, "None set")}
                             valueText={blockListText}

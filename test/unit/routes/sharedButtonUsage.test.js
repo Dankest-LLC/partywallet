@@ -437,13 +437,21 @@ describe('trade form style guide primitives', () => {
     });
 
     it.each([
-        'packages/core/src/shared/routes/SwapForm.jsx',
-        'packages/core/src/shared/routes/DispenserForm.jsx',
-    ])('%s draws its allow and block lists as picker fields', (file) => {
+        [
+            'packages/core/src/shared/routes/SwapForm.jsx',
+            /<ListField\s+label=\{t\('issue\.allowList', undefined, 'Allow list'\)\}/,
+            /<ListField\s+label=\{t\('issue\.blockList', undefined, 'Block list'\)\}/,
+        ],
+        [
+            'packages/core/src/shared/routes/DispenserForm.jsx',
+            /<ListField\s+label="Allow list"/,
+            /<ListField\s+label="Block list"/,
+        ],
+    ])('%s draws its allow and block lists as picker fields', (file, allowLabel, blockLabel) => {
         const source = readFileSync(resolve(process.cwd(), file), 'utf8');
 
-        expect(source).toMatch(/<ListField\s+label="Allow list"/);
-        expect(source).toMatch(/<ListField\s+label="Block list"/);
+        expect(source).toMatch(allowLabel);
+        expect(source).toMatch(blockLabel);
         expect(source).not.toMatch(/Set Allow-List|Set Block-List/);
         expect(source).not.toMatch(/styles\.choiceButtons/);
     });
@@ -498,7 +506,7 @@ describe('trade form style guide primitives', () => {
         expect(dispenser).not.toMatch(/Priced in fiat/);
         expect(dispenser).toMatch(/<AddressField[\s\S]*id="dispenser-oracle"/);
         // Swap's terms section carries the Optional tag, so its field carries none.
-        expect(swap).toMatch(/<AddressField\s+label="Receive at"/);
+        expect(swap).toMatch(/<AddressField\s+label=\{t\('screen\.CrossChainOrderForm\.receiveAt2', undefined, 'Receive at'\)\}/);
         expect(placeOrder).toMatch(/<FormPage\b/);
         expect(placeOrder).toMatch(/<EmptyState\b/);
         expect(placeOrder).toMatch(/<Select[\s\S]*label="Expiration"/);
