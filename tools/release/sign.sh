@@ -569,7 +569,7 @@ fi
 INTERNAL_MISMATCH=""
 while IFS= read -r artifact; do
     name="$(basename "$artifact")"
-    case "$name" in xchain-wallet-extension-v*.zip) ;; *) continue ;; esac
+    case "$name" in partywallet-extension-v*.zip) ;; *) continue ;; esac
     # No node_modules in a pristine clone (row 50), so this stays dependency
     # free: unzip to stdout, and a regex over the one field.
     inner="$(unzip -p "$artifact" manifest.json 2>/dev/null \

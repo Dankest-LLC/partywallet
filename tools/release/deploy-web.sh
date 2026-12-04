@@ -16,7 +16,7 @@
 # tools/release/deploy-web.sh - §6 step 5b: put the web SPA live.
 #
 # Usage:
-#   bash tools/release/deploy-web.sh --tarball xchain-wallet-web-vX.Y.Z.tar.gz \
+#   bash tools/release/deploy-web.sh --tarball partywallet-web-vX.Y.Z.tar.gz \
 #     --manifest RELEASE_HASHES/vX.Y.Z.txt --tag vX.Y.Z --webroot /srv/www/wallet
 #   bash tools/release/deploy-web.sh ... --dry-run
 #   --key <fpr> overrides the observed release-key pin.

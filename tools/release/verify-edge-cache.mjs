@@ -141,6 +141,7 @@ function arg(name, fallback) {
 // before the argument reads, and both have to stay out of an importer's way.
 const isMain = isInvokedDirectly(import.meta.url);
 
+// PartyWallet fork seam: Document the PartyWallet direct Android artifact name.
 const USAGE = `verify-edge-cache.mjs - does the CDN edge serve the update feed under the
 cache contract? (§3.)
 
@@ -154,7 +155,7 @@ Options:
   --channel <name>   update channel, default stable
   --artifact <name>  also probe one artifact. A bare name is read as a
                      desktop name; pass a lane to probe another, e.g.
-                     --artifact android/xchain-wallet-v0.336.0.apk
+                     --artifact android/partywallet-android-v0.336.0.apk
   -h, --help         print this and exit 0
 
 Probes FIVE pointers: desktop's four, plus the direct-APK lane's

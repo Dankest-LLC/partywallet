@@ -31,6 +31,7 @@ describe('PartyWallet mobile identity', () => {
         expect(android).toContain('applicationId "io.partywallet.app"');
         expect(wear).toContain("applicationId 'io.partywallet.app'");
         expect(xcode).toContain('PRODUCT_BUNDLE_IDENTIFIER = io.partywallet.app;');
+        expect(xcode).toContain('DEVELOPMENT_TEAM = 829JG9YLH3;');
         expect(xcode).not.toContain('PRODUCT_BUNDLE_IDENTIFIER = io.xchain.wallet.ios');
     });
 

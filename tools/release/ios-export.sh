@@ -56,7 +56,7 @@ Optional:
                       verifier reports the appID as UNCHECKED
 
 Output:
-  packages/mobile/ios/build/xchain-wallet-ios-<tag>.ipa, plus its SHA-256.
+  packages/mobile/ios/build/partywallet-ios-<tag>.ipa, plus its SHA-256.
   The name is fixed because expected-artifacts.txt matches on it.
 USAGE
         exit 0
@@ -91,7 +91,8 @@ elif [ -z "${APPLE_API_KEY:-}" ]; then
 fi
 : "${APPLE_API_KEY_ID:?APPLE_API_KEY_ID is required}"
 if [ -z "${APPLE_API_ISSUER:-}" ]; then
-    issuer_file="${XCHAIN_RELEASE_DIR:-$HOME/.xchain-release}/asc-issuer.txt"
+    # PartyWallet fork seam: Read App Store credentials from the PartyWallet custody root.
+    issuer_file="${XCHAIN_RELEASE_DIR:-$HOME/.partywallet-release}/asc-issuer.txt"
     if [ ! -f "$issuer_file" ]; then
         echo "ios-export: APPLE_API_ISSUER is unset and $issuer_file does not exist" >&2
         exit 1
@@ -230,7 +231,8 @@ if [ -z "$exported" ]; then
     exit 1
 fi
 
-target="$builddir/xchain-wallet-ios-${tag}.ipa"
+# PartyWallet fork seam: Name the App Store artifact for PartyWallet.
+target="$builddir/partywallet-ios-${tag}.ipa"
 mv "$exported" "$target"
 
 # The export re-signs, so three facts exist only here and could not have been

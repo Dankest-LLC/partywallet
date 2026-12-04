@@ -121,6 +121,7 @@ die() {
     exit "${code}"
 }
 
+# PartyWallet fork seam: Discover PartyWallet direct Android artifacts.
 usage() {
     cat <<'USAGE'
 android-applinks-verify.sh - is `xchain.io` actually App-Links verified
@@ -131,7 +132,7 @@ Usage:
 
 Options:
   --apk <path>     artifact to install (default: the newest
-                   release-artifacts/*/xchain-wallet-v*.apk)
+                   release-artifacts/*/partywallet-android-v*.apk)
   --no-provision   use whatever device is already attached; do not
                    install a system image, create an AVD or boot one
   --no-install     do not install the artifact (use for a Play-delivered
@@ -448,9 +449,9 @@ if [ -z "${APK}" ]; then APK="${XCHAIN_APPLINKS_APK:-}"; fi
 if [ -z "${APK}" ] && [ "${DO_INSTALL}" = "1" ]; then
     # One unambiguous candidate or none: guessing between two release
     # directories is how a verdict gets recorded against the wrong build.
-    APK="$(ls -1t "${WS_ROOT}"/release-artifacts/*/xchain-wallet-v*.apk 2>/dev/null | head -n1 || true)"
+    APK="$(ls -1t "${WS_ROOT}"/release-artifacts/*/partywallet-android-v*.apk 2>/dev/null | head -n1 || true)"
     if [ -z "${APK}" ]; then
-        die 6 "no artifact given and none found under release-artifacts/*/xchain-wallet-v*.apk; pass --apk"
+        die 6 "no artifact given and none found under release-artifacts/*/partywallet-android-v*.apk; pass --apk"
     fi
     say "artifact not given; using the newest staged one: ${APK}"
 fi

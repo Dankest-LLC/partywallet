@@ -87,8 +87,9 @@ assert.ok(
 // --- 2. Capacitor config ----------------------------------------------
 
 const capConfig = JSON.parse(readFileSync(join(mobile, 'capacitor.config.json'), 'utf8'));
-assert.equal(capConfig.appId, 'io.xchain.wallet.android',
-    'D1 (revised 2026-07-31): every shell carries its own suffix under the io.xchain.wallet parent');
+// PartyWallet fork seam: Assert the shared PartyWallet mobile application id.
+assert.equal(capConfig.appId, 'io.partywallet.app',
+    'PartyWallet mobile shells use the io.partywallet.app store identity');
 assert.equal(capConfig.webDir, 'www', 'webDir is the staged copy of the web build');
 assert.equal(
     capConfig.server?.androidScheme,
@@ -185,8 +186,8 @@ assert.match(variables, /minSdkVersion\s*=\s*26\b/, 'D2: minSdkVersion is 26');
 const appGradle = readFileSync(join(android, 'app', 'build.gradle'), 'utf8');
 assert.match(
     appGradle,
-    /applicationId "io\.xchain\.wallet\.android"/,
-    'D1 in the Gradle config too',
+    /applicationId "io\.partywallet\.app"/,
+    'PartyWallet application id is present in the Gradle config too',
 );
 assert.match(
     appGradle,
@@ -303,7 +304,7 @@ assert.match(
     /include ':wear'/,
     'the Android project includes the Wear application module',
 );
-assert.match(wearGradle, /applicationId 'io\.xchain\.wallet\.android'/);
+assert.match(wearGradle, /applicationId 'io\.partywallet\.app'/);
 assert.match(wearGradle, /applicationIdSuffix '\.debug'/);
 assert.match(wearGradle, /minSdk = 30\b/);
 assert.match(wearGradle, /compileSdk = rootProject\.ext\.compileSdkVersion/);
@@ -892,7 +893,7 @@ assert.equal(isAcceptableDeepLink('https://xchain.io/wallet/privacy/'), false);
 const assetlinks = JSON.parse(
     readFileSync(join(mobile, 'assetlinks.template.json'), 'utf8'),
 );
-assert.equal(assetlinks[0].target.package_name, 'io.xchain.wallet.android');
+assert.equal(assetlinks[0].target.package_name, 'io.partywallet.app');
 // The Play side is a LIST, and this assertion used to demand exactly 2 entries -
 // one Play slot plus K10. That was the same defect the PUBLISHED file had: a
 // key rotation was INEXPRESSIBLE, so no test and no diff could notice one.
@@ -1018,7 +1019,7 @@ assert.match(ceremony, /PROVENANCE\.txt/, 'every run records what it was built f
 // both that it refuses AND that it refuses HERE, before the keystore checks a
 // removed guard would fall through to.
 for (const [label, seed] of [
-    ['artifacts', (dir) => writeFileSync(join(dir, 'xchain-wallet-android-v0.336.0.aab'), 'x')],
+    ['artifacts', (dir) => writeFileSync(join(dir, 'partywallet-android-v0.336.0.aab'), 'x')],
     // Artifacts already moved out for signing, leaving only the record. sign.sh
     // hard-fails on an undeclared file in the staging directory, which is why
     // the record lives in records/ - so this is the ordinary post-signing
@@ -1194,8 +1195,8 @@ assert.match(ceremony, /if \[ -n "\$\{XCHAIN_BUILD_ANDROID_FULL:-\}" \]/,
 const expectedArtifacts = readFileSync(
     join(wsRoot, 'tools', 'release', 'expected-artifacts.txt'), 'utf8',
 );
-for (const glob of ['xchain-wallet-android-v*.aab', 'xchain-wallet-v*[0-9].apk',
-    'xchain-wallet-v*-full.apk']) {
+for (const glob of ['partywallet-android-v*.aab', 'partywallet-android-v*[0-9].apk',
+    'partywallet-android-v*-full.apk']) {
     assert.ok(
         expectedArtifacts.includes(glob),
         `the release manifest declares ${glob} (undeclared artifacts hard-fail sign.sh)`,
@@ -1435,8 +1436,8 @@ assert.ok(
 const declaredArtifacts = readFileSync(
     join(wsRoot, 'tools', 'release', 'expected-artifacts.txt'), 'utf8',
 );
-for (const pattern of ['xchain-wallet-android-v*.aab', 'xchain-wallet-v*[0-9].apk',
-    'xchain-wallet-v*-full.apk']) {
+for (const pattern of ['partywallet-android-v*.aab', 'partywallet-android-v*[0-9].apk',
+    'partywallet-android-v*-full.apk']) {
     assert.ok(declaredArtifacts.includes(pattern), `expected-artifacts declares ${pattern}`);
 }
 assert.ok(existsSync(join(wsRoot, 'tools', 'release', 'android-ceremony.sh')),
@@ -1472,7 +1473,7 @@ const shippedLanes = readFileSync(
 );
 assert.match(
     shippedLanes,
-    /^android\s+(SHIPPED|NOT-SHIPPED)\s+store-only\s+xchain-wallet-android-v\*\.aab\s+xchain-wallet-wear-v\*\.aab\s+xchain-wallet-v\*\[0-9\]\.apk\s*$/m,
+    /^android\s+(SHIPPED|NOT-SHIPPED)\s+store-only\s+partywallet-android-v\*\.aab\s+partywallet-wear-v\*\.aab\s+partywallet-android-v\*\[0-9\]\.apk\s*$/m,
     'shipped-lanes.txt declares the android lane with the phone AAB, Wear AAB, and direct APK',
 );
 // The feed column is asserted, not merely tolerated. Play is its
@@ -1490,7 +1491,7 @@ assert.match(
 // declaration and the ceremony land together instead of in a forced order.
 assert.match(
     shippedLanes,
-    /^android-full\s+(SHIPPED|NOT-SHIPPED)\s+store-only\s+xchain-wallet-v\*-full\.apk\s*$/m,
+    /^android-full\s+(SHIPPED|NOT-SHIPPED)\s+store-only\s+partywallet-android-v\*-full\.apk\s*$/m,
     'the full-feature APK is declared as its own lane, not as a third android glob',
 );
 // The two assertions that used to sit here pinned the runbook's own mention

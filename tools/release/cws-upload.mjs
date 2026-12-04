@@ -70,7 +70,8 @@ import { classifyPinnedSignature } from './gpg-signature-status.mjs';
 // The one value in this repo that only an observed signing run can write
 // (verify-release-key.sh drove the real pipeline to set it). It is not a
 // publication channel for the fingerprint - SECURITY.md and
-// https://xchain.io/security are the two channels - it is the in-repo copy
+// PartyWallet fork seam: Point release-key guidance at PartyWallet security.
+// https://partywallet.io/security is the public channel; this is the in-repo copy
 // verify.sh already reads, so both readers of a manifest signature bind to
 // the same key.
 const PIN_FILE = fileURLToPath(new URL('./pins/release-key-pin.json', import.meta.url));
@@ -380,7 +381,7 @@ export async function checkProvenance({
                 + ` (via ${pin.source}).\n`
                 + '  A good signature from an unknown key is not a verification; this project has three\n'
                 + '  GPG keys in its orbit and they are not interchangeable. Set XCHAIN_VERIFY_KEY to the\n'
-                + '  fingerprint published at https://xchain.io/security, or run from a checkout carrying\n'
+                + '  fingerprint published at https://partywallet.io/security, or run from a checkout carrying\n'
                 + '  tools/release/pins/release-key-pin.json.';
         } else {
             // manifestText, not `manifest`: the signature has to cover the

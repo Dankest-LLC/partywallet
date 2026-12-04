@@ -55,16 +55,17 @@ installer on the feed.
 - `*.dmg` / `*mac*.zip`     - desktop macOS (x64 + arm64)
 - `*.exe` / `*win*.zip`     - desktop Windows (x64 + arm64)
 - `*.AppImage` / `*.deb`    - desktop Linux (x64 + arm64)
-- `xchain-wallet-extension-vX.Y.Z.zip`  - extension store bundle (its
+<!-- PartyWallet fork seam: Document PartyWallet release artifact names. -->
+- `partywallet-extension-vX.Y.Z.zip`    - extension store bundle (its
   `manifest.json` permissions, `host_permissions`, and content-script
   matches are frozen against `packages/extension/docs/manifest-freeze.json`
   and gated in `pnpm test:smoke`; see that file and
   the [manual QA checklist](https://docs.xchain.io/components/wallet/release/qa-checklist) "Chrome Web Store release provenance" for the
   human diff step the freeze gate cannot replace)
-- `xchain-wallet-web-vX.Y.Z.tar.gz`     - static web SPA bundle
-- `xchain-wallet-android-vX.Y.Z.aab`    - Play upload bundle (K9-signed)
-- `xchain-wallet-vX.Y.Z.apk`            - direct Android download (K10-signed)
-- `xchain-wallet-ios-vX.Y.Z.ipa`        - App Store upload (dormant)
+- `partywallet-web-vX.Y.Z.tar.gz`       - static web SPA bundle
+- `partywallet-android-vX.Y.Z.aab`      - Play upload bundle (K9-signed)
+- `partywallet-android-vX.Y.Z.apk`      - direct Android download (K10-signed)
+- `partywallet-ios-vX.Y.Z.ipa`          - App Store upload (dormant)
 
 The mobile names are declared but optional: the Capacitor shells are
 scoped post-v1.0 for both Android and iOS. They are pinned here so
@@ -378,7 +379,7 @@ still checking the signature and the tag anchor in full:
 ```bash
 bash tools/release/verify.sh --input ~/Downloads \
   --manifest ~/Downloads/v0.333.1.txt \
-  --artifact 'xchain-wallet-0.333.1-x86_64.AppImage'
+  --artifact 'partywallet-desktop-0.333.1-x86_64.AppImage'
 ```
 
 ### Which key signed it

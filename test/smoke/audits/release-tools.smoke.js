@@ -129,9 +129,10 @@ assert.ok(/§51/.test(readme), 'README cites §51');
 // The mobile names were missing from the convention (§3); both
 // shells are dormant, so the doc is the only place they are pinned until
 // ship.
-assert.ok(/xchain-wallet-android-vX\.Y\.Z\.aab/.test(readme),
+// PartyWallet fork seam: Assert PartyWallet artifact names across release tooling.
+assert.ok(/partywallet-android-vX\.Y\.Z\.aab/.test(readme),
     'README pins the Android artifact name');
-assert.ok(/xchain-wallet-ios-vX\.Y\.Z\.ipa/.test(readme),
+assert.ok(/partywallet-ios-vX\.Y\.Z\.ipa/.test(readme),
     'README pins the iOS artifact name');
 
 // --- A documented cron line must not arm a lane into a directory it cannot write ---
@@ -277,8 +278,8 @@ const git = (cwd, args) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'u
 
 const TAG = 'v9.9.9';
 const ARTIFACTS = [
-    'xchain-wallet-web-v9.9.9.tar.gz',
-    'xchain-wallet-extension-v9.9.9.zip',
+    'partywallet-web-v9.9.9.tar.gz',
+    'partywallet-extension-v9.9.9.zip',
     // Spaces are deliberate: electron-builder's defaults embed
     // productName ("XChain Wallet"), and the manifest + checksum
     // round trip has to survive them.
@@ -288,18 +289,18 @@ const ARTIFACTS = [
     // un-suffixed `Setup 9.9.9.exe` and an arch-less `-win.zip` is one the
     // gate once signed without complaint, and that is precisely the release
     // shape that strands every arm64 install.
-    'xchain-wallet-9.9.9-x64.dmg',
-    'xchain-wallet-9.9.9-arm64.dmg',
-    'xchain-wallet-9.9.9-x64-mac.zip',
-    'xchain-wallet-9.9.9-arm64-mac.zip',
-    'xchain-wallet-setup-9.9.9-x64.exe',
-    'xchain-wallet-setup-9.9.9-arm64.exe',
-    'xchain-wallet-9.9.9-x64-win.zip',
-    'xchain-wallet-9.9.9-arm64-win.zip',
-    'xchain-wallet-9.9.9-x86_64.AppImage',
-    'xchain-wallet-9.9.9-arm64.AppImage',
-    'xchain-wallet_9.9.9_amd64.deb',
-    'xchain-wallet_9.9.9_arm64.deb',
+    'partywallet-desktop-9.9.9-x64-mac.dmg',
+    'partywallet-desktop-9.9.9-arm64-mac.dmg',
+    'partywallet-desktop-9.9.9-x64-mac.zip',
+    'partywallet-desktop-9.9.9-arm64-mac.zip',
+    'partywallet-desktop-setup-9.9.9-x64.exe',
+    'partywallet-desktop-setup-9.9.9-arm64.exe',
+    'partywallet-desktop-9.9.9-x64-win.zip',
+    'partywallet-desktop-9.9.9-arm64-win.zip',
+    'partywallet-desktop-9.9.9-x86_64.AppImage',
+    'partywallet-desktop-9.9.9-arm64.AppImage',
+    'partywallet-desktop_9.9.9_amd64.deb',
+    'partywallet-desktop_9.9.9_arm64.deb',
     // The Android pair, because "complete" is not a fixed list: it is
     // whatever tools/release/shipped-lanes.txt currently says has users.
     // Android shipped in v0.336.0 (2026-08-06), so a release without these
@@ -307,11 +308,11 @@ const ARTIFACTS = [
     // case exists to prove sign.sh signs a complete set rather than to
     // preserve the shape of a release cut before any lane had shipped.
     // The next lane to flip adds its artifacts here in the same commit.
-    'xchain-wallet-android-v9.9.9.aab',
-    'xchain-wallet-wear-v9.9.9.aab',
-    'xchain-wallet-v9.9.9.apk',
+    'partywallet-android-v9.9.9.aab',
+    'partywallet-wear-v9.9.9.aab',
+    'partywallet-android-v9.9.9.apk',
     // android-full shipped in v0.341.3.
-    'xchain-wallet-v9.9.9-full.apk',
+    'partywallet-android-v9.9.9-full.apk',
 ];
 
 const work = mkdtempSync(join(tmpdir(), 'xc-rel-'));
@@ -568,7 +569,7 @@ try {
         // typed here, so the fixture cannot drift from the tag the cases sign
         // with. Same lesson as the comment above and one gate later: a fixture
         // has to be real enough for the gates that have learned to read it.
-        if (/^xchain-wallet-extension-v.*\.zip$/.test(name)) {
+        if (/^partywallet-extension-v.*\.zip$/.test(name)) {
             const v = /(\d+\.\d+\.\d+)/.exec(name)[1];
             writeFileSync(join(src, 'manifest.json'),
                 `${JSON.stringify({ manifest_version: 3, name: 'XChain Wallet', version: v }, null, 2)}\n`);
@@ -632,8 +633,8 @@ try {
         const dir = mkdtempSync(join(work, 'stage-'));
         for (const name of ARTIFACTS) {
             if (omit.includes(name)) continue;
-            if (/^xchain-wallet-web-v.*\.tar\.gz$/.test(name)
-                || /^xchain-wallet-extension-v.*\.zip$/.test(name)) {
+            if (/^partywallet-web-v.*\.tar\.gz$/.test(name)
+                || /^partywallet-extension-v.*\.zip$/.test(name)) {
                 realArchive(dir, name);
                 continue;
             }
@@ -661,9 +662,9 @@ try {
             writeFileSync(join(dir, name),
                 'version: 9.9.9\n'
                 + 'files:\n'
-                + '  - url: xchain-wallet-9.9.9.dmg\n'
+                + '  - url: partywallet-desktop-9.9.9.dmg\n'
                 + '    sha512: ZmFrZQ==\n'
-                + 'path: xchain-wallet-9.9.9.dmg\n'
+                + 'path: partywallet-desktop-9.9.9.dmg\n'
                 + 'sha512: ZmFrZQ==\n'
                 + "releaseDate: '2026-07-31T00:00:00.000Z'\n");
         }
@@ -748,8 +749,8 @@ try {
     //    is internally perfect and describes a release that never built.
     {
         const r = sh(signArgs(stage([], [
-            'xchain-wallet-setup-9.9.9-x64.exe',
-            'xchain-wallet-setup-9.9.9-arm64.exe',
+            'partywallet-desktop-setup-9.9.9-x64.exe',
+            'partywallet-desktop-setup-9.9.9-arm64.exe',
         ])), { env: gateEnv });
         check('sign.sh refuses a partial artifact set', r.status === 1, `exit ${r.status}`);
         check('sign.sh names the unmatched required pattern',
@@ -761,7 +762,7 @@ try {
     //    a non-goal (§7), so one appearing here means delta metadata
     //    would be served but never verified.
     {
-        const r = sh(signArgs(stage(['xchain-wallet-9.9.9-arm64.dmg.blockmap'])), { env: gateEnv });
+        const r = sh(signArgs(stage(['partywallet-desktop-9.9.9-arm64-mac.dmg.blockmap'])), { env: gateEnv });
         check('sign.sh refuses an undeclared artifact', r.status === 1, `exit ${r.status}`);
         check('sign.sh names the undeclared file',
             /UNDECLARED.*blockmap/.test(r.stderr), r.stderr);
@@ -787,7 +788,7 @@ try {
             r.status === 1, `exit ${r.status}: ${r.stderr}`);
         check('sign.sh names the artifacts whose version disagrees with the tag',
             /does not match the staged artifacts/.test(r.stderr)
-            && /xchain-wallet-web-v9\.9\.9\.tar\.gz/.test(r.stderr), r.stderr);
+            && /partywallet-web-v9\.9\.9\.tar\.gz/.test(r.stderr), r.stderr);
         // The other direction, or "always refuse" would satisfy the above.
         const ok = sh(signArgs(stage()), { env: gateEnv });
         check('sign.sh does NOT refuse the matching tag on that account',
@@ -796,7 +797,7 @@ try {
 
     // 7b. THE CHECK ABOVE READS THE NAME, AND A NAME IS A `cp` AWAY FROM
     // BEING ANYTHING. Driven on the real thing rather than
-    //     reasoned about: the CI-built xchain-wallet-extension-v0.336.0.zip
+    //     reasoned about: the CI-built partywallet-extension-v0.336.0.zip
     //     from release run 31072271075, copied to a v0.337.0 filename, passed
     //     every gate in this pipeline and was hashed into the manifest.
     //
@@ -809,7 +810,7 @@ try {
     //     rogue-publish signal - raised by the release that was legitimate.
     {
         const dir = stage();
-        const zip = readdirSync(dir).find((n) => /^xchain-wallet-extension-v.*\.zip$/.test(n));
+        const zip = readdirSync(dir).find((n) => /^partywallet-extension-v.*\.zip$/.test(n));
         assert.ok(zip, 'the staging fixture no longer contains an extension zip to rewrite');
         const src = mkdtempSync(join(work, 'stalezip-'));
         writeFileSync(join(src, 'app.js'), 'throw new Error("CONTRACT_LINT_FAILED");\n');
@@ -1004,7 +1005,7 @@ try {
 
         // A tampered artifact, manifest untouched.
         writeFileSync(manifestPath, manifest);
-        writeFileSync(join(dir, 'xchain-wallet-9.9.9-x86_64.AppImage'), 'malware\n');
+        writeFileSync(join(dir, 'partywallet-desktop-9.9.9-x86_64.AppImage'), 'malware\n');
         const tampered = sh([VERIFY, '--input', dir, '--tag', TAG, '--no-sig'], { env });
         check('verify.sh catches a tampered artifact', tampered.status === 1,
             `${tampered.stdout}${tampered.stderr}`);
@@ -1206,11 +1207,11 @@ for (const [status, pattern] of expectedRows) {
     assert.ok(pattern && pattern.length > 0, 'expected-artifacts.txt row has a pattern');
 }
 const requiredPats = expectedRows.filter(([s]) => s === 'required').map(([, p]) => p);
-for (const pat of ['xchain-wallet-web-v*.tar.gz', 'xchain-wallet-extension-v*.zip']) {
+for (const pat of ['partywallet-web-v*.tar.gz', 'partywallet-extension-v*.zip']) {
     assert.ok(requiredPats.includes(pat), `expected-artifacts.txt requires ${pat}`);
 }
 const optionalPats = expectedRows.filter(([s]) => s === 'optional').map(([, p]) => p);
-for (const pat of ['xchain-wallet-android-v*.aab', 'xchain-wallet-ios-v*.ipa']) {
+for (const pat of ['partywallet-android-v*.aab', 'partywallet-ios-v*.ipa']) {
     assert.ok(optionalPats.includes(pat),
         `expected-artifacts.txt declares the dormant mobile artifact ${pat}`);
 }

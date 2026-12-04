@@ -308,21 +308,23 @@ jobs:
         run: |
           set -euo pipefail
           V="${{ needs.verify-tag.outputs.version }}"
+          # PartyWallet fork seam: Name web artifacts for PartyWallet.
           tar --sort=name --owner=0 --group=0 --numeric-owner \
               --mtime="@${SOURCE_DATE_EPOCH}" \
-              -czf "xchain-wallet-web-${V}.tar.gz" -C packages/web/dist .
+              -czf "partywallet-web-${V}.tar.gz" -C packages/web/dist .
       - name: Package extension zip
         run: |
           set -euo pipefail
           V="${{ needs.verify-tag.outputs.version }}"
-          (cd packages/extension/dist && zip -qrX "../../../xchain-wallet-extension-${V}.zip" .)
+          # PartyWallet fork seam: Name extension artifacts for PartyWallet.
+          (cd packages/extension/dist && zip -qrX "../../../partywallet-extension-${V}.zip" .)
 
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-web-extension
           path: |
-            xchain-wallet-web-*.tar.gz
-            xchain-wallet-extension-*.zip
+            partywallet-web-*.tar.gz
+            partywallet-extension-*.zip
           if-no-files-found: error
 
   desktop-linux:
@@ -1204,7 +1206,8 @@ jobs:
         if: env.ASC_KEY_ID != ''
         with:
           name: mobile-ios
-          path: packages/mobile/ios/build/xchain-wallet-ios-*.ipa
+          # PartyWallet fork seam: Upload PartyWallet App Store artifacts.
+          path: packages/mobile/ios/build/partywallet-ios-*.ipa
           if-no-files-found: error
 
   # Tells the maintainer, in the run's own output, exactly what §6 asks

@@ -79,7 +79,7 @@
 #   --tag <vX.Y.Z>        release this manifest must claim to describe
 #                         (default XCHAIN_RELEASE_TAG)
 #   --zip-name <name>     override the expected zip filename (default
-#                         xchain-wallet-extension-<tag>.zip)
+#                         partywallet-extension-<tag>.zip)
 #   --unpacked-dir <dir>  a directory already holding the store-served,
 #                         unpacked item (see above)
 #   --crx <file>          a raw CRX3 file to unpack and compare instead
@@ -137,14 +137,15 @@ fi
 if [[ -z "$TAG" ]]; then TAG="${XCHAIN_RELEASE_TAG:-}"; fi
 if [[ -z "$TAG" && -z "$ZIP_NAME" ]]; then
     echo "verify-store.sh: --tag <vX.Y.Z> (or XCHAIN_RELEASE_TAG), or --zip-name, is required" >&2
-    echo "  --tag names the reference zip (xchain-wallet-extension-<tag>.zip) and is" >&2
+    echo "  --tag names the reference zip (partywallet-extension-<tag>.zip) and is" >&2
     echo "  passed through to verify.sh's tag-anchor check; --zip-name alone works" >&2
     echo "  only against an unsigned/local manifest that carries no tag anchor" >&2
     echo "  (verify.sh --recompute), same as verify.sh itself." >&2
     exit 2
 fi
 
-if [[ -z "$ZIP_NAME" ]]; then ZIP_NAME="xchain-wallet-extension-${TAG}.zip"; fi
+# PartyWallet fork seam: Verify PartyWallet extension artifacts by default.
+if [[ -z "$ZIP_NAME" ]]; then ZIP_NAME="partywallet-extension-${TAG}.zip"; fi
 
 if [[ -z "$UNPACKED_DIR" && -z "$CRX_FILE" ]]; then
     echo "verify-store.sh: one of --unpacked-dir or --crx is required." >&2

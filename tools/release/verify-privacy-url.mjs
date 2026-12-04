@@ -87,8 +87,8 @@
 // Rather than weaken the fetch into something that guesses, this takes real
 // output the same way verify-store.sh takes an operator's real store unpack:
 //
-//   curl -sS -o /tmp/policy.html --resolve xchain.io:443:<origin-ip> \
-//        https://xchain.io/wallet/privacy/
+//   curl -sS -o /tmp/policy.html --resolve partywallet.io:443:<origin-ip> \
+//        https://partywallet.io/privacy/
 //   node tools/release/verify-privacy-url.mjs --html /tmp/policy.html
 //
 // That proves the BYTES are the current policy. It proves nothing about
@@ -142,7 +142,8 @@ import { isInvokedDirectly } from './is-invoked-directly.mjs';
 const here = dirname(fileURLToPath(import.meta.url));  // tools/release
 
 // D5, decided 2026-07-31. Trailing slash is the canonical form; see header.
-export const DEFAULT_URL = 'https://xchain.io/wallet/privacy/';
+// PartyWallet fork seam: Verify the PartyWallet privacy policy.
+export const DEFAULT_URL = 'https://partywallet.io/privacy/';
 // The wallet's prose docs moved into the sibling
 // xchain-documentation repo, which is checked out beside this one. Resolved
 // from this script's own location rather than cwd, so it holds wherever the
@@ -649,8 +650,8 @@ Cloudflare blocks the host you are on. It no longer blocks by default:
 Super Bot Fight Mode was turned off, measured 2026-08-02, so prefer
 the plain live run. Get supplied bytes from the origin, bypassing the edge:
 
-  curl -sS -o /tmp/policy.html --resolve xchain.io:443:<origin-ip> \
-       https://xchain.io/wallet/privacy/
+  curl -sS -o /tmp/policy.html --resolve partywallet.io:443:<origin-ip> \
+       https://partywallet.io/privacy/
 
 or save the page from a browser. It proves the bytes are the current
 policy, not that the URL is reachable; check that separately.

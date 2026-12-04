@@ -154,7 +154,8 @@ trap 'rm -rf "$PROBE_DIR"' EXIT
 # the flag has nothing else to find.
 mkdir -p "$PROBE_DIR/stage" "$PROBE_DIR/bundle" "$PROBE_DIR/empty"
 printf 'throw new Error("CONTRACT_LINT_FAILED");\n' > "$PROBE_DIR/bundle/app.js"
-tar czf "$PROBE_DIR/stage/xchain-wallet-web-v0.0.0-probe.tar.gz" \
+# PartyWallet fork seam: Probe the PartyWallet web artifact pattern.
+tar czf "$PROBE_DIR/stage/partywallet-web-v0.0.0-probe.tar.gz" \
     -C "$PROBE_DIR/bundle" . 2>/dev/null
 
 takes_artifacts() {

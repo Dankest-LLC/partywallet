@@ -763,7 +763,9 @@ const check = (over) => assertRecord({
                 '--from', '0.333.0', '--by', 'Test Person']);
             assert.notEqual(refused.status, 0, `attest must refuse ${lane.id}: its device is a runner`);
             assert.match(refused.stderr, /is a CI runner, which cannot be where a\s+person watches a swap/);
-            const cover = rehearse(['coverage', '--records', join(work, 'none')]);
+            // PartyWallet fork seam: an unreadable lane list demands every lane, whatever this fork has shipped.
+            const cover = rehearse(['coverage', '--records', join(work, 'none'),
+                '--lanes-file', join(work, 'no-lane-list.txt')]);
             assert.match(cover.stdout, new RegExp(`${lane.id}\\s+device .*BLOCKED, the named device is a CI runner`));
             assert.match(cover.stdout, new RegExp(`never had an observed swap: .*${lane.id}`));
         }
@@ -1015,7 +1017,9 @@ const check = (over) => assertRecord({
     assert.equal(missing.status, 1);
     assert.match(missing.stderr, /no rehearsal record/);
 
-    const coverage = cli('coverage', '--records', join(work, 'no-records'));
+    // PartyWallet fork seam: an unreadable lane list demands every lane, whatever this fork has shipped.
+    const coverage = cli('coverage', '--records', join(work, 'no-records'),
+        '--lanes-file', join(work, 'no-lane-list.txt'));
     assert.equal(coverage.status, 1, 'no lane has been swapped, so coverage fails');
     assert.match(coverage.stdout, /mac-arm64\s+device MacBook Pro M3 Max/,
         'a lane with hardware is reported as hardware-ready but unrehearsed');
@@ -1031,7 +1035,7 @@ const check = (over) => assertRecord({
             writeFileSync(join(records, 'REHEARSAL-v0.337.2.json'), JSON.stringify({
                 ...baseRecord, swaps: lanes.map((lane) => ({ lane, device: 'bench', at: '2026-10-01T00:00:00Z' })),
             }));
-            return cli('coverage', '--records', records);
+            return cli('coverage', '--records', records, '--lanes-file', join(work, 'no-lane-list.txt'));
         };
         const waived = coverWith(shipped);
         assert.equal(waived.status, 0, `only the unwitnessable mac-x64 is unswapped:\n${waived.stdout}`);

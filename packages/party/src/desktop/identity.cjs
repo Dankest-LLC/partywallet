@@ -17,6 +17,7 @@ function applyPartyDesktopIdentity(config, { stagingFeedUrl = null } = {}) {
     ];
 
     config.mac.artifactName = 'partywallet-desktop-${version}-${arch}-mac.${ext}';
+    config.dmg.artifactName = config.mac.artifactName;
     config.mas.artifactName = 'partywallet-desktop-${version}-${arch}-mas.${ext}';
     config.win.artifactName = 'partywallet-desktop-${version}-${arch}-win.${ext}';
     config.nsis.artifactName = 'partywallet-desktop-setup-${version}-${arch}.${ext}';
@@ -32,6 +33,7 @@ function applyPartyDesktopIdentity(config, { stagingFeedUrl = null } = {}) {
     config.appImage.artifactName = 'partywallet-desktop-${version}-${arch}.${ext}';
     config.deb.artifactName = 'partywallet-desktop_${version}_${arch}.${ext}';
     config.snapcraft.artifactName = 'partywallet-desktop_${version}_${arch}.${ext}';
+    config.snapcraft.name = 'partywallet';
     config.snapcraft.core24.summary = 'Self-custodial PartyWallet desktop wallet';
 
     config.publish[0].url = stagingFeedUrl || PARTY_DESKTOP_FEED_URL;

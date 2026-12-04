@@ -51,6 +51,7 @@ describe('PartyWallet desktop identity', () => {
 
     it('uses PartyWallet artifacts and release hosts', () => {
         expect(config.mac.artifactName).toMatch(/^partywallet-desktop-/);
+        expect(config.dmg.artifactName).toBe(config.mac.artifactName);
         expect(config.mas.artifactName).toMatch(/^partywallet-desktop-/);
         expect(config.win.artifactName).toMatch(/^partywallet-desktop-/);
         expect(config.nsis.artifactName).toMatch(/^partywallet-desktop-/);
@@ -58,6 +59,7 @@ describe('PartyWallet desktop identity', () => {
         expect(config.appImage.artifactName).toMatch(/^partywallet-desktop-/);
         expect(config.deb.artifactName).toMatch(/^partywallet-desktop_/);
         expect(config.snapcraft.artifactName).toMatch(/^partywallet-desktop_/);
+        expect(config.snapcraft.name).toBe('partywallet');
         expect(config.publish[0].url).toBe('https://releases.partywallet.io/desktop/');
         expect(partyReleaseFeed.PARTY_RELEASE_FEED_BASE_URL).toBe('https://releases.partywallet.io/');
         expect(partyReleaseFeed.PARTY_RELEASES_HOST).toBe('releases.partywallet.io');

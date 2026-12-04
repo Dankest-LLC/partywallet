@@ -490,7 +490,7 @@ const WEAR_README_PHRASES = [
     'complication',
     'QR',
     'Hide amounts',
-    'XChain Wallet Android app',
+    'PartyWallet Android app',
 ];
 
 export function wearListingProblems({ readme, screenshots }) {

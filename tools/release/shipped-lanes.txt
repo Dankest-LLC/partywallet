@@ -88,7 +88,9 @@
 # also swallowed the full-feature APK below, silently labelling it `store`.
 # This row must keep spelling the glob exactly as that file does, because a
 # glob here that no row there declares is a hard failure by design.
-android   SHIPPED      store-only  xchain-wallet-android-v*.aab xchain-wallet-wear-v*.aab xchain-wallet-v*[0-9].apk
+# PartyWallet fork seam: Reset shipped state to PartyWallet history.
+# PartyWallet is NOT-SHIPPED here; the XChain history above does not describe PartyWallet releases.
+android   NOT-SHIPPED  store-only  partywallet-android-v*.aab partywallet-wear-v*.aab partywallet-android-v*[0-9].apk
 
 # The second direct APK (operator answer 2026-08-07): the same tag
 # built at the `default` profile and signed by K10, for the audience that
@@ -108,25 +110,30 @@ android   SHIPPED      store-only  xchain-wallet-android-v*.aab xchain-wallet-we
 # behind rather than a smaller release. The ceremony leg that builds it is
 # still opt-in behind XCHAIN_BUILD_ANDROID_FULL=1; a ceremony run without it
 # yields a set that signs only as a partial `--lane android` release.
-android-full SHIPPED     store-only  xchain-wallet-v*-full.apk
+# PartyWallet is NOT-SHIPPED here; the XChain history above does not describe PartyWallet releases.
+android-full NOT-SHIPPED store-only  partywallet-android-v*-full.apk
 
 # iOS. Store-bound only; there is no direct-install lane on that
 # platform, so this row is one glob and always will be.
-ios       NOT-SHIPPED  store-only  xchain-wallet-ios-v*.ipa
+# PartyWallet is NOT-SHIPPED here; the XChain history above does not describe PartyWallet releases.
+ios       NOT-SHIPPED  store-only  partywallet-ios-v*.ipa
 
 # Mac App Store. Blocked on Apple Developer Program enrollment
 # and the distribution certificates that follow it.
-mas       NOT-SHIPPED  store-only  *-mas.pkg
+# PartyWallet is NOT-SHIPPED here; the XChain history above does not describe PartyWallet releases.
+mas       NOT-SHIPPED  store-only  partywallet-desktop-*-mas.pkg
 
 # Microsoft Store (§15). Opt-in behind
 # XCHAIN_BUILD_APPX=1 and the Partner Center identity does not exist yet.
-msstore   NOT-SHIPPED  store-only  *-appx.appx
+# PartyWallet is NOT-SHIPPED here; the XChain history above does not describe PartyWallet releases.
+msstore   NOT-SHIPPED  store-only  partywallet-desktop-*-appx.appx
 
 # Snap Store (§16). Opt-in behind XCHAIN_BUILD_SNAP=1 and
 # the Snapcraft store account does not exist yet (ceremony: account +
 # reserved name + exported login). Flip to SHIPPED in the commit that
 # records the first store upload.
-snap      NOT-SHIPPED  store-only  *.snap
+# PartyWallet is NOT-SHIPPED here; the XChain history above does not describe PartyWallet releases.
+snap      NOT-SHIPPED  store-only  partywallet-desktop_*.snap
 
 # Chrome Web Store. THE ODD ONE OUT, and the reason it belongs
 # here is worth stating, because the shape of every other row above is
@@ -154,10 +161,11 @@ snap      NOT-SHIPPED  store-only  *.snap
 # release. The signature class of its glob is `none`, so a partial
 # manifest scoped to this lane demands no OS code signature; Chrome signs
 # the item itself, with a key the store holds and we never see.
-extension NOT-SHIPPED  store-only  xchain-wallet-extension-v*.zip
+# PartyWallet is NOT-SHIPPED here; the XChain history above does not describe PartyWallet releases.
+extension NOT-SHIPPED  store-only  partywallet-extension-v*.zip
 
 # PartyWallet ships its web app from this lane (deploy-web.sh to wallet.partywallet.io, no updater feed).
-web       SHIPPED      store-only  xchain-wallet-web-v*.tar.gz
+web       SHIPPED      store-only  partywallet-web-v*.tar.gz
 
 # THE DESKTOP LANES (operator answer to dq-11, 2026-08-11), and
 # they are here for the same reason the extension row above is: sign.sh
@@ -210,6 +218,9 @@ web       SHIPPED      store-only  xchain-wallet-web-v*.tar.gz
 # since that release, so every later full release must carry all four Windows
 # artifacts and satisfy their payload, Authenticode, pointer, and rehearsal
 # gates.
-mac       SHIPPED      updater     *.dmg *mac*.zip
-linux     SHIPPED      updater     *.AppImage *.deb
-windows   SHIPPED      updater     *.exe *win*.zip
+# PartyWallet is NOT-SHIPPED here; the XChain history above does not describe PartyWallet releases.
+mac       NOT-SHIPPED  updater     partywallet-desktop-*mac.dmg partywallet-desktop-*mac.zip
+# PartyWallet is NOT-SHIPPED here; the XChain history above does not describe PartyWallet releases.
+linux     NOT-SHIPPED  updater     partywallet-desktop-*.AppImage partywallet-desktop_*.deb
+# PartyWallet is NOT-SHIPPED here; the XChain history above does not describe PartyWallet releases.
+windows   NOT-SHIPPED  updater     partywallet-desktop-setup-*.exe partywallet-desktop-*win.zip

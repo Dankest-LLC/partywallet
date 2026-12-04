@@ -783,7 +783,8 @@ for rel in "${BINARIES[@]}"; do
     fi
     case "$name" in
         *.tar.gz) sub="web" ;;
-        xchain-wallet-extension-*.zip) sub="extension" ;;
+        # PartyWallet fork seam: Route PartyWallet extension artifacts to their channel.
+        partywallet-extension-*.zip) sub="extension" ;;
         # Before this line the catch-all filed the Android APK under desktop/,
         # and the edge check below then verified that same wrong path and
         # passed, because it derives the URL the same way it derived the
@@ -820,7 +821,7 @@ if [[ "$EDGE_VERIFY" -eq 1 && -n "$PUBLIC_BASE" ]]; then
         [[ "$name" == *.aab ]] && continue
         case "$name" in
             *.tar.gz) sub="web" ;;
-            xchain-wallet-extension-*.zip) sub="extension" ;;
+            partywallet-extension-*.zip) sub="extension" ;;
             *.apk) sub="android" ;;
             *) sub="desktop" ;;
         esac
