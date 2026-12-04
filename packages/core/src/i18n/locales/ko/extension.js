@@ -17,11 +17,11 @@ const messages = {
         "이 요청을 로드할 수 없습니다. 이 창을 닫고 사이트에서 다시 시도하세요.",
     'extension.approval.unsupported': "지원되지 않는 승인 요청 유형입니다.",
     'extension.popup.checkingPage': "페이지 사용 가능 여부 확인 중…",
-    'extension.popup.unsupportedPage': "XChain Wallet는 이 페이지에 연결할 수 없습니다.",
+    'extension.popup.unsupportedPage': "XChain Wallet은 이 페이지에 연결할 수 없습니다.",
     'extension.popup.unsupportedPageHint': "지갑을 사용하려면 일반 웹사이트를 열어보세요.",
     'extension.approval.reject': "거부",
     'extension.approval.requestingSite': "요청 사이트",
-    'extension.approval.linkAnswer': "링크에서 열었습니다. 대답은 {origin}로 이동합니다.",
+    'extension.approval.linkAnswer': "링크에서 열었습니다. 응답은 {origin}(으)로 전송됩니다.",
     'extension.approval.invalidLinkTargets':
         "이 요청은 다른 사이트의 이름을 지정하므로 승인될 수 없습니다.",
 
@@ -40,14 +40,14 @@ const messages = {
     'extension.sign.noSignInAddress': "이 사이트에는 로그인할 수 있는 주소가 없습니다.",
     'extension.sign.providerSignInAs': "다음 계정으로 로그인",
     'extension.sign.providerNoSignInAddress': "이 사이트에는 로그인할 수 있는 주소가 없습니다.",
-    'extension.sign.passwordHint': "서명이 필요합니다. 비밀번호는 이 창 안에서만 사용됩니다.",
+    'extension.sign.passwordHint': "서명하려면 비밀번호가 필요합니다. 비밀번호는 이 창 안에서만 사용됩니다.",
     'extension.sign.feeSetBySite': "사이트에서 설정{rate}",
     'extension.sign.alwaysAllow':
         "이 사이트를 항상 허용하세요. 연결된 사이트에서 이를 취소할 수 있습니다.",
     'extension.sign.warningNoun.message': "메시지",
     'extension.sign.signingPaths': "서명 경로",
     'extension.sign.psbtMissing': "이 요청에는 서명할 거래가 없습니다.",
-    'extension.sign.signInTo': "로그인",
+    'extension.sign.signInTo': "로그인 대상:",
     'extension.sign.warningNoun.signIn': "로그인",
     'extension.sign.anotherDevice': "{origin}에서 다른 장치에 로그인 중입니다.",
     'extension.sign.oneTimeCode': "일회용 코드",
@@ -56,11 +56,11 @@ const messages = {
     'extension.sign.trustSource': "출처를 신뢰할 수 있는 경우에만 승인하세요.",
     'extension.sign.agentAccount': "에이전트 계정",
     'extension.sign.coSignerAccount': "공동 서명자 계정",
-    'extension.sign.policyRefusal': "동의하더라도 공동 서명자는 이를 거부합니다.",
+    'extension.sign.policyRefusal': "승인하더라도 공동 서명자는 이를 거부합니다.",
     'extension.sign.confirmThreshold':
         "정책 확인 임계값 초과: 승인하기 전에 신중하게 검토하세요.",
     'extension.sign.clockWarning':
-        "이 기기의 시계가 예상치 못한 방식으로 이동하여 지출 기간이 왜곡될 수 있습니다. 날짜와 시간을 확인하신 후 승인해주세요.",
+        "이 기기의 시계가 예기치 않게 변경되어 지출 시간 범위가 어긋날 수 있습니다. 승인하기 전에 날짜와 시간을 확인하세요.",
 
     'extension.connection.unableToReconnect': "다시 연결할 수 없습니다.",
     'extension.connection.reconnectingToWallet': "지갑에 다시 연결하는 중…",

@@ -12,7 +12,7 @@ const messages = {
     'mySwaps.row.open': "스왑 #{index} 열기: {give} 제공, {get} 받기, {status}",
     'mySwaps.row.index': "#{index}",
     'mySwaps.row.title': "{amount} 스왑",
-    'mySwaps.row.for': "{amount}에",
+    'mySwaps.row.for': "대가로 {amount}",
     'mySwaps.ring.filled': "{percent}% 체결됨",
     'mySwaps.detail.swapping': "스왑 중",
     'mySwaps.detail.matches': "체결",
