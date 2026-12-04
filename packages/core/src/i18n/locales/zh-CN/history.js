@@ -109,7 +109,7 @@ const messages = {
     'history.group.yesterday': '昨天',
     'history.summary.launched': '已发行 {tick}',
     'history.summary.launchedSupply': '已发行 {tick}（供应量 {supply}）',
-    'history.summary.dispenser': '{count, plural, one {{source} 的发放器：# 次发放} other {{source} 的发放器：# 次发放}}',
+    'history.summary.dispenser': '{count, plural, one {{source} 的自动售卖器：# 次发放} other {{source} 的自动售卖器：# 次发放}}',
     'history.summary.orderFills': '{count, plural, one {限价订单：# 次成交} other {限价订单：# 次成交}}',
     'history.summary.batch': '{count, plural, one {批量操作：# 项操作} other {批量操作：# 项操作}}',
     'history.summary.link': '跨链关联：{peer} ↔ {leader}',

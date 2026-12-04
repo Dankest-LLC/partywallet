@@ -22,7 +22,7 @@ const messages = {
     'unbindForm.ownerPending': '等待钱包验证{tick}的当前所有者。',
     'unbindForm.classesRefreshing': '此网络的操作类别仍在刷新。请稍后重试。',
     'unbindForm.failed': '解绑失败。',
-    'unbindForm.networkHelp': '代币或地址及其控制器所在的链。来源地址和手续费均在此网络上。',
+    'unbindForm.networkHelp': '代币或地址及其控制器所在的链。来源地址和费用均在此网络上。',
     'unbindForm.from': '来源',
     'unbindForm.fromHelp': '签署此解绑操作的所有者地址。解绑代币需要代币所有者；解绑地址则使用该地址。',
     'unbindForm.choosePicker': '选择源地址',
@@ -45,13 +45,13 @@ const messages = {
     'unbindForm.memo': '备忘录',
     'unbindForm.none': '无',
     'unbindForm.summaryToken': '解绑{tick}的控制器（{actionClass}）',
-    'unbindForm.summaryAddress': '解除绑定地址控制器（{actionClass}）',
+    'unbindForm.summaryAddress': '解绑地址的控制器（{actionClass}）',
     'unbindForm.doneTitle': '解绑交易已广播。',
-    'unbindForm.doneMessage': '网络将很快删除控制器。',
+    'unbindForm.doneMessage': '网络将很快移除控制器。',
     'unbindForm.transactionId': '交易 ID',
     'unbindForm.noTokensTitle': '没有自有代币',
     'unbindForm.noTokensBody': '该钱包在该网络上拥有的代币出现在此处。',
-    'unbindForm.networkFee': '网络手续费：{amount} {coin}',
+    'unbindForm.networkFee': '网络费用：{amount} {coin}',
 };
 
 export default messages;
