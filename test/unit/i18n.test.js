@@ -70,7 +70,6 @@ const packageKeySources = import.meta.glob(
     [
         '../../packages/**/*.{js,jsx}',
         '!../../packages/core/src/i18n/locales/**',
-        '!../../packages/core/src/i18n/locales/en/**/*.test-only.js',
         // Build output holds minified copies of the same source; parsing it
         // adds nothing and times the test out after a local build.
         '!../../packages/**/dist/**',

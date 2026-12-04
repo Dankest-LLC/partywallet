@@ -29,10 +29,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
-const read = (p) => {
-    assert.ok(!p.endsWith('.test-only.js'), `refusing test-only fixture: ${p}`);
-    return readFileSync(join(root, p), 'utf8');
-};
+const read = (p) => readFileSync(join(root, p), 'utf8');
 
 // Minimal document stub so applyLocale() can set dir/lang. Installed
 // before importing the i18n module (it reads `document` lazily, but set

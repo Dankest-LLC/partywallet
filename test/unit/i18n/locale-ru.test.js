@@ -139,7 +139,6 @@ const englishNamespaceModules = import.meta.glob(
     [
         '../../../packages/core/src/i18n/locales/en/*.js',
         '!../../../packages/core/src/i18n/locales/en/index.js',
-        '!../../../packages/core/src/i18n/locales/en/**/*.test-only.js',
     ],
     { eager: true, import: 'default' },
 );
@@ -154,7 +153,7 @@ const englishScreenModules = import.meta.glob(
     [
         '../../../packages/core/src/i18n/locales/en/screens/*.js',
         '!../../../packages/core/src/i18n/locales/en/screens/index.js',
-        '!../../../packages/core/src/i18n/locales/en/**/*.test-only.js',
+        '!../../../packages/core/src/i18n/locales/en/screens/*.test-only.js',
     ],
     { eager: true, import: 'default' },
 );

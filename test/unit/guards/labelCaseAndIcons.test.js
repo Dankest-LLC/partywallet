@@ -44,7 +44,6 @@ const sources = import.meta.glob([
     '../../../packages/extension/src/**/*.jsx',
     '../../../packages/desktop/**/*.jsx',
     '!../../../packages/**/node_modules/**',
-    '!../../../packages/core/src/i18n/locales/en/**/*.test-only.js',
 ], { query: '?raw', import: 'default', eager: true });
 
 const PARSER_PLUGINS = ['jsx', 'importAssertions', 'topLevelAwait', 'classProperties'];

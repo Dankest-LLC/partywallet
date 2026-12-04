@@ -22,7 +22,6 @@ const sources = import.meta.glob([
     '../../../packages/extension/src/**/*.{js,jsx,mjs,cjs}',
     '../../../packages/desktop/**/*.{js,jsx,mjs,cjs}',
     '!../../../packages/desktop/node_modules/**',
-    '!../../../packages/core/src/i18n/locales/en/**/*.test-only.js',
 ], { query: '?raw', import: 'default', eager: true });
 
 // Consumers of the shared catalogue (left nav, tab bar, command registry) call
