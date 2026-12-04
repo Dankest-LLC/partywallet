@@ -50,6 +50,39 @@ const messages = {
     'onboarding.OnboardingStartDemoError': 'تعذّر بدء الوضع التجريبي.',
     'onboarding.OnboardingConfirmDemoClearedError': 'تعذّر التأكد من مسح المحفظة التجريبية. أعد التحميل وحاول مرة أخرى.',
     'onboarding.OnboardingClearDemoError': 'تعذّر مسح المحفظة التجريبية.',
+    'onboarding.importWalletAcknowledgeBackupWarning':
+        'أقرّ بتحذير النسخ الاحتياطي قبل استيراد هذا المفتاح الخاص.',
+    'onboarding.importWalletCouldntAllocateDrawingContext':
+        'تعذّر تخصيص سياق رسم ثنائي الأبعاد (2D).',
+    'onboarding.importWalletCouldntImportPrivateKey':
+        'تعذّر استيراد ذلك المفتاح الخاص. تحقق من المفتاح والشبكة، ثم {tryAgain}.',
+    'onboarding.importWalletTryAgainLower': 'حاول مرة أخرى',
+    'onboarding.importWalletCouldntLoadDroppedImage': 'تعذّر تحميل الصورة التي تم إفلاتها.',
+    'onboarding.importWalletCouldntReadFile':
+        'تعذّرت قراءة ذلك الملف. اختر ملفًا آخر وحاول مرة أخرى.',
+    'onboarding.importWalletCouldntReadQrCode':
+        'تعذّرت قراءة رمز QR من تلك الصورة. اختر صورة أخرى أو استخدم مسح QR.',
+    'onboarding.importWalletDroppedImageHasNoDimensions':
+        'لا تحتوي الصورة التي تم إفلاتها على أبعاد قابلة لفك الترميز.',
+    'onboarding.importWalletEnterRecoveryPhrase': 'أدخل عبارة الاسترداد.',
+    'onboarding.importWalletImageQrRequiresBarcodeDetector':
+        'يتطلب فك ترميز QR من صورة متصفحًا يدعم BarcodeDetector. جرّب Chrome أو Edge، أو استخدم زر مسح QR بدلاً من ذلك.',
+    'onboarding.importWalletImportedWallet': 'محفظة مستوردة',
+    'onboarding.importWalletNoQrCodeInDroppedImage':
+        'لم يتم العثور على رمز QR في الصورة التي تم إفلاتها. اختر صورة أخرى أو استخدم مسح QR.',
+    'onboarding.importWalletPasswordMinimumLength':
+        'يجب ألا تقل كلمة المرور عن {minimum} أحرف.',
+    'onboarding.importWalletPrivateKeyImportUnavailable':
+        'استيراد المفتاح الخاص غير متاح في واجهة التطبيق هذه.',
+    'onboarding.importWalletRestoredPublishedLabels':
+        '{labelState, select, both {تمت استعادة {contacts, plural, one {جهة اتصال واحدة} other {# من جهات الاتصال}} و{labels, plural, one {تسمية عنوان واحدة} other {# من تسميات العناوين}}} contacts {تمت استعادة {contacts, plural, one {جهة اتصال واحدة} other {# من جهات الاتصال}}} other {تمت استعادة {labels, plural, one {تسمية عنوان واحدة} other {# من تسميات العناوين}}}} من تسمياتك المنشورة.',
+    'onboarding.importWalletUnsupportedDroppedFile':
+        'يمكن إفلات الملفات النصية العادية (.txt / .asc) أو صور QR (.png / .jpg) فقط هنا.',
+    'onboarding.importWalletWalletImportedButCouldntContinue':
+        'تم استيراد المحفظة، لكن تعذّر على التطبيق المتابعة. حاول مرة أخرى.',
+    'onboarding.importWalletWalletNameMaximumLength':
+        'يجب ألا يتجاوز اسم المحفظة {maximum} حرفًا.',
+    'onboarding.importWalletWifPrivateKeyRequired': 'مفتاح WIF الخاص مطلوب.',
 };
 
 export default messages;
