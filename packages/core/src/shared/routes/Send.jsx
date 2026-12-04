@@ -77,6 +77,7 @@ import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g11.js';
+import '../../i18n/locales/en/screens/pinned02.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useSignerReady } from '../hooks/useSignerReady.js';
 import { useSettings } from '../hooks/useSettings.js';
@@ -961,14 +962,14 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             setMultiRecipients(restored);
             setAdvancedText(v.advancedText);
             multiListEditedRef.current = false;
-            setSendMode('advanced'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+            setSendMode('advanced'); // i18n-ignore: internal send mode
         } else if (v.sendMode === 'multi' || restored.length > 1) {
             // A draft saved before the tabs kept its extra recipients as
             // rows under the first; they open as Multi's list, all of them.
             setMultiRecipients(restored);
             if (typeof v.advancedText === 'string') setAdvancedText(v.advancedText);
             multiListEditedRef.current = true;
-            setSendMode('multi'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+            setSendMode('multi'); // i18n-ignore: internal send mode
         }
         setDraftPending(true);
     }, [draft, cancelMax, settings?.fiatCurrency]);
@@ -1286,16 +1287,14 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             const requestChainId = uriLib.safeChainIdParam(chainParam) || schemeChainId;
             const requestDescriptor = requestChainId ? chainRegistry.get(requestChainId) : null;
             const requestError = parts.required.length > 0
-                // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
-                ? 'This payment request requires a feature this wallet does not support.'
+                ? t('screen.send.paymentRequestUnsupportedFeature', undefined, 'This payment request requires a feature this wallet does not support.')
                 : (chainParam !== undefined && (
                     !requestChainId
                     || !requestDescriptor
                     || String(requestDescriptor.uriScheme || '').toLowerCase() !== detected.scheme
                     || !(addressesByChain?.[requestChainId]?.length > 0)
                 )
-                    // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
-                    ? 'This payment request names a network this wallet cannot use.'
+                    ? t('screen.send.paymentRequestUnsupportedNetwork', undefined, 'This payment request names a network this wallet cannot use.')
                     : null);
             if (requestError) {
                 setPastedRecipient(null);
@@ -1324,7 +1323,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             else if (assetChanged) setAmount('');
             if (assetChanged) {
                 setFiatAmount('');
-                setAmountInputMode('coin'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+                setAmountInputMode('coin'); // i18n-ignore: internal amount input mode
                 if (chainChanged) {
                     setExtraLegs([]);
                     setPerRecipientToken(false);
@@ -1384,7 +1383,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             if (assetChanged) {
                 if (tokenChanged) setTick(nextTick);
                 setFiatAmount('');
-                setAmountInputMode('coin'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+                setAmountInputMode('coin'); // i18n-ignore: internal amount input mode
                 if (chainChanged) {
                     setExtraLegs([]);
                     setPerRecipientToken(false);
@@ -1643,7 +1642,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     // field in a mode it can no longer convert, so fall back to coin entry.
     useEffect(() => {
         if (!amountFiatRate && amountInputMode === 'fiat') {
-            setAmountInputMode('coin'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+            setAmountInputMode('coin'); // i18n-ignore: internal amount input mode
             setFiatAmount('');
         }
     }, [amountFiatRate, amountInputMode]);
@@ -1660,7 +1659,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         cancelMax();
         if (amount) setAmount('');
         setFiatAmount('');
-        setAmountInputMode('coin'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+        setAmountInputMode('coin'); // i18n-ignore: internal amount input mode
         setExtraLegs((rows) => rows.map((row) => (sharesToken(row) ? { ...row, amount: '' } : row)));
         setAssetSwitchNotice(t('screen.send.tokenReset', undefined, 'Token changed. The amount was cleared because the new token may use different decimal places.'));
     }, [amount, extraLegs, perRecipientToken, tick, cancelMax]);
@@ -1679,7 +1678,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         const hadAmount = Boolean(amount) || extraLegs.length > 0;
         setAmount('');
         setFiatAmount('');
-        setAmountInputMode('coin'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+        setAmountInputMode('coin'); // i18n-ignore: internal amount input mode
         setExtraLegs([]);
         setPerRecipientToken(false);
         // Multi's rows were checked against the old network's addresses and
@@ -1780,7 +1779,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             : decimalStringFromSats(reduced, desc);
         cancelMax();
         setAmount(display);
-        setStage('form'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+        setStage('form'); // i18n-ignore: internal stage
     }, [amount, chainId, cancelMax]);
 
     // Latest-tick ref so the chainId effect below can preserve a
@@ -2591,7 +2590,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     const projectRecipients = useCallback((list) => {
         const [first, ...rest] = list;
         cancelMax();
-        setAmountInputMode('coin'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+        setAmountInputMode('coin'); // i18n-ignore: internal amount input mode
         setFiatAmount('');
         setPastedRecipient(null);
         setToError(null);
@@ -3003,8 +3002,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                             amount: decimalStringFromSats(leftBehindSats, descriptor),
                             ticker: tickerUpper,
                         })
-                        // i18n-ignore: test/unit/routes/Send.max.test.jsx pins it
-                        : 'The selected network fee uses the available balance, so Max cannot create a payment.')
+                        : t('screen.send.maxFeeUsesBalance', undefined, 'The selected network fee uses the available balance, so Max cannot create a payment.'))
                     : t('screen.send.maxBelowDust', {
                         amount: decimalStringFromSats(floor, descriptor),
                         ticker: tickerUpper,
@@ -3227,7 +3225,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             void openConfirmModal();
             return;
         }
-        setStage('review'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+        setStage('review'); // i18n-ignore: internal stage
     }
 
     const isHwSource = isDeviceAddressSource(fromAddress?.source);
@@ -3428,7 +3426,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 reportUndoHandoffOutcome('sent');
                 return;
             }
-            setStage('done'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+            setStage('done'); // i18n-ignore: internal stage
             haptic.success();
             setResult(res);
             clearUndoHold();
@@ -3445,7 +3443,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 clearUndoHold();
                 form.reset();
                 setPassword('');
-                setStage('form'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+                setStage('form'); // i18n-ignore: internal stage
                 showToast({ message: t('screen.send.cancelled', undefined, 'Transaction cancelled.') });
                 return;
             }
@@ -3530,7 +3528,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         }
         submitInFlightRef.current = true;
         holdIncomingLinks();
-        setStage('submitting'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+        setStage('submitting'); // i18n-ignore: internal stage
         setSubmitError(null);
         setSubmitErrorCause(null);
         try {
@@ -3579,7 +3577,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             recordLastUsedChain(messaging, chainId);
             draft.clear();
             if (!mountedRef.current) return;
-            setStage('done'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+            setStage('done'); // i18n-ignore: internal stage
             haptic.success();
             setResult(res);
             setPassword('');
@@ -3593,7 +3591,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             if (isHwSignBack(err)) {
                 setSubmitError(null);
                 setSubmitErrorCause(null);
-                setStage('review'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+                setStage('review'); // i18n-ignore: internal stage
                 return;
             }
             if (isUserCancel) {
@@ -3603,7 +3601,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 setSubmitError(null);
                 setSubmitErrorCause(null);
                 setPassword('');
-                setStage('form'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+                setStage('form'); // i18n-ignore: internal stage
                 showToast({ message: t('screen.send.cancelled', undefined, 'Transaction cancelled.') });
                 return;
             }
@@ -3612,7 +3610,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 setSubmitErrorCause(null);
                 setPanicNoticeKey((k) => k + 1);
                 setPassword('');
-                setStage('form'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+                setStage('form'); // i18n-ignore: internal stage
                 haptic.error();
                 return;
             }
@@ -3630,7 +3628,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     setSubmitError(null);
                     setSubmitErrorCause(null);
                     setPassword('');
-                    setStage('form'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+                    setStage('form'); // i18n-ignore: internal stage
                     haptic.error();
                     return;
                 }
@@ -3638,7 +3636,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 setSubmitError(message);
                 setSubmitErrorCause(humanizeError(err, 'send').cause);
             }
-            setStage('review'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+            setStage('review'); // i18n-ignore: internal stage
             haptic.error();
         } finally {
             submitInFlightRef.current = false;
@@ -3649,7 +3647,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         <PageHeader
             nested={stage === 'review' || stage === 'submitting'}
             onBack={stage === 'review'
-                ? () => { setSubmitError(null); setPassword(''); setStage('form'); } // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+                ? () => { setSubmitError(null); setPassword(''); setStage('form'); } // i18n-ignore: internal stage
                 : leaveGuard.guardedOnBack}
             backDisabled={stage === 'submitting'}
             // Back returns to whichever page opened Send (G06), so it names no page.
@@ -3991,7 +3989,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         const recipient = toAddress || null;
         const sendAnother = () => {
             cancelMax();
-            setStage('form'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+            setStage('form'); // i18n-ignore: internal stage
             setAmount('');
             setFiatAmount('');
             setToAddress('');
@@ -4005,9 +4003,9 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             setAdvancedText('');
             setAdvancedFileName('');
             multiListEditedRef.current = false;
-            setSendMode('single'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+            setSendMode('single'); // i18n-ignore: internal send mode
             setResult(null);
-            setContactSaveStage('idle'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+            setContactSaveStage('idle'); // i18n-ignore: internal contact-save stage
             setContactName('');
             setContactSaveError(null);
         };
@@ -4021,7 +4019,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 return;
             }
             contactSaveBusyRef.current = true;
-            setContactSaveStage('saving'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+            setContactSaveStage('saving'); // i18n-ignore: internal contact-save stage
             setContactSaveError(null);
             const entry = { chain: desc.coin, address: toAddress.trim(), label: '' };
             const existing = findContactByName(contacts, name);
@@ -4035,11 +4033,11 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                         ? current.map((contact) => contact.id === existing.id ? saved : contact)
                         : [...current, saved]);
                 }
-                setContactSaveStage('saved'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+                setContactSaveStage('saved'); // i18n-ignore: internal contact-save stage
             } catch {
                 if (!mountedRef.current) return;
                 setContactSaveError(t('screen.send.contactSaveFailed', undefined, "Couldn't save this contact. Check your connection and try again."));
-                setContactSaveStage('editing'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+                setContactSaveStage('editing'); // i18n-ignore: internal contact-save stage
             } finally {
                 contactSaveBusyRef.current = false;
             }
@@ -4194,7 +4192,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                                 icon={<Icon.XIcon />}
                                 disabled={contactSaveStage === 'saving'}
                                 onClick={() => {
-                                    setContactSaveStage('idle'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+                                    setContactSaveStage('idle'); // i18n-ignore: internal contact-save stage
                                     setContactName('');
                                     setContactSaveError(null);
                                 }}
@@ -4220,7 +4218,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                         <Button
                             variant="secondary"
                             icon={<Icon.SaveIcon />}
-                            onClick={() => setContactSaveStage('editing')} // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+                            onClick={() => setContactSaveStage('editing')} // i18n-ignore: internal contact-save stage
                         >
                             {t('send.saveRecipient.open')}
                         </Button>
@@ -4327,7 +4325,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             if (stage === 'submitting') return;
             setSubmitError(null);
             setPassword('');
-            setStage('form'); // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+            setStage('form'); // i18n-ignore: internal stage
         };
         return wrap(
             <FormPage
@@ -4342,7 +4340,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                             // would rewrite the first recipient behind its row.
                             sendMode === 'single' && submitErrorCause === 'insufficient_funds'
                                 && sourceBalance && parseFloat(sourceBalance.amount || '0') > 0
-                                ? { label: t('send.useMax'), onAction: () => { setStage('form'); onMax(); } } // i18n-ignore: test/unit/routes/Send.flow.test.jsx pins it
+                                ? { label: t('send.useMax'), onAction: () => { setStage('form'); onMax(); } } // i18n-ignore: internal stage
                                 : undefined
                         }
                     >
