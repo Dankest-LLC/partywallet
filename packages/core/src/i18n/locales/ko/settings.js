@@ -712,7 +712,7 @@ const messages = {
     'settings.contacts.importFileLabel': "연락처 가져오기(JSON 또는 CSV, 최대 2MB)",
     'settings.contacts.importFileHelp': "이 지갑에서 내보낸 연락처 파일을 선택하거나 입력란에 끌어다 놓으세요. 무엇이든 바뀌기 전에 확인하며, ID가 같은 연락처는 덮어씁니다.",
     'settings.contacts.importFilePlaceholder': "연락처 파일 선택",
-    'settings.contacts.importTypeRefused': "허용되지 않는 파일 형식입니다(연락처용 객체 표기 파일 또는 쉼표로 구분된 값 파일이 필요합니다).",
+    'settings.contacts.importTypeRefused': "허용되지 않는 파일 형식입니다(연락처용 제이슨 또는 시에스브이 파일이 필요합니다).",
     'settings.contacts.exportCsv': "CSV 내보내기…",
     'settings.contacts.skippedContacts': "건너뛴 연락처({length})",
     'settings.contacts.exportContactsPage': "연락처 내보내기",
