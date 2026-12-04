@@ -97,6 +97,17 @@ final class WatchScreenGalleryTests: XCTestCase {
         )
     }
 
+    func testGalleryStateBalanceScreensHaveDistinctBanners() {
+        XCTAssertEqual(
+            WatchGalleryFixture.balanceBanners(for: "locked", reachable: true),
+            [.locked]
+        )
+        XCTAssertEqual(
+            WatchGalleryFixture.balanceBanners(for: "unreachable", reachable: false),
+            [.unreachable]
+        )
+    }
+
     func testWritesGallery() throws {
         let fixtures = try XCTUnwrap(WatchFixtureFiles.directory())
         let output = try galleryDirectory()

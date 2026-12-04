@@ -125,9 +125,9 @@ struct WatchGalleryProductionScreen: View {
         case "not-set-up":
             NotSetUpScreen(textKey: "state.openWalletOnPhone")
         case "locked":
-            balances(mode: .fiat, reachable: true)
+            stateBalances(screen: screen, reachable: true)
         case "unreachable":
-            balances(mode: .fiat, reachable: false)
+            stateBalances(screen: screen, reachable: false)
         case "loading":
             BalancesScreen(
                 snapshot: nil,
@@ -155,6 +155,17 @@ struct WatchGalleryProductionScreen: View {
             setMode: { _ in },
             open: { _ in }
         )
+    }
+
+    private func stateBalances(screen: String, reachable: Bool) -> some View {
+        VStack(spacing: 0) {
+            StateBanners(banners: WatchGalleryFixture.balanceBanners(
+                for: screen,
+                reachable: reachable
+            ))
+            .padding(.horizontal, 8)
+            balances(mode: .fiat, reachable: reachable)
+        }
     }
 
     private func menu(waitingCount: Int) -> some View {
@@ -240,6 +251,17 @@ enum WatchGalleryFixture {
             hidden: screen == "hidden-amounts",
             rows: rows,
             capped: screen == "balances-capped"
+        )
+    }
+
+    static func balanceBanners(for screen: String, reachable: Bool) -> [WatchBanner] {
+        let snapshot = snapshot(for: screen)
+        return StateBannerRules.banners(
+            hasSnapshot: true,
+            session: snapshot.session,
+            reachable: reachable,
+            balancesAt: snapshot.balancesAt,
+            now: now
         )
     }
 
