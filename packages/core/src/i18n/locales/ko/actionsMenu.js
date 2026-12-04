@@ -29,7 +29,7 @@ const messages = {
     'actionsMenu.dispenserExplorerDescription': "토큰이나 주소로 열려 있는 디스펜서를 검색합니다.",
     'actionsMenu.dispensersListDescription': "내가 연 디스펜서를 확인하고 취소합니다.",
     'actionsMenu.dividendDescription': "토큰의 모든 보유자에게 보유량에 비례하여 배당금을 지급합니다.",
-    'actionsMenu.governancePollsDescription': "토큰 보유량에 따라 투표 가중치가 정해지는 설문조사를 만들고 투표하며 투표 가중치를 위임합니다.",
+    'actionsMenu.governancePollsDescription': "토큰 보유량에 따라 가중치가 정해지는 거버넌스 투표를 만들고 투표에 참여하며, 투표 가중치를 위임합니다.",
     'actionsMenu.groupSharedControl': "커뮤니티 및 공유 지갑",
     'actionsMenu.groupWalletTools': "지갑 도구",
     'actionsMenu.groupWorkflows': "게시 및 멀티체인",
