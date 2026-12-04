@@ -12,7 +12,7 @@ const messages = {
     'screen.pinned23.multipartUnavailable': 'La publicación de archivos en varias partes aún no está disponible en esta red. No se envió nada.',
     'screen.pinned23.ownedTokensLoadFailed': 'No se pudieron cargar los tokens que posees. Inténtalo de nuevo.',
     'screen.pinned23.predictionMarketsUnavailable': 'Los mercados de predicción aún no están disponibles en esa red. Elige un token de otra red.',
-    'screen.pinned23.taprootMultisigUnavailable': 'El envío desde una cartera multifirma Taproot aún no está disponible.',
+    'screen.pinned23.taprootMultisigUnavailable': 'El envío desde una cartera multifirma {brand} aún no está disponible.',
     'screen.pinned23.transactionReasonMissing': 'No se pudo enviar esta transacción. La cartera no registró un motivo específico.',
     'screen.pinned23.unexplainedRefusal': '{subject} se rechazaría por un motivo que la cartera no pudo explicar.',
     'screen.pinned23.unsupportedAddress': '"{address}" no es una dirección compatible válida.',

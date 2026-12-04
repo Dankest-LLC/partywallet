@@ -12,7 +12,7 @@ const messages = {
     'screen.pinned23.multipartUnavailable': 'Публикация файлов из нескольких частей пока недоступна в этой сети. Ничего не отправлено.',
     'screen.pinned23.ownedTokensLoadFailed': 'Не удалось загрузить принадлежащие вам токены. Повторите попытку.',
     'screen.pinned23.predictionMarketsUnavailable': 'Рынки прогнозов в этой сети пока не открыты. Выберите токен в другой сети.',
-    'screen.pinned23.taprootMultisigUnavailable': 'Отправка из мультиподписного кошелька Taproot пока недоступна.',
+    'screen.pinned23.taprootMultisigUnavailable': 'Отправка из мультиподписного кошелька {brand} пока недоступна.',
     'screen.pinned23.transactionReasonMissing': 'Не удалось отправить эту транзакцию. Кошелек не записал конкретную причину.',
     'screen.pinned23.unexplainedRefusal': '{subject} будет отклонено по причине, которую кошелек не смог объяснить.',
     'screen.pinned23.unsupportedAddress': '«{address}» не является допустимым поддерживаемым адресом.',

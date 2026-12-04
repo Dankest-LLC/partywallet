@@ -12,7 +12,7 @@ const messages = {
     'screen.pinned23.multipartUnavailable': '此网络尚不支持多部分文件发布。未发送任何内容。',
     'screen.pinned23.ownedTokensLoadFailed': '无法加载您拥有的代币。请重试。',
     'screen.pinned23.predictionMarketsUnavailable': '该网络尚未开放预测市场。请选择其他网络上的代币。',
-    'screen.pinned23.taprootMultisigUnavailable': '尚不支持从主根多重签名钱包发送。',
+    'screen.pinned23.taprootMultisigUnavailable': '尚不支持从 {brand} 多重签名钱包发送。',
     'screen.pinned23.transactionReasonMissing': '无法发送此交易。钱包未记录具体原因。',
     'screen.pinned23.unexplainedRefusal': '{subject}将被拒绝，但钱包无法说明原因。',
     'screen.pinned23.unsupportedAddress': '“{address}”不是有效的受支持地址。',

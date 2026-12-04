@@ -12,7 +12,7 @@ const messages = {
     'screen.pinned23.multipartUnavailable': '이 네트워크에서는 아직 다중 파트 파일 게시를 사용할 수 없습니다. 전송된 내용이 없습니다.',
     'screen.pinned23.ownedTokensLoadFailed': '보유한 토큰을 불러오지 못했습니다. 다시 시도하세요.',
     'screen.pinned23.predictionMarketsUnavailable': '해당 네트워크에서는 아직 예측 시장이 열리지 않았습니다. 다른 네트워크의 토큰을 선택하세요.',
-    'screen.pinned23.taprootMultisigUnavailable': 'Taproot 다중 서명 지갑에서 보내는 기능은 아직 사용할 수 없습니다.',
+    'screen.pinned23.taprootMultisigUnavailable': '{brand} 다중 서명 지갑에서 보내는 기능은 아직 사용할 수 없습니다.',
     'screen.pinned23.transactionReasonMissing': '이 트랜잭션을 보낼 수 없습니다. 지갑에 구체적인 이유가 기록되지 않았습니다.',
     'screen.pinned23.unexplainedRefusal': '{subject}은(는) 거부되지만 지갑에서 이유를 설명할 수 없습니다.',
     'screen.pinned23.unsupportedAddress': '"{address}"은(는) 지원되는 유효한 주소가 아닙니다.',

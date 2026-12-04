@@ -12,7 +12,7 @@ const messages = {
     'screen.pinned23.multipartUnavailable': 'نشر الملفات متعددة الأجزاء غير متاح على هذه الشبكة حتى الآن. لم يُرسَل شيء.',
     'screen.pinned23.ownedTokensLoadFailed': 'تعذر تحميل الرموز المميزة التي تملكها. حاول مرة أخرى.',
     'screen.pinned23.predictionMarketsUnavailable': 'أسواق التنبؤ غير مفتوحة على تلك الشبكة حتى الآن. اختر رمزًا مميزًا على شبكة أخرى.',
-    'screen.pinned23.taprootMultisigUnavailable': 'الإرسال من محفظة الجذر الرئيسي متعددة التوقيعات غير متاح حتى الآن.',
+    'screen.pinned23.taprootMultisigUnavailable': 'الإرسال من محفظة {brand} متعددة التوقيعات غير متاح حتى الآن.',
     'screen.pinned23.transactionReasonMissing': 'تعذر إرسال هذه المعاملة. لم تسجّل المحفظة سببًا محددًا.',
     'screen.pinned23.unexplainedRefusal': 'سيتم رفض {subject} لسبب لم تتمكن المحفظة من شرحه.',
     'screen.pinned23.unsupportedAddress': '"{address}" ليس عنوانًا صالحًا مدعومًا.',

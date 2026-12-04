@@ -14,7 +14,7 @@ const messages = {
     'screen.pinned23.multipartUnavailable': 'Multi-part file publishing is not available on this network yet. Nothing was sent.',
     'screen.pinned23.ownedTokensLoadFailed': 'Could not load your owned tokens. Try again.',
     'screen.pinned23.predictionMarketsUnavailable': 'Prediction markets are not open on that network yet. Pick a token on another network.',
-    'screen.pinned23.taprootMultisigUnavailable': 'Sending from a Taproot multisig is not available yet.',
+    'screen.pinned23.taprootMultisigUnavailable': 'Sending from a {brand} multisig is not available yet.',
     'screen.pinned23.transactionReasonMissing': "Couldn't send this transaction. The wallet did not record a specific reason.",
     'screen.pinned23.unexplainedRefusal': '{subject} would be refused for a reason the wallet could not explain.',
     'screen.pinned23.unsupportedAddress': '"{address}" is not a valid supported address.',

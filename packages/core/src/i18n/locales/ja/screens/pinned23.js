@@ -12,7 +12,7 @@ const messages = {
     'screen.pinned23.multipartUnavailable': 'このネットワークでは、複数パートのファイル公開をまだ利用できません。何も送信されていません。',
     'screen.pinned23.ownedTokensLoadFailed': '所有しているトークンを読み込めませんでした。もう一度お試しください。',
     'screen.pinned23.predictionMarketsUnavailable': 'そのネットワークでは予測市場がまだ開かれていません。別のネットワークのトークンを選択してください。',
-    'screen.pinned23.taprootMultisigUnavailable': 'Taproot マルチシグからの送信はまだ利用できません。',
+    'screen.pinned23.taprootMultisigUnavailable': '{brand} マルチシグからの送信はまだ利用できません。',
     'screen.pinned23.transactionReasonMissing': 'このトランザクションを送信できませんでした。ウォレットに具体的な理由が記録されていません。',
     'screen.pinned23.unexplainedRefusal': '{subject}は拒否されますが、ウォレットでは理由を説明できませんでした。',
     'screen.pinned23.unsupportedAddress': '「{address}」は対応している有効なアドレスではありません。',

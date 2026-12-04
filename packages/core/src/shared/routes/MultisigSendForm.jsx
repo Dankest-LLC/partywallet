@@ -44,7 +44,11 @@ import '../../i18n/locales/en/screens/pinned23.js';
 import { useMessaging } from '../useMessaging.js';
 
 const chainRegistry = registryLib.defaultRegistry();
-const TAPROOT_MESSAGE = t('screen.pinned23.taprootMultisigUnavailable', undefined, 'Sending from a Taproot multisig is not available yet.');
+const TAPROOT_MESSAGE = t(
+    'screen.pinned23.taprootMultisigUnavailable',
+    { brand: 'Taproot' },
+    'Sending from a {brand} multisig is not available yet.',
+);
 
 function amountToBaseUnits(raw, descriptor) {
     const value = String(raw || '').trim();
