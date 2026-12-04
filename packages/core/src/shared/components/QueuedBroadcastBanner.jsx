@@ -34,6 +34,7 @@ import { useToast } from './ToastHost.jsx';
 import { broadcastFailureKindFromError, QUEUED_BROADCAST_IN_FLIGHT_NAME } from '../../flows/broadcastPermanence.js';
 import styles from './QueuedBroadcastBanner.module.css';
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 
 const chainRegistry = defaultRegistry();
 
@@ -384,8 +385,7 @@ export function queuedBroadcastFailure(err, list, id) {
     }
     return {
         removed,
-        // i18n-ignore: test/unit/components/QueuedBroadcastBanner.failure.test.jsx
-        message: 'Could not send this transaction. It is still waiting to send. Try again.',
+        message: t('screen.pinned22.queuedBroadcastFailed', undefined, 'Could not send this transaction. It is still waiting to send. Try again.'),
     };
 }
 

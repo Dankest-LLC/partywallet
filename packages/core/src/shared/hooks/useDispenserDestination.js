@@ -25,6 +25,7 @@ import { compareAmounts, multiplyAmounts, subtractAmounts } from '../../market/o
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/screens/g16.js';
+import '../../i18n/locales/en/screens/pinned08.js';
 import { neutralizeControlText } from '../utils/textHardening.js';
 import {
     DISPENSER_PRICE_STALE_MESSAGE,
@@ -247,8 +248,8 @@ function receiveText(d, amount) {
     const tick = safeText(row.give_tick || '?');
     if (!(Number(row.get_amount) > 0)) {
         const fiat = safeText(row.fiat_code || t('screen.useDispenserDestination.fiat', {}, 'fiat'));
-        // i18n-ignore: test/unit/routes/Send.dispenserDestination.test.jsx pins this wording
-        return `it is priced in ${fiat}, so what you would receive is fixed only when the payment lands`;
+        return t('screen.pinned08.dispenser.fiatPriced', { fiat },
+            'it is priced in {fiat}, so what you would receive is fixed only when the payment lands');
     }
     const byPayment = floorDivide(amount, row.get_amount);
     const priceTick = safeText(row.get_tick || row.get_coin);
@@ -267,9 +268,10 @@ function receiveText(d, amount) {
     if (row.give_ownership) {
         // An ownership dispenser fills once, whatever the payment covers.
         const kept = keptPast(1n);
-        // i18n-ignore: test/unit/hooks/dispenserDestinationNotice.test.js pins this wording
         return kept
-            ? `you would receive ownership of ${tick}; the other ${safeText(kept)} ${priceTick} buys nothing and is not refunded`
+            ? t('screen.pinned08.dispenser.ownershipRemainder', {
+                tick, kept: safeText(kept), priceTick,
+            }, 'you would receive ownership of {tick}; the other {kept} {priceTick} buys nothing and is not refunded')
             : t('screen.useDispenserDestination.ownership', { tick }, 'you would receive ownership of {tick}');
     }
     const remaining = dispenserLiveState(row).giveRemaining;
@@ -277,13 +279,14 @@ function receiveText(d, amount) {
     const fills = byEscrow != null && byEscrow < byPayment ? byEscrow : byPayment;
     const qty = multiplyAmounts(String(row.give_amount || ''), fills.toString()) ?? '?';
     if (fills < byPayment) {
-        // i18n-ignore: test/unit/hooks/dispenserDestinationNotice.test.js pins this wording
-        return `you would receive ${qty} ${tick}, all it has left; the rest of this payment is not refunded`;
+        return t('screen.pinned08.dispenser.escrowCapped', { qty, tick },
+            'you would receive {qty} {tick}, all it has left; the rest of this payment is not refunded');
     }
     const kept = keptPast(fills);
-    // i18n-ignore: test/unit/hooks/dispenserDestinationNotice.test.js pins this wording
     return kept
-        ? `you would receive ${qty} ${tick}; the other ${safeText(kept)} ${priceTick} buys no whole fill and is not refunded`
+        ? t('screen.pinned08.dispenser.wholeFillRemainder', {
+            qty, tick, kept: safeText(kept), priceTick,
+        }, 'you would receive {qty} {tick}; the other {kept} {priceTick} buys no whole fill and is not refunded')
         : t('screen.useDispenserDestination.receive', { qty, tick }, 'you would receive {qty} {tick}');
 }
 
@@ -323,9 +326,8 @@ function refusalWarnings(d, payer, amount, fiatRateFor) {
     } else if (payer && buyerListVerdict({
         addresses: [payer], allowMembers: d.allowMembers, blockMembers: d.blockMembers,
     }).verdict === 'refused') {
-        // i18n-ignore: test/unit/hooks/dispenserDestinationNotice.test.js pins this wording
-        out.push('The address you are sending from is not allowed to buy from this dispenser by its '
-            + 'allow or block list. This payment would be refused and the coin is not returned.');
+        out.push(t('screen.pinned08.dispenser.buyerRefused', undefined,
+            'The address you are sending from is not allowed to buy from this dispenser by its allow or block list. This payment would be refused and the coin is not returned.'));
     }
     const stale = isDispenserPriceStale(d.row);
     const oracleDark = d.row.price_stale !== false && d.oracle === 'dark';
@@ -334,9 +336,8 @@ function refusalWarnings(d, payer, amount, fiatRateFor) {
             message: DISPENSER_PRICE_STALE_MESSAGE,
         }, '{message}. A payment made now would be refused and kept.'));
     } else if (oracleDark) {
-        // i18n-ignore: test/unit/routes/Send.dispenserDestination.test.jsx pins this wording
-        out.push('This dispenser\'s oracle has no current price. A payment made now is refused and '
-            + 'the coin is not returned.');
+        out.push(t('screen.pinned08.dispenser.oracleUnavailable', undefined,
+            "This dispenser's oracle has no current price. A payment made now is refused and the coin is not returned."));
     }
     if (!stale && !oracleDark) {
         const belowFill = fiatUnderpaymentWarning(d, amount, fiatRateFor);

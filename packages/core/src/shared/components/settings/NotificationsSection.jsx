@@ -74,6 +74,7 @@ import { userFacingMessage } from '../../utils/userFacingMessage.js';
 import '../../../i18n/locales/en/settings.js';
 import '../../../i18n/locales/en/alerts.js';
 import '../../../i18n/locales/en/screens/g02a.js';
+import '../../../i18n/locales/en/screens/pinned13.js';
 
 const LazyCustomSoundIconField = lazy(() => import('./CustomSoundIconField.jsx').then((module) => ({
     default: module.CustomSoundIconField,
@@ -197,8 +198,11 @@ export function useNotificationPermissionAccess(permission, setPermission) {
             setPermission(result);
             return result;
         } catch {
-            // i18n-ignore: test/unit/components/NotificationsSection.sounds.test.jsx
-            setRequestError('Could not request notification permission. Check this app in your browser or system settings.');
+            setRequestError(t(
+                'screen.NotificationsSection.permissionRequestFailed',
+                undefined,
+                'Could not request notification permission. Check this app in your browser or system settings.',
+            ));
             return null;
         } finally {
             requestInFlight.current = false;
@@ -388,8 +392,14 @@ export function NotificationsSection({ only = null, onOpenPage = null } = {}) {
         try {
             await update({ notifications: { [key]: next } });
         } catch (err) {
-            // i18n-ignore: test/unit/components/NotificationsSection.alerts.test.jsx
-            setToggleError({ key, message: `Could not update ${label.toLowerCase()}. Try again.` });
+            setToggleError({
+                key,
+                message: t(
+                    'screen.NotificationsSection.updateFailed',
+                    { title: label.toLowerCase() },
+                    'Could not update {title}. Try again.',
+                ),
+            });
             // eslint-disable-next-line no-console
             console.error(`notifications.${key} update failed:`, err);
         } finally {

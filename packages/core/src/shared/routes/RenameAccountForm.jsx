@@ -17,6 +17,7 @@ import '../../i18n/locales/en/renameAccount.js';
 import '../../i18n/locales/en/coSigner.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/screens/g02b.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { NAME_MAX_LENGTH, hasVisibleText, nameKey, nameLength } from '../../util/display_name.js';
@@ -102,8 +103,7 @@ export function RenameAccountForm({ accountId, walletId, initialName = '', onBac
             return;
         }
         if (typeof messaging.renameAccount !== 'function') {
-            // i18n-ignore: test/unit/routes/RenameAccountForm.test.jsx pins it
-            setError('messaging.renameAccount is not available in this shell.'); // i18n-ignore: test/unit/routes/RenameAccountForm.test.jsx pins it
+            setError(t('screen.pinned22.renameAccountUnavailable', undefined, 'messaging.renameAccount is not available in this shell.'));
             return;
         }
         setError(null);

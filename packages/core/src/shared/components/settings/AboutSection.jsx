@@ -63,6 +63,7 @@ import {
 import '../../../i18n/locales/en/history.js';
 import '../../../i18n/locales/en/settings.js';
 import '../../../i18n/locales/en/screens/g01d.js';
+import '../../../i18n/locales/en/screens/pinned22.js';
 
 export { parseReleaseFeed } from '../../releaseFeed.js';
 
@@ -156,8 +157,7 @@ export function AboutSection({
             if (preview === null) setPreview(text);
             const { ok } = await copyText(text);
             if (!ok) {
-                // i18n-ignore: test/unit/components/AboutSection.stability.test.jsx
-                throw new Error('Copy is not available here. Use Report a Problem to describe what happened.');
+                throw new Error(t('screen.pinned22.copyUnavailable', undefined, 'Copy is not available here. Use Report a Problem to describe what happened.'));
             }
             setStatus(t('settings.about.copiedBytes', { size: formatByteSize(text.length) }));
             copyResetRef.current = setTimeout(() => setStatus(null), 1500);

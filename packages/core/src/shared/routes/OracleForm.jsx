@@ -1045,8 +1045,7 @@ export function OracleForm({ walletId, onBack, initialChainId, initialFromAddres
                 />
             )}
         >
-            {/* i18n-ignore: test/unit/ui/formSectionTrailing.test.jsx pins this source lookup */}
-            <FormSection title="Price"
+            <FormSection title={t('components.placeOrderPanel.price', {}, 'Price')}
                 id="price"
                 icon={Icon.DollarIcon}
                 {...formSections.bind('price')}

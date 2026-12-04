@@ -228,7 +228,11 @@ export function ThisWalletSection({
             setExportPassword('');
             setExportError(isWrongPasswordError(err)
                 ? t('composeMessage.incorrectPassword', {}, 'Incorrect password.')
-                : userFacingMessage(err, t('screen.ThisWalletSection.publicExportError', undefined, 'Could not export this wallet\'s extended public keys.')));
+                : userFacingMessage(err, t(
+                    'screen.ThisWalletSection.publicKeyExportFailed',
+                    undefined,
+                    'Could not export this wallet\'s extended public keys.',
+                )));
         } finally {
             setExporting(false);
         }
@@ -454,7 +458,11 @@ function ChangePasswordRow({ walletId, disabled, direct = false }) {
                 'Current wallet password is incorrect.',
             ), 'current');
             else {
-                setError(userFacingMessage(err, t('screen.ThisWalletSection.changePasswordError', undefined, 'Could not change the wallet password.')));
+                setError(userFacingMessage(err, t(
+                    'screen.ThisWalletSection.passwordChangeFailed',
+                    undefined,
+                    'Could not change the wallet password.',
+                )));
             }
             setBusy(false);
             return;
@@ -478,7 +486,7 @@ function ChangePasswordRow({ walletId, disabled, direct = false }) {
         if (biometricError) {
             showToast({
                 message: t(
-                    'screen.ThisWalletSection.biometricRetireError',
+                    'screen.ThisWalletSection.passwordChangedBiometricRetireFailed',
                     undefined,
                     'Wallet password changed, but biometric unlock could not be turned off. '
                         + 'Turn it off in Settings, then turn it on again with the new password.',

@@ -204,28 +204,28 @@ const GROUPED_ROUTES = {
     ],
 };
 
-const TITLE_OVERRIDES = {
-    advanced: t('screen.routeRegistry.advanced'),
+const TITLE_OVERRIDE_KEYS = {
+    advanced: 'screen.routeRegistry.advanced',
     // Connect Hardware Wallet (Welcome, Add Wallet and the actions list).
-    'pair-signer': t('screen.routeRegistry.pairSigner'),
-    'pair-partner': t('screen.routeRegistry.pairPartner'),
+    'pair-signer': 'screen.routeRegistry.pairSigner',
+    'pair-partner': 'screen.routeRegistry.pairPartner',
     // The Trade page's registry title.
-    'market-trade': t('screen.routeRegistry.marketTrade'),
-    'sign-psbt': t('screen.routeRegistry.signPsbt'),
-    'verify-signature': t('screen.routeRegistry.verifySignature'),
-    'governance-delegations': t('screen.routeRegistry.governanceDelegations'),
-    'governance-clear-delegation': t('screen.routeRegistry.governanceClearDelegation'),
+    'market-trade': 'screen.routeRegistry.marketTrade',
+    'sign-psbt': 'screen.routeRegistry.signPsbt',
+    'verify-signature': 'screen.routeRegistry.verifySignature',
+    'governance-delegations': 'screen.routeRegistry.governanceDelegations',
+    'governance-clear-delegation': 'screen.routeRegistry.governanceClearDelegation',
     // Both open the one asset page (operator ruling 2026-11-15), whose header
     // and window title name the asset; with no asset in hand it is "Token".
-    'token-detail': t('screen.routeRegistry.tokenDetail'),
-    'manage-token': t('screen.routeRegistry.manageToken'),
+    'token-detail': 'screen.routeRegistry.tokenDetail',
+    'manage-token': 'screen.routeRegistry.manageToken',
     // The Issue Token form's own page heading (issue.title), so the registry
     // title never reads "Wizard".
-    wizard: t('screen.routeRegistry.wizard'),
+    wizard: 'screen.routeRegistry.wizard',
 };
 
 function titleFor(id) {
-    if (TITLE_OVERRIDES[id]) return TITLE_OVERRIDES[id];
+    if (TITLE_OVERRIDE_KEYS[id]) return t(TITLE_OVERRIDE_KEYS[id]);
     const words = id.replaceAll('-', ' ');
     return words.charAt(0).toUpperCase() + words.slice(1);
 }
@@ -293,7 +293,7 @@ export const ROUTE_REGISTRY = Object.freeze(Object.fromEntries(
     Object.entries(GROUPED_ROUTES).flatMap(([nav, routes]) => routes.map(
         ([id, component, minimalProps = {}]) => [id, Object.freeze({
             id,
-            title: titleFor(id),
+            get title() { return titleFor(id); },
             component,
             nav,
             ...(id === nav ? { root: true } : { backTarget: nav }),

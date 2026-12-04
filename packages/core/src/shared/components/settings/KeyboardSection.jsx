@@ -173,7 +173,12 @@ export function KeyboardSection({ hasDexSurface }) {
                     }, '{label} is now {binding}.'),
                 }))
                 .catch((err) => setStatus({
-                    kind: 'error', text: userFacingMessage(err, t('screen.KeyboardSection.saveError', undefined, 'Could not save this shortcut. Try again.')),
+                    kind: 'error',
+                    text: userFacingMessage(err, t(
+                        'screen.KeyboardSection.saveFailed',
+                        undefined,
+                        'Could not save this shortcut. Try again.',
+                    )),
                 }));
         };
 
@@ -212,7 +217,12 @@ export function KeyboardSection({ hasDexSurface }) {
                 text: t('screen.KeyboardSection.shortcutReset', {}, 'Shortcut reset to its default.'),
             }))
             .catch((err) => setStatus({
-                kind: 'error', text: userFacingMessage(err, t('screen.KeyboardSection.resetError', undefined, 'Could not reset this shortcut. Try again.')),
+                kind: 'error',
+                text: userFacingMessage(err, t(
+                    'screen.KeyboardSection.resetFailed',
+                    undefined,
+                    'Could not reset this shortcut. Try again.',
+                )),
             }));
     };
     const resetAll = () => {
@@ -224,7 +234,12 @@ export function KeyboardSection({ hasDexSurface }) {
                 text: t('screen.KeyboardSection.allShortcutsReset', {}, 'All shortcuts reset to defaults.'),
             }))
             .catch((err) => setStatus({
-                kind: 'error', text: userFacingMessage(err, t('screen.KeyboardSection.resetAllError', undefined, 'Could not reset shortcuts. Try again.')),
+                kind: 'error',
+                text: userFacingMessage(err, t(
+                    'screen.KeyboardSection.resetAllFailed',
+                    undefined,
+                    'Could not reset shortcuts. Try again.',
+                )),
             }));
     };
 

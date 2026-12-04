@@ -17,6 +17,7 @@ import '../../i18n/locales/en/walletPicker.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/walletDetails.js';
 import '../../i18n/locales/en/screens/g15.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 import styles from './ActionsMenu.module.css';
 import pickerStyles from './WalletPicker.module.css';
@@ -75,8 +76,7 @@ export function WalletPicker({
     useEffect(() => {
         let cancelled = false;
         if (typeof messaging.listWallets !== 'function') {
-            // i18n-ignore: test/unit/routes/WalletPicker.errorCopy.test.jsx pins this copy
-            setError('Wallet switching is not available here.');
+            setError(t('screen.pinned22.walletSwitchUnavailable', undefined, 'Wallet switching is not available here.'));
             return undefined;
         }
         Promise.resolve()
@@ -84,8 +84,7 @@ export function WalletPicker({
             .then((list) => { if (!cancelled) setWallets(Array.isArray(list) ? list : []); })
             .catch((err) => {
                 if (!cancelled) {
-                    // i18n-ignore: test/unit/routes/WalletPicker.errorCopy.test.jsx pins this copy
-                    setError(userFacingMessage(err, 'Could not load your wallets. Try again.'));
+                    setError(userFacingMessage(err, t('screen.pinned22.walletLoadFailed', undefined, 'Could not load your wallets. Try again.')));
                 }
             });
         return () => { cancelled = true; };

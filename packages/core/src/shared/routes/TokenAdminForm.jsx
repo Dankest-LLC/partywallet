@@ -13,9 +13,11 @@ import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g07.js';
+import '../../i18n/locales/en/screens/g09.js';
 import '../../i18n/locales/en/screens/g11.js';
 import '../../i18n/locales/en/screens/g14.js';
 import '../../i18n/locales/en/screens/g13.js';
+import '../../i18n/locales/en/screens/pinned06.js';
 import '../../i18n/locales/en/airdrop.js';
 import '../../i18n/locales/en/actionDetail.js';
 import '../../i18n/locales/en/composeMessage.js';
@@ -163,8 +165,9 @@ function newOwnerAddressError(address, descriptor) {
     if (detected && detected !== descriptor.coin) {
         return t('screen.SweepForm.looksLikeWrongChainAddress', { detected: COIN_DISPLAY[detected] || detected, chainName }, 'This looks like a {detected} address, not a {chainName} address.');
     }
-    // i18n-ignore: test/unit/routes/TokenAdminForm.transferAddress.test.jsx
-    return `This is not a valid ${chainLabelFor(descriptor)} address. Check it for typos.`;
+    return t('screen.TokenAdminForm.invalidOwnerAddress', {
+        chainName: chainLabelFor(descriptor),
+    }, 'This is not a valid {chainName} address. Check it for typos.');
 }
 
 // The Allow list or Block list field's text: the bound or picked list with its
@@ -484,9 +487,10 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
     });
     const ownershipError = ownerEligibility.error;
     const descriptionLocked = mode === 'description' && !!tokenLocks.description;
-    // i18n-ignore: test/unit/routes/TokenAdminForm.interactions.test.jsx
     const eligibilityError = descriptionLocked
-        ? `Description is permanently locked for ${ticker} and cannot be updated.`
+        ? t('screen.TokenAdminForm.descriptionPermanentlyLocked', {
+            tick: ticker,
+        }, 'Description is permanently locked for {tick} and cannot be updated.')
         : ownershipError;
     // A non-owner is told at submit (handleReview), never as soon as the token
     // is picked. Only an unconfirmed issuer and a locked description show early.
@@ -863,8 +867,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
         }
         setDistribution({ isDistributed: fresh.isDistributed, holderCount: Number(fresh.holderCount) || 0 });
         if (fresh.isDistributed) {
-            // i18n-ignore: test/unit/routes/TokenAdminForm.interactions.test.jsx
-            return 'Callback settings can only be changed before any supply is distributed. This token already has holders.';
+            return t('screen.TokenAdminForm.callbackSettingsCanOnlyBeChangedBeforeAny', {}, 'Callback settings can only be changed before any supply is distributed. This token already has holders.');
         }
         // A capped or short page is a floor, not the holder set, so an
         // undistributed reading over it proves nothing and Review refuses.
@@ -883,14 +886,13 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
         const problems = {};
         if (!ticker.trim()) problems['token-admin-token'] = t('screen.TokenAdminForm.pickTheToken', {}, 'Pick the token.');
         if (mode === 'description' && !descriptionLocked && !description.trim()) {
-            // i18n-ignore: test/unit/routes/TokenAdminForm.interactions.test.jsx
-            problems['token-admin-description'] = 'Enter the new description.';
+            problems['token-admin-description'] = t('screen.TokenAdminForm.enterNewDescription', {}, 'Enter the new description.');
         }
-        // i18n-ignore: test/unit/routes/TokenAdminForm.transferAddress.test.jsx
-        if (mode === 'transfer' && !transferTo.trim()) problems['token-admin-transfer-to'] = 'Enter the new owner address.';
+        if (mode === 'transfer' && !transferTo.trim()) {
+            problems['token-admin-transfer-to'] = t('screen.TokenAdminForm.enterNewOwnerAddress', {}, 'Enter the new owner address.');
+        }
         if (mode === 'lock' && singleEncode && !typedConfirmOk) {
-            // i18n-ignore: test/unit/routes/submitButtonsEnabled.test.js
-            problems['token-admin-lock-confirm'] = 'Type LOCK to confirm the permanent lock.';
+            problems['token-admin-lock-confirm'] = t('screen.TokenAdminForm.typeLockPermanent', {}, 'Type LOCK to confirm the permanent lock.');
         }
         const firstMissing = Object.keys(problems)[0] || null;
         const feeStop = customFeeReviewStop({ feePick, tiers: feeTiers, estimate: feeCustomEstimate });
@@ -1018,8 +1020,10 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                 ? mintHeadroom({ maxSupply: capInfo.maxSupply, totalSupply: capInfo.totalSupply })
                 : null;
             if (mintSupply && exceedsHeadroom(mintSupply, supplyRoom)) {
-                // i18n-ignore: test/unit/routes/TokenAdminForm.mintValidation.test.jsx
-                setFormError(`Only ${formatWithThousands(supplyRoom)} ${ticker.trim()} can still be minted.`, 'token-admin-mint-supply');
+                setFormError(t('screen.MintForm.onlyAmountCanBeMinted', {
+                    amount: formatWithThousands(supplyRoom),
+                    tick: ticker.trim(),
+                }, 'Only {amount} {tick} can still be minted.'), 'token-admin-mint-supply');
                 return;
             }
             if (transferSupply && !mintSupply) {
@@ -1029,8 +1033,9 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
             if (transferSupply && !isValidAddressForChain(
                 transferSupply.trim(), descriptor.coin, descriptor.networkKind,
             )) {
-                // i18n-ignore: test/unit/routes/TokenAdminForm.mintValidation.test.jsx
-                setFormError(`New supply destination is not valid for ${descriptor.displayName || chainId}.`, 'token-admin-transfer-supply');
+                setFormError(t('screen.TokenAdminForm.invalidNewSupplyDestination', {
+                    network: descriptor.displayName || chainId,
+                }, 'New supply destination is not valid for {network}.'), 'token-admin-transfer-supply');
                 return;
             }
         }
@@ -1083,8 +1088,9 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
             }
             // Hold fractional payouts until the newly typed token lookup resolves.
             if (callbackAmount.includes('.') && callbackTokenDivisibility == null) {
-                // i18n-ignore: test/unit/routes/TokenAdminForm.interactions.test.jsx
-                setFormError(`Callback amount must be a whole number until the wallet confirms whether ${callbackTickKey || 'the callback token'} supports decimals.`, 'token-admin-callback-amount');
+                setFormError(t('screen.TokenAdminForm.callbackWholeNumberUntilConfirmed', {
+                    token: callbackTickKey || t('screen.TokenAdminForm.callbackTokenFallback', {}, 'the callback token'),
+                }, 'Callback amount must be a whole number until the wallet confirms whether {token} supports decimals.'), 'token-admin-callback-amount');
                 return;
             }
             // Price callback payouts in the payout token's decimal scale.
@@ -1173,7 +1179,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
             reviewInFlightRef.current = false;
         }
         if (singleEncode) { openConfirmScreen(); return; }
-        setStage('review' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+        setStage('review' /* i18n-ignore: internal form stage token */);
     }
 
     const isHwSource = isDeviceAddressSource(fromAddress?.source);
@@ -1253,7 +1259,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
             });
             setResult(res);
             setPassword('');
-            setStage('done' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+            setStage('done' /* i18n-ignore: internal form stage token */);
         } catch (err) {
             if (isUserRejection(err)) return;
             form.fail(submitFailureMessage(err, {
@@ -1269,7 +1275,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
         if (!isWatcherMode && !isHwSource && (!signerReady && password.length === 0)) return;
         if (!isWatcherMode && isHwSource && hwStatus !== 'available') return;
         submitPendingRef.current = true;
-        setStage('submitting' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+        setStage('submitting' /* i18n-ignore: internal form stage token */);
         setSubmitError(null);
         try {
             const base = {
@@ -1305,7 +1311,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
             }
             setResult(res);
             setPassword('');
-            setStage('done' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+            setStage('done' /* i18n-ignore: internal form stage token */);
         } catch (err) {
             const isBadPassword = err?.name === 'InvalidPasswordError';
             setSubmitError(
@@ -1320,7 +1326,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                         }, '{action} failed.'),
                     }),
             );
-            setStage('review' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+            setStage('review' /* i18n-ignore: internal form stage token */);
             if (!isWatcherMode && !isHwSource) {
                 passwordRef.current?.focus();
                 passwordRef.current?.select();
@@ -1334,13 +1340,13 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
         setResult(null);
         form.reset(); // a fresh form opens with no marks
         setSubmitError(null);
-        setStage('form' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+        setStage('form' /* i18n-ignore: internal form stage token */);
     }
         const header = (
         <PageHeader
             nested={stage === 'review' || stage === 'submitting'}
             onBack={stage === 'review'
-                ? () => { setSubmitError(null); setTypedConfirm(''); setStage('form' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */); }
+                ? () => { setSubmitError(null); setTypedConfirm(''); setStage('form' /* i18n-ignore: internal form stage token */); }
                 : onBack}
             backDisabled={stage === 'submitting'}
             title={stage === 'review' || stage === 'submitting'
@@ -1413,7 +1419,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                 onAcknowledge={() => {}}
                 canApprove={stage === 'review'}
                 onApprove={() => handleSubmit({ preventDefault() {} })}
-                onReject={() => { setSubmitError(null); setTypedConfirm(''); setStage('form' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */); }}
+                onReject={() => { setSubmitError(null); setTypedConfirm(''); setStage('form' /* i18n-ignore: internal form stage token */); }}
                 decoded={decoded}
                 chainLabel={descriptor?.displayName || chainId}
                 screenVariant={variant}
@@ -2010,7 +2016,6 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                 // detach a list its clear action sets the field to none. An
                 // empty field reads "None set" (G114).
                 <>
-                    {/* i18n-ignore: test/unit/routes/list_labels/TokenAdminForm.listName.test.jsx */}
                     <ListField
                         label={t("issue.allowList", {}, "Allow list")}
                         help={t('screen.TokenAdminForm.allowListGuidance', {
@@ -2020,13 +2025,12 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                         }, "Only members of this allow list may interact with the token. Pick one of your address lists or a published one. A field you don't change keeps its current binding.{detachHelp}")}
                         placeholder={t("issue.listNoneSet", {}, "None set")}
                         valueText={accessListFieldText(allowListIdx, sharedAllowListLabel || listLabel(allowListIdx, allowListName), allowListCount)}
-                        onOpenPicker={() => setListPickerFor('allow' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */)}
+                        onOpenPicker={() => setListPickerFor('allow' /* i18n-ignore: internal list picker slot */)}
                         onClear={listDetachActive && allowListIdx && allowListIdx !== '0'
                             ? () => { setAllowListIdx('0'); setAllowListCount(null); setAllowListName(null); setSharedAllowListLabel(null); }
                             : undefined}
                         clearLabel={t('issue.removeAllowList', {}, 'Remove allow-list')}
                     />
-                    {/* i18n-ignore: test/unit/routes/list_labels/TokenAdminForm.listName.test.jsx */}
                     <ListField
                         label={t("issue.blockList", {}, "Block list")}
                         help={t('screen.TokenAdminForm.blockListGuidance', {
@@ -2036,7 +2040,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                         }, "Members of this block list are denied interaction with the token. Pick one of your address lists or a published one, such as a shared block list. A field you don't change keeps its current binding.{detachHelp}")}
                         placeholder={t("issue.listNoneSet", {}, "None set")}
                         valueText={accessListFieldText(blockListIdx, sharedBlockListLabel || listLabel(blockListIdx, blockListName), blockListCount)}
-                        onOpenPicker={() => setListPickerFor('block' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */)}
+                        onOpenPicker={() => setListPickerFor('block' /* i18n-ignore: internal list picker slot */)}
                         onClear={listDetachActive && blockListIdx && blockListIdx !== '0'
                             ? () => { blockListTouched.current = true; setBlockListIdx('0'); setBlockListCount(null); setBlockListName(null); setSharedBlockListLabel(null); }
                             : undefined}
@@ -2059,20 +2063,17 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                     ) : null}
                     {currentBridgeChains === null && assetInfo ? (
                         <p className={styles.hint}>
-                            {/* i18n-ignore: test/unit/routes/bridgeSettingsPanel.test.js */}
-                            This venue does not report the token's current bridge setting, so
-                            nothing below is pre-filled. Applying will set it to exactly what
-                            you choose here.
+                            {t('screen.TokenAdminForm.bridgeSettingUnavailable', {}, "This venue does not report the token's current bridge setting, so nothing below is pre-filled. Applying will set it to exactly what you choose here.")}
                         </p>
                     ) : null}
                     {currentBridgeChains && reachableBridgeChains.length < currentBridgeChains.length ? (
                         <FormNotice variant="status">
-                            {/* i18n-ignore: test/unit/routes/bridgeSettingsPanel.test.js */}
-                            {`The current setting names ${currentBridgeChains.filter((c) => !isReachableBridgeChain(c)).map((c) => `"${c}"`).join(', ')}, `
-                                + 'a spelling the network does not accept, so it opens no network. '
-                                + (bridgeFrozen
-                                    ? 'The settings are frozen, so it cannot be corrected.'
-                                    : 'Choose the networks you mean and apply to correct it.')}
+                            {t('screen.TokenAdminForm.invalidBridgeSetting', {
+                                chains: currentBridgeChains.filter((c) => !isReachableBridgeChain(c)).map((c) => `"${c}"`).join(', '),
+                                remedy: bridgeFrozen
+                                    ? t('screen.TokenAdminForm.invalidBridgeSettingFrozen', {}, 'The settings are frozen, so it cannot be corrected.')
+                                    : t('screen.TokenAdminForm.invalidBridgeSettingCorrect', {}, 'Choose the networks you mean and apply to correct it.'),
+                            }, 'The current setting names {chains}, a spelling the network does not accept, so it opens no network. {remedy}')}
                         </FormNotice>
                     ) : null}
                     {/* G117: one picker field that shows the chosen networks and

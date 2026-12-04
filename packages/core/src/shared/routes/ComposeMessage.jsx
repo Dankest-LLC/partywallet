@@ -60,6 +60,7 @@ import '../../i18n/locales/en/gatedPublish.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/verifySignature.js';
 import '../../i18n/locales/en/screens/g04.js';
+import '../../i18n/locales/en/screens/pinned22b.js';
 
 const KEY_MISMATCH_MESSAGE = t('screen.ComposeMessage.keyMismatchError', {}, "The encryption key found for this recipient doesn't belong to their address, so nothing was signed or sent. Check the address before trying again.");
 
@@ -620,9 +621,11 @@ function ComposeMessageForm({
             return { message: t('composeMessage.keyUnavailable'), missingKey: true };
         }
         if (err?.name === 'PubkeyMismatchError') return { message: KEY_MISMATCH_MESSAGE };
-        // i18n-ignore: test/unit/routes/compose-message-submit-copy.test.js
         const message = submitFailureMessage(err, {
-            chainId, coinTicker: nativeTicker, verb: 'send this message', fallback: err?.message || t('composeMessage.sendFailed'),
+            chainId,
+            coinTicker: nativeTicker,
+            verb: t('screen.ComposeMessage.sendThisMessage', undefined, 'send this message'),
+            fallback: err?.message || t('composeMessage.sendFailed'),
         });
         return { message, details: submitFailureDetails(err, message) };
     }

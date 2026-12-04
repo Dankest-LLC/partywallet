@@ -102,6 +102,7 @@ import '../../../i18n/locales/en/ui.js';
 import '../../../i18n/locales/en/composeMessage.js';
 import '../../../i18n/locales/en/components.js';
 import '../../../i18n/locales/en/screens/g01d.js';
+import '../../../i18n/locales/en/screens/pinned22b.js';
 
 /** How often the Backup panel asks the background whether a batched publish came due. */
 const AUTO_SYNC_POLL_MS = 15_000;
@@ -443,8 +444,11 @@ export function BackupSection({ activeWallet, onExportInTab, only = null, direct
                     {},
                     'This wallet was imported from a private key only. There is no recovery phrase to reveal.',
                 )
-                // i18n-ignore: test/unit/components/BackupSection.revealPassphrase.test.jsx
-                : passwordStepFailure(err, 'Could not show the recovery phrase. Try again.');
+                : passwordStepFailure(err, t(
+                    'screen.BackupSection.revealFailed',
+                    undefined,
+                    'Could not show the recovery phrase. Try again.',
+                ));
             setRevealError(msg);
         } finally {
             if (attempt === revealAttemptRef.current) setRevealing(false);

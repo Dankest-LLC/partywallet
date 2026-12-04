@@ -31,6 +31,7 @@ import '../../i18n/locales/en/migration.js';
 import '../../i18n/locales/en/renameWallet.js';
 import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g10d.js';
+import '../../i18n/locales/en/screens/pinned16.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { useDocumentTitleSection } from '../hooks/useDocumentTitle.js';
 import { NAME_MAX_LENGTH, hasVisibleText, nameLength } from '../../util/display_name.js';
@@ -149,8 +150,11 @@ export function PairPartnerWallet({ onBack, onPaired, walletId: existingWalletId
         let cancelled = false;
         (async () => {
             if (typeof messaging.pairingPayloadRequest !== 'function') {
-                // i18n-ignore: test/unit/routes/PairPartnerWallet.test.jsx pins this wording
-                setError('Wallet pairing is not available in this shell.');
+                setError(t(
+                    'screen.PairPartnerWallet.pairingUnavailable',
+                    undefined,
+                    'Wallet pairing is not available in this shell.',
+                ));
                 return;
             }
             setBusy(true);
@@ -170,10 +174,13 @@ export function PairPartnerWallet({ onBack, onPaired, walletId: existingWalletId
                 );
                 setError(null);
             } catch (err) {
-                // i18n-ignore: test/unit/routes/PairPartnerWallet.errorCopy.test.jsx pins this wording
                 if (!cancelled) setError(userFacingMessage(
                     err,
-                    "Could not build this wallet's pairing code.",
+                    t(
+                        'screen.PairPartnerWallet.codeBuildFailed',
+                        undefined,
+                        "Could not build this wallet's pairing code.",
+                    ),
                 ));
             } finally {
                 if (!cancelled) setBusy(false);
@@ -287,8 +294,11 @@ export function PairPartnerWallet({ onBack, onPaired, walletId: existingWalletId
                 : null,
         })) return;
         if (typeof messaging.addImportedWallet !== 'function') {
-            // i18n-ignore: test/unit/routes/PairPartnerWallet.test.jsx pins this wording
-            failFormError('Adding a wallet is not available in this shell.');
+            failFormError(t(
+                'screen.PairPartnerWallet.addWalletUnavailable',
+                undefined,
+                'Adding a wallet is not available in this shell.',
+            ));
             return;
         }
         setError(null);
@@ -316,10 +326,13 @@ export function PairPartnerWallet({ onBack, onPaired, walletId: existingWalletId
             resetFormErrors();
             setStage('exchange'); // i18n-ignore: stage id
         } catch (err) {
-            // i18n-ignore: test/unit/routes/PairPartnerWallet.test.jsx pins this wording
             failFormError(userFacingMessage(
                 err,
-                'Could not add the recovery phrase as a wallet.',
+                t(
+                    'screen.PairPartnerWallet.addRecoveryWalletFailed',
+                    undefined,
+                    'Could not add the recovery phrase as a wallet.',
+                ),
             ));
         } finally {
             setBusy(false);
@@ -347,8 +360,11 @@ export function PairPartnerWallet({ onBack, onPaired, walletId: existingWalletId
             return;
         }
         if (typeof messaging.pairPartnerRequest !== 'function') {
-            // i18n-ignore: test/unit/routes/PairPartnerWallet.test.jsx pins this wording
-            failFormError('Wallet pairing is not available in this shell.');
+            failFormError(t(
+                'screen.PairPartnerWallet.pairingUnavailable',
+                undefined,
+                'Wallet pairing is not available in this shell.',
+            ));
             return;
         }
         setError(null);
@@ -366,10 +382,13 @@ export function PairPartnerWallet({ onBack, onPaired, walletId: existingWalletId
             setStage('done'); // i18n-ignore: stage id
         } catch (err) {
             // The flow prefixes its refusals with its own name; the reason after it is the copy.
-            // i18n-ignore: test/unit/routes/PairPartnerWallet.test.jsx pins this wording
             failFormError(userFacingMessage(
                 String(err?.message || '').replace(/^pairPartner:\s*/, ''),
-                'The two wallets could not be paired.',
+                t(
+                    'screen.PairPartnerWallet.pairingFailed',
+                    undefined,
+                    'The two wallets could not be paired.',
+                ),
             ));
         } finally {
             setBusy(false);
