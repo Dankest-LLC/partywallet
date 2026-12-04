@@ -48,7 +48,7 @@ const messages = {
     "screen.OracleRecord.noSettlementFeesBody": "Здесь появятся комиссии, выплаченные этому адресу за определение исходов рынков.",
     "screen.OracleRecord.unknownToken": "неизвестный токен",
     "screen.OracleRecord.feesEarnedHint": "Комиссия вычитается из фонда при завершении рынка в размере, заданном при его создании. Оракул ничего не получает от рынка, если отменяет его, признаёт несостоявшимся или допускает истечение срока.",
-    "screen.OracleRecord.recordNotGuarantee": "Эта запись {guaranteeState, select, negative {не является гарантией, а её значение} other {является гарантией, и её значение}} {isWord} справочным.",
+    "screen.OracleRecord.recordNotGuarantee": "{guaranteeState, select, negative {Эта запись не {isWord} гарантией.} other {Эта запись является гарантией.}}",
     "screen.OracleRecord.trustNoteBeforeUnknown": "За рынком прогнозов нет обеспечения в стейкинге. Эта история относится к одному адресу, и любой может начать заново с нового адреса, поэтому пустая или короткая запись означает",
     "screen.OracleRecord.unknownEmphasis": " неизвестность",
     "screen.OracleRecord.trustNoteBetweenEmphasis": ", а не ",
