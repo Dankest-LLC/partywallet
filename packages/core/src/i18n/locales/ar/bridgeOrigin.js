@@ -10,7 +10,7 @@
 
 const messages = {
     'bridgeOrigin.onChainName': 'اسم الرمز المميز على السلسلة: {tick}',
-    'bridgeOrigin.from': 'تم الجسر من {origin}',
+    'bridgeOrigin.from': 'تم الربط من {origin}',
 };
 
 export default messages;
