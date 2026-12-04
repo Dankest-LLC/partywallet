@@ -118,6 +118,30 @@ NODE
     printf '%s' "$selection"
 }
 
+capture_settled_screen() {
+    local screen="$1" device="$2" udid="$3" file="$4" previous_file="$5"
+    local prior_capture="$work/capture-$device-prior.png"
+    local current_capture="$work/capture-$device-current.png"
+    local started="$SECONDS"
+
+    rm -f "$prior_capture" "$current_capture"
+    while [ "$((SECONDS - started))" -lt 20 ]; do
+        xcrun simctl io "$udid" screenshot "$current_capture"
+        if [ -f "$prior_capture" ] && cmp -s "$prior_capture" "$current_capture"; then
+            if [ -z "$previous_file" ] || ! cmp -s "$current_capture" "$previous_file"; then
+                mv "$current_capture" "$file"
+                rm -f "$prior_capture"
+                return
+            fi
+        fi
+        mv "$current_capture" "$prior_capture"
+        sleep 1
+    done
+
+    rm -f "$prior_capture" "$current_capture"
+    die "screen $screen did not settle within 20 seconds on $device"
+}
+
 for destination in watch49 watch41; do
     device="49mm"
     device_name="XC Watch 49mm"
@@ -162,18 +186,18 @@ for destination in watch49 watch41; do
     for index in "${!screen_names[@]}"; do
         name="${screen_names[$index]}"
         file="$gallery_dir/${screen_numbers[$index]}-$name-$device.png"
+        previous_file=""
+        if [ "$index" -gt 0 ]; then
+            previous_index="$((index - 1))"
+            previous_file="$gallery_dir/${screen_numbers[$previous_index]}-${screen_names[$previous_index]}-$device.png"
+        fi
         launch_arguments=(-WatchGalleryScreen "$name")
         if [ "$design" != 0 ]; then
             launch_arguments+=(-WatchGalleryDesign "$design")
         fi
         xcrun simctl launch --terminate-running-process "$udid" "$bundle_id" \
             "${launch_arguments[@]}" >/dev/null
-        settle_seconds="${WATCH_GALLERY_SETTLE_SECONDS:-3}"
-        if [ "$index" -eq 0 ]; then
-            settle_seconds=8
-        fi
-        sleep "$settle_seconds"
-        xcrun simctl io "$udid" screenshot "$file"
+        capture_settled_screen "$name" "$device_name" "$udid" "$file" "$previous_file"
     done
 
     TEST_RUNNER_WATCH_GALLERY_DIR="$gallery_dir" \
