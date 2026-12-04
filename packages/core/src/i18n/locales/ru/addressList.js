@@ -3,8 +3,8 @@
 
 const messages = {
     'addressList.balanceCheckWarning': 'Не удалось проверить баланс. На этом адресе могут быть монеты.',
-    'addressList.hidden.show': '{count, plural, one {Показать # скрытый адрес} other {Показать # скрытых адресов}}',
-    'addressList.hidden.hide': '{count, plural, one {Скрыть # скрытый адрес} other {Скрыть # скрытых адресов}}',
+    'addressList.hidden.show': '{count, plural, one {Показать # скрытый адрес} other {Показать скрытые адреса: #}}',
+    'addressList.hidden.hide': '{count, plural, one {Скрыть # скрытый адрес} other {Скрыть скрытые адреса: #}}',
     'addressList.group.imported': 'Импортированные ключи',
     'addressList.pagination': 'Показано {shown, number} из {total, plural, one {# адреса} other {# адресов}}',
     'addressList.wifNetworkHelp': 'Сеть монеты, к которой относится этот закрытый ключ. Импортированный адрес будет добавлен в этот аккаунт в выбранной сети.',

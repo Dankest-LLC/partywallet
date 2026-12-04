@@ -6,7 +6,7 @@ const messages = {
     'settings.saveFailed': 'Не удалось сохранить настройку. Попробуйте снова.',
     'settings.network.label': 'Сеть',
     'settings.network.switchTitle': 'Переключиться на {network}?',
-    'settings.network.switchMessage': 'Кошелёк перезагрузится и покажет сети {nextNetwork}. Ваши балансы и настройки сетей {currentNetwork} не изменятся. После перезагрузки снова разблокируйте кошелёк.',
+    'settings.network.switchMessage': 'Кошелёк перезагрузится и покажет сети {nextNetwork}. Ваши балансы и настройки сети {currentNetwork} не изменятся. После перезагрузки снова разблокируйте кошелёк.',
     'settings.network.switching': 'Переключение сетей. Это может занять некоторое время.',
     'alerts.notificationsTitle': 'Уведомления',
     'walletDetails.exitDemo': 'Выйти из деморежима и удалить данные',
@@ -100,7 +100,7 @@ const messages = {
     "multisig.signingLink.tooLarge": "Эта ссылка для подписи слишком велика, чтобы ее можно было безопасно открыть.",
     "multisig.signingLink.badEncoding": "Эта ссылка для подписи содержит недопустимые закодированные данные.",
     "multisig.signingLink.badRequest": "Эта ссылка для подписи содержит недопустимый запрос на подпись.",
-    "multisig.signingLink.requestOnly": "Эта ссылка не является запросом на мультиподпись.",
+    "multisig.signingLink.requestOnly": "Эта ссылка не является запросом подписи для мультиподписи.",
 };
 
 export default messages;
