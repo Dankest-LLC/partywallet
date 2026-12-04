@@ -50,6 +50,7 @@ import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/send.js';
 import '../../../i18n/locales/en/settings.js';
 import '../../../i18n/locales/en/screens/g01d.js';
+import '../../../i18n/locales/en/screens/pinned13.js';
 
 // `direct` is the Biometric unlock page of its own: when the device supports it
 // and it is off, the page lands straight on the enable form (no Enable button
@@ -103,8 +104,11 @@ export function BiometricRow({ direct = false, bare = false, onEnabled } = {}) {
                 if (!cancelled && generation === probeGeneration) {
                     setDescription({
                         supported: false,
-                        // i18n-ignore: test/unit/components/ConnectedSitesSection.stability.test.jsx
-                        reason: 'Could not check biometric unlock on this device.',
+                        reason: t(
+                            'screen.BiometricRow.checkFailed',
+                            undefined,
+                            'Could not check biometric unlock on this device.',
+                        ),
                         mechanism: t('screen.BiometricRow.deviceUnlock', {}, 'device unlock'),
                         wrapNote: '',
                     });
@@ -177,14 +181,20 @@ export function BiometricRow({ direct = false, bare = false, onEnabled } = {}) {
         try {
             await clearBiometricCredential();
             if (isBiometricRegistered()) {
-                // i18n-ignore: test/unit/components/LockSettingsRows.test.jsx
-                throw new Error('Biometric unlock could not be disabled.');
+                throw new Error(t(
+                    'screen.BiometricRow.disableFailed',
+                    undefined,
+                    'Biometric unlock could not be disabled.',
+                ));
             }
             refreshRegistered();
         } catch (err) {
             retryRef.current = handleDisable;
-            // i18n-ignore: test/unit/components/LockSettingsRows.test.jsx
-            setError(userFacingMessage(err, 'Biometric unlock could not be disabled.'));
+            setError(userFacingMessage(err, t(
+                'screen.BiometricRow.disableFailed',
+                undefined,
+                'Biometric unlock could not be disabled.',
+            )));
         } finally {
             setBusy(false);
         }
