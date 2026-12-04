@@ -43,7 +43,7 @@ const messages = {
     "home.tabs.noTokensYet": "Токенов пока нет",
     "home.tabs.noTokensOnThisNetwork": "В этой сети нет токенов",
     "home.tabs.tokensCouldntBeLoaded": "Токены не удалось загрузить",
-    "home.tabs.tokensCouldntBeLoadedBody": "Балансы токенов сейчас невозможно прочитать, поэтому в этом списке могут отсутствовать имеющиеся у вас токены. Повторите попытку немного позже.",
+    "home.tabs.tokensCouldntBeLoadedBody": "Балансы токенов сейчас невозможно прочитать, поэтому в этом списке могут отсутствовать имеющиеся у вас токены. Повторите попытку через минуту.",
     "home.tabs.matchingTokensAppearHereAfter": "Соответствующие токены появляются здесь после изменения или очистки фильтра.",
     "home.tabs.tokensAppearHereAfterYou": "Токены появятся здесь после покупки на экране «Рынки» или получения перевода.",
     "home.tabs.tokensOnThisNetworkAppear": "Токены этой сети появляются здесь после того, как вы их получите.",
