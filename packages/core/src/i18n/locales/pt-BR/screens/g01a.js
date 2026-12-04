@@ -50,7 +50,7 @@ const messages = {
     'screen.AmountField.approximateAmount': '≈ {amount} {unit}',
     'screen.AmountField.approximateDexAmount': '≈ {amount} {unit} · preço da DEX',
     'screen.BalanceList.openDetails': 'Abrir detalhes de {name}',
-    'screen.BalanceList.quantitySpeech': '{partial, select, true {Pelo menos } other {}}{amount} {ticker}{pending, select, true { pendente} other {}}',
+    'screen.BalanceList.quantitySpeech': '{partial, select, true {Pelo menos } other {}}{amount} {ticker}{pending, select, true { de saldo confirmado} other {}}',
     'screen.BalanceList.pendingSpeech': '{amount} {ticker} pendente',
     'screen.BalanceList.fiatSpeech': '{partial, select, true {Pelo menos } other {}}{amount}{market, select, true {, preço da DEX} other {}}',
     'screen.BalanceList.balanceHidden': 'saldo oculto',
