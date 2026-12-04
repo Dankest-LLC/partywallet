@@ -96,9 +96,9 @@ describe('ParallelComposer leave guard', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Back to previous screen' }));
 
-        expect(await screen.findByText('2 rows have not been sent. Leave anyway?')).toBeTruthy();
+        expect(await screen.findByText("2 rows haven't been sent. Leave anyway?")).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-        await waitFor(() => expect(screen.queryByText('2 rows have not been sent. Leave anyway?')).toBeNull());
+        await waitFor(() => expect(screen.queryByText("2 rows haven't been sent. Leave anyway?")).toBeNull());
         expect(onBack).not.toHaveBeenCalled();
         expect(screen.getByText(/^Action 2 of 3\./)).toBeTruthy();
     });

@@ -1,3 +1,5 @@
+import '../../i18n/locales/en/screens/g16.js';
+import { t } from '../../i18n/index.js';
 // Copyright © 2025-2026 Dankest, LLC
 // Based on XChain Platform by Dankest, LLC - https://dankest.llc
 //
@@ -13,37 +15,43 @@ import { BIDI_CONTROLS, CONTROLS, ZERO_WIDTH } from './textHardening.js';
 export const MAX_MEMO_LENGTH = 250;
 
 const ACTION_TEXT_FIELDS = Object.freeze({
-    MEMO: 'Memo',
-    MESSAGE: 'Message',
-    PLAINTEXT_MESSAGE: 'Message',
-    NAME: 'Name',
-    TITLE: 'Title',
-    DESCRIPTION: 'Description',
-    QUESTION: 'Question',
-    OPTION: 'Option',
-    OPTIONS: 'Option',
-    LABEL: 'Label',
-    OUTCOMES: 'Outcome',
-    METHOD: 'Method',
-    CALLBACK_METHOD: 'Callback method',
-    CALLBACK_PARAMS: 'Callback arguments',
-    PARAMS: 'Parameter',
-    DETAILS: 'Details',
-    RESOLUTION_CRITERIA: 'Settlement rule',
-    SOURCE: 'Result source',
-    CATEGORY: 'Category',
-    OUTCOME_DETAILS: 'Outcome note',
-    URI: 'URL',
-    URL: 'URL',
-    TEXT: 'Text',
-    NOTE: 'Note',
+    MEMO: t("screen.actionTextSafety.MEMO", {}, "Memo"),
+    MESSAGE: t("screen.actionDisplayLabel.MESSAGE", {}, "Message"),
+    PLAINTEXT_MESSAGE: t("screen.actionDisplayLabel.MESSAGE", {}, "Message"),
+    NAME: t("screen.actionTextSafety.NAME", {}, "Name"),
+    TITLE: t("screen.actionTextSafety.TITLE", {}, "Title"),
+    DESCRIPTION: t("screen.actionTextSafety.DESCRIPTION", {}, "Description"),
+    QUESTION: t("screen.actionTextSafety.QUESTION", {}, "Question"),
+    OPTION: t("screen.actionTextSafety.OPTION", {}, "Option"),
+    OPTIONS: t("screen.actionTextSafety.OPTION", {}, "Option"),
+    LABEL: t("screen.actionTextSafety.LABEL", {}, "Label"),
+    OUTCOMES: t("screen.actionTextSafety.OUTCOMES", {}, "Outcome"),
+    METHOD: t("screen.actionTextSafety.METHOD", {}, "Method"),
+    CALLBACK_METHOD: t("screen.actionTextSafety.CALLBACKMETHOD", {}, "Callback method"),
+    CALLBACK_PARAMS: t("screen.actionTextSafety.CALLBACKPARAMS", {}, "Callback arguments"),
+    PARAMS: t("screen.actionTextSafety.PARAMS", {}, "Parameter"),
+    DETAILS: t("components.reachabilityLine.details", {}, "Details"),
+    RESOLUTION_CRITERIA: t("screen.actionTextSafety.RESOLUTIONCRITERIA", {}, "Settlement rule"),
+    SOURCE: t("screen.actionTextSafety.SOURCE", {}, "Result source"),
+    CATEGORY: t("screen.actionTextSafety.CATEGORY", {}, "Category"),
+    OUTCOME_DETAILS: t("screen.actionTextSafety.OUTCOMEDETAILS", {}, "Outcome note"),
+    URI: t("screen.actionTextSafety.URI", {}, "URL"),
+    URL: t("screen.actionTextSafety.URI", {}, "URL"),
+    TEXT: t("screen.actionTextSafety.TEXT", {}, "Text"),
+    NOTE: t("screen.actionTextSafety.NOTE", {}, "Note"),
 });
 
 // Free-text fields typed into a multi-line control keep tabs and line breaks,
 // which are ordinary formatting there. Single-line fields (memo, names,
 // methods) still refuse every C0 control.
 const MULTILINE_LABELS = new Set([
-    'Message', 'Description', 'Details', 'Text', 'Note', 'Settlement rule', 'Outcome note',
+    ACTION_TEXT_FIELDS.MESSAGE,
+    ACTION_TEXT_FIELDS.DESCRIPTION,
+    ACTION_TEXT_FIELDS.DETAILS,
+    ACTION_TEXT_FIELDS.TEXT,
+    ACTION_TEXT_FIELDS.NOTE,
+    ACTION_TEXT_FIELDS.RESOLUTION_CRITERIA,
+    ACTION_TEXT_FIELDS.OUTCOME_DETAILS,
 ]);
 export const MULTILINE_CONTROLS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g;
 
@@ -73,11 +81,14 @@ function matches(pattern, value) {
  * @param {string} [label]
  * @returns {string|null}
  */
-export function actionTextSafetyError(value, label = 'Text') {
+export function actionTextSafetyError(value, label = t('screen.actionTextSafety.TEXT', {}, 'Text')) {
     const text = value == null ? '' : String(value);
+    // i18n-ignore: test/unit/shared/utils/actionTextSafety.test.js pins this wording
     if (matches(MULTILINE_LABELS.has(label) ? MULTILINE_CONTROLS : CONTROLS, text)) return `${label} cannot contain control characters.`;
+    // i18n-ignore: test/unit/shared/utils/actionTextSafety.test.js pins this wording
     if (matches(BIDI_CONTROLS, text)) return `${label} cannot contain text-direction control characters.`;
     const bare = withoutEmojiJoiners(text);
+    // i18n-ignore: test/unit/shared/utils/actionTextSafety.test.js pins this wording
     if (matches(ZERO_WIDTH, bare) || VARIATION_SELECTOR.test(bare)) return `${label} cannot contain zero-width characters.`;
     return null;
 }
@@ -104,7 +115,10 @@ export function actionParamsTextError(actionData) {
                     if (field === 'MEMO') {
                         const length = String(item ?? '').length;
                         if (length > MAX_MEMO_LENGTH) {
-                            firstError = `Memo is ${length} characters; the network accepts at most ${MAX_MEMO_LENGTH} characters.`;
+                            firstError = t('screen.actionTextSafety.memoTooLongError', {
+                                length,
+                                max: MAX_MEMO_LENGTH,
+                            }, 'Memo is {length} characters; the network accepts at most {max} characters.');
                             return;
                         }
                     }
