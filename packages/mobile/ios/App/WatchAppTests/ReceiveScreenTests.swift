@@ -49,7 +49,26 @@ final class ReceiveScreenTests: XCTestCase {
 
         XCTAssertEqual(page.modules, [true, false, true, false])
         XCTAssertEqual(page.iconName, "bitcoinsign.circle")
+        XCTAssertEqual(page.coinName, "Bitcoin")
         XCTAssertEqual(page.addressText, "bc1p raw")
+        _ = page.body
+    }
+
+    func testCoinNameSitsAboveCode() {
+        let page = ReceivePage(
+            entry: SnapshotReceive(
+                chainId: "bitcoin-mainnet",
+                label: "Bitcoin",
+                address: "bc1prawaddress",
+                qr: SnapshotQr(size: 2, bits: "oA==")
+            )
+        )
+
+        XCTAssertEqual(page.coinName, "Bitcoin")
+        XCTAssertEqual(page.iconName, "bitcoinsign.circle")
+        XCTAssertNotNil(page.modules)
+        XCTAssertEqual(page.qrSide(availableWidth: 176), 176)
+        XCTAssertEqual(page.addressText, "bc1p rawa ddre ss")
         _ = page.body
     }
 

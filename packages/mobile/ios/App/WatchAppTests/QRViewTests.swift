@@ -6,6 +6,24 @@ import XCTest
 @testable import WatchApp
 
 final class QRViewTests: XCTestCase {
+    func testQRFillsWidthWithTwoModuleQuietZone() {
+        let qrSize = 45
+        let availableWidth: CGFloat = 196
+        let moduleSide = QRView.moduleSide(qrSize: qrSize, availableWidth: availableWidth)
+
+        XCTAssertEqual(QRView.quietZoneModules, 2)
+        XCTAssertEqual(
+            moduleSide * CGFloat(qrSize + QRView.quietZoneModules * 2),
+            availableWidth,
+            accuracy: .ulpOfOne
+        )
+        XCTAssertEqual(
+            QRView.codeSide(qrSize: qrSize, availableWidth: availableWidth),
+            availableWidth - moduleSide * CGFloat(QRView.quietZoneModules * 2),
+            accuracy: .ulpOfOne
+        )
+    }
+
     func testUnpackedBitsMatchReceiveFixture() throws {
         let directory = try XCTUnwrap(WatchFixtureFiles.directory())
         let data = try WatchFixtureFiles.data("receive-chains", in: directory)
