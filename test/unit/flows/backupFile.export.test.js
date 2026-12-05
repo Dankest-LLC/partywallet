@@ -70,7 +70,7 @@ function vaultFixture() {
     const otherAddress = { id: 'address-2', accountId: otherAccount.id, address: 'bc1qother' };
     const ownPending = { id: 'pending-1', fromAddress: ownAddress.address };
     const otherPending = { id: 'pending-2', fromAddress: otherAddress.address };
-    const contact = { id: 'contact-1' };
+    const contact = { schemaVersion: 1, id: 'contact-1' };
     const connectedSite = { id: 'site-1' };
     const signerRecord = (id, walletId, kind) => ({
         schemaVersion: 1,
