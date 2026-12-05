@@ -82,6 +82,7 @@ import '../../i18n/locales/en/parallelComposer.js';
 import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/screens/g07.js';
 import '../../i18n/locales/en/screens/g11.js';
+import '../../i18n/locales/en/screens/pinned10.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 
@@ -373,7 +374,7 @@ export function GatedPublishForm({ walletId, chainId, tick, issuerAddress = null
             .catch(() => {
                 if (cancelled) return;
                 setPacks([]);
-                setPacksError('Could not load reusable packs. You can still publish with a new pack.'); // i18n-ignore: test/unit/routes/PublishForms.fileReplacement.test.jsx
+                setPacksError(t('screen.GatedPublishForm.reusablePacksLoadFailed', undefined, 'Could not load reusable packs. You can still publish with a new pack.'));
             });
         return () => { cancelled = true; };
     }, [walletId, selectedChainId, gateTick, messaging]);
@@ -594,7 +595,7 @@ export function GatedPublishForm({ walletId, chainId, tick, issuerAddress = null
         reader.onload = () => {
             if (readId !== fileReadIdRef.current) return;
             if (!(reader.result instanceof ArrayBuffer)) {
-                setFormError('Could not read that file.'); // i18n-ignore: test/unit/routes/PublishForms.fileReplacement.test.jsx
+                setFormError(t('screen.pinned10.fileReadFailed', undefined, 'Could not read that file.'));
                 return;
             }
             const bytes = new Uint8Array(reader.result);
@@ -617,7 +618,7 @@ export function GatedPublishForm({ walletId, chainId, tick, issuerAddress = null
         };
         reader.onerror = () => {
             if (readId === fileReadIdRef.current) {
-                setFormError('Could not read that file.'); // i18n-ignore: test/unit/routes/PublishForms.fileReplacement.test.jsx
+                setFormError(t('screen.pinned10.fileReadFailed', undefined, 'Could not read that file.'));
             }
         };
         reader.readAsArrayBuffer(file);
@@ -738,7 +739,7 @@ export function GatedPublishForm({ walletId, chainId, tick, issuerAddress = null
                 const current = await messaging.getIndexerWatermark({ chainId: selectedChainId });
                 const height = Number(current?.watermark);
                 if (!Number.isFinite(height) || height < thresholdScheduledHeight) {
-                    return ['access', 'Unlock thresholds are not active on this network right now. Remove the threshold to continue.']; // i18n-ignore: test/unit/routes/PublishForms.fileReplacement.test.jsx
+                    return ['access', t('screen.GatedPublishForm.thresholdUnavailable', undefined, 'Unlock thresholds are not active on this network right now. Remove the threshold to continue.')];
                 }
             } catch {
                 return ['access', t(

@@ -32,7 +32,7 @@ describe('help tip placement', () => {
         // prop; the page draws no InfoTip of its own.
         expect(source.match(/<InfoTip/g)).toBeNull();
         expect(source).toMatch(/help=\{t\('projectRoster\.tokensHelp', \{ tick \}\)\}/);
-        expect(source).toMatch(/addressHelp=\{`Only the current owner/);
+        expect(source).toMatch(/addressHelp=\{t\('screen\.projectRosterForm\.addressHelp', \{ tick \}/);
         expect(source).toMatch(/help=\{t\('projectRoster\.listNameHelp', \{ tick \}\)\}/);
         // The lone memo is a MemoSection: no label row, so no tip (ruling).
         expect(source).toMatch(/<MemoSection\b/);
