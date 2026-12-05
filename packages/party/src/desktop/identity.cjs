@@ -23,7 +23,7 @@ function applyPartyDesktopIdentity(config, { stagingFeedUrl = null } = {}) {
     config.nsis.artifactName = 'partywallet-desktop-setup-${version}-${arch}.${ext}';
     config.appx.artifactName = 'partywallet-desktop-${version}-${arch}-appx.${ext}';
     if (config.appx.identityName === '61007DankestLLC.XChainWallet') {
-        config.appx.identityName = 'DankestLLC.PartyWallet';
+        config.appx.identityName = '61007DankestLLC.PartyWallet';
     }
     config.appx.applicationId = 'PartyWallet';
 

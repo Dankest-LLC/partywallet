@@ -36,7 +36,7 @@ const security = readFileSync(join(root, 'SECURITY.md'), 'utf8');
 // The pin is the published one, and it agrees with the App Links copy.
 const pin = readPinnedK10(security);
 assert.match(pin, /^[0-9a-f]{64}$/, 'the K10 pin reads as a whole SHA-256');
-assert.ok(pin.startsWith('4b5de091') && pin.endsWith('259e28'), 'the pin is the published K10 fingerprint');
+assert.ok(pin.startsWith('8fb5a2e8') && pin.endsWith('e31fc0'), 'the pin is the published K10 fingerprint');
 const assetlinks = JSON.parse(readFileSync(join(root, 'packages/mobile/assetlinks.template.json'), 'utf8'));
 const linked = assetlinks.flatMap((s) => s.target?.sha256_cert_fingerprints || [])
     .map((fp) => fp.replace(/:/g, '').toLowerCase());

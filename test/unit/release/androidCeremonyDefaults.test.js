@@ -30,8 +30,8 @@ function fixture({ bundletools = 1, directKeystore = true } = {}) {
     copyFileSync(join(repoRoot, 'tools/release/android-ceremony.sh'), join(release, 'android-ceremony.sh'));
     copyFileSync(join(repoRoot, 'packages/mobile/scripts/version.js'), join(mobile, 'scripts/version.js'));
     writeFileSync(join(mobile, 'package.json'), '{"type":"module","version":"9.8.7"}\n');
-    writeFileSync(join(store, 'xchain-play-upload.p12'), '');
-    if (directKeystore) writeFileSync(join(store, 'xchain-direct-apk.p12'), '');
+    writeFileSync(join(store, 'partywallet-play-upload.p12'), '');
+    if (directKeystore) writeFileSync(join(store, 'partywallet-direct-apk.p12'), '');
     for (const name of ['k9-upload.pass', 'k10-direct.pass']) {
         writeFileSync(join(store, name), '');
         chmodSync(join(store, name), 0o600);
@@ -67,8 +67,8 @@ describe('android ceremony rehearsal defaults', () => {
         const result = run(fixture());
         expect(result.status).toBe(3);
         for (const value of ['TAG=v9.8.7', 'OUTPUT_DIR=', 'XCHAIN_K9_KEYSTORE=',
-            'XCHAIN_K9_ALIAS=xchain-upload', 'XCHAIN_K9_PASSFILE=', 'XCHAIN_K10_KEYSTORE=',
-            'XCHAIN_K10_ALIAS=xchain-direct', 'XCHAIN_K10_PASSFILE=', 'BUNDLETOOL=',
+            'XCHAIN_K9_ALIAS=partywallet-upload', 'XCHAIN_K9_PASSFILE=', 'XCHAIN_K10_KEYSTORE=',
+            'XCHAIN_K10_ALIAS=partywallet-direct', 'XCHAIN_K10_PASSFILE=', 'BUNDLETOOL=',
             'PATH=']) expect(result.stdout).toContain(`==> rehearsal default: ${value}`);
         expect(result.stdout).toContain('PNPM_REACHED:');
     });

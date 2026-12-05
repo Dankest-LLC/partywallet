@@ -229,7 +229,7 @@ function globPattern(pattern) {
 {
     const list = readFileSync(join(here, '..', '..', '..', 'tools', 'release',
         'expected-artifacts.txt'), 'utf8');
-    const row = list.split('\n').find((l) => /^\s*optional\s+\*-appx\.appx/.test(l));
+    const row = list.split('\n').find((l) => /^\s*optional\s+\S*\*-appx\.appx/.test(l));
     assert.ok(row, 'expected-artifacts.txt must declare the store package');
     const cols = row.trim().split(/\s+/);
     assert.equal(cols[3], 'x64,arm64',

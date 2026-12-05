@@ -12,7 +12,7 @@ This copy covers the iPhone and iPad app, its Apple Watch companion, and the Mac
 
 ### Name
 <!-- listing:name:start -->
-PartyWallet
+The PartyWallet
 <!-- listing:name:end -->
 
 ### Short description (subtitle)

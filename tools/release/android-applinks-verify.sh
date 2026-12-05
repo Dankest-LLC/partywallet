@@ -91,8 +91,8 @@
 #   XCHAIN_APPLINKS_AVD         AVD name             (default xc36play)
 #   XCHAIN_APPLINKS_IMAGE       system image package
 #   XCHAIN_APPLINKS_DEVICE      device profile       (default pixel_6)
-#   XCHAIN_APPLINKS_PACKAGE     applicationId        (default io.xchain.wallet.android)
-#   XCHAIN_APPLINKS_DOMAIN      domain to verify     (default xchain.io)
+#   XCHAIN_APPLINKS_PACKAGE     applicationId        (default io.partywallet.app)
+#   XCHAIN_APPLINKS_DOMAIN      domain to verify     (default partywallet.io)
 #   XCHAIN_APPLINKS_APK         artifact to install
 #   XCHAIN_APPLINKS_PORT        emulator port        (default 5560)
 #   XCHAIN_APPLINKS_SERIAL      adb serial           (default emulator-$PORT)
@@ -124,7 +124,7 @@ die() {
 # PartyWallet fork seam: Discover PartyWallet direct Android artifacts.
 usage() {
     cat <<'USAGE'
-android-applinks-verify.sh - is `xchain.io` actually App-Links verified
+android-applinks-verify.sh - is `partywallet.io` actually App-Links verified
 for this build, measured by Android's own verifier?
 
 Usage:
@@ -192,8 +192,8 @@ AVD_HOME="${XCHAIN_AVD_HOME:-${ANDROID_AVD_HOME:-${HOME}/.android/avd}}"
 AVD="${XCHAIN_APPLINKS_AVD:-xc36play}"
 IMAGE="${XCHAIN_APPLINKS_IMAGE:-system-images;android-36;google_apis_playstore;arm64-v8a}"
 DEVICE="${XCHAIN_APPLINKS_DEVICE:-pixel_6}"
-PKG="${XCHAIN_APPLINKS_PACKAGE:-io.xchain.wallet.android}"
-DOMAIN="${XCHAIN_APPLINKS_DOMAIN:-xchain.io}"
+PKG="${XCHAIN_APPLINKS_PACKAGE:-io.partywallet.app}"
+DOMAIN="${XCHAIN_APPLINKS_DOMAIN:-partywallet.io}"
 PORT="${XCHAIN_APPLINKS_PORT:-5560}"
 SERIAL="${XCHAIN_APPLINKS_SERIAL:-emulator-${PORT}}"
 TIMEOUT="${XCHAIN_APPLINKS_TIMEOUT:-120}"

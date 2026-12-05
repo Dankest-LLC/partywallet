@@ -124,20 +124,20 @@ fi
 # The state "absent" means the domain is not in the verification section at
 # all, while the USER section still names it - which is how an unscoped
 # reader picks up a link-handling preference and reports it as a verdict.
-verline="      xchain.io: $state"
+verline="      partywallet.io: $state"
 [ "$state" = "absent" ] && verline="      example.com: none"
 
 cat <<EOF
-io.xchain.wallet.android:
+io.partywallet.app:
     ID: 6c9c6a8d-0000-4000-8000-000000000000
-    Signatures: [4B:5D:E0:91:CF:39:97:31:06:11:B8:46:8B:67:79:DC:72:F5:8A:2A:94:0E:53:4F:1E:0A:59:AD:D8:25:9E:28]
+    Signatures: [8F:B5:A2:E8:D3:D1:19:B4:88:5A:6E:2F:5F:F8:4F:B1:F9:17:29:1E:38:72:95:0A:9E:07:FB:CB:A0:E3:1F:C0]
     Domain verification state:
 $verline
     User 0:
       Verification link handling allowed: true
       Selection state:
         Enabled:
-          xchain.io: always
+          partywallet.io: always
 EOF
 exit 0
 `;
@@ -352,7 +352,7 @@ check('7. the happy path passes, and RESETS the verdict before polling', () => {
     const w = world({ states: ['none', 'none', 'verified'] });
     const { code, out } = run(w);
     assert.equal(code, 0, out);
-    assert.match(out, /xchain\.io: verified/);
+    assert.match(out, /partywallet\.io: verified/);
     assert.match(out, /PASS/);
     // Which certificate was measured is half the result.
     assert.match(out, /signer certificate SHA-256/);
@@ -444,8 +444,8 @@ check('12. --json emits one machine-readable line', () => {
     const line = out.split('\n').find((l) => l.trim().startsWith('{'));
     assert.ok(line, `no JSON line in:\n${out}`);
     const parsed = JSON.parse(line);
-    assert.equal(parsed.package, 'io.xchain.wallet.android');
-    assert.equal(parsed.domain, 'xchain.io');
+    assert.equal(parsed.package, 'io.partywallet.app');
+    assert.equal(parsed.domain, 'partywallet.io');
     assert.equal(parsed.state, 'verified');
     assert.equal(parsed.verdict, 'verified');
 

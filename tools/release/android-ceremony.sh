@@ -129,19 +129,19 @@ process.stdout.write(pkg.version || "");
 
     # PartyWallet fork seam: Read release credentials from the PartyWallet custody root.
     XCHAIN_KEY_DIR="${XCHAIN_KEY_DIR:-$HOME/.partywallet-release}"
-    if [ -z "${XCHAIN_K9_KEYSTORE:-}" ] && [ -f "$XCHAIN_KEY_DIR/xchain-play-upload.p12" ]; then
-        rehearsal_default XCHAIN_K9_KEYSTORE "$XCHAIN_KEY_DIR/xchain-play-upload.p12"
+    if [ -z "${XCHAIN_K9_KEYSTORE:-}" ] && [ -f "$XCHAIN_KEY_DIR/partywallet-play-upload.p12" ]; then
+        rehearsal_default XCHAIN_K9_KEYSTORE "$XCHAIN_KEY_DIR/partywallet-play-upload.p12"
     fi
     [ -n "${XCHAIN_K9_ALIAS:-}" ] \
-        || rehearsal_default XCHAIN_K9_ALIAS "xchain-upload"
+        || rehearsal_default XCHAIN_K9_ALIAS "partywallet-upload"
     if [ -z "${XCHAIN_K9_PASSFILE:-}" ] && [ -f "$XCHAIN_KEY_DIR/k9-upload.pass" ]; then
         rehearsal_default XCHAIN_K9_PASSFILE "$XCHAIN_KEY_DIR/k9-upload.pass"
     fi
-    if [ -z "${XCHAIN_K10_KEYSTORE:-}" ] && [ -f "$XCHAIN_KEY_DIR/xchain-direct-apk.p12" ]; then
-        rehearsal_default XCHAIN_K10_KEYSTORE "$XCHAIN_KEY_DIR/xchain-direct-apk.p12"
+    if [ -z "${XCHAIN_K10_KEYSTORE:-}" ] && [ -f "$XCHAIN_KEY_DIR/partywallet-direct-apk.p12" ]; then
+        rehearsal_default XCHAIN_K10_KEYSTORE "$XCHAIN_KEY_DIR/partywallet-direct-apk.p12"
     fi
     [ -n "${XCHAIN_K10_ALIAS:-}" ] \
-        || rehearsal_default XCHAIN_K10_ALIAS "xchain-direct"
+        || rehearsal_default XCHAIN_K10_ALIAS "partywallet-direct"
     if [ -z "${XCHAIN_K10_PASSFILE:-}" ] && [ -f "$XCHAIN_KEY_DIR/k10-direct.pass" ]; then
         rehearsal_default XCHAIN_K10_PASSFILE "$XCHAIN_KEY_DIR/k10-direct.pass"
     fi
