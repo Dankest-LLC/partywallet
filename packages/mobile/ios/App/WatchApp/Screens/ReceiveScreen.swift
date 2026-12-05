@@ -64,19 +64,26 @@ struct ReceivePage: View {
     var coinName: String { ReceivePresentation.coinName(for: entry) }
     var addressText: String { ReceivePresentation.groupedAddress(entry.address) }
 
-    func qrSide(availableWidth: CGFloat) -> CGFloat {
-        ReceivePages.qrSide(availableWidth: availableWidth)
+    func qrSide(availableWidth: CGFloat, availableHeight: CGFloat) -> CGFloat {
+        ReceivePages.qrSide(
+            availableWidth: availableWidth,
+            availableHeight: availableHeight
+        )
     }
 
-    func content(availableWidth: CGFloat) -> some View {
+    func content(availableWidth: CGFloat, availableHeight: CGFloat) -> some View {
         ScrollView {
-            VStack(spacing: 4) {
+            VStack(spacing: ReceivePages.contentSpacing) {
                 Label(coinName, systemImage: iconName)
                     .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
+                    .frame(height: ReceivePages.coinLabelHeight)
                 if modules != nil {
-                    let side = qrSide(availableWidth: availableWidth)
+                    let side = qrSide(
+                        availableWidth: availableWidth,
+                        availableHeight: availableHeight
+                    )
                     QRView(qr: entry.qr)
                         .frame(width: side, height: side)
                         .accessibilityHidden(true)
@@ -94,7 +101,10 @@ struct ReceivePage: View {
 
     var body: some View {
         GeometryReader { proxy in
-            content(availableWidth: proxy.size.width)
+            content(
+                availableWidth: proxy.size.width,
+                availableHeight: proxy.size.height
+            )
         }
     }
 }
