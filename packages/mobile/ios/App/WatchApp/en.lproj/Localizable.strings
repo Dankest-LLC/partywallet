@@ -1,5 +1,7 @@
 "about.appName" = "XChain Wallet";
+"about.connected" = "Connected";
 "about.network" = "Network";
+"about.notConnected" = "Not connected";
 "about.phone" = "Phone";
 "about.wallet" = "Wallet";
 "color.amber" = "#E8A100";
@@ -37,7 +39,7 @@
 "state.hideAmounts" = "Hide amounts";
 "state.lastSync" = "Last sync";
 "state.loading" = "Waiting for phone";
-"state.locked" = "Wallet locked on phone";
+"state.locked" = "Locked on phone";
 "state.moreOnPhone" = "More on phone";
 "state.noPriceYet" = "No price yet";
 "state.notSetUp" = "Not set up";
@@ -52,6 +54,7 @@
 "state.version" = "Version";
 "state.watchDisabled" = "Show wallet on watch is off on your phone";
 "w1.about" = "About";
+"w1.amounts" = "Amounts";
 "w1.coinPosition" = "%1$d of %2$d";
 "w1.coins" = "Coins";
 "w1.empty" = "No balances yet";
