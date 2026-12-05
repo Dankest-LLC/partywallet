@@ -88,6 +88,7 @@ import styles from './MarketTrading.module.css';
 import ownStyles from './PlaceOrderPanel.module.css';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
+import '../../i18n/locales/en/screens/pinned21b.js';
 import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/flows.js';
 import '../../i18n/locales/en/market.js';
@@ -630,8 +631,11 @@ export function PlaceOrderPanel({
         // One token on both sides composes give X for get X, which consensus
         // accepts and whoever matches it profits from.
         if (String(tick1).trim().toUpperCase() === String(tick2).trim().toUpperCase()) {
-            // i18n-ignore: test/unit/components/PlaceOrderPanel.samePair.test.jsx
-            setFormError('This market has the same token on both sides, so it cannot take an order.');
+            setFormError(t(
+                'screen.PlaceOrderPanel.sameTokenOnBothSides',
+                undefined,
+                'This market has the same token on both sides, so it cannot take an order.',
+            ));
             return;
         }
         // Both legs are required: an order with one side blank has no price.
