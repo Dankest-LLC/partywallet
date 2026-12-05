@@ -81,7 +81,7 @@ assert.match(compSrc, /copyText\(value\)/, 'copy uses the shared clipboard path'
 assert.match(compSrc, /Copy failed: clipboard unavailable/, 'copy failure is visible in plain words');
 assert.match(
     compSrc,
-    /copyLabel\('psbt', 'Unsigned Transaction Code'\)/,
+    /copyLabel\('psbt', (?:'Unsigned Transaction Code'|t\('screen\.RawPsbtViewer\.unsignedTransactionCode', \{\}, 'Unsigned Transaction Code'\))\)/,
     'PSBT copy button labels what it copies',
 );
 assert.match(
