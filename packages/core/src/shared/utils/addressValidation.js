@@ -1,4 +1,5 @@
 import '../../i18n/locales/en/screens/g16Boot.js';
+import '../../i18n/locales/en/screens/pinned20b.js';
 import { t } from '../../i18n/index.js';
 // Copyright © 2025–2026 Dankest, LLC
 // Based on XChain Platform by Dankest, LLC – https://dankest.llc
@@ -283,8 +284,7 @@ export function addressValidationError(address, descriptor) {
     // A near-miss (address-shaped, bad checksum) is a typo; anything else is
     // not an address.
     if (looksLikeAddress(a)) return t('screen.addressValidation.typo', {}, 'This address has a typo. Check it and try again.');
-    // i18n-ignore: test/unit/shared/utils/addressValidation.test.js pins this wording
-    return 'This is not a valid address.';
+    return t('screen.pinned20b.invalidAddress', undefined, 'This is not a valid address.');
 }
 
 /**
