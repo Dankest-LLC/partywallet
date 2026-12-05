@@ -37,7 +37,7 @@ describe('route intro copy', () => {
 
         const rosterCopy = readFileSync('packages/core/src/i18n/locales/en/projectRoster.js', 'utf8');
 
-        expect(oracle).toContain('help="Dispensers pricing in this currency can use this oracle."');
+        expect(oracle).toContain("help={t('screen.OracleForm.fiatHelp', undefined, 'Dispensers pricing in this currency can use this oracle.')}");
         expect(pairing).toContain('help={lane.help}');
         expect(pairing).toContain("<Notice key=\"public-code\" tone=\"info\" title={t('screen.PairPartnerWallet.publicCodes'");
         expect(pairingCopy).toContain('"screen.PairPartnerWallet.publicCodes": "Public Codes"');
