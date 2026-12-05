@@ -3,26 +3,9 @@
 
 import SwiftUI
 
-struct BalancesCoinIcon: View {
-    let row: SnapshotRow
-    let diameter: CGFloat
-
-    var body: some View {
-        let rgb = TokenGlyph.rgb(hex: row.tickerColor)
-        let color = rgb.map { Color(red: $0.r, green: $0.g, blue: $0.b) } ?? .gray
-        ZStack {
-            Circle().fill(color.gradient)
-            Circle().fill(.black.opacity(0.2)).padding(diameter * 0.1)
-            Text(TokenGlyph.letter(tick: row.tick))
-                .font(.system(size: diameter * 0.38, weight: .black, design: .rounded))
-                .foregroundStyle(.white)
-        }
-        .frame(width: diameter, height: diameter)
-        .accessibilityHidden(true)
-    }
-}
-
 struct BalancesCoinStrip: View {
+    private static let slotWidth: CGFloat = 34
+
     let rows: [BalancesScreenRow]
     let selectedIndex: Int
     let select: (Int) -> Void
@@ -32,30 +15,50 @@ struct BalancesCoinStrip: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(visibleIndices, id: \.self) { index in
-                let selected = index == selectedIndex
-                Button {
-                    select(index)
-                } label: {
-                    BalancesCoinIcon(
-                        row: rows[index].row,
-                        diameter: selected ? 28 : 22
-                    )
-                    .overlay {
-                        if selected {
-                            Circle()
-                                .stroke(.white, lineWidth: 2)
-                                .padding(-3)
+        GeometryReader { proxy in
+            ZStack {
+                Color.black.opacity(0.72)
+                    .ignoresSafeArea(edges: .bottom)
+                ForEach(Array(visibleIndices.enumerated()), id: \.offset) { item in
+                    let index = item.element
+                    let selected = index == selectedIndex
+                    Button {
+                        select(index)
+                    } label: {
+                        CoinArt(
+                            tick: rows[index].row.tick,
+                            tickerColor: rows[index].row.tickerColor,
+                            diameter: selected ? 28 : 22
+                        )
+                        .overlay {
+                            if selected {
+                                Circle()
+                                    .stroke(.white, lineWidth: 2)
+                                    .padding(-3)
+                            }
                         }
+                        .frame(width: Self.slotWidth, height: 34)
                     }
-                    .frame(width: 32, height: 32)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: rows[index].row.displayName))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .position(
+                        x: CGFloat(BalancesModeRules.stripSlotX(
+                            slot: item.offset,
+                            selected: selectedSlot,
+                            visible: visibleIndices.count,
+                            slotWidth: Double(Self.slotWidth),
+                            screenWidth: Double(proxy.size.width)
+                        )),
+                        y: proxy.size.height / 2
+                    )
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: rows[index].row.displayName))
-                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .animation(.easeInOut(duration: 0.18), value: visibleIndices)
+    }
+
+    private var selectedSlot: Int {
+        visibleIndices.firstIndex(of: selectedIndex) ?? 0
     }
 }
