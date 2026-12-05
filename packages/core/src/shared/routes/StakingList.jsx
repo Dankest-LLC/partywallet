@@ -481,7 +481,7 @@ export function StakingList({
             active={statusFilter !== 'all' || sortBy !== 'newest'}
             label={t("screen.StakingList.filterStaking", {}, "Filter staking")}
             searchPlaceholder={t("routes.addressList.search", {}, "Search")}
-            searchLabel={t('screen.StakingList.searchStakingPositions', undefined, 'Search staking positions')} /* i18n-ignore: test/unit/styleGuideContract.test.js searchLabel="Search staking positions" */
+            searchLabel={t('screen.StakingList.searchStakingPositions', undefined, 'Search staking positions')}
             chainRegistry={chainRegistry}
             coinFamilies={coinFamilies}
             networkFilter={network}
@@ -579,7 +579,7 @@ export function StakingList({
                 <>
                     {filterMenu}
                     {onNewStake ? (
-                        <Button variant="secondary" icon={<Icon.PlusIcon />} aria-label={t('stakeNew.title', undefined, 'New Stake')} /* i18n-ignore: test/unit/styleGuideContract.test.js aria-label="New Stake" */ title={t("stakeNew.title", {}, "New Stake")} onClick={() => onNewStake()}>
+                        <Button variant="secondary" icon={<Icon.PlusIcon />} aria-label={t('stakeNew.title', undefined, 'New Stake')} title={t("stakeNew.title", {}, "New Stake")} onClick={() => onNewStake()}>
                             {null}
                         </Button>
                     ) : null}
