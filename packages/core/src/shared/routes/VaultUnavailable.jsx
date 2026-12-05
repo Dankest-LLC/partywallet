@@ -64,6 +64,7 @@ import { ActionList, ActionListItem } from '../components/ActionList.jsx';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { wipeWalletStorage } from '../utils/wipeWalletStorage.js';
 import { isExactTypedConfirmation } from '../../flows/typedConfirmation.js';
+import '../../i18n/locales/en/screens/pinned20b.js';
 import { t } from '../../i18n/index.js';
 import styles from './VaultUnavailable.module.css';
 
@@ -183,8 +184,11 @@ export function VaultUnavailable({ kind, onRetry, wipe = wipeWalletStorage }) {
             else if (typeof window !== 'undefined') window.location.reload();
             return true;
         } catch {
-            // i18n-ignore: test/unit/routes/VaultUnavailable.test.jsx pins this copy
-            setRetryError('Could not try again. Check your connection, then retry.');
+            setRetryError(t(
+                'screen.pinned20b.retryFailed',
+                undefined,
+                'Could not try again. Check your connection, then retry.',
+            ));
             return false;
         }
     }
