@@ -12,6 +12,17 @@ const messages = {
     'screen.issueTokenForm.invalidInitialMintDestination': 'وجهة السكّ الأولي غير صالحة للشبكة النشطة.',
     'screen.issueTokenForm.parentOwnershipUnconfirmed': 'تعذر تأكيد أن {parent} رمز مميز تملكه هذه المحفظة. تحقق من رمز التداول والاتصال، ثم حاول مرة أخرى.',
     'screen.issueTokenForm.parentNotOwned': 'لا تملك هذه المحفظة {parent}. لا يمكن إنشاء رمز فرعي إلا بواسطة مالك الرمز المميز الأصل.',
+    'screen.BridgeMoveForm.loadAddressesError': 'تعذر تحميل عناوينك. حاول مرة أخرى.',
+    'screen.BridgeMoveForm.destinationUnsupported': 'لا يمكن نقل هذا الرمز المميز إلى شبكة الوجهة المحددة.',
+    'screen.BridgeMoveForm.sourceBalanceError': 'لديك {balance} {token} في عنوان المصدر. لا يمكن تمويل النقل عبر الجسر جزئيًا: قلل المبلغ أو انقل رمزًا مميزًا آخر.',
+    'screen.BridgeMoveForm.noRequiredDestinationAddress': 'لا تحتوي هذه المحفظة بعد على عنوان في شبكة الوجهة المطلوبة. استخدم استلام لإنشاء عنوان أولًا: لا يمكن نقل هذه النسخة المنقولة عبر الجسر إلا إلى شبكتها الأصلية، ولا يمكن إعادة توجيه الإصدار بعد تطبيقه.',
+    'screen.BridgeMoveForm.noOtherNetworkAddress': 'ليس لديك عنوان على شبكة أخرى بعد. استخدم استلام لإنشاء عنوان أولًا: يضيف التحويل عبر الجسر الرصيد إلى عنوان تتحكم فيه، ولا يمكن إعادة توجيه الرصيد بعد إضافته.',
+    'screen.BridgeMoveForm.destinationNetworkHelp': 'الشبكة التي تستلم الرمز المميز. يضاف إلى عنوان الاستلام أدناه، وهو عنوان تتحكم فيه، ولا يمكن إعادة توجيه الرصيد بعد إضافته.',
+    'screen.MessagingInbox.partialLoadWarningOne': 'تعذر تحميل الرسائل من {count} عنوان لأن خدمة الشبكة لم تستجب. حاول مرة أخرى.',
+    'screen.MessagingInbox.partialLoadWarningMany': 'تعذر تحميل الرسائل من {count} عناوين لأن خدمة الشبكة لم تستجب. حاول مرة أخرى.',
+    'screen.MessagingInbox.searchMessages': 'البحث في الرسائل',
+    'screen.MessagingInbox.replyInputLabel': 'الرد، ثم اضغط مفتاح الإدخال للإرسال',
+    'screen.MessagingInbox.decryptionFailed': '🔒 تعذر فك تشفير هذه الرسالة المشفرة. قد تكون تالفة أو موجهة إلى مفتاح آخر.',
 };
 
 export default messages;
