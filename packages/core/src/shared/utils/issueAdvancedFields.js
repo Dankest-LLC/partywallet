@@ -1,4 +1,5 @@
 import '../../i18n/locales/en/screens/g16.js';
+import '../../i18n/locales/en/screens/pinned14.js';
 import { t } from '../../i18n/index.js';
 // Copyright © 2025–2026 Dankest, LLC
 // Based on XChain Platform by Dankest, LLC – https://dankest.llc
@@ -71,7 +72,7 @@ export const LOCK_FLAGS = [
         key: 'max_supply',
         field: 'LOCK_MAX_SUPPLY',
         label: t('screen.issueAdvancedFields.maxSupply', {}, 'Max supply'),
-        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx pins this wording
+        // i18n-ignore: token lock-matrix smoke parses the fallback literal
         hint: 'No one can raise the supply cap',
         help: t('screen.issueAdvancedFields.maxSupplyHelp', {}, "Turn this on to fix the maximum supply for good. It can't be undone."),
     },
@@ -79,7 +80,7 @@ export const LOCK_FLAGS = [
         key: 'max_mint',
         field: 'LOCK_MAX_MINT',
         label: t("screen.issueAdvancedFields.maxMintPerTransaction", {}, "Max mint per transaction"),
-        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx pins this wording
+        // i18n-ignore: token lock-matrix smoke parses the fallback literal
         hint: 'That limit never changes',
         help: t('screen.issueAdvancedFields.maxMintHelp', {}, "Turn this on to freeze the per-transaction mint limit for good. It can't be undone."),
     },
@@ -87,7 +88,7 @@ export const LOCK_FLAGS = [
         key: 'mint',
         field: 'LOCK_MINT',
         label: t('screen.issueAdvancedFields.minting', {}, 'Minting'),
-        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx pins this wording
+        // i18n-ignore: token lock-matrix smoke parses the fallback literal
         hint: 'Blocks the public MINT',
         help: t('screen.issueAdvancedFields.mintingHelp', {}, "Turn this on to shut off public minting for good. It can't be undone."),
     },
@@ -95,7 +96,7 @@ export const LOCK_FLAGS = [
         key: 'mint_supply',
         field: 'LOCK_MINT_SUPPLY',
         label: t('screen.issueAdvancedFields.mintSupply', {}, 'Mint supply'),
-        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx pins this wording
+        // i18n-ignore: token lock-matrix smoke parses the fallback literal
         hint: "Blocks the owner's MINT_SUPPLY through ISSUE",
         help: t('screen.issueAdvancedFields.mintSupplyHelp', {}, "Turn this on to stop the owner from ever setting a mint supply. It can't be undone."),
     },
@@ -103,7 +104,7 @@ export const LOCK_FLAGS = [
         key: 'description',
         field: 'LOCK_DESCRIPTION',
         label: t('screen.actionTextSafety.DESCRIPTION', {}, 'Description'),
-        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx pins this wording
+        // i18n-ignore: token lock-matrix smoke parses the fallback literal
         hint: 'Description can never change',
         help: t('screen.issueAdvancedFields.descriptionHelp', {}, "Turn this on to keep the token description unchanged for good. It can't be undone."),
     },
@@ -111,7 +112,7 @@ export const LOCK_FLAGS = [
         key: 'sleep',
         field: 'LOCK_SLEEP',
         label: t('screen.issueAdvancedFields.pause', {}, 'Pause'),
-        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx and test/unit/shared/utils/issueAdvancedFields.test.js pin this wording
+        // i18n-ignore: token lock-matrix smoke parses the fallback literal
         hint: 'The token can never be paused',
         help: t('screen.issueAdvancedFields.pauseHelp', {}, "Turn this on so the token can never be paused. It can't be undone."),
     },
@@ -119,11 +120,25 @@ export const LOCK_FLAGS = [
         key: 'callback',
         field: 'LOCK_CALLBACK',
         label: t('screen.issueAdvancedFields.callback', {}, 'Callback'),
-        // i18n-ignore: test/unit/routes/lockCopyParity.test.jsx pins this wording
+        // i18n-ignore: token lock-matrix smoke parses the fallback literal
         hint: 'No one can ever run a callback on this token again, and its block, token and amount never change',
         help: t('screen.issueAdvancedFields.callbackHelp', {}, "Turn this on to disable the callback feature for good. It can't be undone."),
     },
 ];
+
+const localizedHints = {
+    max_supply: t('screen.issueAdvancedFields.maxSupplyHint', undefined, 'No one can raise the supply cap'),
+    max_mint: t('screen.issueAdvancedFields.maxMintHint', undefined, 'That limit never changes'),
+    mint: t('screen.issueAdvancedFields.mintingHint', undefined, 'Blocks the public MINT'),
+    mint_supply: t('screen.issueAdvancedFields.mintSupplyHint', undefined, "Blocks the owner's MINT_SUPPLY through ISSUE"),
+    description: t('screen.issueAdvancedFields.descriptionHint', undefined, 'Description can never change'),
+    sleep: t('screen.issueAdvancedFields.pauseHint', undefined, 'The token can never be paused'),
+    callback: t('screen.issueAdvancedFields.callbackHint', undefined, 'No one can ever run a callback on this token again, and its block, token and amount never change'),
+};
+
+for (const flag of LOCK_FLAGS) {
+    flag.hint = localizedHints[flag.key];
+}
 
 /**
  * @typedef {Object} AdvancedIssueFields
