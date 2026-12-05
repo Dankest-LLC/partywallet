@@ -82,11 +82,13 @@ import '../../i18n/locales/en/actionDetail.js';
 import '../../i18n/locales/en/batch.js';
 import '../../i18n/locales/en/common.js';
 import '../../i18n/locales/en/components.js';
+import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/routes.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/screens/g03.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g10d.js';
+import '../../i18n/locales/en/screens/pinned17.js';
 import '../../i18n/locales/en/screens/pinned17c.js';
 // The compose stage sits on the Wallet Form Standard frame.
 import {
@@ -1001,7 +1003,7 @@ export function BatchComposerForm({ walletId, onBack, hasDexSurface = true }) {
             </ListPage>,
         );
     }
-    if (!addressesByChain || !chainId) return wrap(<ListPage><p className={styles.hint}>{/* i18n-ignore: test/unit/ui/pageTemplates.test.jsx */}Loading wallet…</p></ListPage>);
+    if (!addressesByChain || !chainId) return wrap(<ListPage><p className={styles.hint}>{t('composeMessage.loadingWallet', undefined, 'Loading wallet…')}</p></ListPage>);
 
     // A transaction's network and From, picked together on one screen; Back
     // leaves the transaction as it was.
@@ -1131,7 +1133,7 @@ export function BatchComposerForm({ walletId, onBack, hasDexSurface = true }) {
                 {partial}
                 {allUnsigned ? null : (
                     <h2 className={styles.successTitle}>
-                        {results.length > 1 ? t('batch.allSent', { count: results.length }) : <>{/* i18n-ignore: test/unit/ui/pageTemplates.test.jsx */}Batch broadcast</>}
+                        {results.length > 1 ? t('batch.allSent', { count: results.length }) : t('screen.BatchComposerForm.batchBroadcast', undefined, 'Batch broadcast')}
                     </h2>
                 )}
                 {results.map(resultBlock)}

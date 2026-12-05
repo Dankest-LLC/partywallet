@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const messages = {
+    'screen.BatchComposerForm.batchBroadcast': 'バッチをブロードキャストしました',
     'screen.CoinpayForm.expiredDoNotPay': '期限切れです。支払わないでください',
     'screen.CoinpayForm.expiryLossWarning': 'この支払いは支払期限までに承認される必要があります。期限後に承認された場合もコインは送信されますが、トークンは受け取れません。',
     'screen.CoinpayForm.invalidPayingAddressError': '支払元アドレスはこのネットワークでは無効です。「支払期限のある支払い」に戻って更新してください。',

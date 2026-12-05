@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const messages = {
+    'screen.BatchComposerForm.batchBroadcast': 'Lote transmitido',
     'screen.CoinpayForm.expiredDoNotPay': 'Vencido, no pagues',
     'screen.CoinpayForm.expiryLossWarning': 'Este pago debe confirmarse antes de la fecha límite de pago. Si se confirma después de la fecha límite, la moneda se envía de todos modos, pero no recibes los tokens.',
     'screen.CoinpayForm.invalidPayingAddressError': 'La dirección pagadora no es válida para esta red. Vuelve a Pagos pendientes y actualiza.',
