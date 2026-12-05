@@ -177,7 +177,7 @@ export function ViewPrivateKey({ walletId, address, renderQR, onBack }) {
             if (name === 'WrongPasswordError' || name === 'InvalidPasswordError'
                 || name === 'AeadAuthError') {
                 formErrors.validate({
-                    'view-key-password': t('screen.pinned23.walletPasswordIncorrect', undefined, 'The wallet password is not right.'),
+                    'view-key-password': t('screen.pinned23.walletPasswordIncorrect', undefined, "The wallet password isn't right."),
                 });
             } else if (name === 'NoKeyForAddressError') {
                 formErrors.fail(t(

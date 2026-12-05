@@ -288,7 +288,7 @@ export function SignMessageForm({ walletId, onBack }) {
         const refusal = messageRefusalReason(message);
         if (refusal) { setError(refusal); return; }
         if (typeof messaging.signMessageRequest !== 'function') {
-            setError(t('screen.SignMessageForm.signingUnavailable', undefined, 'Message signing is not available in this app.'));
+            setError(t('screen.SignMessageForm.signingUnavailable', undefined, "Message signing isn't available in this app."));
             return;
         }
         if (!signerReady && password.length === 0) {
@@ -317,7 +317,7 @@ export function SignMessageForm({ walletId, onBack }) {
         return (
             <Screen variant={variant} header={header}>
                 <ListPage>
-                    <StatusMessage variant="status">{t('screen.SignMessageForm.watchOnlyCannotSign', undefined, 'This watch-only wallet cannot sign messages. Open the message on your offline signer to sign it.')}</StatusMessage>
+                    <StatusMessage variant="status">{t('screen.SignMessageForm.watchOnlyCannotSign', undefined, "This watch-only wallet can't sign messages. Open the message on your offline signer to sign it.")}</StatusMessage>
                 </ListPage>
             </Screen>
         );

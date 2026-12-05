@@ -447,7 +447,7 @@ export function BackupSection({ activeWallet, onExportInTab, only = null, direct
                 : passwordStepFailure(err, t(
                     'screen.BackupSection.revealFailed',
                     undefined,
-                    'Could not show the recovery phrase. Try again.',
+                    "Couldn't show the recovery phrase. Try again.",
                 ));
             setRevealError(msg);
         } finally {

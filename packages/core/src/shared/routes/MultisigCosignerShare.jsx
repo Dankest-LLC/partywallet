@@ -114,7 +114,7 @@ export function MultisigCosignerShare({
         setInfo(null);
         setError(null);
         if (typeof messaging.getMultisigCosignerInfo !== 'function') {
-            setError(t('screen.pinned23.cosignerShareUnavailable', undefined, 'Sharing cosigner keys is not available in this shell.'));
+            setError(t('screen.pinned23.cosignerShareUnavailable', undefined, "Sharing cosigner keys isn't available in this shell."));
             return;
         }
         setLoading(true);

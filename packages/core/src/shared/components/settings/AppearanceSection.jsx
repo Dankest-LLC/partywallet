@@ -79,7 +79,7 @@ export function AppearanceSection({ only = null } = {}) {
             setSaveError(userFacingMessage(err, t(
                 'screen.AppearanceSection.saveFailed',
                 undefined,
-                'Could not save appearance settings. Try again.',
+                "Couldn't save appearance settings. Try again.",
             )));
             // eslint-disable-next-line no-console
             console.error('appearance.theme update failed:', err);
@@ -93,7 +93,7 @@ export function AppearanceSection({ only = null } = {}) {
             setSaveError(userFacingMessage(err, t(
                 'screen.AppearanceSection.saveFailed',
                 undefined,
-                'Could not save appearance settings. Try again.',
+                "Couldn't save appearance settings. Try again.",
             )));
             // eslint-disable-next-line no-console
             console.error('appearance.reducedMotion update failed:', err);

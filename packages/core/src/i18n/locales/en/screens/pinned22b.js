@@ -4,7 +4,7 @@
 import { addEnglish } from '../../../store.js';
 
 const messages = {
-    'screen.BackupSection.revealFailed': 'Could not show the recovery phrase. Try again.',
+    'screen.BackupSection.revealFailed': "Couldn't show the recovery phrase. Try again.",
     'screen.ComposeMessage.sendThisMessage': 'send this message',
 };
 

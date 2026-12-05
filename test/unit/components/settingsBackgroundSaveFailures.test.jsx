@@ -133,7 +133,7 @@ describe('background settings save failures', () => {
         selectOption(control, 'fast');
 
         expect(await within(block).findByRole('alert')).toHaveTextContent(
-            'Could not save this fee setting. Try again.',
+            'Couldn\'t save this fee setting. Try again.',
         );
         expect(control.value).toBe('normal');
         expectNoSuccessToast();
@@ -147,7 +147,7 @@ describe('background settings save failures', () => {
         fireEvent.click(control);
 
         const alert = await screen.findByRole('alert');
-        expect(alert).toHaveTextContent('Could not update transaction confirmations. Try again.');
+        expect(alert).toHaveTextContent('Couldn\'t update transaction confirmations. Try again.');
         // The kit Switch nests its input inside a label, so the row is the label's parent.
         expect(control.closest('label').parentElement.nextElementSibling).toBe(alert);
         expect(control.checked).toBe(previous);
@@ -162,7 +162,7 @@ describe('background settings save failures', () => {
         fireEvent.click(control);
 
         const alert = await screen.findByRole('alert');
-        expect(alert).toHaveTextContent('Could not save this display preference. Try again.');
+        expect(alert).toHaveTextContent('Couldn\'t save this display preference. Try again.');
         // The kit Switch nests its input inside a label, so the row is the label's parent.
         expect(control.closest('label').parentElement.nextElementSibling).toBe(alert);
         await waitFor(() => expect(control.checked).toBe(previous));

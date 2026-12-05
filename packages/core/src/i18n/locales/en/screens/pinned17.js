@@ -5,15 +5,15 @@ import { addEnglish } from '../../../store.js';
 
 const messages = {
     'screen.BatchComposerForm.batchBroadcast': 'Batch broadcast',
-    'screen.CoinpayForm.expiredDoNotPay': 'Expired, do not pay',
-    'screen.CoinpayForm.expiryLossWarning': 'This payment must confirm before the payment deadline. If it confirms after the deadline, the coin is still sent but you do not receive the tokens.',
-    'screen.CoinpayForm.invalidPayingAddressError': 'The paying address is not valid for this network. Return to Payments due and refresh.',
-    'screen.CoinpayForm.unrecognizedNetworkError': 'This payment uses a network the wallet does not recognize. Return to Payments due and refresh.',
-    'screen.DelegateVoteForm.addressNotInWalletError': 'This address is not in this wallet on this network.',
-    'screen.DelegateVoteForm.delegateToHelp': 'The holder who will cast your weight on polls you do not vote on directly.',
-    'screen.DelegateVoteForm.invalidDelegateAddressError': 'Delegate-to address is not valid for {network}.',
-    'screen.DelegateVoteForm.invalidMemoCharactersError': 'Memo cannot contain | or ; characters.',
-    'screen.DelegateVoteForm.invalidSourceAddressError': 'The selected source address is not valid for this network.',
+    'screen.CoinpayForm.expiredDoNotPay': "Expired, don't pay",
+    'screen.CoinpayForm.expiryLossWarning': "This payment must confirm before the payment deadline. If it confirms after the deadline, the coin is still sent but you don't receive the tokens.",
+    'screen.CoinpayForm.invalidPayingAddressError': "The paying address isn't valid for this network. Return to Payments due and refresh.",
+    'screen.CoinpayForm.unrecognizedNetworkError': "This payment uses a network the wallet doesn't recognize. Return to Payments due and refresh.",
+    'screen.DelegateVoteForm.addressNotInWalletError': "This address isn't in this wallet on this network.",
+    'screen.DelegateVoteForm.delegateToHelp': "The holder who will cast your weight on polls you don't vote on directly.",
+    'screen.DelegateVoteForm.invalidDelegateAddressError': "Delegate-to address isn't valid for {network}.",
+    'screen.DelegateVoteForm.invalidMemoCharactersError': "Memo can't contain | or ; characters.",
+    'screen.DelegateVoteForm.invalidSourceAddressError': "The selected source address isn't valid for this network.",
 };
 
 addEnglish(messages);

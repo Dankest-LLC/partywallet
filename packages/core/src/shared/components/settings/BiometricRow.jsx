@@ -107,7 +107,7 @@ export function BiometricRow({ direct = false, bare = false, onEnabled } = {}) {
                         reason: t(
                             'screen.BiometricRow.checkFailed',
                             undefined,
-                            'Could not check biometric unlock on this device.',
+                            "Couldn't check biometric unlock on this device.",
                         ),
                         mechanism: t('screen.BiometricRow.deviceUnlock', {}, 'device unlock'),
                         wrapNote: '',
@@ -184,7 +184,7 @@ export function BiometricRow({ direct = false, bare = false, onEnabled } = {}) {
                 throw new Error(t(
                     'screen.BiometricRow.disableFailed',
                     undefined,
-                    'Biometric unlock could not be disabled.',
+                    "Biometric unlock couldn't be disabled.",
                 ));
             }
             refreshRegistered();
@@ -193,7 +193,7 @@ export function BiometricRow({ direct = false, bare = false, onEnabled } = {}) {
             setError(userFacingMessage(err, t(
                 'screen.BiometricRow.disableFailed',
                 undefined,
-                'Biometric unlock could not be disabled.',
+                "Biometric unlock couldn't be disabled.",
             )));
         } finally {
             setBusy(false);

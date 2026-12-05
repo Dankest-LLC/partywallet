@@ -4,10 +4,10 @@
 import { addEnglish } from '../../../store.js';
 
 const messages = {
-    'screen.ContactsList.deleteFailed': 'Could not delete this contact. Try again.',
-    'screen.ContactsList.invalidAddressEntry': 'This is not a valid Bitcoin, Litecoin, or Dogecoin address.',
-    'screen.ContactsList.saveFailed': 'Could not save this contact. Try again.',
-    'screen.ContractsList.addressesLoadFailed': 'Could not load addresses. Try again.',
+    'screen.ContactsList.deleteFailed': "Couldn't delete this contact. Try again.",
+    'screen.ContactsList.invalidAddressEntry': "This isn't a valid Bitcoin, Litecoin, or Dogecoin address.",
+    'screen.ContactsList.saveFailed': "Couldn't save this contact. Try again.",
+    'screen.ContractsList.addressesLoadFailed': "Couldn't load addresses. Try again.",
     'screen.ContractsList.searchContracts': 'Search contracts',
 };
 

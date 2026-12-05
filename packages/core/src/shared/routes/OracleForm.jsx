@@ -645,7 +645,7 @@ export function OracleForm({ walletId, onBack, initialChainId, initialFromAddres
         {
             label: t('screen.OracleForm.affectedDispensers', undefined, 'Affected dispensers'),
             value: consumerView && !consumerView.supported
-                ? t('screen.OracleForm.consumerCheckFailed', undefined, 'Could not check')
+                ? t('screen.OracleForm.consumerCheckFailed', undefined, "Couldn't check")
                 : pairConsumers.length > 0
                     ? t('screen.OracleForm.openCount', { count: pairConsumers.length }, '{count} open')
                     : t('screen.OracleForm.noneOpen', undefined, 'None open'),
@@ -663,7 +663,7 @@ export function OracleForm({ walletId, onBack, initialChainId, initialFromAddres
     ], [consumerView, currentFeed?.stale, deviationPct, fiat, pairConsumers, priorLabel, priorQuote, tick]);
     const publishWarnings = useMemo(() => {
         const activation = isFirstPublish
-            ? t('screen.OracleForm.firstPriceWarning', undefined, 'This is the first price for this pair. It will not price anything for 24 hours, and a dispenser pointed at it before then cannot settle.')
+            ? t('screen.OracleForm.firstPriceWarning', undefined, "This is the first price for this pair. It won't price anything for 24 hours, and a dispenser pointed at it before then can't settle.")
             : hasLiveQuote
                 ? t('screen.OracleForm.livePriceWarning', undefined, "This price takes effect in 24 hours and can't be withdrawn before then. The current price keeps selling until this one matures.")
                 : hasStaleQuote
@@ -678,8 +678,8 @@ export function OracleForm({ walletId, onBack, initialChainId, initialFromAddres
                 crossChain
                     ? t('screen.OracleForm.crossChainConsumerWarning', {
                         priceCoin,
-                    }, 'The wallet could not check which dispensers use this oracle. Treat the publish as if buyers are watching; dispensers selling {priceCoin} tokens are not visible from this network.')
-                    : t('screen.OracleForm.consumerWarning', undefined, 'The wallet could not check which dispensers use this oracle. Treat the publish as if buyers are watching.'),
+                    }, "The wallet couldn't check which dispensers use this oracle. Treat the publish as if buyers are watching; dispensers selling {priceCoin} tokens aren't visible from this network.")
+                    : t('screen.OracleForm.consumerWarning', undefined, "The wallet couldn't check which dispensers use this oracle. Treat the publish as if buyers are watching."),
             ] : pairConsumers.length > 0 ? [
                 t('screen.OracleForm.openDispensersWarning', {
                     count: pairConsumers.length,
@@ -1137,7 +1137,7 @@ export function OracleForm({ walletId, onBack, initialChainId, initialFromAddres
                 <FieldNote variant="error">{feedsError}</FieldNote>
             ) : feeds.length === 0 ? (
                 <p className={styles.hint}>
-                    {t('screen.OracleForm.noPublishedPrices', undefined, 'This address has not published any prices yet. The first one you publish starts pricing 24 hours later.')}
+                    {t('screen.OracleForm.noPublishedPrices', undefined, "This address hasn't published any prices yet. The first one you publish starts pricing 24 hours later.")}
                 </p>
             ) : (
                 <ul>

@@ -1002,7 +1002,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
             }
             if (isPositiveDecimal(supplyText)
                 && compareDecimalStrings(mintText, supplyText) === 1) {
-                issues.push(t('screen.issueTokenForm.initialMintExceedsSupply', undefined, 'Initial mint cannot be more than the max supply.'));
+                issues.push(t('screen.issueTokenForm.initialMintExceedsSupply', undefined, "Initial mint can't be more than the max supply."));
             }
         }
         const maxMintText = maxMint.trim();
@@ -1039,7 +1039,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
                 if (addressLimitError) {
                     issues.push(addressLimitError);
                 } else if (maxMintText && compareDecimalStrings(mintAddressMaxText, maxMintText) === -1) {
-                    issues.push(t('screen.issueTokenForm.maxMintAddressBelowTransaction', undefined, 'Max mint per address cannot be less than max mint per transaction.'));
+                    issues.push(t('screen.issueTokenForm.maxMintAddressBelowTransaction', undefined, "Max mint per address can't be less than max mint per transaction."));
                 }
             }
         }
@@ -1102,10 +1102,10 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
             }
         }
         if (transferTo.trim() && !isValidIssueAddress(transferTo, descriptor)) {
-            issues.push(t('screen.issueTokenForm.invalidOwnershipAddress', undefined, 'Transfer ownership address is not valid for the active network.'));
+            issues.push(t('screen.issueTokenForm.invalidOwnershipAddress', undefined, "Transfer ownership address isn't valid for the active network."));
         }
         if (transferSupplyTo.trim() && !isValidIssueAddress(transferSupplyTo, descriptor)) {
-            issues.push(t('screen.issueTokenForm.invalidInitialMintDestination', undefined, 'Initial mint destination is not valid for the active network.'));
+            issues.push(t('screen.issueTokenForm.invalidInitialMintDestination', undefined, "Initial mint destination isn't valid for the active network."));
         } else if (transferSupplyTo.trim() && !actionParams.MINT_SUPPLY) {
             // A supply destination with no initial mint would be silently dropped
             // by the chain; say so instead of composing a transaction that does
@@ -1236,7 +1236,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
         const unconfirmed = t(
             'screen.issueTokenForm.parentOwnershipUnconfirmed',
             { parent },
-            '{parent} could not be confirmed as a token this wallet owns. Check the ticker and your connection, then try again.',
+            "{parent} couldn't be confirmed as a token this wallet owns. Check the ticker and your connection, then try again.",
         );
         if (typeof messaging?.getTokenInfo !== 'function') return unconfirmed;
         let info = null;
@@ -1252,7 +1252,7 @@ export function IssueTokenForm({ walletId, onBack, initialChainId, initialParent
             return t(
                 'screen.issueTokenForm.parentNotOwned',
                 { parent },
-                'This wallet does not own {parent}. A subtoken can only be created by the owner of its parent.',
+                "This wallet doesn't own {parent}. A subtoken can only be created by the owner of its parent.",
             );
         }
         if (creator !== fromAddress?.address) {

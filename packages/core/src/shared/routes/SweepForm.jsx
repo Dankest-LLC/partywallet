@@ -101,7 +101,7 @@ function destinationAddressError(address, descriptor) {
     if (detected && detected !== descriptor.coin) {
         return t('screen.SweepForm.looksLikeWrongChainAddress', { detected: COIN_DISPLAY[detected] || detected, chainName }, 'This looks like a {detected} address, not a {chainName} address.');
     }
-    return t('screen.SweepForm.invalidAddress', { chainName }, 'This is not a valid {chainName} address. Check it for typos.');
+    return t('screen.SweepForm.invalidAddress', { chainName }, "This isn't a valid {chainName} address. Check it for typos.");
 }
 
 // Bech32 is case-insensitive and a QR code carries it in capitals, but its
@@ -406,7 +406,7 @@ export function SweepForm({
         } catch (err) {
             setScanError(err?.name === 'InvalidPasswordError' || err?.name === 'WrongPasswordError'
                 ? t('composeMessage.incorrectPassword', {}, 'Incorrect password.')
-                : t('screen.SweepForm.recoverKeysFailed', undefined, 'Could not recover unlock keys. Check your connection and try again.'));
+                : t('screen.SweepForm.recoverKeysFailed', undefined, "Couldn't recover unlock keys. Check your connection and try again."));
         } finally {
             setScanning(false);
         }
@@ -626,7 +626,7 @@ export function SweepForm({
                     : null),
             'form:categories': selectedCount === 0 ? t('screen.SweepForm.selectCategory', {}, 'Select at least one category to sweep.') : null,
             'sweep-memo': m.includes('|') || m.includes(';')
-                ? t('screen.SweepForm.memoInvalidCharacters', undefined, 'Memo cannot contain "|" or ";".')
+                ? t('screen.SweepForm.memoInvalidCharacters', undefined, "Memo can't contain \"|\" or \";\".")
                 : memoError,
             'form:fee': feeStop?.formError || null,
             'form:keys': !gateSatisfied

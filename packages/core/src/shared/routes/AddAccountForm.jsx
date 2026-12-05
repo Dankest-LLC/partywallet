@@ -156,7 +156,7 @@ export function AddAccountForm({ walletId, onBack, onCreated }) {
                     : null;
         if (!formErrors.validate({ 'account-name': nameError })) return;
         if (typeof messaging.createAccount !== 'function') {
-            formErrors.fail(t('screen.pinned22.addAccountUnavailable', undefined, 'Adding accounts is not available in this shell.'));
+            formErrors.fail(t('screen.pinned22.addAccountUnavailable', undefined, "Adding accounts isn't available in this shell."));
             return;
         }
         setBusy(true);

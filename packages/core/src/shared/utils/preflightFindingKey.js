@@ -96,7 +96,7 @@ export function consensusRefusalMessage(f) {
         return t(
             'screen.pinned23.unexplainedRefusal',
             { subject: capitalizedSubject },
-            '{subject} would be refused for a reason the wallet could not explain.',
+            "{subject} would be refused for a reason the wallet couldn't explain.",
         );
     }
     const plainReason = /^[A-Z][a-z]/.test(reason)

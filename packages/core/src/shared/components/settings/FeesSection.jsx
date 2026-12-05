@@ -149,7 +149,7 @@ export function FeesNetworkPage({ chainId }) {
             rollback?.();
             setSaveErrors((current) => ({
                 ...current,
-                [chainId]: t('screen.FeesSection.saveFailed', undefined, 'Could not save this fee setting. Try again.'),
+                [chainId]: t('screen.FeesSection.saveFailed', undefined, "Couldn't save this fee setting. Try again."),
             }));
             // eslint-disable-next-line no-console
             console.error(`fees.${chainId} update failed:`, err);

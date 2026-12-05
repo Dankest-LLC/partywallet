@@ -151,7 +151,7 @@ function DelegateVoteFormState({ mode = 'delegate', walletId, chainId: initialCh
                 if (isClear) {
                     const own = (byChain?.[chainId] || []).find((a) => a.address === clear.address);
                     if (!own) {
-                        setLoadError(t('screen.DelegateVoteForm.addressNotInWalletError', undefined, 'This address is not in this wallet on this network.'));
+                        setLoadError(t('screen.DelegateVoteForm.addressNotInWalletError', undefined, "This address isn't in this wallet on this network."));
                         return;
                     }
                     setFromAddressId(own.id);
@@ -324,7 +324,7 @@ function DelegateVoteFormState({ mode = 'delegate', walletId, chainId: initialCh
         if (!descriptor?.coin || !descriptor?.networkKind || !isValidAddressForChain(
             fromAddress.address, descriptor.coin, descriptor.networkKind,
         )) {
-            setFormError(t('screen.DelegateVoteForm.invalidSourceAddressError', undefined, 'The selected source address is not valid for this network.'));
+            setFormError(t('screen.DelegateVoteForm.invalidSourceAddressError', undefined, "The selected source address isn't valid for this network."));
             return;
         }
         if (!tick.trim()) { setFormError(t('screen.CreatePollForm.governanceTokenRequired', {}, "Governance token is required.")); return; }
@@ -336,14 +336,14 @@ function DelegateVoteFormState({ mode = 'delegate', walletId, chainId: initialCh
         ))) {
             setFormError(t('screen.DelegateVoteForm.invalidDelegateAddressError', {
                 network: descriptor?.displayName || chainId,
-            }, 'Delegate-to address is not valid for {network}.'));
+            }, "Delegate-to address isn't valid for {network}."));
             return;
         }
         if (!isClear && delegateTo.trim().toLowerCase() === fromAddress.address.toLowerCase()) {
             setFormError(t('screen.DelegateVoteForm.delegateToAddressMustBeDifferentFromThe', {}, "Delegate-to address must be different from the source address."));
             return;
         }
-        if (/[|;]/.test(memo)) { setFormError(t('screen.DelegateVoteForm.invalidMemoCharactersError', undefined, 'Memo cannot contain | or ; characters.')); return; }
+        if (/[|;]/.test(memo)) { setFormError(t('screen.DelegateVoteForm.invalidMemoCharactersError', undefined, "Memo can't contain | or ; characters.")); return; }
         const memoError = memoLengthError(memo.trim());
         if (memoError) { setFormError(memoError); return; }
         const feeStop = customFeeReviewStop({ feePick, tiers: feeTiers, estimate: feeCustomEstimate });
@@ -667,7 +667,7 @@ function DelegateVoteFormState({ mode = 'delegate', walletId, chainId: initialCh
                 <AddressField
                     label={t('screen.DelegateVoteForm.delegateToAddress', {}, "Delegate to address")}
                     icon="contacts"
-                    help={t('screen.DelegateVoteForm.delegateToHelp', undefined, 'The holder who will cast your weight on polls you do not vote on directly.')}
+                    help={t('screen.DelegateVoteForm.delegateToHelp', undefined, "The holder who will cast your weight on polls you don't vote on directly.")}
                     value={delegateTo}
                     onChange={(e) => setDelegateTo(e.target.value)}
                     onIconClick={() => setContactsPickerOpen(true)}

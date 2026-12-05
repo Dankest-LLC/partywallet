@@ -13,6 +13,7 @@ import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseExpression } from '@babel/parser';
 import { describe, expect, it } from 'vitest';
+import { findInlineStrings } from '../../../tools/i18n/find-inline-strings.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const tool = resolve(repoRoot, 'tools/i18n/find-inline-strings.mjs');
@@ -107,5 +108,17 @@ describe('inline string finder', () => {
     it('honors ignore markers and skips developer-only copy', () => {
         const ignored = resolve(fixtureDirectory, 'ignored.jsx');
         expect(run('--count', '--files', fixturePath(ignored))).toBe('0\n');
+    });
+
+    it('does not honor test-pinned ignores in product source', () => {
+        const productFixtureDirectory = resolve(repoRoot, 'test/fixtures/i18n/finder-test-pins');
+        const fixture = resolve(productFixtureDirectory, 'TestPins.jsx');
+        const findings = findInlineStrings([fixture], { productRoot: productFixtureDirectory });
+
+        expect(findings.map(({ text }) => text)).toEqual([
+            'Line-above test pin',
+            'Inline test pin',
+            'Unmarked wording',
+        ]);
     });
 });

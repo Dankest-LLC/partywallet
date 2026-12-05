@@ -197,7 +197,7 @@ function validateRow(value, row, width) {
     if (value.schemaVersion?.trim() && Number(value.schemaVersion) !== 1) return t('screen.contactsCsv.schemaVersion', {}, 'schemaVersion must be 1.');
     const address = value.address.trim();
     if (!isValidAddressAnyNetwork(address)) {
-        return t('screen.pinned23.unsupportedAddress', { address }, '"{address}" is not a valid supported address.');
+        return t('screen.pinned23.unsupportedAddress', { address }, "\"{address}\" isn't a valid supported address.");
     }
     const chain = value.chain.trim().toLowerCase();
     if (!['bitcoin', 'litecoin', 'dogecoin'].includes(chain)) {

@@ -120,7 +120,7 @@ describe('ParallelComposer leave guard', () => {
         const messaging = mount();
 
         expect(await screen.findByText(
-            'Your earlier run stopped part-way. 1 row was already broadcast and will not be sent again. 2 rows have not been sent yet.',
+            'Your earlier run stopped part-way. 1 row was already broadcast and won\'t be sent again. 2 rows have not been sent yet.',
         )).toBeTruthy();
         expect(screen.getAllByText(/^Row \d$/)).toHaveLength(2);
         const markers = screen.getAllByRole('textbox', { name: 'Params (JSON object)' })

@@ -912,8 +912,8 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
             console.error('Receive QR copy failed:', err); // eslint-disable-line no-console
             const { ok } = await copyText(qrUri || address?.address || '');
             showToast(ok
-                ? { message: t('screen.receive.qrCopyFallback', undefined, 'Could not copy the QR code, so the payment link was copied instead.') }
-                : { message: t('screen.receive.qrCopyFailed', undefined, 'Could not copy the QR code. Clipboard access is unavailable.'), variant: 'error' });
+                ? { message: t('screen.receive.qrCopyFallback', undefined, "Couldn't copy the QR code, so the payment link was copied instead.") }
+                : { message: t('screen.receive.qrCopyFailed', undefined, "Couldn't copy the QR code. Clipboard access is unavailable."), variant: 'error' });
         }
     }, [qrDataUrl, qrUri, address?.address, canCopyImages, showToast]);
 

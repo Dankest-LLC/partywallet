@@ -92,7 +92,7 @@ const EXPIRATION_ERROR = t('screen.sellOwnershipForm.expirationInvalid', undefin
 const MEMO_SEPARATOR_ERROR = t(
     'screen.SellOwnershipForm.memoSeparatorError',
     undefined,
-    'Memo cannot contain "|" or ";".',
+    "Memo can't contain \"|\" or \";\".",
 );
 
 /**
@@ -242,7 +242,7 @@ export function SellOwnershipForm({ walletId, onBack, chainId: initialChainId, t
                         error: t(
                             'screen.SellOwnershipForm.addressLoadFailed',
                             undefined,
-                            'Could not load your addresses. Check your connection and try again.',
+                            "Couldn't load your addresses. Check your connection and try again.",
                         ),
                     });
                 }

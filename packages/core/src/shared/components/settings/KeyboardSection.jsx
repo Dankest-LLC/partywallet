@@ -177,7 +177,7 @@ export function KeyboardSection({ hasDexSurface }) {
                     text: userFacingMessage(err, t(
                         'screen.KeyboardSection.saveFailed',
                         undefined,
-                        'Could not save this shortcut. Try again.',
+                        "Couldn't save this shortcut. Try again.",
                     )),
                 }));
         };
@@ -221,7 +221,7 @@ export function KeyboardSection({ hasDexSurface }) {
                 text: userFacingMessage(err, t(
                     'screen.KeyboardSection.resetFailed',
                     undefined,
-                    'Could not reset this shortcut. Try again.',
+                    "Couldn't reset this shortcut. Try again.",
                 )),
             }));
     };
@@ -238,7 +238,7 @@ export function KeyboardSection({ hasDexSurface }) {
                 text: userFacingMessage(err, t(
                     'screen.KeyboardSection.resetAllFailed',
                     undefined,
-                    'Could not reset shortcuts. Try again.',
+                    "Couldn't reset shortcuts. Try again.",
                 )),
             }));
     };

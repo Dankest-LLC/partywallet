@@ -752,7 +752,7 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
         onFile: ({ file, content }) => {
             const hex = normalizePsbtFile(content);
             if (!hex) {
-                setError(t('screen.psbtSignForm.invalidFile', undefined, 'This file does not contain a valid PSBT, either as a binary file or as text code.'));
+                setError(t('screen.psbtSignForm.invalidFile', undefined, "This file doesn't contain a valid PSBT, either as a binary file or as text code."));
                 return;
             }
             setPsbtFileName(file?.name || t('screen.psbtSignForm.transactionFile', undefined, 'Transaction file'), hex); // Shown in the file field
@@ -1135,7 +1135,7 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
             <Screen variant={variant} header={header}>
                 <ListPage>
                     <StatusMessage variant="status">
-                        {t('screen.psbtSignForm.watchOnly', undefined, 'This watch-only wallet cannot sign transactions. Move the unsigned transaction to your offline signer to sign it.')}
+                        {t('screen.psbtSignForm.watchOnly', undefined, "This watch-only wallet can't sign transactions. Move the unsigned transaction to your offline signer to sign it.")}
                     </StatusMessage>
                 </ListPage>
             </Screen>
@@ -1163,7 +1163,7 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
                 unavailableReason={(address, addressChainId) => (
                     (addressesByChain?.[addressChainId] || []).some((record) => record.id === address.id)
                         ? null
-                        : t('screen.psbtSignForm.addressUnavailable', undefined, 'This address cannot sign on this network.')
+                        : t('screen.psbtSignForm.addressUnavailable', undefined, "This address can't sign on this network.")
                 )}
                 onPick={(address) => {
                     setAddressId(address.id);

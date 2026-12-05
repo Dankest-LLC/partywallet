@@ -18,7 +18,7 @@ export function licenseSummaryTexts(source) {
     if (start < 0) return null;
     const end = source.indexOf('\n];', start);
     const block = source.slice(start, end);
-    return [...block.matchAll(/\btext:\s*t\([\s\S]*?,\s*[\s\S]*?,\s*(['`])((?:(?!\1)[^\\]|\\.)*)\1\s*,?\s*\)/g)]
+    return [...block.matchAll(/\btext:\s*t\([\s\S]*?,\s*[\s\S]*?,\s*(['"`])((?:(?!\1)[^\\]|\\.)*)\1\s*,?\s*\)/g)]
         .map((m) => m[2]);
 }
 

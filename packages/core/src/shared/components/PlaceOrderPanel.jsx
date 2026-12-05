@@ -634,7 +634,7 @@ export function PlaceOrderPanel({
             setFormError(t(
                 'screen.PlaceOrderPanel.sameTokenOnBothSides',
                 undefined,
-                'This market has the same token on both sides, so it cannot take an order.',
+                "This market has the same token on both sides, so it can't take an order.",
             ));
             return;
         }

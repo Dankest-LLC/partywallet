@@ -135,10 +135,10 @@ const NO_ACKNOWLEDGMENTS = new Set();
 
 const META_ERROR_TEXT = {
     pipe: t('projectRoster.metaError.pipe', undefined, "Can't contain the | character."),
-    semicolon: t('screen.pinned03.semicolonNotAllowed', undefined, 'Cannot contain the ; character.'),
+    semicolon: t('screen.pinned03.semicolonNotAllowed', undefined, "Can't contain the ; character."),
     unsafe: t('projectRoster.metaError.unsafe', undefined, "Can't contain control, text-direction, or zero-width characters."),
     length: t('projectRoster.metaError.length', undefined, 'Too long.'),
-    format: t('screen.pinned03.singleHyphenNotAllowed', undefined, 'A single - is not allowed.'),
+    format: t('screen.pinned03.singleHyphenNotAllowed', undefined, "A single - isn't allowed."),
 };
 
 function metaFieldError(field, value) {
@@ -980,7 +980,7 @@ function StandardListBody({
         }
         // Verify no pipe or semicolon in MEMO (both are protocol delimiters)
         if (/[|;]/.test(memo)) {
-            setFormError(t('screen.pinned03.invalidMemoCharacters', undefined, 'Memo cannot contain | or ; characters.'));
+            setFormError(t('screen.pinned03.invalidMemoCharacters', undefined, "Memo can't contain | or ; characters."));
             return false;
         }
         // Verify MEMO fits the chain's length limit, measured as sent (trimmed)
@@ -1492,7 +1492,7 @@ function StandardListBody({
                                     message: t(
                                         'screen.pinned03.notSelectedNetwork',
                                         undefined,
-                                        'Does not belong to the selected network.',
+                                        "Doesn't belong to the selected network.",
                                     ),
                                 }))}
                             />
@@ -2019,7 +2019,7 @@ function UnionListBody({
                         'Choose at least one member list.',
                     )) : null,
             'list-union-memo': /[|;]/.test(memo)
-                ? t('screen.pinned03.invalidMemoCharacters', undefined, 'Memo cannot contain | or ; characters.') : memoTooLong,
+                ? t('screen.pinned03.invalidMemoCharacters', undefined, "Memo can't contain | or ; characters.") : memoTooLong,
         };
         if (!formErrors.validate(problems)) {
             setFormError(null);
@@ -2312,7 +2312,7 @@ const EMPTY_ITEMS = Object.freeze(/** @type {string[]} */ ([]));
 
 const EDIT_META_ERROR_TEXT = {
     pipe: t('projectRoster.metaError.pipe', undefined, "Can't contain the | character."),
-    semicolon: t('screen.pinned03.semicolonNotAllowed', undefined, 'Cannot contain the ; character.'),
+    semicolon: t('screen.pinned03.semicolonNotAllowed', undefined, "Can't contain the ; character."),
     unsafe: t('projectRoster.metaError.unsafe', undefined, "Can't contain control, text-direction, or zero-width characters."),
     length: t('projectRoster.metaError.length', undefined, 'Too long.'),
     format: t('screen.listCreateForm.invalidFormat', undefined, 'Invalid format.'),
@@ -2763,7 +2763,7 @@ function ListMembersBody({
         ? t(
             'screen.pinned03.cannotEditOutsideOwner',
             { oldIndex, owner: ownerText(owner) },
-            'List #{oldIndex} is owned by {owner}, which is not an address in this wallet. This wallet cannot edit it.',
+            "List #{oldIndex} is owned by {owner}, which isn't an address in this wallet. This wallet can't edit it.",
         )
         : null;
     // Fork of a list this wallet does not own: no edit of it is valid from
@@ -2887,7 +2887,7 @@ function ListMembersBody({
             return t(
                 'screen.pinned03.notOnList',
                 { oldIndex, items: notOnList.join(', ') },
-                'Not on list #{oldIndex}, so it cannot be removed: {items}.',
+                "Not on list #{oldIndex}, so it can't be removed: {items}.",
             );
         }
         const addKeys = new Set(additions.valid.map(itemIdentity));
@@ -3224,7 +3224,7 @@ function ListMembersBody({
             return;
         }
         if (/[|;]/.test(memo)) {
-            setFormError(t('screen.pinned03.invalidMemoCharacters', undefined, 'Memo cannot contain | or ; characters.'));
+            setFormError(t('screen.pinned03.invalidMemoCharacters', undefined, "Memo can't contain | or ; characters."));
             return;
         }
         const memoTooLong = memoLengthError(trimmedMemo);
@@ -3336,7 +3336,7 @@ function ListMembersBody({
         }
         // Verify no pipe or semicolon in MEMO (both are protocol delimiters)
         if (/[|;]/.test(memo)) {
-            setFormError(t('screen.pinned03.invalidMemoCharacters', undefined, 'Memo cannot contain | or ; characters.'));
+            setFormError(t('screen.pinned03.invalidMemoCharacters', undefined, "Memo can't contain | or ; characters."));
             return;
         }
         // Verify MEMO fits the chain's length limit, measured as sent (trimmed)
@@ -3651,12 +3651,12 @@ function ListMembersBody({
             ? t(
                 'screen.pinned03.repointInactiveWarning',
                 { oldIndex },
-                'List #{oldIndex} stays live everywhere it is referenced until you repoint each consumer by hand. The wallet has no way to confirm whether that has happened, so this warning shows regardless of what you do next.',
+                "List #{oldIndex} stays live everywhere it's referenced until you repoint each consumer by hand. The wallet has no way to confirm whether that has happened, so this warning shows regardless of what you do next.",
             )
             : t(
                 'screen.pinned03.repointUnknownWarning',
                 { oldIndex },
-                'Unless list-edit resolution is active on this network, list #{oldIndex} stays live everywhere it is referenced until you repoint each consumer by hand.',
+                "Unless list-edit resolution is active on this network, list #{oldIndex} stays live everywhere it's referenced until you repoint each consumer by hand.",
             );
         return wrap(
             <FormPage
@@ -3891,7 +3891,7 @@ function ListMembersBody({
         ? t(
             'screen.pinned03.forkCopyHelp',
             { itemKindState, oldIndex, addressNotice: isTick || isUnion ? 'no' : 'yes' },
-            'Enter one {itemKindState, select, list {source list index} token {token} other {address}} per line. You do not own list #{oldIndex}, so the fork is a new list of these members, owned by your From address; #{oldIndex} itself never changes.{addressNotice, select, yes { Added addresses become permanent public on-chain data once the fork is published, the same as creating a new list.} other {}}',
+            "Enter one {itemKindState, select, list {source list index} token {token} other {address}} per line. You don't own list #{oldIndex}, so the fork is a new list of these members, owned by your From address; #{oldIndex} itself never changes.{addressNotice, select, yes { Added addresses become permanent public on-chain data once the fork is published, the same as creating a new list.} other {}}.",
         )
         : t(
             'screen.listCreateForm.addItemsInstructions',
@@ -4377,7 +4377,7 @@ function ListShareBody({ cfg, walletId, listRef, actionField = null, shared, onS
                 ? t(
                     'screen.pinned03.cannotShareOutsideOwner',
                     undefined,
-                    'This list is owned by an address that is not in this wallet, so this wallet cannot share it.',
+                    "This list is owned by an address that isn't in this wallet, so this wallet can't share it.",
                 )
                 : t(
                     'screen.listCreateForm.ownerUnverifiedShare',
@@ -4385,7 +4385,7 @@ function ListShareBody({ cfg, walletId, listRef, actionField = null, shared, onS
                     "The current owner couldn't be verified, so this wallet can't share this list.",
                 )) : null,
             'list-share-memo': /[|;]/.test(memo)
-                ? t('screen.pinned03.invalidMemoCharacters', undefined, 'Memo cannot contain | or ; characters.') : memoTooLong,
+                ? t('screen.pinned03.invalidMemoCharacters', undefined, "Memo can't contain | or ; characters.") : memoTooLong,
         };
         const valid = formErrors.validate(problems) && !feeStop;
         if (!valid) setFormError(null);
@@ -4489,7 +4489,7 @@ function ListShareBody({ cfg, walletId, listRef, actionField = null, shared, onS
     if (!addressesByChain || !detail || owner === undefined || !sharedRows || sdkSupported === null) {
         return wrap(
             <ListPage>
-                <p className={styles.hint}>{t('screen.pinned03.loading', undefined, 'Loading...')}</p>
+                <p className={styles.hint}>{t('screen.pinned03.loading', undefined, 'Loading…')}</p>
             </ListPage>,
         );
     }
@@ -4538,7 +4538,7 @@ function ListShareBody({ cfg, walletId, listRef, actionField = null, shared, onS
             ? t(
                 'screen.pinned03.shareOutsideOwner',
                 { owner: ownerText(owner) },
-                'The current owner, {owner}, is not an address in this wallet. A share signed by another address will be refused by the network, so this wallet cannot share it.',
+                "The current owner, {owner}, isn't an address in this wallet. A share signed by another address will be refused by the network, so this wallet can't share it.",
             )
             : null;
     // Why the form cannot be submitted, in one notice: the owner first, then the list itself.
@@ -4927,7 +4927,7 @@ function ListTransferBody({ cfg, walletId, listRef, actionField = null, shared, 
                 )) : null,
             'list-transfer-destination': destinationError,
             'list-transfer-memo': /[|;]/.test(memo)
-                ? t('screen.pinned03.invalidMemoCharacters', undefined, 'Memo cannot contain | or ; characters.') : memoTooLong,
+                ? t('screen.pinned03.invalidMemoCharacters', undefined, "Memo can't contain | or ; characters.") : memoTooLong,
         };
         const valid = formErrors.validate(problems);
         if (!valid) setFormError(null);
@@ -5132,7 +5132,7 @@ function ListTransferBody({ cfg, walletId, listRef, actionField = null, shared, 
             ? t(
                 'screen.pinned03.transferOutsideOwner',
                 { owner: ownerText(owner) },
-                'The current owner, {owner}, is not an address in this wallet. A transfer signed by another address will be refused by the network, so this wallet cannot transfer it.',
+                "The current owner, {owner}, isn't an address in this wallet. A transfer signed by another address will be refused by the network, so this wallet can't transfer it.",
             )
             : null;
     // Which section holds the form error, so that section reopens on

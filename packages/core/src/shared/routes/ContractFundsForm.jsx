@@ -762,7 +762,7 @@ export function ContractFundsForm({
                     chainId={chainId}
                     chainRegistry={chainRegistry}
                     lockNetwork
-                    networkHelp={t('screen.pinned19b.contractFundsNetworkHelp', undefined, 'The chain this contract lives on. It is fixed by the contract, so your address, the token and the fee are all on this network.')}
+                    networkHelp={t('screen.pinned19b.contractFundsNetworkHelp', undefined, "The chain this contract lives on. It's fixed by the contract, so your address, the token and the fee are all on this network.")}
                     address={fromAddress?.address || null}
                     onOpenPicker={() => setSourcePickerOpen(true)}
                     pickerLabel={t('send.source.choose', {}, "Choose source address")}

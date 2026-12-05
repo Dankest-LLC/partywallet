@@ -178,7 +178,7 @@ function artworkFileType(file) {
         || /\.(svg|json|txt)$/i.test(file.name || '');
     return accepted
         ? meta
-        : { ...meta, error: t('screen.AttachContentForm.artworkTypeInvalid', undefined, 'That file type is not accepted for artwork. Choose an image, audio file, SVG, JSON, or text file.') };
+        : { ...meta, error: t('screen.AttachContentForm.artworkTypeInvalid', undefined, "That file type isn't accepted for artwork. Choose an image, audio file, SVG, JSON, or text file.") };
 }
 
 // Protocol coin tickers for the LINK serialization (same map as
@@ -739,10 +739,10 @@ export function AttachContentForm({ walletId, chainId, tick, issuerAddress = nul
         reader.onload = () => {
             if (readId !== fileReadIdRef.current) return;
             if (reader.result instanceof ArrayBuffer) acceptFile(file, reader.result);
-            else refuse('artwork', t('screen.pinned10.fileReadFailed', undefined, 'Could not read that file.'));
+            else refuse('artwork', t('screen.pinned10.fileReadFailed', undefined, "Couldn't read that file."));
         };
         reader.onerror = () => {
-            if (readId === fileReadIdRef.current) refuse('artwork', t('screen.pinned10.fileReadFailed', undefined, 'Could not read that file.'));
+            if (readId === fileReadIdRef.current) refuse('artwork', t('screen.pinned10.fileReadFailed', undefined, "Couldn't read that file."));
         };
         reader.readAsArrayBuffer(file);
     }, [acceptFile, attachmentLimitFor, largerArtworkAdvice, selectedSingleCap]);
@@ -814,7 +814,7 @@ export function AttachContentForm({ walletId, chainId, tick, issuerAddress = nul
             return;
         }
         if (fileParams.TITLE.length > MAX_TITLE_LENGTH) {
-            refuse('artwork', t('screen.AttachContentForm.titleTooLong', { max: MAX_TITLE_LENGTH }, 'Title cannot be longer than {max} characters.'));
+            refuse('artwork', t('screen.AttachContentForm.titleTooLong', { max: MAX_TITLE_LENGTH }, "Title can't be longer than {max} characters."));
             return;
         }
         const memoTooLong = memoLengthError(fileParams.MEMO);
@@ -838,7 +838,7 @@ export function AttachContentForm({ walletId, chainId, tick, issuerAddress = nul
             descriptor.coin,
             descriptor.networkKind,
         )) {
-            refuse('from', t('screen.AttachContentForm.invalidSigningAddress', undefined, 'The selected signing address is not valid for this network.'));
+            refuse('from', t('screen.AttachContentForm.invalidSigningAddress', undefined, "The selected signing address isn't valid for this network."));
             return;
         }
         setGenesisRefreshing(true);
@@ -932,7 +932,7 @@ export function AttachContentForm({ walletId, chainId, tick, issuerAddress = nul
                 bytes = new Uint8Array(await fileMeta.file.arrayBuffer());
                 setFileMeta({ ...fileMeta, bytes });
             } catch {
-                setSubmitError(t('screen.pinned10.fileReadFailed', undefined, 'Could not read that file.'));
+                setSubmitError(t('screen.pinned10.fileReadFailed', undefined, "Couldn't read that file."));
                 return;
             }
         }

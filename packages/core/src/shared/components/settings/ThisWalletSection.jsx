@@ -231,7 +231,7 @@ export function ThisWalletSection({
                 : userFacingMessage(err, t(
                     'screen.ThisWalletSection.publicKeyExportFailed',
                     undefined,
-                    'Could not export this wallet\'s extended public keys.',
+                    "Couldn't export this wallet's extended public keys.",
                 )));
         } finally {
             setExporting(false);
@@ -461,7 +461,7 @@ function ChangePasswordRow({ walletId, disabled, direct = false }) {
                 setError(userFacingMessage(err, t(
                     'screen.ThisWalletSection.passwordChangeFailed',
                     undefined,
-                    'Could not change the wallet password.',
+                    "Couldn't change the wallet password.",
                 )));
             }
             setBusy(false);

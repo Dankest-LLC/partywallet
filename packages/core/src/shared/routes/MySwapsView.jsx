@@ -345,7 +345,7 @@ const SWAP_KIND = {
     confirmChainLabel: 'chainLabel',
     // Shown as soon as the fields hold it, and refused on submit.
     liveError({ isCancel, row, expInput, allowListIdx, blockListIdx }) {
-        if (!isPositiveActionIndex(row.action_index)) return t('screen.pinned23.invalidSwapActionId', undefined, 'This swap has an invalid action ID and cannot be changed.');
+        if (!isPositiveActionIndex(row.action_index)) return t('screen.pinned23.invalidSwapActionId', undefined, "This swap has an invalid action ID and can't be changed.");
         if (isCancel) return null;
         if (expInput.trim()) {
             const ms = Date.parse(expInput.trim());

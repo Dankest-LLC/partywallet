@@ -132,7 +132,7 @@ export function AddressDiscoveryNotice({ onFinished, dismissOnLeave = false }) {
         } catch (err) {
             setRetryError(userFacingMessage(
                 err,
-                t('screen.Pinned07.addressCheckFailed', undefined, 'Could not check for used addresses. Try again.'),
+                t('screen.Pinned07.addressCheckFailed', undefined, "Couldn't check for used addresses. Try again."),
             ));
         }
     }

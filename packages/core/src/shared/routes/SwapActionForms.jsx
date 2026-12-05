@@ -79,7 +79,7 @@ export function SwapActionRoute({ type, walletId, accountId, chainId, actionInde
                 children={t(
                     'screen.pinned21.swap.notOwned',
                     undefined,
-                    'This swap was placed by an address that is not in this wallet, so this wallet cannot change it.',
+                    "This swap was placed by an address that isn't in this wallet, so this wallet can't change it.",
                 )}
             />,
         );

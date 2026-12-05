@@ -924,7 +924,7 @@ export function ImportWallet({
             if (takeWalletElsewhere(err)) return;
             setError(userFacingMessage(
                 err,
-                t('screen.pinned23.walletImportFailed', undefined, 'Could not import the wallet. Check the recovery phrase and try again.'),
+                t('screen.pinned23.walletImportFailed', undefined, "Couldn't import the wallet. Check the recovery phrase and try again."),
             ));
             endBusy();
         }

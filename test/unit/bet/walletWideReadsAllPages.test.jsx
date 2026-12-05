@@ -91,7 +91,7 @@ describe('wallet-wide bet reads follow every page', () => {
         const messaging = messagingFor({ feeds: walked([{ ...market(9, 'closed'), chainId: CHAIN }], true) });
         await mount(<OracleConsole walletId="w" onBack={() => {}} />, messaging);
 
-        expect(await screen.findByText(/Some older markets could not be loaded/)).toBeInTheDocument();
+        expect(await screen.findByText(/Some older markets couldn't be loaded/)).toBeInTheDocument();
         expect(messaging.betFeeds).toHaveBeenCalledWith(expect.objectContaining({
             query: OWN, type: 'source', allPages: true,
         }));

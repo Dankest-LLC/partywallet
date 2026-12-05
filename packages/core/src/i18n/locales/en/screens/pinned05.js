@@ -4,9 +4,9 @@
 import { addEnglish } from '../../../store.js';
 
 const messages = {
-    'screen.psbtSignForm.addressUnavailable': 'This address cannot sign on this network.',
-    'screen.psbtSignForm.invalidFile': 'This file does not contain a valid PSBT, either as a binary file or as text code.',
-    'screen.psbtSignForm.watchOnly': 'This watch-only wallet cannot sign transactions. Move the unsigned transaction to your offline signer to sign it.',
+    'screen.psbtSignForm.addressUnavailable': "This address can't sign on this network.",
+    'screen.psbtSignForm.invalidFile': "This file doesn't contain a valid PSBT, either as a binary file or as text code.",
+    'screen.psbtSignForm.watchOnly': "This watch-only wallet can't sign transactions. Move the unsigned transaction to your offline signer to sign it.",
 };
 
 addEnglish(messages);

@@ -831,7 +831,7 @@ function validatorTiles({
         reason: typeof onSelect !== 'function' ? NOT_WIRED : stateReason,
     });
     const claimReason = !claimsKnown
-        ? t('screen.pinned23.claimsLoadFailed', undefined, 'claimed rewards could not be loaded.')
+        ? t('screen.pinned23.claimsLoadFailed', undefined, "claimed rewards couldn't be loaded.")
         : compareDecimalStrings(pending, '0') !== 1
             ? t('screen.StakeDetail.noRewardsToClaim', undefined, 'no rewards to claim yet.')
             : null;

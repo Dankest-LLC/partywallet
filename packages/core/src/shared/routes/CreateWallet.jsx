@@ -284,7 +284,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
         else if (walletPasswordCollidesWithDuress(password)) passwordProblem = DURESS_PASSWORD_COLLISION_MESSAGE;
         let confirmProblem = null;
         if (confirm.length === 0) confirmProblem = t('screen.CreateWallet.confirmPassword', {}, 'Confirm your password.');
-        else if (password !== confirm) confirmProblem = t('screen.CreateWallet.passwordsDoNotMatch', undefined, 'Passwords do not match.');
+        else if (password !== confirm) confirmProblem = t('screen.CreateWallet.passwordsDoNotMatch', undefined, "Passwords don't match.");
         // Same rule as the import screen: a checked box with nothing typed
         // is a contradiction, not a wallet without a passphrase.
         let passphraseProblem = null;
@@ -347,7 +347,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
         if (stage !== 'verify' || !mnemonic || !saved) return;
         if (quizPositions.length === 0) {
             quizErrors.validate({});
-            quizErrors.fail(t('screen.CreateWallet.verificationCouldNotStart', undefined, 'Recovery phrase verification could not start. Go back and try again.'));
+            quizErrors.fail(t('screen.CreateWallet.verificationCouldNotStart', undefined, "Recovery phrase verification couldn't start. Go back and try again."));
             return;
         }
         const words = mnemonic.trim().split(/\s+/);
@@ -357,7 +357,7 @@ export function CreateWallet({ onBack, onCreated: handleCreated, mode = 'fresh',
             const expected = (words[p - 1] || '').trim().toLowerCase();
             const got = (quizAnswers[p] || '').trim().toLowerCase();
             if (got.length === 0) problems[`create-quiz-word-${p}`] = t('screen.CreateWallet.fillEveryWord', {}, 'Fill in every word.');
-            else if (got !== expected) problems[`create-quiz-word-${p}`] = t('screen.CreateWallet.wordDoesNotMatch', { position: p }, 'Word {position} does not match your written copy.');
+            else if (got !== expected) problems[`create-quiz-word-${p}`] = t('screen.CreateWallet.wordDoesNotMatch', { position: p }, "Word {position} doesn't match your written copy.");
         }
         if (!quizErrors.validate(problems)) return;
         void handlePersist();

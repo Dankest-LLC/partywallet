@@ -153,7 +153,7 @@ export function PairPartnerWallet({ onBack, onPaired, walletId: existingWalletId
                 setError(t(
                     'screen.PairPartnerWallet.pairingUnavailable',
                     undefined,
-                    'Wallet pairing is not available in this shell.',
+                    "Wallet pairing isn't available in this shell.",
                 ));
                 return;
             }
@@ -179,7 +179,7 @@ export function PairPartnerWallet({ onBack, onPaired, walletId: existingWalletId
                     t(
                         'screen.PairPartnerWallet.codeBuildFailed',
                         undefined,
-                        "Could not build this wallet's pairing code.",
+                        "Couldn't build this wallet's pairing code.",
                     ),
                 ));
             } finally {
@@ -297,7 +297,7 @@ export function PairPartnerWallet({ onBack, onPaired, walletId: existingWalletId
             failFormError(t(
                 'screen.PairPartnerWallet.addWalletUnavailable',
                 undefined,
-                'Adding a wallet is not available in this shell.',
+                "Adding a wallet isn't available in this shell.",
             ));
             return;
         }
@@ -331,7 +331,7 @@ export function PairPartnerWallet({ onBack, onPaired, walletId: existingWalletId
                 t(
                     'screen.PairPartnerWallet.addRecoveryWalletFailed',
                     undefined,
-                    'Could not add the recovery phrase as a wallet.',
+                    "Couldn't add the recovery phrase as a wallet.",
                 ),
             ));
         } finally {
@@ -363,7 +363,7 @@ export function PairPartnerWallet({ onBack, onPaired, walletId: existingWalletId
             failFormError(t(
                 'screen.PairPartnerWallet.pairingUnavailable',
                 undefined,
-                'Wallet pairing is not available in this shell.',
+                "Wallet pairing isn't available in this shell.",
             ));
             return;
         }
@@ -387,7 +387,7 @@ export function PairPartnerWallet({ onBack, onPaired, walletId: existingWalletId
                 t(
                     'screen.PairPartnerWallet.pairingFailed',
                     undefined,
-                    'The two wallets could not be paired.',
+                    "The two wallets couldn't be paired.",
                 ),
             ));
         } finally {

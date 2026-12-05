@@ -551,7 +551,7 @@ export function ControllerBindForm({ walletId, chainId: initialChainId, tick, on
             descriptor.coin,
             descriptor.networkKind,
         )) {
-            setFormError(t('screen.ControllerBindForm.sourceInvalid', undefined, 'The selected source address is not valid for this network.'));
+            setFormError(t('screen.ControllerBindForm.sourceInvalid', undefined, "The selected source address isn't valid for this network."));
             setFormErrorSection('from');
             return;
         }
@@ -1193,7 +1193,7 @@ export function ControllerBindForm({ walletId, chainId: initialChainId, tick, on
 
             {isWatcherMode ? (
                 <p className={styles.hintLeft}>
-                    {t('screen.ControllerBindForm.watcherNote', undefined, 'Another phone signs for this wallet, so this creates an unsigned transaction and cannot sign it.')}
+                    {t('screen.ControllerBindForm.watcherNote', undefined, "Another phone signs for this wallet, so this creates an unsigned transaction and can't sign it.")}
                 </p>
             ) : null}
 

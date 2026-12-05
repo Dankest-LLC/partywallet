@@ -63,7 +63,7 @@ function tokenSelectionLabel(row) {
 }
 
 function slowChainMessage(chain) {
-    return t('screen.pinned22.slowChain', { chain }, '{chain} is not responding. Its assets appear when it answers.');
+    return t('screen.pinned22.slowChain', { chain }, "{chain} isn't responding. Its assets appear when it answers.");
 }
 
 function withoutRenderedChainLabels(rows) {
@@ -591,7 +591,7 @@ export function TokenPicker({
                 }
                 setPlatformResults(sortByChainThenAsset(found));
                 if (lookups.some(({ failed }) => failed)) {
-                    setPlatformError(t('screen.pinned22.platformTokenSearchFailed', undefined, 'Could not search all platform tokens. Try again.'));
+                    setPlatformError(t('screen.pinned22.platformTokenSearchFailed', undefined, "Couldn't search all platform tokens. Try again."));
                 }
             } finally {
                 if (!cancelled) setPlatformBusy(false);

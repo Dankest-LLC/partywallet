@@ -525,7 +525,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
             setFormError(t(
                 'screen.MintForm.invalidDestination',
                 { network: descriptor?.displayName || 'this chain' },
-                'Destination is not valid for {network}.',
+                "Destination isn't valid for {network}.",
             ));
             return;
         }

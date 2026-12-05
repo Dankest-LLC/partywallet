@@ -193,7 +193,7 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
             setDemoWipeError(t(
                 'screen.pinned20.exitDemoFailed',
                 undefined,
-                'Could not exit demo mode. Close and reopen the app, then try again.',
+                "Couldn't exit demo mode. Close and reopen the app, then try again.",
             ));
             setDemoWipeBusy(false);
         }
@@ -598,7 +598,7 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
                     : t(
                         'screen.pinned20.unlockFailed',
                         undefined,
-                        'Could not unlock the wallet. Close and reopen the app, then try again.',
+                        "Couldn't unlock the wallet. Close and reopen the app, then try again.",
                     ));
                 haptic.error();
             }

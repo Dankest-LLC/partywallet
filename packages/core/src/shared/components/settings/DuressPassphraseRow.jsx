@@ -120,7 +120,7 @@ export function DuressPassphraseRow({ direct = false } = {}) {
                 setError(userFacingMessage(err, t(
                     'screen.DuressPassphraseRow.saveFailed',
                     undefined,
-                    'Could not save the duress passphrase.',
+                    "Couldn't save the duress passphrase.",
                 )));
             }
         } finally {

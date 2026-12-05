@@ -388,14 +388,14 @@ export function ParallelComposer({ walletId, onBack, initialRows, hasDexSurface 
                 row: i + 1,
                 action: actionDisplayLabel(r.action),
                 chain: chainName,
-            }, 'Row {row}: {action} is not available on {chain}.'));
+            }, "Row {row}: {action} isn't available on {chain}."));
         }
         // A prefilled row skips the picker, so the build check repeats here.
         if (!isActionOfferedInBuild(r.action, { hasDexSurface })) {
             return problem(t('screen.ParallelComposer.actionUnavailableInBuild', {
                 row: i + 1,
                 action: actionDisplayLabel(r.action),
-            }, 'Row {row}: {action} is not available in this build.'));
+            }, "Row {row}: {action} isn't available in this build."));
         }
         if (r.action === 'FILE') {
             if (r.fileError) return problem(t('screen.ParallelComposer.rowProblem', {
@@ -422,7 +422,7 @@ export function ParallelComposer({ walletId, onBack, initialRows, hasDexSurface 
         if (!isActionDataOfferedInBuild({ action: r.action, params: JSON.parse(r.paramsJson) }, { hasDexSurface })) {
             return problem(t('screen.ParallelComposer.batchStepUnavailableInBuild', {
                 row: i + 1,
-            }, 'Row {row}: a BATCH step is not available in this build.'));
+            }, "Row {row}: a BATCH step isn't available in this build."));
         }
         return null;
     }), [rows, hasDexSurface, addressesByChain]);
@@ -1079,7 +1079,7 @@ function RowEditor({ index, row, open, onOpenChange, revealKey, chainIds, addres
             <Select
                 id={`parallel-action-${row.id}`}
                 label={t('actionDetail.title', {}, 'Action')}
-                help={t('screen.ParallelComposer.rawActionHelp', undefined, 'The raw action this row sends. Each row is its own transaction, signed and broadcast one after another; the queue is not atomic, so a later failure does not undo an earlier transaction.')}
+                help={t('screen.ParallelComposer.rawActionHelp', undefined, "The raw action this row sends. Each row is its own transaction, signed and broadcast one after another; the queue isn't atomic, so a later failure doesn't undo an earlier transaction.")}
                 value={row.action || ''}
                 onChange={(e) => onChange({
                     action: e.target.value,
@@ -1378,7 +1378,7 @@ function resumeNoticeText({ sent, unsent }) {
     if (sent === 0) {
         return t('screen.ParallelComposer.resumeBeforeFinished', { unsent }, 'Your earlier run stopped before it finished. {unsent, plural, one {# row has} other {# rows have}} not been sent yet.');
     }
-    return t('screen.ParallelComposer.resumePartWay', { sent, unsent }, 'Your earlier run stopped part-way. {sent} {sent, plural, one {row was} other {rows were}} already broadcast and will not be sent again. {unsent} {unsent, plural, one {row has} other {rows have}} not been sent yet.');
+    return t('screen.ParallelComposer.resumePartWay', { sent, unsent }, "Your earlier run stopped part-way. {sent} {sent, plural, one {row was} other {rows were}} already broadcast and won't be sent again. {unsent} {unsent, plural, one {row has} other {rows have}} not been sent yet.");
 }
 
 function shortenTxid(t) {

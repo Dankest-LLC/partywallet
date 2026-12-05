@@ -821,7 +821,7 @@ export function DispenserDetail({
             return t('screen.DispenserDetail.cannotBuyAsPriced', {
                 floor: priceFloor.floor,
                 feeCoinTicker,
-            }, 'This dispenser cannot be bought from as priced: every payment it can still pay out prices below the {floor} {feeCoinTicker} minimum the network will relay.');
+            }, "This dispenser can't be bought from as priced: every payment it can still pay out prices below the {floor} {feeCoinTicker} minimum the network will relay.");
         }
         if (fillsCount != null && fillsCount < BigInt(minFills)) {
             return t('screen.DispenserDetail.buyingFewerThanFillsBuildsAPaymentUnder', { minFills: minFills, floor: priceFloor.floor, feeCoinTicker: feeCoinTicker, minFills2: minFills }, "Buying fewer than {minFills} fills builds a payment under {floor} {feeCoinTicker}, which every node refuses. Enter at least {minFills2} fills to buy from this dispenser.");
@@ -1780,7 +1780,7 @@ export function DispenserDetail({
                 unavailableReason={(address) => (
                     buyerAddresses.some((buyer) => buyer.id === address.id)
                         ? null
-                        : t('screen.DispenserDetail.addressCannotSignAPayment', undefined, 'This address cannot sign a payment.')
+                        : t('screen.DispenserDetail.addressCannotSignAPayment', undefined, "This address can't sign a payment.")
                 )}
                 onPick={(address) => {
                     setBuyerAddressId(address.id);
@@ -2398,7 +2398,7 @@ export function DispenserDetail({
         : isClosing
             ? t('screen.DispenserDetail.thisDispenserIsClosingSoThisWalletDoesn', {}, "This dispenser is closing, so this wallet doesn't start a new buy from it.")
             : !isOpen
-                ? t('screen.DispenserDetail.notOpenDoesNotSell', undefined, 'This dispenser is not open, so it does not sell right now.')
+                ? t('screen.DispenserDetail.notOpenDoesNotSell', undefined, "This dispenser isn't open, so it doesn't sell right now.")
             : !hasCompleteFill
                 ? t('screen.DispenserDetail.nothingIsLeftToBuyFromThisDispenser', {}, "Nothing is left to buy from this dispenser.")
                 : (isTokenPaid || coinBuyable)
@@ -2508,7 +2508,7 @@ export function DispenserDetail({
                 {canBuyWithSend
                     ? t('screen.DispenserDetail.payingFromAnotherWalletWorksTooSendThe', { getCoin: getCoin }, "Paying from another {getCoin} wallet works too: send the amount above to this address.")
                     : isFiatPriced
-                        ? t('screen.DispenserDetail.cannotSizeFiatPayment', { getCoin }, 'This wallet cannot size a fiat-priced payment before it lands; use any {getCoin} wallet to trigger the dispense.')
+                        ? t('screen.DispenserDetail.cannotSizeFiatPayment', { getCoin }, "This wallet can't size a fiat-priced payment before it lands; use any {getCoin} wallet to trigger the dispense.")
                         : t('screen.DispenserDetail.noSpendableAddressInThisWalletOnThis', { getCoin: getCoin, getCoin2: getCoin }, "No spendable {getCoin} address in this wallet on this network; use any {getCoin2} wallet to trigger the dispense.")}
             </p>
         </FormSection>
@@ -2846,7 +2846,7 @@ export function DispenserDetail({
                                 description={refillText}
                                 onClick={() => /* i18n-ignore: stage id */ setRefillStage('confirm')}
                                 disabled={!isOpen}
-                                disabledReason={t('screen.DispenserDetail.dispenserIsNotOpen', undefined, 'Dispenser is not open')}
+                                disabledReason={t('screen.DispenserDetail.dispenserIsNotOpen', undefined, "Dispenser isn't open")}
                             />
                             <ActionListItem
                                 icon={<Icon.ClockIcon />}
@@ -2854,7 +2854,7 @@ export function DispenserDetail({
                                 description={expirationText}
                                 onClick={() => openEditPage('expiration')}
                                 disabled={!isOpen}
-                                disabledReason={t('screen.DispenserDetail.dispenserIsNotOpen', undefined, 'Dispenser is not open')}
+                                disabledReason={t('screen.DispenserDetail.dispenserIsNotOpen', undefined, "Dispenser isn't open")}
                             />
                             <ActionListItem
                                 icon={<Icon.ListIcon />}
@@ -2862,7 +2862,7 @@ export function DispenserDetail({
                                 description={listsText}
                                 onClick={() => openEditPage('lists')}
                                 disabled={!isOpen}
-                                disabledReason={t('screen.DispenserDetail.dispenserIsNotOpen', undefined, 'Dispenser is not open')}
+                                disabledReason={t('screen.DispenserDetail.dispenserIsNotOpen', undefined, "Dispenser isn't open")}
                             />
                             <ActionListItem
                                 icon={<Icon.XIcon />}
@@ -2871,7 +2871,7 @@ export function DispenserDetail({
                                 tone="danger"
                                 onClick={() => /* i18n-ignore: stage id */ setCancelStage('confirm')}
                                 disabled={!isOpen}
-                                disabledReason={t('screen.DispenserDetail.dispenserIsNotOpen', undefined, 'Dispenser is not open')}
+                                disabledReason={t('screen.DispenserDetail.dispenserIsNotOpen', undefined, "Dispenser isn't open")}
                             />
                         </>
                     ) : null}

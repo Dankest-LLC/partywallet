@@ -718,7 +718,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                 const fresh = rows?.find((contact) => contact.id === active.id);
                 if (fresh) setEditVersion(fresh.updatedAt);
             }
-            setSubmitError(userFacingMessage(err, t('screen.ContactsList.saveFailed', undefined, 'Could not save this contact. Try again.')));
+            setSubmitError(userFacingMessage(err, t('screen.ContactsList.saveFailed', undefined, "Couldn't save this contact. Try again.")));
         } finally {
             submittingRef.current = false;
             setSubmitting(false);
@@ -767,7 +767,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                 showToast(undoToast);
             }
         } catch (err) {
-            setLoadError(userFacingMessage(err, t('screen.ContactsList.deleteFailed', undefined, 'Could not delete this contact. Try again.')));
+            setLoadError(userFacingMessage(err, t('screen.ContactsList.deleteFailed', undefined, "Couldn't delete this contact. Try again.")));
         } finally {
             setDeleting(null);
         }
@@ -847,7 +847,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
         }
         // D-4: reject a non-address here rather than saving it as "Network: Unknown".
         if (!isValidAddressAnyNetwork(address)) {
-            setAddAddrError(t('screen.ContactsList.invalidAddressEntry', undefined, 'This is not a valid Bitcoin, Litecoin, or Dogecoin address.'));
+            setAddAddrError(t('screen.ContactsList.invalidAddressEntry', undefined, "This isn't a valid Bitcoin, Litecoin, or Dogecoin address."));
             return;
         }
         const chain = chainFor(address, addAddrChain);

@@ -94,7 +94,7 @@ import '../../i18n/locales/en/screens/pinned18.js';
 function orderFailureFallback(err) {
     const humanized = humanizeError(err, 'order');
     return humanized.cause === 'unknown'
-        ? t('screen.CreateOrderForm.createError', undefined, 'Could not create the order. Check the details and try again.')
+        ? t('screen.CreateOrderForm.createError', undefined, "Couldn't create the order. Check the details and try again.")
         : humanized.message;
 }
 const chainRegistry = registryLib.defaultRegistry();
@@ -486,7 +486,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
             if (!unix || unix <= Math.floor(Date.now() / 1000)) { setFormError(t('screen.CreateOrderForm.expirationInvalid', {}, 'Expiration must be a future date and time.')); revealSection('options'); return false; }
         }
         const m = memo.trim();
-        if (m.includes('|') || m.includes(';')) { setFormError(t('screen.CreateOrderForm.memoSeparatorsError', undefined, 'Memo cannot contain "|" or ";".')); revealSection('memo'); return false; }
+        if (m.includes('|') || m.includes(';')) { setFormError(t('screen.CreateOrderForm.memoSeparatorsError', undefined, "Memo can't contain \"|\" or \";\".")); revealSection('memo'); return false; }
         const memoError = memoLengthError(m) || memoCharacterError(m);
         if (memoError) { setFormError(memoError); revealSection('memo'); return false; }
         if (allowListIdx && !isCanonicalActionIndex(allowListIdx)) {

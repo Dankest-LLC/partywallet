@@ -132,12 +132,12 @@ for (const [label, pattern] of [
     ['names the queue the user has to go to', /queued-transactions banner/i],
     ['says the user is the one who sends it', /you broadcast it from there/i],
     ['promises the reminder the toast actually delivers', /reminds you when the network is back/i],
-    ['still forbids submitting a second copy', /do not submit this again/i],
+    ['still forbids submitting a second copy', /don't submit this again/i],
 ]) {
     assert.ok(pattern.test(SIGNED_NOT_BROADCAST_MESSAGE), `SIGNED_NOT_BROADCAST_MESSAGE ${label}`);
 }
 for (const [label, pattern] of [
-    ['says the queue write failed', /could not be saved to the queue/i],
+    ['says the queue write failed', /couldn't be saved to the queue/i],
     ['names the current-window lifetime', /only in this window/i],
     ['warns that closing loses the signed bytes', /lost if the window closes/i],
     ['offers a way to preserve the transaction', /copy the signed bytes/i],

@@ -105,7 +105,7 @@ export function WalletDetails({ walletId, onBack, onRename, onMigrateToBip39, on
         } catch (err) {
             setDiscoveryError(userFacingMessage(
                 err,
-                t('screen.Pinned07.addressCheckFailed', undefined, 'Could not check for used addresses. Try again.'),
+                t('screen.Pinned07.addressCheckFailed', undefined, "Couldn't check for used addresses. Try again."),
             ));
         } finally {
             setDiscoveryStarting(false);

@@ -106,7 +106,7 @@ export function bridgeLegFor({ tick, sourceCoin }) {
         return refuse(t(
             'screen.pinned22.subtokenBridgeUnavailable',
             { tick: normalizedTick, coin: coinDisplay(coin) },
-            '{tick} is a subtoken. Subtokens cannot be bridged yet, so it can only move on {coin}.',
+            "{tick} is a subtoken. Subtokens can't be bridged yet, so it can only move on {coin}.",
         ));
     }
 

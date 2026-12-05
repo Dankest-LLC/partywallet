@@ -336,7 +336,7 @@ export function DispenserExplorer({ onOpenDispenser, onBack }) {
                     return {
                         lane,
                         cid,
-                        error: userFacingMessage(err, t('screen.pinned23.dispenserSearchFailed', undefined, 'Could not search for dispensers. Try again.')),
+                        error: userFacingMessage(err, t('screen.pinned23.dispenserSearchFailed', undefined, "Couldn't search for dispensers. Try again.")),
                     };
                 })
         )).then((results) => {

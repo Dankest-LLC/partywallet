@@ -83,7 +83,7 @@ const chainRegistry = registryLib.defaultRegistry();
 // The memo checks Create Order and Swap make: the wire's separators, the
 // indexer's length and the unsafe characters. The memo goes out trimmed.
 function memoError(memo) {
-    if (memo.includes('|') || memo.includes(';')) return t('screen.pinned23.memoSeparators', undefined, 'Memo cannot contain "|" or ";".');
+    if (memo.includes('|') || memo.includes(';')) return t('screen.pinned23.memoSeparators', undefined, "Memo can't contain \"|\" or \";\".");
     return memoLengthError(memo) || memoCharacterError(memo);
 }
 

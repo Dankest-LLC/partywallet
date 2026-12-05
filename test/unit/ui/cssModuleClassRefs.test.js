@@ -27,7 +27,7 @@ function sources(dir, found = []) {
 
 function usedClassNames(text, binding) {
     const code = text.replace(
-        /'(?:\\[\s\S]|[^'\\])*'|"(?:\\[\s\S]|[^"\\])*"/g,
+        /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\[\s\S]|[^'\\])*'|"(?:\\[\s\S]|[^"\\])*"/g,
         (quoted) => ' '.repeat(quoted.length),
     );
     return new Set([...code.matchAll(new RegExp(`\\b${binding}\\.([A-Za-z_]\\w*)`, 'g'))].map((match) => match[1]));

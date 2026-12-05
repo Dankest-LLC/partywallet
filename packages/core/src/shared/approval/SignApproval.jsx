@@ -322,7 +322,7 @@ export function SignApproval({ id, kind, payload, onReject }) {
                         setError(t(
                             'screen.SignApproval.signingAccountUnavailable',
                             undefined,
-                            'The requested signing account is not available in this wallet.',
+                            "The requested signing account isn't available in this wallet.",
                         ));
                     }
                     return;
@@ -501,7 +501,7 @@ export function SignApproval({ id, kind, payload, onReject }) {
                     ? t(
                         'screen.SignApproval.noChainForTransaction',
                         undefined,
-                        'No chain specified. Cannot decode this transaction.',
+                        "No chain specified. Can't decode this transaction.",
                     )
                     : null,
                 decomposed: null,
@@ -858,7 +858,7 @@ export function SignApproval({ id, kind, payload, onReject }) {
                 t(
                     'screen.SignApproval.transactionUnreadable',
                     undefined,
-                    'This transaction could not be read.',
+                    "This transaction couldn't be read.",
                 ),
             )
             : isUnreadableActionReason(psbtIntent.actionDecodeReason)
@@ -866,12 +866,12 @@ export function SignApproval({ id, kind, payload, onReject }) {
                     ? t(
                         'screen.SignApproval.xchainActionUnreadableBecause',
                         { reason: translatedUnreadableWhy },
-                        'The XChain action inside this transaction could not be read because {reason}.',
+                        "The XChain action inside this transaction couldn't be read because {reason}.",
                     )
                     : t(
                         'screen.SignApproval.xchainActionUnreadable',
                         undefined,
-                        'The XChain action inside this transaction could not be read.',
+                        "The XChain action inside this transaction couldn't be read.",
                     )
                 : psbtDescriptionFailed
                     ? t('screen.SignApproval.actionNotExplained', {}, "The action inside this transaction couldn't be explained safely.")
@@ -879,7 +879,7 @@ export function SignApproval({ id, kind, payload, onReject }) {
                         ? t(
                             'screen.SignApproval.coinPaymentUnexplainedOutput',
                             undefined,
-                            'This coin payment contains an output the wallet cannot explain safely.',
+                            "This coin payment contains an output the wallet can't explain safely.",
                         )
                         : kind === 'signPsbt' && psbtIntent.decomposed && psbtFeeSats === null
                             ? t('screen.psbtSignForm.feeUnverified', {}, "The wallet couldn't verify this transaction's network fee.")
@@ -1571,7 +1571,7 @@ function coSignUnreadableText() {
     return t(
         'screen.SignApproval.coSignUnreadable',
         undefined,
-        'This co-sign request could not be read.',
+        "This co-sign request couldn't be read.",
     );
 }
 
@@ -1603,12 +1603,12 @@ function coSignUndecodedSentence(decodeReason) {
         ? t(
             'screen.SignApproval.coSignActionUnreadableBecause',
             { reason: translatedWhy },
-            'The action in this co-sign request could not be read because {reason}.',
+            "The action in this co-sign request couldn't be read because {reason}.",
         )
         : t(
             'screen.SignApproval.coSignActionUnreadable',
             undefined,
-            'The action in this co-sign request could not be read.',
+            "The action in this co-sign request couldn't be read.",
         );
 }
 

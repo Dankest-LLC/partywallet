@@ -1287,14 +1287,14 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             const requestChainId = uriLib.safeChainIdParam(chainParam) || schemeChainId;
             const requestDescriptor = requestChainId ? chainRegistry.get(requestChainId) : null;
             const requestError = parts.required.length > 0
-                ? t('screen.send.paymentRequestUnsupportedFeature', undefined, 'This payment request requires a feature this wallet does not support.')
+                ? t('screen.send.paymentRequestUnsupportedFeature', undefined, "This payment request requires a feature this wallet doesn't support.")
                 : (chainParam !== undefined && (
                     !requestChainId
                     || !requestDescriptor
                     || String(requestDescriptor.uriScheme || '').toLowerCase() !== detected.scheme
                     || !(addressesByChain?.[requestChainId]?.length > 0)
                 )
-                    ? t('screen.send.paymentRequestUnsupportedNetwork', undefined, 'This payment request names a network this wallet cannot use.')
+                    ? t('screen.send.paymentRequestUnsupportedNetwork', undefined, "This payment request names a network this wallet can't use.")
                     : null);
             if (requestError) {
                 setPastedRecipient(null);
@@ -3002,7 +3002,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                             amount: decimalStringFromSats(leftBehindSats, descriptor),
                             ticker: tickerUpper,
                         })
-                        : t('screen.send.maxFeeUsesBalance', undefined, 'The selected network fee uses the available balance, so Max cannot create a payment.'))
+                        : t('screen.send.maxFeeUsesBalance', undefined, "The selected network fee uses the available balance, so Max can't create a payment."))
                     : t('screen.send.maxBelowDust', {
                         amount: decimalStringFromSats(floor, descriptor),
                         ticker: tickerUpper,

@@ -206,16 +206,16 @@ export function useOracleMarkets({ walletId, accountId, messaging }) {
                     ? t('screen.OracleConsole.someMarketsRefreshError', undefined, "Some markets couldn't be refreshed. The available markets are shown below.")
                     : t('screen.OracleConsole.someMarketsLoadError', undefined, "Some markets couldn't be loaded. The available markets are shown below."));
             } else if (results.some((entry) => entry.truncated)) {
-                setError(t('screen.OracleConsole.olderMarketsLoadError', undefined, 'Some older markets could not be loaded. The available markets are shown below.'));
+                setError(t('screen.OracleConsole.olderMarketsLoadError', undefined, "Some older markets couldn't be loaded. The available markets are shown below."));
             }
         } catch {
             if (sequence !== loadSequence.current) return;
             setError(background
                 ? (
-                    t('screen.OracleConsole.refreshMarketsError', undefined, 'Could not refresh your markets. The last known markets are still shown.')
+                    t('screen.OracleConsole.refreshMarketsError', undefined, "Couldn't refresh your markets. The last known markets are still shown.")
                 )
                 : (
-                    t('screen.OracleConsole.loadMarketsError', undefined, 'Could not load your markets. Check your connection and try again.')
+                    t('screen.OracleConsole.loadMarketsError', undefined, "Couldn't load your markets. Check your connection and try again.")
                 ));
             if (!background) setRows([]);
         } finally {

@@ -1153,7 +1153,7 @@ function TokenDetailContent({
                 {/* The panel's own heading, where the page header would name it. */}
                 {embedded ? <h2 className="sr-only">{pageTitle}</h2> : null}
                 {loadFailed ? (
-                    <StatusMessage variant="error">{t('screen.TokenDetail.detailsLoadError', undefined, 'Token details could not be loaded from the explorer. Try again in a moment.')}</StatusMessage>
+                    <StatusMessage variant="error">{t('screen.TokenDetail.detailsLoadError', undefined, "Token details couldn't be loaded from the explorer. Try again in a moment.")}</StatusMessage>
                 ) : null}
                 {listActionFailed ? (
                     <StatusMessage variant="error">{t('tokenDetail.actions.listSaveFailed')}</StatusMessage>

@@ -327,7 +327,7 @@ export function CrossChainOrderForm({ walletId, onBack, initialChainId, initialF
             return t('screen.CrossChainOrderForm.aCrossChainOrderCanTGiveNative', { giveCoinTicker }, "A cross-chain order can't give native {giveCoinTicker}. Pick a token to offer.");
         }
         if (getTick && getTick.trim().toUpperCase() === getCoinTicker) {
-            return t('screen.CrossChainOrderForm.cannotGetNative', { getCoinTicker }, 'A cross-chain order cannot get native {getCoinTicker}; ask for a token on the get network.');
+            return t('screen.CrossChainOrderForm.cannotGetNative', { getCoinTicker }, "A cross-chain order can't get native {getCoinTicker}; ask for a token on the get network.");
         }
         if (giveTick.trim()) {
             const tickError = tickerReferenceError(giveTick, { noun: t('screen.CrossChainOrderForm.giveToken', {}, "Give token"), allowRef: true });

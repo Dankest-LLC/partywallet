@@ -4,8 +4,8 @@
 import { addEnglish } from '../../../store.js';
 
 const messages = {
-    'screen.StakingForm.activeDelegationUnknown': 'Could not verify which delegation is currently active. Enter the signing public key manually.',
-    'screen.StakingForm.stakeLockedUntilBlock': 'This stake cannot be unstaked until block {height}.',
+    'screen.StakingForm.activeDelegationUnknown': "Couldn't verify which delegation is currently active. Enter the signing public key manually.",
+    'screen.StakingForm.stakeLockedUntilBlock': "This stake can't be unstaked until block {height}.",
 };
 
 addEnglish(messages);

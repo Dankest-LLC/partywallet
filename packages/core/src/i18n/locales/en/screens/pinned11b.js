@@ -4,7 +4,7 @@
 import { addEnglish } from '../../../store.js';
 
 const messages = {
-    'screen.TokenDetail.detailsLoadError': 'Token details could not be loaded from the explorer. Try again in a moment.',
+    'screen.TokenDetail.detailsLoadError': "Token details couldn't be loaded from the explorer. Try again in a moment.",
 };
 
 addEnglish(messages);

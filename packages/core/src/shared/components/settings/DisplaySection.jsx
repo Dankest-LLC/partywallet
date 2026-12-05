@@ -95,7 +95,7 @@ export function DisplaySection({ only = null } = {}) {
         update({ showPinAffordance: !!next }).catch((err) => {
             setSaveError({
                 key: 'showPinAffordance',
-                message: t('screen.DisplaySection.saveFailed', undefined, 'Could not save this display preference. Try again.'),
+                message: t('screen.DisplaySection.saveFailed', undefined, "Couldn't save this display preference. Try again."),
             });
             // eslint-disable-next-line no-console
             console.error('display.showPinAffordance update failed:', err);
@@ -106,7 +106,7 @@ export function DisplaySection({ only = null } = {}) {
         update({ showHideAffordance: !!next }).catch((err) => {
             setSaveError({
                 key: 'showHideAffordance',
-                message: t('screen.DisplaySection.saveFailed', undefined, 'Could not save this display preference. Try again.'),
+                message: t('screen.DisplaySection.saveFailed', undefined, "Couldn't save this display preference. Try again."),
             });
             // eslint-disable-next-line no-console
             console.error('display.showHideAffordance update failed:', err);
@@ -120,7 +120,7 @@ export function DisplaySection({ only = null } = {}) {
             console.error('display preference update failed:', err);
             setSaveError({
                 key,
-                message: t('screen.DisplaySection.saveFailed', undefined, 'Could not save this display preference. Try again.'),
+                message: t('screen.DisplaySection.saveFailed', undefined, "Couldn't save this display preference. Try again."),
             });
         });
     };
@@ -130,7 +130,7 @@ export function DisplaySection({ only = null } = {}) {
             message: t(
                 'screen.DisplaySection.resetMessage',
                 undefined,
-                'This restores all balance display options and clears pinned tokens, hidden tokens, and saved list preferences. This cannot be undone.',
+                "This restores all balance display options and clears pinned tokens, hidden tokens, and saved list preferences. This can't be undone.",
             ),
             confirmLabel: t('screen.DisplaySection.resetSettings', {}, 'Reset settings'),
             danger: true,

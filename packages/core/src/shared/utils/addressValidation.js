@@ -284,7 +284,7 @@ export function addressValidationError(address, descriptor) {
     // A near-miss (address-shaped, bad checksum) is a typo; anything else is
     // not an address.
     if (looksLikeAddress(a)) return t('screen.addressValidation.typo', {}, 'This address has a typo. Check it and try again.');
-    return t('screen.pinned20b.invalidAddress', undefined, 'This is not a valid address.');
+    return t('screen.pinned20b.invalidAddress', undefined, "This isn't a valid address.");
 }
 
 /**

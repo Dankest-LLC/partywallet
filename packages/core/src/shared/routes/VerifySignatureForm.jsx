@@ -128,7 +128,7 @@ export function VerifySignatureForm({ onBack }) {
         const normalizedSignature = normalizeSignatureInput(signature);
         if (!normalizedSignature) { setResult('malformed'); return; }
         if (typeof messaging.verifyMessageRequest !== 'function') {
-            setError(t('screen.VerifySignatureForm.verificationUnavailable', undefined, 'Signature verification is not available in this app.'));
+            setError(t('screen.VerifySignatureForm.verificationUnavailable', undefined, "Signature verification isn't available in this app."));
             return;
         }
         const requestGeneration = requestGenerationRef.current + 1;

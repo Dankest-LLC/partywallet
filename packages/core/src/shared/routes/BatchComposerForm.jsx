@@ -230,7 +230,7 @@ function parseRowParams(json) {
         return {
             error: userFacingMessage(
                 err,
-                t('screen.BatchComposerForm.paramsJsonInvalid', undefined, 'Params JSON is not valid. Check the syntax and try again.'),
+                t('screen.BatchComposerForm.paramsJsonInvalid', undefined, "Params JSON isn't valid. Check the syntax and try again."),
             ),
         };
     }
@@ -456,7 +456,7 @@ export function BatchComposerForm({ walletId, onBack, hasDexSurface = true }) {
                     error = t(
                         'screen.BatchComposerForm.stepUnavailableOnNetwork',
                         { number: i + 1, action: actionDisplayLabel(pr.row.action) },
-                        'Step {number}: {action} is not available on the selected network.',
+                        "Step {number}: {action} isn't available on the selected network.",
                     );
                 } else if (!isActionDataOfferedInBuild({ action: pr.row.action, params: pr.params }, { hasDexSurface })) {
                     error = t('screen.BatchComposerForm.stepUnavailableInBuild', { number: i + 1, action: actionDisplayLabel(pr.row.action) }, "Step {number}: {action} isn't available in this build.");

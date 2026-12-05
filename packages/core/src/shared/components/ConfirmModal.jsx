@@ -135,7 +135,7 @@ export function ConfirmModal({
                 <StatusMessage variant="error">
                     {userFacingMessage(
                         error,
-                        t('screen.ConfirmModal.couldNotCompleteRequest', undefined, 'Could not complete this request. Try again.'),
+                        t('screen.ConfirmModal.couldNotCompleteRequest', undefined, "Couldn't complete this request. Try again."),
                     )}
                 </StatusMessage>
             ) : null}

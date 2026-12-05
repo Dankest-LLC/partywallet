@@ -157,18 +157,18 @@ export const NOTICE_COPY = Object.freeze({
     // controller-bound action, a denylisted VM action, a fee-exempt reply).
     // The per-finding message beneath says which, so this line must be true of
     // either - "the network was not reached" was a lie on the declined half.
-    [DRYRUN_UNAVAILABLE]: t('screen.PreflightPanel.networkVerdictUnavailable', undefined, 'A network verdict was not reached, so only local checks ran. This is not a network approval.'),
+    [DRYRUN_UNAVAILABLE]: t('screen.PreflightPanel.networkVerdictUnavailable', undefined, "A network verdict was not reached, so only local checks ran. This isn't a network approval."),
     // One finding per command the network left unjudged. The SDK's sentence
     // names the position and the reason and renders as the detail; the headline
     // has to say what the silence MEANS, which "relying on client checks for
     // it" says only to someone who already knows the trust model.
-    [DRYRUN_SUBCOMMAND_UNJUDGED]: t('screen.PreflightPanel.commandUnjudged', undefined, 'The network did not judge this command, so only local checks cover it. This is not a network approval of it.'),
+    [DRYRUN_SUBCOMMAND_UNJUDGED]: t('screen.PreflightPanel.commandUnjudged', undefined, "The network did not judge this command, so only local checks cover it. This isn't a network approval of it."),
     // A disclosure, not a verdict: a probe carries no outputs, so the arbiter
     // reports the fees owed instead of checking they are paid. The SDK's text
     // is addressed to whoever SIZES the outputs, which is not the person this
     // screen is in front of, so the amounts render as the detail and the
     // headline says what it means for signing.
-    [DRYRUN_ORACLE_FEES_OWED]: t('screen.PreflightPanel.oracleFeesUnverified', undefined, 'This batch owes oracle usage fees the pre-flight cannot check are covered. Confirm the amounts below before signing.'),
+    [DRYRUN_ORACLE_FEES_OWED]: t('screen.PreflightPanel.oracleFeesUnverified', undefined, "This batch owes oracle usage fees the pre-flight can't check are covered. Confirm the amounts below before signing."),
     // Say the check happens later: it fires on every order or swap with a numeric
     // expiration, and nothing is known to be past, whatever the code name says.
     [EXPIRY_IN_PAST]: t('screen.PreflightPanel.expirationNotChecked', {}, "The network checks this trade's expiration when the transaction confirms. It wasn't checked here."),

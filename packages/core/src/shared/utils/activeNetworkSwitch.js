@@ -127,5 +127,5 @@ export async function persistActiveNetwork({ messaging, update, walletId, networ
         if (walletId) writeLastView(walletId, 'home');
         return { settings };
     }
-    throw new Error(t('screen.pinned23.activeNetworkSwitchUnavailable', undefined, 'Active network switching is not available in this shell.'));
+    throw new Error(t('screen.pinned23.activeNetworkSwitchUnavailable', undefined, "Active network switching isn't available in this shell."));
 }
