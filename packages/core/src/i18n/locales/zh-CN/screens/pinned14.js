@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const messages = {
+    'screen.SleepForm.loading': '正在加载…',
+    'screen.SleepForm.broadcastTitle': '{titleNoun}已广播',
     'screen.issueAdvancedFields.callbackHint': '任何人都无法再次对此代币执行回收，其区块、代币和金额永远不会更改',
     'screen.issueAdvancedFields.descriptionHint': '描述永远无法更改',
     'screen.issueAdvancedFields.maxMintHint': '该上限永远不会更改',

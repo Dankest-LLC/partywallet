@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const messages = {
+    'screen.SleepForm.loading': '読み込み中…',
+    'screen.SleepForm.broadcastTitle': '{titleNoun}をブロードキャストしました',
     'screen.issueAdvancedFields.callbackHint': 'このトークンでは今後誰もコールバックを実行できず、そのブロック、トークン、金額は変更されません',
     'screen.issueAdvancedFields.descriptionHint': '説明は今後変更できません',
     'screen.issueAdvancedFields.maxMintHint': 'その上限は今後変更されません',

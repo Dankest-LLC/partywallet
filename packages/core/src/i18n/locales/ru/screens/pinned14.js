@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const messages = {
+    'screen.SleepForm.loading': 'Загрузка…',
+    'screen.SleepForm.broadcastTitle': 'Транзакция «{titleNoun}» передана в сеть',
     'screen.issueAdvancedFields.callbackHint': 'Никто больше не сможет выполнить обратный выкуп этого токена, а его блок, токен и сумма никогда не изменятся',
     'screen.issueAdvancedFields.descriptionHint': 'Описание нельзя будет изменить',
     'screen.issueAdvancedFields.maxMintHint': 'Это ограничение нельзя будет изменить',
