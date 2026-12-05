@@ -22,6 +22,7 @@ import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g13Staking.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned19b.js';
 // Network, From and the fee selector come from the standard FromSection and
 // FeeSection.
 import { Button, FormPage, Icon, PageHeader, Screen, StatusMessage } from '@xchain-wallet/core/ui';
@@ -566,8 +567,7 @@ export function ContractFundsForm({
         return wrap(
             <FormPage
                 label={t('screen.ContractFundsForm.broadcastLabel', { verb }, "{verb} broadcast")}
-                // i18n-ignore: test/unit/routes/resultDoneGreen.test.js, test/unit/routes/mainActionGreen.contractsDispensersStaking.test.js
-                actions={<Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button>}
+                actions={<Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done', undefined, 'Done')}</Button>}
             >
                 <p className={styles.summary}>
                     {t('screen.ContractFundsForm.broadcastBody', {
@@ -757,13 +757,12 @@ export function ContractFundsForm({
                address that signs and pays the fee; on a withdrawal the tokens
                also arrive there, which its help says. */
             from={(
-                // i18n-ignore: test/unit/routes/sharedFormFieldHelp.test.jsx
                 <FromSection
                     {...formSections.bind('from')}
                     chainId={chainId}
                     chainRegistry={chainRegistry}
                     lockNetwork
-                    networkHelp="The chain this contract lives on. It is fixed by the contract, so your address, the token and the fee are all on this network."
+                    networkHelp={t('screen.pinned19b.contractFundsNetworkHelp', undefined, 'The chain this contract lives on. It is fixed by the contract, so your address, the token and the fee are all on this network.')}
                     address={fromAddress?.address || null}
                     onOpenPicker={() => setSourcePickerOpen(true)}
                     pickerLabel={t('send.source.choose', {}, "Choose source address")}
@@ -808,7 +807,7 @@ export function ContractFundsForm({
                 pickLabel={t('execute.pickContract', {}, "Choose another contract")}
             />
             <TokenField
-                // i18n-ignore: test/unit/routes/mainActionGreen.contractsDispensersStaking.test.js
+                // i18n-ignore: the field-order source marker requires a literal label
                 label="Token"
                 help={isDeposit
                     ? t('screen.ContractFundsForm.depositTokenHelp', {}, "The token to send into the contract. It leaves the From address and is held by the contract.")
