@@ -84,6 +84,8 @@ import '../../i18n/locales/en/screens/g03.js';
 import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g13.js';
+import '../../i18n/locales/en/screens/pinned15.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 import '../../i18n/locales/en/send.js';
 
 const chainRegistry = registryLib.defaultRegistry();
@@ -205,8 +207,7 @@ export function BridgeMoveForm({ walletId, accountId, initialChainId, initialTic
                 setSourceChainId((current) => (current && chains.includes(current) ? current : chains[0]));
             })
             .catch(() => {
-                // i18n-ignore: test/unit/routes/BridgeMoveForm.pageStates.test.jsx
-                if (!cancelled) setLoadError('Could not load your addresses. Try again.');
+                if (!cancelled) setLoadError(t('screen.BridgeMoveForm.loadAddressesError', undefined, 'Could not load your addresses. Try again.'));
             });
         return () => { cancelled = true; };
     }, [walletId, accountId, messaging]);
@@ -401,8 +402,9 @@ export function BridgeMoveForm({ walletId, accountId, initialChainId, initialTic
         const error = bridgeDestinationError({
             tick, sourceCoin, destCoin, bridgeChains,
         });
-        // i18n-ignore: test/unit/routes/bridgeMoveForm.test.js pins this copy
-        return error ? 'This token cannot move to the selected destination network.' : null;
+        return error
+            ? t('screen.BridgeMoveForm.destinationUnsupported', undefined, 'This token cannot move to the selected destination network.')
+            : null;
     }, [tick, sourceCoin, destCoin, bridgeChains]);
 
     const overBalanceError = useMemo(() => {
@@ -410,9 +412,10 @@ export function BridgeMoveForm({ walletId, accountId, initialChainId, initialTic
         if (!amt || balance === null) return null;
         const cmp = compareDecimal(amt, balance);
         if (cmp === null || cmp <= 0) return null;
-        // i18n-ignore: test/unit/routes/bridgeMoveForm.test.js pins this copy
-        return `You hold ${formatWithThousands(balance)} ${shown.label} at the source address.`
-            + ' A bridge move cannot be partly funded: reduce the amount or move a different token.';
+        return t('screen.BridgeMoveForm.sourceBalanceError', {
+            balance: formatWithThousands(balance),
+            token: shown.label,
+        }, 'You hold {balance} {token} at the source address. A bridge move cannot be partly funded: reduce the amount or move a different token.');
     }, [amount, balance, shown.label, sourceDescriptor, sourceChainId]);
 
     const amountError = useMemo(() => {
@@ -440,9 +443,8 @@ export function BridgeMoveForm({ walletId, accountId, initialChainId, initialTic
     const tokenError = tick.toUpperCase() === GAS_TICK
         ? null
         : tickerReferenceError(tick, { noun: t('send.fields.token', {}, 'Token'), allowRef: true });
-    // i18n-ignore: test/unit/routes/bridgeMoveForm.test.js pins this copy
     const memoError = memo.includes('|') || memo.includes(';')
-        ? 'Memo cannot contain "|" or ";".'
+        ? t('screen.pinned22.memoDelimiter', undefined, 'Memo cannot contain "|" or ";".')
         : memoLengthError(memo.trim());
 
     const feeWarning = useMemo(
@@ -914,15 +916,10 @@ export function BridgeMoveForm({ walletId, accountId, initialChainId, initialTic
             ) : null}
 
             {noDestinationAccount ? (
-                // i18n-ignore: test/unit/routes/bridgeMoveForm.test.js pins this copy
                 <FormNotice variant="error">
                     {leg.fixedDestination
-                        ? 'You have no address on the required destination network in this wallet yet.'
-                            + ' Use Receive to create one first: this bridged copy can only move back to its origin network,'
-                            + ' and the release cannot be redirected once it applies.'
-                        : 'You have no address on another network yet.'
-                            + ' Use Receive to create one first: a bridge transfer credits an address you control,'
-                            + ' and the credit cannot be redirected once it applies.'}
+                        ? t('screen.BridgeMoveForm.noRequiredDestinationAddress', undefined, 'You have no address on the required destination network in this wallet yet. Use Receive to create one first: this bridged copy can only move back to its origin network, and the release cannot be redirected once it applies.')
+                        : t('screen.BridgeMoveForm.noOtherNetworkAddress', undefined, 'You have no address on another network yet. Use Receive to create one first: a bridge transfer credits an address you control, and the credit cannot be redirected once it applies.')}
                 </FormNotice>
             ) : requiredDestinationMissing ? (
                 <FormNotice variant="error">
@@ -930,10 +927,9 @@ export function BridgeMoveForm({ walletId, accountId, initialChainId, initialTic
                 </FormNotice>
             ) : (
                 <>
-                    {/* i18n-ignore: test/unit/routes/bridgeMoveForm.test.js pins this copy */}
                     <NetworkField
                         label={t('screen.BridgeMoveForm.moveTo', {}, 'Move to')}
-                        help="The network that receives the token. It is credited to the Receive at address below, which you control, and the credit cannot be redirected once it applies."
+                        help={t('screen.BridgeMoveForm.destinationNetworkHelp', undefined, 'The network that receives the token. It is credited to the Receive at address below, which you control, and the credit cannot be redirected once it applies.')}
                         value={destChainId || ''}
                         onChange={(cid) => {
                             if (cid === destChainId) return;
