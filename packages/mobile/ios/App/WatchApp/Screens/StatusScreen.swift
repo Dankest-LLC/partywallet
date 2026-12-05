@@ -6,18 +6,20 @@ import SwiftUI
 struct StatusScreen: View {
     static let logoName = "XChainLogo"
     static let appNameKey = "about.appName"
+    static let connectedKey = "about.connected"
+    static let notConnectedKey = "about.notConnected"
 
     let reachable: Bool
-    let balancesAt: Int64?
-    let session: String?
+    let hideAmounts: Bool
     let appVersion: String
     let walletName: String
     let networkName: String
+    let onToggleHideAmounts: (Bool) -> Void
 
     init(
         reachable: Bool,
-        balancesAt: Int64?,
-        session: String?,
+        balancesAt _: Int64?,
+        session _: String?,
         hideAmounts: Bool,
         appVersion: String,
         walletName: String? = nil,
@@ -26,18 +28,18 @@ struct StatusScreen: View {
     ) {
         let details = WatchSnapshotDetails.current
         self.reachable = reachable
-        self.balancesAt = balancesAt
-        self.session = session
+        self.hideAmounts = hideAmounts
         self.appVersion = appVersion
         self.walletName = walletName ?? details.walletName
         self.networkName = networkName ?? details.networkName
+        self.onToggleHideAmounts = onToggleHideAmounts
     }
 
     var rows: [StatusRows.Row] {
         StatusRows.rows(
             reachable: reachable,
-            balancesAt: balancesAt,
-            session: session
+            connectedKey: Self.connectedKey,
+            notConnectedKey: Self.notConnectedKey
         )
     }
 
@@ -53,42 +55,44 @@ struct StatusScreen: View {
             Image(Self.logoName)
                 .resizable()
                 .scaledToFit()
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: 108)
             Text(LocalizedStringKey(Self.appNameKey))
                 .font(.system(size: 17, weight: .bold))
-            StatusDetailRow(labelKey: "state.version", value: appVersion)
-            StatusDetailRow(labelKey: "about.wallet", value: walletName)
-            StatusDetailRow(labelKey: "about.network", value: networkName)
+            (Text(LocalizedStringKey("state.version")) + Text(verbatim: " \(appVersion)"))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+            Text(verbatim: walletName)
+                .font(.system(size: 13, weight: .bold))
+            Text(verbatim: networkName)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
             ForEach(rows, id: \.labelKey) { row in
-                StatusDetailRow(labelKey: row.labelKey, value: text(row.value))
+                StatusDetailRow(labelKey: row.labelKey, valueKey: row.valueKey)
             }
+            Toggle(
+                LocalizedStringKey("state.hideAmounts"),
+                isOn: Binding(
+                    get: { hideAmounts },
+                    set: onToggleHideAmounts
+                )
+            )
+            .font(.system(size: 12, design: .rounded))
+            .padding(.horizontal, 8)
         }
         .padding(.horizontal, 8)
-    }
-
-    func text(_ value: StatusRows.Value) -> String {
-        switch value {
-        case .flag(let on): return on ? "Yes" : "No"
-        case .age(let at):
-            return Date(timeIntervalSince1970: TimeInterval(at) / 1_000)
-                .formatted(.relative(presentation: .numeric))
-        case .none: return "-"
-        case .session(let locked): return locked ? "Locked" : "Unlocked"
-        case .sessionUnknown: return String(localized: "state.sessionUnknown")
-        }
     }
 }
 
 struct StatusDetailRow: View {
     let labelKey: String
-    let value: String
+    let valueKey: String
 
     var body: some View {
         HStack {
             Text(LocalizedStringKey(labelKey))
                 .foregroundStyle(.secondary)
             Spacer()
-            Text(value)
+            Text(LocalizedStringKey(valueKey))
                 .fontWeight(.semibold)
         }
         .font(.system(size: 12, design: .rounded))

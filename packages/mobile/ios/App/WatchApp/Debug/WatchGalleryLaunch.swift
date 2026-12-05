@@ -107,6 +107,8 @@ struct WatchGalleryProductionScreen: View {
                 session: model.snapshot?.session,
                 hideAmounts: false,
                 appVersion: "1.0.0",
+                walletName: model.snapshot?.walletName,
+                networkName: model.snapshot?.network.kind,
                 onToggleHideAmounts: { _ in }
             )
         case "token-detail":
@@ -171,9 +173,10 @@ struct WatchGalleryProductionScreen: View {
     private func menu(waitingCount: Int) -> some View {
         WatchMenuScreen(
             mode: .fiat,
-            isTestNetwork: false,
+            isTestNetwork: model.snapshot?.network.isTest ?? false,
             unreadCount: model.snapshot?.inbox.filter { !$0.read }.count ?? 0,
             waitingCount: waitingCount,
+            walletName: model.snapshot?.walletName,
             setMode: { _ in },
             open: { _ in }
         )

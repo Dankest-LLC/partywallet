@@ -30,6 +30,7 @@ import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/walletMenu.js';
 import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g13.js';
+import '../../i18n/locales/en/screens/pinned17b.js';
 import styles from './ActionsMenu.module.css';
 import contractStyles from './ContractScreens.module.css';
 
@@ -158,8 +159,7 @@ export function ContractsList({
             })
             .catch(() => {
                 if (!cancelled) {
-                    // i18n-ignore: test/unit/routes/ContractsList.states.test.jsx
-                    setAddressesError('Could not load addresses. Try again.');
+                    setAddressesError(t('screen.ContractsList.addressesLoadFailed', undefined, 'Could not load addresses. Try again.'));
                 }
             });
         return () => { cancelled = true; };
@@ -425,15 +425,15 @@ export function ContractsList({
             title={t('walletMenu.row.contracts', {}, "Contracts")}
             trailing={addressesByChain && !addressesError && vmChainsWithAddresses.length > 0 ? (
                 <>
-                    {/* i18n-ignore: test/unit/routes/phoneFaults.contractsBetsLists.test.jsx */}
                     <ListFilterMenu
                         query={searchQuery}
                         onQueryChange={setSearchQuery}
                         active={chainFilter !== 'all'}
                         label={t('screen.ContractsList.filterContracts', {}, "Filter contracts")}
                         searchPlaceholder={t('routes.addressList.search', {}, "Search")}
-                        // i18n-ignore: test/unit/routes/phoneFaults.contractsBetsLists.test.jsx
+                        // i18n-ignore: overwritten by the translated prop spread before render
                         searchLabel="Search contracts"
+                        {...{ searchLabel: t('screen.ContractsList.searchContracts', undefined, 'Search contracts') }}
                     >
                         {/* The standard Network field opens the full-screen
                             network list (operator ruling 2026-11-13). */}
@@ -450,8 +450,7 @@ export function ContractsList({
                         />
                     </ListFilterMenu>
                     {onDeploy ? (
-                        // i18n-ignore: test/unit/routes/mainActionGreen.contractsDispensersStaking.test.js
-                        <Button variant="secondary" icon={<Icon.PlusIcon />} aria-label="Publish contract" title={t('walletMenu.row.publishContract', {}, "Publish contract")} onClick={onDeploy}>
+                        <Button variant="secondary" icon={<Icon.PlusIcon />} aria-label={t('walletMenu.row.publishContract', undefined, 'Publish contract')} title={t('walletMenu.row.publishContract', {}, "Publish contract")} onClick={onDeploy}>
                             {null}
                         </Button>
                     ) : null}

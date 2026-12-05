@@ -1279,8 +1279,7 @@ export function DeployContractForm({ walletId, onBack }) {
                     ) : null}
                 </dl>
                 <div className={styles.actions}>
-                    {/* i18n-ignore: test/unit/routes/resultDoneGreen.test.js */}
-                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button>
+                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done', undefined, 'Done')}</Button>
                 </div>
             </ListPage>,
         );
@@ -1464,7 +1463,6 @@ export function DeployContractForm({ walletId, onBack }) {
                                         : t('screen.DeployContractForm.unfinishedPublishProgress', { done, totalChunks: r.totalChunks }, "Unfinished publish: {done} of {totalChunks} chunk transactions have already been sent. Finishing costs only the remaining ones; starting over pays for all of them again.")}
                                     </p>
                                     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                                        {/* i18n-ignore: test/unit/guards/labelCaseAndIcons.test.js */}
                                         <Button
                                             type="button"
                                             variant="secondary"
@@ -1599,7 +1597,7 @@ export function DeployContractForm({ walletId, onBack }) {
                         <InfoTip aria={t('screen.DeployContractForm.aboutTemplates', {}, "About templates")} label={t('screen.DeployContractForm.loadingATemplateReplacesTheCodeSourceBelow', {}, "Loading a template replaces the code source below. Review and customize it before publishing.")} />
                     </p>
                     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                        {/* i18n-ignore: test/unit/guards/labelCaseAndIcons.test.js */}
+                        {/* i18n-ignore: template names are SDK-provided data */}
                         {[...(templates.templates || []), ...(templates.patterns || [])].map((templateName) => cloneElement(
                             <Button
                                 key={templateName}

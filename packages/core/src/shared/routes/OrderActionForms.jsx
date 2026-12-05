@@ -22,6 +22,7 @@ import { EmptyState, FormPage, PageHeader, Screen, StatusMessage } from '@xchain
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/screens/g10c.js';
+import '../../i18n/locales/en/screens/pinned21.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { markOrderCancelBroadcast } from '../utils/orderCancelMarks.js';
 import { loadOrderDetail } from './OrderDetail.jsx';
@@ -81,8 +82,11 @@ export function OrderActionRoute({ type, walletId, accountId, chainId, actionInd
     if (!item.owner) {
         return page(
             <StatusMessage variant="error">
-                {/* i18n-ignore: test/unit/routes/EditOrderCancelOrderForms.test.jsx pins this wording */}
-                {String.raw`This order was placed by an address that is not in this wallet, so this wallet cannot change it.`}
+                {t(
+                    'screen.pinned21.order.notOwned',
+                    undefined,
+                    'This order was placed by an address that is not in this wallet, so this wallet cannot change it.',
+                )}
             </StatusMessage>,
         );
     }

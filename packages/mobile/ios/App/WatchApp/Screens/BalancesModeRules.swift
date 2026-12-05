@@ -20,6 +20,28 @@ enum BalancesModeRules: Equatable {
         return Array(start..<(start + visibleCount))
     }
 
+    static func stripSlotX(
+        slot: Int,
+        selected: Int,
+        visible: Int,
+        slotWidth: Double,
+        screenWidth: Double
+    ) -> Double {
+        guard visible > 0, slotWidth > 0, screenWidth > 0 else { return 0 }
+        let safeSlot = min(max(slot, 0), visible - 1)
+        let safeSelected = min(max(selected, 0), visible - 1)
+        let halfSlot = min(slotWidth / 2, screenWidth / 2)
+        let availableSpan = max(screenWidth - halfSlot * 2, 0)
+        let pitch = visible > 1
+            ? min(slotWidth, availableSpan / Double(visible - 1))
+            : 0
+        let minimumStart = halfSlot
+        let maximumStart = screenWidth - halfSlot - Double(visible - 1) * pitch
+        let idealStart = screenWidth / 2 - Double(safeSelected) * pitch
+        let start = min(max(idealStart, minimumStart), maximumStart)
+        return start + Double(safeSlot) * pitch
+    }
+
     static func coinIndex(forListPosition position: Int?, count: Int) -> Int {
         guard count > 0 else { return 0 }
         return min(max(position ?? 0, 0), count - 1)
