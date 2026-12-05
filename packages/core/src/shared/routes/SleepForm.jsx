@@ -87,6 +87,7 @@ import {
 import { invalidateTokenInfo } from '../utils/tokenInfoCache.js';
 import '../../i18n/locales/en/screens/g13.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned14c.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 const NO_ACKNOWLEDGMENTS = new Set();
@@ -337,7 +338,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
                 ? t("screen.SleepForm.enterAValidDurationToCalculateTheWakeBlock", {}, "Enter a valid duration to calculate the wake block.")
                 : isTick
                     ? t("screen.SleepForm.atBlockValue0OrEarlierIfTheTokenOwnerResumesIt", { value0: String(displayedResumeBlock) }, "At block {value0}, or earlier if the token owner resumes it.")
-                    : `Automatically at block ${String(displayedResumeBlock)}. The address cannot wake itself early.`; // i18n-ignore: test/unit/routes/sleep_form_chain_picker.test.jsx pins the copy-rule exception
+                    : t('screen.SleepForm.addressWakeBlock', { block: String(displayedResumeBlock) }, 'Automatically at block {block}. The address cannot wake itself early.');
 
     const actionParams = useMemo(() => {
         /** @type {Record<string, string>} */
@@ -385,8 +386,11 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
             fromAddress.address,
             descriptor.coin,
             descriptor.networkKind,
-        // i18n-ignore: test/unit/routes/sleep_form_chain_picker.test.jsx pins the copy-rule exception
-        )) return `The selected source address is not valid for ${descriptor.displayName || t("send.rbf.thisChain", {}, "this network")}.`;
+        )) return t(
+            'screen.SleepForm.invalidSourceForChain',
+            { chain: descriptor.displayName || t("send.rbf.thisChain", {}, "this network") },
+            'The selected source address is not valid for {chain}.',
+        );
         if (!fromAddress.derivationPath && !fromAddress.id) return t("screen.SleepForm.theSelectedSourceAddressIsMissingItsWalletIdentifier", {}, "The selected source address is missing its wallet identifier.");
         if (isTick && sleepLocked) return t("screen.SleepForm.pauseAndResumeArePermanentlyLockedForValue0", { value0: ticker }, "Pause and resume are permanently locked for {value0}.");
         if (effectiveResumeMode === 'until') {
@@ -410,8 +414,11 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
 
     async function refreshHeight({ fresh = false } = {}) {
         if (flowsLib.isDemoWallet(walletId) || typeof messaging?.getIndexerWatermark !== 'function') {
-            // i18n-ignore: test/unit/routes/sleep_form_chain_picker.test.jsx pins the copy-rule exception
-            throw new Error('The current block could not be refreshed. Check your connection and try again.');
+            throw new Error(t(
+                'screen.SleepForm.currentBlockRefreshFailed',
+                undefined,
+                'The current block could not be refreshed. Check your connection and try again.',
+            ));
         }
         const requestedChainId = chainId;
         try {
@@ -426,8 +433,11 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
             setCurrentHeight(height);
             return height;
         } catch {
-            // i18n-ignore: test/unit/routes/sleep_form_chain_picker.test.jsx pins the copy-rule exception
-            throw new Error('The current block could not be refreshed. Check your connection and try again.');
+            throw new Error(t(
+                'screen.SleepForm.currentBlockRefreshFailed',
+                undefined,
+                'The current block could not be refreshed. Check your connection and try again.',
+            ));
         }
     }
 
@@ -695,8 +705,11 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
     // A picked token's state decides the action: the read must have answered.
     const tokenReadLoading = isTick && !!ticker.trim() && sleepRead === 'loading';
     const tokenReadError = isTick && !!ticker.trim() && sleepRead === 'failed'
-        // i18n-ignore: test/unit/routes/SleepForm.stateRead.test.jsx pins the copy-rule exception
-        ? 'Could not read the token\'s current state. Try again in a moment.'
+        ? t(
+            'screen.SleepForm.tokenStateReadFailed',
+            undefined,
+            'Could not read the token\'s current state. Try again in a moment.',
+        )
         : null;
     const header = (
         <PageHeader
