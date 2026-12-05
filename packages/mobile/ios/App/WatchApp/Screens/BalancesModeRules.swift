@@ -9,6 +9,11 @@ enum BalancesModeRules: Equatable {
 
     static let stripHeight = 38.0
     static let stripBottomSafeInset = 12.0
+    static let coinArtLargestDiameter = 88.0
+    static let coinArtCompactDiameter = 76.0
+    static let coinArtMinimumDiameter = 40.0
+    static let coinTextHeight = 57.0
+    static let coinStackSpacing = 2.0
 
     static func step(index: Int, count: Int, delta: Int) -> Int {
         guard count > 0 else { return 0 }
@@ -54,6 +59,15 @@ enum BalancesModeRules: Equatable {
         let bottom = max(screenHeight - safeInset, 0)
         let top = max(bottom - stripHeight, 0)
         return top...bottom
+    }
+
+    // Shrink the coin art so the art, its text and the strip fit above the strip's clearance.
+    static func coinArtDiameter(width: Double, height: Double) -> Double {
+        let widest = width < 190 ? coinArtCompactDiameter : coinArtLargestDiameter
+        let room = stripFrame(screenHeight: height).lowerBound
+            - 3 * coinStackSpacing
+            - coinTextHeight
+        return min(widest, max(room, coinArtMinimumDiameter))
     }
 
     static func coinIndex(forListPosition position: Int?, count: Int) -> Int {

@@ -94,6 +94,11 @@ final class BalancesScreenTests: XCTestCase {
 
     func testListRowPitchMatchesReference() {
         XCTAssertEqual(BalancesLayout.listRowPitch, 43)
+        XCTAssertEqual(
+            BalancesLayout.listRowHeight + BalancesLayout.listSystemRowSpacing,
+            BalancesLayout.listRowPitch
+        )
+        XCTAssertGreaterThan(BalancesLayout.listRowHeight, 0)
         XCTAssertFalse(make(rowCount: 0).showsListGlow)
         XCTAssertTrue(make(rowCount: 2).showsListGlow)
     }

@@ -121,6 +121,29 @@ final class BalancesModeRulesTests: XCTestCase {
         }
     }
 
+    func testCoinArtShrinksSoArtTextAndStripFitTheScreen() {
+        for (width, height) in [(176.0, 150.0), (204.0, 175.5), (205.0, 184.5), (204.0, 400.0)] {
+            let diameter = BalancesModeRules.coinArtDiameter(width: width, height: height)
+            let strip = BalancesModeRules.stripFrame(screenHeight: height)
+            let stack = diameter
+                + BalancesModeRules.coinTextHeight
+                + 3 * BalancesModeRules.coinStackSpacing
+            let widest = width < 190
+                ? BalancesModeRules.coinArtCompactDiameter
+                : BalancesModeRules.coinArtLargestDiameter
+
+            XCTAssertLessThanOrEqual(diameter, widest)
+            XCTAssertGreaterThanOrEqual(diameter, BalancesModeRules.coinArtMinimumDiameter)
+            if diameter > BalancesModeRules.coinArtMinimumDiameter {
+                XCTAssertLessThanOrEqual(stack, strip.lowerBound + 0.001)
+            }
+        }
+        XCTAssertEqual(
+            BalancesModeRules.coinArtDiameter(width: 204, height: 400),
+            BalancesModeRules.coinArtLargestDiameter
+        )
+    }
+
     func testKeepYourPlaceRoundTrip() {
         let coin = BalancesModeRules.coinIndex(forListPosition: 17, count: 50)
         XCTAssertEqual(coin, 17)
