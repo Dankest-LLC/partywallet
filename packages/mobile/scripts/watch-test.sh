@@ -151,6 +151,27 @@ shift
 case "$target" in
     watch41|watch49|phone)
         [ "$#" -eq 1 ] && [ -n "$1" ] || usage
+        ;;
+    wear|app)
+        [ "$#" -eq 1 ] && [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_\$]*$ ]] || die "Android case must be one bare class name"
+        ;;
+    gradle)
+        [ "$#" -gt 0 ] || usage
+        ;;
+    *) usage ;;
+esac
+
+if [ "${XCHAIN_WATCH_SIM_LOCK_HELD:-}" != 1 ]; then
+    lock="${TMPDIR:-/tmp}/xchain-watch-simulators.lock"
+    if ! /usr/bin/lockf -s -t 0 "$lock" /usr/bin/true; then
+        echo "watch-test: waiting for the watch simulator lock" >&2
+    fi
+    exec /usr/bin/env XCHAIN_WATCH_SIM_LOCK_HELD=1 \
+        /usr/bin/lockf -k -t 3600 "$lock" "$root/packages/mobile/scripts/watch-test.sh" "$target" "$@"
+fi
+
+case "$target" in
+    watch41|watch49|phone)
         if [ "$target" = phone ]; then
             if [ ! -d packages/mobile/ios/App/App/public ]; then
                 prepare_web
@@ -163,7 +184,6 @@ case "$target" in
         fi
         ;;
     wear|app)
-        [ "$#" -eq 1 ] && [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_\$]*$ ]] || die "Android case must be one bare class name"
         prepare_gradle
         results="packages/mobile/android/$target/build/test-results/testDebugUnitTest"
         rm -rf "$results"
@@ -171,7 +191,6 @@ case "$target" in
         prove_gradle_tests "$results"
         ;;
     gradle)
-        [ "$#" -gt 0 ] || usage
         prepare_gradle
         packages/mobile/android/gradlew --no-daemon -p packages/mobile/android "$@" 2>&1 | tee "$logs/gradle.log"
         ;;

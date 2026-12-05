@@ -7,44 +7,65 @@ import XCTest
 
 @MainActor
 final class WatchMenuScreenTests: XCTestCase {
-    func testRowsOpenDestinationsShowCountsAndSelectUnits() {
+    func testRowsOpenDestinationsShowCountsAndUseAbout() {
         var opened: [WatchScreen] = []
-        var modes: [WatchUnitsMode] = []
-        let screen = make(
-            setMode: { modes.append($0) },
-            open: { opened.append($0) }
-        )
+        let screen = make(open: { opened.append($0) })
         let content = renderedContent(in: screen.body)
         let buttons = renderedButtons(in: screen.body)
 
+        XCTAssertTrue(content.strings.contains("Daily wallet"))
+        XCTAssertTrue(content.strings.contains("w1.menu"))
         XCTAssertTrue(content.strings.contains("w1.receive"))
         XCTAssertTrue(content.strings.contains("w3.title"))
         XCTAssertTrue(content.strings.contains("w1.requests"))
         XCTAssertTrue(content.strings.contains("w1.showAmountsIn"))
-        XCTAssertTrue(content.strings.contains("w1.units"))
-        XCTAssertTrue(content.strings.contains("w1.usd"))
-        XCTAssertTrue(content.strings.contains("state.status"))
+        XCTAssertTrue(content.strings.contains("w1.fiat"))
+        XCTAssertTrue(content.strings.contains("w1.about"))
+        XCTAssertTrue(content.strings.contains("info.circle.fill"))
         XCTAssertTrue(content.strings.contains("2"))
         XCTAssertTrue(content.strings.contains("1"))
-        XCTAssertEqual(buttons.count, 6)
+        XCTAssertTrue(content.typeNames.contains { $0.hasSuffix(".MenuRowIcon") })
+        XCTAssertFalse(content.typeNames.contains { $0.hasPrefix("SwiftUI.Menu<") })
+        XCTAssertEqual(buttons.count, 4)
         for button in buttons {
             XCTAssertTrue(invokeAction(in: button))
         }
 
-        XCTAssertEqual(opened, [.receive, .alerts, .alertDetail, .status])
-        XCTAssertEqual(modes, [.units])
+        XCTAssertEqual(opened, [.alertDetail, .receive, .alerts, .status])
     }
 
     func testHidesRequestsWithoutWaitingWork() {
-        let content = renderedContent(in: make(waitingCount: 0).body)
+        let screen = make(waitingCount: 0)
+        let content = renderedContent(in: screen.body)
 
         XCTAssertFalse(content.strings.contains("w1.requests"))
-        XCTAssertEqual(renderedButtons(in: make(waitingCount: 0).body).count, 5)
+        XCTAssertEqual(renderedButtons(in: screen.body).count, 3)
     }
 
-    func testTestNetworkRejectsUsdAndShowsExplanation() {
+    func testAmountsChoiceUsesFiatAndUnitsRows() {
         var modes: [WatchUnitsMode] = []
-        let screen = make(
+        let screen = AmountsChoiceScreen(
+            mode: .fiat,
+            isTestNetwork: false,
+            setMode: { modes.append($0) }
+        )
+        let content = renderedContent(in: screen.body)
+        let buttons = renderedButtons(in: screen.body)
+
+        XCTAssertTrue(content.strings.contains("w1.showAmountsIn"))
+        XCTAssertTrue(content.strings.contains("w1.fiat"))
+        XCTAssertTrue(content.strings.contains("w1.units"))
+        XCTAssertFalse(content.strings.contains("w1.usd"))
+        XCTAssertEqual(buttons.count, 2)
+        for button in buttons {
+            XCTAssertTrue(invokeAction(in: button))
+        }
+        XCTAssertEqual(modes, [.units])
+    }
+
+    func testTestNetworkRejectsFiatAndShowsExplanation() {
+        var modes: [WatchUnitsMode] = []
+        let screen = AmountsChoiceScreen(
             mode: .units,
             isTestNetwork: true,
             setMode: { modes.append($0) }
@@ -55,18 +76,20 @@ final class WatchMenuScreenTests: XCTestCase {
         XCTAssertTrue(modes.isEmpty)
         XCTAssertFalse(screen.canSelect(.fiat))
         XCTAssertTrue(screen.canSelect(.units))
-        XCTAssertTrue(content.strings.contains("w1.noUsdTestNetworks"))
+        XCTAssertTrue(content.strings.contains("w1.noFiatTestNetworks"))
     }
 
     func testLabelsIncludeCountsAndLocalizedControlNames() {
         let screen = make()
+        let amounts = AmountsChoiceScreen(mode: .fiat, isTestNetwork: false, setMode: { _ in })
 
         XCTAssertEqual(screen.controlLabel("w1.receive"), "Receive")
         XCTAssertEqual(screen.countLabel("w3.title", count: 2), "Alerts, 2")
         XCTAssertEqual(screen.countLabel("w1.requests", count: 1), "Requests, 1")
-        XCTAssertEqual(screen.controlLabel("w1.units"), "Units")
-        XCTAssertEqual(screen.controlLabel("w1.usd"), "USD")
-        XCTAssertEqual(screen.controlLabel("state.status"), "Status")
+        XCTAssertEqual(screen.controlLabel("w1.showAmountsIn"), "Show amounts in")
+        XCTAssertEqual(screen.controlLabel(WatchMenuScreen.aboutKey), "About")
+        XCTAssertEqual(amounts.controlLabel(AmountsChoiceScreen.fiatKey), "Fiat")
+        XCTAssertEqual(amounts.controlLabel(AmountsChoiceScreen.unitsKey), "Units")
     }
 
     private func make(
@@ -81,6 +104,7 @@ final class WatchMenuScreenTests: XCTestCase {
             isTestNetwork: isTestNetwork,
             unreadCount: 2,
             waitingCount: waitingCount,
+            walletName: "Daily wallet",
             setMode: setMode,
             open: open
         )

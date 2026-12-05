@@ -74,9 +74,30 @@ struct BalancesScreen: View {
     var phoneLink: any PhoneRefreshing = LivePhoneRefresh()
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var crownDetent = 0
-    @State private var scrollTarget: Int?
+    @State private var modeModel: BalancesModeModel
     @State private var refreshGate = BalancesRefreshGate()
+
+    init(
+        snapshot: Snapshot?,
+        mode: WatchUnitsMode?,
+        phoneReachable: Bool,
+        now: Int64?,
+        setMode: @escaping (WatchUnitsMode) -> Void,
+        open: @escaping (WatchScreen) -> Void,
+        onShown: @escaping () -> Void = { WatchEventLog.screenShown(.balances) },
+        phoneLink: any PhoneRefreshing = LivePhoneRefresh(),
+        modeModel: BalancesModeModel = BalancesModeModel()
+    ) {
+        self.snapshot = snapshot
+        self.mode = mode
+        self.phoneReachable = phoneReachable
+        self.now = now
+        self.setMode = setMode
+        self.open = open
+        self.onShown = onShown
+        self.phoneLink = phoneLink
+        _modeModel = State(initialValue: modeModel)
+    }
 
     var display: BalancesDisplay {
         BalancesPresenter.present(
@@ -99,6 +120,17 @@ struct BalancesScreen: View {
 
     var crownUpperBound: Int { max(rows.count - 1, 0) }
 
+    var selectedCoinIndex: Int { modeModel.selectedCoinIndex }
+
+    var listScrollTarget: Int? { modeModel.listScrollTarget }
+
+    var listScrollBinding: Binding<Int?> {
+        Binding(
+            get: { modeModel.listScrollTarget },
+            set: { modeModel.listScrollTarget = $0 }
+        )
+    }
+
     func appeared() {
         onShown()
     }
@@ -114,41 +146,156 @@ struct BalancesScreen: View {
         refresh()
     }
 
+    func toggleBalanceMode() {
+        switch modeModel.mode {
+        case .list:
+            let index = BalancesModeRules.coinIndex(
+                forListPosition: modeModel.listScrollTarget ?? modeModel.listCrownDetent,
+                count: rows.count
+            )
+            modeModel.selectedCoinIndex = index
+            modeModel.coinCrownDetent = index
+            modeModel.mode = .coin
+        case .coin:
+            let target = BalancesModeRules.listPosition(
+                forCoin: modeModel.selectedCoinIndex
+            )
+            modeModel.listScrollTarget = target
+            modeModel.listCrownDetent = target
+            modeModel.mode = .list
+        }
+    }
+
+    func selectCoin(at index: Int) {
+        let next = BalancesModeRules.step(
+            index: modeModel.selectedCoinIndex,
+            count: rows.count,
+            delta: index - modeModel.selectedCoinIndex
+        )
+        modeModel.selectedCoinIndex = next
+        modeModel.coinCrownDetent = next
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            if let header = display.header {
-                headerView(header)
-            }
-            List {
-                ForEach(rows) { row in
-                    rowLink(row).id(row.index)
-                }
-            }
-            .scrollPosition(id: $scrollTarget)
-            .digitalCrownRotation(
-                detent: $crownDetent,
-                from: 0,
-                through: crownUpperBound,
-                by: Self.crownStep,
-                sensitivity: .medium,
-                isContinuous: false,
-                isHapticFeedbackEnabled: true
-            ) { _ in
-                scrollTarget = crownDetent
+            BalanceHeaderBanners(keys: headerBannerKeys)
+            modeHeader
+            switch modeModel.mode {
+            case .list:
+                balanceList
+            case .coin:
+                BalancesCoinMode(
+                    rows: rows,
+                    selectedIndex: Binding(
+                        get: { modeModel.selectedCoinIndex },
+                        set: { modeModel.selectedCoinIndex = $0 }
+                    ),
+                    crownDetent: Binding(
+                        get: { modeModel.coinCrownDetent },
+                        set: { modeModel.coinCrownDetent = $0 }
+                    )
+                )
             }
         }
         .onAppear { appeared() }
         .onChange(of: scenePhase, initial: true) { _, phase in
             refreshOnActive(phase)
         }
-        .toolbar {
-            ToolbarItem {
-                NavigationLink(value: WatchMenuSelection()) {
-                    Image(systemName: "gearshape")
-                }
-                .accessibilityLabel(Text(LocalizedStringKey("w1.menu")))
+    }
+
+    var balanceList: some View {
+        List {
+            ForEach(rows) { row in
+                rowLink(row)
+                    .id(row.index)
+                    .listRowBackground(Color.clear)
             }
         }
+        .listStyle(.plain)
+        .scrollPosition(id: listScrollBinding)
+        .digitalCrownRotation(
+            detent: Binding(
+                get: { modeModel.listCrownDetent },
+                set: { modeModel.listCrownDetent = $0 }
+            ),
+            from: 0,
+            through: crownUpperBound,
+            by: Self.crownStep,
+            sensitivity: .medium,
+            isContinuous: false,
+            isHapticFeedbackEnabled: true
+        ) { _ in
+            modeModel.listScrollTarget = modeModel.listCrownDetent
+        }
+    }
+
+    var modeHeader: some View {
+        HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: -1) {
+                Text(LocalizedStringKey("w1.walletTotal"))
+                    .font(.system(size: 9, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+                Text(walletTotal)
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 2)
+            NavigationLink(value: WatchMenuSelection()) {
+                Image(systemName: "gearshape.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(LocalizedStringKey("w1.menu")))
+            Button(action: toggleBalanceMode) {
+                HStack(spacing: 3) {
+                    Image(systemName: modeIconName)
+                    Text(LocalizedStringKey(modeTitleKey))
+                }
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(Color.white.opacity(0.13), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(LocalizedStringKey(modeAccessibilityKey)))
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+    }
+
+    var modeTitleKey: String {
+        modeModel.mode == .list ? "w1.coins" : "w1.list"
+    }
+
+    var modeAccessibilityKey: String {
+        modeModel.mode == .list ? "w1.showCoins" : "w1.showList"
+    }
+
+    var modeIconName: String {
+        modeModel.mode == .list ? "square.grid.2x2" : "list.bullet"
+    }
+
+    var headerBannerKeys: [String] {
+        var keys = display.banners
+        if snapshot?.hidden == true, !keys.contains(Hidden.accessibilityKey) {
+            keys.append(Hidden.accessibilityKey)
+        }
+        return keys
+    }
+
+    var walletTotal: String {
+        guard let snapshot else { return "" }
+        if snapshot.hidden {
+            return NSLocalizedString(Hidden.textKey, comment: "")
+        }
+        let resolvedMode = WatchUnitsMode.resolve(
+            stored: mode,
+            unitDefault: snapshot.unitDefault,
+            isTest: snapshot.network.isTest
+        )
+        return resolvedMode == .fiat ? snapshot.totals.fiatText : snapshot.totals.unitsText
     }
 
     func headerView(_ header: BalanceText) -> some View {

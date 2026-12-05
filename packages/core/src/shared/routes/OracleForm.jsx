@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/airdrop.js';
+import '../../i18n/locales/en/screens/pinned01c.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/execute.js';
 import '../../i18n/locales/en/flows.js';
@@ -1078,8 +1079,7 @@ export function OracleForm({ walletId, onBack, initialChainId, initialFromAddres
                 value={tick && priceChainId ? { chainId: priceChainId, tick } : null}
                 onOpenPicker={() => setTokenPickerOpen(true)}
             />
-            {/* i18n-ignore: test/unit/routes/routeIntroCopy.test.js pins this source lookup */}
-            <FiatCurrencyField help="Dispensers pricing in this currency can use this oracle."
+            <FiatCurrencyField help={t('screen.OracleForm.fiatHelp', undefined, 'Dispensers pricing in this currency can use this oracle.')}
                 id="oracle-fiat"
                 value={fiat}
                 onOpenPicker={() => setFiatPickerOpen(true)}

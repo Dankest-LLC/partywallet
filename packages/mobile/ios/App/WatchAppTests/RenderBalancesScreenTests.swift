@@ -35,7 +35,14 @@ final class RenderBalancesScreenTests: XCTestCase {
                 assertRendered(
                     screen,
                     fixture: name,
-                    mode: modeName,
+                    mode: "\(modeName)-list",
+                    size: size
+                )
+                screen.toggleBalanceMode()
+                assertRendered(
+                    screen,
+                    fixture: name,
+                    mode: "\(modeName)-coin",
                     size: size
                 )
 
