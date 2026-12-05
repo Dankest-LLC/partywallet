@@ -69,9 +69,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        // Custom-scheme delivery. `xchain:` payloads are untrusted input and are
-        // validated in the SPA before anything acts on them (§4); this
-        // hands them over, it does not vouch for them.
+        // PartyWallet fork seam: Treat custom-scheme payloads as untrusted input.
+        // Validate them in the SPA before acting; delivery does not vouch for them.
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
 
         for context in URLContexts {
@@ -112,7 +111,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             return false
         }
 
-        deliver("xchain:\(route)")
+        // PartyWallet fork seam: Route watch handoffs through PartyWallet's scheme.
+        deliver("partywallet:\(route)")
         return true
     }
 

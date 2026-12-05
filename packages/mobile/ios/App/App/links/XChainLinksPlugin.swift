@@ -69,9 +69,11 @@ final class XChainLinkInbox {
     /// in nativeDeepLinks.js and Android's `EVENT`.
     static let event = "xchainUrlOpen"
 
-    private static let schemeApp = "xchain"
-    // PartyWallet fork seam: Match the fork's supported payment schemes and hosts.
-    private static let coinSchemes = Set(["bitcoin", "dogecoin"])
+    // PartyWallet fork seam: Accept exactly the fork's seven custom URL schemes.
+    private static let appSchemes = Set([
+        "partywallet", "counterparty", "dogeparty", "freewallet", "dogewallet",
+        "bitcoin", "dogecoin",
+    ])
     private static let schemeWeb = "https"
     private static let hostWeb = "partywallet.io"
     private static let pathPrefixWeb = "/wallet/link/"
@@ -157,7 +159,7 @@ final class XChainLinkInbox {
               let parsed = URLComponents(string: raw),
               let scheme = parsed.scheme?.lowercased() else { return nil }
 
-        if scheme == Self.schemeApp || Self.coinSchemes.contains(scheme) { return raw }
+        if Self.appSchemes.contains(scheme) { return raw }
         if scheme == Self.schemeWeb,
            parsed.host?.lowercased() == Self.hostWeb,
            parsed.percentEncodedPath.hasPrefix(Self.pathPrefixWeb) { return raw }

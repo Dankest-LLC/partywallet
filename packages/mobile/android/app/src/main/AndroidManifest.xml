@@ -99,19 +99,17 @@
                 <data android:scheme="https" android:host="wallet.partywallet.io" android:pathPrefix="/link/" />
             </intent-filter>
 
-            <!--
-              The `xchain:` scheme is INBOUND COMPATIBILITY ONLY (§1). Any app
-              can claim it, so a link we publish under it is a link we invite
-              a lookalike wallet to answer - the classic fake-restore seed
-              harvest. Everything we publish (docs, website, QR posters) is an
-              https App Link above; this filter exists so links already in the
-              wild, and other apps that only know the scheme, still reach us.
-            -->
+            <!-- PartyWallet fork seam: Claim the seven PartyWallet and payment URL schemes. -->
+            <!-- Accept PartyWallet aliases plus Bitcoin and Dogecoin payment links as untrusted input. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="xchain" />
+                <data android:scheme="partywallet" />
+                <data android:scheme="counterparty" />
+                <data android:scheme="dogeparty" />
+                <data android:scheme="freewallet" />
+                <data android:scheme="dogewallet" />
             </intent-filter>
 
             <intent-filter>

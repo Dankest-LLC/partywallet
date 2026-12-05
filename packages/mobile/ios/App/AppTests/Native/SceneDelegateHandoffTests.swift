@@ -6,7 +6,7 @@ import XCTest
 @testable import App
 
 final class SceneDelegateHandoffTests: XCTestCase {
-    func testWatchActivityDeliversRouteAsXChainURL() {
+    func testWatchActivityDeliversRouteAsPartyWalletURL() {
         let activity = NSUserActivity(activityType: WatchViewActivity.activityType)
         activity.userInfo = [WatchViewActivity.routeKey: "/review/request-1"]
         var delivered: String?
@@ -14,7 +14,8 @@ final class SceneDelegateHandoffTests: XCTestCase {
         let handled = SceneDelegate().deliverWatchHandoff(activity) { delivered = $0 }
 
         XCTAssertTrue(handled)
-        XCTAssertEqual(delivered, "xchain:/review/request-1")
+        // PartyWallet fork seam: Pin watch handoffs to PartyWallet's scheme.
+        XCTAssertEqual(delivered, "partywallet:/review/request-1")
     }
 
     func testUnrelatedActivityIsNotHandled() {

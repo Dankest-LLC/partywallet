@@ -806,18 +806,18 @@ assert.equal(
     claims('https://xchain.io/wallet/download/'), false,
     'the download page is claimed by the App Link filter',
 );
-assert.match(
-    manifest,
-    /<data android:scheme="xchain" \/>/,
-    'the xchain: scheme is accepted inbound',
-);
-for (const scheme of ['bitcoin', 'litecoin', 'dogecoin']) {
+// PartyWallet fork seam: Assert the exact native PartyWallet scheme set.
+const nativeSchemes = [
+    'partywallet', 'counterparty', 'dogeparty', 'freewallet', 'dogewallet', 'bitcoin', 'dogecoin',
+];
+for (const scheme of nativeSchemes) {
     assert.match(
         manifest,
         new RegExp(`<data android:scheme="${scheme}" \\/>`),
-        `${scheme}: payment links are accepted inbound`,
+        `${scheme}: links are accepted inbound`,
     );
 }
+assert.doesNotMatch(manifest, /<data android:scheme="(?:xchain|litecoin)" \/>/);
 assert.doesNotMatch(
     manifest,
     /android:scheme="http"[^s]/,
@@ -829,12 +829,18 @@ const linksJava = readFileSync(
         'XChainLinksPlugin.java'),
     'utf8',
 );
+const intakeRuleJava = readFileSync(
+    join(android, 'app', 'src', 'main', 'java', 'io', 'xchain', 'wallet', 'android', 'links',
+        'LinkIntakeRule.java'),
+    'utf8',
+);
 assert.match(linksJava, /@CapacitorPlugin\(name = "XChainLinks"\)/);
-for (const constant of ['SCHEME_BITCOIN', 'SCHEME_LITECOIN', 'SCHEME_DOGECOIN']) {
+assert.match(linksJava, /LinkIntakeRule\.accepts\(/);
+for (const scheme of nativeSchemes) {
     assert.match(
-        linksJava,
-        new RegExp(`${constant}\\.equalsIgnoreCase\\(scheme\\)`),
-        `${constant} is declared in the manifest but rejected by the native link inbox`,
+        intakeRuleJava,
+        new RegExp(`"${scheme}"\\.equalsIgnoreCase\\(scheme\\)`),
+        `${scheme} is declared in the manifest but rejected by the native link inbox`,
     );
 }
 assert.match(

@@ -10,7 +10,8 @@ final class ComplicationsTests: XCTestCase {
             Complications.families,
             [.accessoryCircular, .accessoryCorner, .accessoryInline, .accessoryRectangular]
         )
-        XCTAssertEqual(Complications.rootURL?.absoluteString, "xchain://balances")
+        // PartyWallet fork seam: Pin complication links to PartyWallet's scheme.
+        XCTAssertEqual(Complications.rootURL?.absoluteString, "partywallet://balances")
         XCTAssertEqual(Complications.kind, "XChainComplications")
     }
 

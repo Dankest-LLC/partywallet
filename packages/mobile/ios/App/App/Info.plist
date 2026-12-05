@@ -21,12 +21,13 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
-	<!-- Inbound compatibility only. Any app may claim a custom scheme and iOS
+	<!-- PartyWallet fork seam: Distinguish native self-links from public links. -->
+	<!-- Any app may claim a custom scheme and iOS
 	     picks between claimants unpredictably, so a payload arriving this way is
 	     untrusted input: it is validated and confirmed by the user before any
-	     signing flow, exactly like a scanned QR. Every link WE publish is an
-	     https Universal Link instead, because those are domain-attested
-	     (§4). Never encode a secret in either. -->
+	     signing flow, exactly like a scanned QR. Public links use domain-attested
+	     https Universal Links; native self-links use partywallet:. Never encode a
+	     secret in either. -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -36,7 +37,12 @@
 			<string>io.xchain.wallet.ios.xchain</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>xchain</string>
+				<!-- PartyWallet fork seam: Claim exactly the seven supported URL schemes. -->
+				<string>partywallet</string>
+				<string>counterparty</string>
+				<string>dogeparty</string>
+				<string>freewallet</string>
+				<string>dogewallet</string>
 				<string>bitcoin</string>
 				<string>dogecoin</string>
 			</array>

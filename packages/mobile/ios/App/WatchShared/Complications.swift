@@ -3,7 +3,8 @@ import WidgetKit
 
 struct Complications: Widget {
     static let kind = "XChainComplications"
-    static let rootURL = URL(string: "xchain://balances")
+    // PartyWallet fork seam: Open complication taps in PartyWallet.
+    static let rootURL = URL(string: "partywallet://balances")
     static let families: [WidgetFamily] = [
         .accessoryCircular, .accessoryCorner, .accessoryInline, .accessoryRectangular,
     ]

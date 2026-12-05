@@ -45,5 +45,6 @@ internal fun NotSetUpScreen(message: String, action: String, onOpenOnPhone: () -
 }
 
 internal fun openPhoneIntent(): Intent = Intent(Intent.ACTION_VIEW)
-    .setData(Uri.parse("xchain://"))
+    // PartyWallet fork seam: Open the PartyWallet phone app from Wear.
+    .setData(Uri.parse("partywallet://"))
     .addCategory(Intent.CATEGORY_BROWSABLE)

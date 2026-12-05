@@ -22,9 +22,8 @@ public final class LinkIntakeRule {
         if (urlLength < 1 || urlLength > maxLength) {
             return false;
         }
-        if ("xchain".equalsIgnoreCase(scheme)
-                || "bitcoin".equalsIgnoreCase(scheme)
-                || "dogecoin".equalsIgnoreCase(scheme)) {
+        // PartyWallet fork seam: Accept only PartyWallet aliases and its two payment schemes.
+        if (acceptsCustomScheme(scheme)) {
             return true;
         }
         if (!"https".equalsIgnoreCase(scheme) || encodedPath == null) {
@@ -37,5 +36,15 @@ public final class LinkIntakeRule {
             return encodedPath.startsWith(PATH_PREFIX_WALLET);
         }
         return false;
+    }
+
+    public static boolean acceptsCustomScheme(String scheme) {
+        return "partywallet".equalsIgnoreCase(scheme)
+                || "counterparty".equalsIgnoreCase(scheme)
+                || "dogeparty".equalsIgnoreCase(scheme)
+                || "freewallet".equalsIgnoreCase(scheme)
+                || "dogewallet".equalsIgnoreCase(scheme)
+                || "bitcoin".equalsIgnoreCase(scheme)
+                || "dogecoin".equalsIgnoreCase(scheme);
     }
 }
