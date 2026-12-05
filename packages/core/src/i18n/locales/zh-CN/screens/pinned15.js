@@ -12,6 +12,17 @@ const messages = {
     'screen.issueTokenForm.invalidInitialMintDestination': '初始铸造量的目标地址对当前网络无效。',
     'screen.issueTokenForm.parentOwnershipUnconfirmed': '无法确认 {parent} 是此钱包拥有的代币。请检查代码和网络连接，然后重试。',
     'screen.issueTokenForm.parentNotOwned': '此钱包不拥有 {parent}。只有父代币的所有者才能创建子代币。',
+    'screen.BridgeMoveForm.loadAddressesError': '无法加载您的地址。请重试。',
+    'screen.BridgeMoveForm.destinationUnsupported': '此代币无法移动到所选目标网络。',
+    'screen.BridgeMoveForm.sourceBalanceError': '源地址持有 {balance} {token}。跨链移动不能部分注资：请减少数量或移动其他代币。',
+    'screen.BridgeMoveForm.noRequiredDestinationAddress': '此钱包中尚无所需目标网络的地址。请先使用“接收”创建地址：此跨链副本只能移回其原始网络，且执行后无法重定向释放。',
+    'screen.BridgeMoveForm.noOtherNetworkAddress': '尚无其他网络的地址。请先使用“接收”创建地址：跨链转账会存入您控制的地址，且执行后无法重定向该入账。',
+    'screen.BridgeMoveForm.destinationNetworkHelp': '接收代币的网络。代币将存入下方由您控制的“接收至”地址，且执行后无法重定向该入账。',
+    'screen.MessagingInbox.partialLoadWarningOne': '网络服务未响应，无法从 {count} 个地址加载消息。请重试。',
+    'screen.MessagingInbox.partialLoadWarningMany': '网络服务未响应，无法从 {count} 个地址加载消息。请重试。',
+    'screen.MessagingInbox.searchMessages': '搜索消息',
+    'screen.MessagingInbox.replyInputLabel': '回复，按回车键发送',
+    'screen.MessagingInbox.decryptionFailed': '🔒 无法解密此加密消息。它可能已损坏或发送到其他密钥。',
 };
 
 export default messages;
