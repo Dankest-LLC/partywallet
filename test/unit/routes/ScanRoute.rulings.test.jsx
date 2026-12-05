@@ -26,7 +26,7 @@ describe('Scan route UI rulings', () => {
         render(<ScanRoute onClassified={onClassified} />);
 
         fireEvent.click(screen.getByRole('button', { name: 'Use Pasted Text' }));
-        const field = screen.getByPlaceholderText('xchain:… / bitcoin:… / address / transaction code');
+        const field = screen.getByPlaceholderText('partywallet:… / bitcoin:… / address / transaction code');
         expect(field).toHaveAttribute('aria-invalid', 'true');
         expect(screen.getByText('Paste something first.')).toBeInTheDocument();
         expect(document.activeElement).toBe(field);
@@ -40,7 +40,7 @@ describe('Scan route UI rulings', () => {
     it('explains accepted paste values and the next step from the field label', () => {
         render(<ScanRoute onClassified={() => {}} />);
 
-        expect(screen.getByPlaceholderText('xchain:… / bitcoin:… / address / transaction code')).toBeTruthy();
+        expect(screen.getByPlaceholderText('partywallet:… / bitcoin:… / address / transaction code')).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: 'About Or paste it here' }));
         expect(screen.getByRole('tooltip')).toHaveTextContent(
             'Paste an xchain: or bitcoin: payment link, an address, or a transaction code. The wallet will identify it and open the matching next step.',

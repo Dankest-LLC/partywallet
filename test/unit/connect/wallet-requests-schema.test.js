@@ -58,7 +58,7 @@ describe('wallet request machine-readable reference', () => {
         expect(reference.protocol).toBe('0.2.0');
         expect(reference.supported).toEqual(['0.1.0', '0.2.0']);
         expect(reference.link).toEqual({
-            grammar: 'xchain:request?v=1&req=<base64url(UTF-8 JSON)>',
+            grammar: 'partywallet:request?v=1&req=<base64url(UTF-8 JSON)>',
             envelopeKeys: ENVELOPE_KEYS,
             browserValues: BROWSER_VALUES,
             webLinkPrefixes: WEB_LINK_PREFIXES,

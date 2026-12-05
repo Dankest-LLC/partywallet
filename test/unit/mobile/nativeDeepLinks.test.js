@@ -56,11 +56,17 @@ describe('isAcceptableDeepLink', () => {
         expect(isAcceptableDeepLink(CLAIMED_LINK)).toBe(true);
         // The claim is a wildcard, so deeper paths under it travel too.
         expect(isAcceptableDeepLink('https://xchain.io/wallet/link/v1/invoice/9')).toBe(true);
-        expect(isAcceptableDeepLink('xchain:BTC/send?address=abc')).toBe(true);
-        expect(isAcceptableDeepLink('XCHAIN:BTC/send')).toBe(true);
+        // PartyWallet fork seam: the app claims its seven schemes, never xchain or litecoin.
+        expect(isAcceptableDeepLink('partywallet:BTC/send?address=abc')).toBe(true);
+        expect(isAcceptableDeepLink('PARTYWALLET:BTC/send')).toBe(true);
+        expect(isAcceptableDeepLink('counterparty:1Recipient?amount=1&asset=XCP')).toBe(true);
+        expect(isAcceptableDeepLink('dogeparty:DRecipient?amount=1&asset=XDP')).toBe(true);
+        expect(isAcceptableDeepLink('freewallet:1Recipient?amount=1')).toBe(true);
+        expect(isAcceptableDeepLink('dogewallet:DRecipient?amount=1')).toBe(true);
         expect(isAcceptableDeepLink('bitcoin:bc1qrecipient?amount=1')).toBe(true);
-        expect(isAcceptableDeepLink('litecoin:ltc1qrecipient?amount=2')).toBe(true);
         expect(isAcceptableDeepLink('dogecoin:DRecipient?amount=3')).toBe(true);
+        expect(isAcceptableDeepLink('xchain:BTC/send?address=abc')).toBe(false);
+        expect(isAcceptableDeepLink('litecoin:ltc1qrecipient?amount=2')).toBe(false);
     });
 
     it('rejects the lookalikes a prefix check would accept', () => {
@@ -100,7 +106,7 @@ describe('isAcceptableDeepLink', () => {
     });
 
     it('accepts 16,384 characters and rejects 16,385 for native link forms', () => {
-        for (const prefix of ['xchain:', 'https://wallet.xchain.io/link/']) {
+        for (const prefix of ['partywallet:', 'https://wallet.xchain.io/link/']) {
             const atLimit = `${prefix}${'a'.repeat(URI_MAX_LENGTH - prefix.length)}`;
             expect(atLimit).toHaveLength(16_384);
             expect(isAcceptableDeepLink(atLimit), prefix).toBe(true);

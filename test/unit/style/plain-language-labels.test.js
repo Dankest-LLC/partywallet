@@ -65,7 +65,7 @@ describe('plain-language transaction and share labels', () => {
             'multisig.share.copyPayload': 'Copy Cosigner Share Details',
         },
         scan: {
-            'scan.pastePlaceholder': 'xchain:… / bitcoin:… / address / transaction code',
+            'scan.pastePlaceholder': 'partywallet:… / bitcoin:… / address / transaction code',
             'scan.error.xcwChunk':
                 'Part {n} of {total} of a multi-frame QR code was scanned. Open the screen that asked for this code and capture every frame there.',
             'scan.error.backupPointer':
