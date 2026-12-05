@@ -14,6 +14,7 @@ const messages = {
     'screen.SweepForm.memoInvalidCharacters': 'لا يمكن للمذكرة أن تحتوي على "|" أو ";".',
     'screen.SweepForm.recoverKeysFailed': 'تعذر استرداد مفاتيح إلغاء القفل. تحقق من اتصالك وحاول مرة أخرى.',
     'screen.SweepForm.sweepDetails': 'تفاصيل الجمع',
+    'screen.AdvancedActionsForm.signerModeUnavailable': 'هذه المحفظة في وضع الموقّع، لذلك لا يتوفر الإجراء المتقدم. استخدم «توقيع معاملة» لتوقيع معاملة غير موقعة من محفظة للمشاهدة فقط. يظهر وضع المحفظة في «تفاصيل المحفظة».',
 };
 
 export default messages;

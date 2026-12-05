@@ -14,6 +14,7 @@ const messages = {
     'screen.SweepForm.memoInvalidCharacters': 'La nota no puede contener "|" ni ";".',
     'screen.SweepForm.recoverKeysFailed': 'No se pudieron recuperar las claves de desbloqueo. Comprueba tu conexión e inténtalo de nuevo.',
     'screen.SweepForm.sweepDetails': 'Detalles del barrido',
+    'screen.AdvancedActionsForm.signerModeUnavailable': 'Esta cartera está en modo firmante, por lo que la acción avanzada no está disponible. Usa Firmar transacción para firmar una transacción sin firmar de una cartera de solo lectura. El modo de la cartera se muestra en Detalles de la cartera.',
 };
 
 export default messages;

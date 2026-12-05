@@ -14,6 +14,7 @@ const messages = {
     'screen.SweepForm.memoInvalidCharacters': 'メモに「|」または「;」を含めることはできません。',
     'screen.SweepForm.recoverKeysFailed': 'ロック解除キーを復元できませんでした。接続を確認して、もう一度お試しください。',
     'screen.SweepForm.sweepDetails': 'スイープの詳細',
+    'screen.AdvancedActionsForm.signerModeUnavailable': 'このウォレットは署名者モードのため、高度なアクションは利用できません。読み取り専用ウォレットの未署名トランザクションに署名するには、「トランザクションに署名」を使用してください。ウォレットのモードは「ウォレットの詳細」に表示されます。',
 };
 
 export default messages;

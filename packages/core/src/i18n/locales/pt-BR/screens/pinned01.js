@@ -14,6 +14,7 @@ const messages = {
     'screen.SweepForm.memoInvalidCharacters': 'O memorando não pode conter "|" nem ";".',
     'screen.SweepForm.recoverKeysFailed': 'Não foi possível recuperar as chaves de desbloqueio. Verifique sua conexão e tente novamente.',
     'screen.SweepForm.sweepDetails': 'Detalhes da varredura',
+    'screen.AdvancedActionsForm.signerModeUnavailable': 'Esta carteira está no modo de assinatura, portanto a ação avançada não está disponível. Use Assinar transação para assinar uma transação não assinada de uma carteira somente para visualização. O modo da carteira aparece em Detalhes da carteira.',
 };
 
 export default messages;
