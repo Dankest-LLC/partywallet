@@ -113,6 +113,7 @@ import '../../i18n/locales/en/screens/g09.js';
 import '../../i18n/locales/en/screens/g10a.js';
 import '../../i18n/locales/en/screens/g11.js';
 import '../../i18n/locales/en/screens/g13.js';
+import '../../i18n/locales/en/screens/pinned03.js';
 // The form sits in the Wallet Form Standard frame: From, the List section,
 // optional Details and Memo sections, the Network fee row, the status slot
 // and the action.
@@ -134,12 +135,10 @@ const NO_ACKNOWLEDGMENTS = new Set();
 
 const META_ERROR_TEXT = {
     pipe: t('projectRoster.metaError.pipe', undefined, "Can't contain the | character."),
-    // i18n-ignore: test/unit/routes/ListCreateForm.meta.test.jsx
-    semicolon: 'Cannot contain the ; character.',
+    semicolon: t('screen.pinned03.semicolonNotAllowed', undefined, 'Cannot contain the ; character.'),
     unsafe: t('projectRoster.metaError.unsafe', undefined, "Can't contain control, text-direction, or zero-width characters."),
     length: t('projectRoster.metaError.length', undefined, 'Too long.'),
-    // i18n-ignore: test/unit/routes/ListCreateForm.meta.test.jsx
-    format: 'A single - is not allowed.',
+    format: t('screen.pinned03.singleHyphenNotAllowed', undefined, 'A single - is not allowed.'),
 };
 
 function metaFieldError(field, value) {
@@ -191,8 +190,7 @@ const LIST_ACTIONS = {
         metaVersion: '5',
         title: t('components.confirmSummary.verbEditList', undefined, 'Edit List'),
         formLabel: t('screen.listCreateForm.editList', undefined, 'Edit list'),
-        // i18n-ignore: test/unit/routes/watcherMainActionLabels.test.jsx
-        actionLabel: 'Publish Edit',
+        actionLabel: t('screen.pinned03.publishEdit', undefined, 'Publish Edit'),
         sdkReason: listActionUnavailableMessage('rename'),
         sdkCheckFailedReason: listActionCheckFailedMessage('rename'),
         failText: t('screen.listCreateForm.listForkBroadcastFailed', undefined, 'List fork broadcast failed.'),
@@ -209,8 +207,7 @@ const LIST_ACTIONS = {
         version: '2',
         title: t('components.confirmSummary.verbShareList', undefined, 'Share List'),
         formLabel: t('screen.listCreateForm.shareList', undefined, 'Share list'),
-        // i18n-ignore: test/unit/routes/watcherMainActionLabels.test.jsx
-        actionLabel: 'Share List',
+        actionLabel: t('components.confirmSummary.verbShareList', undefined, 'Share List'),
         sdkReason: listActionUnavailableMessage('share'),
         sdkCheckFailedReason: listActionCheckFailedMessage('share'),
         failText: t('screen.listCreateForm.listShareFailed', undefined, 'List share failed.'),
@@ -225,8 +222,7 @@ const LIST_ACTIONS = {
         version: '3',
         title: t('components.confirmSummary.verbTransferList', undefined, 'Transfer List'),
         formLabel: t('screen.listCreateForm.transferList', undefined, 'Transfer list'),
-        // i18n-ignore: test/unit/routes/watcherMainActionLabels.test.jsx
-        actionLabel: 'Transfer List',
+        actionLabel: t('components.confirmSummary.verbTransferList', undefined, 'Transfer List'),
         sdkReason: listActionUnavailableMessage('transfer'),
         sdkCheckFailedReason: listActionCheckFailedMessage('transfer'),
         failText: t('screen.listCreateForm.listTransferFailed', undefined, 'List transfer failed.'),
@@ -248,6 +244,7 @@ const LIST_ACTIONS = {
 };
 
 const LIST_ACTION_ORDER = ['create', 'edit', 'share', 'transfer', 'fork'];
+
 const NO_LIST_HELP = t('screen.listCreateForm.noListHelp', undefined, 'Open a list from My Lists to edit, share, transfer or fork it.');
 
 /** The route names a rename; renaming is part of Edit now. */
@@ -983,8 +980,7 @@ function StandardListBody({
         }
         // Verify no pipe or semicolon in MEMO (both are protocol delimiters)
         if (/[|;]/.test(memo)) {
-            // i18n-ignore: test/unit/routes/ListCreateForm.screenRules.test.jsx
-            setFormError('Memo cannot contain | or ; characters.');
+            setFormError(t('screen.pinned03.invalidMemoCharacters', undefined, 'Memo cannot contain | or ; characters.'));
             return false;
         }
         // Verify MEMO fits the chain's length limit, measured as sent (trimmed)
@@ -1236,8 +1232,7 @@ function StandardListBody({
                                 ? t('components.listPickerScreen.typeAddress', undefined, 'Address list')
                                 : t('components.listPickerScreen.typeToken', undefined, 'Token list'),
                         },
-                        // i18n-ignore: test/unit/routes/confirmStandardResidualReviews.scan.test.js
-                        { label: 'Items', value: String(items.length) },
+                        { label: t('screen.pinned03.items', undefined, 'Items'), value: String(items.length) },
                         {
                             label: t('screen.listCreateForm.actionSize', undefined, 'Action size'),
                             value: t('screen.listCreateForm.actionSizeBytes', {
@@ -1494,8 +1489,11 @@ function StandardListBody({
                                 keepAddresses
                                 items={recipients.wrongNetwork.map((address) => ({
                                     subject: address,
-                                    // i18n-ignore: test/unit/routes/RecipientDiagnosticDetails.test.jsx
-                                    message: 'Does not belong to the selected network.',
+                                    message: t(
+                                        'screen.pinned03.notSelectedNetwork',
+                                        undefined,
+                                        'Does not belong to the selected network.',
+                                    ),
                                 }))}
                             />
                         </FieldNote>
@@ -2021,8 +2019,7 @@ function UnionListBody({
                         'Choose at least one member list.',
                     )) : null,
             'list-union-memo': /[|;]/.test(memo)
-                // i18n-ignore: test/unit/routes/ListCreateForm.screenRules.test.jsx
-                ? 'Memo cannot contain | or ; characters.' : memoTooLong,
+                ? t('screen.pinned03.invalidMemoCharacters', undefined, 'Memo cannot contain | or ; characters.') : memoTooLong,
         };
         if (!formErrors.validate(problems)) {
             setFormError(null);
@@ -2315,8 +2312,7 @@ const EMPTY_ITEMS = Object.freeze(/** @type {string[]} */ ([]));
 
 const EDIT_META_ERROR_TEXT = {
     pipe: t('projectRoster.metaError.pipe', undefined, "Can't contain the | character."),
-    // i18n-ignore: test/unit/routes/ListCreateForm.editRename.test.jsx
-    semicolon: 'Cannot contain the ; character.',
+    semicolon: t('screen.pinned03.semicolonNotAllowed', undefined, 'Cannot contain the ; character.'),
     unsafe: t('projectRoster.metaError.unsafe', undefined, "Can't contain control, text-direction, or zero-width characters."),
     length: t('projectRoster.metaError.length', undefined, 'Too long.'),
     format: t('screen.listCreateForm.invalidFormat', undefined, 'Invalid format.'),
@@ -2764,8 +2760,11 @@ function ListMembersBody({
         if (stage === 'compose' && ownerRecord) setFromAddressId(ownerRecord.id);
     }, [ownerRecord, stage]);
     const ownershipText = owner
-        // i18n-ignore: test/unit/routes/listForms.resolution.test.jsx
-        ? `List #${oldIndex} is owned by ${ownerText(owner)}, which is not an address in this wallet. This wallet cannot edit it.`
+        ? t(
+            'screen.pinned03.cannotEditOutsideOwner',
+            { oldIndex, owner: ownerText(owner) },
+            'List #{oldIndex} is owned by {owner}, which is not an address in this wallet. This wallet cannot edit it.',
+        )
         : null;
     // Fork of a list this wallet does not own: no edit of it is valid from
     // here, so the fork is a new list (LIST format 0) of the resulting members,
@@ -2885,8 +2884,11 @@ function ListMembersBody({
         }
         const notOnList = removals.valid.filter((v) => !currentItemKeys.has(itemIdentity(v)));
         if (notOnList.length > 0) {
-            // i18n-ignore: test/unit/routes/listCreateEditValidation.test.jsx
-            return `Not on list #${oldIndex}, so it cannot be removed: ${notOnList.join(', ')}.`;
+            return t(
+                'screen.pinned03.notOnList',
+                { oldIndex, items: notOnList.join(', ') },
+                'Not on list #{oldIndex}, so it cannot be removed: {items}.',
+            );
         }
         const addKeys = new Set(additions.valid.map(itemIdentity));
         const both = removals.valid.filter((v) => addKeys.has(itemIdentity(v)));
@@ -3222,8 +3224,7 @@ function ListMembersBody({
             return;
         }
         if (/[|;]/.test(memo)) {
-            // i18n-ignore: test/unit/routes/ListCreateForm.screenRules.test.jsx
-            setFormError('Memo cannot contain | or ; characters.');
+            setFormError(t('screen.pinned03.invalidMemoCharacters', undefined, 'Memo cannot contain | or ; characters.'));
             return;
         }
         const memoTooLong = memoLengthError(trimmedMemo);
@@ -3335,8 +3336,7 @@ function ListMembersBody({
         }
         // Verify no pipe or semicolon in MEMO (both are protocol delimiters)
         if (/[|;]/.test(memo)) {
-            // i18n-ignore: test/unit/routes/ListCreateForm.screenRules.test.jsx
-            setFormError('Memo cannot contain | or ; characters.');
+            setFormError(t('screen.pinned03.invalidMemoCharacters', undefined, 'Memo cannot contain | or ; characters.'));
             return;
         }
         // Verify MEMO fits the chain's length limit, measured as sent (trimmed)
@@ -3490,17 +3490,14 @@ function ListMembersBody({
         }
     }
 
-    // i18n-ignore: test/unit/guards/labelCaseAndIcons.test.js
-    const header = (
-        <PageHeader
-            onBack={onBack}
-            title={stage === 'review-1' ? 'Review List Edit'
-                : stage === 'wait-index' ? 'Waiting for Fork to Be Indexed'
-                    : stage === 'review-2' ? 'Review Remove'
-                        : stage === 'repoint' ? 'Edit Published'
-                            : cfg.title}
-        />
-    );
+    const headerTitle = stage === 'review-1' ? t('screen.pinned03.reviewListEdit', undefined, 'Review List Edit')
+        : stage === 'wait-index' ? t('screen.pinned03.waitingForFork', undefined, 'Waiting for Fork to Be Indexed')
+            : stage === 'review-2' ? t('screen.pinned03.reviewRemove', undefined, 'Review Remove')
+                : stage === 'repoint' ? t('screen.pinned03.editPublished', undefined, 'Edit Published')
+                    : mode === 'fork'
+                        ? t('components.confirmSummary.verbForkList', undefined, 'Fork List')
+                        : t('components.confirmSummary.verbEditList', undefined, 'Edit List');
+    const header = <PageHeader onBack={onBack} title={headerTitle} />;
     const wrap = (children) => (
         <Screen variant={variant} header={header} restoreScroll={stage !== 'review-1' && stage !== 'review-2'}>{children}</Screen>
     );
@@ -3618,8 +3615,7 @@ function ListMembersBody({
                     facts: stage === 'review-2' ? [
                         ...(listName ? [{ label: t('confirmStandard.fact.list', undefined, 'List'), value: listLabel(intermediateIndex, listName) }] : []),
                         { label: t('screen.listCreateForm.removing', undefined, 'Removing'), value: itemCountText(toRemove.length) },
-                        // i18n-ignore: test/unit/routes/confirmStandardResidualReviews.scan.test.js
-                        { label: 'Members after edit', value: String(resultingCount) },
+                        { label: t('screen.listCreateForm.membersAfterEdit', undefined, 'Members after edit'), value: String(resultingCount) },
                         { label: t('screen.listCreateForm.actionSize', undefined, 'Action size'), value: actionSizeText(secondActionSize) },
                     ] : [
                         ...(listName ? [{ label: t('confirmStandard.fact.list', undefined, 'List'), value: listLabel(oldIndex, listName) }] : []),
@@ -3651,10 +3647,17 @@ function ListMembersBody({
     }
 
     if (stage === 'repoint') {
-        // i18n-ignore: test/unit/routes/listForms.resolution.test.jsx
         const resolutionWarning = resolution === false
-            ? `List #${oldIndex} stays live everywhere it is referenced until you repoint each consumer by hand. The wallet has no way to confirm whether that has happened, so this warning shows regardless of what you do next.`
-            : `Unless list-edit resolution is active on this network, list #${oldIndex} stays live everywhere it is referenced until you repoint each consumer by hand.`;
+            ? t(
+                'screen.pinned03.repointInactiveWarning',
+                { oldIndex },
+                'List #{oldIndex} stays live everywhere it is referenced until you repoint each consumer by hand. The wallet has no way to confirm whether that has happened, so this warning shows regardless of what you do next.',
+            )
+            : t(
+                'screen.pinned03.repointUnknownWarning',
+                { oldIndex },
+                'Unless list-edit resolution is active on this network, list #{oldIndex} stays live everywhere it is referenced until you repoint each consumer by hand.',
+            );
         return wrap(
             <FormPage
                 as="div"
@@ -3884,11 +3887,12 @@ function ListMembersBody({
     const resolutionState = forkCopy
         ? 'copy'
         : resolution === true ? 'active' : resolution === false ? 'inactive' : 'unknown';
-    const itemNoun = isUnion ? 'source list index' : isTick ? 'token' : 'address';
-    // i18n-ignore: test/unit/routes/ListCreateForm.forkPageStates.test.jsx
     const addHelp = forkCopy
-        ? `Enter one ${itemNoun} per line. You do not own list #${oldIndex}, so the fork is a new list of these members, owned by your From address; #${oldIndex} itself never changes.`
-            + (isTick || isUnion ? '' : ' Added addresses become permanent public on-chain data once the fork is published, the same as creating a new list.')
+        ? t(
+            'screen.pinned03.forkCopyHelp',
+            { itemKindState, oldIndex, addressNotice: isTick || isUnion ? 'no' : 'yes' },
+            'Enter one {itemKindState, select, list {source list index} token {token} other {address}} per line. You do not own list #{oldIndex}, so the fork is a new list of these members, owned by your From address; #{oldIndex} itself never changes.{addressNotice, select, yes { Added addresses become permanent public on-chain data once the fork is published, the same as creating a new list.} other {}}',
+        )
         : t(
             'screen.listCreateForm.addItemsInstructions',
             { itemKindState, resolutionState, oldIndex },
@@ -4229,8 +4233,7 @@ function ListShareBody({ cfg, walletId, listRef, actionField = null, shared, onS
             if (cancelled) return;
             setAddressesByChain(byChain || {});
             if (!(byChain?.[chainId] || []).length) {
-                // i18n-ignore: test/unit/ui/ListCreateForm.shareTemplates.test.jsx
-                setLoadError('No address on this network yet. Use Receive to generate one first.');
+                setLoadError(t('screen.projectRosterForm.noAddressYet', undefined, 'No address on this network yet. Use Receive to generate one first.'));
             }
         }).catch((err) => {
             if (!cancelled) setLoadError(userFacingMessage(
@@ -4371,16 +4374,18 @@ function ListShareBody({ cfg, walletId, listRef, actionField = null, shared, onS
             'form:fee': feeStop?.formError || null,
             'form:eligibility': !eligibility.ok ? eligibility.reasons[0].text : null,
             'list-share-from': !selectedOwner ? (owner
-                // i18n-ignore: test/unit/routes/ListCreateForm.g130.test.jsx
-                ? 'This list is owned by an address that is not in this wallet, so this wallet cannot share it.'
+                ? t(
+                    'screen.pinned03.cannotShareOutsideOwner',
+                    undefined,
+                    'This list is owned by an address that is not in this wallet, so this wallet cannot share it.',
+                )
                 : t(
                     'screen.listCreateForm.ownerUnverifiedShare',
                     undefined,
                     "The current owner couldn't be verified, so this wallet can't share this list.",
                 )) : null,
             'list-share-memo': /[|;]/.test(memo)
-                // i18n-ignore: test/unit/routes/ListCreateForm.screenRules.test.jsx
-                ? 'Memo cannot contain | or ; characters.' : memoTooLong,
+                ? t('screen.pinned03.invalidMemoCharacters', undefined, 'Memo cannot contain | or ; characters.') : memoTooLong,
         };
         const valid = formErrors.validate(problems) && !feeStop;
         if (!valid) setFormError(null);
@@ -4484,8 +4489,7 @@ function ListShareBody({ cfg, walletId, listRef, actionField = null, shared, onS
     if (!addressesByChain || !detail || owner === undefined || !sharedRows || sdkSupported === null) {
         return wrap(
             <ListPage>
-                {/* i18n-ignore: test/unit/ui/ListCreateForm.shareTemplates.test.jsx */}
-                <p className={styles.hint}>Loading...</p>
+                <p className={styles.hint}>{t('screen.pinned03.loading', undefined, 'Loading...')}</p>
             </ListPage>,
         );
     }
@@ -4531,8 +4535,11 @@ function ListShareBody({ cfg, walletId, listRef, actionField = null, shared, onS
             "The current owner couldn't be verified, so this wallet can't share this list.",
         )
         : !selectedOwner
-            // i18n-ignore: test/unit/routes/ListMeta.forms.test.jsx
-            ? `The current owner, ${ownerText(owner)}, is not an address in this wallet. A share signed by another address will be refused by the network, so this wallet cannot share it.`
+            ? t(
+                'screen.pinned03.shareOutsideOwner',
+                { owner: ownerText(owner) },
+                'The current owner, {owner}, is not an address in this wallet. A share signed by another address will be refused by the network, so this wallet cannot share it.',
+            )
             : null;
     // Why the form cannot be submitted, in one notice: the owner first, then the list itself.
     const blockers = [ownershipReason, ...eligibility.reasons.map((reason) => reason.text)].filter(Boolean);
@@ -4593,6 +4600,16 @@ function ListShareBody({ cfg, walletId, listRef, actionField = null, shared, onS
             </ListPage>,
         );
     }
+    const formAction = (
+        <FormAction
+            icon={lane.isWatcherMode ? <Icon.SignIcon /> : <Icon.UsersIcon />}
+            loading={lane.composing}
+        >
+            {lane.isWatcherMode
+                ? t('publishFile.review.createUnsigned', undefined, 'Create Unsigned Transaction')
+                : t('components.confirmSummary.verbShareList', undefined, 'Share List')}
+        </FormAction>
+    );
     return wrap(
         <FormFrame
             demoGuard={demoGuard}
@@ -4604,16 +4621,7 @@ function ListShareBody({ cfg, walletId, listRef, actionField = null, shared, onS
                 sdkSupported === 'error' ? <StatusMessage key="sdk-check" variant="error">{cfg.sdkCheckFailedReason}</StatusMessage> : null,
                 formError ? <StatusMessage key="error" variant="error">{formError}</StatusMessage> : null,
             ]}
-            action={(
-                /* i18n-ignore: test/unit/guards/labelCaseAndIcons.test.js */
-                <FormAction
-                    // The action always carries an icon, watcher mode included.
-                    icon={lane.isWatcherMode ? <Icon.SignIcon /> : <Icon.UsersIcon />}
-                    loading={lane.composing}
-                >
-                    {lane.isWatcherMode ? 'Create Unsigned Transaction' : cfg.actionLabel}
-                </FormAction>
-            )}
+            action={formAction}
             /* From (closed) holds the list's locked network and the
                owner address; with no wallet-held owner it opens and keeps the
                empty field and its picker. */
@@ -4919,8 +4927,7 @@ function ListTransferBody({ cfg, walletId, listRef, actionField = null, shared, 
                 )) : null,
             'list-transfer-destination': destinationError,
             'list-transfer-memo': /[|;]/.test(memo)
-                // i18n-ignore: test/unit/routes/ListCreateForm.screenRules.test.jsx
-                ? 'Memo cannot contain | or ; characters.' : memoTooLong,
+                ? t('screen.pinned03.invalidMemoCharacters', undefined, 'Memo cannot contain | or ; characters.') : memoTooLong,
         };
         const valid = formErrors.validate(problems);
         if (!valid) setFormError(null);
@@ -5122,8 +5129,11 @@ function ListTransferBody({ cfg, walletId, listRef, actionField = null, shared, 
             "The current owner couldn't be verified, so this wallet can't transfer this list.",
         )
         : !selectedOwner
-            // i18n-ignore: test/unit/routes/listForms.resolution.test.jsx
-            ? `The current owner, ${ownerText(owner)}, is not an address in this wallet. A transfer signed by another address will be refused by the network, so this wallet cannot transfer it.`
+            ? t(
+                'screen.pinned03.transferOutsideOwner',
+                { owner: ownerText(owner) },
+                'The current owner, {owner}, is not an address in this wallet. A transfer signed by another address will be refused by the network, so this wallet cannot transfer it.',
+            )
             : null;
     // Which section holds the form error, so that section reopens on
     // every Transfer attempt even after the user closed it.
@@ -5149,14 +5159,15 @@ function ListTransferBody({ cfg, walletId, listRef, actionField = null, shared, 
                 formError ? <StatusMessage key="error" variant="error">{formError}</StatusMessage> : null,
             ]}
             action={(
-                /* i18n-ignore: test/unit/guards/labelCaseAndIcons.test.js */
                 <FormAction
                     // The action always carries an icon, watcher mode included.
                     icon={lane.isWatcherMode ? <Icon.SignIcon /> : <Icon.HandshakeIcon />}
                     loading={lane.composing}
                     disabled={sdkSupported !== true}
                 >
-                    {lane.isWatcherMode ? 'Create Unsigned Transaction' : cfg.actionLabel}
+                    {lane.isWatcherMode
+                        ? t('publishFile.review.createUnsigned', undefined, 'Create Unsigned Transaction')
+                        : t('components.confirmSummary.verbTransferList', undefined, 'Transfer List')}
                 </FormAction>
             )}
             /* From (closed) holds the list's locked network and the

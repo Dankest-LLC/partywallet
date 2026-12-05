@@ -41,6 +41,7 @@ import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g13.js';
+import '../../i18n/locales/en/screens/pinned03.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useDemoGuard } from '../hooks/useDemoGuard.jsx';
 import { useGatedTickNotice, gatedTickWarningCopy } from '../hooks/useGatedTickNotice.js';
@@ -115,8 +116,11 @@ const POLL_INTERVAL_MS = 30_000;
 const RECONCILE_READ_CAP_MS = 15_000;
 const OWNED_LIST_REVALIDATE_MS = 16_000;
 const LIST_DETAIL_CONCURRENCY = 4;
-// i18n-ignore: test/unit/routes/list_labels/AirdropForm.listName.test.jsx pins this wording
-const UNION_LIST_UNSUPPORTED = 'This list combines other lists, so this wallet cannot count its recipients. Pick a plain address or token list.';
+const UNION_LIST_UNSUPPORTED = t(
+    'screen.pinned03.unionListUnsupported',
+    undefined,
+    'This list combines other lists, so this wallet cannot count its recipients. Pick a plain address or token list.',
+);
 
 // A first row naming the column, skipped like the addresses file's "address" header.
 const TICKS_FILE_HEADERS = new Set(['tick', 'ticker', 'token', 'tokens']);
@@ -695,9 +699,12 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
     const reconcileForeign = sourceMode === 'paste' && Array.isArray(listReconcile?.unexpected)
         ? listReconcile.unexpected : [];
     const reconcileBlocked = reconcileForeign.length > 0;
-    // i18n-ignore: test/unit/routes/AirdropForm.reconcilePending.test.jsx pins this wording
     const reconcileBlockedMessage = reconcileBlocked
-        ? `The published list holds ${reconcileForeign.length === 1 ? '1 address' : `${reconcileForeign.length} addresses`} you did not submit: ${reconcileForeign.join(', ')}. This airdrop would pay ${reconcileForeign.length === 1 ? 'it' : 'them'}, so signing is blocked. Start a new airdrop to publish a corrected list, or pick a list you checked under Existing list.`
+        ? t(
+            'screen.pinned03.reconcileBlocked',
+            { count: reconcileForeign.length, addresses: reconcileForeign.join(', ') },
+            'The published list holds {count, plural, one {1 address} other {# addresses}} you did not submit: {addresses}. This airdrop would pay {count, plural, one {it} other {them}}, so signing is blocked. Start a new airdrop to publish a corrected list, or pick a list you checked under Existing list.',
+        )
         : null;
     useEffect(() => {
         if (sourceMode !== 'paste' || !listActionIndex || !chainId) return undefined;
@@ -822,8 +829,11 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
             }
             return messaging.getListByActionIndex({ chainId, actionIndex }).then((row) => {
                 // Count only a valid plain address list (a union row carries no members of its own).
-                // i18n-ignore: test/unit/routes/AirdropForm.perRecipientMax.test.jsx pins this wording
-                if (Number(row?.type) === 3) throw new Error('It combines other lists, which this wallet cannot count.');
+                if (Number(row?.type) === 3) throw new Error(t(
+                    'screen.pinned03.unionListCannotCount',
+                    undefined,
+                    'It combines other lists, which this wallet cannot count.',
+                ));
                 if (Number(row?.type) !== 2) throw new Error(t('screen.AirdropForm.notAddressList', undefined, "It isn't an address list."));
                 if (row.status != null && row.status !== 'valid') throw new Error(t('screen.AirdropForm.invalidNamedList', undefined, "The list it names isn't valid."));
                 const members = currentListItems(row);
@@ -2373,8 +2383,11 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                                 keepAddresses
                                 items={recipients.wrongNetwork.map((address) => ({
                                     subject: address,
-                                    // i18n-ignore: test/unit/routes/RecipientDiagnosticDetails.test.jsx
-                                    message: 'Does not belong to the active network.',
+                                    message: t(
+                                        'screen.pinned03.notActiveNetwork',
+                                        undefined,
+                                        'Does not belong to the active network.',
+                                    ),
                                 }))}
                             />
                         </FieldNote>
