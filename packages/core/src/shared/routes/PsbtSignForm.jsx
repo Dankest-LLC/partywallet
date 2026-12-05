@@ -72,6 +72,7 @@ import '../../i18n/locales/en/actionDetail.js';
 import '../../i18n/locales/en/addressPreferences.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/hardwareConnect.js';
+import '../../i18n/locales/en/screens/pinned05b.js';
 import '../../i18n/locales/en/publishFile.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/screens/g13.js';
@@ -1200,14 +1201,14 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
                     copy button that copied nothing for every hardware signing,
                     under a label naming the artifact that was not there. */}
                 {signedPsbtHex ? (
-                    <>{/* i18n-ignore: test/unit/style/plain-language-source-labels.test.js pins it */}<ArtifactBlock label="Signed PSBT (code)"
+                    <><ArtifactBlock label={t('screen.psbtSignForm.signedPsbtCode', undefined, 'Signed PSBT (code)')}
                         copyLabel={t('screen.psbtSignForm.copySignedPsbt', undefined, 'Copy signed PSBT')}
                         value={signedPsbtHex}
                         testId="signed-psbt-hex"
                     /></>
                 ) : null}
                 {signedTxHex ? (
-                    <>{/* i18n-ignore: test/unit/style/plain-language-source-labels.test.js pins it */}<ArtifactBlock label="Signed transaction (code)"
+                    <><ArtifactBlock label={t('screen.psbtSignForm.signedTransactionCode', undefined, 'Signed transaction (code)')}
                         copyLabel={t('screen.psbtSignForm.copySignedTransaction', undefined, 'Copy signed transaction')}
                         value={signedTxHex}
                         testId="signed-tx-hex"
