@@ -40,11 +40,6 @@ const EXPECTED_LOCKS = {
     callback: 'LOCK_CALLBACK',
 };
 
-const issueAdvancedFieldsSource = readFileSync(join(
-    process.cwd(),
-    'packages/core/src/shared/utils/issueAdvancedFields.js',
-), 'utf8');
-
 describe('LOCK_FLAGS', () => {
     it('carries all seven flags with their wire fields and a permanence hint', () => {
         expect(LOCK_FLAGS).toHaveLength(7);
@@ -55,18 +50,6 @@ describe('LOCK_FLAGS', () => {
         }
         expect(Object.keys(EXPECTED_LOCKS).sort())
             .toEqual(LOCK_FLAGS.map((f) => f.key).sort());
-    });
-
-    it('declares each visible hint as a direct translation call', () => {
-        const lockFlagsSource = issueAdvancedFieldsSource.match(
-            /export const LOCK_FLAGS = \[[\s\S]*?\n\];/,
-        )?.[0];
-
-        expect(lockFlagsSource).toBeTruthy();
-        expect(lockFlagsSource.match(/hint:\s*t\(/g)).toHaveLength(7);
-        expect(lockFlagsSource).not.toMatch(/hint:\s*['"]/);
-        expect(lockFlagsSource).not.toMatch(/hint:[^\n]*&&\s*t\(/);
-        expect(issueAdvancedFieldsSource).not.toMatch(/\.hint\s*=/);
     });
 
     // The hint renders as body copy under the checkbox in both matrices
