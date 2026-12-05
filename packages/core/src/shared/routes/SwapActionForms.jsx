@@ -22,6 +22,7 @@ import { EmptyState, FormPage, PageHeader, Screen, StatusMessage } from '@xchain
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/screens/g10c.js';
 import '../../i18n/locales/en/screens/g14.js';
+import '../../i18n/locales/en/screens/pinned21.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/mySwaps.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
@@ -73,8 +74,14 @@ export function SwapActionRoute({ type, walletId, accountId, chainId, actionInde
     // Only the address that placed the swap can sign its edit or cancel.
     if (!item.demo && !item.ownerRecord) {
         return page(
-            // i18n-ignore: test/unit/routes/EditOrderCancelOrderForms.test.jsx
-            <StatusMessage variant="error" children="This swap was placed by an address that is not in this wallet, so this wallet cannot change it." />,
+            <StatusMessage
+                variant="error"
+                children={t(
+                    'screen.pinned21.swap.notOwned',
+                    undefined,
+                    'This swap was placed by an address that is not in this wallet, so this wallet cannot change it.',
+                )}
+            />,
         );
     }
     return (

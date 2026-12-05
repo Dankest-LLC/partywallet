@@ -51,6 +51,7 @@ import '../../i18n/locales/en/desktopUpdate.js';
 import '../../i18n/locales/en/importWallet.js';
 import '../../i18n/locales/en/onboarding.js';
 import '../../i18n/locales/en/migration.js';
+import '../../i18n/locales/en/screens/pinned21.js';
 import {
     dismissMigrationSweeps,
     pendingMigrationSweeps,
@@ -298,8 +299,11 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
                 return;
             }
             if (answer !== (words[position - 1] || '').toLowerCase()) {
-                // i18n-ignore: test/unit/routes/MigrateToBip39.completion.test.jsx
-                setQuizError(`Word ${position} does not match your recovery phrase.`);
+                setQuizError(t(
+                    'screen.pinned21.migrate.wordMismatch',
+                    { position },
+                    'Word {position} does not match your recovery phrase.',
+                ));
                 return;
             }
         }
@@ -313,8 +317,11 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
             // The add path stores a second wallet in the existing vault. The
             // fresh-install create path rejects devices that already have one.
             if (typeof messaging.addImportedWallet !== 'function') {
-                // i18n-ignore: test/unit/routes/MigrateToBip39.completion.test.jsx
-                throw new Error('Adding a second wallet is not supported in this version of the app.');
+                throw new Error(t(
+                    'screen.pinned21.migrate.secondWalletUnsupported',
+                    undefined,
+                    'Adding a second wallet is not supported in this version of the app.',
+                ));
             }
             const result = await messaging.addImportedWallet({
                 password,
