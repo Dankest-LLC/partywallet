@@ -44,7 +44,7 @@ describe('boot CSP', () => {
             sdkEndpoints: {
                 bitcoin: {
                     custom: true,
-                    explorerUrl: 'https://custom.example/explorer/path',
+                    explorerUrl: 'wss://socket.custom.example/explorer/path',
                     encoderUrl: 'https://custom.example/encoder',
                     hubUrl: 'https://hub.custom.example/api',
                 },
@@ -63,12 +63,14 @@ describe('boot CSP', () => {
         expect(meta.httpEquiv).toBe('Content-Security-Policy');
         expect(meta.content).toBe(`connect-src ${[
             ...FIXED_SOURCES,
+            'wss://socket.custom.example',
             'https://custom.example',
             'https://hub.custom.example',
         ].join(' ')}`);
         expect(meta.content.split(';')).toHaveLength(1);
         expect(meta.content).not.toContain('ignored.example');
         expect(meta.content).not.toContain('/explorer/path');
+        expect(meta.content.split(/\s+/)).not.toContain('wss:');
     });
 
     it('falls back to only the fixed sources when saved settings are unreadable', () => {
