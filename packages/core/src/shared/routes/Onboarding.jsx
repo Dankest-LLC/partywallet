@@ -127,8 +127,8 @@ const LICENSE_SUMMARY = [
     {
         text: t(
             'screen.pinned12.licenseLocalRecovery',
-            { productName: 'XChain Platform' },
-            '{productName} keeps your recovery phrase on this device and does not upload it to a server. Store an offline copy in a safe place. {productName} and support cannot retrieve it for you.',
+            undefined,
+            'XChain Platform keeps your recovery phrase on this device and does not upload it to a server. Store an offline copy in a safe place. XChain Platform and support cannot retrieve it for you.',
         ),
         critical: true,
     },
@@ -142,22 +142,22 @@ const LICENSE_SUMMARY = [
     {
         text: t(
             'screen.pinned12.licenseVerifyDownloads',
-            { productName: 'XChain Platform' },
-            'Verify downloads from official {productName} sources and check the release signatures.',
+            undefined,
+            'Verify downloads from official XChain Platform sources and check the release signatures.',
         ),
     },
     {
         text: t(
             'screen.pinned12.licenseLocalLaws',
-            { productName: 'XChain Platform' },
-            'Software and tokens shown in {productName} may be subject to local laws on financial instruments, securities, money transmission, anti-money-laundering, or sanctions. Do not use the software where doing so is unlawful or to facilitate unlawful activity.',
+            undefined,
+            'Software and tokens shown in XChain Platform may be subject to local laws on financial instruments, securities, money transmission, anti-money-laundering, or sanctions. Do not use the software where doing so is unlawful or to facilitate unlawful activity.',
         ),
     },
     {
         text: t(
             'screen.pinned12.licenseThirdParty',
-            { productName: 'XChain Platform' },
-            'Some {productName} features connect to third-party software, including hardware wallets and the dApp bridge. Those tools have their own security and reliability risks.',
+            undefined,
+            'Some XChain Platform features connect to third-party software, including hardware wallets and the dApp bridge. Those tools have their own security and reliability risks.',
         ),
     },
     {
