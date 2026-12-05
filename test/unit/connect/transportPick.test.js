@@ -40,11 +40,12 @@ describe('providerReady', () => {
 });
 
 describe('androidIntentUrl', () => {
-    const httpsLink = 'https://wallet.xchain.io/link/?uri=xchain%3Arequest%3Fv%3D1%26req%3Dabc_123-XYZ';
+    // PartyWallet fork seam: Pin Android fallback transport to the branded wallet host.
+    const httpsLink = 'https://wallet.partywallet.io/link/?uri=partywallet%3Arequest%3Fv%3D1%26req%3Dabc_123-XYZ';
 
     it('builds an intent with the published link as its fallback', () => {
         const intent = androidIntentUrl(httpsLink);
-        const expectedPrefix = 'intent://wallet.xchain.io/link/?uri=xchain%3Arequest%3Fv%3D1%26req%3Dabc_123-XYZ';
+        const expectedPrefix = 'intent://wallet.partywallet.io/link/?uri=partywallet%3Arequest%3Fv%3D1%26req%3Dabc_123-XYZ';
 
         expect(intent).toBe(
             `${expectedPrefix}#Intent;scheme=https;package=io.xchain.wallet.android;S.browser_fallback_url=${encodeURIComponent(httpsLink)};end`
@@ -60,7 +61,7 @@ describe('androidIntentUrl', () => {
     });
 
     it('refuses an http link', () => {
-        expect(() => androidIntentUrl('http://wallet.xchain.io/link/?uri=test'))
+        expect(() => androidIntentUrl('http://wallet.partywallet.io/link/?uri=test'))
             .toThrow(TypeError);
     });
 });

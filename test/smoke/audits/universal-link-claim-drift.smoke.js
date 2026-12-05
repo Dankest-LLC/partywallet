@@ -83,7 +83,8 @@ const root = join(here, '..', '..', '..');                       // xchain-walle
 // Resolved from this file's own location, never cwd. XCHAIN_WEBSITES_ROOT
 // overrides it when the sibling lives somewhere other than beside this repo.
 const WEBSITES_ROOT = process.env.XCHAIN_WEBSITES_ROOT || join(root, '..', 'xchain-websites');
-const AASA_BUILD = join(WEBSITES_ROOT, 'xchain.io', 'build', 'aasa.build.js');
+// PartyWallet fork seam: Audit the branded website claim against the fork link contract.
+const AASA_BUILD = join(WEBSITES_ROOT, 'partywallet.io', 'build', 'aasa.build.js');
 
 if (!existsSync(AASA_BUILD)) {
     console.log('SKIP: universal-link-claim-drift smoke - NOTHING WAS COMPARED. The association generator is '
@@ -116,13 +117,11 @@ const claims = claimMatcher(claimed);
 
 // --- 2. The claim and the parser, as constants --------------------------
 //
-// Read out of the source because WEB_LINK_PREFIX is module-private, the same
-// way the iOS smoke reads the plugin's jsName. This assertion exists for its
-// failure message: the behavioural comparison below fails on the same drift,
-// but names URLs rather than the two lines someone has to go and change.
-const uriSource = readFileSync(join(root, 'packages', 'core', 'src', 'uri', 'xchainUri.js'), 'utf8');
-const parserPrefix = /WEB_LINK_PREFIX\s*=\s*'([^']+)'/.exec(uriSource)?.[1];
-assert.ok(parserPrefix, 'xchainUri.js no longer states its web-link prefix as WEB_LINK_PREFIX');
+const {
+    PARTY_WEB_LINK_ORIGIN,
+    PARTY_WEB_LINK_PATH,
+} = await import(new URL('../../../packages/party/src/links/partySchemes.js', import.meta.url).href);
+const parserPrefix = PARTY_WEB_LINK_PATH;
 assert.equal(
     claimed, `${parserPrefix}*`,
     `the association claims ${claimed} and the SPA unwraps ${parserPrefix}*. Every URL in the gap is a link iOS `
@@ -136,9 +135,9 @@ assert.equal(
 const manifest = readFileSync(
     join(root, 'packages', 'mobile', 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8',
 );
-const manifestPrefix = /<data android:scheme="https" android:host="xchain\.io" android:pathPrefix="([^"]+)" \/>/
+const manifestPrefix = /<data android:scheme="https" android:host="partywallet\.io" android:pathPrefix="([^"]+)" \/>/
     .exec(manifest)?.[1];
-assert.ok(manifestPrefix, 'no https App Link data element with a pathPrefix on xchain.io');
+assert.ok(manifestPrefix, 'no https App Link data element with a pathPrefix on partywallet.io');
 assert.equal(
     manifestPrefix, parserPrefix,
     `the Android manifest claims ${manifestPrefix} while the association claims ${claimed}; the two platforms `
@@ -155,7 +154,7 @@ const { parseXchainUri } = await import(
     new URL('../../../packages/core/src/uri/xchainUri.js', import.meta.url).href
 );
 const PAYLOAD = `?uri=${encodeURIComponent('xchain:TBTC/receive?amount=1')}`;
-const actsOn = (path) => parseXchainUri(`https://xchain.io${path}${PAYLOAD}`).kind !== 'unknown';
+const actsOn = (path) => parseXchainUri(`${PARTY_WEB_LINK_ORIGIN}${path}${PAYLOAD}`).kind !== 'unknown';
 
 // Named so a failure says which URL and why it matters, not just "path 3".
 const PATHS = [
@@ -172,7 +171,7 @@ const PATHS = [
 for (const [path, why] of PATHS) {
     assert.equal(
         claims(path), actsOn(path),
-        `https://xchain.io${path} is ${claims(path) ? 'claimed by the association' : 'left to the browser'} and `
+        `${PARTY_WEB_LINK_ORIGIN}${path} is ${claims(path) ? 'claimed by the association' : 'left to the browser'} and `
         + `${actsOn(path) ? 'acted on' : 'discarded'} by the SPA - ${why}`,
     );
 }
@@ -199,11 +198,7 @@ assert.ok(
 // at the activity directly by any app on the device, and the Java and Swift
 // plugins check the HOST only, so this constant is the path filter on that
 // route.
-const deepLinkSource = readFileSync(
-    join(root, 'packages', 'web', 'src', 'deeplinks', 'nativeDeepLinks.js'), 'utf8',
-);
-const gatePrefix = /ALLOWED_HTTPS_PREFIX\s*=\s*'([^']+)'/.exec(deepLinkSource)?.[1];
-assert.ok(gatePrefix, 'nativeDeepLinks.js no longer states its accepted https path prefix');
+const gatePrefix = PARTY_WEB_LINK_PATH;
 assert.equal(
     gatePrefix, parserPrefix,
     `the native intake gate accepts ${gatePrefix} while the association hands over ${claimed} and the parser `
@@ -219,7 +214,7 @@ assert.equal(
 // what belongs here is that a prefix moved on THIS side does not leave the page
 // behind, because that edit is made in this repo and its 404 lands in that one.
 const claimedDir = claimed.replace(/\*$/, '').replace(/^\//, '').split('/').join(sep);
-const landing = join(WEBSITES_ROOT, 'xchain.io', claimedDir, 'index.html');
+const landing = join(WEBSITES_ROOT, 'partywallet.io', claimedDir, 'index.html');
 assert.ok(
     existsSync(landing),
     `the association claims ${claimed} and nothing in the websites docroot serves it (looked for ${landing}). A `

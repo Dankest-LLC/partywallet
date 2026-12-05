@@ -12,19 +12,21 @@ import { describe, expect, it } from 'vitest';
 import { isAcceptableDeepLink } from '../../../packages/web/src/deeplinks/nativeDeepLinks.js';
 
 describe('wallet host native deep links', () => {
+    // PartyWallet fork seam: Pin native intake to the wallet.partywallet.io claim.
     it('accepts the claimed link path', () => {
-        expect(isAcceptableDeepLink('https://wallet.xchain.io/link/?uri=xchain%3ABTC%2Fsend'))
+        expect(isAcceptableDeepLink('https://wallet.partywallet.io/link/?uri=partywallet%3ABTC%2Fsend'))
             .toBe(true);
     });
 
     it('rejects lookalike hosts, downgraded transport, and unclaimed paths', () => {
         for (const url of [
-            'https://wallet.xchain.io.evil.com/link/?uri=xchain%3ABTC%2Fsend',
-            'https://wallet.xchain.io@evil.com/link/?uri=xchain%3ABTC%2Fsend',
-            'http://wallet.xchain.io/link/?uri=xchain%3ABTC%2Fsend',
-            'https://wallet.xchain.io/link',
-            'https://wallet.xchain.io/linkage/',
-            'https://wallet.xchain.io/privacy/',
+            'https://wallet.partywallet.io.evil.com/link/?uri=partywallet%3ABTC%2Fsend',
+            'https://wallet.partywallet.io@evil.com/link/?uri=partywallet%3ABTC%2Fsend',
+            'http://wallet.partywallet.io/link/?uri=partywallet%3ABTC%2Fsend',
+            'https://wallet.partywallet.io/link',
+            'https://wallet.partywallet.io/linkage/',
+            'https://wallet.partywallet.io/privacy/',
+            'https://wallet.xchain.io/link/?uri=xchain%3ABTC%2Fsend',
         ]) {
             expect(isAcceptableDeepLink(url), url).toBe(false);
         }

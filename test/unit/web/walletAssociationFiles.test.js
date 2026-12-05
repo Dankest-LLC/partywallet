@@ -30,10 +30,13 @@ describe('wallet association files', () => {
 
         const [detail] = value.applinks.details;
         expect(detail.appIDs).toHaveLength(1);
-        expect(detail.appIDs[0]).toMatch(/^[A-Z0-9]{10}\.io\.xchain\.wallet\.ios$/);
+        // PartyWallet fork seam: Pin the published wallet.partywallet.io association.
+        expect(detail.appIDs).toEqual(['829JG9YLH3.io.partywallet.app']);
         expect(detail.components).toHaveLength(1);
         expect(detail.components[0]['/']).toBe('/link/*');
-        expect(detail.components[0].comment).toContain('wallet.xchain.io');
+        expect(detail.components[0].comment).toBe(
+            'wallet.partywallet.io deep links only; every other wallet.partywallet.io path stays in the browser',
+        );
     });
 
     it('claims wallet URLs for the Android app with valid certificate fingerprints', () => {
@@ -46,8 +49,10 @@ describe('wallet association files', () => {
         const [statement] = value;
         expect(statement.relation).toEqual(['delegate_permission/common.handle_all_urls']);
         expect(statement.target.namespace).toBe('android_app');
-        expect(statement.target.package_name).toBe('io.xchain.wallet.android');
-        expect(statement.target.sha256_cert_fingerprints.length).toBeGreaterThan(0);
+        expect(statement.target.package_name).toBe('io.partywallet.app');
+        expect(statement.target.sha256_cert_fingerprints).toEqual([
+            '8F:B5:A2:E8:D3:D1:19:B4:88:5A:6E:2F:5F:F8:4F:B1:F9:17:29:1E:38:72:95:0A:9E:07:FB:CB:A0:E3:1F:C0',
+        ]);
 
         for (const fingerprint of statement.target.sha256_cert_fingerprints) {
             expect(fingerprint).toMatch(/^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/);

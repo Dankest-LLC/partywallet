@@ -6,10 +6,16 @@ import { createPendingStore } from './pendingStore.js';
 import { encodeQr } from './qr.js';
 import { buildRequest, parseReturn, requestLink } from './request.js';
 import { androidIntentUrl, pickTransport, providerReady } from './transportPick.js';
+// PartyWallet fork seam: emit native web links from the branded host contract.
+import {
+    PARTY_WALLET_LINK_ORIGIN,
+    PARTY_WALLET_LINK_PATH,
+    PARTY_WEB_LINK_ORIGIN,
+} from '../../party/src/links/partySchemes.js';
 
-export const WEB_WALLET_URL = 'https://wallet.xchain.io/';
-export const WEB_LINK_PREFIX = 'https://wallet.xchain.io/link/?uri=';
-export const GET_WALLET_URL = 'https://xchain.io/wallet/';
+export const WEB_WALLET_URL = `${PARTY_WALLET_LINK_ORIGIN}/`;
+export const WEB_LINK_PREFIX = `${PARTY_WALLET_LINK_ORIGIN}${PARTY_WALLET_LINK_PATH}?uri=`;
+export const GET_WALLET_URL = `${PARTY_WEB_LINK_ORIGIN}/install/`;
 export const PENDING_KEY = 'xchain-connect-pending';
 export const CHANNEL_NAME = 'xchain-connect';
 

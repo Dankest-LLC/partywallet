@@ -49,13 +49,14 @@ afterEach(() => __setLinksPluginForTests(undefined));
 
 // The canonical web link, spelled the way both manifests claim it:
 // `/wallet/link/`, carrying an `xchain:` URI in `uri`.
-const CLAIMED_LINK = `https://xchain.io/wallet/link/?uri=${encodeURIComponent('xchain:TBTC/receive')}`;
+// PartyWallet fork seam: Pin native intake to the exact verified PartyWallet hosts.
+const CLAIMED_LINK = `https://partywallet.io/wallet/link/?uri=${encodeURIComponent('partywallet:TBTC/receive')}`;
 
 describe('isAcceptableDeepLink', () => {
     it('accepts the web link and payment schemes the manifest claims', () => {
         expect(isAcceptableDeepLink(CLAIMED_LINK)).toBe(true);
         // The claim is a wildcard, so deeper paths under it travel too.
-        expect(isAcceptableDeepLink('https://xchain.io/wallet/link/v1/invoice/9')).toBe(true);
+        expect(isAcceptableDeepLink('https://partywallet.io/wallet/link/v1/invoice/9')).toBe(true);
         // PartyWallet fork seam: the app claims its seven schemes, never xchain or litecoin.
         expect(isAcceptableDeepLink('partywallet:BTC/send?address=abc')).toBe(true);
         expect(isAcceptableDeepLink('PARTYWALLET:BTC/send')).toBe(true);
@@ -71,11 +72,11 @@ describe('isAcceptableDeepLink', () => {
 
     it('rejects the lookalikes a prefix check would accept', () => {
         for (const url of [
-            'https://xchain.io.evil.com/wallet/send',
-            'https://xchain.io@evil.com/wallet/send',
-            'https://evil.com/https://xchain.io/wallet/send',
-            'https://xchain.io.evil.com/wallet',
-            'https://sub.xchain.io/wallet/send',
+            'https://partywallet.io.evil.com/wallet/send',
+            'https://partywallet.io@evil.com/wallet/send',
+            'https://evil.com/https://partywallet.io/wallet/send',
+            'https://partywallet.io.evil.com/wallet',
+            'https://sub.partywallet.io/wallet/send',
         ]) {
             expect(isAcceptableDeepLink(url), url).toBe(false);
         }
@@ -83,7 +84,7 @@ describe('isAcceptableDeepLink', () => {
 
     it('rejects other schemes, including the downgrade', () => {
         for (const url of [
-            'http://xchain.io/wallet/send',
+            'http://partywallet.io/wallet/send',
             'javascript:alert(1)',
             'file:///etc/passwd',
             'data:text/html,<script>',
@@ -94,19 +95,21 @@ describe('isAcceptableDeepLink', () => {
     });
 
     it('rejects https paths outside the claimed prefix', () => {
-        expect(isAcceptableDeepLink('https://xchain.io/')).toBe(false);
-        expect(isAcceptableDeepLink('https://xchain.io/docs/send')).toBe(false);
+        expect(isAcceptableDeepLink('https://partywallet.io/')).toBe(false);
+        expect(isAcceptableDeepLink('https://partywallet.io/docs/send')).toBe(false);
         // The pages the pre-narrowing `/wallet` gate swallowed. Both store
         // listings publish them, and neither manifest claims them.
-        expect(isAcceptableDeepLink('https://xchain.io/wallet/privacy/')).toBe(false);
-        expect(isAcceptableDeepLink('https://xchain.io/wallet/support/')).toBe(false);
-        expect(isAcceptableDeepLink('https://xchain.io/wallet/send?to=abc')).toBe(false);
+        expect(isAcceptableDeepLink('https://partywallet.io/wallet/privacy/')).toBe(false);
+        expect(isAcceptableDeepLink('https://partywallet.io/wallet/support/')).toBe(false);
+        expect(isAcceptableDeepLink('https://partywallet.io/wallet/send?to=abc')).toBe(false);
         // The adjacent-name trap a `/wallet/link` prefix would swallow.
-        expect(isAcceptableDeepLink('https://xchain.io/wallet/linkage/x')).toBe(false);
+        expect(isAcceptableDeepLink('https://partywallet.io/wallet/linkage/x')).toBe(false);
+        expect(isAcceptableDeepLink('https://xchain.io/wallet/link/?uri=xchain%3ATBTC%2Freceive')).toBe(false);
+        expect(isAcceptableDeepLink('https://wallet.xchain.io/link/?uri=xchain%3ATBTC%2Freceive')).toBe(false);
     });
 
     it('accepts 16,384 characters and rejects 16,385 for native link forms', () => {
-        for (const prefix of ['partywallet:', 'https://wallet.xchain.io/link/']) {
+        for (const prefix of ['partywallet:', 'https://wallet.partywallet.io/link/']) {
             const atLimit = `${prefix}${'a'.repeat(URI_MAX_LENGTH - prefix.length)}`;
             expect(atLimit).toHaveLength(16_384);
             expect(isAcceptableDeepLink(atLimit), prefix).toBe(true);
@@ -187,8 +190,8 @@ describe('subscribeToNativeDeepLinks', () => {
         const onLink = vi.fn();
         subscribeToNativeDeepLinks(onLink);
         await vi.waitFor(() => expect(plugin.addListener).toHaveBeenCalled());
-        plugin.emit('https://xchain.io.evil.com/wallet/send');
-        plugin.emit('https://xchain.io/wallet/privacy/?uri=xchain%3ABTC%2Fsend');
+        plugin.emit('https://partywallet.io.evil.com/wallet/send');
+        plugin.emit('https://partywallet.io/wallet/privacy/?uri=partywallet%3ABTC%2Fsend');
         plugin.emit('javascript:alert(1)');
         plugin.emit(undefined);
         expect(onLink).not.toHaveBeenCalled();

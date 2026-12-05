@@ -17,29 +17,34 @@ import {
     APP_SCHEMES,
     isAcceptableDeepLink,
 } from '../../../packages/web/src/deeplinks/nativeDeepLinks.js';
+// PartyWallet fork seam: Derive both verified web-link claims from the fork contract.
+import {
+    PARTY_WALLET_LINK_ORIGIN,
+    PARTY_WALLET_LINK_PATH,
+    PARTY_WEB_LINK_ORIGIN,
+    PARTY_WEB_LINK_PATH,
+} from '../../../packages/party/src/links/partySchemes.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (...parts) => readFileSync(join(root, ...parts), 'utf8');
 
-const parser = read('packages/core/src/uri/xchainUri.js');
 const bip21 = read('packages/core/src/uri/bip21.js');
 const manifest = read('packages/mobile/android/app/src/main/AndroidManifest.xml');
 const androidInbox = read(
     'packages/mobile/android/app/src/main/java/io/xchain/wallet/android/links/XChainLinksPlugin.java',
+);
+const androidIntakeRule = read(
+    'packages/mobile/android/app/src/main/java/io/xchain/wallet/android/links/LinkIntakeRule.java',
 );
 const infoPlist = read('packages/mobile/ios/App/App/Info.plist');
 const entitlements = read('packages/mobile/ios/App/App/App.entitlements');
 const iosInbox = read('packages/mobile/ios/App/App/links/XChainLinksPlugin.swift');
 const webApp = read('packages/web/src/App.jsx');
 
-const origin = /WEB_LINK_ORIGIN\s*=\s*'([^']+)'/.exec(parser)?.[1];
-const walletOrigin = /WALLET_LINK_ORIGIN\s*=\s*'([^']+)'/.exec(parser)?.[1];
-const prefix = /WEB_LINK_PREFIX\s*=\s*'([^']+)'/.exec(parser)?.[1];
-const walletPrefix = /WALLET_LINK_PREFIX\s*=\s*'([^']+)'/.exec(parser)?.[1];
-assert.ok(
-    origin && walletOrigin && prefix && walletPrefix,
-    'the URI router must state both web origins and their path prefixes',
-);
+const origin = PARTY_WEB_LINK_ORIGIN;
+const walletOrigin = PARTY_WALLET_LINK_ORIGIN;
+const prefix = PARTY_WEB_LINK_PATH;
+const walletPrefix = PARTY_WALLET_LINK_PATH;
 const webHost = new URL(origin).host;
 const walletHost = new URL(walletOrigin).host;
 
@@ -69,9 +74,10 @@ assert.equal(
     Number(uriMaxLength.replaceAll('_', '')),
     'the Android link-length cap must equal the core URI cap',
 );
+// PartyWallet fork seam: the Android plugin delegates host checks to the shared intake rule.
 assert.ok(
-    androidInbox.includes('LinkIntakeRule.HOST_WALLET'),
-    'the Android intake must name the shared wallet host rule',
+    androidInbox.includes('LinkIntakeRule.accepts(') && androidIntakeRule.includes('HOST_WALLET.equalsIgnoreCase(host)'),
+    'the Android intake must check the wallet host through the shared intake rule',
 );
 
 const entitlementHosts = [...entitlements.matchAll(/<string>applinks:([^<]+)<\/string>/g)].map((m) => m[1]);
@@ -107,7 +113,7 @@ assert.match(
 assert.ok(intentFilterBodies.every((body) => !body.includes('<queries>')), 'Android queries must be outside every intent filter');
 
 for (const [source, pathConstant, pathCheck, label] of [
-    [androidInbox, /PATH_PREFIX_WEB\s*=\s*"([^"]+)"/, 'encodedPath.startsWith(PATH_PREFIX_WEB)', 'Android'],
+    [androidIntakeRule, /PATH_PREFIX_WEB\s*=\s*"([^"]+)"/, 'encodedPath.startsWith(PATH_PREFIX_WEB)', 'Android'],
     [iosInbox, /pathPrefixWeb\s*=\s*"([^"]+)"/, 'percentEncodedPath.hasPrefix(Self.pathPrefixWeb)', 'iOS'],
 ]) {
     assert.equal(pathConstant.exec(source)?.[1], prefix, `${label} native intake path must equal the router path`);

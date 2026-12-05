@@ -12,16 +12,17 @@ import { describe, expect, it } from 'vitest';
 import { parseXchainUri } from '../../../packages/core/src/uri/xchainUri.js';
 
 const chainRegistry = { chainIdFor: (coin, networkKind) => `${coin}-${networkKind}` };
+// PartyWallet fork seam: Pin the branded wallet host while retaining legacy parser input.
 const canonicalLink = (uri) =>
-    `https://xchain.io/wallet/link/?uri=${encodeURIComponent(uri)}`;
-const walletLink = (uri, origin = 'https://wallet.xchain.io', path = '/link/') =>
+    `https://partywallet.io/wallet/link/?uri=${encodeURIComponent(uri)}`;
+const walletLink = (uri, origin = 'https://wallet.partywallet.io', path = '/link/') =>
     `${origin}${path}?uri=${encodeURIComponent(uri)}`;
 
 describe('wallet-host web-link envelope', () => {
     it.each([
-        ['send', 'xchain:TBTC/send?address=tb1qexampleaddress&amount=1.25&memo=rent'],
-        ['receive', 'xchain:TBTC/receive'],
-        ['execute', 'xchain:TBTC/execute?contract=42&method=transfer'],
+        ['send', 'partywallet:TBTC/send?address=tb1qexampleaddress&amount=1.25&memo=rent'],
+        ['receive', 'partywallet:TBTC/receive'],
+        ['execute', 'partywallet:TBTC/execute?contract=42&method=transfer'],
     ])('parses a %s link exactly as the canonical host does', (kind, inner) => {
         const canonical = parseXchainUri(canonicalLink(inner), { chainRegistry });
         const viaWalletHost = parseXchainUri(walletLink(inner), { chainRegistry });
@@ -30,12 +31,23 @@ describe('wallet-host web-link envelope', () => {
         expect(viaWalletHost.kind).toBe(kind);
     });
 
+    it('keeps accepting both legacy XChain origins as parser input', () => {
+        const inner = 'partywallet:TBTC/receive';
+        for (const url of [
+            `https://xchain.io/wallet/link/?uri=${encodeURIComponent(inner)}`,
+            `https://wallet.xchain.io/link/?uri=${encodeURIComponent(inner)}`,
+        ]) {
+            expect(parseXchainUri(url, { chainRegistry }).kind).toBe('receive');
+        }
+    });
+
     it.each([
-        ['lookalike subdomain', walletLink('xchain:TBTC/receive', 'https://wallet.xchain.io.evil.com')],
-        ['userinfo host', walletLink('xchain:TBTC/receive', 'https://wallet.xchain.io@evil.com')],
-        ['http downgrade', walletLink('xchain:TBTC/receive', 'http://wallet.xchain.io')],
-        ['path outside prefix', walletLink('xchain:TBTC/receive', 'https://wallet.xchain.io', '/linkage/')],
-        ['https payload', walletLink('https://xchain.io/wallet/link/?uri=xchain%3ATBTC%2Freceive')],
+        ['lookalike subdomain', walletLink('xchain:TBTC/receive', 'https://wallet.partywallet.io.evil.com')],
+        ['userinfo host', walletLink('xchain:TBTC/receive', 'https://wallet.partywallet.io@evil.com')],
+        ['http downgrade', walletLink('xchain:TBTC/receive', 'http://wallet.partywallet.io')],
+        ['path outside prefix', walletLink('xchain:TBTC/receive', 'https://wallet.partywallet.io', '/linkage/')],
+        ['https payload', walletLink('https://partywallet.io/wallet/link/?uri=xchain%3ATBTC%2Freceive')],
+        ['javascript payload', walletLink('javascript:alert(1)')],
     ])('refuses a %s', (_case, url) => {
         expect(parseXchainUri(url, { chainRegistry })).toEqual({ kind: 'unknown' });
     });

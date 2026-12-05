@@ -60,11 +60,12 @@ export function requestLink(envelope) {
     return `xchain:request?v=1&req=${encodeBase64url(envelope)}`;
 }
 
-export function publishedLink(link, { base = 'https://wallet.xchain.io/link/' } = {}) {
+// PartyWallet fork seam: Default published request links to the branded wallet host.
+export function publishedLink(link, { base = 'https://wallet.partywallet.io/link/' } = {}) {
     return `${base}?uri=${encodeURIComponent(link)}`;
 }
 
-export function webWalletLink(link, { base = 'https://wallet.xchain.io/' } = {}) {
+export function webWalletLink(link, { base = 'https://wallet.partywallet.io/' } = {}) {
     return `${base}?uri=${encodeURIComponent(link)}`;
 }
 

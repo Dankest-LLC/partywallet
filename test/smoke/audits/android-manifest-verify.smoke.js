@@ -29,6 +29,13 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+// PartyWallet fork seam: read the link hosts from the fork list the parser imports.
+import {
+    PARTY_WALLET_LINK_ORIGIN,
+    PARTY_WALLET_LINK_PATH,
+    PARTY_WEB_LINK_ORIGIN,
+    PARTY_WEB_LINK_PATH,
+} from '../../../packages/party/src/links/partySchemes.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const VERIFIER = join(root, 'tools/release/verify-android-manifest.mjs');
@@ -44,13 +51,14 @@ assert.ok(
     + 'The extraction broke, so every mutation below would "fail" for the wrong reason.',
 );
 
-const PREFIX = /const WEB_LINK_PREFIX = '([^']+)'/.exec(parserSource)?.[1];
-assert.ok(PREFIX, 'WEB_LINK_PREFIX not found in the parser, so the claim fixture cannot be derived');
-const WALLET_ORIGIN = /const WALLET_LINK_ORIGIN = '([^']+)'/.exec(parserSource)?.[1];
-assert.ok(WALLET_ORIGIN, 'WALLET_LINK_ORIGIN not found in the parser, so the claim fixture cannot be derived');
-const WALLET_PREFIX = /const WALLET_LINK_PREFIX = '([^']+)'/.exec(parserSource)?.[1];
-assert.ok(WALLET_PREFIX, 'WALLET_LINK_PREFIX not found in the parser, so the claim fixture cannot be derived');
+for (const name of ['PARTY_WEB_LINK_PATH', 'PARTY_WALLET_LINK_ORIGIN', 'PARTY_WALLET_LINK_PATH']) {
+    assert.ok(parserSource.includes(name), `the parser must read ${name}, so the claim fixture cannot be derived`);
+}
+const PREFIX = PARTY_WEB_LINK_PATH;
+const WALLET_ORIGIN = PARTY_WALLET_LINK_ORIGIN;
+const WALLET_PREFIX = PARTY_WALLET_LINK_PATH;
 const WALLET_HOST = new URL(WALLET_ORIGIN).host;
+const WEB_HOST = new URL(PARTY_WEB_LINK_ORIGIN).host;
 const WALLET_HOST_REGEX = WALLET_HOST.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const VERSION_CODE = '3350050';
@@ -72,7 +80,7 @@ const buildManifest = (over = {}) => {
         versionCode = VERSION_CODE,
     } = over;
     const data = dataElements ?? [
-        `<data android:host="xchain.io" android:pathPrefix="${prefix}" android:scheme="https"/>`,
+        `<data android:host="${WEB_HOST}" android:pathPrefix="${prefix}" android:scheme="https"/>`,
     ];
     const wallet = walletData ?? [
         `<data android:host="${WALLET_HOST}" android:pathPrefix="${WALLET_PREFIX}" android:scheme="https"/>`,
@@ -148,12 +156,12 @@ mustFail('a claim NARROWER than the parser',
 mustFail('no https App Link claim at all',
     buildManifest({ dataElements: ['<data android:scheme="xchain"/>'] }), /claims no https App Link/);
 mustFail('a host claimed with no pathPrefix, which takes the whole domain',
-    buildManifest({ dataElements: ['<data android:host="xchain.io" android:scheme="https"/>'] }),
+    buildManifest({ dataElements: [`<data android:host="${WEB_HOST}" android:scheme="https"/>`] }),
     /declares NO pathPrefix/);
 mustFail('a second claim merged in beside the correct one',
     buildManifest({ dataElements: [
-        `<data android:host="xchain.io" android:pathPrefix="${PREFIX}" android:scheme="https"/>`,
-        '<data android:host="xchain.io" android:pathPrefix="/pay/" android:scheme="https"/>',
+        `<data android:host="${WEB_HOST}" android:pathPrefix="${PREFIX}" android:scheme="https"/>`,
+        `<data android:host="${WEB_HOST}" android:pathPrefix="/pay/" android:scheme="https"/>`,
     ] }), /claims \[.*\/pay\/.*\]/);
 mustFail('the right paths with autoVerify dropped, so nothing is ever verified',
     buildManifest({ autoVerify: false }), /no filter sets autoVerify/);
@@ -173,7 +181,7 @@ mustFail('the web-wallet claim with autoVerify dropped',
 mustFail('both https hosts in one filter',
     buildManifest({
         dataElements: [
-            `<data android:host="xchain.io" android:pathPrefix="${PREFIX}" android:scheme="https"/>`,
+            `<data android:host="${WEB_HOST}" android:pathPrefix="${PREFIX}" android:scheme="https"/>`,
             `<data android:host="${WALLET_HOST}" android:pathPrefix="${WALLET_PREFIX}" android:scheme="https"/>`,
         ],
         walletData: [],

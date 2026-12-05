@@ -3,6 +3,10 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 export const PARTY_APP_SCHEME = 'partywallet';
+export const PARTY_WEB_LINK_ORIGIN = 'https://partywallet.io';
+export const PARTY_WEB_LINK_PATH = '/wallet/link/';
+export const PARTY_WALLET_LINK_ORIGIN = 'https://wallet.partywallet.io';
+export const PARTY_WALLET_LINK_PATH = '/link/';
 
 export const PARTY_ALWAYS_CLAIMED = Object.freeze([
     PARTY_APP_SCHEME,

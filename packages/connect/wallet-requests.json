@@ -26,8 +26,8 @@
       "samsung"
     ],
     "webLinkPrefixes": [
-      "https://xchain.io/wallet/link/",
-      "https://wallet.xchain.io/link/"
+      "https://partywallet.io/wallet/link/",
+      "https://wallet.partywallet.io/link/"
     ]
   },
   "caps": {

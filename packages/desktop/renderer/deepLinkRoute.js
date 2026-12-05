@@ -28,6 +28,10 @@ import {
 } from '../../party/src/links/freewalletLinks.js';
 import {
     PARTY_APP_SCHEME,
+    PARTY_WALLET_LINK_ORIGIN,
+    PARTY_WALLET_LINK_PATH,
+    PARTY_WEB_LINK_ORIGIN,
+    PARTY_WEB_LINK_PATH,
     toUpstreamXchainLink,
 } from '../../party/src/links/partySchemes.js';
 
@@ -199,8 +203,8 @@ export function deepLinkRoute(raw, chainRegistry) {
     const lower = normalized.toLowerCase();
     const isXchainLink = scheme === 'xchain'
         || scheme === PARTY_APP_SCHEME
-        || lower.startsWith('https://xchain.io/wallet/link/')
-        || lower.startsWith('https://wallet.xchain.io/link/');
+        || lower.startsWith(`${PARTY_WEB_LINK_ORIGIN}${PARTY_WEB_LINK_PATH}`)
+        || lower.startsWith(`${PARTY_WALLET_LINK_ORIGIN}${PARTY_WALLET_LINK_PATH}`);
     if (!isXchainLink) return null;
     let intent;
     try {

@@ -27,8 +27,9 @@ const ENVELOPE_KEYS = [
 const BROWSER_VALUES = ['chrome', 'firefox', 'edge', 'safari', 'samsung'];
 const METHODS = ['login', 'signMessage', 'signAction', 'signPsbt'];
 const WEB_LINK_PREFIXES = [
-    'https://xchain.io/wallet/link/',
-    'https://wallet.xchain.io/link/',
+    // PartyWallet fork seam: Pin the machine-readable branded web-link contract.
+    'https://partywallet.io/wallet/link/',
+    'https://wallet.partywallet.io/link/',
 ];
 const ERROR_CODES = [
     'USER_REJECTED',

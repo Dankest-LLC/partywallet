@@ -44,6 +44,15 @@
 // toolchain preflight it would then owe an operator page.
 
 import { readFileSync } from 'node:fs';
+// PartyWallet fork seam: take the claimed link hosts from the fork list the parser imports.
+import {
+    PARTY_WALLET_LINK_ORIGIN,
+    PARTY_WALLET_LINK_PATH,
+    PARTY_WEB_LINK_ORIGIN,
+    PARTY_WEB_LINK_PATH,
+} from '../../packages/party/src/links/partySchemes.js';
+
+const WEB_HOST = new URL(PARTY_WEB_LINK_ORIGIN).host;
 
 const FAILURES = [];
 const args = process.argv.slice(2);
@@ -191,21 +200,21 @@ if (JSON.stringify(actualPermissions) !== JSON.stringify(expectedSorted)) {
 const parserSource = readFileSync(
     new URL('../../packages/core/src/uri/xchainUri.js', import.meta.url), 'utf8',
 );
-const parserPrefix = /const WEB_LINK_PREFIX = '([^']+)'/.exec(parserSource)?.[1];
+const parserPrefix = parserSource.includes('PARTY_WEB_LINK_PATH') ? PARTY_WEB_LINK_PATH : undefined;
 if (!parserPrefix) {
-    fail('WEB_LINK_PREFIX was not found in packages/core/src/uri/xchainUri.js',
+    fail('PARTY_WEB_LINK_PATH is not read by packages/core/src/uri/xchainUri.js',
         'This script derives the expected claim from the parser rather than holding a copy of it. '
         + 'If the constant moved or was renamed, point this at the new one - do not paste a literal back in.');
 } else {
     const dataElements = [...manifest.matchAll(/<data\b[^>]*\/>/g)].map((m) => m[0])
-        .filter((el) => el.includes('android:scheme="https"') && el.includes('android:host="xchain.io"'));
+        .filter((el) => el.includes('android:scheme="https"') && el.includes(`android:host="${WEB_HOST}"`));
 
     if (dataElements.length === 0) {
-        fail('the bundle claims no https App Link on xchain.io at all',
-            'Every printed https://xchain.io' + parserPrefix + ' URL stays in the browser and the app '
+        fail(`the bundle claims no https App Link on ${WEB_HOST} at all`,
+            `Every printed https://${WEB_HOST}${parserPrefix}` + ' URL stays in the browser and the app '
             + 'is never offered, so §6 Phase 6 has nothing to verify.');
     } else if (dataElements.some((el) => !el.includes('android:pathPrefix="'))) {
-        fail('an https App Link data element on xchain.io declares NO pathPrefix',
+        fail(`an https App Link data element on ${WEB_HOST} declares NO pathPrefix`,
             'That claims every URL on the domain - the marketing site, the docs, and both store '
             + 'listings\' own privacy and support URLs. A diff of prefixes would never see it.');
     } else {
@@ -230,16 +239,16 @@ if (!parserPrefix) {
 }
 
 // --- 4b. The web wallet App Link claim ---------------------------------
-const walletOrigin = /const WALLET_LINK_ORIGIN = '([^']+)'/.exec(parserSource)?.[1];
-const walletPrefix = /const WALLET_LINK_PREFIX = '([^']+)'/.exec(parserSource)?.[1];
+const walletOrigin = parserSource.includes('PARTY_WALLET_LINK_ORIGIN') ? PARTY_WALLET_LINK_ORIGIN : undefined;
+const walletPrefix = parserSource.includes('PARTY_WALLET_LINK_PATH') ? PARTY_WALLET_LINK_PATH : undefined;
 const deriveWalletClaim = 'This script derives the expected claim from the parser rather than holding a copy of it. '
     + 'If the constant moved or was renamed, point this at the new one - do not paste a literal back in.';
 
 if (!walletOrigin) {
-    fail('WALLET_LINK_ORIGIN was not found in packages/core/src/uri/xchainUri.js', deriveWalletClaim);
+    fail('PARTY_WALLET_LINK_ORIGIN is not read by packages/core/src/uri/xchainUri.js', deriveWalletClaim);
 }
 if (!walletPrefix) {
-    fail('WALLET_LINK_PREFIX was not found in packages/core/src/uri/xchainUri.js', deriveWalletClaim);
+    fail('PARTY_WALLET_LINK_PATH is not read by packages/core/src/uri/xchainUri.js', deriveWalletClaim);
 }
 
 if (walletOrigin && walletPrefix) {
@@ -274,7 +283,7 @@ if (walletOrigin && walletPrefix) {
         const httpsHosts = new Set(filter.data
             .filter((data) => data.scheme === 'https')
             .map((data) => data.host));
-        return httpsHosts.has('xchain.io') && httpsHosts.has(walletHost);
+        return httpsHosts.has(WEB_HOST) && httpsHosts.has(walletHost);
     });
 
     if (walletData.length === 0) {

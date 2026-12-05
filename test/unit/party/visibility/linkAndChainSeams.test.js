@@ -38,8 +38,8 @@ describe('PartyWallet URI visibility', () => {
         expect(isVisibleDeepLink(`dogecoin:${DOGECOIN_ADDRESS}?amount=2`)).toBe(true);
         const receive = encodeURIComponent('xchain:BTC/receive');
         const send = encodeURIComponent('xchain:BTC/send');
-        expect(isVisibleDeepLink(`https://xchain.io/wallet/link/?uri=${receive}`)).toBe(true);
-        expect(isVisibleDeepLink(`https://xchain.io/wallet/link/?uri=${send}`)).toBe(true);
+        expect(isVisibleDeepLink(`https://partywallet.io/wallet/link/?uri=${receive}`)).toBe(true);
+        expect(isVisibleDeepLink(`https://partywallet.io/wallet/link/?uri=${send}`)).toBe(true);
     });
 
     it('keeps Send and Receive deep-link routes visible while falling back hidden routes', () => {

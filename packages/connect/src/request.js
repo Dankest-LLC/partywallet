@@ -4,6 +4,10 @@
 // PartyWallet fork seam: emit branded requests and retain legacy parser input.
 import {
     PARTY_APP_SCHEME,
+    PARTY_WALLET_LINK_ORIGIN,
+    PARTY_WALLET_LINK_PATH,
+    PARTY_WEB_LINK_ORIGIN,
+    PARTY_WEB_LINK_PATH,
     toUpstreamXchainLink,
 } from '../../party/src/links/partySchemes.js';
 
@@ -14,7 +18,7 @@ export const REQUEST_DEFAULT_EXP_MS = 5 * 60 * 1_000;
 export const REQUEST_JSON_MAX_DEPTH = 16;
 
 const REQUEST_PREFIX = `${PARTY_APP_SCHEME}:request`;
-const PUBLISHED_PREFIX = 'https://wallet.xchain.io/link/?uri=';
+const PUBLISHED_PREFIX = `${PARTY_WALLET_LINK_ORIGIN}${PARTY_WALLET_LINK_PATH}?uri=`;
 const ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 const REQUEST_KEYS = new Set([
@@ -42,8 +46,8 @@ const RETURN_KEYS = new Set([
 const METHODS = new Set(['login', 'signMessage', 'signAction', 'signPsbt']);
 const BROWSERS = new Set(['chrome', 'firefox', 'edge', 'safari', 'samsung']);
 const WEB_LINKS = [
-    ['https://xchain.io', '/wallet/link/'],
-    ['https://wallet.xchain.io', '/link/'],
+    [PARTY_WEB_LINK_ORIGIN, PARTY_WEB_LINK_PATH],
+    [PARTY_WALLET_LINK_ORIGIN, PARTY_WALLET_LINK_PATH],
 ];
 
 export class RequestCodecError extends TypeError {

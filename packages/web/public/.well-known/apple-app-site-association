@@ -1,5 +1,17 @@
 {
   "applinks": {
-    "details": []
+    "details": [
+      {
+        "appIDs": [
+          "829JG9YLH3.io.partywallet.app"
+        ],
+        "components": [
+          {
+            "/": "/link/*",
+            "comment": "wallet.partywallet.io deep links only; every other wallet.partywallet.io path stays in the browser"
+          }
+        ]
+      }
+    ]
   }
 }

@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.partywallet.app",
+      "sha256_cert_fingerprints": [
+        "8F:B5:A2:E8:D3:D1:19:B4:88:5A:6E:2F:5F:F8:4F:B1:F9:17:29:1E:38:72:95:0A:9E:07:FB:CB:A0:E3:1F:C0"
+      ]
+    }
+  }
+]

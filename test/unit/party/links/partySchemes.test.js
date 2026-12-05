@@ -7,6 +7,10 @@ import {
     PARTY_ALWAYS_CLAIMED,
     PARTY_APP_SCHEME,
     PARTY_PAYMENT_SCHEMES,
+    PARTY_WALLET_LINK_ORIGIN,
+    PARTY_WALLET_LINK_PATH,
+    PARTY_WEB_LINK_ORIGIN,
+    PARTY_WEB_LINK_PATH,
 } from '../../../../packages/party/src/links/partySchemes.js';
 
 describe('PartyWallet link schemes', () => {
@@ -22,5 +26,16 @@ describe('PartyWallet link schemes', () => {
         expect(PARTY_PAYMENT_SCHEMES).toEqual(['bitcoin', 'dogecoin']);
         expect(Object.isFrozen(PARTY_ALWAYS_CLAIMED)).toBe(true);
         expect(Object.isFrozen(PARTY_PAYMENT_SCHEMES)).toBe(true);
+    });
+
+    it('exposes the exact immutable web-link contract', () => {
+        expect(PARTY_WEB_LINK_ORIGIN).toBe('https://partywallet.io');
+        expect(PARTY_WEB_LINK_PATH).toBe('/wallet/link/');
+        expect(PARTY_WALLET_LINK_ORIGIN).toBe('https://wallet.partywallet.io');
+        expect(PARTY_WALLET_LINK_PATH).toBe('/link/');
+        expect(Object.isFrozen(PARTY_WEB_LINK_ORIGIN)).toBe(true);
+        expect(Object.isFrozen(PARTY_WEB_LINK_PATH)).toBe(true);
+        expect(Object.isFrozen(PARTY_WALLET_LINK_ORIGIN)).toBe(true);
+        expect(Object.isFrozen(PARTY_WALLET_LINK_PATH)).toBe(true);
     });
 });

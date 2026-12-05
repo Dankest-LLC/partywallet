@@ -241,7 +241,8 @@ describe('site request deep link classification', () => {
 
     it('unwraps the wallet link host before request routing', () => {
         const raw = requestLink();
-        const wrapped = `https://wallet.xchain.io/link/?uri=${encodeURIComponent(raw)}`;
+        // PartyWallet fork seam: Route the published branded wallet link.
+        const wrapped = `https://wallet.partywallet.io/link/?uri=${encodeURIComponent(raw)}`;
 
         expect(deepLinkRoute(wrapped, null)).toEqual(expect.objectContaining({
             view: 'site-request-approval',

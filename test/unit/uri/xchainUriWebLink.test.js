@@ -29,9 +29,10 @@ import { parseXchainUri } from '../../../packages/core/src/uri/xchainUri.js';
 
 const chainRegistry = { chainIdFor: (coin, networkKind) => `${coin}-${networkKind}` };
 
+// PartyWallet fork seam: Pin the branded web-link envelope and legacy input compatibility.
 /** The canonical link an explorer, a poster or a store listing would publish. */
 const webLink = (uri, path = '/wallet/link/') =>
-    `https://xchain.io${path}?uri=${encodeURIComponent(uri)}`;
+    `https://partywallet.io${path}?uri=${encodeURIComponent(uri)}`;
 
 describe('web-link envelope', () => {
     it('carries a send intent through to the same result the bare URI gives', () => {
@@ -56,6 +57,16 @@ describe('web-link envelope', () => {
         expect(execute.contractActionIndex).toBe('42');
     });
 
+    it('accepts the branded payload scheme and the legacy XChain envelope', () => {
+        const branded = 'partywallet:TBTC/send?address=tb1qexampleaddress&amount=1.25';
+        const direct = parseXchainUri(branded, { chainRegistry });
+        expect(parseXchainUri(webLink(branded), { chainRegistry })).toEqual(direct);
+        expect(parseXchainUri(
+            `https://xchain.io/wallet/link/?uri=${encodeURIComponent(branded)}`,
+            { chainRegistry },
+        )).toEqual(direct);
+    });
+
     it('accepts any path under the claimed prefix, because the association claims a wildcard', () => {
         const inner = 'xchain:TBTC/send?address=tb1qexampleaddress';
         // `/wallet/link/*` is what apple-app-site-association claims and what
@@ -70,13 +81,19 @@ describe('web-link envelope', () => {
         // and the support page reach this parser on that shell. Neither is a
         // link intent and neither may prefill anything.
         const inner = 'xchain:TBTC/send?address=tb1qexampleaddress';
+        expect(parseXchainUri(webLink(inner, '/privacy/'), { chainRegistry }).kind).toBe('unknown');
         expect(parseXchainUri(webLink(inner, '/wallet/privacy/'), { chainRegistry }).kind).toBe('unknown');
         expect(parseXchainUri(webLink(inner, '/wallet/support/'), { chainRegistry }).kind).toBe('unknown');
     });
 
     it('refuses hosts that only look like ours', () => {
         const inner = 'xchain:TBTC/send?address=tb1qexampleaddress';
-        for (const host of ['xchain.io.evil.com', 'xchain.io@evil.com', 'notxchain.io', 'evil.com']) {
+        for (const host of [
+            'partywallet.io.evil.com',
+            'partywallet.io@evil.com',
+            'notpartywallet.io',
+            'evil.com',
+        ]) {
             const url = `https://${host}/wallet/link/?uri=${encodeURIComponent(inner)}`;
             expect(parseXchainUri(url, { chainRegistry }).kind, host).toBe('unknown');
         }
@@ -85,7 +102,7 @@ describe('web-link envelope', () => {
     it('refuses http, so a downgrade cannot carry an intent', () => {
         const inner = 'xchain:TBTC/send?address=tb1qexampleaddress';
         expect(
-            parseXchainUri(`http://xchain.io/wallet/link/?uri=${encodeURIComponent(inner)}`, { chainRegistry }).kind,
+            parseXchainUri(`http://partywallet.io/wallet/link/?uri=${encodeURIComponent(inner)}`, { chainRegistry }).kind,
         ).toBe('unknown');
     });
 
@@ -111,9 +128,9 @@ describe('web-link envelope', () => {
     });
 
     it('refuses a link with no payload at all', () => {
-        expect(parseXchainUri('https://xchain.io/wallet/link/', { chainRegistry }).kind).toBe('unknown');
-        expect(parseXchainUri('https://xchain.io/wallet/link/?uri=', { chainRegistry }).kind).toBe('unknown');
-        expect(parseXchainUri('https://xchain.io/wallet/link/?other=1', { chainRegistry }).kind).toBe('unknown');
+        expect(parseXchainUri('https://partywallet.io/wallet/link/', { chainRegistry }).kind).toBe('unknown');
+        expect(parseXchainUri('https://partywallet.io/wallet/link/?uri=', { chainRegistry }).kind).toBe('unknown');
+        expect(parseXchainUri('https://partywallet.io/wallet/link/?other=1', { chainRegistry }).kind).toBe('unknown');
     });
 
     it('still hardens what it carries, because the envelope is not a trust boundary', async () => {

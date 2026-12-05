@@ -49,6 +49,10 @@ import {
     PARTY_ALWAYS_CLAIMED,
     PARTY_APP_SCHEME,
     PARTY_PAYMENT_SCHEMES,
+    PARTY_WALLET_LINK_ORIGIN,
+    PARTY_WALLET_LINK_PATH,
+    PARTY_WEB_LINK_ORIGIN,
+    PARTY_WEB_LINK_PATH,
 } from '../../../party/src/links/partySchemes.js';
 import {
     freewalletLinkSchemes,
@@ -59,19 +63,15 @@ import {
 export const LINKS_PLUGIN = 'XChainLinks';
 
 // The link shapes this app claims in its manifest, and nothing else. The iOS
-// and Android plugins also claim the wallet.xchain.io host natively.
+// and Android plugins also claim the wallet.partywallet.io host natively.
 //
 // The prefix is `/wallet/link/`, NOT `/wallet`. The wider form claimed every
 // page under /wallet, including the `/wallet/privacy/` and `/wallet/support/`
 // URLs both store listings publish, and the narrowing was made in
 // AndroidManifest.xml and the association file (`/wallet/link/*`) while this
 // copy was left behind. Keep the three in step: the drift audit
-// (test/smoke/audits/universal-link-claim-drift.smoke.js) now asserts this
-// constant EQUALS the parser's WEB_LINK_PREFIX.
-const ALLOWED_HTTPS_ORIGIN = 'https://xchain.io';
-const ALLOWED_HTTPS_PREFIX = '/wallet/link/';
-const WALLET_HTTPS_ORIGIN = 'https://wallet.xchain.io';
-const WALLET_HTTPS_PREFIX = '/link/';
+// (test/smoke/audits/native-link-router-contract.smoke.js) asserts these
+// values equal the verified native claims.
 export const APP_SCHEMES = Object.freeze([
     ...PARTY_ALWAYS_CLAIMED,
     ...PARTY_PAYMENT_SCHEMES,
@@ -90,14 +90,15 @@ export function isAcceptableDeepLink(url) {
     if (typeof url !== 'string' || url.length === 0 || url.length > URI_MAX_LENGTH) return false;
     const lower = url.toLowerCase();
     if (APP_SCHEMES.some((scheme) => lower.startsWith(scheme))) return true;
-    // Parse rather than prefix-match the path: `https://xchain.io.evil.com/`
-    // and `https://xchain.io@evil.com/` both pass a naive startsWith.
+    // Parse rather than prefix-match the path: `https://partywallet.io.evil.com/`
+    // and `https://partywallet.io@evil.com/` both pass a naive startsWith.
     try {
         const parsed = new URL(url);
-        return (parsed.origin === ALLOWED_HTTPS_ORIGIN
-                && parsed.pathname.startsWith(ALLOWED_HTTPS_PREFIX))
-            || (parsed.origin === WALLET_HTTPS_ORIGIN
-                && parsed.pathname.startsWith(WALLET_HTTPS_PREFIX));
+        // PartyWallet fork seam: accept only the PartyWallet hosts the native shells claim.
+        return (parsed.origin === PARTY_WEB_LINK_ORIGIN
+                && parsed.pathname.startsWith(PARTY_WEB_LINK_PATH))
+            || (parsed.origin === PARTY_WALLET_LINK_ORIGIN
+                && parsed.pathname.startsWith(PARTY_WALLET_LINK_PATH));
     } catch (_err) {
         return false;
     }

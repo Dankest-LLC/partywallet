@@ -56,6 +56,10 @@ import { isPartyViewVisible } from '../../../party/src/visibility/index.js';
 // PartyWallet fork seam: translate the branded scheme before upstream parsing.
 import {
     PARTY_APP_SCHEME,
+    PARTY_WALLET_LINK_ORIGIN,
+    PARTY_WALLET_LINK_PATH,
+    PARTY_WEB_LINK_ORIGIN,
+    PARTY_WEB_LINK_PATH,
     toUpstreamXchainLink,
 } from '../../../party/src/links/partySchemes.js';
 
@@ -74,7 +78,7 @@ export function isPartyUriIntentVisible(intent) {
     return isPartyViewVisible(URI_INTENT_VIEWS[intent?.kind]);
 }
 
-// Shape 4, the web link (§3). `https://xchain.io/wallet/link/…?uri=<encoded xchain: URI>`
+// Shape 4, the web link (§3). `https://partywallet.io/wallet/link/…?uri=<encoded URI>`
 // is what a mobile shell is actually handed when the user taps a link: iOS
 // Universal Links and Android App Links both deliver the ORIGINAL https URL,
 // not a scheme URI. Without this branch that URL reached the parser and came
@@ -87,19 +91,25 @@ export function isPartyUriIntentVisible(intent) {
 // teaching this parser to read intents out of the https path and query
 // directly, which would create a second URI grammar to keep in step with the
 // first across three shells, two stores and every QR already printed. Instead
-// the web link is an ENVELOPE: it carries a canonical `xchain:` URI in `uri`,
+// the web link is an ENVELOPE: it carries an `xchain:` or `partywallet:` URI in `uri`,
 // exactly the way the hosted web shell's own `?uri=` intake already works, and
 // everything downstream - routing, text hardening, the unlock gate - sees the
 // one shape it always saw.
 //
 // It also degrades honestly. A device without the wallet installed loads the
-// URL in a browser and gets xchain.io/wallet/link/, which explains itself and
+// URL in a browser and gets partywallet.io/wallet/link/, which explains itself and
 // offers the download; the https form survives being printed on a poster,
 // where `xchain:` shows a camera app nothing at all.
-const WEB_LINK_ORIGIN = 'https://xchain.io';
-const WEB_LINK_PREFIX = '/wallet/link/';
-const WALLET_LINK_ORIGIN = 'https://wallet.xchain.io';
-const WALLET_LINK_PREFIX = '/link/';
+// PartyWallet fork seam: accept PartyWallet link hosts first, upstream hosts as pasted input.
+const LEGACY_WEB_LINKS = Object.freeze([
+    Object.freeze(['https://xchain.io', '/wallet/link/']),
+    Object.freeze(['https://wallet.xchain.io', '/link/']),
+]);
+const WEB_LINKS = Object.freeze([
+    Object.freeze([PARTY_WEB_LINK_ORIGIN, PARTY_WEB_LINK_PATH]),
+    Object.freeze([PARTY_WALLET_LINK_ORIGIN, PARTY_WALLET_LINK_PATH]),
+    ...LEGACY_WEB_LINKS,
+]);
 
 /**
  * The canonical URI inside a web link, or undefined.
@@ -121,16 +131,10 @@ function unwrapWebLink(raw) {
         return undefined;
     }
     // Compare the parsed ORIGIN, never a prefix of the string: both
-    // `https://xchain.io.evil.com/wallet/link/` and `https://xchain.io@evil.com/`
+    // `https://partywallet.io.evil.com/wallet/link/` and `https://partywallet.io@evil.com/`
     // pass a naive startsWith and neither is our domain.
-    let linkPrefix;
-    if (parsed.origin === WEB_LINK_ORIGIN) {
-        linkPrefix = WEB_LINK_PREFIX;
-    } else if (parsed.origin === WALLET_LINK_ORIGIN) {
-        linkPrefix = WALLET_LINK_PREFIX;
-    } else {
-        return undefined;
-    }
+    const linkPrefix = WEB_LINKS.find(([origin]) => parsed.origin === origin)?.[1];
+    if (!linkPrefix) return undefined;
     if (!parsed.pathname.startsWith(linkPrefix)) return undefined;
 
     const carried = parsed.searchParams.get('uri');

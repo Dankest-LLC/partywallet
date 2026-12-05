@@ -92,13 +92,14 @@ describe('transport choice', () => {
     it('launches an Android intent', () => {
         const { client, win } = setup({ navigator: { userAgent: 'Android' } });
         client.request('login', {});
-        expect(win.location.assign.mock.calls[0][0]).toMatch(/^intent:\/\/wallet\.xchain\.io\/link\//);
+        // PartyWallet fork seam: Pin emitted native links to the branded wallet host.
+        expect(win.location.assign.mock.calls[0][0]).toMatch(/^intent:\/\/wallet\.partywallet\.io\/link\//);
     });
 
     it('launches a universal link on iOS', () => {
         const { client, win } = setup({ navigator: { userAgent: 'iPhone' } });
         client.request('login', {});
-        expect(win.location.assign.mock.calls[0][0]).toMatch(/^https:\/\/wallet\.xchain\.io\/link\/\?uri=/);
+        expect(win.location.assign.mock.calls[0][0]).toMatch(/^https:\/\/wallet\.partywallet\.io\/link\/\?uri=/);
     });
 });
 
@@ -124,7 +125,7 @@ describe('chooser and remembered pick', () => {
         first.client.request('login', {});
         const web = first.body.children[0].children.find((c) => c.dataset.pick === 'web');
         web.handlers.click();
-        expect(first.win.open.mock.calls[0][0]).toMatch(/^https:\/\/wallet\.xchain\.io\/\?uri=/);
+        expect(first.win.open.mock.calls[0][0]).toMatch(/^https:\/\/wallet\.partywallet\.io\/\?uri=/);
 
         const { win, storage } = first;
         const again = createClient({ window: win, storage, now: NOW });

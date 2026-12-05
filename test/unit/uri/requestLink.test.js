@@ -70,11 +70,12 @@ describe('request links', () => {
         expect(parseXchainUri(outerVersion, { now: vectors.now })).toEqual({ kind: 'request-unsupported' });
     });
 
+    // PartyWallet fork seam: Pin both published PartyWallet web-link origins.
     it('routes requests through both published web-link origins', () => {
         const request = encode(validEnvelope());
         for (const wrapper of [
-            `https://xchain.io/wallet/link/?uri=${encodeURIComponent(request)}`,
-            `https://wallet.xchain.io/link/?uri=${encodeURIComponent(request)}`,
+            `https://partywallet.io/wallet/link/?uri=${encodeURIComponent(request)}`,
+            `https://wallet.partywallet.io/link/?uri=${encodeURIComponent(request)}`,
         ]) {
             expect(parseXchainUri(wrapper, { now: vectors.now }).kind).toBe('request');
         }

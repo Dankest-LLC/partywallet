@@ -96,11 +96,12 @@ describe('connect request codec', () => {
         expect(parseRequest(link, { now: vectors.now }).params.message).toBe('承認 🔐 café');
     });
 
+    // PartyWallet fork seam: Pin both published PartyWallet request-link hosts.
     it('parses both published request-link hosts', () => {
         const link = requestLink(vectors.valid[0].envelope, { now: vectors.now });
         for (const base of [
-            'https://wallet.xchain.io/link/?uri=',
-            'https://xchain.io/wallet/link/?uri=',
+            'https://wallet.partywallet.io/link/?uri=',
+            'https://partywallet.io/wallet/link/?uri=',
         ]) {
             expect(parseRequest(`${base}${encodeURIComponent(link)}`, { now: vectors.now }))
                 .toEqual(vectors.valid[0].envelope);
@@ -183,14 +184,14 @@ describe('connect request codec', () => {
                 accepted = requestLink(candidate, { now: vectors.now });
             } catch (error) {
                 expect(error.code).toBe('REQUEST_TOO_LARGE');
-                const projected = 'https://wallet.xchain.io/link/?uri='.length
+                const projected = 'https://wallet.partywallet.io/link/?uri='.length
                     + encodeURIComponent(`partywallet:request?v=1&req=${encode(candidate)}`).length;
                 expect(projected).toBeGreaterThan(REQUEST_LINK_MAX_CHARS);
                 break;
             }
         }
         expect(accepted).toBeTypeOf('string');
-        expect('https://wallet.xchain.io/link/?uri='.length + encodeURIComponent(accepted).length)
+        expect('https://wallet.partywallet.io/link/?uri='.length + encodeURIComponent(accepted).length)
             .toBeLessThanOrEqual(REQUEST_LINK_MAX_CHARS);
     });
 
