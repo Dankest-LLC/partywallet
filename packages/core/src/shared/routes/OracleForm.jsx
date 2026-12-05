@@ -25,6 +25,7 @@ import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g10b.js';
 import '../../i18n/locales/en/screens/g11.js';
+import '../../i18n/locales/en/screens/pinned01b.js';
 // The publishing Network and address and the fee selector come from the
 // standard FromSection and FeeSection, not ui/FormSection (a different,
 // non-collapsible block).
@@ -642,10 +643,7 @@ export function OracleForm({ walletId, onBack, initialChainId, initialFromAddres
         {
             label: t('screen.OracleForm.affectedDispensers', undefined, 'Affected dispensers'),
             value: consumerView && !consumerView.supported
-                ? (
-                    // i18n-ignore: test/unit/routes/oracleFormConfirmLane.test.jsx and test/unit/routes/oracleFormSubmit.test.jsx pin this wording
-                    'Could not check'
-                )
+                ? t('screen.OracleForm.consumerCheckFailed', undefined, 'Could not check')
                 : pairConsumers.length > 0
                     ? t('screen.OracleForm.openCount', { count: pairConsumers.length }, '{count} open')
                     : t('screen.OracleForm.noneOpen', undefined, 'None open'),
@@ -663,10 +661,7 @@ export function OracleForm({ walletId, onBack, initialChainId, initialFromAddres
     ], [consumerView, currentFeed?.stale, deviationPct, fiat, pairConsumers, priorLabel, priorQuote, tick]);
     const publishWarnings = useMemo(() => {
         const activation = isFirstPublish
-            ? (
-                // i18n-ignore: test/unit/routes/oracleFormSubmit.test.jsx pins this wording
-                'This is the first price for this pair. It will not price anything for 24 hours, and a dispenser pointed at it before then cannot settle.'
-            )
+            ? t('screen.OracleForm.firstPriceWarning', undefined, 'This is the first price for this pair. It will not price anything for 24 hours, and a dispenser pointed at it before then cannot settle.')
             : hasLiveQuote
                 ? t('screen.OracleForm.livePriceWarning', undefined, "This price takes effect in 24 hours and can't be withdrawn before then. The current price keeps selling until this one matures.")
                 : hasStaleQuote
@@ -679,14 +674,10 @@ export function OracleForm({ walletId, onBack, initialChainId, initialFromAddres
             }, 'This is a {deviation} move from the last published price. Check the decimal point before approving.')] : []),
             ...(consumerView && !consumerView.supported ? [
                 crossChain
-                    ? (
-                        // i18n-ignore: test/unit/routes/oracleFormConfirmLane.test.jsx pins this wording
-                        `The wallet could not check which dispensers use this oracle. Treat the publish as if buyers are watching; dispensers selling ${priceCoin} tokens are not visible from this network.`
-                    )
-                    : (
-                        // i18n-ignore: test/unit/routes/oracleFormSubmit.test.jsx pins this wording
-                        'The wallet could not check which dispensers use this oracle. Treat the publish as if buyers are watching.'
-                    ),
+                    ? t('screen.OracleForm.crossChainConsumerWarning', {
+                        priceCoin,
+                    }, 'The wallet could not check which dispensers use this oracle. Treat the publish as if buyers are watching; dispensers selling {priceCoin} tokens are not visible from this network.')
+                    : t('screen.OracleForm.consumerWarning', undefined, 'The wallet could not check which dispensers use this oracle. Treat the publish as if buyers are watching.'),
             ] : pairConsumers.length > 0 ? [
                 t('screen.OracleForm.openDispensersWarning', {
                     count: pairConsumers.length,
@@ -1147,9 +1138,7 @@ export function OracleForm({ walletId, onBack, initialChainId, initialFromAddres
                 <FieldNote variant="error">{feedsError}</FieldNote>
             ) : feeds.length === 0 ? (
                 <p className={styles.hint}>
-                    {/* i18n-ignore: test/unit/routes/OracleForm.render.test.jsx pins this wording */}
-                    This address has not published any prices yet. The first one you publish starts
-                    pricing 24 hours later.
+                    {t('screen.OracleForm.noPublishedPrices', undefined, 'This address has not published any prices yet. The first one you publish starts pricing 24 hours later.')}
                 </p>
             ) : (
                 <ul>

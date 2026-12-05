@@ -78,6 +78,7 @@ import { normalizeProtocolFee } from '../../flows/protocolFeeRow.js';
 import styles from './IssueTokenForm.module.css';
 import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned14b.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 const NO_ACKNOWLEDGMENTS = new Set();
@@ -755,20 +756,17 @@ export function CrossChainSwapForm({ walletId, onBack }) {
         }
         return listPage(
             <>
-                {/* i18n-ignore: test/unit/routes/tokenIssuance.mobileLayout.test.js */}
-                <SectionHeader title="Cross-chain swap broadcast" />
+                <SectionHeader title={t('screen.CrossChainSwapForm.broadcastTitle', undefined, 'Cross-chain swap broadcast')} />
                 {txid ? (
                     <>
                         <p className={styles.successLabel}>{t('crossChainSwap.success.giveTxLabel')}</p>
                         <code className={styles.txid}>{txid}</code>
-                        {/* i18n-ignore: test/unit/routes/tokenIssuance.mobileLayout.test.js */}
-                        <CopyButton value={txid} label="Copy Transaction ID" />
+                        <CopyButton value={txid} label={t('common.copyTransactionId', undefined, 'Copy Transaction ID')} />
                     </>
                 ) : null}
                 <p className={styles.hint}>{t('crossChainSwap.success.hint')}</p>
                 <div className={styles.actions}>
-                    {/* i18n-ignore: test/unit/routes/resultDoneGreen.test.js */}
-                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button>
+                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done', undefined, 'Done')}</Button>
                 </div>
             </>,
         );

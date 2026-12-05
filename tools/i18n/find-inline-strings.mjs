@@ -12,6 +12,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from '@babel/parser';
+import { parseIgnoreReason } from './ignore-reason.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const sharedRoot = resolve(repoRoot, 'packages/core/src/shared');
@@ -26,11 +27,21 @@ const visibleKeys = new Set([
 ]);
 
 function parseArguments(argv) {
-    const options = { count: false, files: null, under: [] };
+    const options = {
+        count: false,
+        files: null,
+        strictTestPins: false,
+        under: [],
+    };
     for (let index = 0; index < argv.length;) {
         const argument = argv[index];
         if (argument === '--count') {
             options.count = true;
+            index += 1;
+            continue;
+        }
+        if (argument === '--strict-test-pins') {
+            options.strictTestPins = true;
             index += 1;
             continue;
         }
@@ -124,7 +135,7 @@ function normalizeText(text) {
     return text.replace(/\s+/g, ' ').trim();
 }
 
-function scanSource(file, source) {
+function scanSource(file, source, options) {
     const ast = parse(source, {
         sourceType: 'unambiguous',
         plugins: ['jsx', 'importAttributes'],
@@ -135,16 +146,18 @@ function scanSource(file, source) {
 
     function ignored(node, ancestors) {
         if (ancestors.some(isConsoleCall)) return true;
+        const markerIgnores = (line) => line.includes('i18n-ignore')
+            && (!options.strictTestPins || !parseIgnoreReason(line)?.testPinned);
         const start = node.loc?.start.line ?? 1;
         const end = node.loc?.end.line ?? start;
         const previousLine = lines[start - 2]?.trim() ?? '';
         const commentPrefixes = ['//', '/*', '*', '{/*'];
-        if (previousLine.includes('i18n-ignore')
+        if (markerIgnores(previousLine)
             && commentPrefixes.some((prefix) => previousLine.startsWith(prefix))) {
             return true;
         }
         for (let line = start; line <= end; line += 1) {
-            if (lines[line - 1]?.includes('i18n-ignore')) return true;
+            if (markerIgnores(lines[line - 1] ?? '')) return true;
         }
         return false;
     }
@@ -220,14 +233,20 @@ function scanSource(file, source) {
     return findings.sort((left, right) => left.line - right.line || left.text.localeCompare(right.text));
 }
 
-export function findInlineStrings(paths) {
-    return paths.flatMap((file) => scanSource(file, readFileSync(file, 'utf8')));
+export function findInlineStrings(paths, { strictTestPins = false } = {}) {
+    return paths.flatMap((file) => scanSource(
+        file,
+        readFileSync(file, 'utf8'),
+        { strictTestPins },
+    ));
 }
 
 function main() {
     const options = parseArguments(process.argv.slice(2));
     const files = sourceFiles(options);
-    const findings = findInlineStrings(files);
+    const findings = findInlineStrings(files, {
+        strictTestPins: options.strictTestPins,
+    });
     if (options.count) {
         process.stdout.write(`${findings.length}\n`);
         return;

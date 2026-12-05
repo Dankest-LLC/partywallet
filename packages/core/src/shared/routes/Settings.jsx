@@ -68,6 +68,7 @@ import '../../i18n/locales/en/alerts.js';
 import '../../i18n/locales/en/balances.js';
 import '../../i18n/locales/en/coSigner.js';
 import '../../i18n/locales/en/commandPalette.js';
+import '../../i18n/locales/en/screens/pinned18.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/contacts.js';
 import '../../i18n/locales/en/extension.js';
@@ -2360,8 +2361,7 @@ function appearanceRowGroups({ onOpen = () => {}, onOpenToken, onClosePage = () 
                 icon: Icon.PauseIcon,
                 line: t('screen.Settings.reduceMotionLine', undefined, 'Turns off sliding and fading animations'),
                 help: t('settings.help.appearance.reducedMotion'),
-                // i18n-ignore: test/unit/components/settingsPrimitives.audit.test.jsx and test/chaos/ui/concurrent-storage-network-failure.test.jsx pin this wording
-                saveError: 'Could not save appearance settings. Try again.',
+                saveError: t('screen.AppearanceSection.saveFailed', undefined, 'Could not save appearance settings. Try again.'),
                 control: {
                     kind: 'select',
                     value: (st) => st.reducedMotion || 'auto',

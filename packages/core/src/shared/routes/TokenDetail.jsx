@@ -93,6 +93,7 @@ import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g07.js';
 import '../../i18n/locales/en/screens/g14.js';
 import '../../i18n/locales/en/screens/g13.js';
+import '../../i18n/locales/en/screens/pinned11b.js';
 import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/addressPreferences.js';
@@ -917,25 +918,25 @@ function TokenDetailContent({
             label: t("screen.TokenDetail.setPriceAlert", {}, "Set price alert"),
             Icon: Icon.InfoIcon,
             disabled: isNative && (nativePriceLoading || nativePriceValue === null),
-            onSelect: () => setRevealedExtra('price-alert' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */),
+            onSelect: () => setRevealedExtra('price-alert' /* i18n-ignore: internal panel identifier */),
         } : null,
         !isNative && supplyHistory.available ? {
             id: 'supply-history',
             label: t("screen.TokenDetail.supplyOverTime", {}, "Supply over time"),
             Icon: Icon.LineChartIcon,
-            onSelect: () => setRevealedExtra('supply-history' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */),
+            onSelect: () => setRevealedExtra('supply-history' /* i18n-ignore: internal panel identifier */),
         } : null,
         !isNative && (metadataLoading || hasAbout) ? {
             id: 'about',
             label: t("routes.addressList.about", {}, "About"),
             Icon: Icon.InfoIcon,
-            onSelect: () => setRevealedExtra('about' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */),
+            onSelect: () => setRevealedExtra('about' /* i18n-ignore: internal panel identifier */),
         } : null,
         !isNative && (metadataLoading || hasMedia) ? {
             id: 'media',
             label: t("screen.TokenDetail.media", {}, "Media"),
             Icon: Icon.CameraIcon,
-            onSelect: () => setRevealedExtra('media' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */),
+            onSelect: () => setRevealedExtra('media' /* i18n-ignore: internal panel identifier */),
         } : null,
         !isNative && (gatedGroups === null || gatedLoading || gatedError || gatedGroups.length > 0) ? {
             id: 'gated-content',
@@ -943,7 +944,7 @@ function TokenDetailContent({
             Icon: Icon.UnlockIcon,
             onSelect: () => {
                 setGatedOpen(true);
-                setRevealedExtra('gated-content' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+                setRevealedExtra('gated-content' /* i18n-ignore: internal panel identifier */);
             },
         } : null,
         !isNative ? {
@@ -952,7 +953,7 @@ function TokenDetailContent({
             Icon: Icon.UsersIcon,
             onSelect: () => {
                 setHoldersOpen(true);
-                setRevealedExtra('holders' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+                setRevealedExtra('holders' /* i18n-ignore: internal panel identifier */);
             },
         } : null,
         !isNative && !manageActions && typeof onManageToken === 'function' ? {
@@ -1010,7 +1011,7 @@ function TokenDetailContent({
                 label: t('tokenDetail.actions.priceAlert'),
                 description: t('tokenDetail.actionDescriptions.priceAlert', { tick }),
                 Icon: Icon.BellIcon || Icon.InfoIcon,
-                onSelect: () => setRevealedExtra('price-alert' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */),
+                onSelect: () => setRevealedExtra('price-alert' /* i18n-ignore: internal panel identifier */),
                 shortReason: isNative && (nativePriceLoading || nativePriceValue === null)
                     ? t('tokenDetail.actions.needsPrice')
                     : null,
@@ -1152,7 +1153,7 @@ function TokenDetailContent({
                 {/* The panel's own heading, where the page header would name it. */}
                 {embedded ? <h2 className="sr-only">{pageTitle}</h2> : null}
                 {loadFailed ? (
-                    <StatusMessage variant="error">Token details could not be loaded from the explorer. Try again in a moment.{/* i18n-ignore: test/unit/routes/TokenDetail.hostileMetadata.test.jsx, test/unit/routes/TokenDetail.loadError.test.jsx, test/unit/routes/TokenDetail.loadErrorSingleMessage.test.jsx */}</StatusMessage>
+                    <StatusMessage variant="error">{t('screen.TokenDetail.detailsLoadError', undefined, 'Token details could not be loaded from the explorer. Try again in a moment.')}</StatusMessage>
                 ) : null}
                 {listActionFailed ? (
                     <StatusMessage variant="error">{t('tokenDetail.actions.listSaveFailed')}</StatusMessage>
@@ -1508,7 +1509,7 @@ const ACTION_DESCRIPTION_KEYS = {
     'bridge-move': 'tokenDetail.actionDescriptions.bridgeMove',
     mint: 'tokenDetail.actionDescriptions.mint',
     lock: 'tokenDetail.actionDescriptions.lock',
-    description: 'tokenDetail.actionDescriptions.description', // i18n-ignore: test/unit/i18n/findInlineStrings.test.js
+    description: 'tokenDetail.actionDescriptions.description', // i18n-ignore: translation key
     transfer: 'tokenDetail.actionDescriptions.transfer',
     oracle: 'tokenDetail.actionDescriptions.oracle',
     dividend: 'tokenDetail.actionDescriptions.dividend',
@@ -3146,7 +3147,7 @@ function GatedGroupCard({
         if (!Array.isArray(addresses) || addresses.length === 0) return;
         if (password.length === 0) {
             setUnlockError(null);
-            unlockErrors.validate({ 'gated-file-password': 'Enter your wallet password.' }); // i18n-ignore: test/unit/routes/submitButtonsEnabled.test.js
+            unlockErrors.validate({ 'gated-file-password': t('locked.enterYourPassword', undefined, 'Enter your wallet password.') });
             return;
         }
         unlockErrors.reset();

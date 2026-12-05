@@ -56,10 +56,9 @@ import '../../i18n/locales/en/verifySignature.js';
 import '../../i18n/locales/en/walletMenu.js';
 import '../../i18n/locales/en/screens/g13.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned19.js';
 
 const chainRegistry = registryLib.defaultRegistry();
-const MESSAGE_SIGNING_UNAVAILABLE = 'Message signing is not available in this app.'; // i18n-ignore: test/unit/routes/multisigSlicePresentation.test.js pins it
-const WATCH_ONLY_MESSAGE = 'This watch-only wallet cannot sign messages. Open the message on your offline signer to sign it.'; // i18n-ignore: test/unit/routes/watchOnlyAudit.test.jsx pins it
 
 /**
  * Why a message cannot be signed, worded for the person typing it, or null
@@ -289,7 +288,7 @@ export function SignMessageForm({ walletId, onBack }) {
         const refusal = messageRefusalReason(message);
         if (refusal) { setError(refusal); return; }
         if (typeof messaging.signMessageRequest !== 'function') {
-            setError(MESSAGE_SIGNING_UNAVAILABLE);
+            setError(t('screen.SignMessageForm.signingUnavailable', undefined, 'Message signing is not available in this app.'));
             return;
         }
         if (!signerReady && password.length === 0) {
@@ -318,7 +317,7 @@ export function SignMessageForm({ walletId, onBack }) {
         return (
             <Screen variant={variant} header={header}>
                 <ListPage>
-                    <StatusMessage variant="status">{WATCH_ONLY_MESSAGE}</StatusMessage>
+                    <StatusMessage variant="status">{t('screen.SignMessageForm.watchOnlyCannotSign', undefined, 'This watch-only wallet cannot sign messages. Open the message on your offline signer to sign it.')}</StatusMessage>
                 </ListPage>
             </Screen>
         );

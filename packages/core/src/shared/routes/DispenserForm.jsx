@@ -70,6 +70,7 @@ import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g07.js';
 import '../../i18n/locales/en/screens/g10c.js';
 import '../../i18n/locales/en/screens/g13Staking.js';
+import '../../i18n/locales/en/screens/pinned07.js';
 import { useDemoGuard } from '../hooks/useDemoGuard.jsx';
 import { useGatedTickNotice, gatedTickWarningCopy } from '../hooks/useGatedTickNotice.js';
 import { useActionConfirmFlow, useConfirmSubmit, isUserRejection } from '../hooks/useActionConfirmFlow.js';
@@ -214,7 +215,11 @@ function outsideAddressError(address, descriptor) {
             chain: chainName,
         }, 'This looks like a {detected} address, not a {chain} address.');
     }
-    return `This is not a valid ${chainName} address. Check it for typos.`; // i18n-ignore: test/unit/routes/DispenserForm.otherAddress.test.jsx
+    return t(
+        'screen.Pinned07.invalidChainAddress',
+        { chain: chainName },
+        'This is not a valid {chain} address. Check it for typos.',
+    );
 }
 
 // Fields the user fills in. Chain, source, fee and the mode toggles start on
@@ -1352,7 +1357,14 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
             }
         } catch (err) {
             if (routeIdentity === routeIdentityRef.current && actionParams === actionParamsRef.current) {
-                formErrors.fail(userFacingMessage(err, 'Could not derive a dispenser address.')); // i18n-ignore: test/unit/routes/DispenserForm.getAddress.test.jsx
+                formErrors.fail(userFacingMessage(
+                    err,
+                    t(
+                        'screen.Pinned07.dispenserAddressError',
+                        undefined,
+                        'Could not derive a dispenser address.',
+                    ),
+                ));
             }
         } finally {
             setDerivingGetAddress(false);
@@ -1562,8 +1574,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
         );
     }
     if (!addressesByChain || !chainId) {
-        // i18n-ignore: test/unit/routes/DispenserForm.pageStates.test.jsx
-        return wrap(<ListPage><p className={styles.hint}>Loading…</p></ListPage>);
+        return wrap(<ListPage><p className={styles.hint}>{t('common.loading', undefined, 'Loading…')}</p></ListPage>);
     }
 
     if (stage === 'done') {
@@ -1591,8 +1602,11 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
         }
         return wrap(
             <ListPage>
-                {/* i18n-ignore: test/unit/routes/DispenserForm.pageStates.test.jsx */}
-                <h2 className={styles.successTitle}>Dispenser opened</h2>
+                <h2 className={styles.successTitle}>{t(
+                    'screen.Pinned07.dispenserOpened',
+                    undefined,
+                    'Dispenser opened',
+                )}</h2>
                 {txid ? (
                     <>
                         <p className={styles.successLabel}>{t('send.txid', undefined, 'Transaction ID')}</p>
@@ -1602,8 +1616,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                     <p className={styles.hint}>{t('issue.broadcastComplete', undefined, 'Broadcast complete.')}</p>
                 )}
                 <div className={styles.actions}>
-                    {/* i18n-ignore: test/unit/routes/mainActionGreen.contractsDispensersStaking.test.js and test/unit/routes/resultDoneGreen.test.js */}
-                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={leaveGuard.guardedOnBack}>Done</Button>
+                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={leaveGuard.guardedOnBack}>{t('common.done', undefined, 'Done')}</Button>
                 </div>
             </ListPage>,
         );
@@ -2484,7 +2497,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                         {/* Allow and block lists are picker fields like Token, never grey buttons
                             (the order and swap forms' pattern); the clear action sits inside the field. */}
                         <ListField
-                            label="Allow list" // i18n-ignore: test/unit/routes/sharedButtonUsage.test.js
+                            label={t('issue.allowList', {}, 'Allow list')}
                             help={t(
                                 'screen.DispenserForm.allowListHelp',
                                 undefined,
@@ -2508,7 +2521,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                             clearLabel={t('screen.CreateBetFeedForm.clearAllowList', undefined, 'Clear allow list')}
                         />
                         <ListField
-                            label="Block list" // i18n-ignore: test/unit/routes/sharedButtonUsage.test.js
+                            label={t('issue.blockList', {}, 'Block list')}
                             help={t(
                                 'screen.DispenserForm.blockListHelp',
                                 undefined,
@@ -2588,8 +2601,8 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                     loading={derivingGetAddress || actionConfirm.composing}
                     aria-disabled={outsideBlocked ? 'true' : undefined}
                 >
-                    Create Dispenser
-                </FormAction> // i18n-ignore: test/unit/routes/mainActionGreen.contractsDispensersStaking.test.js
+                    {t('screen.DispenserForm.createDispenser', undefined, 'Create Dispenser')}
+                </FormAction>
             )}
             from={(
                 // The standard From section, first in both views. The
