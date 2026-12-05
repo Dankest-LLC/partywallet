@@ -111,7 +111,7 @@ for (const [method, fixture] of [
 // Operator ruling: the chain filter stays; it names chains, never network kinds.
 assert.ok(/<ListFilterMenu\b[\s\S]*?networkFilter=\{network\}[\s\S]*?onNetworkFilterChange=\{setNetwork\}/.test(listSrc),
     'StakingList keeps its chain filter in the title bar filter menu');
-assert.ok(/searchLabel="Search staking positions"/.test(listSrc),
+assert.ok(/searchLabel=(?:"Search staking positions"|\{t\('screen\.StakingList\.searchStakingPositions', undefined, 'Search staking positions'\)\})/.test(listSrc),
     'StakingList renders the free-text search input');
 assert.ok(/icon=\{<Icon\.PlusIcon \/>\} aria-label=\{t\(["']stakeNew\.title["'][^)]*\)\}[\s\S]{0,160}title=\{t\(["']stakeNew\.title["'][^)]*\)\} onClick=\{\(\) => onNewStake\(\)\}/.test(listSrc),
     'StakingList renders the "New stake" plus button, named for assistive tech');
