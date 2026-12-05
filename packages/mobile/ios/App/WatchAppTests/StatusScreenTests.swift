@@ -7,32 +7,35 @@ import XCTest
 
 @MainActor
 final class StatusScreenTests: XCTestCase {
-    private func screen(reachable: Bool = true, session: String? = "unlocked") -> StatusScreen {
+    private func screen(
+        reachable: Bool = true,
+        hideAmounts: Bool = false,
+        onToggleHideAmounts: @escaping (Bool) -> Void = { _ in }
+    ) -> StatusScreen {
         StatusScreen(
             reachable: reachable,
             balancesAt: 1_700_000_000_000,
-            session: session,
-            hideAmounts: false,
+            session: "unlocked",
+            hideAmounts: hideAmounts,
             appVersion: "1.2.3",
             walletName: "Daily wallet",
             networkName: "Mainnet",
-            onToggleHideAmounts: { _ in }
+            onToggleHideAmounts: onToggleHideAmounts
         )
     }
 
-    func testRowsCarryTheThreePhoneStates() {
+    func testAboutHasOnlyThePhoneStatusRow() {
         let rows = screen().rows
-        XCTAssertEqual(
-            rows.map(\.labelKey),
-            ["state.phoneReachable", "state.lastSync", "state.session"]
-        )
-        XCTAssertEqual(rows[0].value, .flag(true))
-        XCTAssertEqual(rows[1].value, .age(balancesAt: 1_700_000_000_000))
-        XCTAssertEqual(rows[2].value, .session(locked: false))
+
+        XCTAssertEqual(rows, [
+            StatusRows.Row(labelKey: "about.phone", valueKey: "about.connected"),
+        ])
     }
 
-    func testUnreachablePhoneHidesSessionState() {
-        XCTAssertEqual(screen(reachable: false).rows[2].value, .sessionUnknown)
+    func testUnreachablePhoneUsesNotConnectedStatus() {
+        XCTAssertEqual(screen(reachable: false).rows, [
+            StatusRows.Row(labelKey: "about.phone", valueKey: "about.notConnected"),
+        ])
     }
 
     func testAboutIdentityIncludesLogoAppVersionWalletAndNetwork() {
@@ -47,14 +50,28 @@ final class StatusScreenTests: XCTestCase {
         XCTAssertTrue(content.strings.contains("XChainLogo"))
         XCTAssertTrue(content.strings.contains("about.appName"))
         XCTAssertTrue(content.strings.contains("state.version"))
-        XCTAssertTrue(content.strings.contains("about.wallet"))
-        XCTAssertTrue(content.strings.contains("about.network"))
+        XCTAssertTrue(content.strings.contains("Daily wallet"))
+        XCTAssertTrue(content.strings.contains("Mainnet"))
+        XCTAssertTrue(content.strings.contains("about.phone"))
+        XCTAssertTrue(content.strings.contains("about.connected"))
+        XCTAssertFalse(content.strings.contains("about.wallet"))
+        XCTAssertFalse(content.strings.contains("about.network"))
+        XCTAssertFalse(content.strings.contains("state.lastSync"))
+        XCTAssertFalse(content.strings.contains("state.session"))
     }
 
-    func testValueTextForFixedStates() {
-        let view = screen()
-        XCTAssertEqual(view.text(.none), "-")
-        XCTAssertEqual(view.text(.session(locked: true)), "Locked")
+    func testHideAmountsControlRemainsBelowPhoneStatus() {
+        var values: [Bool] = []
+        let view = screen(
+            hideAmounts: true,
+            onToggleHideAmounts: { values.append($0) }
+        )
+        let content = renderedContent(in: view.body)
+
+        XCTAssertTrue(view.hideAmounts)
+        XCTAssertTrue(content.strings.contains("state.hideAmounts"))
+        view.onToggleHideAmounts(false)
+        XCTAssertEqual(values, [false])
     }
 
     private func renderedContent(in value: Any) -> (strings: Set<String>, typeNames: Set<String>) {

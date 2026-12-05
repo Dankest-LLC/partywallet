@@ -76,6 +76,7 @@ import '../../i18n/locales/en/publishFile.js';
 import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g11.js';
+import '../../i18n/locales/en/screens/pinned10.js';
 import rosterStyles from './ProjectRosterForm.module.css';
 import { listActionSize, listActionSizeError } from '../utils/listActionSize.js';
 
@@ -489,7 +490,7 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
                 const idx = extractActionIndex(resp);
                 if (idx) {
                     setListActionIndex(idx);
-                    setStage('review-link'); // i18n-ignore: test/unit/routes/ProjectRosterForm.states.test.jsx pins it
+                    setStage('review-link'); // i18n-ignore: internal stage identifier
                 }
             } catch (err) {
                 // Keep polling through transient network errors.
@@ -788,7 +789,7 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
             return;
         }
         setFormError(null);
-        setStage('review-list'); // i18n-ignore: test/unit/routes/ProjectRosterForm.states.test.jsx pins it
+        setStage('review-list'); // i18n-ignore: internal stage identifier
     }
 
     // The encoder options every leg carries: the chain-required native
@@ -837,7 +838,7 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
             const txid = res?.txid || res?.broadcast?.txid;
             if (!txid) throw new Error(t('screen.projectRosterForm.listNoTxid', undefined, "List broadcast didn't return a transaction ID."));
             setMetaTxid(txid);
-            setStage('done'); // i18n-ignore: test/unit/routes/ProjectRosterForm.states.test.jsx pins it
+            setStage('done'); // i18n-ignore: internal stage identifier
         } catch (err) {
             if (isUserRejection(err)) return;
             setFormError(
@@ -857,8 +858,7 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
         if (submitting) return;
         if (!hw && !signerReady && password.length === 0) {
             setSubmitError(null);
-            // i18n-ignore: test/unit/routes/submitButtonsEnabled.test.js pins it
-            reviewErrors.validate({ 'project-roster-password': 'Enter your wallet password.' });
+            reviewErrors.validate({ 'project-roster-password': t('locked.enterYourPassword', undefined, 'Enter your wallet password.') });
             return;
         }
         if (hw && hwStatus !== 'available') return;
@@ -886,7 +886,7 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
             const txid = res?.txid || res?.broadcast?.txid;
             if (!txid) throw new Error(t('screen.projectRosterForm.listNoTxid', undefined, "List broadcast didn't return a transaction ID."));
             setListTxid(txid);
-            setStage('wait-index'); // i18n-ignore: test/unit/routes/ProjectRosterForm.states.test.jsx pins it
+            setStage('wait-index'); // i18n-ignore: internal stage identifier
         } catch (err) {
             if (isUserRejection(err)) return;
             const isBadPassword = err?.name === 'InvalidPasswordError';
@@ -911,8 +911,7 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
         if (submitting || !listActionIndex || !issueActionIndex) return;
         if (!hw && !signerReady && password.length === 0) {
             setSubmitError(null);
-            // i18n-ignore: test/unit/routes/submitButtonsEnabled.test.js pins it
-            reviewErrors.validate({ 'project-roster-password': 'Enter your wallet password.' });
+            reviewErrors.validate({ 'project-roster-password': t('locked.enterYourPassword', undefined, 'Enter your wallet password.') });
             return;
         }
         if (hw && hwStatus !== 'available') return;
@@ -950,7 +949,7 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
             const txid = res?.txid || res?.broadcast?.txid;
             if (!txid) throw new Error(t('screen.projectRosterForm.linkNoTxid', undefined, "Link broadcast didn't return a transaction ID."));
             setLinkTxid(txid);
-            setStage('done'); // i18n-ignore: test/unit/routes/ProjectRosterForm.states.test.jsx pins it
+            setStage('done'); // i18n-ignore: internal stage identifier
         } catch (err) {
             if (isUserRejection(err)) return;
             const isBadPassword = err?.name === 'InvalidPasswordError';
@@ -1159,9 +1158,8 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
                 actions={(
                     <>
                         {/* Prevent the reconciled button from submitting the compose form. */}
-                        {/* i18n-ignore: test/unit/backButtonDuplication.test.js pins this step-back label */}
-                        <Button variant="ghost" type="button" icon={<Icon.PencilIcon />} onClick={(event) => { event.preventDefault(); setStage('compose'); /* i18n-ignore: test/unit/routes/ProjectRosterForm.states.test.jsx pins it */ }} disabled={submitting}>
-                            Back to Edit
+                        <Button variant="ghost" type="button" icon={<Icon.PencilIcon />} onClick={(event) => { event.preventDefault(); setStage('compose'); /* i18n-ignore: internal stage identifier */ }} disabled={submitting}>
+                            {t('screen.projectRosterForm.backToEdit', undefined, 'Back to Edit')}
                         </Button>
                         <Button
                             type="submit"
@@ -1432,7 +1430,6 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
                 </FormAction>
             )}
             from={(
-                // i18n-ignore: test/unit/ui/helpAffordancePlacement.test.jsx pins addressHelp
                 <FromSection
                     {...formSections.bind('from')}
                     chainId={chainId}
@@ -1444,7 +1441,7 @@ export function ProjectRosterForm({ walletId, chainId: initialChainId, tick, iss
                     }}
                     networkHelp={t('projectRoster.networkHelp')}
                     address={fromAddress?.address || null}
-                    addressHelp={`Only the current owner of ${tick} can publish its official-token list.`}
+                    addressHelp={t('screen.projectRosterForm.addressHelp', { tick }, 'Only the current owner of {tick} can publish its official-token list.')}
                     onOpenPicker={() => setSourcePickerOpen(true)}
                     pickerLabel={t('send.source.choose', undefined, 'Choose source address')}
                     revealKey={revealFor('from')}

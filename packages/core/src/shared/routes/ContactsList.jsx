@@ -79,6 +79,7 @@ import '../../i18n/locales/en/verifySignature.js';
 import '../../i18n/locales/en/walletDetails.js';
 import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g13.js';
+import '../../i18n/locales/en/screens/pinned17b.js';
 
 // A right-to-left override typed into the name would reverse the text shown in
 // the field while the stored name (cleaned on save) reads in order, so the
@@ -717,8 +718,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                 const fresh = rows?.find((contact) => contact.id === active.id);
                 if (fresh) setEditVersion(fresh.updatedAt);
             }
-            // i18n-ignore: test/unit/routes/ContactsList.audit.test.jsx
-            setSubmitError(userFacingMessage(err, 'Could not save this contact. Try again.'));
+            setSubmitError(userFacingMessage(err, t('screen.ContactsList.saveFailed', undefined, 'Could not save this contact. Try again.')));
         } finally {
             submittingRef.current = false;
             setSubmitting(false);
@@ -767,8 +767,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                 showToast(undoToast);
             }
         } catch (err) {
-            // i18n-ignore: test/unit/routes/ContactsList.audit.test.jsx
-            setLoadError(userFacingMessage(err, 'Could not delete this contact. Try again.'));
+            setLoadError(userFacingMessage(err, t('screen.ContactsList.deleteFailed', undefined, 'Could not delete this contact. Try again.')));
         } finally {
             setDeleting(null);
         }
@@ -848,8 +847,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
         }
         // D-4: reject a non-address here rather than saving it as "Network: Unknown".
         if (!isValidAddressAnyNetwork(address)) {
-            // i18n-ignore: test/unit/routes/ContactsList.addresses.test.jsx
-            setAddAddrError('This is not a valid Bitcoin, Litecoin, or Dogecoin address.');
+            setAddAddrError(t('screen.ContactsList.invalidAddressEntry', undefined, 'This is not a valid Bitcoin, Litecoin, or Dogecoin address.'));
             return;
         }
         const chain = chainFor(address, addAddrChain);
@@ -946,8 +944,7 @@ export function ContactsList({ walletId, onSend, onSendMessage, onBack, scanPref
                 detail: t('screen.ContactsList.viewContact', {}, "View Contact"),
                 'export-card': t('contacts.exportCard.title'),
                 import: t('contacts.import.title'),
-                // i18n-ignore: test/unit/components/overlayScrimCoverage.test.js
-                'add-address': 'Add Address',
+                'add-address': t('routes.addressList.addAddress', undefined, 'Add Address'),
             })[mode] || t('components.contactsPickerScreen.contacts', {}, "Contacts")}
             trailing={mode === 'list' || twoPanel ? (
                 <>

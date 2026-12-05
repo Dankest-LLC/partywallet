@@ -89,6 +89,7 @@ import '../../i18n/locales/en/routes.js';
 import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g03.js';
 import '../../i18n/locales/en/screens/g11.js';
+import '../../i18n/locales/en/screens/pinned10.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/unbindForm.js';
 
@@ -177,8 +178,7 @@ function artworkFileType(file) {
         || /\.(svg|json|txt)$/i.test(file.name || '');
     return accepted
         ? meta
-        // i18n-ignore: test/unit/routes/PublishForms.fileReplacement.test.jsx
-        : { ...meta, error: 'That file type is not accepted for artwork. Choose an image, audio file, SVG, JSON, or text file.' };
+        : { ...meta, error: t('screen.AttachContentForm.artworkTypeInvalid', undefined, 'That file type is not accepted for artwork. Choose an image, audio file, SVG, JSON, or text file.') };
 }
 
 // Protocol coin tickers for the LINK serialization (same map as
@@ -739,12 +739,10 @@ export function AttachContentForm({ walletId, chainId, tick, issuerAddress = nul
         reader.onload = () => {
             if (readId !== fileReadIdRef.current) return;
             if (reader.result instanceof ArrayBuffer) acceptFile(file, reader.result);
-            // i18n-ignore: test/unit/routes/PublishForms.fileReplacement.test.jsx
-            else refuse('artwork', 'Could not read that file.');
+            else refuse('artwork', t('screen.pinned10.fileReadFailed', undefined, 'Could not read that file.'));
         };
         reader.onerror = () => {
-            // i18n-ignore: test/unit/routes/PublishForms.fileReplacement.test.jsx
-            if (readId === fileReadIdRef.current) refuse('artwork', 'Could not read that file.');
+            if (readId === fileReadIdRef.current) refuse('artwork', t('screen.pinned10.fileReadFailed', undefined, 'Could not read that file.'));
         };
         reader.readAsArrayBuffer(file);
     }, [acceptFile, attachmentLimitFor, largerArtworkAdvice, selectedSingleCap]);
@@ -816,8 +814,7 @@ export function AttachContentForm({ walletId, chainId, tick, issuerAddress = nul
             return;
         }
         if (fileParams.TITLE.length > MAX_TITLE_LENGTH) {
-            // i18n-ignore: test/unit/routes/AttachContentForm.audit.test.jsx pins this copy
-            refuse('artwork', `Title cannot be longer than ${MAX_TITLE_LENGTH} characters.`);
+            refuse('artwork', t('screen.AttachContentForm.titleTooLong', { max: MAX_TITLE_LENGTH }, 'Title cannot be longer than {max} characters.'));
             return;
         }
         const memoTooLong = memoLengthError(fileParams.MEMO);
@@ -841,8 +838,7 @@ export function AttachContentForm({ walletId, chainId, tick, issuerAddress = nul
             descriptor.coin,
             descriptor.networkKind,
         )) {
-            // i18n-ignore: test/unit/routes/AttachContentForm.audit.test.jsx pins this copy
-            refuse('from', 'The selected signing address is not valid for this network.');
+            refuse('from', t('screen.AttachContentForm.invalidSigningAddress', undefined, 'The selected signing address is not valid for this network.'));
             return;
         }
         setGenesisRefreshing(true);
@@ -916,7 +912,7 @@ export function AttachContentForm({ walletId, chainId, tick, issuerAddress = nul
         if (submitting || multipartPanel.running || !fileMeta || !fileParams) return;
         if (!hw && !signerReady && password.length === 0) {
             setSubmitError(null);
-            reviewErrors.validate({ 'attach-content-password': 'Enter your wallet password.' }); // i18n-ignore: test/unit/routes/submitButtonsEnabled.test.js
+            reviewErrors.validate({ 'attach-content-password': t('locked.enterYourPassword', undefined, 'Enter your wallet password.') });
             return;
         }
         if (hw && hwStatus !== 'available') return;
@@ -936,8 +932,7 @@ export function AttachContentForm({ walletId, chainId, tick, issuerAddress = nul
                 bytes = new Uint8Array(await fileMeta.file.arrayBuffer());
                 setFileMeta({ ...fileMeta, bytes });
             } catch {
-                // i18n-ignore: test/unit/routes/PublishForms.fileReplacement.test.jsx
-                setSubmitError('Could not read that file.');
+                setSubmitError(t('screen.pinned10.fileReadFailed', undefined, 'Could not read that file.'));
                 return;
             }
         }
@@ -987,7 +982,7 @@ export function AttachContentForm({ walletId, chainId, tick, issuerAddress = nul
         if (submitting || !fileActionIndex || !issueActionIndex) return;
         if (!hw && !signerReady && password.length === 0) {
             setSubmitError(null);
-            reviewErrors.validate({ 'attach-content-password': 'Enter your wallet password.' }); // i18n-ignore: test/unit/routes/submitButtonsEnabled.test.js
+            reviewErrors.validate({ 'attach-content-password': t('locked.enterYourPassword', undefined, 'Enter your wallet password.') });
             return;
         }
         if (hw && hwStatus !== 'available') return;
