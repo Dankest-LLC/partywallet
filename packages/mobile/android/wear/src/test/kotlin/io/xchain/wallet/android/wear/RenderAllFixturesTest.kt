@@ -85,7 +85,8 @@ class RenderAllFixturesTest {
                 val unclippedAmounts = when {
                     amounts.isNotEmpty() -> amounts
                     amountTextKey != null -> listOf(fallbackAmount)
-                    else -> listOf("⚙")
+                    // With no amount at all, the header's Coins control must still render whole.
+                    else -> listOf("Coins")
                 }
                 val scrollableAmounts = if (amountTextKey != null && amountTextKey in tokenTextKeys) {
                     tokenAmounts + fallbackAmount
@@ -112,7 +113,7 @@ class RenderAllFixturesTest {
         renderCase(
             "w1",
             "snapshot-null.json",
-            unclippedTexts = listOf("⚙"),
+            unclippedTexts = listOf("Coins"),
             scrollableTexts = emptyList(),
         ) {
             BalancesScreen(
@@ -202,15 +203,10 @@ class RenderAllFixturesTest {
     fun rendersStatusWithEverySnapshotAtBothSizes() {
         fixtures("snapshot-").forEach { fixture ->
             val snapshot = json.decodeFromString<Snapshot>(fixture.readText())
-            val rows = StatusRows.rows(
-                true,
-                snapshot.balancesAt,
-                snapshot.session,
-                false,
-                "0.06 XCP",
-            )
-            renderCase("w8", fixture.name, unclippedTexts = listOf("0.06 XCP")) {
-                StatusScreen(rows, {}, snapshot.builtAt, ::text)
+            // About replaced Status; it still renders every snapshot's wallet and network.
+            val network = StatusRows.networkName(snapshot.network?.kind)
+            renderCase("w8", fixture.name, unclippedTexts = listOf("Version 0.06", network)) {
+                StatusScreen(true, false, "0.06", snapshot.walletName, network, {}, ::text)
             }
         }
     }

@@ -4,11 +4,23 @@
 package io.xchain.wallet.android.wear.ui
 
 import android.app.Activity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,10 +35,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.itemsIndexed
-import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Text
 import io.xchain.wallet.android.wear.R
 import io.xchain.wallet.android.wear.sync.WatchRequestActions
@@ -88,33 +98,48 @@ internal fun AlertDetailScreen(
         ?.distinct()
         ?.associateWith { key -> text(key) }
         .orEmpty()
-    TransformingLazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val state = rememberTransformingLazyColumnState()
+    MenuColumn(state) {
         item {
-            Text(
-                familyGlyph(family),
-                modifier = Modifier.semantics {
-                    contentDescription = AlertFamilyIcon.phoneIcon(family)
-                },
-            )
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(44.dp).background(D5.Teal.copy(alpha = 0.22f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        familyGlyph(family),
+                        style = d5Style(22.sp, FontWeight.Bold, D5.Teal),
+                        modifier = Modifier.semantics {
+                            contentDescription = AlertFamilyIcon.phoneIcon(family)
+                        },
+                    )
+                }
+            }
         }
         if (alert == null) {
-            item { Text(text("w4.title")) }
+            item {
+                Text(
+                    text("w4.title"),
+                    style = d5Style(17.sp, FontWeight.Bold),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         } else {
             val time = formatAt(alert.at)
             item {
                 Column(
-                    modifier = Modifier.semantics(mergeDescendants = true) {
+                    modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
                         contentDescription = AccessibilityLabels.alertDetail(alert, time)
                     },
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Text(alert.title)
-                    alert.body?.let { Text(it) }
-                    Text(time)
+                    Text(alert.title, style = d5Style(16.sp, FontWeight.Bold), textAlign = TextAlign.Center)
+                    alert.body?.let {
+                        Text(it, style = d5Style(12.sp, color = D5.Secondary), textAlign = TextAlign.Center)
+                    }
+                    Text(time, style = d5Style(10.sp, color = D5.Tertiary), textAlign = TextAlign.Center)
                 }
             }
         }
@@ -127,34 +152,50 @@ internal fun AlertDetailScreen(
                     },
                 ) {
                     line.label?.let {
-                        Text(resolve(it, text, formatAt), style = MaterialTheme.typography.labelSmall)
+                        Text(resolve(it, text, formatAt), style = d5Style(10.sp, color = D5.Secondary))
                     }
-                    Text(resolve(line.value, text, formatAt))
+                    Text(resolve(line.value, text, formatAt), style = d5Style(13.sp, FontWeight.SemiBold))
                 }
             }
         }
         item {
-            Button(
-                onClick = {
-                    onOpenOnPhone()
-                    confirmationGeneration += 1
-                    confirmationVisible = true
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(text("w4.openOnPhone"))
+            ActionPill(text("w4.openOnPhone"), Glyph.PHONE) {
+                onOpenOnPhone()
+                confirmationGeneration += 1
+                confirmationVisible = true
             }
         }
         if (confirmationVisible) {
-            item { Text(text("w4.checkYourPhone")) }
-        }
-        if (request != null) {
             item {
-                Button(onClick = onDismissRequest, modifier = Modifier.fillMaxWidth()) {
-                    Text(dismissLabel)
-                }
+                Text(
+                    text("w4.checkYourPhone"),
+                    style = d5Style(12.sp, color = D5.Secondary),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
+        if (request != null) {
+            item { ActionPill(dismissLabel, null, onDismissRequest) }
+        }
+    }
+}
+
+/** A Design 5 action capsule, as the Apple Watch's Open on phone button. */
+@Composable
+private fun ActionPill(label: String, glyph: Glyph?, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(50))
+            .background(D5.ModePill)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        glyph?.let { GlyphIcon(it, D5.Primary, 13.dp) }
+        Text(label, style = d5Style(13.sp, FontWeight.Bold))
     }
 }
 

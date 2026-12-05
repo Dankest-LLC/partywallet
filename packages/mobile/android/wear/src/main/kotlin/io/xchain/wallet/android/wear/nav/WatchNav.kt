@@ -27,6 +27,8 @@ import io.xchain.wallet.android.wear.nav.WatchScreenGraph.Screen
 import io.xchain.wallet.android.wear.ui.AlertDetailScreen
 import io.xchain.wallet.android.wear.ui.AlertsPresenter
 import io.xchain.wallet.android.wear.ui.AlertsScreen
+import io.xchain.wallet.android.wear.ui.AmountsChoiceScreen
+import io.xchain.wallet.android.wear.ui.BalanceCoin
 import io.xchain.wallet.android.wear.ui.BalancesDisplay
 import io.xchain.wallet.android.wear.ui.BalancesPresenter
 import io.xchain.wallet.android.wear.ui.BalancesScreen
@@ -107,23 +109,27 @@ internal fun WatchNav(
                 BalancesPresenter.present(shown, mode, phoneReachable, now),
                 onToken = actions::tokenDetail,
                 onMenu = actions::menu,
+                hidden = redaction.redacted,
             )
         },
         menu = { actions ->
             val requestId = snapshot?.request?.id.orEmpty()
             WatchMenuScreen(
                 mode = mode,
-                isTestNetwork = isTest,
                 unread = alerts.rows.count { it.unread },
                 waiting = if (requestId.isEmpty()) 0 else 1,
+                walletName = snapshot?.walletName.orEmpty(),
                 onReceive = actions::receive,
                 onAlerts = actions::alerts,
                 onRequests = { if (requestId.isNotEmpty()) actions.alertDetail(requestId) },
-                onModeChange = { selected ->
-                    if (selected != mode) mode = prefs.toggleUnits(unitDefault, isTest)
-                },
-                onStatus = actions::status,
+                onAmounts = actions::amounts,
+                onAbout = actions::status,
             )
+        },
+        amounts = {
+            AmountsChoiceScreen(mode = mode, isTestNetwork = isTest) { selected ->
+                if (selected != mode) mode = prefs.toggleUnits(unitDefault, isTest)
+            }
         },
         tokenDetail = { id ->
             snapshot?.rows?.firstOrNull { it.id == id }?.let { row ->
@@ -158,18 +164,15 @@ internal fun WatchNav(
         receive = { ReceiveScreen(snapshot?.receive.orEmpty()) },
         status = {
             StatusScreen(
-                StatusRows.rows(
-                    phoneReachable,
-                    snapshot?.balancesAt,
-                    snapshot?.session,
-                    hideAmounts,
-                    appVersion,
-                ),
+                reachable = phoneReachable,
+                hideAmounts = hideAmounts,
+                appVersion = appVersion,
+                walletName = snapshot?.walletName.orEmpty(),
+                networkName = StatusRows.networkName(snapshot?.network?.kind),
                 onHideAmountsChange = {
                     hideAmounts = it
                     prefs.hideAmounts = it
                 },
-                now = now,
             )
         },
         notSetUp = {
@@ -185,6 +188,7 @@ internal class WatchNavActions(private val navigate: (String) -> Unit) {
     fun alertDetail(id: String) = navigate(WatchNavRoutes.alertDetail(id))
     fun receive() = navigate(Screen.RECEIVE.route())
     fun status() = navigate(Screen.STATUS.route())
+    fun amounts() = navigate(AMOUNTS_ROUTE)
 }
 
 @Composable
@@ -192,6 +196,7 @@ internal fun WatchNavGraph(
     startDestination: String,
     balances: @Composable (WatchNavActions) -> Unit,
     menu: @Composable (WatchNavActions) -> Unit,
+    amounts: @Composable () -> Unit = {},
     tokenDetail: @Composable (String?) -> Unit,
     alerts: @Composable (WatchNavActions) -> Unit,
     alertDetail: @Composable (String?) -> Unit,
@@ -204,6 +209,7 @@ internal fun WatchNavGraph(
     SwipeDismissableNavHost(navController = nav, startDestination = startDestination) {
         composable(Screen.BALANCES.route()) { balances(actions) }
         composable(MENU_ROUTE) { menu(actions) }
+        composable(AMOUNTS_ROUTE) { amounts() }
         composable(WatchNavRoutes.pattern(Screen.TOKEN_DETAIL)) { entry ->
             tokenDetail(entry.arguments?.getString(WatchNavRoutes.TOKEN_ID_ARG))
         }
@@ -223,12 +229,16 @@ internal fun BalancesDestination(
     display: BalancesDisplay,
     onToken: (String) -> Unit,
     onMenu: () -> Unit,
+    hidden: Boolean = snapshot.hidden,
     text: @Composable (String) -> String = ::balancesText,
 ) = BalancesScreen(
     display = display,
     onMenu = onMenu,
     onLineClick = { index -> snapshot.rows.getOrNull(index)?.let { onToken(it.id) } },
+    coins = snapshot.rows.map { BalanceCoin(it.tick, it.tickerColor, it.chainId, it.changeText) },
+    hidden = hidden,
     text = text,
 )
 
 private const val MENU_ROUTE = "menu"
+private const val AMOUNTS_ROUTE = "amounts"

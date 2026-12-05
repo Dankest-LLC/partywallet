@@ -72,7 +72,7 @@ class BalancesScreenTest {
         assertTrue(
             Regex(
                 """rotaryScrollableBehavior\s*=\s*""" +
-                    """RotaryScrollableDefaults\.behavior\(state\)""",
+                    """RotaryScrollableDefaults\.behavior\(listState\)""",
             ).containsMatchIn(source),
         )
     }
@@ -109,6 +109,16 @@ class BalancesScreenTest {
     @Composable
     private fun text(key: String): String = mapOf(
         "w1.menu" to "Menu",
+        "state.amountHidden" to "Amount hidden",
+        "state.locked" to "Locked on phone",
+        "state.stale24h" to "Open XChain Wallet on your phone to refresh",
+        "state.unreachable" to "Phone not in range",
+        "w1.coinPosition" to "{n} of {total}",
+        "w1.coins" to "Coins",
+        "w1.list" to "List",
+        "w1.showCoins" to "Show one coin at a time",
+        "w1.showList" to "Show the list",
+        "w1.walletTotal" to "Wallet total",
     ).getValue(key)
 
     private fun repoFile(path: String): File {
