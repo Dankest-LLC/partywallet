@@ -9,7 +9,7 @@ import XCTest
 final class BalancesScreenTests: XCTestCase {
     func testRenderedBodyContainsOnlyHeaderTokenRowsAndGearMenu() {
         let screen = make(inbox: [item("alert", read: false)])
-        let content = renderedContent(in: screen.body)
+        let content = renderedContent(in: screen.listBody)
 
         XCTAssertTrue(content.typeNames.contains { $0.contains("DigitalCrown") })
         XCTAssertTrue(content.typeNames.contains { $0.contains("List") })
@@ -17,7 +17,7 @@ final class BalancesScreenTests: XCTestCase {
         XCTAssertEqual(Set(content.selections.map(\.id)), ["r1", "r2"])
         XCTAssertTrue(content.strings.contains("$8.00"))
         XCTAssertTrue(content.strings.contains("gearshape.fill"))
-        XCTAssertTrue(content.strings.contains("square.grid.2x2"))
+        XCTAssertTrue(content.strings.contains("circle.grid.2x2.fill"))
         XCTAssertTrue(content.strings.contains("w1.walletTotal"))
         XCTAssertTrue(content.strings.contains("w1.coins"))
         XCTAssertTrue(content.strings.contains("w1.showCoins"))

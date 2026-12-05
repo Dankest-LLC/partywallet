@@ -26,37 +26,24 @@ final class BalanceRowViewTests: XCTestCase {
         let icon = BalanceRowIcon(
             chainId: "ethereum-mainnet",
             tick: "X",
-            tickerColor: "#3366CC"
+            tickerColor: "#112244"
         )
         let discOnly = BalanceRowIcon(
             chainId: "ethereum-mainnet",
             tick: "X",
-            tickerColor: "#3366CC",
+            tickerColor: "#112244",
             rendering: .discOnly
         )
         let rendered = try renderPixels(icon)
         let control = try renderPixels(discOnly)
 
         XCTAssertTrue(hasNearWhiteCenterPixel(rendered))
-        XCTAssertFalse(hasNearWhiteCenterPixel(control))
 
-        let ringPoint = (x: rendered.width / 2, y: 3)
-        let renderedRing = rendered.pixel(x: ringPoint.x, y: ringPoint.y)
-        let controlRing = control.pixel(x: ringPoint.x, y: ringPoint.y)
-        XCTAssertGreaterThan(colorDistance(renderedRing, controlRing), 60)
-        let expectedFill: RGBA = (51, 102, 204, 255)
-        XCTAssertLessThan(colorDistance(controlRing, expectedFill), 24)
+        XCTAssertTrue(hasBrightOuterRing(rendered))
+        XCTAssertFalse(hasBrightOuterRing(control))
 
-        let pipPoint = (x: 48, y: 48)
         let expectedPip: RGBA = (48, 242, 68, 255)
-        XCTAssertLessThan(
-            colorDistance(rendered.pixel(x: pipPoint.x, y: pipPoint.y), expectedPip),
-            40
-        )
-        XCTAssertGreaterThan(
-            colorDistance(control.pixel(x: pipPoint.x, y: pipPoint.y), expectedPip),
-            80
-        )
+        XCTAssertTrue(hasLowerRightPixel(rendered, near: expectedPip, tolerance: 40))
     }
 
     func testSmallRowStacksNameOverUnpricedAmount() {
@@ -109,7 +96,7 @@ final class BalanceRowViewTests: XCTestCase {
                 height: BalanceRowRules.iconPoints
             )
         )
-        renderer.scale = 2
+        renderer.scale = 3
         let image = try XCTUnwrap(renderer.cgImage)
         let width = image.width
         let height = image.height
@@ -144,6 +131,43 @@ final class BalanceRowViewTests: XCTestCase {
                 return pixel.red > 225 && pixel.green > 225 && pixel.blue > 225
             }
         }
+    }
+
+    private func hasBrightOuterRing(_ image: RenderedPixels) -> Bool {
+        let centerX = image.width / 2
+        let centerY = image.height / 2
+        let radius = min(image.width, image.height) / 2
+        let bandStart = centerX + Int(Double(radius) * 0.25)
+        let bandEnd = centerX + Int(Double(radius) * 0.55)
+        let outerStart = centerX + Int(Double(radius) * 0.60)
+        let outerEnd = min(centerX + radius - 1, image.width - 1)
+        let darkestBand = (bandStart ... bandEnd)
+            .map { luminance(image.pixel(x: $0, y: centerY)) }
+            .min() ?? 255
+        let brightestOuter = (outerStart ... outerEnd)
+            .map { luminance(image.pixel(x: $0, y: centerY)) }
+            .max() ?? 0
+        return brightestOuter >= darkestBand + 30
+    }
+
+    private func hasLowerRightPixel(
+        _ image: RenderedPixels,
+        near expected: RGBA,
+        tolerance: Int
+    ) -> Bool {
+        let xStart = image.width * 2 / 3
+        let yStart = image.height * 2 / 3
+        return (yStart ..< image.height).contains { y in
+            (xStart ..< image.width).contains { x in
+                colorDistance(image.pixel(x: x, y: y), expected) < tolerance
+            }
+        }
+    }
+
+    private func luminance(_ pixel: RGBA) -> Int {
+        (2_126 * Int(pixel.red)
+            + 7_152 * Int(pixel.green)
+            + 722 * Int(pixel.blue)) / 10_000
     }
 
     private func colorDistance(

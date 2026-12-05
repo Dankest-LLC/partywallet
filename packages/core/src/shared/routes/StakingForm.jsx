@@ -1673,7 +1673,6 @@ export function StakingForm({
         );
     }
 
-    // i18n-ignore: test/unit/ui/pageTemplates.test.jsx
     if (stage === 'done' && result) {
         const txid = result?.txid || result?.tx_hash;
         // A queued result is SIGNED and not broadcast. The confirm pipeline
@@ -1698,7 +1697,6 @@ export function StakingForm({
                 </FormPage>,
             );
         }
-        // i18n-ignore: test/unit/ui/pageTemplates.test.jsx
         return wrap(
             <FormPage
                 label={t('screen.StakingForm.actionResult', { resultNoun: titleCase(cfg.resultNoun) }, '{resultNoun} result')}

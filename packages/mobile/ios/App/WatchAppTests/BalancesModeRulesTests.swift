@@ -30,9 +30,72 @@ final class BalancesModeRulesTests: XCTestCase {
         XCTAssertEqual(BalancesModeRules.stripWindow(index: 2, count: 3), [0, 1, 2])
     }
 
+    func testStripSlotsStayOnScreen() throws {
+        let slotWidth = 26.0
+        let screenWidth = 176.0
+
+        for selectedIndex in [0, 1, 2, 25, 48, 49] {
+            let visible = BalancesModeRules.stripWindow(
+                index: selectedIndex,
+                count: 50,
+                width: 7
+            )
+            let selectedSlot = try XCTUnwrap(visible.firstIndex(of: selectedIndex))
+            let centers = visible.indices.map { slot in
+                BalancesModeRules.stripSlotX(
+                    slot: slot,
+                    selected: selectedSlot,
+                    visible: visible.count,
+                    slotWidth: slotWidth,
+                    screenWidth: screenWidth
+                )
+            }
+
+            for center in centers {
+                XCTAssertGreaterThanOrEqual(center - slotWidth / 2, 0)
+                XCTAssertLessThanOrEqual(center + slotWidth / 2, screenWidth)
+            }
+
+            if selectedIndex == 25 {
+                XCTAssertEqual(centers[selectedSlot], screenWidth / 2, accuracy: 0.001)
+            }
+        }
+
+        let startCenters = stripCenters(
+            selectedIndex: 0,
+            slotWidth: slotWidth,
+            screenWidth: screenWidth
+        )
+        let endCenters = stripCenters(
+            selectedIndex: 49,
+            slotWidth: slotWidth,
+            screenWidth: screenWidth
+        )
+        XCTAssertEqual(startCenters[0], slotWidth / 2, accuracy: 0.001)
+        XCTAssertEqual(endCenters[6], screenWidth - slotWidth / 2, accuracy: 0.001)
+    }
+
     func testKeepYourPlaceRoundTrip() {
         let coin = BalancesModeRules.coinIndex(forListPosition: 17, count: 50)
         XCTAssertEqual(coin, 17)
         XCTAssertEqual(BalancesModeRules.listPosition(forCoin: coin), 17)
+    }
+
+    private func stripCenters(
+        selectedIndex: Int,
+        slotWidth: Double,
+        screenWidth: Double
+    ) -> [Double] {
+        let visible = BalancesModeRules.stripWindow(index: selectedIndex, count: 50, width: 7)
+        let selectedSlot = visible.firstIndex(of: selectedIndex) ?? 0
+        return visible.indices.map { slot in
+            BalancesModeRules.stripSlotX(
+                slot: slot,
+                selected: selectedSlot,
+                visible: visible.count,
+                slotWidth: slotWidth,
+                screenWidth: screenWidth
+            )
+        }
     }
 }

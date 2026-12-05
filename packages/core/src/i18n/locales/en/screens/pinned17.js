@@ -4,6 +4,7 @@
 import { addEnglish } from '../../../store.js';
 
 const messages = {
+    'screen.BatchComposerForm.batchBroadcast': 'Batch broadcast',
     'screen.CoinpayForm.expiredDoNotPay': 'Expired, do not pay',
     'screen.CoinpayForm.expiryLossWarning': 'This payment must confirm before the payment deadline. If it confirms after the deadline, the coin is still sent but you do not receive the tokens.',
     'screen.CoinpayForm.invalidPayingAddressError': 'The paying address is not valid for this network. Return to Payments due and refresh.',

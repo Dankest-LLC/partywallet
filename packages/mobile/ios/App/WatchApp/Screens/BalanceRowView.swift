@@ -129,8 +129,7 @@ struct BalanceRowIcon: View {
     var size: Double { BalanceRowRules.iconPoints }
 
     var tokenColor: Color {
-        let rgb = TokenGlyph.rgb(hex: tickerColor)
-        return rgb.map { Color(red: $0.r, green: $0.g, blue: $0.b) } ?? .gray
+        CoinArtInk(hex: tickerColor).glow
     }
 
     var chainPipHueDegrees: Int {
@@ -138,71 +137,46 @@ struct BalanceRowIcon: View {
     }
 
     var body: some View {
-        BalanceRowCoinRing(
-            tick: tick,
-            tickerColor: tickerColor,
-            chainPipHueDegrees: chainPipHueDegrees,
-            rendering: rendering
-        )
-        .accessibilityHidden(true)
-    }
-}
-
-struct BalanceRowCoinRing: View {
-    let tick: String
-    let tickerColor: String
-    let chainPipHueDegrees: Int
-    let rendering: BalanceRowCoinRendering
-
-    private var colors: (fill: Color, ring: Color) {
-        guard let rgb = TokenGlyph.rgb(hex: tickerColor) else {
-            return (.gray, .white.opacity(0.8))
-        }
-        return (
-            Color(red: rgb.r, green: rgb.g, blue: rgb.b),
-            Color(
-                red: rgb.r + (1 - rgb.r) * 0.45,
-                green: rgb.g + (1 - rgb.g) * 0.45,
-                blue: rgb.b + (1 - rgb.b) * 0.45
-            )
-        )
-    }
-
-    var body: some View {
-        let palette = colors
         ZStack {
-            Circle().fill(palette.fill)
-            if rendering == .complete {
-                Circle()
-                    .strokeBorder(palette.ring, lineWidth: BalanceRowRules.iconRingPoints)
-                Text(TokenGlyph.letter(tick: tick))
-                    .font(.system(
-                        size: BalanceRowRules.iconPoints * 0.38,
-                        weight: .black,
-                        design: .rounded
-                    ))
-                    .foregroundStyle(.white)
+            switch rendering {
+            case .complete:
+                CoinArt(
+                    tick: TokenGlyph.letter(tick: tick),
+                    tickerColor: tickerColor,
+                    diameter: CGFloat(BalanceRowRules.iconPoints)
+                )
+            case .discOnly:
+                ZStack {
+                    Circle().fill(rawTokenColor)
+                    Text(TokenGlyph.letter(tick: tick))
+                        .font(.system(
+                            size: BalanceRowRules.iconPoints * 0.38,
+                            weight: .black,
+                            design: .rounded
+                        ))
+                        .foregroundStyle(.white)
+                }
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if rendering == .complete {
-                Circle()
-                    .fill(Color(
-                        hue: Double(chainPipHueDegrees) / 360,
-                        saturation: 0.8,
-                        brightness: 0.95
-                    ))
-                    .stroke(.black, lineWidth: 1)
-                    .frame(
-                        width: BalanceRowRules.chainPipPoints,
-                        height: BalanceRowRules.chainPipPoints
-                    )
-            }
+            Circle()
+                .fill(Color(
+                    hue: Double(chainPipHueDegrees) / 360,
+                    saturation: 0.8,
+                    brightness: 0.95
+                ))
+                .stroke(.black, lineWidth: 1)
+                .frame(
+                    width: BalanceRowRules.chainPipPoints,
+                    height: BalanceRowRules.chainPipPoints
+                )
         }
         .frame(width: BalanceRowRules.iconPoints, height: BalanceRowRules.iconPoints)
-        .shadow(
-            color: rendering == .complete ? palette.ring.opacity(0.55) : .clear,
-            radius: rendering == .complete ? 4 : 0
-        )
+        .accessibilityHidden(true)
+    }
+
+    private var rawTokenColor: Color {
+        let rgb = TokenGlyph.rgb(hex: tickerColor)
+        return rgb.map { Color(red: $0.r, green: $0.g, blue: $0.b) } ?? .gray
     }
 }

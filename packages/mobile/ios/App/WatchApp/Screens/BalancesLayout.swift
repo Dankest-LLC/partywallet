@@ -5,6 +5,11 @@ import Foundation
 
 enum BalancesLayout {
     static let rowLimit = 50
+    static let listRowMinimumHeight: CGFloat = 41.5
+    static let listRowVerticalInset: CGFloat = 2.5
+    static let listRowContentPadding: CGFloat = 2
+    static let listRowTrailingInset: CGFloat = 3
+    static let listGlowWidth: CGFloat = 44
 
     enum Item: Equatable {
         case request

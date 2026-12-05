@@ -14,6 +14,7 @@ const messages = {
     'screen.SweepForm.memoInvalidCharacters': '备注不能包含“|”或“;”。',
     'screen.SweepForm.recoverKeysFailed': '无法恢复解锁密钥。请检查网络连接，然后重试。',
     'screen.SweepForm.sweepDetails': '归集详情',
+    'screen.AdvancedActionsForm.signerModeUnavailable': '此钱包处于签名器模式，因此无法使用高级操作。请使用“签署交易”为只读钱包中的未签名交易签名。钱包模式显示在“钱包详情”中。',
 };
 
 export default messages;
