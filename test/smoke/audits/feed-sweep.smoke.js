@@ -473,6 +473,29 @@ function clientVerdict(pointerText, manifests, artifacts) {
         'a manifest with no detached signature beside it is not verified');
 }
 
+if (process.platform !== 'win32') {
+    const fifo = join(root, 'signature.fifo');
+    const made = spawnSync('mkfifo', [fifo]);
+    assert.equal(made.status, 0, made.stderr && made.stderr.toString());
+    let called = false;
+    assert.equal(verifyManifestSignature('bytes', fifo, 'ABCD', () => {
+        called = true;
+        return { stdout: '', status: 1 };
+    }), 'bad', 'a named-pipe signature is refused');
+    assert.equal(called, false, 'gpg is not started for a named-pipe signature');
+
+    let options = null;
+    const regular = join(root, 'signature.asc');
+    writeFileSync(regular, 'signature');
+    verifyManifestSignature('bytes', regular, 'ABCD', (command, args, opts) => {
+        options = opts;
+        return { error: Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' }) };
+    });
+    assert.ok(Number.isFinite(options.timeout) && options.timeout > 0,
+        'gpg verification has a finite timeout');
+    assert.equal(options.killSignal, 'SIGKILL', 'a timed-out gpg process is forcefully stopped');
+}
+
 // ------------------------------------------------------------ manifests
 
 {
