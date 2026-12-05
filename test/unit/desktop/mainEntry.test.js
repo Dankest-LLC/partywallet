@@ -1632,7 +1632,8 @@ describe('desktop main-process failure boundaries', () => {
 
         expect(() => app.listeners.get('open-url')(
             { preventDefault: vi.fn() },
-            'xchain:BTC/send?to=address',
+            // PartyWallet fork seam: drive the OS boundary with a claimed scheme.
+            'partywallet:BTC/send?to=address',
         )).not.toThrow();
         expect(onError).toHaveBeenCalledExactlyOnceWith(failure);
     });

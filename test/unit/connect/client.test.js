@@ -136,7 +136,8 @@ describe('chooser and remembered pick', () => {
         const { client, win, body } = setup();
         client.request('login', {});
         body.children[0].children.find((c) => c.dataset.pick === 'app').handlers.click();
-        expect(win.location.assign.mock.calls[0][0]).toMatch(/^xchain:request\?v=1&req=/);
+        // PartyWallet fork seam: launch the branded request scheme.
+        expect(win.location.assign.mock.calls[0][0]).toMatch(/^partywallet:request\?v=1&req=/);
     });
 });
 

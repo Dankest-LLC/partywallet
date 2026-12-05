@@ -12,12 +12,10 @@
 //
 // Two-tier model the user signed off on:
 //
-//   Tier 1: `xchain:`
-//     Claimed unconditionally on every launch. No conflict with
-//     existing wallets; XChain-branded. `setAsDefaultProtocolClient`
-//     is safe to call repeatedly; the OS updates the handler if needed.
+//   Tier 1: PartyWallet and its four compatibility aliases.
+//     Claimed unconditionally on every launch.
 //
-//   Tier 2: `bitcoin:`, `litecoin:`, `dogecoin:`
+//   Tier 2: `bitcoin:`, `dogecoin:`
 //     electron-builder's `protocols` config declares them at install
 //     time (so the OS knows we CAN handle them). At runtime we only
 //     call `setAsDefaultProtocolClient` if the user has opted in via
@@ -43,16 +41,24 @@
 
 import { parseBip21Uri, InvalidBip21Error } from '@xchain-wallet/core/uri/bip21.js';
 import { parseXchainUri, hardenUriIntentText } from '@xchain-wallet/core/uri/xchainUri.js';
+// PartyWallet fork seam: source OS protocol claims and aliases from the fork layer.
+import {
+    PARTY_ALWAYS_CLAIMED,
+    PARTY_APP_SCHEME,
+    PARTY_PAYMENT_SCHEMES,
+    toUpstreamXchainLink,
+} from '../../party/src/links/partySchemes.js';
+import { parseFreewalletLink } from '../../party/src/links/freewalletLinks.js';
 import { reportMainFailure } from './errorBoundary.js';
 import { focusWindow, showWindow } from './testFocus.js';
 
 /** URI schemes the app is allowed to claim. */
-export const TIER_1_SCHEME = 'xchain';
-export const TIER_2_SCHEMES = Object.freeze(['bitcoin', 'litecoin', 'dogecoin']);
-export const ALL_SCHEMES = Object.freeze([TIER_1_SCHEME, ...TIER_2_SCHEMES]);
+export const TIER_1_SCHEMES = PARTY_ALWAYS_CLAIMED;
+export const TIER_2_SCHEMES = PARTY_PAYMENT_SCHEMES;
+export const ALL_SCHEMES = Object.freeze([...TIER_1_SCHEMES, ...TIER_2_SCHEMES]);
 
 /**
- * Claim the unconditional Tier-1 scheme (`xchain:`) + any Tier-2
+ * Claim the unconditional Tier-1 schemes plus any Tier-2
  * schemes the user has opted into. Called once on `app.whenReady`.
  *
  * @param {import('electron').App} app
@@ -63,7 +69,9 @@ export function registerProtocolClients(app, opts = {}) {
     if (!app || typeof app.setAsDefaultProtocolClient !== 'function') {
         throw new Error('registerProtocolClients: invalid Electron app handle');
     }
-    app.setAsDefaultProtocolClient(TIER_1_SCHEME);
+    for (const scheme of TIER_1_SCHEMES) {
+        app.setAsDefaultProtocolClient(scheme);
+    }
 
     const optedIn = new Set(opts.optedInSchemes ?? []);
     for (const scheme of TIER_2_SCHEMES) {
@@ -177,7 +185,7 @@ export function classifyDeepLink(url) {
     const scheme = url.slice(0, colon).toLowerCase();
     if (!ALL_SCHEMES.includes(scheme)) return null;
 
-    if (scheme === TIER_1_SCHEME) {
+    if (scheme === PARTY_APP_SCHEME) {
         // §47.4 / G145: parse the URI into an actionable intent so the
         // renderer doesn't have to re-classify. Falls back to `parsed: null`
         // when the parser returns `kind: 'unknown'` so the renderer can
@@ -188,11 +196,20 @@ export function classifyDeepLink(url) {
         // the intent goes out over IPC. The renderer re-parses `raw` with
         // its own chain registry and hardens again, so neither side has
         // to trust the other's copy.
-        const intent = hardenUriIntentText(parseXchainUri(url));
+        const intent = hardenUriIntentText(parseXchainUri(toUpstreamXchainLink(url)));
         return {
             scheme,
             raw: url,
             parsed: intent.kind === 'unknown' ? null : intent,
+        };
+    }
+
+    if (TIER_1_SCHEMES.includes(scheme)) {
+        const intent = hardenUriIntentText(parseFreewalletLink(url));
+        return {
+            scheme,
+            raw: url,
+            parsed: !intent || intent.kind === 'unknown' ? null : intent,
         };
     }
 

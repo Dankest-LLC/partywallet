@@ -23,7 +23,7 @@
 //     cloud key adapter, selected by WIN_CSC_SUBJECT_NAME; macOS signs when
 //     CSC_LINK + CSC_KEY_PASSWORD (or equivalents) are set.
 //   - URI schemes registered at install time for later runtime opt-in:
-//     xchain: claimed unconditionally; bitcoin/litecoin/dogecoin
+//     PartyWallet aliases claimed unconditionally; bitcoin/dogecoin
 //     registered so the OS knows we CAN handle them, but
 //     `setAsDefaultProtocolClient` is runtime-gated in main/protocol.js.
 //   - Hardened runtime + notarization entitlements (macOS) + publisher

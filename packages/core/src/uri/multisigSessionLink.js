@@ -7,8 +7,13 @@ import { base64urlnopad } from '@scure/base';
 import { decodeEnvelope, encodeEnvelope } from './multisigPsbtEnvelope.js';
 import { t } from '../i18n/index.js';
 import '../i18n/locales/en/multisig.js';
+// PartyWallet fork seam: emit branded links and translate legacy parser input.
+import {
+    PARTY_APP_SCHEME,
+    toUpstreamXchainLink,
+} from '../../../party/src/links/partySchemes.js';
 
-const LINK_PREFIX = 'xchain://multisig-sign';
+const LINK_PREFIX = `${PARTY_APP_SCHEME}://multisig-sign`;
 const REQUEST_KINDS = new Set([
     'multisig-request-signature',
     'multisig-request-nonce',
@@ -51,7 +56,7 @@ export function parseMultisigSessionLink(text) {
     }
     let url;
     try {
-        url = new URL(text.trim());
+        url = new URL(toUpstreamXchainLink(text.trim()));
     } catch {
         throw invalidLink(t('multisig.signingLink.invalid'));
     }

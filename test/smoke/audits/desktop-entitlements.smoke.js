@@ -21,8 +21,9 @@ function trueEntitlements(name) {
     return [...xml.matchAll(/<key>([^<]+)<\/key>\s*<true\/>/g)].map((match) => match[1]);
 }
 
-assert.equal(config.productName, 'XChain Wallet');
-assert.equal(config.appId, 'io.xchain.wallet.desktop');
+// PartyWallet fork seam: verify the identity applied to packaged metadata.
+assert.equal(config.productName, 'PartyWallet');
+assert.equal(config.appId, 'io.partywallet.app.desktop');
 assert.equal(config.mac.hardenedRuntime, true);
 assert.match(config.mac.extendInfo.NSCameraUsageDescription, /QR/i);
 

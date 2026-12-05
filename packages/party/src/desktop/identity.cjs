@@ -5,15 +5,23 @@
 'use strict';
 
 const { PARTY_DESKTOP_FEED_URL } = require('../releaseFeed.cjs');
+const {
+    PARTY_ALWAYS_CLAIMED,
+    PARTY_PAYMENT_SCHEMES,
+} = require('../links/partySchemes.js');
 
 /** Apply user-facing PartyWallet identity without renaming upstream internals. */
 function applyPartyDesktopIdentity(config, { stagingFeedUrl = null } = {}) {
     config.appId = 'io.partywallet.app.desktop';
     config.productName = 'PartyWallet';
     config.protocols = [
-        { name: 'PartyWallet Action', schemes: ['xchain'] },
-        { name: 'Bitcoin Payment', schemes: ['bitcoin'] },
-        { name: 'Dogecoin Payment', schemes: ['dogecoin'] },
+        { name: 'PartyWallet Link', schemes: [PARTY_ALWAYS_CLAIMED[0]] },
+        { name: 'Counterparty Link', schemes: [PARTY_ALWAYS_CLAIMED[1]] },
+        { name: 'Dogeparty Link', schemes: [PARTY_ALWAYS_CLAIMED[2]] },
+        { name: 'FreeWallet Link', schemes: [PARTY_ALWAYS_CLAIMED[3]] },
+        { name: 'DogeWallet Link', schemes: [PARTY_ALWAYS_CLAIMED[4]] },
+        { name: 'Bitcoin Payment', schemes: [PARTY_PAYMENT_SCHEMES[0]] },
+        { name: 'Dogecoin Payment', schemes: [PARTY_PAYMENT_SCHEMES[1]] },
     ];
 
     config.mac.artifactName = 'partywallet-desktop-${version}-${arch}-mac.${ext}';

@@ -53,6 +53,11 @@ import { neutralizeControlText } from '../shared/utils/textHardening.js';
 import { inspectRequestLink } from './requestLink.js';
 // PartyWallet fork seam: Map parsed URI intents through the view allowlist.
 import { isPartyViewVisible } from '../../../party/src/visibility/index.js';
+// PartyWallet fork seam: translate the branded scheme before upstream parsing.
+import {
+    PARTY_APP_SCHEME,
+    toUpstreamXchainLink,
+} from '../../../party/src/links/partySchemes.js';
 
 const PATH_PREFIX = 'xchain://';
 const BIP21_PREFIX = 'xchain:';
@@ -130,7 +135,8 @@ function unwrapWebLink(raw) {
 
     const carried = parsed.searchParams.get('uri');
     if (typeof carried !== 'string') return undefined;
-    return carried.toLowerCase().startsWith(BIP21_PREFIX) ? carried : undefined;
+    const upstream = toUpstreamXchainLink(carried);
+    return upstream.toLowerCase().startsWith(BIP21_PREFIX) ? upstream : undefined;
 }
 
 // The documented action verbs (protocol/xchain-uri-scheme.md, Action
@@ -193,7 +199,7 @@ function normalizeFeePriority(raw) {
  */
 export function parseXchainUri(uri, deps) {
     if (typeof uri !== 'string') return { kind: 'unknown' };
-    const raw = uri.trim();
+    const raw = toUpstreamXchainLink(uri.trim());
     if (raw.length === 0) return { kind: 'unknown' };
     if (raw.length > URI_MAX_LENGTH) return { kind: 'unknown' };
     const lower = raw.toLowerCase();
@@ -624,6 +630,6 @@ export function buildXchainUri(intent, deps) {
     if (intent.label) params.push(`label=${encodeURIComponent(intent.label)}`);
     if (intent.message) params.push(`message=${encodeURIComponent(intent.message)}`);
     return params.length > 0
-        ? `xchain:${code}/${action}?${params.join('&')}`
-        : `xchain:${code}/${action}`;
+        ? `${PARTY_APP_SCHEME}:${code}/${action}?${params.join('&')}`
+        : `${PARTY_APP_SCHEME}:${code}/${action}`;
 }

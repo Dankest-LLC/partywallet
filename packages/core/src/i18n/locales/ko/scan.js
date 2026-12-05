@@ -12,7 +12,8 @@ const messages = {
     'scan.scannerAlt': "QR 코드 스캔",
     'scan.routing': "스캔됨, 이동 중…",
     'scan.pasteLabel': "또는 여기에 붙여 넣기",
-    'scan.pastePlaceholder': "xchain:… / bitcoin:… / 주소 / 거래 코드",
+    // PartyWallet fork seam: name the scheme users should share.
+    'scan.pastePlaceholder': "partywallet:… / bitcoin:… / 주소 / 거래 코드",
     'scan.classifyPaste': "붙여 넣은 텍스트 사용",
     'scan.error.pasteEmpty': "먼저 내용을 붙여 넣으세요.",
     'scan.error.unknownXchainIntent': "이 XChain 링크는 지원되지 않습니다. 링크를 확인하고 다시 시도하세요.",

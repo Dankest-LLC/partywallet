@@ -79,7 +79,8 @@ describe('connect request codec', () => {
     it('encodes every shared valid vector and parses it into null-prototype records', () => {
         for (const { name, envelope } of vectors.valid) {
             const link = requestLink(envelope, { now: vectors.now });
-            expect(link, name).toMatch(/^xchain:request\?v=1&req=[A-Za-z0-9_-]+$/);
+            // PartyWallet fork seam: emit the branded request scheme.
+            expect(link, name).toMatch(/^partywallet:request\?v=1&req=[A-Za-z0-9_-]+$/);
             const parsed = parseRequest(link, { now: vectors.now });
             expect(parsed, name).toEqual(envelope);
             expect(Object.getPrototypeOf(parsed), name).toBeNull();
@@ -183,7 +184,7 @@ describe('connect request codec', () => {
             } catch (error) {
                 expect(error.code).toBe('REQUEST_TOO_LARGE');
                 const projected = 'https://wallet.xchain.io/link/?uri='.length
-                    + encodeURIComponent(`xchain:request?v=1&req=${encode(candidate)}`).length;
+                    + encodeURIComponent(`partywallet:request?v=1&req=${encode(candidate)}`).length;
                 expect(projected).toBeGreaterThan(REQUEST_LINK_MAX_CHARS);
                 break;
             }

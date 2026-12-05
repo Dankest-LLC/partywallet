@@ -7,7 +7,8 @@ const messages = {
     "scan.scannerAlt": "Сканировать QR-код",
     "scan.routing": "Отсканировано, выполняется переход…",
     "scan.pasteLabel": "Или вставьте сюда",
-    "scan.pastePlaceholder": "xchain:… / bitcoin:… / адрес / код транзакции",
+    // PartyWallet fork seam: name the scheme users should share.
+    "scan.pastePlaceholder": "partywallet:… / bitcoin:… / адрес / код транзакции",
     "scan.classifyPaste": "Использовать вставленный текст",
     "scan.error.pasteEmpty": "Сначала вставьте что-нибудь.",
     "scan.error.unknownXchainIntent": "Эта ссылка XChain не поддерживается. Проверьте ссылку и повторите попытку.",

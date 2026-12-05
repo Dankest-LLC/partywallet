@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
     ALL_SCHEMES,
-    TIER_1_SCHEME,
+    TIER_1_SCHEMES,
     TIER_2_SCHEMES,
     attachDeepLinkHandlers,
     classifyDeepLink,
@@ -39,20 +39,34 @@ afterEach(() => {
 });
 
 describe('desktop protocol registration', () => {
-    it('claims xchain and only the opted-in coin schemes', () => {
+    // PartyWallet fork seam: pin the fork claim tiers and excluded upstream schemes.
+    it('claims wallet schemes and only the opted-in payment schemes', () => {
         const app = electronApp();
 
         registerProtocolClients(app, { optedInSchemes: ['bitcoin', 'dogecoin', 'unknown'] });
 
-        expect(TIER_1_SCHEME).toBe('xchain');
-        expect(TIER_2_SCHEMES).toEqual(['bitcoin', 'litecoin', 'dogecoin']);
-        expect(ALL_SCHEMES).toEqual(['xchain', 'bitcoin', 'litecoin', 'dogecoin']);
+        expect(TIER_1_SCHEMES).toEqual([
+            'partywallet',
+            'counterparty',
+            'dogeparty',
+            'freewallet',
+            'dogewallet',
+        ]);
+        expect(TIER_2_SCHEMES).toEqual(['bitcoin', 'dogecoin']);
+        expect(ALL_SCHEMES).toEqual([
+            ...TIER_1_SCHEMES,
+            ...TIER_2_SCHEMES,
+        ]);
         expect(app.setAsDefaultProtocolClient.mock.calls).toEqual([
-            ['xchain'],
+            ['partywallet'],
+            ['counterparty'],
+            ['dogeparty'],
+            ['freewallet'],
+            ['dogewallet'],
             ['bitcoin'],
             ['dogecoin'],
         ]);
-        expect(app.removeAsDefaultProtocolClient).toHaveBeenCalledExactlyOnceWith('litecoin');
+        expect(app.removeAsDefaultProtocolClient).not.toHaveBeenCalled();
     });
 
     it('re-applies registration for a settings opt-in update', () => {
@@ -61,8 +75,11 @@ describe('desktop protocol registration', () => {
         updateCoinSchemeOptIn(app, ['litecoin']);
 
         expect(app.setAsDefaultProtocolClient.mock.calls).toEqual([
-            ['xchain'],
-            ['litecoin'],
+            ['partywallet'],
+            ['counterparty'],
+            ['dogeparty'],
+            ['freewallet'],
+            ['dogewallet'],
         ]);
         expect(app.removeAsDefaultProtocolClient.mock.calls).toEqual([
             ['bitcoin'],
@@ -105,12 +122,12 @@ describe('desktop deep-link classification', () => {
         });
     });
 
-    it('classifies and hardens xchain intents', () => {
+    it('classifies and hardens PartyWallet intents', () => {
         const rlo = String.fromCharCode(0x202e);
-        const raw = `xchain:TBTC/send?to=tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx&amount=1&memo=${encodeURIComponent(`Pay${rlo}rent`)}`;
+        const raw = `partywallet:TBTC/send?to=tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx&amount=1&memo=${encodeURIComponent(`Pay${rlo}rent`)}`;
         const link = classifyDeepLink(raw);
 
-        expect(link.scheme).toBe('xchain');
+        expect(link.scheme).toBe('partywallet');
         expect(link.raw).toBe(raw);
         expect(link.parsed.kind).toBe('send');
         expect(link.parsed.memo).not.toContain(rlo);
@@ -140,14 +157,14 @@ describe('desktop deep-link delivery', () => {
 
         const preventDefault = vi.fn();
         app.listeners.get('open-url')({ preventDefault }, 'dogecoin:DAddress?amount=2');
-        app.listeners.get('second-instance')({}, ['electron', '--flag', 'litecoin:LAddress'], '/tmp');
+        app.listeners.get('second-instance')({}, ['electron', '--flag', 'dogewallet:DAddress'], '/tmp');
         app.listeners.get('second-instance')({}, ['electron', 'https://example.com'], '/tmp');
 
         expect(preventDefault).toHaveBeenCalledOnce();
         expect(onSecondInstance).toHaveBeenCalledTimes(2);
         expect(onDeepLink).toHaveBeenCalledTimes(2);
         expect(onDeepLink.mock.calls[0][0]).toMatchObject({ scheme: 'dogecoin' });
-        expect(onDeepLink.mock.calls[1][0]).toMatchObject({ scheme: 'litecoin' });
+        expect(onDeepLink.mock.calls[1][0]).toMatchObject({ scheme: 'dogewallet' });
     });
 
     it('queues an Electron launch-argument link for the next turn', async () => {

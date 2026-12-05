@@ -22,8 +22,9 @@ const REFUSED = [
     `bitcoin:${ADDR}?amount=1%zz`,
     `bitcoin:${ADDR}?REQ-x=1`,
     `bitcoin:${ADDR}?message=${'A'.repeat(10_000)}`,
-    `xchain:BTC/send?to=${ADDR}&amount=1&REQ-x=1`,
-    `xchain:BTC/send?to=${ADDR}&amount=1&amount=2`,
+    // PartyWallet fork seam: drive the OS boundary with the branded scheme.
+    `partywallet:BTC/send?to=${ADDR}&amount=1&REQ-x=1`,
+    `partywallet:BTC/send?to=${ADDR}&amount=1&amount=2`,
 ];
 
 describe('hostile links at the desktop protocol boundary', () => {

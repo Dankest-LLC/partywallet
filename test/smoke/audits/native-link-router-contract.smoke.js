@@ -13,14 +13,16 @@ import {
     deepLinkRoute,
     INVALID_DEEP_LINK_MESSAGE,
 } from '../../../packages/desktop/renderer/deepLinkRoute.js';
-import { isAcceptableDeepLink } from '../../../packages/web/src/deeplinks/nativeDeepLinks.js';
+import {
+    APP_SCHEMES,
+    isAcceptableDeepLink,
+} from '../../../packages/web/src/deeplinks/nativeDeepLinks.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (...parts) => readFileSync(join(root, ...parts), 'utf8');
 
 const parser = read('packages/core/src/uri/xchainUri.js');
 const bip21 = read('packages/core/src/uri/bip21.js');
-const intake = read('packages/web/src/deeplinks/nativeDeepLinks.js');
 const manifest = read('packages/mobile/android/app/src/main/AndroidManifest.xml');
 const androidInbox = read(
     'packages/mobile/android/app/src/main/java/io/xchain/wallet/android/links/XChainLinksPlugin.java',
@@ -82,9 +84,8 @@ assert.deepEqual(
 const schemeArray = /<key>CFBundleURLSchemes<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(infoPlist)?.[1];
 assert.ok(schemeArray, 'iOS must declare its inbound custom schemes');
 const iosSchemes = [...schemeArray.matchAll(/<string>([^<]+)<\/string>/g)].map((m) => `${m[1]}:`).sort();
-const jsSchemes = /APP_SCHEMES\s*=\s*\[([^\]]+)\]/.exec(intake)?.[1]
-    ?.split(',').map((item) => item.trim().replaceAll("'", '')).sort();
-assert.ok(jsSchemes, 'the native JavaScript intake must state its accepted schemes');
+// PartyWallet fork seam: compare native declarations with the shared JavaScript list.
+const jsSchemes = [...APP_SCHEMES].sort();
 assert.deepEqual(iosSchemes, jsSchemes, 'iOS URL schemes must equal the mobile router intake schemes');
 
 const intentFilterBodies = [...manifest.matchAll(/<intent-filter(?:\s[^>]*)?>([\s\S]*?)<\/intent-filter>/g)]

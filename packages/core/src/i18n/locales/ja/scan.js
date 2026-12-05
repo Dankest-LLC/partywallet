@@ -5,7 +5,8 @@ const messages = {
     'scan.scannerAlt': 'QRコードをスキャン',
     'scan.routing': 'スキャンしました。移動しています…',
     'scan.pasteLabel': 'または、ここに貼り付けます',
-    'scan.pastePlaceholder': 'xchain:… / bitcoin:… / アドレス / トランザクションコード',
+    // PartyWallet fork seam: name the scheme users should share.
+    'scan.pastePlaceholder': 'partywallet:… / bitcoin:… / アドレス / トランザクションコード',
     'scan.classifyPaste': '貼り付けたテキストを使用',
     'scan.error.pasteEmpty': '先に何かを貼り付けてください。',
     'scan.error.unknownXchainIntent': 'このXChainリンクには対応していません。リンクを確認して、もう一度お試しください。',

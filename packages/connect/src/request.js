@@ -1,13 +1,19 @@
 // Copyright (c) 2025-2026 Dankest, LLC
 // SPDX-License-Identifier: MIT
 
+// PartyWallet fork seam: emit branded requests and retain legacy parser input.
+import {
+    PARTY_APP_SCHEME,
+    toUpstreamXchainLink,
+} from '../../party/src/links/partySchemes.js';
+
 export const REQUEST_LINK_MAX_CHARS = 16_384;
 export const REQUEST_TARGET_MAX_CHARS = 2_048;
 export const REQUEST_EXP_MAX_MS = 10 * 60 * 1_000;
 export const REQUEST_DEFAULT_EXP_MS = 5 * 60 * 1_000;
 export const REQUEST_JSON_MAX_DEPTH = 16;
 
-const REQUEST_PREFIX = 'xchain:request';
+const REQUEST_PREFIX = `${PARTY_APP_SCHEME}:request`;
 const PUBLISHED_PREFIX = 'https://wallet.xchain.io/link/?uri=';
 const ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -315,7 +321,8 @@ function unwrapRequestText(text) {
     } catch {
         refuse('request link must be an absolute URL');
     }
-    if (url.protocol === 'xchain:' && url.pathname === 'request') return text;
+    if (['xchain:', `${PARTY_APP_SCHEME}:`].includes(url.protocol)
+        && url.pathname === 'request') return toUpstreamXchainLink(text);
     const webLink = WEB_LINKS.find(([origin, path]) => url.origin === origin
         && url.pathname.startsWith(path));
     if (!webLink) refuse('request link has an unsupported scheme or host');
@@ -333,8 +340,8 @@ export function parseRequest(text, options = {}) {
         refuse(`request link exceeds ${REQUEST_LINK_MAX_CHARS} characters`, 'REQUEST_TOO_LARGE');
     }
     const requestText = unwrapRequestText(text);
-    const match = /^xchain:request\?v=([^&]*)&req=([^&]*)$/.exec(requestText);
-    if (!match) refuse('request link must match xchain:request?v=1&req=<base64url>');
+    const match = /^xchain:request\?v=([^&]*)&req=([^&]*)$/.exec(toUpstreamXchainLink(requestText));
+    if (!match) refuse('request link must match partywallet:request?v=1&req=<base64url>');
     if (match[1] !== '1') {
         refuse('request link version must be 1', 'BRIDGE_VERSION_MISMATCH');
     }

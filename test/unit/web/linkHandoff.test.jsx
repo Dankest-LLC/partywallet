@@ -13,7 +13,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { LinkHandoff } from '../../../packages/web/src/routes/LinkHandoff.jsx';
 
-const GET_HREF = 'https://xchain.io/wallet/download/';
+// PartyWallet fork seam: keep the download action on the PartyWallet site.
+const GET_HREF = 'https://partywallet.io';
 const SOURCE_PATH = 'packages/web/src/routes/LinkHandoff.jsx';
 
 function renderPayload(payload) {

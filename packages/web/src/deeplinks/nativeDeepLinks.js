@@ -44,6 +44,16 @@ import {
     isPartyUriIntentVisible,
     parseXchainUri,
 } from '@xchain-wallet/core/uri/xchainUri.js';
+// PartyWallet fork seam: source native scheme intake from the fork claim lists.
+import {
+    PARTY_ALWAYS_CLAIMED,
+    PARTY_APP_SCHEME,
+    PARTY_PAYMENT_SCHEMES,
+} from '../../../party/src/links/partySchemes.js';
+import {
+    freewalletLinkSchemes,
+    parseFreewalletLink,
+} from '../../../party/src/links/freewalletLinks.js';
 
 /** Plugin name registered by XChainLinksPlugin.java. */
 export const LINKS_PLUGIN = 'XChainLinks';
@@ -62,7 +72,10 @@ const ALLOWED_HTTPS_ORIGIN = 'https://xchain.io';
 const ALLOWED_HTTPS_PREFIX = '/wallet/link/';
 const WALLET_HTTPS_ORIGIN = 'https://wallet.xchain.io';
 const WALLET_HTTPS_PREFIX = '/link/';
-const APP_SCHEMES = ['xchain:', 'bitcoin:', 'litecoin:', 'dogecoin:'];
+export const APP_SCHEMES = Object.freeze([
+    ...PARTY_ALWAYS_CLAIMED,
+    ...PARTY_PAYMENT_SCHEMES,
+].map((scheme) => `${scheme}:`));
 
 /**
  * A URL is worth handing to the parser only if it is one we claim. The native
@@ -94,11 +107,16 @@ export function isAcceptableDeepLink(url) {
 export function isVisibleDeepLink(url) {
     if (!isAcceptableDeepLink(url)) return false;
     const lower = url.toLowerCase();
-    // PartyWallet fork seam: Litecoin is not bundled; Bitcoin and Dogecoin payment links open Send.
-    if (lower.startsWith('litecoin:')) return false;
-    if (lower.startsWith('bitcoin:') || lower.startsWith('dogecoin:')) return isPartyUriIntentVisible({ kind: 'send' });
+    if (PARTY_PAYMENT_SCHEMES.some((scheme) => lower.startsWith(`${scheme}:`))) {
+        return isPartyUriIntentVisible({ kind: 'send' });
+    }
+    if (freewalletLinkSchemes.some((scheme) => lower.startsWith(`${scheme}:`))) {
+        const intent = parseFreewalletLink(url);
+        return Boolean(intent && intent.kind !== 'unknown');
+    }
     // PartyWallet fork seam: harden parsed intent text before applying visibility.
-    return isPartyUriIntentVisible(hardenUriIntentText(parseXchainUri(url)));
+    return (lower.startsWith(`${PARTY_APP_SCHEME}:`) || lower.startsWith('https://'))
+        && isPartyUriIntentVisible(hardenUriIntentText(parseXchainUri(url)));
 }
 
 /** @returns {Record<string, Function> | null} */
