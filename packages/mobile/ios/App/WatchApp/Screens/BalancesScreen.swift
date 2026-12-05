@@ -133,6 +133,8 @@ struct BalancesScreen: View {
         }
     }
 
+    var showsListGlow: Bool { !rows.isEmpty }
+
     var crownUpperBound: Int { max(rows.count - 1, 0) }
 
     var selectedCoinIndex: Int { modeModel.selectedCoinIndex }
@@ -249,7 +251,11 @@ struct BalancesScreen: View {
         List {
             ForEach(rows) { row in
                 rowLink(row)
-                    .padding(.vertical, BalancesLayout.listRowContentPadding)
+                    .frame(
+                        height: BalancesLayout.listRowPitch
+                            - 2 * BalancesLayout.listRowVerticalInset
+                    )
+                    .padding(.vertical, 0)
                     .id(row.index)
                     .listRowInsets(EdgeInsets(
                         top: BalancesLayout.listRowVerticalInset,
@@ -261,8 +267,12 @@ struct BalancesScreen: View {
             }
         }
         .listStyle(.plain)
-        .environment(\.defaultMinListRowHeight, BalancesLayout.listRowMinimumHeight)
-        .background(alignment: .leading) { listGlow }
+        .environment(\.defaultMinListRowHeight, 0)
+        .background(alignment: .leading) {
+            if showsListGlow {
+                listGlow
+            }
+        }
         .digitalCrownRotation(
             detent: Binding(
                 get: { modeModel.listCrownDetent },
