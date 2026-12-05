@@ -14,6 +14,50 @@ private struct BannerText: View {
     }
 }
 
+struct HeaderStateBanner: View {
+    let key: String
+
+    static func iconName(for key: String) -> String {
+        switch key {
+        case Locked.textKey:
+            return "lock.fill"
+        case Unreachable.textKey:
+            return "iphone.slash"
+        case Hidden.accessibilityKey:
+            return "eye.slash"
+        default:
+            return "iphone"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: Self.iconName(for: key))
+            Text(LocalizedStringKey(key))
+                .font(.caption2)
+                .lineLimit(2)
+        }
+        .foregroundStyle(.black)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange, in: Capsule())
+    }
+}
+
+struct BalanceHeaderBanners: View {
+    let keys: [String]
+
+    var body: some View {
+        VStack(spacing: 3) {
+            ForEach(keys, id: \.self) { key in
+                HeaderStateBanner(key: key)
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
 struct Loading: View {
     static let textKey = "state.loading"
 

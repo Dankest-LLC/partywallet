@@ -16,7 +16,11 @@ final class BalancesScreenTests: XCTestCase {
         XCTAssertTrue(content.typeNames.contains { $0.contains("NavigationLink") })
         XCTAssertEqual(Set(content.selections.map(\.id)), ["r1", "r2"])
         XCTAssertTrue(content.strings.contains("$8.00"))
-        XCTAssertTrue(content.strings.contains("gearshape"))
+        XCTAssertTrue(content.strings.contains("gearshape.fill"))
+        XCTAssertTrue(content.strings.contains("square.grid.2x2"))
+        XCTAssertTrue(content.strings.contains("w1.walletTotal"))
+        XCTAssertTrue(content.strings.contains("w1.coins"))
+        XCTAssertTrue(content.strings.contains("w1.showCoins"))
         XCTAssertFalse(content.strings.contains("bell"))
         XCTAssertFalse(content.strings.contains("qrcode"))
         XCTAssertFalse(content.strings.contains("info.circle"))
@@ -25,6 +29,34 @@ final class BalancesScreenTests: XCTestCase {
         XCTAssertEqual(content.menuSelections.count, 1)
         XCTAssertEqual(BalancesScreen.crownStep, 1)
         XCTAssertEqual(screen.crownUpperBound, 1)
+    }
+
+    func testReturningToListScrollsToSelectedCoin() {
+        let model = BalancesModeModel()
+        let screen = make(rowCount: 8, modeModel: model)
+
+        XCTAssertEqual(model.mode, .list)
+        screen.toggleBalanceMode()
+        XCTAssertEqual(model.mode, .coin)
+        screen.selectCoin(at: 5)
+        screen.toggleBalanceMode()
+        XCTAssertEqual(model.mode, .list)
+
+        let expected = BalancesModeRules.listPosition(forCoin: 5)
+        XCTAssertEqual(model.listScrollTarget, expected)
+        XCTAssertEqual(screen.listScrollBinding.wrappedValue, expected)
+    }
+
+    func testModeToggleKeepsTheNearestListPosition() {
+        let model = BalancesModeModel(listScrollTarget: 4)
+        let screen = make(rowCount: 8, modeModel: model)
+
+        screen.toggleBalanceMode()
+
+        XCTAssertEqual(model.selectedCoinIndex, 4)
+        XCTAssertEqual(screen.modeTitleKey, "w1.list")
+        XCTAssertEqual(screen.modeAccessibilityKey, "w1.showList")
+        XCTAssertEqual(screen.modeIconName, "list.bullet")
     }
 
     func testHeaderIsNotInteractiveAndDoesNotChangeMode() throws {
@@ -56,7 +88,7 @@ final class BalancesScreenTests: XCTestCase {
 
         XCTAssertEqual(screen.display.banners, ["state.loading"])
         XCTAssertTrue(screen.rows.isEmpty)
-        XCTAssertFalse(content.strings.contains("state.loading"))
+        XCTAssertTrue(content.strings.contains("state.loading"))
         XCTAssertEqual(content.menuSelections.count, 1)
     }
 
@@ -113,16 +145,19 @@ final class BalancesScreenTests: XCTestCase {
         mode: WatchUnitsMode? = nil,
         isTest: Bool = false,
         inbox: [SnapshotInboxItem] = [],
+        rowCount: Int = 2,
+        modeModel: BalancesModeModel = BalancesModeModel(),
         setMode: @escaping (WatchUnitsMode) -> Void = { _ in },
         open: @escaping (WatchScreen) -> Void = { _ in }
     ) -> BalancesScreen {
         BalancesScreen(
-            snapshot: snapshot(isTest: isTest, inbox: inbox),
+            snapshot: snapshot(isTest: isTest, inbox: inbox, rowCount: rowCount),
             mode: mode,
             phoneReachable: true,
             now: 1_000,
             setMode: setMode,
-            open: open
+            open: open,
+            modeModel: modeModel
         )
     }
 
@@ -132,16 +167,27 @@ final class BalancesScreenTests: XCTestCase {
         )
     }
 
-    private func snapshot(isTest: Bool, inbox: [SnapshotInboxItem]) -> Snapshot {
-        Snapshot(
+    private func snapshot(
+        isTest: Bool,
+        inbox: [SnapshotInboxItem],
+        rowCount: Int = 2
+    ) -> Snapshot {
+        let fixtureRows = (0..<rowCount).map { index in
+            let number = index + 1
+            return row(
+                id: "r\(number)",
+                name: index == 0 ? "Bitcoin" : index == 1 ? "Litecoin" : "Coin \(number)",
+                tick: index == 0 ? "BTC" : index == 1 ? "LTC" : "C\(number)",
+                amount: index == 0 ? "1.5 BTC" : index == 1 ? "2 LTC" : "\(number) C\(number)",
+                fiat: index == 0 ? "$5.00" : index == 1 ? "$3.00" : "$\(number).00"
+            )
+        }
+        return Snapshot(
             v: 1, builtAt: 1_000, balancesAt: 1_000, pricesAt: 1_000, session: "unlocked",
             network: SnapshotNetwork(kind: isTest ? "testnet" : "mainnet", isTest: isTest),
             fiatCode: "USD", hidden: false, unitDefault: "fiat", walletName: "w",
             totals: SnapshotTotals(fiatText: "$8.00", unitsText: "3.5 coins"),
-            rows: [
-                row(id: "r1", name: "Bitcoin", tick: "BTC", amount: "1.5 BTC", fiat: "$5.00"),
-                row(id: "r2", name: "Litecoin", tick: "LTC", amount: "2 LTC", fiat: "$3.00")
-            ],
+            rows: fixtureRows,
             capped: false, receive: [], inbox: inbox,
             request: Request(
                 id: "q", kind: .request, iconHash: "", sentence: "s",
