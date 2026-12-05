@@ -63,7 +63,7 @@ assert.ok(!/takes effect immediately/i.test(form), 'form never claims an immedia
 // "Could not check" must stay distinguishable from "nobody uses this oracle".
 assert.match(form, /The wallet could not check which dispensers use this oracle/,
     'unsupported consumer lane is stated, not silently empty');
-assert.match(form, /label: t\('screen\.OracleForm\.affectedDispensers', undefined, 'Affected dispensers'\),[\s\S]{0,180}\? \(\s*\/\/ i18n-ignore:[^\n]*\n\s*'Could not check'/,
+assert.match(form, /label: t\('screen\.OracleForm\.affectedDispensers', undefined, 'Affected dispensers'\),[\s\S]{0,180}\? t\('screen\.OracleForm\.consumerCheckFailed', undefined, 'Could not check'\)/,
     'consumer uncertainty is also present in the Confirm Standard facts card');
 assert.match(form, /warnings: \[\.\.\.\(decoded\.warnings \|\| \[\]\), \.\.\.publishWarnings\]/,
     'oracle safety rails are carried into the shared warning slot');

@@ -80,6 +80,7 @@ import '../../i18n/locales/en/verifySignature.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/onboarding.js';
 import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 
 const MIN_PASSWORD_LENGTH = 8;
 const ACCEPTED_WORD_COUNTS = [12, 15, 18, 21, 24];
@@ -923,8 +924,7 @@ export function ImportWallet({
             if (takeWalletElsewhere(err)) return;
             setError(userFacingMessage(
                 err,
-                // i18n-ignore: test/unit/routes/ImportWallet.errorCopy.test.jsx
-                'Could not import the wallet. Check the recovery phrase and try again.',
+                t('screen.pinned23.walletImportFailed', undefined, 'Could not import the wallet. Check the recovery phrase and try again.'),
             ));
             endBusy();
         }

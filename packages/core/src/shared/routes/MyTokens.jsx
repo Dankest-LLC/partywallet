@@ -43,6 +43,7 @@ import '../../i18n/locales/en/screens/g10a.js';
 import '../../i18n/locales/en/screens/g13.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/walletMenu.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 import styles from './MyTokens.module.css';
 
 const chainRegistry = registryLib.defaultRegistry();
@@ -194,8 +195,7 @@ export function MyTokens({ walletId, accountId, onBack, onIssue, onSelectTick, r
             });
             if (failedCount > 0) {
                 setTokensError(failedCount === batches.length
-                    // i18n-ignore: test/unit/flows/listOwnedTokens.failure.test.jsx and test/unit/routes/MyTokensContractsDispensers.audit.test.jsx
-                    ? 'Could not load your owned tokens. Try again.'
+                    ? t('screen.pinned23.ownedTokensLoadFailed', undefined, 'Could not load your owned tokens. Try again.')
                     : t('screen.MyTokens.partialLoadFailed', {}, "Some owned token lists couldn't be loaded. Results may be incomplete."));
             } else {
                 writeOwnedTokensCache(walletId, addressKey, merged, requestedAt);

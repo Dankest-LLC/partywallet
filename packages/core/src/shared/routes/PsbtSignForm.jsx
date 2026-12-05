@@ -125,6 +125,7 @@ import { SIGNED_NOT_BROADCAST_UNSAVED_WARNING } from '../utils/submitFailureMess
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g04.js';
 import '../../i18n/locales/en/screens/g11.js';
+import '../../i18n/locales/en/screens/pinned05.js';
 
 // Show fixed copy for every parse failure: the parse handler throws only
 // precondition text and decoder exceptions, never wording written for a user.
@@ -180,18 +181,18 @@ function hasPsbtMagic(hex) {
 }
 
 function readCompactSize(bytes, cursor) {
-    if (cursor.offset >= bytes.length) throw new Error('Missing compact size.'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+    if (cursor.offset >= bytes.length) throw new Error('Missing compact size.'); // i18n-ignore: caught by finalizedPsbtInputCount; never displayed
     const prefix = bytes[cursor.offset];
     cursor.offset += 1;
     if (prefix < 0xfd) return prefix;
     const byteCount = prefix === 0xfd ? 2 : prefix === 0xfe ? 4 : 8;
-    if (cursor.offset + byteCount > bytes.length) throw new Error('Truncated compact size.'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+    if (cursor.offset + byteCount > bytes.length) throw new Error('Truncated compact size.'); // i18n-ignore: caught by finalizedPsbtInputCount; never displayed
     let value = 0n;
     for (let i = 0; i < byteCount; i += 1) {
         value |= BigInt(bytes[cursor.offset + i]) << BigInt(i * 8);
     }
     cursor.offset += byteCount;
-    if (value > BigInt(bytes.length)) throw new Error('Compact size exceeds PSBT length.'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+    if (value > BigInt(bytes.length)) throw new Error('Compact size exceeds PSBT length.'); // i18n-ignore: caught by finalizedPsbtInputCount; never displayed
     return Number(value);
 }
 
@@ -199,15 +200,15 @@ function readPsbtMap(bytes, cursor, onKey) {
     while (cursor.offset < bytes.length) {
         const keyLength = readCompactSize(bytes, cursor);
         if (keyLength === 0) return;
-        if (cursor.offset + keyLength > bytes.length) throw new Error('Truncated PSBT key.'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+        if (cursor.offset + keyLength > bytes.length) throw new Error('Truncated PSBT key.'); // i18n-ignore: caught by finalizedPsbtInputCount; never displayed
         const keyType = bytes[cursor.offset];
         cursor.offset += keyLength;
         const valueLength = readCompactSize(bytes, cursor);
-        if (cursor.offset + valueLength > bytes.length) throw new Error('Truncated PSBT value.'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+        if (cursor.offset + valueLength > bytes.length) throw new Error('Truncated PSBT value.'); // i18n-ignore: caught by finalizedPsbtInputCount; never displayed
         cursor.offset += valueLength;
         onKey(keyType);
     }
-    throw new Error('Unterminated PSBT map.'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+    throw new Error('Unterminated PSBT map.'); // i18n-ignore: caught by finalizedPsbtInputCount; never displayed
 }
 
 // Final script fields mean an input is complete and must not enter a signer.
@@ -689,7 +690,7 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
                         .sort(([a], [b]) => a - b)
                         .map(([, frame]) => frame);
                     const decoded = normalizePsbtInput(frames.join('\n'));
-                    if (!decoded) throw new Error('not a PSBT'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+                    if (!decoded) throw new Error('not a PSBT'); // i18n-ignore: caught below and replaced with translated copy
                     setPasted(decoded);
                     setScannerOpen(false);
                     setScanProgress(null);
@@ -750,8 +751,7 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
         onFile: ({ file, content }) => {
             const hex = normalizePsbtFile(content);
             if (!hex) {
-                // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
-                setError('This file does not contain a valid PSBT, either as a binary file or as text code.'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+                setError(t('screen.psbtSignForm.invalidFile', undefined, 'This file does not contain a valid PSBT, either as a binary file or as text code.'));
                 return;
             }
             setPsbtFileName(file?.name || t('screen.psbtSignForm.transactionFile', undefined, 'Transaction file'), hex); // Shown in the file field
@@ -921,7 +921,7 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
     // signer's poll loop tears down inside HwSignBlock, but this keeps
     // the parent's submit-gate from briefly inheriting the old status.
     useEffect(() => {
-        if (!isHwSource) setHwStatus('idle'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+        if (!isHwSource) setHwStatus('idle'); // i18n-ignore: internal state identifier
     }, [addressId, isHwSource]);
 
     // How many of the parsed PSBT's inputs match the chosen signer? The
@@ -1023,7 +1023,7 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
             setSignedPsbtHex(result?.signedPsbtHex || '');
             setSignedTxHex(typeof result?.txHex === 'string' ? result.txHex : '');
             setSignedTxid(typeof result?.txid === 'string' ? result.txid : '');
-            setBroadcastState('idle'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+            setBroadcastState('idle'); // i18n-ignore: internal state identifier
             setBroadcastTxid('');
             setBroadcastError(null);
             setPassword('');
@@ -1108,7 +1108,7 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
             setSignedPsbtHex(result?.signedPsbtHex || '');
             setSignedTxHex(typeof result?.txHex === 'string' ? result.txHex : '');
             setSignedTxid(typeof result?.txid === 'string' ? result.txid : '');
-            setBroadcastState('idle'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+            setBroadcastState('idle'); // i18n-ignore: internal state identifier
             setBroadcastTxid('');
             setBroadcastError(null);
             if (!isHwSource) setPassword('');
@@ -1134,7 +1134,7 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
             <Screen variant={variant} header={header}>
                 <ListPage>
                     <StatusMessage variant="status">
-                        {'This watch-only wallet cannot sign transactions. Move the unsigned transaction to your offline signer to sign it.' /* i18n-ignore: test/unit/routes/confirm-variant-routes.test.jsx pins it */}
+                        {t('screen.psbtSignForm.watchOnly', undefined, 'This watch-only wallet cannot sign transactions. Move the unsigned transaction to your offline signer to sign it.')}
                     </StatusMessage>
                 </ListPage>
             </Screen>
@@ -1162,8 +1162,7 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
                 unavailableReason={(address, addressChainId) => (
                     (addressesByChain?.[addressChainId] || []).some((record) => record.id === address.id)
                         ? null
-                        // i18n-ignore: test/unit/routes/PsbtSignForm.ownAddressPicker.test.jsx pins it
-                        : 'This address cannot sign on this network.'
+                        : t('screen.psbtSignForm.addressUnavailable', undefined, 'This address cannot sign on this network.')
                 )}
                 onPick={(address) => {
                     setAddressId(address.id);
@@ -1276,10 +1275,10 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
                                 if (!signedTxHex || !chainId) return;
                                 if (typeof messaging.broadcastSignedTxRequest !== 'function') {
                                     setBroadcastError(t('screen.psbtSignForm.broadcastUnavailable', undefined, "This version of the wallet can't broadcast from here. Copy the signed transaction and broadcast it with another tool."));
-                                    setBroadcastState('error'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+                                    setBroadcastState('error'); // i18n-ignore: internal state identifier
                                     return;
                                 }
-                                setBroadcastState('broadcasting'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+                                setBroadcastState('broadcasting'); // i18n-ignore: internal state identifier
                                 setBroadcastError(null);
                                 setBroadcastUnsaved(false);
                                 try {
@@ -1295,14 +1294,14 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
                                     }));
                                     if (res?.queued === true) {
                                         setBroadcastUnsaved(res?.persisted === false);
-                                        setBroadcastState('queued'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+                                        setBroadcastState('queued'); // i18n-ignore: internal state identifier
                                     } else {
                                         setBroadcastTxid(res?.txid || signedTxid);
-                                        setBroadcastState('broadcast'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+                                        setBroadcastState('broadcast'); // i18n-ignore: internal state identifier
                                     }
                                 } catch (err) {
                                     setBroadcastError(broadcastFailureMessage(err));
-                                    setBroadcastState('error'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+                                    setBroadcastState('error'); // i18n-ignore: internal state identifier
                                 }
                             }}
                         >
@@ -1320,7 +1319,7 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
                             setSignedPsbtHex(null);
                             setSignedTxHex('');
                             setSignedTxid('');
-                            setBroadcastState('idle'); // i18n-ignore: test/unit/routes/PsbtSignForm.inputHandling.test.jsx pins it
+                            setBroadcastState('idle'); // i18n-ignore: internal state identifier
                             setBroadcastTxid('');
                             setBroadcastError(null);
                             setPasted('');

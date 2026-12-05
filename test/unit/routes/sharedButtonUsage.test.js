@@ -444,8 +444,8 @@ describe('trade form style guide primitives', () => {
         ],
         [
             'packages/core/src/shared/routes/DispenserForm.jsx',
-            /<ListField\s+label="Allow list"/,
-            /<ListField\s+label="Block list"/,
+            /<ListField\s+label=\{t\('issue\.allowList', \{\}, 'Allow list'\)\}/,
+            /<ListField\s+label=\{t\('issue\.blockList', \{\}, 'Block list'\)\}/,
         ],
     ])('%s draws its allow and block lists as picker fields', (file, allowLabel, blockLabel) => {
         const source = readFileSync(resolve(process.cwd(), file), 'utf8');

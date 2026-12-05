@@ -18,6 +18,7 @@ import '../../i18n/locales/en/palette.js';
 import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g13Staking.js';
+import '../../i18n/locales/en/screens/pinned01.js';
 import { isExactTypedConfirmation } from '../../flows/typedConfirmation.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // Network, From, the fee selector and the section frame come from the Form Standard.
@@ -100,8 +101,7 @@ function destinationAddressError(address, descriptor) {
     if (detected && detected !== descriptor.coin) {
         return t('screen.SweepForm.looksLikeWrongChainAddress', { detected: COIN_DISPLAY[detected] || detected, chainName }, 'This looks like a {detected} address, not a {chainName} address.');
     }
-    // i18n-ignore: test/unit/routes/SweepForm.formErrors.test.jsx
-    return `This is not a valid ${chainName} address. Check it for typos.`;
+    return t('screen.SweepForm.invalidAddress', { chainName }, 'This is not a valid {chainName} address. Check it for typos.');
 }
 
 // Bech32 is case-insensitive and a QR code carries it in capitals, but its
@@ -406,8 +406,7 @@ export function SweepForm({
         } catch (err) {
             setScanError(err?.name === 'InvalidPasswordError' || err?.name === 'WrongPasswordError'
                 ? t('composeMessage.incorrectPassword', {}, 'Incorrect password.')
-                // i18n-ignore: test/unit/routes/SweepForm.recoverKeys.test.jsx
-                : 'Could not recover unlock keys. Check your connection and try again.');
+                : t('screen.SweepForm.recoverKeysFailed', undefined, 'Could not recover unlock keys. Check your connection and try again.'));
         } finally {
             setScanning(false);
         }
@@ -599,7 +598,7 @@ export function SweepForm({
             setResult(res);
             setPassword('');
             noteMigrationSweep(res);
-            setStage('done' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+            setStage('done' /* i18n-ignore: stage id */);
         } catch (err) {
             if (err && (err.reason === 'user-rejected' || err.name === 'UserRejectedError')) return;
             console.error('Sweep (confirm) failed:', err); // eslint-disable-line no-console
@@ -626,8 +625,9 @@ export function SweepForm({
                     ? t('screen.SweepForm.destinationIsSource', {}, 'Destination is the source address itself; the sweep would move nothing anywhere.')
                     : null),
             'form:categories': selectedCount === 0 ? t('screen.SweepForm.selectCategory', {}, 'Select at least one category to sweep.') : null,
-            // i18n-ignore: test/unit/routes/SweepForm.formErrors.test.jsx
-            'sweep-memo': m.includes('|') || m.includes(';') ? 'Memo cannot contain "|" or ";".' : memoError,
+            'sweep-memo': m.includes('|') || m.includes(';')
+                ? t('screen.SweepForm.memoInvalidCharacters', undefined, 'Memo cannot contain "|" or ";".')
+                : memoError,
             'form:fee': feeStop?.formError || null,
             'form:keys': !gateSatisfied
                 ? t('screen.SweepForm.stillCheckingVault', {}, 'Still checking the vault for gated-content unlock keys. Try again in a moment.')
@@ -646,7 +646,7 @@ export function SweepForm({
             openConfirmModal();
             return;
         }
-        setStage('review' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+        setStage('review' /* i18n-ignore: stage id */);
     }
 
     const hwSignerInfo = useSignerInfo({
@@ -659,7 +659,7 @@ export function SweepForm({
         if (stage === 'submitting') return;
         if (!isWatcherMode && !isHwSource && (!signerReady && password.length === 0)) return;
         if (!isWatcherMode && isHwSource && hwStatus !== 'available') return;
-        setStage('submitting' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+        setStage('submitting' /* i18n-ignore: stage id */);
         setSubmitError(null);
         try {
             const res = await submit({
@@ -674,7 +674,7 @@ export function SweepForm({
             setResult(res);
             setPassword('');
             noteMigrationSweep(res);
-            setStage('done' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+            setStage('done' /* i18n-ignore: stage id */);
         } catch (err) {
             const isBadPassword = err?.name === 'InvalidPasswordError';
             setSubmitError(
@@ -687,7 +687,7 @@ export function SweepForm({
                         fallback: err?.message || t('screen.SweepForm.sweepFailed', {}, 'Sweep failed.'),
                     }),
             );
-            setStage('review' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+            setStage('review' /* i18n-ignore: stage id */);
             if (!isWatcherMode && !isHwSource) {
                 passwordRef.current?.focus();
                 passwordRef.current?.select();
@@ -698,13 +698,13 @@ export function SweepForm({
     function handleBuildAnother() {
         setResult(null);
         setSubmitError(null);
-        setStage('form' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */);
+        setStage('form' /* i18n-ignore: stage id */);
     }
 
     const header = (
         <PageHeader
             nested={stage === 'review' || stage === 'submitting'}
-            onBack={stage === 'review' ? () => setStage('form' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */) : onBack}
+            onBack={stage === 'review' ? () => setStage('form' /* i18n-ignore: stage id */) : onBack}
             backDisabled={stage === 'submitting'}
             title={stage === 'review' || stage === 'submitting'
                 ? t('migration.reviewSweep', {}, 'Review Sweep')
@@ -845,7 +845,7 @@ export function SweepForm({
                 onAcknowledge={() => {}}
                 canApprove={stage === 'review'}
                 onApprove={() => handleSubmit({ preventDefault() {} })}
-                onReject={() => { setSubmitError(null); setTypedConfirm(''); setStage('form' /* i18n-ignore: test/unit/i18n/findInlineStrings.test.js */); }}
+                onReject={() => { setSubmitError(null); setTypedConfirm(''); setStage('form' /* i18n-ignore: stage id */); }}
                 decoded={sweepReviewDecoded}
                 chainLabel={descriptor?.displayName || chainId}
                 screenVariant={variant}
@@ -1059,7 +1059,7 @@ export function SweepForm({
             {/* The main section, open: where it goes and, under the plain
                 What to sweep label, what moves. Its title differs from the
                 Sweep action so the two buttons keep distinct names. */}
-            {/* i18n-ignore: test/unit/ui/flatCompositeSurfaces.test.js */}<FormSection id="sweep" title="Sweep Details"
+            <FormSection id="sweep" title={t('screen.SweepForm.sweepDetails', undefined, 'Sweep Details')}
                 icon={Icon.SweepIcon}
                 {...formSections.bind('sweep')}
                 revealKey={sectionReveal('sweep')}

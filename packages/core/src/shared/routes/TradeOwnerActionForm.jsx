@@ -74,6 +74,7 @@ import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g10b.js';
 import '../../i18n/locales/en/screens/g15.js';
 import '../../i18n/locales/en/send.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 import F from './IssueTokenForm.module.css';
 import facts from './FactRows.module.css';
 
@@ -82,8 +83,7 @@ const chainRegistry = registryLib.defaultRegistry();
 // The memo checks Create Order and Swap make: the wire's separators, the
 // indexer's length and the unsafe characters. The memo goes out trimmed.
 function memoError(memo) {
-    // i18n-ignore: test/unit/routes/TradeOwnerActionForm.review.test.jsx pins it
-    if (memo.includes('|') || memo.includes(';')) return 'Memo cannot contain "|" or ";".';
+    if (memo.includes('|') || memo.includes(';')) return t('screen.pinned23.memoSeparators', undefined, 'Memo cannot contain "|" or ";".');
     return memoLengthError(memo) || memoCharacterError(memo);
 }
 

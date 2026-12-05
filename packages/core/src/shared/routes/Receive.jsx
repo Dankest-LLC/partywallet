@@ -69,6 +69,7 @@ import '../../i18n/locales/en/multisig.js';
 import '../../i18n/locales/en/receive.js';
 import '../../i18n/locales/en/hardwareConnect.js';
 import '../../i18n/locales/en/screens/g11.js';
+import '../../i18n/locales/en/screens/pinned18.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/verifySignature.js';
 
@@ -820,7 +821,7 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
     // doesn't show an empty fiat label with no toggle.
     useEffect(() => {
         if (!fiatRate && amountInputMode === 'fiat') {
-            setAmountInputMode('coin'); // i18n-ignore: test/unit/routes/Receive.qrToasts.test.jsx pins it
+            setAmountInputMode('coin'); // i18n-ignore: internal amount-mode token
             setFiatAmount('');
         }
     }, [fiatRate, amountInputMode]);
@@ -911,9 +912,8 @@ export function Receive({ walletId, accountId, prefill = null, onBack, onChangeA
             console.error('Receive QR copy failed:', err); // eslint-disable-line no-console
             const { ok } = await copyText(qrUri || address?.address || '');
             showToast(ok
-                // i18n-ignore: test/unit/routes/Receive.qrToasts.test.jsx pins both messages
-                ? { message: 'Could not copy the QR code, so the payment link was copied instead.' } // i18n-ignore: test/unit/routes/Receive.qrToasts.test.jsx pins it
-                : { message: 'Could not copy the QR code. Clipboard access is unavailable.', variant: 'error' }); // i18n-ignore: test/unit/routes/Receive.qrToasts.test.jsx pins it
+                ? { message: t('screen.receive.qrCopyFallback', undefined, 'Could not copy the QR code, so the payment link was copied instead.') }
+                : { message: t('screen.receive.qrCopyFailed', undefined, 'Could not copy the QR code. Clipboard access is unavailable.'), variant: 'error' });
         }
     }, [qrDataUrl, qrUri, address?.address, canCopyImages, showToast]);
 

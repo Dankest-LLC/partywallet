@@ -37,6 +37,7 @@ import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g10b.js';
 import '../../i18n/locales/en/screens/g10c.js';
+import '../../i18n/locales/en/screens/pinned19.js';
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
 import { startVisibleInterval } from '../utils/visibleInterval.js';
 import { FeeSection } from '../components/formStandard/index.js';
@@ -205,21 +206,16 @@ export function useOracleMarkets({ walletId, accountId, messaging }) {
                     ? t('screen.OracleConsole.someMarketsRefreshError', undefined, "Some markets couldn't be refreshed. The available markets are shown below.")
                     : t('screen.OracleConsole.someMarketsLoadError', undefined, "Some markets couldn't be loaded. The available markets are shown below."));
             } else if (results.some((entry) => entry.truncated)) {
-                setError(
-                    // i18n-ignore: test/unit/bet/walletWideReadsAllPages.test.jsx pins this wording
-                    'Some older markets could not be loaded. The available markets are shown below.',
-                );
+                setError(t('screen.OracleConsole.olderMarketsLoadError', undefined, 'Some older markets could not be loaded. The available markets are shown below.'));
             }
         } catch {
             if (sequence !== loadSequence.current) return;
             setError(background
                 ? (
-                    // i18n-ignore: test/unit/routes/operatorOracleDashboardAudit.test.jsx pins this wording
-                    'Could not refresh your markets. The last known markets are still shown.'
+                    t('screen.OracleConsole.refreshMarketsError', undefined, 'Could not refresh your markets. The last known markets are still shown.')
                 )
                 : (
-                    // i18n-ignore: test/unit/routes/bet-empty-states.test.jsx pins this wording
-                    'Could not load your markets. Check your connection and try again.'
+                    t('screen.OracleConsole.loadMarketsError', undefined, 'Could not load your markets. Check your connection and try again.')
                 ));
             if (!background) setRows([]);
         } finally {

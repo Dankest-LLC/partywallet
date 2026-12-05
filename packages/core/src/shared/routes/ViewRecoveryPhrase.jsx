@@ -29,6 +29,7 @@ import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/screens/g01d.js';
 import '../../i18n/locales/en/screens/g15.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 
 const REVEAL_TIMEOUT_MS = 60_000;
 // Until the password checks out the page holds no phrase at all: the grid gets
@@ -102,8 +103,7 @@ export function ViewRecoveryPhrase({ walletId, walletName = '', onBack }) {
             if (attempt !== attemptRef.current) return;
             const name = err?.name || '';
             if (name === 'WrongPasswordError' || name === 'InvalidPasswordError' || name === 'AeadAuthError') {
-                // i18n-ignore: test/unit/components/WarningCard.test.jsx pins this copy
-                setSubmitError('The wallet password is not right.');
+                setSubmitError(t('screen.pinned23.walletPasswordIncorrect', undefined, 'The wallet password is not right.'));
                 setPasswordWrong(true);
             } else if (name === 'NoMnemonicForWifOnlyError') {
                 setSubmitError(t(

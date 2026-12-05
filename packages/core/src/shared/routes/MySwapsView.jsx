@@ -57,6 +57,7 @@ import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/g10a.js';
 import '../../i18n/locales/en/screens/g10c.js';
 import '../../i18n/locales/en/screens/g13.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 
@@ -344,8 +345,7 @@ const SWAP_KIND = {
     confirmChainLabel: 'chainLabel',
     // Shown as soon as the fields hold it, and refused on submit.
     liveError({ isCancel, row, expInput, allowListIdx, blockListIdx }) {
-        // i18n-ignore: test/unit/routes/MySwapsView.cancelStatus.test.jsx
-        if (!isPositiveActionIndex(row.action_index)) return 'This swap has an invalid action ID and cannot be changed.';
+        if (!isPositiveActionIndex(row.action_index)) return t('screen.pinned23.invalidSwapActionId', undefined, 'This swap has an invalid action ID and cannot be changed.');
         if (isCancel) return null;
         if (expInput.trim()) {
             const ms = Date.parse(expInput.trim());

@@ -67,6 +67,7 @@ import '../../i18n/locales/en/history.js';
 import '../../i18n/locales/en/publishFile.js';
 import '../../i18n/locales/en/ui.js';
 import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/pinned23.js';
 import { ResultScreen } from '../components/ResultScreen.jsx';
 import {
     formatWithThousands,
@@ -728,8 +729,7 @@ export function CreateBetFeedForm({
                     // half-switched.
                     if (sel.chainId && sel.chainId !== chainId) {
                         if (betChainIds.length > 0 && !betChainIds.includes(sel.chainId)) {
-                            // i18n-ignore: test/unit/routes/CreateBetFeedForm.pageStates.test.jsx
-                            setFormError('Prediction markets are not open on that network yet. Pick a token on another network.');
+                            setFormError(t('screen.pinned23.predictionMarketsUnavailable', undefined, 'Prediction markets are not open on that network yet. Pick a token on another network.'));
                             setTokenPickerOpen(false);
                             return;
                         }
