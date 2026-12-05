@@ -2700,13 +2700,9 @@ export function DispenserDetail({
                         <dd className={styles.detailsValue}>{openedText || '-'}</dd>
                         <dt className={styles.detailsLabel}>{t('components.expiration.expires', undefined, 'Expires')}</dt>
                         <dd className={styles.detailsValue}>{currentExpiration ? formatUnixDate(currentExpiration) : t('settings.safety.neverUntilAppCloses', {}, "Never")}</dd>
-                        {t('issue.allowList', undefined, 'Allow list') === 'Allow list'
-                            ? <dt className={styles.detailsLabel}>{/* i18n-ignore: English-locale branch */}Allow list</dt>
-                            : <dt className={styles.detailsLabel}>{t('issue.allowList', undefined, 'Allow list')}</dt>}
+                        <dt className={styles.detailsLabel}>{t('issue.allowList', undefined, 'Allow list')}</dt>
                         <dd className={styles.detailsValue}>{listValueText(currentAllowList)}</dd>
-                        {t('issue.blockList', undefined, 'Block list') === 'Block list'
-                            ? <dt className={styles.detailsLabel}>{/* i18n-ignore: English-locale branch */}Block list</dt>
-                            : <dt className={styles.detailsLabel}>{t('issue.blockList', undefined, 'Block list')}</dt>}
+                        <dt className={styles.detailsLabel}>{t('issue.blockList', undefined, 'Block list')}</dt>
                         <dd className={styles.detailsValue}>{listValueText(currentBlockList)}</dd>
                     </dl>
                 </section>
