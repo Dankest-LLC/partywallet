@@ -432,8 +432,7 @@ export function ContractDetail({
                     {showDeposit ? (
                         <ActionListItem
                             icon={<Icon.DownloadIcon />}
-                            // i18n-ignore: test/unit/routes/mainActionGreen.contractsDispensersStaking.test.js
-                            title="Deposit"
+                            title={t('execute.deposit', undefined, 'Deposit')}
                             description={t('screen.ContractDetail.depositDesc', {}, "Send tokens into this contract")}
                             onClick={onDeposit ? () => onDeposit({ chainId, contractActionIndex }) : undefined}
                             disabled={!onDeposit}
@@ -510,8 +509,7 @@ export function ContractDetail({
                         {showCallByName ? (
                             <ActionListItem
                                 icon={<Icon.ArrowRightIcon />}
-                                // i18n-ignore: test/unit/routes/mainActionGreen.contractsDispensersStaking.test.js
-                                title="Call by name"
+                                title={t('screen.ContractDetail.callByName', undefined, 'Call by name')}
                                 description={fns.functions.length > 0
                                     ? t('screen.ContractDetail.callUnlistedMethodDesc', {}, "Type a method that isn't listed")
                                     : t('screen.ContractDetail.callNamedMethodDesc', {}, "This contract lists no functions; type a method by name")}

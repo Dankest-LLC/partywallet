@@ -88,13 +88,13 @@ import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/walletMenu.js';
 import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned18.js';
 
 // A classified failure (offline, rejected fee) keeps its own copy; an unclassified one gets plain order copy.
 function orderFailureFallback(err) {
     const humanized = humanizeError(err, 'order');
     return humanized.cause === 'unknown'
-        // i18n-ignore: test/unit/routes/CreateOrderForm.coverage.test.jsx
-        ? 'Could not create the order. Check the details and try again.'
+        ? t('screen.CreateOrderForm.createError', undefined, 'Could not create the order. Check the details and try again.')
         : humanized.message;
 }
 const chainRegistry = registryLib.defaultRegistry();
@@ -486,8 +486,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
             if (!unix || unix <= Math.floor(Date.now() / 1000)) { setFormError(t('screen.CreateOrderForm.expirationInvalid', {}, 'Expiration must be a future date and time.')); revealSection('options'); return false; }
         }
         const m = memo.trim();
-        // i18n-ignore: test/unit/routes/CreateOrderForm.coverage.test.jsx
-        if (m.includes('|') || m.includes(';')) { setFormError('Memo cannot contain "|" or ";".'); revealSection('memo'); return false; }
+        if (m.includes('|') || m.includes(';')) { setFormError(t('screen.CreateOrderForm.memoSeparatorsError', undefined, 'Memo cannot contain "|" or ";".')); revealSection('memo'); return false; }
         const memoError = memoLengthError(m) || memoCharacterError(m);
         if (memoError) { setFormError(memoError); revealSection('memo'); return false; }
         if (allowListIdx && !isCanonicalActionIndex(allowListIdx)) {
@@ -761,13 +760,11 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 actions={(
                     <>
                         {onManageOrders ? <Button variant="secondary" icon={<Icon.TokenListIcon />} onClick={onManageOrders}>{t('palette.navMyOrders.title', {}, 'My Orders')}</Button> : null}
-                        {/* i18n-ignore: test/unit/routes/resultDoneGreen.test.js */}
-                        <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button>
+                        <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done', undefined, 'Done')}</Button>
                     </>
                 )}
             >
-                {/* i18n-ignore: test/unit/routes/CreateOrderForm.pageStates.test.jsx */}
-                <h2 className={styles.successTitle}>Order broadcast</h2>
+                <h2 className={styles.successTitle}>{t('screen.CreateOrderForm.orderBroadcast', undefined, 'Order broadcast')}</h2>
                 {txid ? (
                     <>
                         <p className={styles.successLabel}>{t('send.txid', {}, 'Transaction ID')}</p>
