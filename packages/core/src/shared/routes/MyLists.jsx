@@ -260,8 +260,7 @@ function MyListsScreen({ walletId, activeAccountId, onOpenList, onCreateList, on
             type="button"
             variant="secondary"
             icon={<Icon.PlusIcon />}
-            /* i18n-ignore: test/unit/styleGuideContract.test.js */
-            aria-label="Create list"
+            aria-label={t('screen.MyLists.createList', undefined, 'Create list')}
             title={t('screen.MyLists.createList', {}, 'Create list')}
             onClick={() => onCreateList()}
         >
@@ -331,8 +330,7 @@ function MyListsScreen({ walletId, activeAccountId, onOpenList, onCreateList, on
             active={network !== 'all' || show !== 'mine'}
             label={t('components.listPickerScreen.filterLists', {}, 'Filter lists')}
             searchPlaceholder={t('routes.addressList.search', {}, 'Search')}
-            /* i18n-ignore: test/unit/styleGuideContract.test.js */
-            searchLabel="Search lists"
+            searchLabel={t('components.listPickerScreen.searchLists', undefined, 'Search lists')}
         >
             <NetworkFilterDropdown value={network} onChange={setNetwork} iconOnly={false} />
             <Select
