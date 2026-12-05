@@ -5,6 +5,7 @@ import SwiftUI
 
 struct BalancesCoinStrip: View {
     private static let slotWidth: CGFloat = 32
+    private static let slotSpacing: CGFloat = 10
 
     let rows: [BalancesScreenRow]
     let selectedIndex: Int
@@ -47,6 +48,7 @@ struct BalancesCoinStrip: View {
                             selected: selectedSlot,
                             visible: visibleIndices.count,
                             slotWidth: Double(Self.slotWidth),
+                            slotSpacing: Double(Self.slotSpacing),
                             screenWidth: Double(proxy.size.width)
                         )),
                         y: proxy.size.height / 2

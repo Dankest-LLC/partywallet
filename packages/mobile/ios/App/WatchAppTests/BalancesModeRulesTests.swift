@@ -109,6 +109,18 @@ final class BalancesModeRulesTests: XCTestCase {
         }
     }
 
+    func testStripClearsRoundedBottomEdge() {
+        for screenHeight in [215.0, 251.0] {
+            let stripFrame = BalancesModeRules.stripFrame(screenHeight: screenHeight)
+
+            XCTAssertLessThanOrEqual(stripFrame.upperBound, screenHeight - 12)
+            XCTAssertGreaterThanOrEqual(
+                stripFrame.upperBound - stripFrame.lowerBound,
+                32 + 3 * 2
+            )
+        }
+    }
+
     func testKeepYourPlaceRoundTrip() {
         let coin = BalancesModeRules.coinIndex(forListPosition: 17, count: 50)
         XCTAssertEqual(coin, 17)
