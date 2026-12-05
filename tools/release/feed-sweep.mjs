@@ -67,6 +67,7 @@ export const PAYLOAD_DIRS = ['desktop', 'extension', 'web', 'android'];
 
 /** Where signed manifests live, one per release, append-only (§7.3). */
 export const MANIFEST_DIR = 'RELEASE_HASHES';
+export const GPG_VERIFY_TIMEOUT_MS = 30_000;
 
 export const RELEASE_FEED_BASE_URL = ['https://downloads', 'xchain', 'io/wallet/'].join('.');
 
@@ -468,8 +469,8 @@ function unquote(value) {
  * `gpg-verified against <fpr>`, which is the anchor's own failure mode
  * wearing the anchor's badge. gpg takes the signed data on stdin when the
  * data argument is `-`; the detached signature stays a path because it is
- * the one file gpg must read for itself, and swapping IT can only fail
- * closed against bytes we already hold.
+ * the one file gpg must read for itself. Non-regular signature paths are
+ * refused and the verification subprocess is time-bounded.
  *
  * @param {Buffer|string} manifestBytes  the exact bytes that will be parsed
  * @param {string} signaturePath         the detached `.asc` beside them
@@ -478,11 +479,13 @@ function unquote(value) {
 export function verifyManifestSignature(manifestBytes, signaturePath, keyFingerprint,
     run = spawnSync) {
     if (!keyFingerprint) return 'skipped';
-    if (!existsSync(signaturePath)) return 'bad';
+    if (!isRegularFile(signaturePath)) return 'bad';
 
     const result = run('gpg', ['--status-fd=1', '--verify', signaturePath, '-'], {
         input: manifestBytes,
         encoding: 'utf8',
+        timeout: GPG_VERIFY_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
     });
     if (result.error || typeof result.stdout !== 'string') return 'bad';
 

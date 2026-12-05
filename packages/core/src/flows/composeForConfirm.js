@@ -167,7 +167,7 @@ export async function composeForConfirm({
     assertSafeActionText(actionData);
     const descriptor = chainRegistry.get(chainId);
     if (!descriptor) throw new Error(`composeForConfirm: unknown chain "${chainId}"`);
-    assertMainnetActionAllowed({ chainId, actionData, descriptor });
+    assertMainnetActionAllowed({ chainId, source, actionData, descriptor });
     // Cap RBF before anything reads the options, so the preview and the signed bytes agree.
     const requestedEncoderOpts = capRbfToDescriptor(descriptor, withDefaultFeePerKb({
         chainId,

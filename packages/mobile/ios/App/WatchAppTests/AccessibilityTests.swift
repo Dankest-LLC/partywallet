@@ -89,9 +89,14 @@ final class AccessibilityTests: XCTestCase {
         XCTAssertEqual(menu.countLabel("w3.title", count: 2), "Alerts, 2")
         XCTAssertEqual(menu.countLabel("w1.requests", count: 1), "Requests, 1")
         XCTAssertEqual(menu.controlLabel("w1.showAmountsIn"), "Show amounts in")
-        XCTAssertEqual(menu.controlLabel("w1.units"), "Units")
-        XCTAssertEqual(menu.controlLabel("w1.usd"), "USD")
-        XCTAssertEqual(menu.controlLabel("state.status"), "Status")
+        XCTAssertEqual(menu.controlLabel(WatchMenuScreen.aboutKey), "About")
+        let amounts = AmountsChoiceScreen(
+            mode: .fiat,
+            isTestNetwork: false,
+            setMode: { _ in }
+        )
+        XCTAssertEqual(amounts.controlLabel(AmountsChoiceScreen.fiatKey), "Fiat")
+        XCTAssertEqual(amounts.controlLabel(AmountsChoiceScreen.unitsKey), "Units")
 
         let detail = TokenDetailPresenter.present(
             row: snapshot.rows[0], detail: nil, phoneReachable: false
