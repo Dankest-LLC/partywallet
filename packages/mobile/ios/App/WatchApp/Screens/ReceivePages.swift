@@ -6,6 +6,10 @@ import Foundation
 enum ReceivePages {
     static let emptyKey = "w6.empty"
 
+    static func qrSide(availableWidth: CGFloat) -> CGFloat {
+        max(availableWidth, 0)
+    }
+
     static func pages(_ receive: [SnapshotReceive]?) -> [SnapshotReceive] {
         guard let receive else { return [] }
 
