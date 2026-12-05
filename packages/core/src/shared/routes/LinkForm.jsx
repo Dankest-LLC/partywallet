@@ -57,6 +57,7 @@ import '../../i18n/locales/en/screens/g03.js';
 import '../../i18n/locales/en/screens/g07.js';
 import '../../i18n/locales/en/screens/g16.js';
 import '../../i18n/locales/en/screens/g16Boot.js';
+import '../../i18n/locales/en/screens/pinned21.js';
 // Link actions is laid out on the Wallet Form Standard frame.
 import {
     FeeSection,
@@ -348,11 +349,13 @@ export function LinkForm({ walletId, onBack }) {
         if (!/^\d+$/.test(actionIndex1)) return t('screen.linkForm.action1WholeNumber', undefined, 'The number for Action 1 must be a whole number.');
         if (!/^\d+$/.test(actionIndex2)) return t('screen.linkForm.action2WholeNumber', undefined, 'The number for Action 2 must be a whole number.');
         if (ticker1 === ticker2 && BigInt(actionIndex1) === BigInt(actionIndex2)) {
-            // i18n-ignore: test/unit/routes/LinkForm.previewValidation.test.jsx
-            return 'Cannot link an action to itself.';
+            return t('screen.pinned21.linkForm.selfLink', undefined, 'Cannot link an action to itself.');
         }
-        // i18n-ignore: test/unit/routes/LinkForm.previewValidation.test.jsx
-        if (preview1?.error) return 'Could not verify Action 1. Check the number and try again.';
+        if (preview1?.error) return t(
+            'screen.pinned21.linkForm.verifyAction1',
+            undefined,
+            'Could not verify Action 1. Check the number and try again.',
+        );
         if (preview2?.error) return t('screen.linkForm.couldntVerifyAction2', undefined, "Couldn't verify Action 2. Check the number and try again.");
         return null;
     }, [ticker1, ticker2, actionIndex1, actionIndex2, memoTooLong, preview1, preview2]);

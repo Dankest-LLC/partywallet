@@ -524,7 +524,7 @@ export function DispensersList({
 
     // The title bar holds the filter and New dispenser icons. The fixed list
     // header holds the marketplace controls above the scrolling rows.
-    // i18n-ignore: test/unit/routes/DispensersList.rowAndFilterIcons.test.jsx
+    // i18n-ignore: developer layout note, not rendered
     const filterMenu = (
         <ListFilterMenu
             query={query}
@@ -965,7 +965,6 @@ function DispenserRow({ row, label, oracleFeeds, cancelTimestamp, nowMs, chainCl
     const give = giveAsset(row) || '?';
     const get = getAsset(row) || '?';
     const stock = stockForRow(row);
-    // i18n-ignore: test/unit/routes/listRows.drillInChevron.test.jsx
     return (
         <ListRow
             type="button"
@@ -973,7 +972,10 @@ function DispenserRow({ row, label, oracleFeeds, cancelTimestamp, nowMs, chainCl
             data-xc-split-row={split ? '' : undefined}
             onClick={onSelect}
             aria-current={selected ? 'true' : undefined}
-            aria-label={`Open ${row.give_tick || '?'} dispenser #${row.action_index ?? '?'}`}
+            aria-label={t('screen.DispensersList.openDispenser', {
+                asset: row.give_tick || '?',
+                index: row.action_index ?? '?',
+            }, 'Open {asset} dispenser #{index}')}
             chevron
             leading={<span className={local.iconWrap}>
                 <span

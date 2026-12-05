@@ -68,6 +68,7 @@ import { SIGNATURE_MISMATCH_MESSAGE } from '../../signers/verifyInputSignatures.
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/flows.js';
 import '../../i18n/locales/en/screens/g16.js';
+import '../../i18n/locales/en/screens/pinned21.js';
 
 const NEXT_STEP_RE = /\b(?:add|check|choose|enter|give|reconnect|report|retry(?:ing)?|review|try|update|wait)\b/i;
 const SIGNER_CANCELLED_RE = /\b(?:user (?:cancelled|canceled)|(?:cancelled|canceled) (?:by the user|on (?:the )?device)|user rejected on (?:the )?device)\b/i;
@@ -195,21 +196,55 @@ export const SIGNED_NOT_BROADCAST_TITLE = t(
  * auto-drain; test/smoke/ui/queued-broadcast-copy.smoke.js fails if the two
  * disagree.
  */
-// i18n-ignore: test/unit/flows/signedNotBroadcastCopy.test.js pins this wording
 export const SIGNED_NOT_BROADCAST_MESSAGE =
-    'Your transaction is signed but could not reach the network. It is waiting in the '
-    + 'queued-transactions banner and only goes out when you broadcast it from there; the '
-    + 'wallet reminds you when the network is back. Do not submit this again.';
+    t(
+        'screen.pinned21.submit.signedNotBroadcast',
+        undefined,
+        'Your transaction is signed but could not reach the network. It is waiting in the '
+            + 'queued-transactions banner and only goes out when you broadcast it from there; the '
+            + 'wallet reminds you when the network is back. Do not submit this again.',
+    );
 
 /**
  * The warning for a signed transaction that could not be saved to the queue
  * and exists only in the current window until the user preserves it.
  */
-// i18n-ignore: test/unit/routes/PsbtSignForm.errorCopy.test.jsx pins this wording
 export const SIGNED_NOT_BROADCAST_UNSAVED_WARNING =
-    'Your signed transaction could not be saved to the queue. It is held only in this window '
-    + 'and will be lost if the window closes. Broadcast it now from the queued-transactions '
-    + 'banner, or copy the signed bytes first.';
+    t(
+        'screen.pinned21.submit.signedNotBroadcastUnsaved',
+        undefined,
+        'Your signed transaction could not be saved to the queue. It is held only in this window '
+            + 'and will be lost if the window closes. Broadcast it now from the queued-transactions '
+            + 'banner, or copy the signed bytes first.',
+    );
+
+export function browserWalletStorageFailureMessage(reason) {
+    return t(
+        'screen.pinned21.wipe.browser',
+        {
+            reason: reason || t(
+                'screen.pinned21.wipe.browserNoReason',
+                undefined,
+                'the browser did not say why',
+            ),
+        },
+        'Could not clear the wallet data this browser stores: {reason}',
+    );
+}
+
+export function appWalletStorageFailureMessage(reason) {
+    return t(
+        'screen.pinned21.wipe.appFailure',
+        {
+            reason: reason || t(
+                'screen.pinned21.wipe.appNoReason',
+                undefined,
+                'the app did not say why',
+            ),
+        },
+        'Could not clear the wallet data this app stores on your computer: {reason}',
+    );
+}
 
 let queuedResultHandoff = null;
 
@@ -269,9 +304,12 @@ export function chainGateErrorMessage(err) {
     }
     m = NOT_ON_BITCOIN_RE.exec(message);
     if (m) {
-        // i18n-ignore: test/unit/utils/submitFailureMessageChainGate.test.js pins this wording
-        return `${actionDisplayLabel(m[1])} version ${m[2]} cannot be sent from a Bitcoin address. `
-            + 'Send it from an address on another network, or remove that action.';
+        return t(
+            'screen.pinned21.submit.notOnBitcoin',
+            { action: actionDisplayLabel(m[1]), version: m[2] },
+            '{action} version {version} cannot be sent from a Bitcoin address. '
+                + 'Send it from an address on another network, or remove that action.',
+        );
     }
     if (VALIDATOR_LANE_RE.test(message)) {
         return t(
