@@ -108,6 +108,18 @@ final class WatchScreenGalleryTests: XCTestCase {
         )
     }
 
+    func testGalleryMenuAndAboutUseFixtureWallet() throws {
+        let model = WatchGalleryFixture.model(for: "balances-capped")
+        let snapshot = try XCTUnwrap(model.snapshot)
+        let menu = WatchGalleryProductionScreen(screen: "menu", model: model)
+        let about = WatchGalleryProductionScreen(screen: "status", model: model)
+
+        XCTAssertTrue(WatchRender.strings(in: menu.body).contains(snapshot.walletName))
+        let aboutStrings = WatchRender.strings(in: about.body)
+        XCTAssertTrue(aboutStrings.contains(snapshot.walletName))
+        XCTAssertTrue(aboutStrings.contains(snapshot.network.kind))
+    }
+
     func testWritesGallery() throws {
         let fixtures = try XCTUnwrap(WatchFixtureFiles.directory())
         let output = try galleryDirectory()
