@@ -135,7 +135,7 @@ describe('chaos/ui/concurrent-storage-network-failure', () => {
         selectOption(theme, 'dark');
 
         expect(await screen.findByRole('alert')).toHaveTextContent(
-            'Could not save appearance settings. Try again.',
+            "Couldn't save appearance settings. Try again.",
         );
         expect(failure.storage).toHaveBeenCalledOnce();
         expect(failure.network).toHaveBeenCalledOnce();
