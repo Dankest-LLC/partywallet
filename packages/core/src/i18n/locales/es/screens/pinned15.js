@@ -12,6 +12,17 @@ const messages = {
     'screen.issueTokenForm.invalidInitialMintDestination': 'El destino de la acuñación inicial no es válido para la red activa.',
     'screen.issueTokenForm.parentOwnershipUnconfirmed': 'No se pudo confirmar que {parent} sea un token propiedad de esta cartera. Comprueba el ticker y tu conexión, e inténtalo de nuevo.',
     'screen.issueTokenForm.parentNotOwned': 'Esta cartera no posee {parent}. Solo el propietario del token principal puede crear un subtoken.',
+    'screen.BridgeMoveForm.loadAddressesError': 'No se pudieron cargar tus direcciones. Inténtalo de nuevo.',
+    'screen.BridgeMoveForm.destinationUnsupported': 'Este token no se puede mover a la red de destino seleccionada.',
+    'screen.BridgeMoveForm.sourceBalanceError': 'Tienes {balance} {token} en la dirección de origen. Un movimiento por puente no se puede financiar parcialmente: reduce el importe o mueve otro token.',
+    'screen.BridgeMoveForm.noRequiredDestinationAddress': 'Aún no tienes en esta cartera una dirección en la red de destino requerida. Usa Recibir para crear una primero: esta copia transferida por puente solo puede volver a su red de origen y la entrega no se puede redirigir una vez aplicada.',
+    'screen.BridgeMoveForm.noOtherNetworkAddress': 'Aún no tienes una dirección en otra red. Usa Recibir para crear una primero: una transferencia por puente acredita una dirección que controlas y el abono no se puede redirigir una vez aplicado.',
+    'screen.BridgeMoveForm.destinationNetworkHelp': 'La red que recibe el token. Se acredita en la dirección de recepción que aparece debajo, que controlas, y el abono no se puede redirigir una vez aplicado.',
+    'screen.MessagingInbox.partialLoadWarningOne': 'No se pudieron cargar los mensajes de {count} dirección porque el servicio de red no respondió. Inténtalo de nuevo.',
+    'screen.MessagingInbox.partialLoadWarningMany': 'No se pudieron cargar los mensajes de {count} direcciones porque el servicio de red no respondió. Inténtalo de nuevo.',
+    'screen.MessagingInbox.searchMessages': 'Buscar mensajes',
+    'screen.MessagingInbox.replyInputLabel': 'Responde y pulsa Intro para enviar',
+    'screen.MessagingInbox.decryptionFailed': '🔒 No se pudo descifrar este mensaje cifrado. Puede estar dañado o dirigido a otra clave.',
 };
 
 export default messages;

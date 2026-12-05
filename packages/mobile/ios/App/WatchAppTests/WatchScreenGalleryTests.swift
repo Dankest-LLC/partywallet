@@ -117,7 +117,7 @@ final class WatchScreenGalleryTests: XCTestCase {
         XCTAssertTrue(WatchRender.strings(in: menu.body).contains(snapshot.walletName))
         let aboutStrings = WatchRender.strings(in: about.body)
         XCTAssertTrue(aboutStrings.contains(snapshot.walletName))
-        XCTAssertTrue(aboutStrings.contains(snapshot.network.kind))
+        XCTAssertTrue(aboutStrings.contains(snapshot.network.kind.capitalized))
     }
 
     func testWritesGallery() throws {

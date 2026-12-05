@@ -60,6 +60,28 @@ final class StatusScreenTests: XCTestCase {
         XCTAssertFalse(content.strings.contains("state.session"))
     }
 
+    func testNetworkNameIsCapitalized() {
+        for (networkName, displayName) in [
+            ("mainnet", "Mainnet"),
+            ("testnet", "Testnet"),
+            ("regtest", "Regtest"),
+        ] {
+            let view = StatusScreen(
+                reachable: true,
+                balancesAt: nil,
+                session: nil,
+                hideAmounts: false,
+                appVersion: "1.2.3",
+                walletName: "Daily wallet",
+                networkName: networkName,
+                onToggleHideAmounts: { _ in }
+            )
+
+            XCTAssertEqual(view.networkName, displayName)
+            XCTAssertTrue(renderedContent(in: view.body).strings.contains(displayName))
+        }
+    }
+
     func testHideAmountsControlRemainsBelowPhoneStatus() {
         var values: [Bool] = []
         let view = screen(

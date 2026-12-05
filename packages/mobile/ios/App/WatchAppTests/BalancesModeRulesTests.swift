@@ -75,6 +75,52 @@ final class BalancesModeRulesTests: XCTestCase {
         XCTAssertEqual(endCenters[6], screenWidth - slotWidth / 2, accuracy: 0.001)
     }
 
+    func testStripShowsFiveChipsAboveBottomEdge() throws {
+        let slotWidth = 32.0
+        let screenWidth = 176.0
+        let screenHeight = 215.0
+
+        for selectedIndex in [0, 2, 25, 49] {
+            let visible = BalancesModeRules.stripWindow(
+                index: selectedIndex,
+                count: 50,
+                width: 5
+            )
+            XCTAssertEqual(visible.count, 5)
+
+            let selectedSlot = try XCTUnwrap(visible.firstIndex(of: selectedIndex))
+            for slot in visible.indices {
+                let center = BalancesModeRules.stripSlotX(
+                    slot: slot,
+                    selected: selectedSlot,
+                    visible: visible.count,
+                    slotWidth: slotWidth,
+                    screenWidth: screenWidth
+                )
+                XCTAssertGreaterThanOrEqual(center - slotWidth / 2, 0)
+                XCTAssertLessThanOrEqual(center + slotWidth / 2, screenWidth)
+            }
+
+            let stripFrame = BalancesModeRules.stripFrame(screenHeight: screenHeight)
+            XCTAssertLessThanOrEqual(
+                stripFrame.upperBound,
+                screenHeight - BalancesModeRules.stripBottomSafeInset
+            )
+        }
+    }
+
+    func testStripClearsRoundedBottomEdge() {
+        for screenHeight in [215.0, 251.0] {
+            let stripFrame = BalancesModeRules.stripFrame(screenHeight: screenHeight)
+
+            XCTAssertLessThanOrEqual(stripFrame.upperBound, screenHeight - 12)
+            XCTAssertGreaterThanOrEqual(
+                stripFrame.upperBound - stripFrame.lowerBound,
+                32 + 3 * 2
+            )
+        }
+    }
+
     func testKeepYourPlaceRoundTrip() {
         let coin = BalancesModeRules.coinIndex(forListPosition: 17, count: 50)
         XCTAssertEqual(coin, 17)

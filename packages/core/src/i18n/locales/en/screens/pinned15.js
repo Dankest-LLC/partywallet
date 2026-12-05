@@ -14,6 +14,17 @@ const messages = {
     'screen.issueTokenForm.invalidInitialMintDestination': 'Initial mint destination is not valid for the active network.',
     'screen.issueTokenForm.parentOwnershipUnconfirmed': '{parent} could not be confirmed as a token this wallet owns. Check the ticker and your connection, then try again.',
     'screen.issueTokenForm.parentNotOwned': 'This wallet does not own {parent}. A subtoken can only be created by the owner of its parent.',
+    'screen.BridgeMoveForm.loadAddressesError': 'Could not load your addresses. Try again.',
+    'screen.BridgeMoveForm.destinationUnsupported': 'This token cannot move to the selected destination network.',
+    'screen.BridgeMoveForm.sourceBalanceError': 'You hold {balance} {token} at the source address. A bridge move cannot be partly funded: reduce the amount or move a different token.',
+    'screen.BridgeMoveForm.noRequiredDestinationAddress': 'You have no address on the required destination network in this wallet yet. Use Receive to create one first: this bridged copy can only move back to its origin network, and the release cannot be redirected once it applies.',
+    'screen.BridgeMoveForm.noOtherNetworkAddress': 'You have no address on another network yet. Use Receive to create one first: a bridge transfer credits an address you control, and the credit cannot be redirected once it applies.',
+    'screen.BridgeMoveForm.destinationNetworkHelp': 'The network that receives the token. It is credited to the Receive at address below, which you control, and the credit cannot be redirected once it applies.',
+    'screen.MessagingInbox.partialLoadWarningOne': 'Messages could not be loaded from {count} address because the network service did not answer. Try again.',
+    'screen.MessagingInbox.partialLoadWarningMany': 'Messages could not be loaded from {count} addresses because the network service did not answer. Try again.',
+    'screen.MessagingInbox.searchMessages': 'Search messages',
+    'screen.MessagingInbox.replyInputLabel': 'Reply, press Enter to send',
+    'screen.MessagingInbox.decryptionFailed': '🔒 This encrypted message could not be decrypted. It may be damaged or addressed to another key.',
 };
 
 addEnglish(messages);

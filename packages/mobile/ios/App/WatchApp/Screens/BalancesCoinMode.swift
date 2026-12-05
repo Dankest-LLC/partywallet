@@ -24,6 +24,10 @@ struct BalancesCoinMode: View {
 
     var body: some View {
         GeometryReader { proxy in
+            let stripFrame = BalancesModeRules.stripFrame(
+                screenHeight: Double(proxy.size.height),
+                bottomSafeInset: Double(proxy.safeAreaInsets.bottom)
+            )
             ZStack {
                 if let item = selectedRow {
                     CoinGlow(color: CoinArtInk(hex: item.row.tickerColor).glow, strength: 0.5)
@@ -68,7 +72,10 @@ struct BalancesCoinMode: View {
                     }
                     Spacer(minLength: 0)
                     BalancesCoinStrip(rows: rows, selectedIndex: safeIndex, select: select)
-                        .frame(height: 34)
+                        .frame(height: CGFloat(stripFrame.upperBound - stripFrame.lowerBound))
+                        .padding(.bottom, CGFloat(
+                            max(Double(proxy.size.height) - stripFrame.upperBound, 0)
+                        ))
                 }
             }
         }
@@ -90,6 +97,7 @@ struct BalancesCoinMode: View {
             ))
         }
         .digitalCrownAccessory(.hidden)
+        .scrollIndicators(.hidden)
     }
 
     var positionText: String {

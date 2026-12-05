@@ -130,10 +130,10 @@ assert.ok(/fixedEncryption: threadEncryption/.test(src) && /threadEncryption\b/.
 // G95: the reply field spans the full width with no send button; Enter or
 // the keyboard's Send key submits the form.
 const composerSrc = src.slice(src.indexOf('function ThreadComposer'));
-assert.ok(/<form className=\{local\.composer\} onSubmit=\{handleSubmit\}>\s*\{\/\* i18n-ignore: test\/unit\/routes\/messagingThreadLayoutCss\.test\.js \*\/\}\s*<Input[\s\S]*?className=\{local\.composerInput\}/.test(composerSrc)
+assert.ok(/<form className=\{local\.composer\} onSubmit=\{handleSubmit\}>\s*(?:\{\/\*[^*]*\*\/\}\s*)?<Input[\s\S]*?className=\{local\.composerInput\}/.test(composerSrc)
     && /enterKeyHint="send"/.test(composerSrc),
     'composer is the shared message Input in a form that sends on Enter');
-assert.ok(/aria-label="Reply, press Enter to send"/.test(composerSrc)
+assert.ok(/aria-label=(?:"Reply, press Enter to send"|\{t\('screen\.MessagingInbox\.replyInputLabel', undefined, 'Reply, press Enter to send'\)\})/.test(composerSrc)
     && !/<Button type="submit"/.test(composerSrc.slice(0, composerSrc.indexOf('</form>'))),
     'the composer field is labelled with how to send, and carries no send button');
 assert.ok(!/function SendConfirm\b/.test(src) && !/messaging\.messageAction\s*\(/.test(src),
