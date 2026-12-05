@@ -13,6 +13,7 @@ import '../../i18n/locales/en/screens/g07.js';
 import '../../i18n/locales/en/screens/g09.js';
 import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned21b.js';
 import '../../i18n/locales/en/addressList.js';
 import '../../i18n/locales/en/airdrop.js';
 import '../../i18n/locales/en/composeMessage.js';
@@ -521,8 +522,11 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         if (destination.trim() && !isValidAddressForChain(
             destination.trim(), descriptor?.coin, descriptor?.networkKind,
         )) {
-            // i18n-ignore: test/unit/routes/MintForm.headroom.test.jsx
-            setFormError(`Destination is not valid for ${descriptor?.displayName || 'this chain'}.`);
+            setFormError(t(
+                'screen.MintForm.invalidDestination',
+                { network: descriptor?.displayName || 'this chain' },
+                'Destination is not valid for {network}.',
+            ));
             return;
         }
         // Stop an over-mint here rather than three screens later.
@@ -580,8 +584,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         if (stage === 'submitting') return;
         if (!isWatcherMode && !isHwSource && !signerReady && password.length === 0) {
             setSubmitError(null);
-            // i18n-ignore: test/unit/routes/submitButtonsEnabled.test.js
-            reviewErrors.validate({ 'mint-review-password': 'Enter your wallet password.' });
+            reviewErrors.validate({ 'mint-review-password': t('locked.enterYourPassword', undefined, 'Enter your wallet password.') });
             return;
         }
         if (!isWatcherMode && isHwSource && hwStatus !== 'available') return;
