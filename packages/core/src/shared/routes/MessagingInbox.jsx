@@ -1288,7 +1288,7 @@ function CopyMenu({ label, items, onClose, className }) {
                     <span className={local.copyMenuLinkIcon} aria-hidden="true"><Icon.ExternalLinkIcon /></span>
                     <span>{item.label}</span>
                 </a>
-            ) : (
+            ) : copiedKey === item.key ? (
                 <Button
                     key={item.key}
                     type="button"
@@ -1302,9 +1302,24 @@ function CopyMenu({ label, items, onClose, className }) {
                         ? () => { onClose(); item.onSelect(); }
                         : () => choose(item)}
                 >
-                    {copiedKey === item.key
-                        ? t('addressList.detail.copied', undefined, 'Copied')
-                        : item.label}
+                    {t('addressList.detail.copied', undefined, 'Copied')}
+                </Button>
+            ) : (
+                // i18n-ignore: copied state renders the translated branch above
+                <Button
+                    key={item.key}
+                    type="button"
+                    variant="rowAction"
+                    size="sm"
+                    icon={item.icon}
+                    role="menuitem"
+                    className={local.copyMenuItem}
+                    disabled={item.disabled}
+                    onClick={item.onSelect
+                        ? () => { onClose(); item.onSelect(); }
+                        : () => choose(item)}
+                >
+                    {copiedKey === item.key ? 'Copied' : item.label}
                 </Button>
             )))}
         </div>
