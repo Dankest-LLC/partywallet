@@ -62,6 +62,7 @@ import { useLockedAutopayNotice } from '../components/LockedAutopayNotice.jsx';
 import { onDemandComponent, openWhenLoaded, useIdlePreload } from '../utils/onDemandComponent.js';
 import { useNativeExitRoot } from '../hooks/useNativeExitRoot.js';
 import styles from './Locked.module.css';
+import '../../i18n/locales/en/screens/pinned20.js';
 import { t } from '../../i18n/index.js';
 
 const ForgotPassword = onDemandComponent(
@@ -189,8 +190,11 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
             }
             onUnlocked?.();
         } catch {
-            // i18n-ignore: test/unit/routes/Locked.wipeFlows.test.jsx
-            setDemoWipeError('Could not exit demo mode. Close and reopen the app, then try again.');
+            setDemoWipeError(t(
+                'screen.pinned20.exitDemoFailed',
+                undefined,
+                'Could not exit demo mode. Close and reopen the app, then try again.',
+            ));
             setDemoWipeBusy(false);
         }
     }
@@ -562,8 +566,7 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
                 setError(
                     nextRemaining > 0
                         ? null
-                        // i18n-ignore: test/unit/components/Locked.lockoutCopy.test.jsx
-                        : 'Incorrect password.',
+                        : t('screen.pinned20.incorrectPassword', undefined, 'Incorrect password.'),
                 );
                 haptic.error();
             } else {
@@ -588,12 +591,15 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
                 // Two failures carry a sentence that says what to do: another
                 // tab holding the vault, and a browser that cannot coordinate
                 // tabs. "Close and reopen the app" would send the user the wrong way.
-                // i18n-ignore: test/unit/components/Locked.unlockProgress.test.jsx
                 setError(err?.message === 'Could not prepare unlock'
                     || err?.name === 'VaultInUseError'
                     || err?.name === 'VaultCoordinationUnavailableError'
                     ? err.message
-                    : 'Could not unlock the wallet. Close and reopen the app, then try again.');
+                    : t(
+                        'screen.pinned20.unlockFailed',
+                        undefined,
+                        'Could not unlock the wallet. Close and reopen the app, then try again.',
+                    ));
                 haptic.error();
             }
             finishFailedUnlock({ clearPassword: true });
