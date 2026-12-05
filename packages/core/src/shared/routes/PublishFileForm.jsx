@@ -436,7 +436,7 @@ export function PublishFileForm({ walletId, onBack }) {
         try {
             const originalBytes = fileMeta?.size || reply.multipart?.total_bytes;
             setResult(multipartPublishResult(reply, { originalBytes }));
-            setStage('done'); // i18n-ignore: test/unit/routes/PublishFileForm.pageStates.test.jsx pins it
+            setStage('done'); // i18n-ignore: internal workflow state token
         } catch (error) {
             setFormError(submitFailureMessage(error, { fallback: t('publishFile.failed', undefined, 'Publish failed.') }));
         }
@@ -556,7 +556,7 @@ export function PublishFileForm({ walletId, onBack }) {
             });
             setResult(r);
             setPassword('');
-            setStage('done'); // i18n-ignore: test/unit/routes/PublishFileForm.pageStates.test.jsx pins it
+            setStage('done'); // i18n-ignore: internal workflow state token
         } catch (err) {
             if (isUserRejection(err)) return;
             setFormError(submitFailureMessage(err, {
@@ -616,18 +616,18 @@ export function PublishFileForm({ walletId, onBack }) {
             }
             if (singleEncode) { openConfirmScreen(picked); return; }
             setPendingMultipart(false);
-            setStage('review'); // i18n-ignore: test/unit/routes/PublishFileForm.pageStates.test.jsx pins it
+            setStage('review'); // i18n-ignore: internal workflow state token
             return;
         }
         setPendingMultipart(true);
-        setStage('review'); // i18n-ignore: test/unit/routes/PublishFileForm.pageStates.test.jsx pins it
+        setStage('review'); // i18n-ignore: internal workflow state token
     }
 
     // Starts the approved multi-part upload back on the form, whose panel shows
     // each part as it goes; a refusal stays there with its reason.
     async function startMultipartPublish() {
         setPendingMultipart(false);
-        setStage('compose'); // i18n-ignore: test/unit/routes/PublishFileForm.pageStates.test.jsx pins it
+        setStage('compose'); // i18n-ignore: internal workflow state token
         try {
             const started = await multipartUpload.startFile({
                 file: fileMeta.file,
@@ -637,7 +637,7 @@ export function PublishFileForm({ walletId, onBack }) {
                 setResult(multipartPublishResult(started.reply, {
                     originalBytes: fileMeta.size,
                 }));
-                setStage('done'); // i18n-ignore: test/unit/routes/PublishFileForm.pageStates.test.jsx pins it
+                setStage('done'); // i18n-ignore: internal workflow state token
                 return;
             }
             if (started.path === 'refused') {
@@ -653,8 +653,11 @@ export function PublishFileForm({ walletId, onBack }) {
         if (!fileMeta || !fromAddress || stage === 'submitting') return;
         if (!isWatcherMode && !hw && !signerReady && password.length === 0) {
             setSubmitError(null);
-            // i18n-ignore: test/unit/routes/submitButtonsEnabled.test.js pins it
-            reviewErrors.validate({ 'publish-file-password': 'Enter your wallet password.' });
+            reviewErrors.validate({ 'publish-file-password': t(
+                'locked.enterYourPassword',
+                undefined,
+                'Enter your wallet password.'
+            ) });
             return;
         }
         if (!isWatcherMode && hw && hwStatus !== 'available') return;
@@ -669,7 +672,7 @@ export function PublishFileForm({ walletId, onBack }) {
             setSubmitError(t('publishFile.signOnConfirm'));
             return;
         }
-        setStage('submitting'); // i18n-ignore: test/unit/routes/PublishFileForm.pageStates.test.jsx pins it
+        setStage('submitting'); // i18n-ignore: internal workflow state token
         setSubmitError(null);
         try {
             const rawData = latin1Of(fileMeta.bytes);
@@ -706,14 +709,14 @@ export function PublishFileForm({ walletId, onBack }) {
             }
             setResult(r);
             setPassword('');
-            setStage('done'); // i18n-ignore: test/unit/routes/PublishFileForm.pageStates.test.jsx pins it
+            setStage('done'); // i18n-ignore: internal workflow state token
         } catch (err) {
             const bad = err?.name === 'InvalidPasswordError';
             setSubmitError(bad ? t('composeMessage.incorrectPassword') : submitFailureMessage(err, {
                 chainId,
                 coinTicker, mandatory: nativeFee.mandatory, fallback: err?.message || t('publishFile.failed'),
             }));
-            setStage('review'); // i18n-ignore: test/unit/routes/PublishFileForm.pageStates.test.jsx pins it
+            setStage('review'); // i18n-ignore: internal workflow state token
             if (!isWatcherMode && !hw) {
                 passwordRef.current?.focus();
                 passwordRef.current?.select();
@@ -867,7 +870,7 @@ export function PublishFileForm({ walletId, onBack }) {
                     <ResultScreen
                         state="unsigned"
                         result={result}
-                        onBuildAnother={() => { setResult(null); setStage('compose'); }} // i18n-ignore: test/unit/routes/PublishFileForm.pageStates.test.jsx pins it
+                        onBuildAnother={() => { setResult(null); setStage('compose'); }} // i18n-ignore: internal workflow state token
                         onDone={onBack}
                     />
                 </ListPage>,
@@ -933,7 +936,7 @@ export function PublishFileForm({ walletId, onBack }) {
                 actions={(
                     <>
                         {/* Prevent the reconciled button from submitting the compose form. */}
-                        <Button variant="secondary" type="button" onClick={(event) => { event.preventDefault(); setStage('compose'); /* i18n-ignore: test/unit/routes/PublishFileForm.pageStates.test.jsx pins it */ }} disabled={stage === 'submitting'}>
+                        <Button variant="secondary" type="button" onClick={(event) => { event.preventDefault(); setStage('compose'); /* i18n-ignore: internal workflow state token */ }} disabled={stage === 'submitting'}>
                             {t('common.back')}
                         </Button>
                         <Button
