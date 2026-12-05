@@ -16,6 +16,7 @@ import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/execute.js';
 import '../../i18n/locales/en/flows.js';
 import '../../i18n/locales/en/issue.js';
+import '../../i18n/locales/en/screens/pinned01d.js';
 import '../../i18n/locales/en/palette.js';
 import '../../i18n/locales/en/projectRoster.js';
 import '../../i18n/locales/en/send.js';
@@ -1083,8 +1084,7 @@ export function OracleForm({ walletId, onBack, initialChainId, initialFromAddres
                 value={fiat}
                 onOpenPicker={() => setFiatPickerOpen(true)}
             />
-            {/* i18n-ignore: test/unit/ui/formSectionTrailing.test.jsx pins this source lookup */}
-            <Input help="The price published for one token in the selected currency, with up to 8 decimal places."
+            <Input help={t('screen.OracleForm.priceHelp', undefined, 'The price published for one token in the selected currency, with up to 8 decimal places.')}
                 label={t('screen.OracleForm.priceLabel', {
                     token: tick || t('screen.pollDetail.token', undefined, 'token'),
                     fiat,
@@ -1125,8 +1125,7 @@ export function OracleForm({ walletId, onBack, initialChainId, initialFromAddres
 
             {/* The prices this address already publishes, each a
                 button that fills Price with its values, in a closed section. */}
-            {/* i18n-ignore: test/unit/ui/formSectionTrailing.test.jsx pins this source lookup */}
-            <FormSection title="Published Prices"
+            <FormSection title={t('screen.OracleForm.publishedPricesTitle', undefined, 'Published Prices')}
                 id="feeds"
                 icon={Icon.LineChartIcon}
                 {...formSections.bind('feeds')}
