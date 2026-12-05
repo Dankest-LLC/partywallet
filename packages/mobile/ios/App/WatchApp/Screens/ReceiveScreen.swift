@@ -68,29 +68,33 @@ struct ReceivePage: View {
         ReceivePages.qrSide(availableWidth: availableWidth)
     }
 
+    func content(availableWidth: CGFloat) -> some View {
+        ScrollView {
+            VStack(spacing: 4) {
+                Label(coinName, systemImage: iconName)
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity)
+                if modules != nil {
+                    let side = qrSide(availableWidth: availableWidth)
+                    QRView(qr: entry.qr)
+                        .frame(width: side, height: side)
+                        .accessibilityHidden(true)
+                }
+                Text(addressText)
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 7)
+            }
+            .frame(maxWidth: .infinity, alignment: .top)
+        }
+        .scrollIndicators(.hidden)
+    }
+
     var body: some View {
         GeometryReader { proxy in
-            ScrollView {
-                VStack(spacing: 4) {
-                    Label(coinName, systemImage: iconName)
-                        .font(.system(size: 11, weight: .semibold))
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity)
-                    if modules != nil {
-                        let side = qrSide(availableWidth: proxy.size.width)
-                        QRView(qr: entry.qr)
-                            .frame(width: side, height: side)
-                            .accessibilityHidden(true)
-                    }
-                    Text(addressText)
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 7)
-                }
-                .frame(maxWidth: .infinity, alignment: .top)
-            }
-            .scrollIndicators(.hidden)
+            content(availableWidth: proxy.size.width)
         }
     }
 }

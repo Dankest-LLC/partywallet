@@ -12,10 +12,6 @@ struct QRView: View {
         availableWidth / CGFloat(qrSize + quietZoneModules * 2)
     }
 
-    static func codeSide(qrSize: Int, availableWidth: CGFloat) -> CGFloat {
-        moduleSide(qrSize: qrSize, availableWidth: availableWidth) * CGFloat(qrSize)
-    }
-
     var body: some View {
         Canvas { context, size in
             guard let modules = QRModules.unpack(size: qr.size, bits: qr.bits) else {

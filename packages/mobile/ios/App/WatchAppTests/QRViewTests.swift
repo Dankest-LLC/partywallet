@@ -2,26 +2,31 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import Foundation
+import SwiftUI
 import XCTest
 @testable import WatchApp
 
+@MainActor
 final class QRViewTests: XCTestCase {
-    func testQRFillsWidthWithTwoModuleQuietZone() {
-        let qrSize = 45
-        let availableWidth: CGFloat = 196
-        let moduleSide = QRView.moduleSide(qrSize: qrSize, availableWidth: availableWidth)
+    func testQRFillsWidthWithTwoModuleQuietZone() throws {
+        let availableWidth: CGFloat = 180
+        let renderer = ImageRenderer(
+            content: QRView(qr: SnapshotQr(size: 2, bits: "8A=="))
+                .frame(width: availableWidth, height: availableWidth)
+        )
+        renderer.scale = 1
+        let image = try XCTUnwrap(renderer.cgImage)
+        let pixels = try rgbaPixels(in: image)
 
         XCTAssertEqual(QRView.quietZoneModules, 2)
-        XCTAssertEqual(
-            moduleSide * CGFloat(qrSize + QRView.quietZoneModules * 2),
-            availableWidth,
-            accuracy: .ulpOfOne
-        )
-        XCTAssertEqual(
-            QRView.codeSide(qrSize: qrSize, availableWidth: availableWidth),
-            availableWidth - moduleSide * CGFloat(QRView.quietZoneModules * 2),
-            accuracy: .ulpOfOne
-        )
+        XCTAssertEqual(image.width, Int(availableWidth))
+        XCTAssertEqual(image.height, Int(availableWidth))
+        XCTAssertEqual(pixels[90][0], [255, 255, 255, 255])
+        XCTAssertEqual(pixels[90][59], [255, 255, 255, 255])
+        XCTAssertEqual(pixels[90][60], [0, 0, 0, 255])
+        XCTAssertEqual(pixels[90][119], [0, 0, 0, 255])
+        XCTAssertEqual(pixels[90][120], [255, 255, 255, 255])
+        XCTAssertEqual(pixels[90][179], [255, 255, 255, 255])
     }
 
     func testUnpackedBitsMatchReceiveFixture() throws {
@@ -42,6 +47,38 @@ final class QRViewTests: XCTestCase {
             }
 
             _ = QRView(qr: qr)
+        }
+    }
+
+    private func rgbaPixels(in image: CGImage) throws -> [[[UInt8]]] {
+        let bytesPerPixel = 4
+        let bytesPerRow = image.width * bytesPerPixel
+        var bytes = [UInt8](repeating: 0, count: image.height * bytesPerRow)
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
+            | CGBitmapInfo.byteOrder32Big.rawValue
+        let drewImage = bytes.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(
+                data: buffer.baseAddress,
+                width: image.width,
+                height: image.height,
+                bitsPerComponent: 8,
+                bytesPerRow: bytesPerRow,
+                space: colorSpace,
+                bitmapInfo: bitmapInfo
+            ) else {
+                return false
+            }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return true
+        }
+        XCTAssertTrue(drewImage)
+
+        return (0 ..< image.height).map { row in
+            (0 ..< image.width).map { column in
+                let offset = row * bytesPerRow + column * bytesPerPixel
+                return Array(bytes[offset ..< offset + bytesPerPixel])
+            }
         }
     }
 }
