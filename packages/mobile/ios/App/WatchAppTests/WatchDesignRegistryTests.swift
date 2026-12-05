@@ -37,18 +37,17 @@ final class WatchDesignRegistryTests: XCTestCase {
         XCTAssertEqual(recordedCalls, 1)
     }
 
-    func testRegistryUsesDesign9ForMenuAndProductionForNil() throws {
+    func testRegistryUsesDesign9ForMenuAndProductionForUnknown() throws {
         let model = WatchGalleryFixture.model(for: "menu")
         let design9Implementation = try XCTUnwrap(WatchDesignRegistry.design(number: 9))
-        let stubImplementation = try XCTUnwrap(WatchDesignRegistry.design(number: 11))
 
         let design9 = WatchDesignRegistry.content(design: 9, screen: "menu", model: model)
         XCTAssertEqual(design9.designNumber, 9)
         XCTAssertNotNil(design9Implementation.view(screen: "menu", model: model))
 
-        let fallback = WatchDesignRegistry.content(design: 11, screen: "menu", model: model)
+        XCTAssertNil(WatchDesignRegistry.design(number: 99))
+        let fallback = WatchDesignRegistry.content(design: 99, screen: "menu", model: model)
         XCTAssertEqual(fallback.designNumber, 0)
-        XCTAssertNil(stubImplementation.view(screen: "menu", model: model))
     }
 
     func testDesign9ImplementsEveryGalleryScreen() throws {
