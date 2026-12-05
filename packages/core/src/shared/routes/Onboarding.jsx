@@ -112,15 +112,15 @@ const LICENSE_SUMMARY = [
     {
         text: t(
             'screen.pinned12.licenseAgreement',
-            { productName: branding.PRODUCT_NAME, licenseName: LICENSE_NAME },
-            'By using {productName} you agree to the {licenseName}.',
+            { licenseName: LICENSE_NAME },
+            'By using XChain Platform you agree to the {licenseName}.',
         ),
     },
     {
         text: t(
             'screen.pinned12.licenseAsIs',
-            { productName: branding.PRODUCT_NAME },
-            '{productName} is provided as-is, without warranties. Keep access to your recovery phrase, any extra passphrase, and hardware wallet. Confirm transaction details because confirmed blockchain transactions cannot be reversed.',
+            undefined,
+            'XChain Platform is provided as-is, without warranties. Keep access to your recovery phrase, any extra passphrase, and hardware wallet. Confirm transaction details because confirmed blockchain transactions cannot be reversed.',
         ),
         critical: true,
     },
@@ -135,8 +135,8 @@ const LICENSE_SUMMARY = [
     {
         text: t(
             'screen.pinned12.licenseTax',
-            { productName: branding.PRODUCT_NAME },
-            '{productName} does not withhold or report taxes. You are responsible for your keys, transactions, and any tax or legal obligations.',
+            undefined,
+            'XChain Platform does not withhold or report taxes. You are responsible for your keys, transactions, and any tax or legal obligations.',
         ),
     },
     {
