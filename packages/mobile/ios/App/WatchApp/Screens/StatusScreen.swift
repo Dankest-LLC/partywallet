@@ -31,7 +31,7 @@ struct StatusScreen: View {
         self.hideAmounts = hideAmounts
         self.appVersion = appVersion
         self.walletName = walletName ?? details.walletName
-        self.networkName = networkName ?? details.networkName
+        self.networkName = (networkName ?? details.networkName).capitalized
         self.onToggleHideAmounts = onToggleHideAmounts
     }
 
