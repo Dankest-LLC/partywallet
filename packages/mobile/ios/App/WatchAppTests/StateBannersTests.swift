@@ -33,9 +33,24 @@ final class StateBannersTests: XCTestCase {
     }
 
     func testHeaderBannersUseTheApprovedIcons() {
-        XCTAssertEqual(HeaderStateBanner.iconName(for: Locked.textKey), "lock.fill")
-        XCTAssertEqual(HeaderStateBanner.iconName(for: Unreachable.textKey), "iphone.slash")
-        XCTAssertEqual(HeaderStateBanner.iconName(for: Hidden.accessibilityKey), "eye.slash")
+        XCTAssertEqual(BalanceNotice.iconName(for: Locked.textKey), "lock.fill")
+        XCTAssertEqual(BalanceNotice.iconName(for: Unreachable.textKey), "iphone.slash")
+        XCTAssertEqual(BalanceNotice.iconName(for: Hidden.accessibilityKey), "eye.slash")
+    }
+
+    func testBannerShowsStateOnce() {
+        let locked = renderedContent(in: balanceScreen(
+            snapshot: snapshot(session: "locked"),
+            phoneReachable: true
+        ).body).strings
+        XCTAssertEqual(locked.filter { $0 == Locked.textKey }.count, 1)
+
+        // Unreachable is the out-of-range banner.
+        let unreachable = renderedContent(in: balanceScreen(
+            snapshot: snapshot(session: "unlocked"),
+            phoneReachable: false
+        ).body).strings
+        XCTAssertEqual(unreachable.filter { $0 == Unreachable.textKey }.count, 1)
     }
 
     func testRendersEveryAgeLine() {
@@ -104,5 +119,70 @@ final class StateBannersTests: XCTestCase {
 
     private func pixelData(_ image: CGImage) -> Data? {
         image.dataProvider?.data as Data?
+    }
+
+    private func balanceScreen(snapshot: Snapshot, phoneReachable: Bool) -> BalancesScreen {
+        BalancesScreen(
+            snapshot: snapshot,
+            mode: .fiat,
+            phoneReachable: phoneReachable,
+            now: 1_000,
+            setMode: { _ in },
+            open: { _ in }
+        )
+    }
+
+    private func snapshot(session: String) -> Snapshot {
+        Snapshot(
+            v: 1,
+            builtAt: 1_000,
+            balancesAt: 1_000,
+            pricesAt: 1_000,
+            session: session,
+            network: SnapshotNetwork(kind: "mainnet", isTest: false),
+            fiatCode: "USD",
+            hidden: false,
+            unitDefault: "fiat",
+            walletName: "Wallet",
+            totals: SnapshotTotals(fiatText: "$8.00", unitsText: "1 coin"),
+            rows: [],
+            capped: false,
+            receive: [],
+            inbox: [],
+            request: Request(
+                id: "q",
+                kind: .request,
+                iconHash: "",
+                sentence: "",
+                amountText: "",
+                expiresAt: nil
+            ),
+            settings: SnapshotSettings(showTotal: true, enabled: true)
+        )
+    }
+
+    private func renderedContent(in value: Any) -> (
+        strings: [String],
+        typeNames: Set<String>
+    ) {
+        var strings: [String] = []
+        var typeNames = Set<String>()
+        var visited = Set<ObjectIdentifier>()
+
+        func visit(_ value: Any, depth: Int) {
+            guard depth < 50 else { return }
+            typeNames.insert(String(reflecting: type(of: value)))
+            if let string = value as? String { strings.append(string) }
+
+            let mirror = Mirror(reflecting: value)
+            if mirror.displayStyle == .class {
+                let identifier = ObjectIdentifier(value as AnyObject)
+                guard visited.insert(identifier).inserted else { return }
+            }
+            for child in mirror.children { visit(child.value, depth: depth + 1) }
+        }
+
+        visit(value, depth: 0)
+        return (strings, typeNames)
     }
 }

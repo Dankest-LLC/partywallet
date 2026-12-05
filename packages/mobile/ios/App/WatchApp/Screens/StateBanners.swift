@@ -14,7 +14,7 @@ private struct BannerText: View {
     }
 }
 
-struct HeaderStateBanner: View {
+struct BalanceNotice: View {
     let key: String
 
     static func iconName(for key: String) -> String {
@@ -34,14 +34,14 @@ struct HeaderStateBanner: View {
         HStack(spacing: 6) {
             Image(systemName: Self.iconName(for: key))
             Text(LocalizedStringKey(key))
-                .font(.caption2)
-                .lineLimit(2)
+                .lineLimit(1)
         }
-        .foregroundStyle(.black)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange, in: Capsule())
+        .font(.system(size: 13, weight: .bold, design: .rounded))
+        .foregroundStyle(.orange)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 7)
+        .background(Color.orange.opacity(0.16), in: Capsule())
+        .padding(.horizontal, 6)
     }
 }
 
@@ -51,7 +51,7 @@ struct BalanceHeaderBanners: View {
     var body: some View {
         VStack(spacing: 3) {
             ForEach(keys, id: \.self) { key in
-                HeaderStateBanner(key: key)
+                BalanceNotice(key: key)
             }
         }
         .padding(.horizontal, 4)

@@ -61,6 +61,21 @@ struct BalancesScreenRow: Identifiable {
     var id: String { selection.id }
 }
 
+struct BalanceListGlow: View {
+    let colors: [Color]
+
+    var body: some View {
+        LinearGradient(
+            colors: colors.isEmpty ? [.orange.opacity(0.2), .clear] : colors,
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .frame(width: BalancesLayout.listGlowWidth)
+        .blur(radius: 10)
+        .opacity(0.65)
+    }
+}
+
 struct BalancesScreen: View {
     static let crownStep = 1
 
@@ -179,22 +194,42 @@ struct BalancesScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             BalanceHeaderBanners(keys: headerBannerKeys)
-            modeHeader
             switch modeModel.mode {
             case .list:
-                balanceList
+                if rows.isEmpty {
+                    listBody
+                } else {
+                    ScrollViewReader { proxy in
+                        listBody
+                            .onAppear {
+                                guard let target = modeModel.listScrollTarget else { return }
+                                DispatchQueue.main.async {
+                                    proxy.scrollTo(target, anchor: .center)
+                                }
+                            }
+                            .onChange(of: modeModel.listScrollTarget) { _, target in
+                                guard let target else { return }
+                                DispatchQueue.main.async {
+                                    proxy.scrollTo(target, anchor: .center)
+                                }
+                            }
+                    }
+                }
             case .coin:
-                BalancesCoinMode(
-                    rows: rows,
-                    selectedIndex: Binding(
-                        get: { modeModel.selectedCoinIndex },
-                        set: { modeModel.selectedCoinIndex = $0 }
-                    ),
-                    crownDetent: Binding(
-                        get: { modeModel.coinCrownDetent },
-                        set: { modeModel.coinCrownDetent = $0 }
+                VStack(spacing: 0) {
+                    modeHeader
+                    BalancesCoinMode(
+                        rows: rows,
+                        selectedIndex: Binding(
+                            get: { modeModel.selectedCoinIndex },
+                            set: { modeModel.selectedCoinIndex = $0 }
+                        ),
+                        crownDetent: Binding(
+                            get: { modeModel.coinCrownDetent },
+                            set: { modeModel.coinCrownDetent = $0 }
+                        )
                     )
-                )
+                }
             }
         }
         .onAppear { appeared() }
@@ -203,16 +238,31 @@ struct BalancesScreen: View {
         }
     }
 
+    var listBody: some View {
+        VStack(spacing: 0) {
+            modeHeader
+            balanceList
+        }
+    }
+
     var balanceList: some View {
         List {
             ForEach(rows) { row in
                 rowLink(row)
+                    .padding(.vertical, BalancesLayout.listRowContentPadding)
                     .id(row.index)
+                    .listRowInsets(EdgeInsets(
+                        top: BalancesLayout.listRowVerticalInset,
+                        leading: 0,
+                        bottom: BalancesLayout.listRowVerticalInset,
+                        trailing: BalancesLayout.listRowTrailingInset
+                    ))
                     .listRowBackground(Color.clear)
             }
         }
         .listStyle(.plain)
-        .scrollPosition(id: listScrollBinding)
+        .environment(\.defaultMinListRowHeight, BalancesLayout.listRowMinimumHeight)
+        .background(alignment: .leading) { listGlow }
         .digitalCrownRotation(
             detent: Binding(
                 get: { modeModel.listCrownDetent },
@@ -229,6 +279,15 @@ struct BalancesScreen: View {
         }
     }
 
+    var listGlow: some View {
+        BalanceListGlow(colors: rows.compactMap { item in
+            TokenGlyph.rgb(hex: item.row.tickerColor).map { rgb in
+                Color(red: rgb.r, green: rgb.g, blue: rgb.b).opacity(0.22)
+            }
+        })
+        .allowsHitTesting(false)
+    }
+
     var modeHeader: some View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: -1) {
@@ -242,12 +301,14 @@ struct BalancesScreen: View {
                     .minimumScaleFactor(0.7)
             }
             Spacer(minLength: 2)
-            NavigationLink(value: WatchMenuSelection()) {
-                Image(systemName: "gearshape.fill")
-                    .foregroundStyle(.secondary)
+            if modeModel.mode == .list {
+                NavigationLink(value: WatchMenuSelection()) {
+                    Image(systemName: "gearshape.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(LocalizedStringKey("w1.menu")))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(LocalizedStringKey("w1.menu")))
             Button(action: toggleBalanceMode) {
                 HStack(spacing: 3) {
                     Image(systemName: modeIconName)
@@ -262,7 +323,6 @@ struct BalancesScreen: View {
             .accessibilityLabel(Text(LocalizedStringKey(modeAccessibilityKey)))
         }
         .padding(.horizontal, 7)
-        .padding(.vertical, 2)
     }
 
     var modeTitleKey: String {
@@ -274,7 +334,7 @@ struct BalancesScreen: View {
     }
 
     var modeIconName: String {
-        modeModel.mode == .list ? "square.grid.2x2" : "list.bullet"
+        modeModel.mode == .list ? "circle.grid.2x2.fill" : "list.bullet"
     }
 
     var headerBannerKeys: [String] {
