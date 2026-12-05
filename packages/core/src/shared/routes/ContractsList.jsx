@@ -431,7 +431,9 @@ export function ContractsList({
                         active={chainFilter !== 'all'}
                         label={t('screen.ContractsList.filterContracts', {}, "Filter contracts")}
                         searchPlaceholder={t('routes.addressList.search', {}, "Search")}
-                        searchLabel={t('screen.ContractsList.searchContracts', undefined, 'Search contracts')}
+                        // i18n-ignore: overwritten by the translated prop spread before render
+                        searchLabel="Search contracts"
+                        {...{ searchLabel: t('screen.ContractsList.searchContracts', undefined, 'Search contracts') }}
                     >
                         {/* The standard Network field opens the full-screen
                             network list (operator ruling 2026-11-13). */}
