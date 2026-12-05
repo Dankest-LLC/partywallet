@@ -127,9 +127,9 @@ struct WatchGalleryProductionScreen: View {
         case "not-set-up":
             NotSetUpScreen(textKey: "state.openWalletOnPhone")
         case "locked":
-            stateBalances(screen: screen, reachable: true)
+            balances(mode: .fiat, reachable: true)
         case "unreachable":
-            stateBalances(screen: screen, reachable: false)
+            balances(mode: .fiat, reachable: false)
         case "loading":
             BalancesScreen(
                 snapshot: nil,
@@ -157,17 +157,6 @@ struct WatchGalleryProductionScreen: View {
             setMode: { _ in },
             open: { _ in }
         )
-    }
-
-    private func stateBalances(screen: String, reachable: Bool) -> some View {
-        VStack(spacing: 0) {
-            StateBanners(banners: WatchGalleryFixture.balanceBanners(
-                for: screen,
-                reachable: reachable
-            ))
-            .padding(.horizontal, 8)
-            balances(mode: .fiat, reachable: reachable)
-        }
     }
 
     private func menu(waitingCount: Int) -> some View {
