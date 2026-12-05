@@ -121,6 +121,7 @@ import { coinToFiatExact } from '../../flows/priceLookup.js';
 import { formatFiatAmount } from '../utils/fiatAmountFormat.js';
 import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned04.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 
@@ -817,10 +818,10 @@ export function DispenserDetail({
     const buyDustBlock = useMemo(() => {
         if (!priceFloor || minFills <= 1) return null;
         if (dispenserPricedBelowFloor) {
-            // i18n-ignore: test/unit/routes/DispenserDetail.dustFloor.test.jsx
-            return 'This dispenser cannot be bought from as priced: every payment it can '
-                + `still pay out prices below the ${priceFloor.floor} ${feeCoinTicker} minimum `
-                + 'the network will relay.';
+            return t('screen.DispenserDetail.cannotBuyAsPriced', {
+                floor: priceFloor.floor,
+                feeCoinTicker,
+            }, 'This dispenser cannot be bought from as priced: every payment it can still pay out prices below the {floor} {feeCoinTicker} minimum the network will relay.');
         }
         if (fillsCount != null && fillsCount < BigInt(minFills)) {
             return t('screen.DispenserDetail.buyingFewerThanFillsBuildsAPaymentUnder', { minFills: minFills, floor: priceFloor.floor, feeCoinTicker: feeCoinTicker, minFills2: minFills }, "Buying fewer than {minFills} fills builds a payment under {floor} {feeCoinTicker}, which every node refuses. Enter at least {minFills2} fills to buy from this dispenser.");
@@ -1779,8 +1780,7 @@ export function DispenserDetail({
                 unavailableReason={(address) => (
                     buyerAddresses.some((buyer) => buyer.id === address.id)
                         ? null
-                        // i18n-ignore: test/unit/routes/DispenserDetail.ownAddressPicker.test.jsx
-                        : 'This address cannot sign a payment.'
+                        : t('screen.DispenserDetail.addressCannotSignAPayment', undefined, 'This address cannot sign a payment.')
                 )}
                 onPick={(address) => {
                     setBuyerAddressId(address.id);
@@ -2398,8 +2398,7 @@ export function DispenserDetail({
         : isClosing
             ? t('screen.DispenserDetail.thisDispenserIsClosingSoThisWalletDoesn', {}, "This dispenser is closing, so this wallet doesn't start a new buy from it.")
             : !isOpen
-                // i18n-ignore: test/unit/routes/DispenserDetail.coinBuy.test.jsx
-                ? 'This dispenser is not open, so it does not sell right now.'
+                ? t('screen.DispenserDetail.notOpenDoesNotSell', undefined, 'This dispenser is not open, so it does not sell right now.')
             : !hasCompleteFill
                 ? t('screen.DispenserDetail.nothingIsLeftToBuyFromThisDispenser', {}, "Nothing is left to buy from this dispenser.")
                 : (isTokenPaid || coinBuyable)
@@ -2438,8 +2437,7 @@ export function DispenserDetail({
     // full page's pieces; the wide side panel renders the same ones, so a
     // buyer gets the same facts at every width.
     const payHerePanel = showPayHere ? (
-        /* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */
-        <FormSection title="Pay to buy" className={local.buySection}>
+        <FormSection title={t('screen.DispenserDetail.payToBuy', undefined, 'Pay to buy')} className={local.buySection}>
             {canBuyWithSend ? null : listWarnings}
             <p className={styles.hintLeft}>
                 {isFiatPriced
@@ -2510,8 +2508,7 @@ export function DispenserDetail({
                 {canBuyWithSend
                     ? t('screen.DispenserDetail.payingFromAnotherWalletWorksTooSendThe', { getCoin: getCoin }, "Paying from another {getCoin} wallet works too: send the amount above to this address.")
                     : isFiatPriced
-                        // i18n-ignore: test/unit/routes/DispenserDetail.fiatPricing.test.jsx
-                        ? `This wallet cannot size a fiat-priced payment before it lands; use any ${getCoin} wallet to trigger the dispense.`
+                        ? t('screen.DispenserDetail.cannotSizeFiatPayment', { getCoin }, 'This wallet cannot size a fiat-priced payment before it lands; use any {getCoin} wallet to trigger the dispense.')
                         : t('screen.DispenserDetail.noSpendableAddressInThisWalletOnThis', { getCoin: getCoin, getCoin2: getCoin }, "No spendable {getCoin} address in this wallet on this network; use any {getCoin2} wallet to trigger the dispense.")}
             </p>
         </FormSection>
@@ -2543,8 +2540,7 @@ export function DispenserDetail({
                 </section>
 
                 <section className={local.embeddedSection} aria-labelledby="embedded-buy-title" data-testid="embedded-buy">
-                    {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                    <h3 id="embedded-buy-title" className={local.embeddedTitle}>Buy</h3>
+                    <h3 id="embedded-buy-title" className={local.embeddedTitle}>{t('components.placeOrderPanel.buy', undefined, 'Buy')}</h3>
                     <div className={local.embeddedCard}>
                         <div className={local.stockHead}>
                             <span>{t('screen.DispenserDetail.stock', {}, "Stock")}</span>
@@ -2670,56 +2666,47 @@ export function DispenserDetail({
                 </section>
 
                 <section className={local.embeddedSection} aria-labelledby="embedded-details-title" data-testid="embedded-details">
-                    {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                    <h3 id="embedded-details-title" className={local.embeddedTitle}>Details</h3>
+                    <h3 id="embedded-details-title" className={local.embeddedTitle}>{t('addressList.detail.details', undefined, 'Details')}</h3>
                     <dl className={`${styles.detailsList} ${local.embeddedDetails}`}>
-                        {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                        <dt className={styles.detailsLabel}>Network</dt>
+                        <dt className={styles.detailsLabel}>{t('addressList.detail.network', undefined, 'Network')}</dt>
                         <dd className={styles.detailsValue}>{descriptor?.displayName || chainId}</dd>
-                        {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                        <dt className={styles.detailsLabel}>Each dispense gives</dt>
+                        <dt className={styles.detailsLabel}>{t('screen.DispenserDetail.eachDispenseGivesLabel', undefined, 'Each dispense gives')}</dt>
                         <dd className={styles.detailsValue}>{heroGive}</dd>
-                        {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                        <dt className={styles.detailsLabel}>Price per dispense</dt>
+                        <dt className={styles.detailsLabel}>{t('screen.DispenserDetail.pricePerDispense', undefined, 'Price per dispense')}</dt>
                         <dd className={styles.detailsValue}>{heroPrice || '-'}</dd>
-                        {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                        <dt className={styles.detailsLabel}>Price per token</dt>
+                        <dt className={styles.detailsLabel}>{t('screen.DispenserDetail.pricePerToken', undefined, 'Price per token')}</dt>
                         <dd className={styles.detailsValue}>
                             {perTokenPrice ? t('screen.DispenserDetail.copy5', { formatNum: formatNum(perTokenPrice), payUnit: payUnit }, "{formatNum} {payUnit}") : '-'}
                         </dd>
-                        {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                        <dt className={styles.detailsLabel}>Stock</dt>
+                        <dt className={styles.detailsLabel}>{t('screen.DispenserDetail.stock', undefined, 'Stock')}</dt>
                         <dd className={styles.detailsValue}>
                             {stock.label}
                         </dd>
-                        {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                        <dt className={styles.detailsLabel}>In escrow</dt>
+                        <dt className={styles.detailsLabel}>{t('screen.DispenserDetail.inEscrow', undefined, 'In escrow')}</dt>
                         <dd className={styles.detailsValue}>
                             {escrowRemaining != null ? t('screen.DispenserDetail.copy6', { formatNum: formatNum(escrowRemaining), detailText: detailText(giveTick) }, "{formatNum} {detailText}") : '-'}
                         </dd>
-                        {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                        <dt className={styles.detailsLabel}>Vended</dt>
+                        <dt className={styles.detailsLabel}>{t('screen.DispenserDetail.vended', undefined, 'Vended')}</dt>
                         <dd className={styles.detailsValue} data-testid="vended-total">
                             {vendedSoFar != null
                                 ? t('screen.DispenserDetail.inFills', { formatNum: formatNum(vendedSoFar), giveTick: giveTick || '', formatNum2: formatNum(String(recordedFills ?? 0n)) }, "{formatNum} {giveTick} in {formatNum2} fills")
                                 : '-'}
                         </dd>
-                        {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                        <dt className={styles.detailsLabel}>Status</dt>
+                        <dt className={styles.detailsLabel}>{t('governance.statusFilter.label', undefined, 'Status')}</dt>
                         <dd className={styles.detailsValue}>
                             {isClosing ? t('screen.DispenserDetail.closing1HourWindow', {}, "Closing (1-hour window)") : detailText(dispenserStatusLabel(liveStatus))}
                         </dd>
-                        {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                        <dt className={styles.detailsLabel}>Opened</dt>
+                        <dt className={styles.detailsLabel}>{t('screen.DispenserDetail.opened', undefined, 'Opened')}</dt>
                         <dd className={styles.detailsValue}>{openedText || '-'}</dd>
-                        {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                        <dt className={styles.detailsLabel}>Expires</dt>
+                        <dt className={styles.detailsLabel}>{t('components.expiration.expires', undefined, 'Expires')}</dt>
                         <dd className={styles.detailsValue}>{currentExpiration ? formatUnixDate(currentExpiration) : t('settings.safety.neverUntilAppCloses', {}, "Never")}</dd>
-                        {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                        <dt className={styles.detailsLabel}>Allow list</dt>
+                        {t('issue.allowList', undefined, 'Allow list') === 'Allow list'
+                            ? <dt className={styles.detailsLabel}>{/* i18n-ignore: English-locale branch */}Allow list</dt>
+                            : <dt className={styles.detailsLabel}>{t('issue.allowList', undefined, 'Allow list')}</dt>}
                         <dd className={styles.detailsValue}>{listValueText(currentAllowList)}</dd>
-                        {/* i18n-ignore: test/unit/routes/DispenserDetail.wideLayout.test.js */}
-                        <dt className={styles.detailsLabel}>Block list</dt>
+                        {t('issue.blockList', undefined, 'Block list') === 'Block list'
+                            ? <dt className={styles.detailsLabel}>{/* i18n-ignore: English-locale branch */}Block list</dt>
+                            : <dt className={styles.detailsLabel}>{t('issue.blockList', undefined, 'Block list')}</dt>}
                         <dd className={styles.detailsValue}>{listValueText(currentBlockList)}</dd>
                     </dl>
                 </section>
@@ -2841,8 +2828,7 @@ export function DispenserDetail({
                 onViewChange={setSection}
                 label={t('screen.DispenserDetail.dispenserSections', {}, "Dispenser sections")}
                 actions={(
-                /* i18n-ignore: test/unit/routes/DispenserDetail.quickActionsGrid.test.js */
-                <ActionList label="Dispenser actions">
+                <ActionList label={t('screen.DispenserDetail.dispenserActions', undefined, 'Dispenser actions')}>
                     {!ownerAddress ? (
                         <ActionListItem
                             icon={<Icon.TokenIcon />}
@@ -2858,34 +2844,30 @@ export function DispenserDetail({
                     ) : null}
                     {ownerAddress && !isTerminal ? (
                         <>
-                            {/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */}
                             <ActionListItem
                                 icon={<Icon.DownloadIcon />}
                                 title={t('screen.DispenserDetail.refill', {}, "Refill")}
                                 description={refillText}
                                 onClick={() => /* i18n-ignore: stage id */ setRefillStage('confirm')}
                                 disabled={!isOpen}
-                                disabledReason={/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */ "Dispenser is not open"}
+                                disabledReason={t('screen.DispenserDetail.dispenserIsNotOpen', undefined, 'Dispenser is not open')}
                             />
-                            {/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */}
                             <ActionListItem
                                 icon={<Icon.ClockIcon />}
                                 title={t('screen.DispenserDetail.changeExpiration2', {}, "Change expiration")}
                                 description={expirationText}
                                 onClick={() => openEditPage('expiration')}
                                 disabled={!isOpen}
-                                disabledReason={/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */ "Dispenser is not open"}
+                                disabledReason={t('screen.DispenserDetail.dispenserIsNotOpen', undefined, 'Dispenser is not open')}
                             />
-                            {/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */}
                             <ActionListItem
                                 icon={<Icon.ListIcon />}
                                 title={t('issue.section.lists', {}, "Allow and block lists")}
                                 description={listsText}
                                 onClick={() => openEditPage('lists')}
                                 disabled={!isOpen}
-                                disabledReason={/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */ "Dispenser is not open"}
+                                disabledReason={t('screen.DispenserDetail.dispenserIsNotOpen', undefined, 'Dispenser is not open')}
                             />
-                            {/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */}
                             <ActionListItem
                                 icon={<Icon.XIcon />}
                                 title={t('components.gatedFileViewer.close', {}, "Close")}
@@ -2893,7 +2875,7 @@ export function DispenserDetail({
                                 tone="danger"
                                 onClick={() => /* i18n-ignore: stage id */ setCancelStage('confirm')}
                                 disabled={!isOpen}
-                                disabledReason={/* i18n-ignore: test/unit/routes/DispenserDetail.actionList.test.jsx */ "Dispenser is not open"}
+                                disabledReason={t('screen.DispenserDetail.dispenserIsNotOpen', undefined, 'Dispenser is not open')}
                             />
                         </>
                     ) : null}
