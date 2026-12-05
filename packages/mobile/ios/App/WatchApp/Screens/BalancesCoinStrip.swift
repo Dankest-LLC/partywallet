@@ -4,21 +4,20 @@
 import SwiftUI
 
 struct BalancesCoinStrip: View {
-    private static let slotWidth: CGFloat = 34
+    private static let slotWidth: CGFloat = 32
 
     let rows: [BalancesScreenRow]
     let selectedIndex: Int
     let select: (Int) -> Void
 
     var visibleIndices: [Int] {
-        BalancesModeRules.stripWindow(index: selectedIndex, count: rows.count, width: 7)
+        BalancesModeRules.stripWindow(index: selectedIndex, count: rows.count, width: 5)
     }
 
     var body: some View {
         GeometryReader { proxy in
             ZStack {
                 Color.black.opacity(0.72)
-                    .ignoresSafeArea(edges: .bottom)
                 ForEach(Array(visibleIndices.enumerated()), id: \.offset) { item in
                     let index = item.element
                     let selected = index == selectedIndex
@@ -37,7 +36,7 @@ struct BalancesCoinStrip: View {
                                     .padding(-3)
                             }
                         }
-                        .frame(width: Self.slotWidth, height: 34)
+                        .frame(width: Self.slotWidth, height: 32)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(verbatim: rows[index].row.displayName))
