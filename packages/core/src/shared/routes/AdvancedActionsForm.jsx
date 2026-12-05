@@ -24,6 +24,8 @@ import {
     decoder as decoderLib,
 } from '@xchain-wallet/core';
 import '../../i18n/locales/en/routes.js';
+import '../../i18n/locales/en/issue.js';
+import '../../i18n/locales/en/screens/pinned01.js';
 import '../../i18n/locales/en/screens/pinned01c.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/actionDetail.js';
@@ -704,14 +706,10 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
     // panels lay out through ListPage, so no state draws straight into the
     // Screen content box.
     if (isSignerMode) {
-        // i18n-ignore: test/unit/ui/pageTemplates.test.jsx
         return wrap(
             <ListPage>
                 <StatusMessage variant="status">
-                    {/* i18n-ignore: test/unit/ui/pageTemplates.test.jsx */}
-                    This wallet is in signer mode, so Advanced action is unavailable.
-                    Use Sign transaction to sign an unsigned transaction from a watch-only wallet.
-                    The wallet mode is shown on Wallet Details.
+                    {t('screen.AdvancedActionsForm.signerModeUnavailable', undefined, 'This wallet is in signer mode, so Advanced action is unavailable. Use Sign transaction to sign an unsigned transaction from a watch-only wallet. The wallet mode is shown on Wallet Details.')}
                 </StatusMessage>
             </ListPage>,
         );
@@ -724,12 +722,10 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         );
     }
     if (!addressesByChain || !chainId) {
-        // i18n-ignore: test/unit/ui/pageTemplates.test.jsx
-        return wrap(<ListPage><p className={styles.hint}>Loading…</p></ListPage>);
+        return wrap(<ListPage><p className={styles.hint}>{t('common.loading', undefined, 'Loading…')}</p></ListPage>);
     }
 
     if (stage === 'done') {
-        // i18n-ignore: test/unit/ui/pageTemplates.test.jsx
         const txid = result?.txid || result?.broadcast?.txid;
         if (result?.psbtHex && !txid) {
             return wrap(
@@ -766,8 +762,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                         <code className={styles.txid}>{txid}</code>
                     </>
                 ) : (
-                    /* i18n-ignore: test/unit/ui/pageTemplates.test.jsx */
-                    <p className={styles.hint}>Broadcast complete.</p>
+                    <p className={styles.hint}>{t('issue.broadcastComplete', undefined, 'Broadcast complete.')}</p>
                 )}
                 <div className={styles.actions}>
                     <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done', undefined, 'Done')}</Button>
@@ -985,7 +980,6 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                 revealKey={errorKey('action')}
                 summary={actionSummary}
             >
-            {/* i18n-ignore: test/unit/styleGuideContract.test.js pins this source shape */}
             <Select label={t('actionDetail.title', undefined, 'Action')}
                 help={t('screen.AdvancedActionsForm.actionHelp', undefined, 'Pick any XChain action to compose it from its raw fields.')}
                 className={styles.picker}

@@ -16,6 +16,7 @@ const messages = {
     'screen.SweepForm.memoInvalidCharacters': 'Memo cannot contain "|" or ";".',
     'screen.SweepForm.recoverKeysFailed': 'Could not recover unlock keys. Check your connection and try again.',
     'screen.SweepForm.sweepDetails': 'Sweep Details',
+    'screen.AdvancedActionsForm.signerModeUnavailable': 'This wallet is in signer mode, so Advanced action is unavailable. Use Sign transaction to sign an unsigned transaction from a watch-only wallet. The wallet mode is shown on Wallet Details.',
 };
 
 addEnglish(messages);

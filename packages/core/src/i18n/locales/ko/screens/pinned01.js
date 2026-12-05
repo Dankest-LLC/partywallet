@@ -14,6 +14,7 @@ const messages = {
     'screen.SweepForm.memoInvalidCharacters': '메모에는 "|" 또는 ";"를 포함할 수 없습니다.',
     'screen.SweepForm.recoverKeysFailed': '잠금 해제 키를 복구할 수 없습니다. 연결을 확인하고 다시 시도하세요.',
     'screen.SweepForm.sweepDetails': '스윕 세부 정보',
+    'screen.AdvancedActionsForm.signerModeUnavailable': '이 지갑은 서명자 모드이므로 고급 액션을 사용할 수 없습니다. 읽기 전용 지갑의 서명되지 않은 거래에 서명하려면 거래 서명을 사용하세요. 지갑 모드는 지갑 세부 정보에 표시됩니다.',
 };
 
 export default messages;
