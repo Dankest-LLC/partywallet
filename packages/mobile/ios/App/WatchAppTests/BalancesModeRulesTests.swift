@@ -110,15 +110,46 @@ final class BalancesModeRulesTests: XCTestCase {
     }
 
     func testStripClearsRoundedBottomEdge() {
-        for screenHeight in [215.0, 251.0] {
-            let stripFrame = BalancesModeRules.stripFrame(screenHeight: screenHeight)
+        // Use the coin area measured on the 46 mm simulator (204 x 181.5 pt from x 2, y 66.5).
+        let areaX = 2.0, areaTop = 66.5, width = 204.0, height = 181.5, screenBottom = 248.0
+        let stripFrame = BalancesModeRules.stripFrame(screenHeight: height)
+        let ringRadius = (28.0 + 3 * 2 + 2) / 2
+        let chipCentreY = areaTop + (stripFrame.lowerBound + stripFrame.upperBound) / 2
 
-            XCTAssertLessThanOrEqual(stripFrame.upperBound, screenHeight - 12)
-            XCTAssertGreaterThanOrEqual(
-                stripFrame.upperBound - stripFrame.lowerBound,
-                32 + 3 * 2
-            )
+        XCTAssertGreaterThanOrEqual(stripFrame.upperBound - stripFrame.lowerBound, ringRadius * 2)
+        XCTAssertLessThan(chipCentreY + ringRadius, screenBottom)
+        // Compare with the screen mask, where a ringed chip at y 225 needs its centre at x 34.5 or more.
+        XCTAssertEqual(chipCentreY, 225, accuracy: 0.5)
+        let edgeChipCentreX = areaX + BalancesModeRules.stripEdgeInset + 32.0 / 2
+        XCTAssertGreaterThanOrEqual(edgeChipCentreX, 34.5)
+        XCTAssertLessThanOrEqual(areaX + width - BalancesModeRules.stripEdgeInset - 32.0 / 2, 208 - 34.5)
+        XCTAssertGreaterThanOrEqual(
+            BalancesModeRules.coinArtDiameter(width: width, height: height),
+            76
+        )
+    }
+
+    func testCoinArtShrinksSoArtTextAndStripFitTheScreen() {
+        for (width, height) in [(176.0, 150.0), (204.0, 175.5), (205.0, 184.5), (204.0, 400.0)] {
+            let diameter = BalancesModeRules.coinArtDiameter(width: width, height: height)
+            let strip = BalancesModeRules.stripFrame(screenHeight: height)
+            let stack = diameter
+                + BalancesModeRules.coinTextHeight
+                + 3 * BalancesModeRules.coinStackSpacing
+            let widest = width < 190
+                ? BalancesModeRules.coinArtCompactDiameter
+                : BalancesModeRules.coinArtLargestDiameter
+
+            XCTAssertLessThanOrEqual(diameter, widest)
+            XCTAssertGreaterThanOrEqual(diameter, BalancesModeRules.coinArtMinimumDiameter)
+            if diameter > BalancesModeRules.coinArtMinimumDiameter {
+                XCTAssertLessThanOrEqual(stack, strip.lowerBound + 0.001)
+            }
         }
+        XCTAssertEqual(
+            BalancesModeRules.coinArtDiameter(width: 204, height: 400),
+            BalancesModeRules.coinArtLargestDiameter
+        )
     }
 
     func testKeepYourPlaceRoundTrip() {

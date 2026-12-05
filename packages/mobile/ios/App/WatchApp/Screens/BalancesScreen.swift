@@ -251,23 +251,20 @@ struct BalancesScreen: View {
         List {
             ForEach(rows) { row in
                 rowLink(row)
-                    .frame(
-                        height: BalancesLayout.listRowPitch
-                            - 2 * BalancesLayout.listRowVerticalInset
-                    )
-                    .padding(.vertical, 0)
+                    .frame(height: BalancesLayout.listRowHeight)
                     .id(row.index)
                     .listRowInsets(EdgeInsets(
-                        top: BalancesLayout.listRowVerticalInset,
+                        top: 0,
                         leading: 0,
-                        bottom: BalancesLayout.listRowVerticalInset,
+                        bottom: 0,
                         trailing: BalancesLayout.listRowTrailingInset
                     ))
                     .listRowBackground(Color.clear)
             }
         }
         .listStyle(.plain)
-        .environment(\.defaultMinListRowHeight, 0)
+        // Keep the minimum at the real row height (a 0 minimum drops the last row from the scroll range).
+        .environment(\.defaultMinListRowHeight, BalancesLayout.listRowHeight)
         .background(alignment: .leading) {
             if showsListGlow {
                 listGlow
@@ -305,7 +302,13 @@ struct BalancesScreen: View {
                     .font(.system(size: 9, weight: .medium, design: .rounded))
                     .foregroundStyle(.secondary)
                 Text(walletTotal)
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .font(.system(
+                        size: modeModel.mode == .coin
+                            ? BalancesLayout.coinHeaderTotalSize
+                            : BalancesLayout.headerTotalSize,
+                        weight: .bold,
+                        design: .rounded
+                    ))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)

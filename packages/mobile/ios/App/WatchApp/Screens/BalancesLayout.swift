@@ -6,8 +6,13 @@ import Foundation
 enum BalancesLayout {
     static let rowLimit = 50
     static let listRowPitch: CGFloat = 43
-    static let listRowVerticalInset: CGFloat = 2.5
+    // Match the gap the watchOS List puts between rows (it has no row spacing setting).
+    static let listSystemRowSpacing: CGFloat = 5
+    static let listRowHeight: CGFloat = listRowPitch - listSystemRowSpacing
     static let listRowTrailingInset: CGFloat = 3
+    static let headerTotalSize: CGFloat = 15
+    // Match the approved coin layout, which shows the total at 0.7 of the list size.
+    static let coinHeaderTotalSize: CGFloat = 10.5
     static let listGlowWidth: CGFloat = 44
 
     enum Item: Equatable {

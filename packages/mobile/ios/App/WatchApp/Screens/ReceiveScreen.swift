@@ -93,6 +93,8 @@ struct ReceivePage: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 7)
+                    .padding(.top, ReceivePages.bottomCornerClearance)
+                    .padding(.bottom, ReceivePages.addressBottomPadding)
             }
             .frame(maxWidth: .infinity, alignment: .top)
         }
@@ -103,9 +105,11 @@ struct ReceivePage: View {
         GeometryReader { proxy in
             content(
                 availableWidth: proxy.size.width,
-                availableHeight: proxy.size.height
+                availableHeight: proxy.size.height - ReceivePages.bottomCornerClearance
             )
         }
+        // Let the code run down to the screen edge (the corner clearance keeps it whole).
+        .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
     }
 }
 

@@ -25,60 +25,75 @@ struct BalancesCoinMode: View {
     var body: some View {
         GeometryReader { proxy in
             let stripFrame = BalancesModeRules.stripFrame(
-                screenHeight: Double(proxy.size.height),
-                bottomSafeInset: Double(proxy.safeAreaInsets.bottom)
+                screenHeight: Double(proxy.size.height)
             )
-            ZStack {
+            let diameter = CGFloat(BalancesModeRules.coinArtDiameter(
+                width: Double(proxy.size.width),
+                height: Double(proxy.size.height)
+            ))
+            VStack(spacing: CGFloat(BalancesModeRules.coinStackSpacing)) {
+                Spacer(minLength: 0)
+                if let item = selectedRow {
+                    NavigationLink(value: item.selection) {
+                        VStack(spacing: 2) {
+                            CoinArt(
+                                tick: item.row.tick,
+                                tickerColor: item.row.tickerColor,
+                                diameter: diameter
+                            )
+                            Text(item.row.displayName)
+                                .font(.system(size: 17, weight: .bold, design: .rounded))
+                                .lineLimit(1)
+                            Text(amount(for: item))
+                                .font(.system(
+                                    size: proxy.size.width < 190 ? 21 : 24,
+                                    weight: .heavy,
+                                    design: .rounded
+                                ))
+                                .monospacedDigit()
+                                .minimumScaleFactor(0.65)
+                                .lineLimit(1)
+                            HStack(spacing: 4) {
+                                Text(positionText)
+                                if let change = item.row.changeText {
+                                    Text("•")
+                                    Text(change)
+                                }
+                            }
+                            .font(.system(size: 9, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white.opacity(0.58))
+                        }
+                        .id(item.id)
+                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: item.row.displayName))
+                }
+                Spacer(minLength: 0)
+                BalancesCoinStrip(
+                    rows: rows,
+                    selectedIndex: safeIndex,
+                    select: select,
+                    edgeInset: CGFloat(BalancesModeRules.stripEdgeInset),
+                    bandBottomExtension: CGFloat(
+                        max(Double(proxy.size.height) - stripFrame.upperBound, 0)
+                    )
+                )
+                    .frame(height: CGFloat(stripFrame.upperBound - stripFrame.lowerBound))
+                    .padding(.bottom, CGFloat(
+                        max(Double(proxy.size.height) - stripFrame.upperBound, 0)
+                    ))
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .background {
+                // Keep the full-screen glow out of layout so it cannot stretch the stack.
                 if let item = selectedRow {
                     CoinGlow(color: CoinArtInk(hex: item.row.tickerColor).glow, strength: 0.5)
                 }
-                VStack(spacing: 2) {
-                    Spacer(minLength: 0)
-                    if let item = selectedRow {
-                        NavigationLink(value: item.selection) {
-                            VStack(spacing: 2) {
-                                CoinArt(
-                                    tick: item.row.tick,
-                                    tickerColor: item.row.tickerColor,
-                                    diameter: proxy.size.width < 190 ? 76 : 88
-                                )
-                                Text(item.row.displayName)
-                                    .font(.system(size: 17, weight: .bold, design: .rounded))
-                                    .lineLimit(1)
-                                Text(amount(for: item))
-                                    .font(.system(
-                                        size: proxy.size.width < 190 ? 21 : 24,
-                                        weight: .heavy,
-                                        design: .rounded
-                                    ))
-                                    .monospacedDigit()
-                                    .minimumScaleFactor(0.65)
-                                    .lineLimit(1)
-                                HStack(spacing: 4) {
-                                    Text(positionText)
-                                    if let change = item.row.changeText {
-                                        Text("•")
-                                        Text(change)
-                                    }
-                                }
-                                .font(.system(size: 9, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.white.opacity(0.58))
-                            }
-                            .id(item.id)
-                            .transition(.opacity.combined(with: .scale(scale: 0.92)))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(verbatim: item.row.displayName))
-                    }
-                    Spacer(minLength: 0)
-                    BalancesCoinStrip(rows: rows, selectedIndex: safeIndex, select: select)
-                        .frame(height: CGFloat(stripFrame.upperBound - stripFrame.lowerBound))
-                        .padding(.bottom, CGFloat(
-                            max(Double(proxy.size.height) - stripFrame.upperBound, 0)
-                        ))
-                }
             }
         }
+        // Measure down to the screen edge (the strip keeps its own corner clearance).
+        .ignoresSafeArea(.container, edges: .bottom)
         .animation(.easeInOut(duration: 0.18), value: safeIndex)
         .focusable(true)
         .digitalCrownRotation(
