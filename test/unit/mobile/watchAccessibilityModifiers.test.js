@@ -17,8 +17,8 @@ const manifest = {
         '.accessibilityLabel(Text(verbatim: rowLabel(item.index)))': 1,
     },
     'WatchMenuScreen.swift': {
-        '.accessibilityLabel(Text(verbatim: controlLabel("w1.showAmountsIn")))': 1,
-        '.accessibilityLabel(Text(verbatim: controlLabel("w1.noUsdTestNetworks")))': 1,
+        '.accessibilityLabel(Text(verbatim: controlLabel("w1.amounts")))': 1,
+        '.accessibilityLabel(Text(verbatim: controlLabel("w1.noFiatTestNetworks")))': 1,
         '.accessibilityLabel(Text(verbatim: controlLabel(key)))': 2,
         '.accessibilityLabel(Text(verbatim: countLabel(key, count: count)))': 1,
     },
