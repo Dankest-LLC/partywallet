@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const messages = {
+    'screen.SleepForm.loading': 'جار التحميل…',
+    'screen.SleepForm.broadcastTitle': 'تم بث {titleNoun}',
     'screen.issueAdvancedFields.callbackHint': 'لا يمكن لأحد تشغيل رد اتصال على هذا الرمز المميز مرة أخرى، ولن تتغير كتلته أو رمزه المميز أو مبلغه أبدا',
     'screen.issueAdvancedFields.descriptionHint': 'لا يمكن تغيير الوصف أبدا',
     'screen.issueAdvancedFields.maxMintHint': 'لن يتغير ذلك الحد أبدا',

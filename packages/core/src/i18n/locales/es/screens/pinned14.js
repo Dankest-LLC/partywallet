@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const messages = {
+    'screen.SleepForm.loading': 'Cargando…',
+    'screen.SleepForm.broadcastTitle': 'Transmisión de {titleNoun}',
     'screen.issueAdvancedFields.callbackHint': 'Nadie puede volver a ejecutar una recompra en este token, y su bloque, token e importe no cambian nunca',
     'screen.issueAdvancedFields.descriptionHint': 'La descripción no puede cambiar nunca',
     'screen.issueAdvancedFields.maxMintHint': 'Ese límite nunca cambia',

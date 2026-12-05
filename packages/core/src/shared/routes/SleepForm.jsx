@@ -20,6 +20,7 @@ import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/ui.js';
 import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/pinned14.js';
 // Network, From and the fee selector come from the standard
 // FromSection and FeeSection.
 import { Button, FormNotice, FormPage, Icon, IconSelect, Input, PageHeader, Screen, StatusMessage, useFormErrors } from '@xchain-wallet/core/ui';
@@ -742,7 +743,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
         );
     }
     if (!addressesByChain || !chainId) {
-        return wrap(<FormPage as="div" label={titleNoun}><p className={styles.hint}>Loading…{/* i18n-ignore: test/unit/ui/pageTemplates.test.jsx pins this JSXText */}</p></FormPage>);
+        return wrap(<FormPage as="div" label={titleNoun}><p className={styles.hint}>{t('screen.SleepForm.loading', undefined, 'Loading…')}</p></FormPage>);
     }
 
     if (stage === 'done') {
@@ -774,7 +775,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
                 label={t("screen.SleepForm.value0Result", { value0: titleNoun }, "{value0} result")}
                 actions={<Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t("common.done", {}, "Done")}</Button>}
             >
-                <h2 className={styles.successTitle}>{titleNoun} broadcast{/* i18n-ignore: test/unit/ui/pageTemplates.test.jsx pins this JSXText */}</h2>
+                <h2 className={styles.successTitle}>{t('screen.SleepForm.broadcastTitle', { titleNoun }, '{titleNoun} broadcast')}</h2>
                 {txid ? (
                     <>
                         <p className={styles.successLabel}>{t("send.txid", {}, "Transaction ID")}</p>
