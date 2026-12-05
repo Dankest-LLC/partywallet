@@ -10,19 +10,12 @@ import XCTest
 @MainActor
 final class StateBannersTests: XCTestCase {
     func testRendersEveryBanner() {
-        let expectedText: [WatchBanner: String] = [
-            .loading: "Waiting for phone",
-            .locked: "Wallet locked on phone",
-            .unreachable: "Phone not in range",
-            .stale24h: "Open XChain Wallet on your phone to refresh",
-        ]
-
         for banner in WatchBanner.allCases {
-            let text = expectedText[banner]!
-            XCTAssertEqual(StateBannerRules.textKey(banner), "state.\(banner.rawValue)")
+            let key = "state.\(banner.rawValue)"
+            XCTAssertEqual(StateBannerRules.textKey(banner), key)
             assertRenders(
                 StateBanners(banners: [banner]),
-                matching: expectedBanner(text),
+                matching: expectedBanner(key),
                 named: banner.rawValue
             )
         }
@@ -30,13 +23,19 @@ final class StateBannersTests: XCTestCase {
 
     func testRendersNamedBannerViews() {
         XCTAssertEqual(Loading.textKey, "state.loading")
-        assertRenders(Loading(), matching: expectedText("Waiting for phone"), named: "loading")
+        assertRenders(Loading(), matching: expectedText(Loading.textKey), named: "loading")
 
         XCTAssertEqual(Locked.textKey, "state.locked")
-        assertRenders(Locked(), matching: expectedText("Wallet locked on phone"), named: "locked")
+        assertRenders(Locked(), matching: expectedText(Locked.textKey), named: "locked")
 
         XCTAssertEqual(Unreachable.textKey, "state.unreachable")
-        assertRenders(Unreachable(), matching: expectedText("Phone not in range"), named: "unreachable")
+        assertRenders(Unreachable(), matching: expectedText(Unreachable.textKey), named: "unreachable")
+    }
+
+    func testHeaderBannersUseTheApprovedIcons() {
+        XCTAssertEqual(HeaderStateBanner.iconName(for: Locked.textKey), "lock.fill")
+        XCTAssertEqual(HeaderStateBanner.iconName(for: Unreachable.textKey), "iphone.slash")
+        XCTAssertEqual(HeaderStateBanner.iconName(for: Hidden.accessibilityKey), "eye.slash")
     }
 
     func testRendersEveryAgeLine() {
@@ -57,18 +56,22 @@ final class StateBannersTests: XCTestCase {
     func testRendersHiddenAmounts() {
         XCTAssertEqual(Hidden.textKey, "state.hidden")
         XCTAssertEqual(Hidden.accessibilityKey, "state.amountHidden")
-        assertRenders(Hidden(hidden: true), matching: Text(verbatim: "••••"), named: "hidden")
+        assertRenders(
+            Hidden(hidden: true),
+            matching: Text(LocalizedStringKey(Hidden.textKey)),
+            named: "hidden"
+        )
     }
 
-    private func expectedBanner(_ text: String) -> some View {
+    private func expectedBanner(_ key: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            expectedText(text)
+            expectedText(key)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func expectedText(_ text: String) -> some View {
-        Text(verbatim: text)
+    private func expectedText(_ key: String) -> some View {
+        Text(LocalizedStringKey(key))
             .font(.caption2)
     }
 

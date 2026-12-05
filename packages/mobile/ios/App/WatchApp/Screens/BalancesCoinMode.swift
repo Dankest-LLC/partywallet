@@ -1,0 +1,104 @@
+// Copyright © 2025-2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import Foundation
+import SwiftUI
+
+struct BalancesCoinMode: View {
+    static let crownStep = 1
+    static let positionKey = "w1.coinPosition"
+
+    let rows: [BalancesScreenRow]
+    @Binding var selectedIndex: Int
+    @Binding var crownDetent: Int
+
+    var safeIndex: Int {
+        BalancesModeRules.step(index: selectedIndex, count: rows.count, delta: 0)
+    }
+
+    var selectedRow: BalancesScreenRow? {
+        rows.indices.contains(safeIndex) ? rows[safeIndex] : nil
+    }
+
+    var crownUpperBound: Int { max(rows.count - 1, 0) }
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Spacer(minLength: 0)
+            if let item = selectedRow {
+                NavigationLink(value: item.selection) {
+                    VStack(spacing: 2) {
+                        BalancesCoinIcon(row: item.row, diameter: 76)
+                        Text(item.row.displayName)
+                            .font(.system(size: 17, weight: .bold, design: .rounded))
+                            .lineLimit(1)
+                        Text(amount(for: item))
+                            .font(.system(size: 21, weight: .heavy, design: .rounded))
+                            .monospacedDigit()
+                            .minimumScaleFactor(0.65)
+                            .lineLimit(1)
+                        HStack(spacing: 4) {
+                            Text(positionText)
+                            if let change = item.row.changeText {
+                                Text("•")
+                                Text(change)
+                            }
+                        }
+                        .font(.system(size: 9, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                    }
+                    .id(item.id)
+                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: item.row.displayName))
+            }
+            Spacer(minLength: 0)
+            BalancesCoinStrip(rows: rows, selectedIndex: safeIndex, select: select)
+                .frame(height: 34)
+        }
+        .animation(.easeInOut(duration: 0.18), value: safeIndex)
+        .focusable(true)
+        .digitalCrownRotation(
+            detent: $crownDetent,
+            from: 0,
+            through: crownUpperBound,
+            by: Self.crownStep,
+            sensitivity: .medium,
+            isContinuous: false,
+            isHapticFeedbackEnabled: true
+        ) { _ in
+            select(BalancesModeRules.step(
+                index: selectedIndex,
+                count: rows.count,
+                delta: crownDetent - selectedIndex
+            ))
+        }
+    }
+
+    var positionText: String {
+        String(
+            format: NSLocalizedString(Self.positionKey, comment: ""),
+            safeIndex + 1,
+            max(rows.count, 1)
+        )
+    }
+
+    func select(_ index: Int) {
+        let next = BalancesModeRules.step(
+            index: selectedIndex,
+            count: rows.count,
+            delta: index - selectedIndex
+        )
+        withAnimation(.easeInOut(duration: 0.18)) {
+            selectedIndex = next
+            crownDetent = next
+        }
+    }
+
+    private func amount(for item: BalancesScreenRow) -> String {
+        item.line.primary?.text
+            ?? item.line.primary?.key.map { NSLocalizedString($0, comment: "") }
+            ?? ""
+    }
+}
