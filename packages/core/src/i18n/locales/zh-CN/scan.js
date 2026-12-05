@@ -5,7 +5,8 @@ const messages = {
     'scan.scannerAlt': '扫描二维码',
     'scan.routing': '已扫描，正在跳转…',
     'scan.pasteLabel': '或粘贴到这里',
-    'scan.pastePlaceholder': 'xchain:… / bitcoin:… / 地址 / 交易代码',
+    // PartyWallet fork seam: name the scheme users should share.
+    'scan.pastePlaceholder': 'partywallet:… / bitcoin:… / 地址 / 交易代码',
     'scan.classifyPaste': '使用粘贴的文本',
     'scan.error.pasteEmpty': '请先粘贴内容。',
     'scan.error.unknownXchainIntent': '不支持此 XChain 链接。请检查链接并重试。',

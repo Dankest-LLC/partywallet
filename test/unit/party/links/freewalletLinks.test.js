@@ -17,10 +17,10 @@ const DOGE_ADDRESS = 'DDonateSk9p1NNwH4dur1Kev3YvSv349hQ';
 describe('parseFreewalletLink', () => {
     it('exports every routable FreeWallet and DogeWallet scheme', () => {
         expect(freewalletLinkSchemes).toEqual([
-            'bitcoin',
             'counterparty',
-            'dogecoin',
             'dogeparty',
+            'freewallet',
+            'dogewallet',
         ]);
     });
 
@@ -68,7 +68,7 @@ describe('parseFreewalletLink', () => {
         }],
         [
             "freewallet:?action=import&device=trezor&data=%7B%2244'/0'/0'%7C0%22:%221EMV8Xz6odQrjzRExPiTZrLcFDZ3fr3Viu%22,%2244'/0'/0'%7C1%22:%221PMRoTp11MLPmayCDSkpdhD9JqCp85ZLug%22%7D",
-            null,
+            { kind: 'unknown' },
         ],
     ])('handles the FreeWallet example %s', (link, expected) => {
         expect(parseFreewalletLink(link)).toEqual(expected);
@@ -90,6 +90,30 @@ describe('parseFreewalletLink', () => {
             memo: 'test',
             message: 'hello',
         });
+    });
+
+    it.each([
+        ['freewallet', 'counterparty', BTC_ADDRESS, 'XCP'],
+        ['dogewallet', 'dogeparty', DOGE_ADDRESS, 'XDP'],
+    ])('parses %s exactly like %s', (alias, canonical, address, asset) => {
+        for (const suffix of [
+            `${address}?amount=1&asset=${asset}&memo=test&message=hello`,
+            '?action=sign&message=test',
+            '?action=broadcast&message=test',
+            '?action=signtx&tx=00',
+        ]) {
+            const aliasIntent = parseFreewalletLink(`${alias}:${suffix}`);
+            const canonicalIntent = parseFreewalletLink(`${canonical}:${suffix}`);
+            expect(aliasIntent).toEqual(canonicalIntent?.kind === 'payment'
+                ? { ...canonicalIntent, protocol: alias }
+                : canonicalIntent);
+        }
+    });
+
+    it('returns unknown for the unsupported FreeWallet hardware import action', () => {
+        expect(parseFreewalletLink(
+            'freewallet:?action=import&device=trezor&network=mainnet&data=x',
+        )).toEqual({ kind: 'unknown' });
     });
 
     it('preserves labels and HTTPS sign-in fields without parsing amounts as numbers', () => {
@@ -131,7 +155,6 @@ describe('parseFreewalletLink', () => {
         [`bitcoin:${BTC_ADDRESS}?amount=Infinity`],
         [`bitcoin:${BTC_ADDRESS}?amount=1&amount=2`],
         [`bitcoin:${BTC_ADDRESS}?message=%E0%A4%A`],
-        ['counterparty:?action=unknown&message=test'],
         ['counterparty:?action=sign&address=not-an-address'],
     ])('rejects malformed or unsupported input %#', (input) => {
         expect(parseFreewalletLink(input)).toBeNull();

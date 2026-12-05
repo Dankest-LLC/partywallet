@@ -2,18 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
-export const freewalletLinkSchemes = Object.freeze([
-    'bitcoin',
-    'counterparty',
-    'dogecoin',
-    'dogeparty',
-]);
+import { PARTY_ALWAYS_CLAIMED } from './partySchemes.js';
+
+export const freewalletLinkSchemes = Object.freeze(PARTY_ALWAYS_CLAIMED.slice(1));
 
 const SCHEMES = Object.freeze({
     bitcoin: 'bitcoin',
     counterparty: 'bitcoin',
+    freewallet: 'bitcoin',
     dogecoin: 'dogecoin',
     dogeparty: 'dogecoin',
+    dogewallet: 'dogecoin',
 });
 
 const BASE58_BODY = '[1-9A-HJ-NP-Za-km-z]';
@@ -86,7 +85,7 @@ function actionLink(action, address, params, chainFamily) {
     if (action === 'signtx') {
         return { kind: 'signTransaction', tx: params.tx ?? '' };
     }
-    return null;
+    return { kind: 'unknown' };
 }
 
 /**

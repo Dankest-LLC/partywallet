@@ -71,9 +71,13 @@ describe('PartyWallet desktop identity', () => {
         expect(updaterSource).toContain('partyReleaseFeed.PARTY_RELEASE_FEED_BASE_URL');
     });
 
-    it('advertises only PartyWallet, Bitcoin, and Dogecoin URI metadata', () => {
+    it('advertises exactly the seven PartyWallet URI schemes', () => {
         expect(config.protocols).toEqual([
-            { name: 'PartyWallet Action', schemes: ['xchain'] },
+            { name: 'PartyWallet Link', schemes: ['partywallet'] },
+            { name: 'Counterparty Link', schemes: ['counterparty'] },
+            { name: 'Dogeparty Link', schemes: ['dogeparty'] },
+            { name: 'FreeWallet Link', schemes: ['freewallet'] },
+            { name: 'DogeWallet Link', schemes: ['dogewallet'] },
             { name: 'Bitcoin Payment', schemes: ['bitcoin'] },
             { name: 'Dogecoin Payment', schemes: ['dogecoin'] },
         ]);

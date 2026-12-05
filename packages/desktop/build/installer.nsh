@@ -121,11 +121,11 @@
 
 ; --- Uninstall removes the URL handlers this install registered --------
 ;
-; The app claims xchain: (and, when the user opts in, bitcoin:, litecoin:
-; and dogecoin:) at runtime with setAsDefaultProtocolClient
+; PartyWallet claims its five wallet schemes and, when the user opts in,
+; bitcoin: and dogecoin: at runtime with setAsDefaultProtocolClient
 ; (main/protocol.js), under HKCU\Software\Classes; Electron writes the
 ; handler as shell\open\command = `"<exe>" "%1"`. Nothing removed it, so
-; after an uninstall xchain: still pointed at an exe that no longer
+; after an uninstall a claimed scheme still pointed at an exe that no longer
 ; existed.
 ;
 ; A scheme key goes ONLY when its open command starts with this install's
@@ -163,9 +163,13 @@
     Push $R2
     Push $R3
     Push $R4
-    !insertmacro xcRemoveOwnUrlHandler "xchain"
+    ; PartyWallet fork seam: remove exactly the protocol handlers this app claims.
+    !insertmacro xcRemoveOwnUrlHandler "partywallet"
+    !insertmacro xcRemoveOwnUrlHandler "counterparty"
+    !insertmacro xcRemoveOwnUrlHandler "dogeparty"
+    !insertmacro xcRemoveOwnUrlHandler "freewallet"
+    !insertmacro xcRemoveOwnUrlHandler "dogewallet"
     !insertmacro xcRemoveOwnUrlHandler "bitcoin"
-    !insertmacro xcRemoveOwnUrlHandler "litecoin"
     !insertmacro xcRemoveOwnUrlHandler "dogecoin"
     Pop $R4
     Pop $R3

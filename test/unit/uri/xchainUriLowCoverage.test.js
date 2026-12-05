@@ -72,6 +72,6 @@ describe('XChain URI low-coverage branches', () => {
         expect(buildXchainUri({
             kind: 'send',
             chainId: 'bitcoin-mainnet',
-        }, { chainRegistry })).toBe('xchain:BTC/send');
+        }, { chainRegistry })).toBe('partywallet:BTC/send');
     });
 });

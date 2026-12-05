@@ -28,9 +28,12 @@ describe('PartyWallet URI visibility', () => {
     });
 
     it('permits Send deep links and refuses hidden native deep-link destinations', () => {
-        expect(isVisibleDeepLink('xchain:BTC/receive')).toBe(true);
-        expect(isVisibleDeepLink('xchain:BTC/send')).toBe(true);
-        expect(isVisibleDeepLink('xchain:BTC/execute?contract=1')).toBe(false);
+        expect(isVisibleDeepLink('partywallet:BTC/receive')).toBe(true);
+        expect(isVisibleDeepLink('partywallet:BTC/send')).toBe(true);
+        expect(isVisibleDeepLink('partywallet:BTC/execute?contract=1')).toBe(false);
+        expect(isVisibleDeepLink(`freewallet:${BITCOIN_ADDRESS}?amount=1`)).toBe(true);
+        expect(isVisibleDeepLink(`dogewallet:${DOGECOIN_ADDRESS}?amount=2`)).toBe(true);
+        expect(isVisibleDeepLink('xchain:BTC/send')).toBe(false);
         expect(isVisibleDeepLink(`bitcoin:${BITCOIN_ADDRESS}?amount=1`)).toBe(true);
         expect(isVisibleDeepLink(`dogecoin:${DOGECOIN_ADDRESS}?amount=2`)).toBe(true);
         const receive = encodeURIComponent('xchain:BTC/receive');

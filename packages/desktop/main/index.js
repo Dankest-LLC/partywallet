@@ -1153,8 +1153,8 @@ void runMainTask(async () => {
     // `contextIsolation: true`.
     attachHidPermissions(session.defaultSession, { appRoot: APP_ROOT });
 
-    // §40.12 Step 19: claim `xchain:` unconditionally. Tier-2 coin
-    // schemes (bitcoin / litecoin / dogecoin) stay unclaimed until a
+    // PartyWallet fork seam: claim wallet schemes unconditionally. Coin
+    // schemes (bitcoin / dogecoin) stay unclaimed until a
     // future settings toggle opts in; we don't silently override the
     // user's primary BTC wallet.
     registerProtocolClients(app, { optedInSchemes: [] });

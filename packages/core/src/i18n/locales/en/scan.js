@@ -18,7 +18,8 @@ const messages = {
     'scan.scannerAlt': 'Scan a QR code',
     'scan.routing': 'Scanned, routing…',
     'scan.pasteLabel': 'Or paste it here',
-    'scan.pastePlaceholder': 'xchain:… / bitcoin:… / address / transaction code',
+    // PartyWallet fork seam: name the scheme users should share.
+    'scan.pastePlaceholder': 'partywallet:… / bitcoin:… / address / transaction code',
     'scan.classifyPaste': 'Use Pasted Text',
     'scan.error.pasteEmpty': 'Paste something first.',
     'scan.error.unknownXchainIntent':

@@ -117,7 +117,16 @@ assert.ok(check.indexOf('IfErrors') < check.indexOf('${IsNativeARM64}'),
 const uninstall = macroBody('customUnInstall');
 assert.match(uninstall, /^\s*\$\{ifNot\} \$\{isUpdated\}/m,
     'customUnInstall leaves the handlers alone on an update or reinstall (--updated)');
-for (const scheme of ['xchain', 'bitcoin', 'litecoin', 'dogecoin']) {
+// PartyWallet fork seam: pin the seven handlers registered by this app.
+for (const scheme of [
+    'partywallet',
+    'counterparty',
+    'dogeparty',
+    'freewallet',
+    'dogewallet',
+    'bitcoin',
+    'dogecoin',
+]) {
     assert.ok(uninstall.includes(`!insertmacro xcRemoveOwnUrlHandler "${scheme}"`),
         `customUnInstall considers the ${scheme}: handler`);
 }

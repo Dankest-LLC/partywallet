@@ -11,7 +11,8 @@
 import { describe, expect, it } from 'vitest';
 import { linkHandoffModel } from '../../../packages/web/src/routes/linkHandoffModel.js';
 
-const GET_HREF = 'https://xchain.io/wallet/download/';
+// PartyWallet fork seam: keep the download action on the PartyWallet site.
+const GET_HREF = 'https://partywallet.io';
 
 function modelFor(payload) {
     return linkHandoffModel(`?uri=${encodeURIComponent(payload)}`);
@@ -23,6 +24,8 @@ describe('linkHandoffModel', () => {
         ['xchain:BTC/receive?amount=2', 'receive'],
         ['xchain:BTC/execute?data=00', 'execute'],
         ['xchain:request?v=1&req=example', 'request'],
+        ['partywallet:BTC/send?to=bc1qexample&amount=1', 'send'],
+        ['partywallet:request?v=1&req=example', 'request'],
     ])('builds the hand-off model for %s', (payload, action) => {
         expect(modelFor(payload)).toEqual({
             payload,

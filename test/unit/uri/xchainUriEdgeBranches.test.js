@@ -29,7 +29,7 @@ describe('xchain URI edge branches', () => {
             label: 'invoice 7',
             message: 'thank you',
         }, { chainRegistry })).toBe(
-            'xchain:TBTC/custom?to=tb1qexample&amount=1.25&tick=PEPE&memo=hello%20world'
+            'partywallet:TBTC/custom?to=tb1qexample&amount=1.25&tick=PEPE&memo=hello%20world'
             + '&feePriority=fast&label=invoice%207&message=thank%20you',
         );
     });
@@ -38,7 +38,7 @@ describe('xchain URI edge branches', () => {
         expect(buildXchainUri({
             kind: 'receive',
             chainId: 'bitcoin-testnet',
-        }, { chainRegistry })).toBe('xchain:TBTC/receive');
+        }, { chainRegistry })).toBe('partywallet:TBTC/receive');
     });
 
     it.each([

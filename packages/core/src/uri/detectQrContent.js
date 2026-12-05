@@ -26,6 +26,11 @@ import { parseBip21Uri } from './bip21.js';
 import { parseXcwChunk, XCW_PREFIX } from './psbtQr.js';
 import { looksLikeBackupPointer, parseBackupPointer } from './backupPointer.js';
 import { parseRawTx } from '../signers/verifySignedTx.js';
+// PartyWallet fork seam: classify branded QR links through the upstream parser shape.
+import {
+    PARTY_APP_SCHEME,
+    toUpstreamXchainLink,
+} from '../../../party/src/links/partySchemes.js';
 
 export const PSBT_HEX_PREFIX = '70736274ff';
 export const PARTNER_PAIRING_PREFIX = 'XCW-PAIR:';
@@ -110,9 +115,9 @@ export function detectQrContent(input, opts = {}) {
         colonIdx > 0 && /^[a-z][a-z0-9+.-]*$/i.test(raw.slice(0, colonIdx));
     if (looksLikeUri) {
         const scheme = raw.slice(0, colonIdx).toLowerCase();
-        if (scheme === 'xchain') {
+        if (scheme === 'xchain' || scheme === PARTY_APP_SCHEME) {
             try {
-                const parts = parseBip21Uri(raw);
+                const parts = parseBip21Uri(toUpstreamXchainLink(raw));
                 return { type: 'xchain-uri', parts };
             } catch {
                 // fall through to unknown

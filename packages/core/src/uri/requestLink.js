@@ -7,6 +7,8 @@ import { base64urlnopad } from '@scure/base';
 import { URI_MAX_LENGTH } from './bip21.js';
 import { hardenUriIntentText } from './xchainUri.js';
 import { isLocalhostOrigin } from '../shared/utils/originAutoApprove.js';
+// PartyWallet fork seam: accept branded request links through the upstream codec.
+import { toUpstreamXchainLink } from '../../../party/src/links/partySchemes.js';
 
 const LINK_PREFIX = 'xchain:request?';
 const ENVELOPE_KEYS = new Set([
@@ -75,7 +77,7 @@ function validTarget(target, developerMode) {
 
 function parseOuterLink(text) {
     if (typeof text !== 'string') return { status: 'not-request' };
-    const raw = text.trim();
+    const raw = toUpstreamXchainLink(text.trim());
     if (!raw.startsWith(LINK_PREFIX)) return { status: 'not-request' };
     if (raw.length > URI_MAX_LENGTH) return { status: 'invalid' };
 

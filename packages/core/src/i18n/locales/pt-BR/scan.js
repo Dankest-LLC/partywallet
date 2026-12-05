@@ -2,7 +2,8 @@ const messages = {
     "scan.scannerAlt": "Ler um código QR",
     "scan.routing": "Código lido, encaminhando…",
     "scan.pasteLabel": "Ou cole aqui",
-    "scan.pastePlaceholder": "xchain:… / bitcoin:… / endereço / código de transação",
+    // PartyWallet fork seam: name the scheme users should share.
+    "scan.pastePlaceholder": "partywallet:… / bitcoin:… / endereço / código de transação",
     "scan.classifyPaste": "Usar texto colado",
     "scan.error.pasteEmpty": "Cole algo primeiro.",
     "scan.error.unknownXchainIntent": "Este link XChain não é compatível. Confira o link e tente novamente.",

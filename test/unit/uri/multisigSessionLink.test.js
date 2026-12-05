@@ -47,7 +47,8 @@ describe('multisig session links', () => {
         ).psbt);
         const link = buildMultisigSessionLink(envelope);
 
-        expect(link).toMatch(/^xchain:\/\/multisig-sign\?req=[A-Za-z0-9_-]+$/);
+        // PartyWallet fork seam: emit the branded multisig scheme.
+        expect(link).toMatch(/^partywallet:\/\/multisig-sign\?req=[A-Za-z0-9_-]+$/);
         expect(new URL(link).searchParams.get('req')).not.toContain('=');
         expect(parseMultisigSessionLink(`  ${link}\n`)).toEqual(qrEnvelope);
     });

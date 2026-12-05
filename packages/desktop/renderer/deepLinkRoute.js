@@ -21,8 +21,15 @@ import { resolvePaymentChain } from '../../core/src/uri/paymentChain.js';
 import { isValidAddressForChain } from '../../core/src/shared/utils/addressValidation.js';
 import { tickerReferenceError } from '../../core/src/shared/utils/tickerGrammar.js';
 import { parseMultisigSessionLink } from '../../core/src/uri/multisigSessionLink.js';
-// PartyWallet fork seam: accept the payment and signing links used by FreeWallet.
-import { parseFreewalletLink } from '../../party/src/links/freewalletLinks.js';
+// PartyWallet fork seam: accept branded links and FreeWallet family aliases.
+import {
+    freewalletLinkSchemes,
+    parseFreewalletLink,
+} from '../../party/src/links/freewalletLinks.js';
+import {
+    PARTY_APP_SCHEME,
+    toUpstreamXchainLink,
+} from '../../party/src/links/partySchemes.js';
 
 const COIN_SCHEMES = Object.freeze({
     bitcoin: { coin: 'bitcoin', tick: 'BTC' },
@@ -116,7 +123,12 @@ function unwrapProtocolHandler(raw) {
     if (!carried) return '';
     const colon = carried.indexOf(':');
     const scheme = colon > 0 ? carried.slice(0, colon).toLowerCase() : '';
-    return scheme === 'xchain' || COIN_SCHEMES[scheme] ? carried : `xchain:${carried}`;
+    return scheme === 'xchain'
+        || scheme === PARTY_APP_SCHEME
+        || freewalletLinkSchemes.includes(scheme)
+        || COIN_SCHEMES[scheme]
+        ? carried
+        : `xchain:${carried}`;
 }
 
 /**
@@ -139,15 +151,13 @@ export function deepLinkRoute(raw, chainRegistry) {
     const scheme = colon > 0 ? normalized.slice(0, colon).toLowerCase() : '';
     const coinScheme = COIN_SCHEMES[scheme];
 
-    const freewalletClaimed = scheme === 'counterparty'
-        || scheme === 'dogeparty'
-        || /(?:^|[?&])action=/.test(normalized.slice(colon + 1));
+    const freewalletClaimed = freewalletLinkSchemes.includes(scheme);
     if (freewalletClaimed) {
         const intent = parseFreewalletLink(normalized);
         return intent ? freewalletRoute(intent, chainRegistry) : invalidRoute();
     }
 
-    if (normalized.toLowerCase().startsWith('xchain://multisig-sign')) {
+    if (toUpstreamXchainLink(normalized).toLowerCase().startsWith('xchain://multisig-sign')) {
         try {
             parseMultisigSessionLink(normalized);
             return { view: 'multisig-sign', initialLink: normalized };
@@ -188,6 +198,7 @@ export function deepLinkRoute(raw, chainRegistry) {
 
     const lower = normalized.toLowerCase();
     const isXchainLink = scheme === 'xchain'
+        || scheme === PARTY_APP_SCHEME
         || lower.startsWith('https://xchain.io/wallet/link/')
         || lower.startsWith('https://wallet.xchain.io/link/');
     if (!isXchainLink) return null;

@@ -21,8 +21,8 @@
 //
 //   2. electron-builder config:
 //      - Loads cleanly as CommonJS.
-//      - appId / productName set; `protocols` declares Tier-1
-//        (xchain) + Tier-2 (bitcoin/litecoin/dogecoin) schemes.
+//      - appId / productName set; `protocols` declares PartyWallet's
+//        five wallet schemes and two payment schemes.
 //      - asar true; npmRebuild false; buildDependenciesFromSource false
 //        (all reproducibility-critical flags).
 //      - mac / win / linux targets present with expected shape.
@@ -34,8 +34,7 @@
 //        releases.partywallet.io.
 //
 //   3. Protocol module:
-//      - TIER_1_SCHEME = 'xchain'; TIER_2_SCHEMES = [bitcoin, litecoin,
-//        dogecoin]; ALL_SCHEMES = union.
+//      - Tier 1 holds five wallet schemes; Tier 2 holds bitcoin and dogecoin.
 //      - `registerProtocolClients` calls setAsDefaultProtocolClient
 //        for Tier 1 always; for Tier 2 only when opted in.
 //      - `classifyDeepLink` parses `xchain:` URIs (parsed: null,
@@ -72,7 +71,7 @@ import { fileURLToPath } from 'node:url';
 import { docsAvailable, readDoc, WALLET_DOCS } from '../_docs-repo.js';
 
 import {
-    TIER_1_SCHEME,
+    TIER_1_SCHEMES,
     TIER_2_SCHEMES,
     ALL_SCHEMES,
     registerProtocolClients,
@@ -156,11 +155,11 @@ assert.equal(
 
 assert.ok(Array.isArray(config.protocols), 'protocols declared');
 const declaredSchemes = new Set(config.protocols.flatMap((p) => p.schemes));
-assert.ok(declaredSchemes.has('xchain'), 'electron-builder declares xchain scheme');
-assert.ok(declaredSchemes.has('bitcoin'), 'electron-builder declares bitcoin scheme');
-assert.equal(declaredSchemes.has('litecoin'), false,
-    'PartyWallet omits the unsupported litecoin scheme');
-assert.ok(declaredSchemes.has('dogecoin'), 'electron-builder declares dogecoin scheme');
+assert.deepEqual(
+    [...declaredSchemes],
+    [...ALL_SCHEMES],
+    'electron-builder declares exactly the PartyWallet schemes',
+);
 
 assert.ok(config.mac, 'mac target config present');
 assert.equal(config.mac.hardenedRuntime, true, 'macOS hardenedRuntime enabled');
@@ -361,11 +360,17 @@ assert.match(
 
 // --- 3. Protocol module -----------------------------------------------
 
-assert.equal(TIER_1_SCHEME, 'xchain');
-assert.deepEqual([...TIER_2_SCHEMES], ['bitcoin', 'litecoin', 'dogecoin']);
+assert.deepEqual([...TIER_1_SCHEMES], [
+    'partywallet',
+    'counterparty',
+    'dogeparty',
+    'freewallet',
+    'dogewallet',
+]);
+assert.deepEqual([...TIER_2_SCHEMES], ['bitcoin', 'dogecoin']);
 assert.deepEqual(
     [...ALL_SCHEMES],
-    ['xchain', 'bitcoin', 'litecoin', 'dogecoin'],
+    [...TIER_1_SCHEMES, ...TIER_2_SCHEMES],
     'ALL_SCHEMES = Tier 1 + Tier 2',
 );
 
@@ -374,12 +379,11 @@ assert.deepEqual(
     registerProtocolClients(fakeApp, { optedInSchemes: [] });
     assert.deepEqual(
         fakeApp.claimed,
-        new Set(['xchain']),
-        'no opt-in → only xchain claimed',
+        new Set(TIER_1_SCHEMES),
+        'no opt-in claims only the wallet schemes',
     );
     assert.ok(
         fakeApp.removed.has('bitcoin')
-            && fakeApp.removed.has('litecoin')
             && fakeApp.removed.has('dogecoin'),
         'coin schemes proactively removed when not opted in',
     );
@@ -388,17 +392,17 @@ assert.deepEqual(
 {
     const fakeApp = makeFakeApp();
     registerProtocolClients(fakeApp, { optedInSchemes: ['bitcoin'] });
-    assert.ok(fakeApp.claimed.has('xchain'), 'xchain always claimed');
+    assert.ok(TIER_1_SCHEMES.every((scheme) => fakeApp.claimed.has(scheme)), 'wallet schemes always claimed');
     assert.ok(fakeApp.claimed.has('bitcoin'), 'opted-in bitcoin claimed');
-    assert.ok(!fakeApp.claimed.has('litecoin'), 'un-opted litecoin not claimed');
-    assert.ok(fakeApp.removed.has('litecoin'), 'un-opted litecoin removed');
+    assert.ok(!fakeApp.claimed.has('dogecoin'), 'un-opted dogecoin not claimed');
+    assert.ok(fakeApp.removed.has('dogecoin'), 'un-opted dogecoin removed');
 }
 
 {
     // updateCoinSchemeOptIn is just an alias for the same path; sanity check.
     const fakeApp = makeFakeApp();
     updateCoinSchemeOptIn(fakeApp, ['dogecoin']);
-    assert.ok(fakeApp.claimed.has('xchain'), 'xchain still always claimed');
+    assert.ok(TIER_1_SCHEMES.every((scheme) => fakeApp.claimed.has(scheme)), 'wallet schemes still always claimed');
     assert.ok(fakeApp.claimed.has('dogecoin'), 'dogecoin opted in');
 }
 
@@ -420,11 +424,11 @@ assert.equal(classifyDeepLink('not a url at all'), null, 'non-URI → null');
     // renderer can act on the structured intent directly. A malformed
     // URI still falls back to `parsed: null` (covered below).
     const addr = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
-    const e = classifyDeepLink(`xchain:${addr}?data=abc`);
-    assert.equal(e.scheme, 'xchain');
-    assert.equal(e.raw, `xchain:${addr}?data=abc`);
+    const e = classifyDeepLink(`partywallet:${addr}?data=abc`);
+    assert.equal(e.scheme, 'partywallet');
+    assert.equal(e.raw, `partywallet:${addr}?data=abc`);
     // A target that is neither a documented action nor an address is not a send.
-    assert.equal(classifyDeepLink('xchain:broadcast?data=abc').parsed, null, 'unknown verb → parsed null');
+    assert.equal(classifyDeepLink('partywallet:broadcast?data=abc').parsed, null, 'unknown verb becomes parsed null');
     assert.ok(e.parsed && e.parsed.kind, 'xchain: URIs surface a structured intent');
     assert.equal(e.parsed.kind, 'send');
     assert.equal(e.parsed.address, addr);
@@ -444,10 +448,8 @@ assert.equal(classifyDeepLink('not a url at all'), null, 'non-URI → null');
 
 {
     // Malformed BIP21 → parsed:null, raw preserved.
-    const e = classifyDeepLink('litecoin:?amount=0.5');
-    assert.equal(e.scheme, 'litecoin');
-    assert.equal(e.parsed, null, 'malformed BIP21 surfaces as parsed:null');
-    assert.equal(e.raw, 'litecoin:?amount=0.5', 'raw URI preserved for debugging');
+    assert.equal(classifyDeepLink('litecoin:?amount=0.5'), null);
+    assert.equal(classifyDeepLink('xchain:BTC/send'), null);
 }
 
 assert.throws(
@@ -756,5 +758,5 @@ function makeFakeApp() {
 }
 
 console.log(
-    'OK: desktop packaging smoke (Step 19 §40.12 / §51: electron-builder config (appId, protocols, asar, reproducibility flags, mac/win/linux targets, env-driven signing, electron-updater generic provider at releases.partywallet.io); Tier-1/Tier-2 URI scheme registration (xchain always, bitcoin/litecoin/dogecoin opt-in); BIP21 classification of coin URIs, xchain: pass-through, malformed URI handling; electron-updater wiring (dev-mode short-circuit, event forwarding, error handling); main/index.js delegates to protocol.js + updater.js; Dockerfile with digest-pinned base + SHA256-pinned Node + UID-mapped user; build.sh + reproduce.sh with SOURCE_DATE_EPOCH derivation + frozen lockfile + SHA256 manifest; renderer CSP admits no remote script or frame; the hosted desktop repro recipe documents the verification protocol)',
+    'OK: desktop packaging smoke (PartyWallet scheme registration, packaging, updater, and reproducibility wiring)',
 );
