@@ -64,13 +64,13 @@ final class ReceiveScreenTests: XCTestCase {
             )
         )
 
-        let content = page.content(availableWidth: 176)
+        let content = page.content(availableWidth: 176, availableHeight: 215)
         let scrollView = try XCTUnwrap(firstDescendant(in: content) {
             String(reflecting: type(of: $0)).hasPrefix("SwiftUI.ScrollView<")
         })
         let elements = receiveElements(in: scrollView)
 
-        XCTAssertEqual(page.qrSide(availableWidth: 176), 176)
+        XCTAssertEqual(page.qrSide(availableWidth: 176, availableHeight: 215), 176)
         XCTAssertEqual(elements.count, 3)
         guard case let .heading(strings) = elements[0] else {
             return XCTFail("The first receive element is not the coin heading")
@@ -82,6 +82,40 @@ final class ReceiveScreenTests: XCTestCase {
             return XCTFail("The final receive element is not the address")
         }
         XCTAssertTrue(strings.contains("bc1p rawa ddre ss"))
+    }
+
+    func testWholeCodeFitsUnderCoinName() {
+        let qrSize = 45
+        let screenSizes = [
+            CGSize(width: 176, height: 215),
+            CGSize(width: 205, height: 251),
+        ]
+
+        for screenSize in screenSizes {
+            let canvasSide = ReceivePages.qrSide(
+                availableWidth: screenSize.width,
+                availableHeight: screenSize.height
+            )
+            let codeSide = QRView.codeSide(qrSize: qrSize, availableWidth: canvasSide)
+            let quietZoneSide = QRView.quietZoneSide(
+                qrSize: qrSize,
+                availableWidth: canvasSide
+            )
+
+            XCTAssertLessThanOrEqual(canvasSide, screenSize.width)
+            XCTAssertLessThanOrEqual(
+                ReceivePages.coinLabelHeight
+                    + ReceivePages.contentSpacing
+                    + codeSide
+                    + quietZoneSide,
+                screenSize.height
+            )
+        }
+
+        XCTAssertEqual(
+            ReceivePages.qrSide(availableWidth: 176, availableHeight: 160),
+            142
+        )
     }
 
     func testRejectsAnInvalidQrMatrix() {

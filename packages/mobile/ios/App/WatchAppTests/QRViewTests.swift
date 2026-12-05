@@ -21,6 +21,16 @@ final class QRViewTests: XCTestCase {
         XCTAssertEqual(QRView.quietZoneModules, 2)
         XCTAssertEqual(image.width, Int(availableWidth))
         XCTAssertEqual(image.height, Int(availableWidth))
+        XCTAssertEqual(
+            QRView.codeSide(qrSize: 2, availableWidth: availableWidth),
+            60,
+            accuracy: .ulpOfOne
+        )
+        XCTAssertEqual(
+            QRView.quietZoneSide(qrSize: 2, availableWidth: availableWidth),
+            120,
+            accuracy: .ulpOfOne
+        )
         XCTAssertEqual(pixels[90][0], [255, 255, 255, 255])
         XCTAssertEqual(pixels[90][59], [255, 255, 255, 255])
         XCTAssertEqual(pixels[90][60], [0, 0, 0, 255])
