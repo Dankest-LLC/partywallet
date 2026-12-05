@@ -75,7 +75,7 @@ struct WatchMenuScreen: View {
                     )
                 } label: {
                     menuRow(
-                        "w1.showAmountsIn",
+                        "w1.amounts",
                         symbol: "eye.fill",
                         color: .purple,
                         detailKey: mode == .units
@@ -84,7 +84,7 @@ struct WatchMenuScreen: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: controlLabel("w1.showAmountsIn")))
+                .accessibilityLabel(Text(verbatim: controlLabel("w1.amounts")))
                 routeButton(
                     Self.aboutKey,
                     symbol: "info.circle.fill",
