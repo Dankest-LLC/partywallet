@@ -91,7 +91,7 @@ for (const [key, field] of EXPECTED_FLAGS) {
         `LOCK_FLAGS entry for ${key} maps to ${field}`,
     );
     assert.ok(
-        new RegExp(`key:\\s*'${key}'(?:(?!key:)[\\s\\S]){0,400}hint:\\s*(?:'[^']+'|\x22[^\x22]+\x22)`).test(lockFlags),
+        new RegExp(`key:\\s*'${key}'(?:(?!key:)[\\s\\S]){0,400}hint:\\s*(?:'[^']+'|\x22[^\x22]+\x22|t\\([^)]*?,\\s*(?:'[^']+'|\x22[^\x22]+\x22)\\s*\\))`).test(lockFlags),
         `LOCK_FLAGS entry for ${key} carries a permanence hint`,
     );
 }
