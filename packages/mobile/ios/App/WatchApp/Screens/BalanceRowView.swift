@@ -60,11 +60,11 @@ struct BalanceRowContent: View {
             switch layout {
             case .stacked:
                 VStack(alignment: .leading, spacing: 2) {
-                    nameText
+                    nameAndTicker
                     amount.frame(maxWidth: .infinity, alignment: .trailing)
                 }
             case .inline:
-                nameText
+                nameAndTicker
                 Spacer(minLength: 4)
                 amount
             }
@@ -72,13 +72,25 @@ struct BalanceRowContent: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var nameText: some View {
-        Text(name).lineLimit(1).truncationMode(.tail)
+    private var nameAndTicker: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(name)
+                .font(.system(size: 14, weight: .semibold))
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Text(icon.tick)
+                .font(.system(size: 10))
+                .foregroundStyle(icon.tokenColor)
+                .lineLimit(1)
+                .accessibilityHidden(true)
+        }
     }
 
     private var amount: some View {
         VStack(alignment: .trailing, spacing: 0) {
             Text(amountCell.primary)
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(BalanceRowView.amountMinimumScale)
             if let secondary = amountCell.secondary {
@@ -91,33 +103,106 @@ struct BalanceRowContent: View {
     }
 }
 
+enum BalanceRowCoinRendering: Equatable {
+    case complete
+    case discOnly
+}
+
 struct BalanceRowIcon: View {
     let chainId: String
     let tick: String
     let tickerColor: String
+    let rendering: BalanceRowCoinRendering
+
+    init(
+        chainId: String,
+        tick: String,
+        tickerColor: String,
+        rendering: BalanceRowCoinRendering = .complete
+    ) {
+        self.chainId = chainId
+        self.tick = tick
+        self.tickerColor = tickerColor
+        self.rendering = rendering
+    }
 
     var size: Double { BalanceRowRules.iconPoints }
+
+    var tokenColor: Color {
+        let rgb = TokenGlyph.rgb(hex: tickerColor)
+        return rgb.map { Color(red: $0.r, green: $0.g, blue: $0.b) } ?? .gray
+    }
 
     var chainPipHueDegrees: Int {
         chainId.utf8.reduce(0) { ($0 * 31 + Int($1)) % 360 }
     }
 
     var body: some View {
-        let rgb = TokenGlyph.rgb(hex: tickerColor)
-        let color = rgb.map { Color(red: $0.r, green: $0.g, blue: $0.b) } ?? .gray
-        return ZStack(alignment: .bottomTrailing) {
-            Circle().fill(color)
-            Text(TokenGlyph.letter(tick: tick)).foregroundStyle(.white)
-            Circle()
-                .fill(Color(
-                    hue: Double(chainPipHueDegrees) / 360,
-                    saturation: 0.8,
-                    brightness: 0.95
-                ))
-                .stroke(.black, lineWidth: 1)
-                .frame(width: 8, height: 8)
-        }
-        .frame(width: size, height: size)
+        BalanceRowCoinRing(
+            tick: tick,
+            tickerColor: tickerColor,
+            chainPipHueDegrees: chainPipHueDegrees,
+            rendering: rendering
+        )
         .accessibilityHidden(true)
+    }
+}
+
+struct BalanceRowCoinRing: View {
+    let tick: String
+    let tickerColor: String
+    let chainPipHueDegrees: Int
+    let rendering: BalanceRowCoinRendering
+
+    private var colors: (fill: Color, ring: Color) {
+        guard let rgb = TokenGlyph.rgb(hex: tickerColor) else {
+            return (.gray, .white.opacity(0.8))
+        }
+        return (
+            Color(red: rgb.r, green: rgb.g, blue: rgb.b),
+            Color(
+                red: rgb.r + (1 - rgb.r) * 0.45,
+                green: rgb.g + (1 - rgb.g) * 0.45,
+                blue: rgb.b + (1 - rgb.b) * 0.45
+            )
+        )
+    }
+
+    var body: some View {
+        let palette = colors
+        ZStack {
+            Circle().fill(palette.fill)
+            if rendering == .complete {
+                Circle()
+                    .strokeBorder(palette.ring, lineWidth: BalanceRowRules.iconRingPoints)
+                Text(TokenGlyph.letter(tick: tick))
+                    .font(.system(
+                        size: BalanceRowRules.iconPoints * 0.38,
+                        weight: .black,
+                        design: .rounded
+                    ))
+                    .foregroundStyle(.white)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if rendering == .complete {
+                Circle()
+                    .fill(Color(
+                        hue: Double(chainPipHueDegrees) / 360,
+                        saturation: 0.8,
+                        brightness: 0.95
+                    ))
+                    .stroke(.black, lineWidth: 1)
+                    .frame(
+                        width: BalanceRowRules.chainPipPoints,
+                        height: BalanceRowRules.chainPipPoints
+                    )
+            }
+        }
+        .frame(width: BalanceRowRules.iconPoints, height: BalanceRowRules.iconPoints)
+        .shadow(
+            color: rendering == .complete ? palette.ring.opacity(0.55) : .clear,
+            radius: rendering == .complete ? 4 : 0
+        )
     }
 }
