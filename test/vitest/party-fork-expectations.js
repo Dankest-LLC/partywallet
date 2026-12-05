@@ -463,10 +463,6 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
     ...pins('test/unit/web/themeInit.test.js', BRANDING, [
         'declares install metadata and theme colors for both browser palettes',
     ]),
-    ...pins('test/unit/web/walletAssociationFiles.test.js', BRANDING, [
-        'claims only the wallet link path for the iOS app',
-        'claims wallet URLs for the Android app with valid certificate fingerprints',
-    ], { wholeFile: true }),
     ...pins('test/unit/web/cspAudit.test.js', CSP, [
         'allows every bundled descriptor endpoint and explorer socket',
         'parses the default header and meta policies',

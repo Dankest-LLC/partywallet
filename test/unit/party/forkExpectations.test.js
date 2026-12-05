@@ -14,9 +14,9 @@ describe('PartyWallet upstream expectation catalog', () => {
         )).map(([reason, entries]) => [reason, entries.length]));
 
         expect(new Set(keys).size).toBe(keys.length);
-        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(1184);
+        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(1182);
         expect(counts).toEqual({
-            'PartyWallet intentionally replaces upstream product identity and association metadata.': 104,
+            'PartyWallet intentionally replaces upstream product identity and association metadata.': 102,
             'PartyWallet intentionally hides this XChain-only navigation surface.': 263,
             'PartyWallet intentionally omits Litecoin from visible chain choices.': 253,
             'PartyWallet intentionally replaces XChain service origins with protocol adapter origins.': 10,
@@ -71,7 +71,6 @@ describe('PartyWallet upstream expectation catalog', () => {
             'test/unit/signers/hw-test-networks.test.js',
             'test/unit/site_request/newerWalletNeeded.test.jsx',
             'test/unit/web/demoRequestHosts.test.jsx',
-            'test/unit/web/walletAssociationFiles.test.js',
         ]);
     });
 });
