@@ -3,11 +3,15 @@
 
 import SwiftUI
 
-private func controlLabel(_ key: String) -> String {
-    AccessibilityLabels.control(key) { NSLocalizedString($0, comment: "") }
+protocol WatchMenuControlLabeling {}
+
+extension WatchMenuControlLabeling {
+    func controlLabel(_ key: String) -> String {
+        AccessibilityLabels.control(key) { NSLocalizedString($0, comment: "") }
+    }
 }
 
-struct WatchMenuScreen: View {
+struct WatchMenuScreen: View, WatchMenuControlLabeling {
     static let aboutKey = "w1.about"
 
     let mode: WatchUnitsMode
@@ -173,7 +177,7 @@ struct WatchMenuScreen: View {
     }
 }
 
-struct AmountsChoiceScreen: View {
+struct AmountsChoiceScreen: View, WatchMenuControlLabeling {
     static let fiatKey = "w1.fiat"
     static let noFiatTestNetworksKey = "w1.noFiatTestNetworks"
     static let titleKey = "w1.showAmountsIn"
