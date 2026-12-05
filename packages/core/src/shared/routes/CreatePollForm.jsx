@@ -89,6 +89,7 @@ import '../../i18n/locales/en/createWallet.js';
 import '../../i18n/locales/en/execute.js';
 import '../../i18n/locales/en/unbindForm.js';
 import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/pinned09.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 const NO_ACKNOWLEDGMENTS = new Set();
@@ -685,8 +686,7 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                     <dd className={facts.value}>{String(txid || 'n/a')}</dd>
                 </dl>
                 <div className={styles.actions}>
-                    {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
-                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onCreated || onBack}>Done</Button>
+                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onCreated || onBack}>{t('common.done')}</Button>
                 </div>
             </ListPage>,
         );
@@ -833,8 +833,7 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                     loading={actionConfirm.composing}
                     disabled={actionConfirm.composing}
                 >
-                    {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
-                    Create Poll
+                    {t('components.confirmSummary.verbCreatePoll')}
                 </FormAction>
             )}
             /* The standard order: From (closed) holds Network and the From
@@ -852,8 +851,7 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                     address={fromAddress?.address || null}
                     onOpenPicker={() => setSourcePickerOpen(true)}
                     pickerLabel={t('send.source.choose', {}, 'Choose source address')}
-                    // i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx
-                    addressHelp="The address that creates and pays for this poll. It must hold some of the governance token."
+                    addressHelp={t('screen.CreatePollForm.addressHelp', undefined, 'The address that creates and pays for this poll. It must hold some of the governance token.')}
                     revealKey={sectionErrorKey('from')}
                 />
             )}
@@ -888,8 +886,7 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
             />
 
             {/* The question is required, with its count on the label line (wallet cap 250, like Memo). */}
-            {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
-            <Textarea id="poll-question" error={questionMark} label="Question"
+            <Textarea id="poll-question" error={questionMark} label={t('screen.CreateBetFeedForm.question')}
                 help={t('screen.CreatePollForm.questionHelp', {}, 'What this poll asks governance-token holders to decide.')}
                 maxLength={250}
                 value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} />
@@ -899,15 +896,14 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--xc-form-gap)' }}>
                     {options.map((opt, i) => (
                         <Input key={i} id={`poll-option-${i}`} error={optionsMissing && !opt.trim() ? t('screen.CreatePollForm.enterOption', {}, 'Enter this option.') : undefined}
-                            // i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx
-                            label={`Option ${i + 1}`} help="A choice voters can select. Option labels cannot contain commas."
+                            label={t('screen.CreatePollForm.optionNumber', { number: i + 1 }, 'Option {number}')}
+                            help={t('screen.CreatePollForm.optionHelp', undefined, 'A choice voters can select. Option labels cannot contain commas.')}
                             maxLength={100}
                             value={opt} onChange={(e) => setOptionAt(i, e.target.value)} autoComplete="off"
-                            // i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx
                             fieldAction={(
                                 <FieldIconButton
                                     icon={<Icon.TrashIcon />}
-                                    label={`Remove option ${i + 1}`}
+                                    label={t('screen.CreatePollForm.removeOptionNumber', { number: i + 1 }, 'Remove option {number}')}
                                     onClick={() => removeOption(i)}
                                     lockedReason={options.length <= 2 ? t('screen.CreatePollForm.minimumOptions', {}, 'A poll needs at least two options') : undefined}
                                 />
@@ -966,17 +962,13 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                     decideThreshold.trim() ? t('screen.CreatePollForm.earlyDecideSummary', { threshold: decideThreshold.trim() }, 'Early decide {threshold}') : null,
                 ].filter(Boolean).join(', ') || t('addressPreferences.notSet', {}, 'Not set')}
             >
-                {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
-                <Input label="Quorum" help={t('screen.CreatePollForm.quorumHelp', {}, 'Smallest share of the token supply that must vote for the result to count, e.g. 0.2 means 20%.')}
+                <Input label={t('governance.detail.quorum')} help={t('screen.CreatePollForm.quorumHelp', {}, 'Smallest share of the token supply that must vote for the result to count, e.g. 0.2 means 20%.')}
                     value={quorum} onChange={(e) => setQuorum(e.target.value)} inputMode="decimal" autoComplete="off" />
-                {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
-                <Input label="Minimum voters" help={t('screen.CreatePollForm.minimumVotersHelp', {}, 'Minimum distinct qualifying voters.')}
+                <Input label={t('governance.detail.minVoters')} help={t('screen.CreatePollForm.minimumVotersHelp', {}, 'Minimum distinct qualifying voters.')}
                     value={minVoters} onChange={(e) => setMinVoters(e.target.value)} inputMode="numeric" autoComplete="off" />
-                {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
-                <Input label="Minimum vote balance" help={t('screen.CreatePollForm.minimumVoteBalanceHelp', {}, 'A voter counts toward the participation gate only if they hold at least this much. Required for quadratic weighting.')}
+                <Input label={t('governance.detail.minBalance')} help={t('screen.CreatePollForm.minimumVoteBalanceHelp', {}, 'A voter counts toward the participation gate only if they hold at least this much. Required for quadratic weighting.')}
                     value={minVoteBalance} onChange={(e) => setMinVoteBalance(e.target.value)} inputMode="decimal" autoComplete="off" />
-                {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
-                <Input label="Early-decide threshold" help={t('screen.CreatePollForm.earlyThresholdHelp', {}, 'Fraction of supply an option must reach to close the poll early.')}
+                <Input label={t('governance.detail.earlyDecide')} help={t('screen.CreatePollForm.earlyThresholdHelp', {}, 'Fraction of supply an option must reach to close the poll early.')}
                     value={decideThreshold} onChange={(e) => setDecideThreshold(e.target.value)} inputMode="decimal" autoComplete="off" />
             </FormSection>
 
@@ -990,8 +982,7 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                 summary={deposit && String(deposit).trim() ? String(deposit).trim() : t('addressPreferences.notSet', {}, 'Not set')}
                 summaryUnit={deposit && String(deposit).trim() ? 'XCHAIN' : undefined}
             >
-                {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
-                <AmountField label="Creation deposit" tick="XCHAIN"
+                <AmountField label={t('screen.CreatePollForm.creationDeposit')} tick="XCHAIN"
                     help={t('screen.CreatePollForm.creationDepositHelp', {}, "XCHAIN held while the poll runs as anti-spam. It's returned when the poll closes and kept if too few people vote.")}
                     amount={deposit} divisibility={xchainTokenInfo?.divisibility}
                     onAmountFieldChange={setDeposit}
@@ -1011,9 +1002,8 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                     ? t('screen.CreatePollForm.contractSummary', { contract: callbackContract.trim() }, 'Contract {contract}')
                     : t('createWallet.extraPassphraseOff', {}, 'Off')}
             >
-                {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
-                <Input label="Contract to call"
-                    help="The contract's number, shown on its explorer page. When the poll finishes, the network calls this contract with the result; leave it blank to keep the poll advisory."
+                <Input label={t('screen.CreatePollForm.contractToCall')}
+                    help={t('screen.CreatePollForm.contractHelp', undefined, "The contract's number, shown on its explorer page. When the poll finishes, the network calls this contract with the result; leave it blank to keep the poll advisory.")}
                     value={callbackContract} onChange={(e) => setCallbackContract(e.target.value)} inputMode="numeric" autoComplete="off" />
                 {isBinding ? (
                     <>
@@ -1029,11 +1019,9 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                                 </Select.Option>
                             ))}
                         </Select>
-                        {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
-                        <Input label="Extra arguments" help={t('screen.CreatePollForm.extraArgumentsHelp', {}, 'A JSON list appended after the poll result, e.g. ["treasury", 1000].')}
+                        <Input label={t('screen.CreatePollForm.extraArguments', undefined, 'Extra arguments')} help={t('screen.CreatePollForm.extraArgumentsHelp', {}, 'A JSON list appended after the poll result, e.g. ["treasury", 1000].')}
                             value={callbackParams} onChange={(e) => setCallbackParams(e.target.value)} autoComplete="off" />
-                        {/* i18n-ignore: test/unit/routes/CreatePollForm.rulings.test.jsx */}
-                        <AmountField label="Escrow to fund the call" tick="XCHAIN"
+                        <AmountField label={t('screen.CreatePollForm.escrowToFundCall', undefined, 'Escrow to fund the call')} tick="XCHAIN"
                             help={t('screen.CreatePollForm.escrowToFundCallHelp', {}, 'XCHAIN locked at creation to pay for running the contract and released when the poll finishes.')}
                             amount={gasEscrow} divisibility={xchainTokenInfo?.divisibility}
                             onAmountFieldChange={setGasEscrow}
