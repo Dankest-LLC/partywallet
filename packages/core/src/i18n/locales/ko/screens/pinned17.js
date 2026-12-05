@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const messages = {
+    'screen.BatchComposerForm.batchBroadcast': '배치가 브로드캐스트됨',
     'screen.CoinpayForm.expiredDoNotPay': '기한 만료, 결제하지 마세요',
     'screen.CoinpayForm.expiryLossWarning': '이 결제는 결제 기한 전에 승인되어야 합니다. 기한 후에 승인되면 코인은 그대로 전송되지만 토큰은 받을 수 없습니다.',
     'screen.CoinpayForm.invalidPayingAddressError': '결제 주소가 이 네트워크에 올바르지 않습니다. 결제 예정으로 돌아가 새로 고치세요.',

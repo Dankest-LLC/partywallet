@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const messages = {
+    'screen.BatchComposerForm.batchBroadcast': 'Пакет отправлен в сеть',
     'screen.CoinpayForm.expiredDoNotPay': 'Срок истек, не платите',
     'screen.CoinpayForm.expiryLossWarning': 'Этот платеж должен быть подтвержден до истечения срока оплаты. Если он будет подтвержден после истечения срока, монета все равно будет отправлена, но вы не получите токены.',
     'screen.CoinpayForm.invalidPayingAddressError': 'Адрес плательщика недопустим для этой сети. Вернитесь к ожидающим платежам и обновите данные.',

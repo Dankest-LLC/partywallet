@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const messages = {
+    'screen.BatchComposerForm.batchBroadcast': 'تم بث الدفعة',
     'screen.CoinpayForm.expiredDoNotPay': 'انتهت المهلة، لا تدفع',
     'screen.CoinpayForm.expiryLossWarning': 'يجب تأكيد هذه الدفعة قبل الموعد النهائي للدفع. إذا تأكدت بعد الموعد النهائي، فستُرسل العملة رغم ذلك، لكنك لن تتلقى الرموز المميزة.',
     'screen.CoinpayForm.invalidPayingAddressError': 'عنوان الدفع غير صالح لهذه الشبكة. ارجع إلى المدفوعات المستحقة وحدّث الصفحة.',
