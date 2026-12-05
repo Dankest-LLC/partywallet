@@ -44,6 +44,8 @@ const namespaceSources = import.meta.glob(
         '../../../packages/core/src/i18n/locales/en/screens/*.js',
         '!../../../packages/core/src/i18n/locales/en/index.js',
         '!../../../packages/core/src/i18n/locales/en/screens/index.js',
+        '!../../../packages/core/src/i18n/locales/en/screens/zz-index-probe.test-only.js',
+        '!../../../packages/core/src/i18n/locales/en/screens/zz-missing-keys-probe.test-only.js',
     ],
     { query: '?raw', import: 'default', eager: true },
 );
@@ -53,6 +55,8 @@ const namespaceModules = import.meta.glob(
         '../../../packages/core/src/i18n/locales/en/screens/*.js',
         '!../../../packages/core/src/i18n/locales/en/index.js',
         '!../../../packages/core/src/i18n/locales/en/screens/index.js',
+        '!../../../packages/core/src/i18n/locales/en/screens/zz-index-probe.test-only.js',
+        '!../../../packages/core/src/i18n/locales/en/screens/zz-missing-keys-probe.test-only.js',
     ],
     { import: 'default', eager: true },
 );
