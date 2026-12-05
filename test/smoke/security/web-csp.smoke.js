@@ -93,6 +93,7 @@ const EXPECTED_DIRECTIVES = {
 const EXPECTED_BUILD_META_CONNECT_SOURCES = [
     "'self'",
     'https:',
+    'wss:',
     'http://localhost:18080',
     'http://localhost:3023',
     'http://localhost:10000',
@@ -178,7 +179,7 @@ const buildMetaShipped = parsePolicy(buildMetaContentSecurityPolicyFor());
 assert.deepEqual(
     buildMetaShipped,
     { ...metaShipped, 'connect-src': EXPECTED_BUILD_META_CONNECT_SOURCES },
-    'the built meta changes only connect-src to HTTPS plus the fixed local sources',
+    'the built meta changes only connect-src to HTTPS/WSS plus the fixed local sources',
 );
 
 // --- 3. vite.config wires the injector, build-only -----------------------
