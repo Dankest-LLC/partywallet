@@ -28,6 +28,7 @@ import { getHardwareFactories, workingHardwareVendors } from '../../signers/hard
 import { OnboardingCarousel } from './OnboardingCarousel.jsx';
 import styles from './Onboarding.module.css';
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/pinned12.js';
 import { lastInputWasKeyboard } from '../../ui/inputModality.js';
 
 const LICENSE_STORAGE_KEY = 'xc:licenseAcceptedAt';
@@ -108,28 +109,64 @@ function markExplainerSeen() {
 }
 
 const LICENSE_SUMMARY = [
-    // i18n-ignore: test/unit/style/plain-language-onboarding-license.test.js reads the summary source
-    { text: `By using ${branding.PRODUCT_NAME} you agree to the ${LICENSE_NAME}.` },
     {
-        // i18n-ignore: test/unit/style/plain-language-onboarding-license.test.js reads the summary source
-        text: `${branding.PRODUCT_NAME} is provided as-is, without warranties. Keep access to your recovery phrase, any extra passphrase, and hardware wallet. Confirm transaction details because confirmed blockchain transactions cannot be reversed.`,
+        text: t(
+            'screen.pinned12.licenseAgreement',
+            { productName: branding.PRODUCT_NAME, licenseName: LICENSE_NAME },
+            'By using {productName} you agree to the {licenseName}.',
+        ),
+    },
+    {
+        text: t(
+            'screen.pinned12.licenseAsIs',
+            { productName: branding.PRODUCT_NAME },
+            '{productName} is provided as-is, without warranties. Keep access to your recovery phrase, any extra passphrase, and hardware wallet. Confirm transaction details because confirmed blockchain transactions cannot be reversed.',
+        ),
         critical: true,
     },
     {
-        // i18n-ignore: test/unit/style/plain-language-onboarding-license.test.js reads the summary source
-        text: 'XChain Platform keeps your recovery phrase on this device and does not upload it to a server. Store an offline copy in a safe place. XChain Platform and support cannot retrieve it for you.',
+        text: t(
+            'screen.pinned12.licenseLocalRecovery',
+            { productName: 'XChain Platform' },
+            '{productName} keeps your recovery phrase on this device and does not upload it to a server. Store an offline copy in a safe place. {productName} and support cannot retrieve it for you.',
+        ),
         critical: true,
     },
-    // i18n-ignore: test/unit/style/plain-language-onboarding-license.test.js reads the summary source
-    { text: `${branding.PRODUCT_NAME} does not withhold or report taxes. You are responsible for your keys, transactions, and any tax or legal obligations.` },
-    // i18n-ignore: test/unit/style/plain-language-onboarding-license.test.js reads the summary source
-    { text: 'Verify downloads from official XChain Platform sources and check the release signatures.' },
-    // i18n-ignore: test/unit/style/plain-language-onboarding-license.test.js reads the summary source
-    { text: 'Software and tokens shown in XChain Platform may be subject to local laws on financial instruments, securities, money transmission, anti-money-laundering, or sanctions. Do not use the software where doing so is unlawful or to facilitate unlawful activity.' },
-    // i18n-ignore: test/unit/style/plain-language-onboarding-license.test.js reads the summary source
-    { text: 'Some XChain Platform features connect to third-party software, including hardware wallets and the dApp bridge. Those tools have their own security and reliability risks.' },
-    // i18n-ignore: test/unit/style/plain-language-onboarding-license.test.js reads the summary source
-    { text: `The full license is in ${LICENSE_FILE} in the source repository. Continue only if you agree.` },
+    {
+        text: t(
+            'screen.pinned12.licenseTax',
+            { productName: branding.PRODUCT_NAME },
+            '{productName} does not withhold or report taxes. You are responsible for your keys, transactions, and any tax or legal obligations.',
+        ),
+    },
+    {
+        text: t(
+            'screen.pinned12.licenseVerifyDownloads',
+            { productName: 'XChain Platform' },
+            'Verify downloads from official {productName} sources and check the release signatures.',
+        ),
+    },
+    {
+        text: t(
+            'screen.pinned12.licenseLocalLaws',
+            { productName: 'XChain Platform' },
+            'Software and tokens shown in {productName} may be subject to local laws on financial instruments, securities, money transmission, anti-money-laundering, or sanctions. Do not use the software where doing so is unlawful or to facilitate unlawful activity.',
+        ),
+    },
+    {
+        text: t(
+            'screen.pinned12.licenseThirdParty',
+            { productName: 'XChain Platform' },
+            'Some {productName} features connect to third-party software, including hardware wallets and the dApp bridge. Those tools have their own security and reliability risks.',
+        ),
+    },
+    {
+        text: t(
+            'screen.pinned12.licenseFull',
+            { licenseFile: LICENSE_FILE },
+            'The full license is in {licenseFile} in the source repository. Continue only if you agree.',
+        ),
+    },
 ];
 
 function readAcceptedAt() {
@@ -357,8 +394,7 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
             const r = await messaging.importMnemonic({
                 password,
                 mnemonic,
-                // i18n-ignore: test/smoke/ui/demo-wallet-regtest-default.smoke.js pins this identifier
-                name: 'Demo Wallet',
+                name: 'Demo Wallet', // i18n-ignore: persisted identifier used by demo-mode detection
                 origin: 'demo',
                 activeChainIds: [
                     'bitcoin-mainnet', 'litecoin-mainnet', 'dogecoin-mainnet',

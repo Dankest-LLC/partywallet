@@ -29,6 +29,7 @@ import '@xchain-wallet/core/i18n/locales/en/extension.js';
 import '@xchain-wallet/core/i18n/locales/en/components.js';
 import '@xchain-wallet/core/i18n/locales/en/settings.js';
 import '@xchain-wallet/core/i18n/locales/en/screens/g01a.js';
+import '@xchain-wallet/core/i18n/locales/en/screens/pinned12.js';
 import { AppHeader } from '@xchain-wallet/core/shared/components/AppHeader.jsx';
 import { IdentityAvatar } from '@xchain-wallet/core/shared/components/WalletIdentity.jsx';
 import { OriginIdentity } from '@xchain-wallet/core/shared/components/OriginIdentity.jsx';
@@ -364,8 +365,10 @@ export function ConnectApproval({ id, payload, onReject }) {
             if (err?.name === 'ApprovalInterruptedError' || err?.name === 'ApprovalNotFoundError') {
                 setRequestExpired(true);
             } else {
-                // i18n-ignore: test/unit/approval/connectApprovalFailures.test.jsx
-                setSubmissionError(userFacingMessage(err, 'Could not connect this site.'));
+                setSubmissionError(userFacingMessage(
+                    err,
+                    t('screen.pinned12.connectFailure', undefined, 'Could not connect this site.'),
+                ));
             }
             setBusy(false);
         }
