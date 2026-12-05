@@ -92,6 +92,12 @@ final class BalancesScreenTests: XCTestCase {
         XCTAssertEqual(content.menuSelections.count, 1)
     }
 
+    func testListRowPitchMatchesReference() {
+        XCTAssertEqual(BalancesLayout.listRowPitch, 43)
+        XCTAssertFalse(make(rowCount: 0).showsListGlow)
+        XCTAssertTrue(make(rowCount: 2).showsListGlow)
+    }
+
     private func renderedContent(in value: Any) -> (
         strings: Set<String>,
         selections: [BalanceSelection],
