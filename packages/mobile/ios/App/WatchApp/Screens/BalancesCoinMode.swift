@@ -70,7 +70,15 @@ struct BalancesCoinMode: View {
                     .accessibilityLabel(Text(verbatim: item.row.displayName))
                 }
                 Spacer(minLength: 0)
-                BalancesCoinStrip(rows: rows, selectedIndex: safeIndex, select: select)
+                BalancesCoinStrip(
+                    rows: rows,
+                    selectedIndex: safeIndex,
+                    select: select,
+                    edgeInset: CGFloat(BalancesModeRules.stripEdgeInset),
+                    bandBottomExtension: CGFloat(
+                        max(Double(proxy.size.height) - stripFrame.upperBound, 0)
+                    )
+                )
                     .frame(height: CGFloat(stripFrame.upperBound - stripFrame.lowerBound))
                     .padding(.bottom, CGFloat(
                         max(Double(proxy.size.height) - stripFrame.upperBound, 0)

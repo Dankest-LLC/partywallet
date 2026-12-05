@@ -10,6 +10,8 @@ struct BalancesCoinStrip: View {
     let rows: [BalancesScreenRow]
     let selectedIndex: Int
     let select: (Int) -> Void
+    var edgeInset: CGFloat = 0
+    var bandBottomExtension: CGFloat = 0
 
     var visibleIndices: [Int] {
         BalancesModeRules.stripWindow(index: selectedIndex, count: rows.count, width: 5)
@@ -19,6 +21,7 @@ struct BalancesCoinStrip: View {
         GeometryReader { proxy in
             ZStack {
                 Color.black.opacity(0.72)
+                    .padding(.bottom, -bandBottomExtension)
                 ForEach(Array(visibleIndices.enumerated()), id: \.offset) { item in
                     let index = item.element
                     let selected = index == selectedIndex
@@ -43,13 +46,13 @@ struct BalancesCoinStrip: View {
                     .accessibilityLabel(Text(verbatim: rows[index].row.displayName))
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .position(
-                        x: CGFloat(BalancesModeRules.stripSlotX(
+                        x: edgeInset + CGFloat(BalancesModeRules.stripSlotX(
                             slot: item.offset,
                             selected: selectedSlot,
                             visible: visibleIndices.count,
                             slotWidth: Double(Self.slotWidth),
                             slotSpacing: Double(Self.slotSpacing),
-                            screenWidth: Double(proxy.size.width)
+                            screenWidth: Double(max(proxy.size.width - 2 * edgeInset, 0))
                         )),
                         y: proxy.size.height / 2
                     )

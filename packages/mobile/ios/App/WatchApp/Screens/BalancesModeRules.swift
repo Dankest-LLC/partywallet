@@ -8,12 +8,15 @@ enum BalancesModeRules: Equatable {
     case coin
 
     static let stripHeight = 38.0
-    static let stripBottomSafeInset = 12.0
+    // Lift the chip row off the screen edge (the band itself still reaches the edge).
+    static let stripBottomSafeInset = 4.0
+    // Pull the outer chips in so a ringed chip clears the rounded bottom corners.
+    static let stripEdgeInset = 18.0
     static let coinArtLargestDiameter = 88.0
     static let coinArtCompactDiameter = 76.0
     static let coinArtMinimumDiameter = 40.0
     static let coinTextHeight = 57.0
-    static let coinStackSpacing = 2.0
+    static let coinStackSpacing = 0.0
 
     static func step(index: Int, count: Int, delta: Int) -> Int {
         guard count > 0 else { return 0 }

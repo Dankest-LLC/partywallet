@@ -302,7 +302,13 @@ struct BalancesScreen: View {
                     .font(.system(size: 9, weight: .medium, design: .rounded))
                     .foregroundStyle(.secondary)
                 Text(walletTotal)
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .font(.system(
+                        size: modeModel.mode == .coin
+                            ? BalancesLayout.coinHeaderTotalSize
+                            : BalancesLayout.headerTotalSize,
+                        weight: .bold,
+                        design: .rounded
+                    ))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
