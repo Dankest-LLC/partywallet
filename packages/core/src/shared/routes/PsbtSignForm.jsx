@@ -1477,7 +1477,6 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
             onSubmit={handleSubmit}
             errors={formErrors}
             from={(
-                // i18n-ignore: test/unit/styleGuideContract.test.js pins addressLabel
                 <FromSection
                     {...formSections.bind('from')}
                     title={t('components.confirmActionModal.signingWith', undefined, 'Signing with')}
@@ -1489,7 +1488,7 @@ export function PsbtSignForm({ walletId, onBack, initialPsbt }) {
                     address={selectedAddress?.address || null}
                     addressId="psbt-sign-address"
                     formErrorKey="psbt-sign-address"
-                    addressLabel="Signing address"
+                    addressLabel={t('components.confirmActionModal.signingAddress', undefined, 'Signing address')}
                     addressHelp={t('screen.psbtSignForm.addressHelp', undefined, 'Choose the wallet address whose keys will sign this transaction. It must hold the inputs being signed because only the keys controlling an input can authorize spending it.')}
                     onOpenPicker={() => setSigningAddressPickerOpen(true)}
                     pickerLabel={t('screen.psbtSignForm.chooseAddress', undefined, 'Choose signing address')}
