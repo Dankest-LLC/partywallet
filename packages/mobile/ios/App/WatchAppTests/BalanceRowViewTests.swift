@@ -1,6 +1,7 @@
 // Copyright © 2025-2026 Dankest, LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import SwiftUI
 import XCTest
 @testable import WatchApp
 
@@ -18,6 +19,43 @@ final class BalanceRowViewTests: XCTestCase {
         XCTAssertNotEqual(
             bitcoin.body.icon.chainPipHueDegrees,
             ethereum.body.icon.chainPipHueDegrees
+        )
+    }
+
+    func testIconCentersLetterAndKeepsChainPip() throws {
+        let icon = BalanceRowIcon(
+            chainId: "ethereum-mainnet",
+            tick: "X",
+            tickerColor: "#3366CC"
+        )
+        let discOnly = BalanceRowIcon(
+            chainId: "ethereum-mainnet",
+            tick: "X",
+            tickerColor: "#3366CC",
+            rendering: .discOnly
+        )
+        let rendered = try renderPixels(icon)
+        let control = try renderPixels(discOnly)
+
+        XCTAssertTrue(hasNearWhiteCenterPixel(rendered))
+        XCTAssertFalse(hasNearWhiteCenterPixel(control))
+
+        let ringPoint = (x: rendered.width / 2, y: 3)
+        let renderedRing = rendered.pixel(x: ringPoint.x, y: ringPoint.y)
+        let controlRing = control.pixel(x: ringPoint.x, y: ringPoint.y)
+        XCTAssertGreaterThan(colorDistance(renderedRing, controlRing), 60)
+        let expectedFill: RGBA = (51, 102, 204, 255)
+        XCTAssertLessThan(colorDistance(controlRing, expectedFill), 24)
+
+        let pipPoint = (x: 48, y: 48)
+        let expectedPip: RGBA = (48, 242, 68, 255)
+        XCTAssertLessThan(
+            colorDistance(rendered.pixel(x: pipPoint.x, y: pipPoint.y), expectedPip),
+            40
+        )
+        XCTAssertGreaterThan(
+            colorDistance(control.pixel(x: pipPoint.x, y: pipPoint.y), expectedPip),
+            80
         )
     }
 
@@ -61,6 +99,78 @@ final class BalanceRowViewTests: XCTestCase {
                 noPrice: noPrice
             ),
             screenWidth: screenWidth
+        )
+    }
+
+    private func renderPixels(_ icon: BalanceRowIcon) throws -> RenderedPixels {
+        let renderer = ImageRenderer(
+            content: icon.frame(
+                width: BalanceRowRules.iconPoints,
+                height: BalanceRowRules.iconPoints
+            )
+        )
+        renderer.scale = 2
+        let image = try XCTUnwrap(renderer.cgImage)
+        let width = image.width
+        let height = image.height
+        let bytesPerRow = width * 4
+        var pixels = [UInt8](repeating: 0, count: height * bytesPerRow)
+        let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
+            | CGBitmapInfo.byteOrder32Big.rawValue
+        let drewImage = pixels.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(
+                data: bytes.baseAddress,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: bytesPerRow,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: bitmapInfo
+            ) else {
+                return false
+            }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        XCTAssertTrue(drewImage)
+        return RenderedPixels(width: width, height: height, values: pixels)
+    }
+
+    private func hasNearWhiteCenterPixel(_ image: RenderedPixels) -> Bool {
+        let inset = image.width / 3
+        return (inset ..< image.height - inset).contains { y in
+            (inset ..< image.width - inset).contains { x in
+                let pixel = image.pixel(x: x, y: y)
+                return pixel.red > 225 && pixel.green > 225 && pixel.blue > 225
+            }
+        }
+    }
+
+    private func colorDistance(
+        _ lhs: RGBA,
+        _ rhs: RGBA
+    ) -> Int {
+        abs(Int(lhs.red) - Int(rhs.red))
+            + abs(Int(lhs.green) - Int(rhs.green))
+            + abs(Int(lhs.blue) - Int(rhs.blue))
+            + abs(Int(lhs.alpha) - Int(rhs.alpha))
+    }
+}
+
+private typealias RGBA = (red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8)
+
+private struct RenderedPixels {
+    let width: Int
+    let height: Int
+    let values: [UInt8]
+
+    func pixel(x: Int, y: Int) -> RGBA {
+        let offset = (y * width + x) * 4
+        return (
+            values[offset],
+            values[offset + 1],
+            values[offset + 2],
+            values[offset + 3]
         )
     }
 }
