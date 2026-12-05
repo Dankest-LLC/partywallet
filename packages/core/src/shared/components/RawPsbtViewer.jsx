@@ -17,6 +17,7 @@ import { useToast } from './ToastHost.jsx';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/addressList.js';
 import '../../i18n/locales/en/components.js';
+import '../../i18n/locales/en/screens/pinned05b.js';
 import '../../i18n/locales/en/multisig.js';
 import '../../i18n/locales/en/screens/g01c.js';
 
@@ -150,8 +151,7 @@ export function RawPsbtViewer({ developerMode, psbtHex, actionFields }) {
                             onClick={() => handleCopy('psbt', psbtHex)}
                             aria-live="polite"
                         >
-                            {/* i18n-ignore: test/unit/style/plain-language-source-labels.test.js */}
-                            {copyLabel('psbt', 'Unsigned Transaction Code')}
+                            {copyLabel('psbt', t('screen.RawPsbtViewer.unsignedTransactionCode', {}, 'Unsigned Transaction Code'))}
                         </Button>
                     </section>
                 ) : null}
