@@ -7,6 +7,9 @@ enum BalancesModeRules: Equatable {
     case list
     case coin
 
+    static let stripHeight = 34.0
+    static let stripBottomSafeInset = 8.0
+
     static func step(index: Int, count: Int, delta: Int) -> Int {
         guard count > 0 else { return 0 }
         return min(max(index + delta, 0), count - 1)
@@ -40,6 +43,12 @@ enum BalancesModeRules: Equatable {
         let idealStart = screenWidth / 2 - Double(safeSelected) * pitch
         let start = min(max(idealStart, minimumStart), maximumStart)
         return start + Double(safeSlot) * pitch
+    }
+
+    static func stripFrame(screenHeight: Double) -> ClosedRange<Double> {
+        let bottom = max(screenHeight - stripBottomSafeInset, 0)
+        let top = max(bottom - stripHeight, 0)
+        return top...bottom
     }
 
     static func coinIndex(forListPosition position: Int?, count: Int) -> Int {
