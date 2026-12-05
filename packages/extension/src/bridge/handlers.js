@@ -1465,6 +1465,7 @@ async function prepareGenericAction(req, deps, params, spendFromAddress) {
     try {
         assertMainnetActionAllowed({
             chainId: req.chainId,
+            source: spendFromAddress,
             actionData: { action: actionName, params: safeParams },
             descriptor: deps.chainRegistry.get(req.chainId),
         });

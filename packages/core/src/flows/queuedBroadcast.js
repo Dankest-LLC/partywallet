@@ -280,6 +280,7 @@ export async function drainQueuedBroadcast({
         // A queued XChain action on *-mainnet stays queued (no mutation) until launch.
         assertMainnetActionAllowed({
             chainId,
+            source: existing.fromAddress,
             actionData: { action: existing.action, params: existing.params },
             descriptor: chainRegistry.get?.(chainId),
         });
