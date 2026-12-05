@@ -10,7 +10,6 @@ import { encryptWalletSeed } from '../../../packages/core/src/crypto/walletBlob.
 import { makeFreshKdfParams } from '../../../packages/core/src/crypto/kdf.js';
 import { exportBackupFile, importBackupFile } from '../../../packages/core/src/flows/backupFile.js';
 import { listContacts, saveContact } from '../../../packages/core/src/flows/contacts.js';
-import { upgradeContactRecord } from '../../../packages/core/src/schemas/contact.js';
 import { createWallet } from '../../../packages/core/src/schemas/wallet.js';
 import { InMemoryBackend, Vault, emptyDocument, encodeDocument } from '../../../packages/core/src/storage/index.js';
 import { planContactImport } from '../../../packages/core/src/shared/utils/contactImportPlan.js';
@@ -137,7 +136,7 @@ describe('integration/flows contact profile done line', () => {
             mode: 'fresh',
         });
 
-        const restored = upgradeContactRecord(saved);
+        const restored = saved;
         const restoredContacts = await restoredVault.contacts.list();
         expect(restoredContacts).toEqual([restored]);
 
