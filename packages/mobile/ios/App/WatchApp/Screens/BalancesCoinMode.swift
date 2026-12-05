@@ -25,7 +25,8 @@ struct BalancesCoinMode: View {
     var body: some View {
         GeometryReader { proxy in
             let stripFrame = BalancesModeRules.stripFrame(
-                screenHeight: Double(proxy.size.height)
+                screenHeight: Double(proxy.size.height),
+                bottomSafeInset: Double(proxy.safeAreaInsets.bottom)
             )
             ZStack {
                 if let item = selectedRow {
