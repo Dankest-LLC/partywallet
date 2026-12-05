@@ -24,6 +24,7 @@ import {
     decoder as decoderLib,
 } from '@xchain-wallet/core';
 import '../../i18n/locales/en/routes.js';
+import '../../i18n/locales/en/screens/pinned01c.js';
 import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/actionDetail.js';
 import '../../i18n/locales/en/addressPreferences.js';
@@ -511,8 +512,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         }
         // A raw BATCH COMMAND can name ORDER or SWAP legs the picker never offered.
         if (!isActionDataOfferedInBuild({ action, params: actionParams }, { hasDexSurface })) {
-            // i18n-ignore: test/unit/routes/composerDexSurface.test.jsx
-            setFormError('Order and swap actions are not available in this build, including as BATCH steps.');
+            setFormError(t('screen.AdvancedActionsForm.orderSwapUnavailable', undefined, 'Order and swap actions are not available in this build, including as BATCH steps.'));
             markError('action');
             return;
         }
