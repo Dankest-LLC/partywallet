@@ -64,7 +64,8 @@ class NotSetUpScreenTest {
         val intent = openPhoneIntent()
 
         assertEquals(Intent.ACTION_VIEW, intent.action)
-        assertEquals("xchain", intent.data?.scheme)
+        // PartyWallet fork seam: Pin the Wear handoff to PartyWallet's scheme.
+        assertEquals("partywallet", intent.data?.scheme)
         assertTrue(intent.hasCategory(Intent.CATEGORY_BROWSABLE))
     }
 }

@@ -510,13 +510,14 @@ mustFail('a usage description present but blank',
     { info: buildInfo({ NSCameraUsageDescription: '   ' }) }, /has an empty string/);
 
 // URL schemes, each of which is an inbound untrusted channel.
+// PartyWallet fork seam: Describe removal against the current public scheme.
 mustFail('a second URL scheme merged in',
     { info: buildInfo({ CFBundleURLTypes: [
         { CFBundleURLSchemes: [...expected.urlSchemes] },
         { CFBundleURLSchemes: ['xchainwallet'] },
     ] }) },
     /claims URL schemes \[.*xchainwallet.*\]/);
-mustFail('the scheme dropped, so every printed xchain: URI stops resolving',
+mustFail('the scheme dropped, so every printed partywallet: URI stops resolving',
     { info: buildInfo({ CFBundleURLTypes: [] }) }, /claims URL schemes \[\]/);
 
 // The web inspector, which no source diff can show reaching a Release build.

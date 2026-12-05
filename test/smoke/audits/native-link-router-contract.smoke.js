@@ -84,15 +84,20 @@ assert.deepEqual(
 const schemeArray = /<key>CFBundleURLSchemes<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(infoPlist)?.[1];
 assert.ok(schemeArray, 'iOS must declare its inbound custom schemes');
 const iosSchemes = [...schemeArray.matchAll(/<string>([^<]+)<\/string>/g)].map((m) => `${m[1]}:`).sort();
-// PartyWallet fork seam: compare native declarations with the shared JavaScript list.
+// PartyWallet fork seam: Pin both native shells and the shared JavaScript list to the exact scheme set.
 const jsSchemes = [...APP_SCHEMES].sort();
-assert.deepEqual(iosSchemes, jsSchemes, 'iOS URL schemes must equal the mobile router intake schemes');
+const expectedNativeSchemes = [
+    'bitcoin:', 'counterparty:', 'dogecoin:', 'dogeparty:', 'dogewallet:',
+    'freewallet:', 'partywallet:',
+];
+assert.deepEqual(iosSchemes, expectedNativeSchemes, 'iOS must claim exactly the PartyWallet schemes');
+assert.deepEqual(jsSchemes, expectedNativeSchemes, 'the web intake must accept every native PartyWallet scheme');
 
 const intentFilterBodies = [...manifest.matchAll(/<intent-filter(?:\s[^>]*)?>([\s\S]*?)<\/intent-filter>/g)]
     .map((match) => match[1]);
 const androidSchemes = intentFilterBodies.flatMap((body) => [...body.matchAll(/<data android:scheme="([^"]+)" \/>/g)])
     .map((m) => `${m[1]}:`).sort();
-assert.deepEqual(androidSchemes, jsSchemes, 'Android custom schemes must equal the mobile router intake schemes');
+assert.deepEqual(androidSchemes, expectedNativeSchemes, 'Android must claim exactly the PartyWallet schemes');
 const androidQueries = /<queries>([\s\S]*?)<\/queries>/.exec(manifest)?.[1];
 assert.match(
     androidQueries ?? '',
@@ -110,14 +115,14 @@ for (const [source, pathConstant, pathCheck, label] of [
 }
 
 const registry = { chainIdFor: () => 'bitcoin-mainnet' };
-const valid = `${origin}${prefix}?uri=${encodeURIComponent('xchain:BTC/receive')}`;
-const deep = `${origin}${prefix}v1/invoice/9?uri=${encodeURIComponent('xchain:BTC/receive')}`;
+const valid = `${origin}${prefix}?uri=${encodeURIComponent('partywallet:BTC/receive')}`;
+const deep = `${origin}${prefix}v1/invoice/9?uri=${encodeURIComponent('partywallet:BTC/receive')}`;
 for (const url of [valid, deep]) {
     assert.equal(isAcceptableDeepLink(url), true, `${url} must pass the mobile intake`);
     assert.equal(deepLinkRoute(url, registry)?.view, 'receive', `${url} must reach the requested safe form`);
 }
 for (const path of ['/wallet/link', '/wallet/linkage/x', '/wallet/privacy/', '/wallet/support/']) {
-    const url = `${origin}${path}?uri=${encodeURIComponent('xchain:BTC/send')}`;
+    const url = `${origin}${path}?uri=${encodeURIComponent('partywallet:BTC/send')}`;
     assert.equal(isAcceptableDeepLink(url), false, `${url} must remain outside the native claim`);
     assert.equal(deepLinkRoute(url, registry), null, `${url} must not select a wallet route`);
 }

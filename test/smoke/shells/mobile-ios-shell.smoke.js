@@ -32,8 +32,8 @@
 //
 // And three postures that are cheap to lose in a template regeneration:
 // default App Transport Security (the store build ships NO arbitrary-loads
-// exception), usage strings that say what the hardware is used for, and the
-// `xchain:` scheme registered as inbound compatibility only.
+// exception), usage strings that say what the hardware is used for, and
+// the PartyWallet aliases and payment schemes registered as untrusted intake.
 
 import { strict as assert } from 'node:assert';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -277,10 +277,11 @@ assert.match(
 );
 
 const schemes = plistValue(infoPlist, 'CFBundleURLSchemes');
+// PartyWallet fork seam: Assert the exact native PartyWallet scheme set.
 assert.deepEqual(
     schemes,
-    ['xchain', 'bitcoin', 'litecoin', 'dogecoin'],
-    'the wallet accepts its app scheme and the three supported payment schemes',
+    ['partywallet', 'counterparty', 'dogeparty', 'freewallet', 'dogewallet', 'bitcoin', 'dogecoin'],
+    'the wallet accepts its five app aliases and two payment schemes',
 );
 
 assert.equal(
@@ -961,10 +962,13 @@ assert.ok(
     + 'tapped Universal Link is silently discarded.',
 );
 const linksSwift = readFileSync(linksSwiftPath, 'utf8');
-assert.match(
-    linksSwift,
-    /coinSchemes = Set\(\["bitcoin", "litecoin", "dogecoin"\]\)/,
-    'the iOS URL declarations and the native link inbox must accept the same payment schemes',
+const inboxSchemeBody = /appSchemes = Set\(\[([\s\S]*?)\]\)/.exec(linksSwift)?.[1];
+assert.ok(inboxSchemeBody, 'the iOS native link inbox must declare its custom scheme set');
+const inboxSchemes = [...inboxSchemeBody.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+assert.deepEqual(
+    inboxSchemes,
+    schemes,
+    'the iOS URL declarations and native link inbox must accept the same schemes',
 );
 
 // The SPA looks the plugin up by jsName and REFUSES it unless takePendingLink is
@@ -1011,7 +1015,7 @@ const sceneDelegate = readFileSync(join(appDir, 'SceneDelegate.swift'), 'utf8');
 for (const [door, why] of [
     ['connectionOptions.userActivities', 'a Universal Link that LAUNCHES the app is delivered here, once, and '
         + 'never reaches scene(_:continue:)'],
-    ['connectionOptions.urlContexts', 'an `xchain:` link that launches the app is delivered here, once, and never '
+    ['connectionOptions.urlContexts', 'a `partywallet:` link that launches the app is delivered here, once, and never '
         + 'reaches scene(_:openURLContexts:)'],
 ]) {
     assert.ok(

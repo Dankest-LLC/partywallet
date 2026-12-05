@@ -31,7 +31,7 @@ import java.util.function.Consumer;
 import javax.net.ssl.HttpsURLConnection;
 
 /**
- * Delivers App Links, {@code xchain:} links and payment links to the SPA (§1, S3).
+ * Delivers App Links, PartyWallet links and payment links to the SPA (§1, S3).
  *
  * WHY NOT {@code @capacitor/app}. That plugin would do the delivery, and it
  * would also hand every script in the WebView {@code exitApp()},
@@ -58,11 +58,6 @@ import javax.net.ssl.HttpsURLConnection;
 public class XChainLinksPlugin extends Plugin {
 
     private static final String EVENT = "xchainUrlOpen";
-    private static final String SCHEME_APP = "xchain";
-    private static final String SCHEME_BITCOIN = "bitcoin";
-    private static final String SCHEME_DOGECOIN = "dogecoin";
-    private static final String SCHEME_WEB = "https";
-    private static final String PATH_PREFIX_WEB = "/wallet/link/";
     private static final int MAX_LINK_LENGTH = 16384;
 
     /**
@@ -236,7 +231,7 @@ public class XChainLinksPlugin extends Plugin {
         if (intent == null) return null;
         Uri data = intent.getData();
         if (data == null) return null;
-        if (data.toString().length() > MAX_LINK_LENGTH) return null;
+        String raw = data.toString();
         String scheme = data.getScheme();
         if (scheme == null) return null;
         // Already taken out of this Intent (see EXTRA_CONSUMED). Android
@@ -246,27 +241,12 @@ public class XChainLinksPlugin extends Plugin {
         // Intent rather than in a field.
         if (intent.getBooleanExtra(EXTRA_CONSUMED, false)) return null;
 
-        // PartyWallet fork seam: Accept only the fork's native chains and verified hosts.
-        if (SCHEME_APP.equalsIgnoreCase(scheme)
-                || SCHEME_BITCOIN.equalsIgnoreCase(scheme)
-                || SCHEME_DOGECOIN.equalsIgnoreCase(scheme)) {
-            intent.putExtra(EXTRA_CONSUMED, true);
-            return data.toString();
-        }
+        // PartyWallet fork seam: Apply the fork's exact native scheme and verified-host allowlist.
         String encodedPath = data.getEncodedPath();
-        if (SCHEME_WEB.equalsIgnoreCase(scheme)
-                && LinkIntakeRule.HOST_WEB.equalsIgnoreCase(data.getHost())
-                && encodedPath != null
-                && encodedPath.startsWith(PATH_PREFIX_WEB)) {
+        if (LinkIntakeRule.accepts(
+                scheme, data.getHost(), encodedPath, raw.length(), MAX_LINK_LENGTH)) {
             intent.putExtra(EXTRA_CONSUMED, true);
-            return data.toString();
-        }
-        if (SCHEME_WEB.equalsIgnoreCase(scheme)
-                && LinkIntakeRule.HOST_WALLET.equalsIgnoreCase(data.getHost())
-                && encodedPath != null
-                && encodedPath.startsWith(LinkIntakeRule.PATH_PREFIX_WALLET)) {
-            intent.putExtra(EXTRA_CONSUMED, true);
-            return data.toString();
+            return raw;
         }
         // An http:// link, another host, or a scheme some other app aimed at
         // us. The manifest should not have routed it here at all; dropping it
