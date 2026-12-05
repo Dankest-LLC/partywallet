@@ -3,6 +3,10 @@
 
 import SwiftUI
 
+private func controlLabel(_ key: String) -> String {
+    AccessibilityLabels.control(key) { NSLocalizedString($0, comment: "") }
+}
+
 struct WatchMenuScreen: View {
     static let aboutKey = "w1.about"
 
@@ -95,10 +99,6 @@ struct WatchMenuScreen: View {
             .padding(.horizontal, 6)
         }
         .scrollIndicators(.hidden)
-    }
-
-    func controlLabel(_ key: String) -> String {
-        AccessibilityLabels.control(key, text: localized)
     }
 
     func countLabel(_ key: String, count: Int) -> String {
@@ -197,9 +197,7 @@ struct AmountsChoiceScreen: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 7)
-                        .accessibilityLabel(Text(verbatim: controlLabel(
-                            Self.noFiatTestNetworksKey
-                        )))
+                        .accessibilityLabel(Text(verbatim: controlLabel("w1.noFiatTestNetworks")))
                 }
                 choiceButton(Self.unitsKey, mode: .units, color: .purple)
             }
@@ -216,10 +214,6 @@ struct AmountsChoiceScreen: View {
 
     func canSelect(_ newMode: WatchUnitsMode) -> Bool {
         newMode != .fiat || !isTestNetwork
-    }
-
-    func controlLabel(_ key: String) -> String {
-        AccessibilityLabels.control(key) { NSLocalizedString($0, comment: "") }
     }
 
     func choiceButton(_ key: String, mode choice: WatchUnitsMode, color: Color) -> some View {
