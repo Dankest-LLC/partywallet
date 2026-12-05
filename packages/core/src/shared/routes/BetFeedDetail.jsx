@@ -93,6 +93,7 @@ import '../../i18n/locales/en/publishFile.js';
 import '../../i18n/locales/en/routes.js';
 import '../../i18n/locales/en/screens/g03.js';
 import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/pinned18.js';
 import '../../i18n/locales/en/screens/g07.js';
 import '../../i18n/locales/en/screens/g10b.js';
 import '../../i18n/locales/en/screens/g10c.js';
@@ -1238,8 +1239,7 @@ export function BetFeedDetail({
             tone: 'info',
             testId: 'bet-settlement',
             body: resolveWindowOpen
-                // i18n-ignore: test/unit/routes/bet-settled-split.test.jsx
-                ? 'The market oracle must publish the winning outcome before the refund window ends. Payouts settle automatically when the result is recorded; participants do not submit a claim.'
+                ? t('screen.BetFeedDetail.pendingOracleBody', undefined, 'The market oracle must publish the winning outcome before the refund window ends. Payouts settle automatically when the result is recorded; participants do not submit a claim.')
                 : t('screen.BetFeedDetail.resolutionWindowEndedBody', {}, "The resolution window has ended. The protocol refunds every position automatically when the network records the expiry; participants don't submit a claim."),
             // The owner settles from this page's own Actions tab.
             action: resolveWindowOpen && ownsMarket && showsActions ? (
@@ -1380,11 +1380,10 @@ export function BetFeedDetail({
     // section, under the outcome.
     const stakeFields = (
         <>
-                    {/* i18n-ignore: test/unit/routes/BetFeedDetail.formRulings.test.jsx pins this copy */}
                     <AmountField
                         id="bet-stake"
                         label={t('send.fields.amount', {}, 'Amount')}
-                        help="How much of this outcome to buy. The amount buys a share of the pot that every later purchase re-divides, and payouts round down. Once confirmed, a position cannot be cancelled or moved to another outcome."
+                        help={t('screen.BetFeedDetail.stakeHelp', undefined, 'How much of this outcome to buy. The amount buys a share of the pot that every later purchase re-divides, and payouts round down. Once confirmed, a position cannot be cancelled or moved to another outcome.')}
                         amount={amount}
                         disabled={submitting || actionConfirm.composing}
                         tick={feed.tick || ''}
@@ -1537,10 +1536,8 @@ export function BetFeedDetail({
             {/* The From field stays here, so a wallet can switch to an
                 address that does not run this market. */}
             {fromField}
-            {/* i18n-ignore: test/unit/routes/BetFeedDetail.formRulings.test.jsx pins this copy */}
             <p className={styles.hint}>
-                You run this market, so you cannot buy a position in it. That rule exists because an oracle
-                who could buy its own outcome would decide the result.
+                {t('screen.BetFeedDetail.ownerCannotBuy', undefined, 'You run this market, so you cannot buy a position in it. That rule exists because an oracle who could buy its own outcome would decide the result.')}
             </p>
         </>
     ) : (
