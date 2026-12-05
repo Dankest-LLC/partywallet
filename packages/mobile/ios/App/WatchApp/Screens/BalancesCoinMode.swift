@@ -23,39 +23,54 @@ struct BalancesCoinMode: View {
     var crownUpperBound: Int { max(rows.count - 1, 0) }
 
     var body: some View {
-        VStack(spacing: 2) {
-            Spacer(minLength: 0)
-            if let item = selectedRow {
-                NavigationLink(value: item.selection) {
-                    VStack(spacing: 2) {
-                        BalancesCoinIcon(row: item.row, diameter: 76)
-                        Text(item.row.displayName)
-                            .font(.system(size: 17, weight: .bold, design: .rounded))
-                            .lineLimit(1)
-                        Text(amount(for: item))
-                            .font(.system(size: 21, weight: .heavy, design: .rounded))
-                            .monospacedDigit()
-                            .minimumScaleFactor(0.65)
-                            .lineLimit(1)
-                        HStack(spacing: 4) {
-                            Text(positionText)
-                            if let change = item.row.changeText {
-                                Text("•")
-                                Text(change)
-                            }
-                        }
-                        .font(.system(size: 9, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.secondary)
-                    }
-                    .id(item.id)
-                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
+        GeometryReader { proxy in
+            ZStack {
+                if let item = selectedRow {
+                    CoinGlow(color: CoinArtInk(hex: item.row.tickerColor).glow, strength: 0.5)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: item.row.displayName))
+                VStack(spacing: 2) {
+                    Spacer(minLength: 0)
+                    if let item = selectedRow {
+                        NavigationLink(value: item.selection) {
+                            VStack(spacing: 2) {
+                                CoinArt(
+                                    tick: item.row.tick,
+                                    tickerColor: item.row.tickerColor,
+                                    diameter: proxy.size.width < 190 ? 76 : 88
+                                )
+                                Text(item.row.displayName)
+                                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                                    .lineLimit(1)
+                                Text(amount(for: item))
+                                    .font(.system(
+                                        size: proxy.size.width < 190 ? 21 : 24,
+                                        weight: .heavy,
+                                        design: .rounded
+                                    ))
+                                    .monospacedDigit()
+                                    .minimumScaleFactor(0.65)
+                                    .lineLimit(1)
+                                HStack(spacing: 4) {
+                                    Text(positionText)
+                                    if let change = item.row.changeText {
+                                        Text("•")
+                                        Text(change)
+                                    }
+                                }
+                                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.58))
+                            }
+                            .id(item.id)
+                            .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(verbatim: item.row.displayName))
+                    }
+                    Spacer(minLength: 0)
+                    BalancesCoinStrip(rows: rows, selectedIndex: safeIndex, select: select)
+                        .frame(height: 34)
+                }
             }
-            Spacer(minLength: 0)
-            BalancesCoinStrip(rows: rows, selectedIndex: safeIndex, select: select)
-                .frame(height: 34)
         }
         .animation(.easeInOut(duration: 0.18), value: safeIndex)
         .focusable(true)
@@ -74,6 +89,7 @@ struct BalancesCoinMode: View {
                 delta: crownDetent - selectedIndex
             ))
         }
+        .digitalCrownAccessory(.hidden)
     }
 
     var positionText: String {
