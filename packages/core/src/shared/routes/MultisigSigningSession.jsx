@@ -1214,8 +1214,7 @@ export function MultisigSigningSession({ walletId, onBack, initialSessionId, ini
                     id="multisig-reply-chunks"
                     label={t('screen.MultisigSigningSession.labelCosignerReplyChunks', {}, 'Cosigner reply chunks')}
                     help={t('screen.MultisigSigningSession.helpTheCosignersReplyAsXcwTextOne', {}, 'The cosigner\'s reply as XCW text, one chunk per line. The camera button fills this in from their QR.')}
-                    // i18n-ignore: test/unit/styleGuideContract.test.js
-                    aria-label="Cosigner reply chunks"
+                    aria-label={t('screen.MultisigSigningSession.labelCosignerReplyChunks', {}, 'Cosigner reply chunks')}
                     value={pasteInput}
                     onChange={(e) => setPasteInput(e.target.value)}
                     rows={6}
