@@ -374,7 +374,7 @@ export function GatedPublishForm({ walletId, chainId, tick, issuerAddress = null
             .catch(() => {
                 if (cancelled) return;
                 setPacks([]);
-                setPacksError(t('screen.GatedPublishForm.reusablePacksLoadFailed', undefined, 'Could not load reusable packs. You can still publish with a new pack.'));
+                setPacksError(t('screen.GatedPublishForm.reusablePacksLoadFailed', undefined, "Couldn't load reusable packs. You can still publish with a new pack."));
             });
         return () => { cancelled = true; };
     }, [walletId, selectedChainId, gateTick, messaging]);
@@ -595,7 +595,7 @@ export function GatedPublishForm({ walletId, chainId, tick, issuerAddress = null
         reader.onload = () => {
             if (readId !== fileReadIdRef.current) return;
             if (!(reader.result instanceof ArrayBuffer)) {
-                setFormError(t('screen.pinned10.fileReadFailed', undefined, 'Could not read that file.'));
+                setFormError(t('screen.pinned10.fileReadFailed', undefined, "Couldn't read that file."));
                 return;
             }
             const bytes = new Uint8Array(reader.result);
@@ -618,7 +618,7 @@ export function GatedPublishForm({ walletId, chainId, tick, issuerAddress = null
         };
         reader.onerror = () => {
             if (readId === fileReadIdRef.current) {
-                setFormError(t('screen.pinned10.fileReadFailed', undefined, 'Could not read that file.'));
+                setFormError(t('screen.pinned10.fileReadFailed', undefined, "Couldn't read that file."));
             }
         };
         reader.readAsArrayBuffer(file);
@@ -739,7 +739,7 @@ export function GatedPublishForm({ walletId, chainId, tick, issuerAddress = null
                 const current = await messaging.getIndexerWatermark({ chainId: selectedChainId });
                 const height = Number(current?.watermark);
                 if (!Number.isFinite(height) || height < thresholdScheduledHeight) {
-                    return ['access', t('screen.GatedPublishForm.thresholdUnavailable', undefined, 'Unlock thresholds are not active on this network right now. Remove the threshold to continue.')];
+                    return ['access', t('screen.GatedPublishForm.thresholdUnavailable', undefined, "Unlock thresholds aren't active on this network right now. Remove the threshold to continue.")];
                 }
             } catch {
                 return ['access', t(

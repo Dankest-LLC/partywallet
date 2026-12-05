@@ -4,8 +4,8 @@
 import { addEnglish } from '../../../store.js';
 
 const messages = {
-    'screen.pinned20b.retryFailed': 'Could not try again. Check your connection, then retry.',
-    'screen.pinned20b.invalidAddress': 'This is not a valid address.',
+    'screen.pinned20b.retryFailed': "Couldn't try again. Check your connection, then retry.",
+    'screen.pinned20b.invalidAddress': "This isn't a valid address.",
 };
 
 addEnglish(messages);

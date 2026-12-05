@@ -119,7 +119,7 @@ const LIST_DETAIL_CONCURRENCY = 4;
 const UNION_LIST_UNSUPPORTED = t(
     'screen.pinned03.unionListUnsupported',
     undefined,
-    'This list combines other lists, so this wallet cannot count its recipients. Pick a plain address or token list.',
+    "This list combines other lists, so this wallet can't count its recipients. Pick a plain address or token list.",
 );
 
 // A first row naming the column, skipped like the addresses file's "address" header.
@@ -832,7 +832,7 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                 if (Number(row?.type) === 3) throw new Error(t(
                     'screen.pinned03.unionListCannotCount',
                     undefined,
-                    'It combines other lists, which this wallet cannot count.',
+                    "It combines other lists, which this wallet can't count.",
                 ));
                 if (Number(row?.type) !== 2) throw new Error(t('screen.AirdropForm.notAddressList', undefined, "It isn't an address list."));
                 if (row.status != null && row.status !== 'valid') throw new Error(t('screen.AirdropForm.invalidNamedList', undefined, "The list it names isn't valid."));
@@ -2386,7 +2386,7 @@ export function AirdropForm({ walletId, resumeId = null, onBack, initialChainId,
                                     message: t(
                                         'screen.pinned03.notActiveNetwork',
                                         undefined,
-                                        'Does not belong to the active network.',
+                                        "Doesn't belong to the active network.",
                                     ),
                                 }))}
                             />

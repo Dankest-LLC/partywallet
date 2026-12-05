@@ -134,7 +134,7 @@ export function deleteAddressMessage({ record, holdings = [], balanceStatus = 'l
         parts.push(t(
             'screen.AddressList.recoveryPhraseKeySafe',
             undefined,
-            'Its key comes from your recovery phrase, so it is not lost: Add address > Generate re-derives the lowest missing address before any new one.',
+            "Its key comes from your recovery phrase, so it isn't lost: Add address > Generate re-derives the lowest missing address before any new one.",
         ));
     } else if (record?.source === 'watch-only') {
         parts.push(t('screen.AddressList.watchOnlyKeySafe', undefined, 'Another phone holds its key, so this address can be added again from its address string.'));
@@ -587,7 +587,7 @@ export function AddressList({
                 if (!cancelled) setLoadError(userFacingMessage(err, t(
                     'screen.AddressList.loadFailed',
                     undefined,
-                    'Could not load the addresses for this wallet. Try again.',
+                    "Couldn't load the addresses for this wallet. Try again.",
                 )));
             });
         return () => { cancelled = true; };
@@ -1113,7 +1113,7 @@ export function AddressList({
                 setLoadError(userFacingMessage(err, t(
                     'screen.AddressList.labelSaveFailed',
                     undefined,
-                    'Could not save that label. Try again.',
+                    "Couldn't save that label. Try again.",
                 )));
                 return false;
             } finally {
@@ -1210,7 +1210,7 @@ export function AddressList({
                 setLoadError(userFacingMessage(err, t(
                     'screen.AddressList.deleteFailed',
                     undefined,
-                    'Could not delete that address. Try again.',
+                    "Couldn't delete that address. Try again.",
                 )));
             } finally {
                 setDetailAction(null);
@@ -1238,7 +1238,7 @@ export function AddressList({
                 setLoadError(userFacingMessage(err, t(
                     'screen.AddressList.switchFailed',
                     undefined,
-                    'Could not switch to that address. Try again.',
+                    "Couldn't switch to that address. Try again.",
                 )));
             } finally {
                 setDetailAction(null);

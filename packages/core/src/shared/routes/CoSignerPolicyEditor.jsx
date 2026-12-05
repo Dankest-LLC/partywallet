@@ -58,7 +58,7 @@ import sectionStyles from './IssueTokenForm.module.css';
 
 // One year: the longest rolling-limit window the editor accepts.
 const MAX_WINDOW_HOURS = 8760;
-const ALLOWED_ACTIONS_HELP = t('screen.pinned22.allowedActionsHelp', undefined, 'Choose which actions the agent may sign. The agent can never sign an action that is not selected.');
+const ALLOWED_ACTIONS_HELP = t('screen.pinned22.allowedActionsHelp', undefined, "Choose which actions the agent may sign. The agent can never sign an action that isn't selected.");
 
 /**
  * @typedef {Object} PolicyDraft

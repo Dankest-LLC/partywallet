@@ -251,7 +251,7 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
     function refuseMemo(value) {
         const trimmedMemo = value.trim();
         if (trimmedMemo.includes('|') || trimmedMemo.includes(';')) {
-            setFormError(t('screen.pinned22.memoDelimiter', undefined, 'Memo cannot contain "|" or ";".'));
+            setFormError(t('screen.pinned22.memoDelimiter', undefined, "Memo can't contain \"|\" or \";\"."));
             markError('memo');
             return true;
         }

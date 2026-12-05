@@ -897,7 +897,7 @@ function CreatePollFormState({ walletId, chainId: initialChainId, presetTick, on
                     {options.map((opt, i) => (
                         <Input key={i} id={`poll-option-${i}`} error={optionsMissing && !opt.trim() ? t('screen.CreatePollForm.enterOption', {}, 'Enter this option.') : undefined}
                             label={t('screen.CreatePollForm.optionNumber', { number: i + 1 }, 'Option {number}')}
-                            help={t('screen.CreatePollForm.optionHelp', undefined, 'A choice voters can select. Option labels cannot contain commas.')}
+                            help={t('screen.CreatePollForm.optionHelp', undefined, "A choice voters can select. Option labels can't contain commas.")}
                             maxLength={100}
                             value={opt} onChange={(e) => setOptionAt(i, e.target.value)} autoComplete="off"
                             fieldAction={(

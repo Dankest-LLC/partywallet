@@ -99,7 +99,7 @@ export function HwFirmwareBanner({ signerInfo }) {
             ? t(
                 'screen.HwFirmwareBanner.doNotSignRecommendedFirmware',
                 { recommended: verdict.recommended },
-                'Do not sign yet. Install version {recommended} or newer with the vendor update tool, then reconnect and unlock the device.',
+                "Don't sign yet. Install version {recommended} or newer with the vendor update tool, then reconnect and unlock the device.",
             )
             : t(
                 'screen.HwFirmwareBanner.doNotSignLatestFirmware',

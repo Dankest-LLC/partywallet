@@ -207,7 +207,7 @@ export function BridgeMoveForm({ walletId, accountId, initialChainId, initialTic
                 setSourceChainId((current) => (current && chains.includes(current) ? current : chains[0]));
             })
             .catch(() => {
-                if (!cancelled) setLoadError(t('screen.BridgeMoveForm.loadAddressesError', undefined, 'Could not load your addresses. Try again.'));
+                if (!cancelled) setLoadError(t('screen.BridgeMoveForm.loadAddressesError', undefined, "Couldn't load your addresses. Try again."));
             });
         return () => { cancelled = true; };
     }, [walletId, accountId, messaging]);
@@ -403,7 +403,7 @@ export function BridgeMoveForm({ walletId, accountId, initialChainId, initialTic
             tick, sourceCoin, destCoin, bridgeChains,
         });
         return error
-            ? t('screen.BridgeMoveForm.destinationUnsupported', undefined, 'This token cannot move to the selected destination network.')
+            ? t('screen.BridgeMoveForm.destinationUnsupported', undefined, "This token can't move to the selected destination network.")
             : null;
     }, [tick, sourceCoin, destCoin, bridgeChains]);
 
@@ -415,7 +415,7 @@ export function BridgeMoveForm({ walletId, accountId, initialChainId, initialTic
         return t('screen.BridgeMoveForm.sourceBalanceError', {
             balance: formatWithThousands(balance),
             token: shown.label,
-        }, 'You hold {balance} {token} at the source address. A bridge move cannot be partly funded: reduce the amount or move a different token.');
+        }, "You hold {balance} {token} at the source address. A bridge move can't be partly funded: reduce the amount or move a different token.");
     }, [amount, balance, shown.label, sourceDescriptor, sourceChainId]);
 
     const amountError = useMemo(() => {
@@ -444,7 +444,7 @@ export function BridgeMoveForm({ walletId, accountId, initialChainId, initialTic
         ? null
         : tickerReferenceError(tick, { noun: t('send.fields.token', {}, 'Token'), allowRef: true });
     const memoError = memo.includes('|') || memo.includes(';')
-        ? t('screen.pinned22.memoDelimiter', undefined, 'Memo cannot contain "|" or ";".')
+        ? t('screen.pinned22.memoDelimiter', undefined, "Memo can't contain \"|\" or \";\".")
         : memoLengthError(memo.trim());
 
     const feeWarning = useMemo(
@@ -918,8 +918,8 @@ export function BridgeMoveForm({ walletId, accountId, initialChainId, initialTic
             {noDestinationAccount ? (
                 <FormNotice variant="error">
                     {leg.fixedDestination
-                        ? t('screen.BridgeMoveForm.noRequiredDestinationAddress', undefined, 'You have no address on the required destination network in this wallet yet. Use Receive to create one first: this bridged copy can only move back to its origin network, and the release cannot be redirected once it applies.')
-                        : t('screen.BridgeMoveForm.noOtherNetworkAddress', undefined, 'You have no address on another network yet. Use Receive to create one first: a bridge transfer credits an address you control, and the credit cannot be redirected once it applies.')}
+                        ? t('screen.BridgeMoveForm.noRequiredDestinationAddress', undefined, "You have no address on the required destination network in this wallet yet. Use Receive to create one first: this bridged copy can only move back to its origin network, and the release can't be redirected once it applies.")
+                        : t('screen.BridgeMoveForm.noOtherNetworkAddress', undefined, "You have no address on another network yet. Use Receive to create one first: a bridge transfer credits an address you control, and the credit can't be redirected once it applies.")}
                 </FormNotice>
             ) : requiredDestinationMissing ? (
                 <FormNotice variant="error">
@@ -929,7 +929,7 @@ export function BridgeMoveForm({ walletId, accountId, initialChainId, initialTic
                 <>
                     <NetworkField
                         label={t('screen.BridgeMoveForm.moveTo', {}, 'Move to')}
-                        help={t('screen.BridgeMoveForm.destinationNetworkHelp', undefined, 'The network that receives the token. It is credited to the Receive at address below, which you control, and the credit cannot be redirected once it applies.')}
+                        help={t('screen.BridgeMoveForm.destinationNetworkHelp', undefined, "The network that receives the token. It's credited to the Receive at address below, which you control, and the credit can't be redirected once it applies.")}
                         value={destChainId || ''}
                         onChange={(cid) => {
                             if (cid === destChainId) return;

@@ -228,7 +228,7 @@ export function browserWalletStorageFailureMessage(reason) {
                 'the browser did not say why',
             ),
         },
-        'Could not clear the wallet data this browser stores: {reason}',
+        "Couldn't clear the wallet data this browser stores: {reason}",
     );
 }
 
@@ -242,7 +242,7 @@ export function appWalletStorageFailureMessage(reason) {
                 'the app did not say why',
             ),
         },
-        'Could not clear the wallet data this app stores on your computer: {reason}',
+        "Couldn't clear the wallet data this app stores on your computer: {reason}",
     );
 }
 

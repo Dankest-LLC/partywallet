@@ -4,10 +4,10 @@
 import { addEnglish } from '../../../store.js';
 
 const messages = {
-    'screen.Pinned07.addressCheckFailed': 'Could not check for used addresses. Try again.',
-    'screen.Pinned07.dispenserAddressError': 'Could not derive a dispenser address.',
+    'screen.Pinned07.addressCheckFailed': "Couldn't check for used addresses. Try again.",
+    'screen.Pinned07.dispenserAddressError': "Couldn't derive a dispenser address.",
     'screen.Pinned07.dispenserOpened': 'Dispenser opened',
-    'screen.Pinned07.invalidChainAddress': 'This is not a valid {chain} address. Check it for typos.',
+    'screen.Pinned07.invalidChainAddress': "This isn't a valid {chain} address. Check it for typos.",
 };
 
 addEnglish(messages);

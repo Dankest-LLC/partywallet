@@ -15,6 +15,7 @@ import { parse } from '@babel/parser';
 import { parseIgnoreReason } from './ignore-reason.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const coreSourceRoot = resolve(repoRoot, 'packages/core/src');
 const sharedRoot = resolve(repoRoot, 'packages/core/src/shared');
 const visibleKeys = new Set([
     'label',
@@ -143,11 +144,14 @@ function scanSource(file, source, options) {
     const lines = source.split(/\r?\n/);
     const setters = new Set();
     const findings = [];
+    const productSource = file === options.productRoot
+        || file.startsWith(`${options.productRoot}/`);
 
     function ignored(node, ancestors) {
         if (ancestors.some(isConsoleCall)) return true;
         const markerIgnores = (line) => line.includes('i18n-ignore')
-            && (!options.strictTestPins || !parseIgnoreReason(line)?.testPinned);
+            && (!parseIgnoreReason(line)?.testPinned
+                || (!productSource && !options.strictTestPins));
         const start = node.loc?.start.line ?? 1;
         const end = node.loc?.end.line ?? start;
         const previousLine = lines[start - 2]?.trim() ?? '';
@@ -233,11 +237,14 @@ function scanSource(file, source, options) {
     return findings.sort((left, right) => left.line - right.line || left.text.localeCompare(right.text));
 }
 
-export function findInlineStrings(paths, { strictTestPins = false } = {}) {
+export function findInlineStrings(paths, {
+    productRoot = coreSourceRoot,
+    strictTestPins = false,
+} = {}) {
     return paths.flatMap((file) => scanSource(
         file,
         readFileSync(file, 'utf8'),
-        { strictTestPins },
+        { productRoot, strictTestPins },
     ));
 }
 

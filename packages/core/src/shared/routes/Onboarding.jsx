@@ -120,7 +120,7 @@ const LICENSE_SUMMARY = [
         text: t(
             'screen.pinned12.licenseAsIs',
             undefined,
-            'XChain Platform is provided as-is, without warranties. Keep access to your recovery phrase, any extra passphrase, and hardware wallet. Confirm transaction details because confirmed blockchain transactions cannot be reversed.',
+            "XChain Platform is provided as-is, without warranties. Keep access to your recovery phrase, any extra passphrase, and hardware wallet. Confirm transaction details because confirmed blockchain transactions can't be reversed.",
         ),
         critical: true,
     },
@@ -128,7 +128,7 @@ const LICENSE_SUMMARY = [
         text: t(
             'screen.pinned12.licenseLocalRecovery',
             undefined,
-            'XChain Platform keeps your recovery phrase on this device and does not upload it to a server. Store an offline copy in a safe place. XChain Platform and support cannot retrieve it for you.',
+            "XChain Platform keeps your recovery phrase on this device and doesn't upload it to a server. Store an offline copy in a safe place. XChain Platform and support can't retrieve it for you.",
         ),
         critical: true,
     },
@@ -136,7 +136,7 @@ const LICENSE_SUMMARY = [
         text: t(
             'screen.pinned12.licenseTax',
             undefined,
-            'XChain Platform does not withhold or report taxes. You are responsible for your keys, transactions, and any tax or legal obligations.',
+            "XChain Platform doesn't withhold or report taxes. You are responsible for your keys, transactions, and any tax or legal obligations.",
         ),
     },
     {
@@ -150,7 +150,7 @@ const LICENSE_SUMMARY = [
         text: t(
             'screen.pinned12.licenseLocalLaws',
             undefined,
-            'Software and tokens shown in XChain Platform may be subject to local laws on financial instruments, securities, money transmission, anti-money-laundering, or sanctions. Do not use the software where doing so is unlawful or to facilitate unlawful activity.',
+            "Software and tokens shown in XChain Platform may be subject to local laws on financial instruments, securities, money transmission, anti-money-laundering, or sanctions. Don't use the software where doing so is unlawful or to facilitate unlawful activity.",
         ),
     },
     {

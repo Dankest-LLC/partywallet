@@ -514,7 +514,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         }
         // A raw BATCH COMMAND can name ORDER or SWAP legs the picker never offered.
         if (!isActionDataOfferedInBuild({ action, params: actionParams }, { hasDexSurface })) {
-            setFormError(t('screen.AdvancedActionsForm.orderSwapUnavailable', undefined, 'Order and swap actions are not available in this build, including as BATCH steps.'));
+            setFormError(t('screen.AdvancedActionsForm.orderSwapUnavailable', undefined, "Order and swap actions aren't available in this build, including as BATCH steps."));
             markError('action');
             return;
         }

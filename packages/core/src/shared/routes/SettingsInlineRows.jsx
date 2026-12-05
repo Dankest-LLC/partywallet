@@ -65,12 +65,12 @@ const EMPTY_ROW = Object.freeze({ id: '', title: '', line: '' });
 const BIOMETRIC_CHECK_FAILED = t(
     'screen.BiometricRow.checkFailed',
     undefined,
-    'Could not check biometric unlock on this device.',
+    "Couldn't check biometric unlock on this device.",
 );
 const settingUpdateFailed = (title) => t(
     'screen.NotificationsSection.updateFailed',
     { title },
-    'Could not update {title}. Try again.',
+    "Couldn't update {title}. Try again.",
 );
 
 const readRegistered = () => { try { return isBiometricRegistered(); } catch { return false; } };

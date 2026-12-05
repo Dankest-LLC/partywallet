@@ -318,7 +318,7 @@ export function BetFeedsList({
                     // are still the best thing known about the chain, and
                     // replacing them with an error would punish a momentary blip.
                     if (cancelled || requestId !== latestRequestId) return;
-                    if (clear) setError(userFacingMessage(err, t('screen.pinned22.predictionMarketsLoadFailed', undefined, 'Could not load prediction markets. Try again.')));
+                    if (clear) setError(userFacingMessage(err, t('screen.pinned22.predictionMarketsLoadFailed', undefined, "Couldn't load prediction markets. Try again.")));
                 });
         };
 

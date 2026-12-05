@@ -349,12 +349,12 @@ export function LinkForm({ walletId, onBack }) {
         if (!/^\d+$/.test(actionIndex1)) return t('screen.linkForm.action1WholeNumber', undefined, 'The number for Action 1 must be a whole number.');
         if (!/^\d+$/.test(actionIndex2)) return t('screen.linkForm.action2WholeNumber', undefined, 'The number for Action 2 must be a whole number.');
         if (ticker1 === ticker2 && BigInt(actionIndex1) === BigInt(actionIndex2)) {
-            return t('screen.pinned21.linkForm.selfLink', undefined, 'Cannot link an action to itself.');
+            return t('screen.pinned21.linkForm.selfLink', undefined, "Can't link an action to itself.");
         }
         if (preview1?.error) return t(
             'screen.pinned21.linkForm.verifyAction1',
             undefined,
-            'Could not verify Action 1. Check the number and try again.',
+            "Couldn't verify Action 1. Check the number and try again.",
         );
         if (preview2?.error) return t('screen.linkForm.couldntVerifyAction2', undefined, "Couldn't verify Action 2. Check the number and try again.");
         return null;

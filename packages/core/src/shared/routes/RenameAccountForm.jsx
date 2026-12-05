@@ -103,7 +103,7 @@ export function RenameAccountForm({ accountId, walletId, initialName = '', onBac
             return;
         }
         if (typeof messaging.renameAccount !== 'function') {
-            setError(t('screen.pinned22.renameAccountUnavailable', undefined, 'messaging.renameAccount is not available in this shell.'));
+            setError(t('screen.pinned22.renameAccountUnavailable', undefined, "messaging.renameAccount isn't available in this shell."));
             return;
         }
         setError(null);

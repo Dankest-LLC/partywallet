@@ -367,7 +367,7 @@ export function ConnectApproval({ id, payload, onReject }) {
             } else {
                 setSubmissionError(userFacingMessage(
                     err,
-                    t('screen.pinned12.connectFailure', undefined, 'Could not connect this site.'),
+                    t('screen.pinned12.connectFailure', undefined, "Couldn't connect this site."),
                 ));
             }
             setBusy(false);

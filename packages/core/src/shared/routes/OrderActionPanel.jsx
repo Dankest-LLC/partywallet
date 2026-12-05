@@ -107,10 +107,10 @@ export const ORDER_KIND = {
             const freshFill = fillStateOf(freshDetail);
             if (freshFill) {
                 const status = deriveStatus({ ...item, fill: freshFill }, freshCancelledKeys, Math.floor(Date.now() / 1000));
-                if (status !== 'open') return t('screen.OrderActionPanel.orderNotOpenError', undefined, 'This order is not open. Refresh My orders and try again.');
+                if (status !== 'open') return t('screen.OrderActionPanel.orderNotOpenError', undefined, "This order isn't open. Refresh My orders and try again.");
             }
         }
-        if (freshCancelledKeys.has(item.key)) return t('screen.OrderActionPanel.orderNotOpenError', undefined, 'This order is not open. Refresh My orders and try again.');
+        if (freshCancelledKeys.has(item.key)) return t('screen.OrderActionPanel.orderNotOpenError', undefined, "This order isn't open. Refresh My orders and try again.");
         return null;
     },
     // cancelOrder takes the memo as `memo`, editOrder as params.MEMO; a blank
@@ -119,8 +119,8 @@ export const ORDER_KIND = {
         ? { orderActionIndex: actionIndex, ...(memo ? { memo } : {}) }
         : { orderActionIndex: actionIndex, params: memo ? { ...editParams, MEMO: memo } : editParams }),
     failFallback: (_err, isCancel) => (isCancel
-        ? t('screen.OrderActionPanel.cancelOrderError', undefined, 'Could not cancel the order. Try again.')
-        : t('screen.OrderActionPanel.editOrderError', undefined, 'Could not edit the order. Try again.')),
+        ? t('screen.OrderActionPanel.cancelOrderError', undefined, "Couldn't cancel the order. Try again.")
+        : t('screen.OrderActionPanel.editOrderError', undefined, "Couldn't edit the order. Try again.")),
 };
 
 /**

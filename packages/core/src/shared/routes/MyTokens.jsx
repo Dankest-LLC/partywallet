@@ -195,7 +195,7 @@ export function MyTokens({ walletId, accountId, onBack, onIssue, onSelectTick, r
             });
             if (failedCount > 0) {
                 setTokensError(failedCount === batches.length
-                    ? t('screen.pinned23.ownedTokensLoadFailed', undefined, 'Could not load your owned tokens. Try again.')
+                    ? t('screen.pinned23.ownedTokensLoadFailed', undefined, "Couldn't load your owned tokens. Try again.")
                     : t('screen.MyTokens.partialLoadFailed', {}, "Some owned token lists couldn't be loaded. Results may be incomplete."));
             } else {
                 writeOwnedTokensCache(walletId, addressKey, merged, requestedAt);

@@ -4,10 +4,10 @@
 import { addEnglish } from '../../../store.js';
 
 const messages = {
-    'screen.SleepForm.addressWakeBlock': 'Automatically at block {block}. The address cannot wake itself early.',
-    'screen.SleepForm.currentBlockRefreshFailed': 'The current block could not be refreshed. Check your connection and try again.',
-    'screen.SleepForm.invalidSourceForChain': 'The selected source address is not valid for {chain}.',
-    'screen.SleepForm.tokenStateReadFailed': "Could not read the token's current state. Try again in a moment.",
+    'screen.SleepForm.addressWakeBlock': "Automatically at block {block}. The address can't wake itself early.",
+    'screen.SleepForm.currentBlockRefreshFailed': "The current block couldn't be refreshed. Check your connection and try again.",
+    'screen.SleepForm.invalidSourceForChain': "The selected source address isn't valid for {chain}.",
+    'screen.SleepForm.tokenStateReadFailed': "Couldn't read the token's current state. Try again in a moment.",
 };
 
 addEnglish(messages);

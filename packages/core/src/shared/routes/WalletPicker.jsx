@@ -76,7 +76,7 @@ export function WalletPicker({
     useEffect(() => {
         let cancelled = false;
         if (typeof messaging.listWallets !== 'function') {
-            setError(t('screen.pinned22.walletSwitchUnavailable', undefined, 'Wallet switching is not available here.'));
+            setError(t('screen.pinned22.walletSwitchUnavailable', undefined, "Wallet switching isn't available here."));
             return undefined;
         }
         Promise.resolve()
@@ -84,7 +84,7 @@ export function WalletPicker({
             .then((list) => { if (!cancelled) setWallets(Array.isArray(list) ? list : []); })
             .catch((err) => {
                 if (!cancelled) {
-                    setError(userFacingMessage(err, t('screen.pinned22.walletLoadFailed', undefined, 'Could not load your wallets. Try again.')));
+                    setError(userFacingMessage(err, t('screen.pinned22.walletLoadFailed', undefined, "Couldn't load your wallets. Try again.")));
                 }
             });
         return () => { cancelled = true; };

@@ -580,8 +580,8 @@ describe('translations', () => {
             ['addressList.detail.hide', 'settings.developer.hide'],
             // The address detail's Label section and the address list's Label field.
             ['addressList.detail.labelSection', 'routes.addressList.label', 'screen.actionTextSafety.LABEL'],
-            // The loading state of the address detail and the common loading label.
-            ['addressList.detail.loading', 'common.loading'],
+            // Loading states share the common loading label.
+            ['addressList.detail.loading', 'common.loading', 'screen.SleepForm.loading', 'screen.pinned03.loading'],
             // The address detail's Multisig row and the wallet menu row.
             ['addressList.detail.multisig', 'walletMenu.row.multisig'],
             // Network names the address detail row, side-menu group, Send field and Settings row.
@@ -695,6 +695,8 @@ describe('translations', () => {
             ['components.watchOnlyBadge.watchOnly', 'walletDetails.walletMode.watcher'],
             // The Compose message byte counter's encrypted and plain forms read the same.
             ['composeMessage.byteCountEncrypted', 'composeMessage.byteCountPlain'],
+            // Message composition and its pinned fallback report the same password error.
+            ['composeMessage.incorrectPassword', 'screen.pinned20.incorrectPassword'],
             // The address-load failure on Compose message and on the unbind form.
             ['composeMessage.loadFailed', 'unbindForm.loadFailed'],
             // The Compose message page title and the wallet menu's People row.
@@ -900,8 +902,14 @@ describe('translations', () => {
             ['parallelComposer.title', 'screen.useDocumentTitle.parallelCompose'],
             // The pending detail headline for a transaction replaced elsewhere and the timeline label for one the user replaced.
             ['pending.detail.replacedElsewhere', 'txTimeline.mempool.replacedLabel'],
+            // Roster metadata and pinned validation reject the same single-hyphen value.
+            ['projectRoster.metaError.format', 'screen.pinned03.singleHyphenNotAllowed'],
+            // Roster metadata and pinned validation reject semicolons.
+            ['projectRoster.metaError.semicolon', 'screen.pinned03.semicolonNotAllowed'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['publishFile.done.transaction', 'screen.alertCopy.transaction'],
+            // File publishing and its pinned fallback share the same read failure.
+            ['publishFile.fileUnreadable', 'screen.pinned10.fileReadFailed'],
             // The command palette's About entry and the About page's title name the same destination.
             ['routes.addressList.about', 'settings.about.pageTitle'],
             // An address list row's Hidden state and the Hide Small Balances preview's tag on a folded balance.
@@ -923,6 +931,8 @@ describe('translations', () => {
             ['routes.manageToken.unbindController', 'unbindForm.label'],
             // The wallet menu reuses the label the same destination carries elsewhere.
             ['scan.title', 'walletMenu.row.scan'],
+            // Action details and contacts report the same contact-save failure.
+            ['screen.ActionDetailView.contactSaveFailed', 'screen.ContactsList.saveFailed'],
             ['screen.actionDisplayLabel.DEPLOY', 'walletMenu.row.publishContract'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['screen.actionDisplayLabel.MESSAGE', 'verifySignature.message'],
@@ -943,12 +953,22 @@ describe('translations', () => {
             // Advanced actions reuse shared startup-path copy.
             ['screen.AdvancedActionsForm.actionLower', 'screen.chunkLaneCopy.action'],
             ['screen.AdvancedActionsForm.title', 'screen.useDocumentTitle.advanced'],
+            // Action forms share the same memo-delimiter validation.
+            ['screen.AirdropForm.memoInvalid', 'screen.DelegateVoteForm.invalidMemoCharactersError', 'screen.pinned03.invalidMemoCharacters'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['screen.alertCopy.deadlines', 'settings.notifications.deadlines'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['screen.alertCopy.priceAlert', 'tokenDetail.actions.priceAlert'],
+            // Backup and recovery-phrase views share the reveal failure.
+            ['screen.BackupSection.revealFailed', 'screen.ViewRecoveryPhrase.revealFailed'],
+            // Batch and parallel composers share the same JSON validation.
+            ['screen.BatchComposerForm.paramsJsonInvalid', 'screen.ParallelComposer.paramsInvalid'],
             // Bridge move heading and document title name the same action.
             ['screen.BridgeMoveForm.moveAcrossNetworksTitle', 'screen.useDocumentTitle.bridgeMove'],
+            // Callback and oracle forms share the same check failure.
+            ['screen.CallbackForm.couldNotCheck', 'screen.OracleForm.consumerCheckFailed'],
+            // Source-address validation appears on callback, controller-binding, delegation and unbind forms.
+            ['screen.CallbackForm.invalidSourceAddress', 'screen.ControllerBindForm.sourceInvalid', 'screen.DelegateVoteForm.invalidSourceAddressError', 'unbindForm.sourceInvalid'],
             // Callback forms and advanced callback settings share the same payout validation.
             ['screen.CallbackForm.payoutPositiveError', 'screen.issueAdvancedFields.callbackPayoutError'],
             // The Coinpay form heading and its document title name the same action.
@@ -959,8 +979,14 @@ describe('translations', () => {
             ['screen.ContactsList.edit', 'screen.GiveGetQuick.edit'],
             // Contact validation and CSV import use the same mismatch message.
             ['screen.ContactsSection.addressBelongsToNetwork', 'screen.contactsCsv.chainMismatch'],
+            // Contact validation and its pinned fallback reject the same unsupported address.
+            ['screen.ContactsSection.invalidSupportedAddress', 'screen.pinned23.unsupportedAddress'],
             // A contract funds field and list action size copy use the same lowercase address noun.
             ['screen.ContractFundsForm.addressLower', 'screen.listActionSize.address'],
+            // Contracts and owned-token lists share the address-load failure.
+            ['screen.ContractsList.addressesLoadFailed', 'screen.MyTokens.addressesLoadFailed'],
+            // Controller binding and unbinding share the same watcher note.
+            ['screen.ControllerBindForm.watcherNote', 'unbindForm.watcherNote'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['screen.CoSignerProvision.newTitle', 'screen.useDocumentTitle.cosignerProvision'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
@@ -975,10 +1001,14 @@ describe('translations', () => {
             ['screen.CreateBetFeedForm.resultSource', 'screen.actionTextSafety.SOURCE'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['screen.CreateBetFeedForm.settlementRule', 'screen.actionTextSafety.RESOLUTIONCRITERIA'],
+            // Transaction forms share memo-delimiter validation.
+            ['screen.CreateOrderForm.memoSeparatorsError', 'screen.CrossChainOrderForm.memoCanTContainOr', 'screen.SellOwnershipForm.memoSeparatorError', 'screen.SweepForm.memoInvalidCharacters', 'screen.pinned22.memoDelimiter', 'screen.pinned23.memoSeparators'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['screen.CreateOrderForm.order', 'screen.actionDisplayLabel.ORDER'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['screen.CreatePollForm.option', 'screen.actionTextSafety.OPTION'],
+            // Wallet setup and password settings share mismatch validation.
+            ['screen.CreateWallet.passwordsDoNotMatch', 'screen.HardwareFirstRun.passwordMismatch', 'settings.thisWallet.passwordsDoNotMatch'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['screen.CrossChainOrderForm.crossChainOrder', 'screen.useDocumentTitle.crossChainOrder'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
@@ -1037,13 +1067,20 @@ describe('translations', () => {
             ['screen.Settings.appSection', 'screen.SignApproval.appLabel'],
             // The Settings action and its route title use the same signer-pairing wording.
             ['screen.Settings.useAnotherPhoneAsSigner', 'screen.routeRegistry.pairPartner'],
+            // Staking and contract-funds forms share contract-network guidance.
+            ['screen.StakingForm.contractNetworkHelp', 'screen.pinned19b.contractFundsNetworkHelp'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
             // A network status line naming an unrecognised chain and a staking list cell.
             ['screen.StakingList.unknown', 'shell.reachabilityLine.unknown'],
             // Route headings and document titles share their action names.
             ['screen.SwapForm.swapTokens', 'screen.useDocumentTitle.swap'],
+            // Sweep and token administration share address validation wording.
+            ['screen.SweepForm.invalidAddress', 'screen.TokenAdminForm.invalidOwnerAddress'],
+            // Sweep and Send share signing-key recovery failure copy.
+            ['screen.SweepForm.recoverKeysFailed', 'screen.send.keyRecoveryFailed'],
             ['screen.SweepForm.sweepAddressTitle', 'screen.useDocumentTitle.sweep'],
             // Token administration reuses shared action copy.
+            ['screen.TokenAdminForm.callbackTokenFallback', 'screen.issueAdvancedFields.theCallbackToken'],
             ['screen.TokenAdminForm.maxMintPerTransaction', 'screen.issueAdvancedFields.maxMintPerTransaction'],
             // Startup-path copy kept out of a route namespace for the initial bundle budget.
             ['screen.useDocumentTitle.contractsList', 'walletMenu.row.contracts'],

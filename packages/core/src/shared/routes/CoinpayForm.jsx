@@ -991,14 +991,14 @@ function obligationValidationError({
 }) {
     if (!selected || !summary) return null;
     if (!selected.chainId || !descriptor?.coin || !descriptor?.networkKind) {
-        return t('screen.CoinpayForm.unrecognizedNetworkError', undefined, 'This payment uses a network the wallet does not recognize. Return to Payments due and refresh.');
+        return t('screen.CoinpayForm.unrecognizedNetworkError', undefined, "This payment uses a network the wallet doesn't recognize. Return to Payments due and refresh.");
     }
     const sourceAddress = String(selected.addr?.address || '').trim();
     if (!sourceAddress || sourceAddress !== String(selected.address || '').trim()) {
         return t('screen.CoinpayForm.payingAddressMismatchError', {}, "The paying address no longer matches this wallet. Return to Payments due and refresh.");
     }
     if (!isValidAddressForChain(sourceAddress, descriptor.coin, descriptor.networkKind)) {
-        return t('screen.CoinpayForm.invalidPayingAddressError', undefined, 'The paying address is not valid for this network. Return to Payments due and refresh.');
+        return t('screen.CoinpayForm.invalidPayingAddressError', undefined, "The paying address isn't valid for this network. Return to Payments due and refresh.");
     }
     if (!summary.actionIndex) {
         return t('screen.CoinpayForm.noOrderNumberError', {}, "This payment has no matched order number. Return to Payments due and refresh.");

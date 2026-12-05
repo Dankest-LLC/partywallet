@@ -159,7 +159,7 @@ export function ContractsList({
             })
             .catch(() => {
                 if (!cancelled) {
-                    setAddressesError(t('screen.ContractsList.addressesLoadFailed', undefined, 'Could not load addresses. Try again.'));
+                    setAddressesError(t('screen.ContractsList.addressesLoadFailed', undefined, "Couldn't load addresses. Try again."));
                 }
             });
         return () => { cancelled = true; };

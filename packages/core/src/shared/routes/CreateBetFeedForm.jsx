@@ -729,7 +729,7 @@ export function CreateBetFeedForm({
                     // half-switched.
                     if (sel.chainId && sel.chainId !== chainId) {
                         if (betChainIds.length > 0 && !betChainIds.includes(sel.chainId)) {
-                            setFormError(t('screen.pinned23.predictionMarketsUnavailable', undefined, 'Prediction markets are not open on that network yet. Pick a token on another network.'));
+                            setFormError(t('screen.pinned23.predictionMarketsUnavailable', undefined, "Prediction markets aren't open on that network yet. Pick a token on another network."));
                             setTokenPickerOpen(false);
                             return;
                         }

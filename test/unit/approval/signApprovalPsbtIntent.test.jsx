@@ -205,7 +205,7 @@ describe('SignApproval signPsbt intent', () => {
 
         const status = await screen.findByTestId('confirm-status');
         expect(status).toHaveAttribute('data-tone', 'danger');
-        expect(status).toHaveTextContent('cannot explain safely');
+        expect(status).toHaveTextContent('can\'t explain safely');
         expect(document.body.textContent).not.toContain('0 BTC');
     });
 
@@ -455,7 +455,7 @@ describe('SignApproval signPsbt intent', () => {
         closeSpy.mockRestore();
     });
 
-    it('does not treat an address in a memo as explaining a payment output', async () => {
+    it('doesn\'t treat an address in a memo as explaining a payment output', async () => {
         const attacker = 'bcrt1qattackeraddress';
         messaging.parsePsbt.mockResolvedValue({
             decomposed: {
@@ -750,7 +750,7 @@ describe('SignApproval untrusted text', () => {
         closeSpy.mockRestore();
     });
 
-    it('sign-in with no offered address cannot be approved', async () => {
+    it('sign-in with no offered address can\'t be approved', async () => {
         render(
             <SignApproval
                 id="signin-none"

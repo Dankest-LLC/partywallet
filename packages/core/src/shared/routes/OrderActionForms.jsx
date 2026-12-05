@@ -85,7 +85,7 @@ export function OrderActionRoute({ type, walletId, accountId, chainId, actionInd
                 {t(
                     'screen.pinned21.order.notOwned',
                     undefined,
-                    'This order was placed by an address that is not in this wallet, so this wallet cannot change it.',
+                    "This order was placed by an address that isn't in this wallet, so this wallet can't change it.",
                 )}
             </StatusMessage>,
         );

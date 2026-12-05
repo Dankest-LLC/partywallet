@@ -1038,7 +1038,7 @@ export function History({ walletId, accountId, onBack, onReceive, onSelectEntry,
                 setShowingCachedHistory(true);
             } else {
                 setHistoryLoaded(true);
-                setLoadError(t('screen.pinned23.historyLoadFailed', undefined, 'Could not load history. Try again.'));
+                setLoadError(t('screen.pinned23.historyLoadFailed', undefined, "Couldn't load history. Try again."));
             }
         });
 

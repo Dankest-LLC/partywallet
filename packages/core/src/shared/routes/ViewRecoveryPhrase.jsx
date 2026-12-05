@@ -103,7 +103,7 @@ export function ViewRecoveryPhrase({ walletId, walletName = '', onBack }) {
             if (attempt !== attemptRef.current) return;
             const name = err?.name || '';
             if (name === 'WrongPasswordError' || name === 'InvalidPasswordError' || name === 'AeadAuthError') {
-                setSubmitError(t('screen.pinned23.walletPasswordIncorrect', undefined, 'The wallet password is not right.'));
+                setSubmitError(t('screen.pinned23.walletPasswordIncorrect', undefined, "The wallet password isn't right."));
                 setPasswordWrong(true);
             } else if (name === 'NoMnemonicForWifOnlyError') {
                 setSubmitError(t(

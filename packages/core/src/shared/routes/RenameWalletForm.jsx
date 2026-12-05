@@ -116,7 +116,7 @@ export function RenameWalletForm({ walletId, initialName = '', onBack, onRenamed
         }
         // Refuse submission when this shell cannot persist the new name.
         if (typeof messaging.renameWallet !== 'function') {
-            setError(t('screen.pinned22.renameWalletUnavailable', undefined, 'messaging.renameWallet is not available in this shell.'));
+            setError(t('screen.pinned22.renameWalletUnavailable', undefined, "messaging.renameWallet isn't available in this shell."));
             return;
         }
         setError(null);

@@ -121,7 +121,7 @@ function HardwareSetPassword({ variant, messaging, draft, onBack, onCreated, onS
             fail('hw-confirm', t('importWallet.confirmPassword'), t(
                 'screen.HardwareFirstRun.passwordMismatch',
                 undefined,
-                'Passwords do not match.',
+                "Passwords don't match.",
             ));
             return;
         }

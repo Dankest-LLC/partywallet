@@ -167,7 +167,7 @@ function newOwnerAddressError(address, descriptor) {
     }
     return t('screen.TokenAdminForm.invalidOwnerAddress', {
         chainName: chainLabelFor(descriptor),
-    }, 'This is not a valid {chainName} address. Check it for typos.');
+    }, "This isn't a valid {chainName} address. Check it for typos.");
 }
 
 // The Allow list or Block list field's text: the bound or picked list with its
@@ -490,7 +490,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
     const eligibilityError = descriptionLocked
         ? t('screen.TokenAdminForm.descriptionPermanentlyLocked', {
             tick: ticker,
-        }, 'Description is permanently locked for {tick} and cannot be updated.')
+        }, "Description is permanently locked for {tick} and can't be updated.")
         : ownershipError;
     // A non-owner is told at submit (handleReview), never as soon as the token
     // is picked. Only an unconfirmed issuer and a locked description show early.
@@ -1035,7 +1035,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
             )) {
                 setFormError(t('screen.TokenAdminForm.invalidNewSupplyDestination', {
                     network: descriptor.displayName || chainId,
-                }, 'New supply destination is not valid for {network}.'), 'token-admin-transfer-supply');
+                }, "New supply destination isn't valid for {network}."), 'token-admin-transfer-supply');
                 return;
             }
         }
@@ -2063,7 +2063,7 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                     ) : null}
                     {currentBridgeChains === null && assetInfo ? (
                         <p className={styles.hint}>
-                            {t('screen.TokenAdminForm.bridgeSettingUnavailable', {}, "This venue does not report the token's current bridge setting, so nothing below is pre-filled. Applying will set it to exactly what you choose here.")}
+                            {t('screen.TokenAdminForm.bridgeSettingUnavailable', {}, "This venue doesn't report the token's current bridge setting, so nothing below is pre-filled. Applying will set it to exactly what you choose here.")}
                         </p>
                     ) : null}
                     {currentBridgeChains && reachableBridgeChains.length < currentBridgeChains.length ? (
@@ -2071,9 +2071,9 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
                             {t('screen.TokenAdminForm.invalidBridgeSetting', {
                                 chains: currentBridgeChains.filter((c) => !isReachableBridgeChain(c)).map((c) => `"${c}"`).join(', '),
                                 remedy: bridgeFrozen
-                                    ? t('screen.TokenAdminForm.invalidBridgeSettingFrozen', {}, 'The settings are frozen, so it cannot be corrected.')
+                                    ? t('screen.TokenAdminForm.invalidBridgeSettingFrozen', {}, "The settings are frozen, so it can't be corrected.")
                                     : t('screen.TokenAdminForm.invalidBridgeSettingCorrect', {}, 'Choose the networks you mean and apply to correct it.'),
-                            }, 'The current setting names {chains}, a spelling the network does not accept, so it opens no network. {remedy}')}
+                            }, "The current setting names {chains}, a spelling the network doesn't accept, so it opens no network. {remedy}")}
                         </FormNotice>
                     ) : null}
                     {/* G117: one picker field that shows the chosen networks and

@@ -85,14 +85,14 @@ function matches(pattern, value) {
 export function actionTextSafetyError(value, label = t('screen.actionTextSafety.TEXT', {}, 'Text')) {
     const text = value == null ? '' : String(value);
     if (matches(MULTILINE_LABELS.has(label) ? MULTILINE_CONTROLS : CONTROLS, text)) {
-        return t('screen.pinned21.actionText.controlCharacters', { label }, '{label} cannot contain control characters.');
+        return t('screen.pinned21.actionText.controlCharacters', { label }, "{label} can't contain control characters.");
     }
     if (matches(BIDI_CONTROLS, text)) {
-        return t('screen.pinned21.actionText.directionControls', { label }, '{label} cannot contain text-direction control characters.');
+        return t('screen.pinned21.actionText.directionControls', { label }, "{label} can't contain text-direction control characters.");
     }
     const bare = withoutEmojiJoiners(text);
     if (matches(ZERO_WIDTH, bare) || VARIATION_SELECTOR.test(bare)) {
-        return t('screen.pinned21.actionText.zeroWidth', { label }, '{label} cannot contain zero-width characters.');
+        return t('screen.pinned21.actionText.zeroWidth', { label }, "{label} can't contain zero-width characters.");
     }
     return null;
 }

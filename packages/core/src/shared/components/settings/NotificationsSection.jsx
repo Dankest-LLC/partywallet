@@ -201,7 +201,7 @@ export function useNotificationPermissionAccess(permission, setPermission) {
             setRequestError(t(
                 'screen.NotificationsSection.permissionRequestFailed',
                 undefined,
-                'Could not request notification permission. Check this app in your browser or system settings.',
+                "Couldn't request notification permission. Check this app in your browser or system settings.",
             ));
             return null;
         } finally {
@@ -397,7 +397,7 @@ export function NotificationsSection({ only = null, onOpenPage = null } = {}) {
                 message: t(
                     'screen.NotificationsSection.updateFailed',
                     { title: label.toLowerCase() },
-                    'Could not update {title}. Try again.',
+                    "Couldn't update {title}. Try again.",
                 ),
             });
             // eslint-disable-next-line no-console

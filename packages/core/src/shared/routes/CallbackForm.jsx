@@ -115,7 +115,7 @@ export function callbackTermsError(info, payoutDivisibility = null) {
         return t(
             'screen.CallbackForm.incompleteConfiguration',
             undefined,
-            'This token does not have a complete callback configuration.',
+            "This token doesn't have a complete callback configuration.",
         );
     }
     const tickError = tickerReferenceError(callbackTick, { noun: t('issue.callbackTick', {}, "Callback token") });
@@ -622,7 +622,7 @@ export function CallbackForm({ walletId, onBack, initialChainId, initialTick, in
             setFormError(t(
                 'screen.CallbackForm.invalidSourceAddress',
                 undefined,
-                'The selected source address is not valid for this network.',
+                "The selected source address isn't valid for this network.",
             ));
             return false;
         }
@@ -722,7 +722,7 @@ export function CallbackForm({ walletId, onBack, initialChainId, initialTick, in
                 return t('screen.CallbackForm.blockPending', {
                     block: String(freshBlock),
                     height: String(height),
-                }, 'Callback is not allowed until block {block}. The network is at {height}.');
+                }, "Callback isn't allowed until block {block}. The network is at {height}.");
             }
             if (typeof messaging?.tokenHolderSummary !== 'function') {
                 return t('screen.CallbackForm.refreshPayoutError', {}, "Couldn't refresh the callback payout. Try again.");
@@ -772,7 +772,7 @@ export function CallbackForm({ walletId, onBack, initialChainId, initialTick, in
                 return t('screen.CallbackForm.partialPayoutUnverifiable', {
                     payout: formatWithThousands(freshSummary.totalPayout),
                     ticker: freshInfo.callbackTick,
-                }, 'The callback payout is at least {payout} {ticker}, and this wallet cannot read every holder, so it cannot confirm this address holds enough {ticker} to cover it.');
+                }, "The callback payout is at least {payout} {ticker}, and this wallet can't read every holder, so it can't confirm this address holds enough {ticker} to cover it.");
             }
             setSummary(freshSummary);
             return null;
@@ -780,7 +780,7 @@ export function CallbackForm({ walletId, onBack, initialChainId, initialTick, in
             return t(
                 'screen.CallbackForm.refreshFailed',
                 undefined,
-                'Could not refresh callback terms, block height, and payout. Try again.',
+                "Couldn't refresh callback terms, block height, and payout. Try again.",
             );
         }
     }

@@ -5,8 +5,8 @@
 import { addEnglish } from '../../../store.js';
 
 const messages = {
-    'screen.BatchComposerForm.paramsJsonInvalid': 'Params JSON is not valid. Check the syntax and try again.',
-    'screen.BatchComposerForm.stepUnavailableOnNetwork': 'Step {number}: {action} is not available on the selected network.',
+    'screen.BatchComposerForm.paramsJsonInvalid': "Params JSON isn't valid. Check the syntax and try again.",
+    'screen.BatchComposerForm.stepUnavailableOnNetwork': "Step {number}: {action} isn't available on the selected network.",
 };
 
 addEnglish(messages);

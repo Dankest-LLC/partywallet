@@ -302,7 +302,7 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
                 setQuizError(t(
                     'screen.pinned21.migrate.wordMismatch',
                     { position },
-                    'Word {position} does not match your recovery phrase.',
+                    "Word {position} doesn't match your recovery phrase.",
                 ));
                 return;
             }
@@ -320,7 +320,7 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
                 throw new Error(t(
                     'screen.pinned21.migrate.secondWalletUnsupported',
                     undefined,
-                    'Adding a second wallet is not supported in this version of the app.',
+                    "Adding a second wallet isn't supported in this version of the app.",
                 ));
             }
             const result = await messaging.addImportedWallet({

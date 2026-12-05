@@ -4,7 +4,7 @@
 import { addEnglish } from '../../../store.js';
 
 const messages = {
-    'screen.AdvancedActionsForm.orderSwapUnavailable': 'Order and swap actions are not available in this build, including as BATCH steps.',
+    'screen.AdvancedActionsForm.orderSwapUnavailable': "Order and swap actions aren't available in this build, including as BATCH steps.",
     'screen.OracleForm.fiatHelp': 'Dispensers pricing in this currency can use this oracle.',
 };
 

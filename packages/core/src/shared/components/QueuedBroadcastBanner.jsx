@@ -385,7 +385,7 @@ export function queuedBroadcastFailure(err, list, id) {
     }
     return {
         removed,
-        message: t('screen.pinned22.queuedBroadcastFailed', undefined, 'Could not send this transaction. It is still waiting to send. Try again.'),
+        message: t('screen.pinned22.queuedBroadcastFailed', undefined, "Couldn't send this transaction. It's still waiting to send. Try again."),
     };
 }
 

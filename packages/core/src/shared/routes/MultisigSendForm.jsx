@@ -47,7 +47,7 @@ const chainRegistry = registryLib.defaultRegistry();
 const TAPROOT_MESSAGE = t(
     'screen.pinned23.taprootMultisigUnavailable',
     { brand: 'Taproot' },
-    'Sending from a {brand} multisig is not available yet.',
+    "Sending from a {brand} multisig isn't available yet.",
 );
 
 function amountToBaseUnits(raw, descriptor) {

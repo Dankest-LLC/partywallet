@@ -218,7 +218,7 @@ function outsideAddressError(address, descriptor) {
     return t(
         'screen.Pinned07.invalidChainAddress',
         { chain: chainName },
-        'This is not a valid {chain} address. Check it for typos.',
+        "This isn't a valid {chain} address. Check it for typos.",
     );
 }
 
@@ -1362,7 +1362,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                     t(
                         'screen.Pinned07.dispenserAddressError',
                         undefined,
-                        'Could not derive a dispenser address.',
+                        "Couldn't derive a dispenser address.",
                     ),
                 ));
             }

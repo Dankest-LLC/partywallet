@@ -699,7 +699,7 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
                 help={t(
                     'screen.BroadcastForm.messageHelp',
                     undefined,
-                    'Plain text recorded on-chain with this transaction. Anyone can read it, and it cannot be edited or removed later.',
+                    "Plain text recorded on-chain with this transaction. Anyone can read it, and it can't be edited or removed later.",
                 )}
                 required
                 rows={4}

@@ -2361,7 +2361,7 @@ function appearanceRowGroups({ onOpen = () => {}, onOpenToken, onClosePage = () 
                 icon: Icon.PauseIcon,
                 line: t('screen.Settings.reduceMotionLine', undefined, 'Turns off sliding and fading animations'),
                 help: t('settings.help.appearance.reducedMotion'),
-                saveError: t('screen.AppearanceSection.saveFailed', undefined, 'Could not save appearance settings. Try again.'),
+                saveError: t('screen.AppearanceSection.saveFailed', undefined, "Couldn't save appearance settings. Try again."),
                 control: {
                     kind: 'select',
                     value: (st) => st.reducedMotion || 'auto',

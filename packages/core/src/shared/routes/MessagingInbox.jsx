@@ -1925,7 +1925,7 @@ function encryptedPlaceholder(method) {
         return t('screen.MessagingInbox.missingSharedKey', {}, "🔒 Encrypted with a shared key this wallet doesn't have, so it can't be read here.");
     }
     if (method === 1 || method === 2) {
-        return t('screen.MessagingInbox.decryptionFailed', undefined, '🔒 This encrypted message could not be decrypted. It may be damaged or addressed to another key.');
+        return t('screen.MessagingInbox.decryptionFailed', undefined, "🔒 This encrypted message couldn't be decrypted. It may be damaged or addressed to another key.");
     }
     return t('screen.MessagingInbox.unreadableEncryptedMessage', {}, "🔒 This encrypted message can't be read here.");
 }

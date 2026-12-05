@@ -249,7 +249,7 @@ function receiveText(d, amount) {
     if (!(Number(row.get_amount) > 0)) {
         const fiat = safeText(row.fiat_code || t('screen.useDispenserDestination.fiat', {}, 'fiat'));
         return t('screen.pinned08.dispenser.fiatPriced', { fiat },
-            'it is priced in {fiat}, so what you would receive is fixed only when the payment lands');
+            "it's priced in {fiat}, so what you would receive is fixed only when the payment lands");
     }
     const byPayment = floorDivide(amount, row.get_amount);
     const priceTick = safeText(row.get_tick || row.get_coin);
@@ -271,7 +271,7 @@ function receiveText(d, amount) {
         return kept
             ? t('screen.pinned08.dispenser.ownershipRemainder', {
                 tick, kept: safeText(kept), priceTick,
-            }, 'you would receive ownership of {tick}; the other {kept} {priceTick} buys nothing and is not refunded')
+            }, "you would receive ownership of {tick}; the other {kept} {priceTick} buys nothing and isn't refunded")
             : t('screen.useDispenserDestination.ownership', { tick }, 'you would receive ownership of {tick}');
     }
     const remaining = dispenserLiveState(row).giveRemaining;
@@ -280,13 +280,13 @@ function receiveText(d, amount) {
     const qty = multiplyAmounts(String(row.give_amount || ''), fills.toString()) ?? '?';
     if (fills < byPayment) {
         return t('screen.pinned08.dispenser.escrowCapped', { qty, tick },
-            'you would receive {qty} {tick}, all it has left; the rest of this payment is not refunded');
+            "you would receive {qty} {tick}, all it has left; the rest of this payment isn't refunded");
     }
     const kept = keptPast(fills);
     return kept
         ? t('screen.pinned08.dispenser.wholeFillRemainder', {
             qty, tick, kept: safeText(kept), priceTick,
-        }, 'you would receive {qty} {tick}; the other {kept} {priceTick} buys no whole fill and is not refunded')
+        }, "you would receive {qty} {tick}; the other {kept} {priceTick} buys no whole fill and isn't refunded")
         : t('screen.useDispenserDestination.receive', { qty, tick }, 'you would receive {qty} {tick}');
 }
 
@@ -327,7 +327,7 @@ function refusalWarnings(d, payer, amount, fiatRateFor) {
         addresses: [payer], allowMembers: d.allowMembers, blockMembers: d.blockMembers,
     }).verdict === 'refused') {
         out.push(t('screen.pinned08.dispenser.buyerRefused', undefined,
-            'The address you are sending from is not allowed to buy from this dispenser by its allow or block list. This payment would be refused and the coin is not returned.'));
+            "The address you are sending from isn't allowed to buy from this dispenser by its allow or block list. This payment would be refused and the coin isn't returned."));
     }
     const stale = isDispenserPriceStale(d.row);
     const oracleDark = d.row.price_stale !== false && d.oracle === 'dark';
@@ -337,7 +337,7 @@ function refusalWarnings(d, payer, amount, fiatRateFor) {
         }, '{message}. A payment made now would be refused and kept.'));
     } else if (oracleDark) {
         out.push(t('screen.pinned08.dispenser.oracleUnavailable', undefined,
-            "This dispenser's oracle has no current price. A payment made now is refused and the coin is not returned."));
+            "This dispenser's oracle has no current price. A payment made now is refused and the coin isn't returned."));
     }
     if (!stale && !oracleDark) {
         const belowFill = fiatUnderpaymentWarning(d, amount, fiatRateFor);

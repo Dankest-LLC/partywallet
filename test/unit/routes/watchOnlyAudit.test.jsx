@@ -105,7 +105,7 @@ describe('watch-only mode audit', () => {
     it('explains that message signing is unavailable without showing a password prompt', async () => {
         mount(<SignMessageForm walletId="wallet-1" onBack={() => {}} />, watcherMessaging());
 
-        expect(await screen.findByText(/watch-only wallet cannot sign messages/i)).toBeTruthy();
+        expect(await screen.findByText(/watch-only wallet can't sign messages/i)).toBeTruthy();
         expect(screen.queryByLabelText('Password')).toBeNull();
         expect(screen.queryByRole('button', { name: 'Sign message' })).toBeNull();
     });
@@ -139,7 +139,7 @@ describe('watch-only mode audit', () => {
     it('explains that transaction signing is unavailable without showing a password prompt', async () => {
         mount(<PsbtSignForm walletId="wallet-1" onBack={() => {}} />, watcherMessaging());
 
-        expect(await screen.findByText(/watch-only wallet cannot sign transactions/i)).toBeTruthy();
+        expect(await screen.findByText(/watch-only wallet can't sign transactions/i)).toBeTruthy();
         expect(screen.queryByLabelText('Password')).toBeNull();
         expect(screen.queryByRole('button', { name: /sign transaction/i })).toBeNull();
     });

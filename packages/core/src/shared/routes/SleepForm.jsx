@@ -339,7 +339,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
                 ? t("screen.SleepForm.enterAValidDurationToCalculateTheWakeBlock", {}, "Enter a valid duration to calculate the wake block.")
                 : isTick
                     ? t("screen.SleepForm.atBlockValue0OrEarlierIfTheTokenOwnerResumesIt", { value0: String(displayedResumeBlock) }, "At block {value0}, or earlier if the token owner resumes it.")
-                    : t('screen.SleepForm.addressWakeBlock', { block: String(displayedResumeBlock) }, 'Automatically at block {block}. The address cannot wake itself early.');
+                    : t('screen.SleepForm.addressWakeBlock', { block: String(displayedResumeBlock) }, "Automatically at block {block}. The address can't wake itself early.");
 
     const actionParams = useMemo(() => {
         /** @type {Record<string, string>} */
@@ -390,7 +390,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
         )) return t(
             'screen.SleepForm.invalidSourceForChain',
             { chain: descriptor.displayName || t("send.rbf.thisChain", {}, "this network") },
-            'The selected source address is not valid for {chain}.',
+            "The selected source address isn't valid for {chain}.",
         );
         if (!fromAddress.derivationPath && !fromAddress.id) return t("screen.SleepForm.theSelectedSourceAddressIsMissingItsWalletIdentifier", {}, "The selected source address is missing its wallet identifier.");
         if (isTick && sleepLocked) return t("screen.SleepForm.pauseAndResumeArePermanentlyLockedForValue0", { value0: ticker }, "Pause and resume are permanently locked for {value0}.");
@@ -418,7 +418,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
             throw new Error(t(
                 'screen.SleepForm.currentBlockRefreshFailed',
                 undefined,
-                'The current block could not be refreshed. Check your connection and try again.',
+                "The current block couldn't be refreshed. Check your connection and try again.",
             ));
         }
         const requestedChainId = chainId;
@@ -437,7 +437,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
             throw new Error(t(
                 'screen.SleepForm.currentBlockRefreshFailed',
                 undefined,
-                'The current block could not be refreshed. Check your connection and try again.',
+                "The current block couldn't be refreshed. Check your connection and try again.",
             ));
         }
     }
@@ -709,7 +709,7 @@ export function SleepForm({ walletId, onBack, mode, initialChainId, initialTick,
         ? t(
             'screen.SleepForm.tokenStateReadFailed',
             undefined,
-            'Could not read the token\'s current state. Try again in a moment.',
+            "Couldn't read the token's current state. Try again in a moment.",
         )
         : null;
     const header = (

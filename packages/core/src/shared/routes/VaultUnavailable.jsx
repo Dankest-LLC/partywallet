@@ -187,7 +187,7 @@ export function VaultUnavailable({ kind, onRetry, wipe = wipeWalletStorage }) {
             setRetryError(t(
                 'screen.pinned20b.retryFailed',
                 undefined,
-                'Could not try again. Check your connection, then retry.',
+                "Couldn't try again. Check your connection, then retry.",
             ));
             return false;
         }

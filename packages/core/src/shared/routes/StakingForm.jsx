@@ -1138,7 +1138,7 @@ export function StakingForm({
                     setPrefillError(t(
                         'screen.StakingForm.activeDelegationUnknown',
                         undefined,
-                        'Could not verify which delegation is currently active. Enter the signing public key manually.',
+                        "Couldn't verify which delegation is currently active. Enter the signing public key manually.",
                     ));
                     return;
                 }
@@ -1321,7 +1321,7 @@ export function StakingForm({
                 return [t(
                     'screen.StakingForm.stakeLockedUntilBlock',
                     { height: formatWithThousands(String(selectedUnlockHeight)) },
-                    'This stake cannot be unstaked until block {height}.',
+                    "This stake can't be unstaked until block {height}.",
                 )];
             }
         }
@@ -1346,7 +1346,7 @@ export function StakingForm({
             descriptor.coin,
             descriptor.networkKind,
         )) {
-            return [t('screen.ControllerBindForm.sourceInvalid', undefined, 'The selected source address is not valid for this network.'), 'from'];
+            return [t('screen.ControllerBindForm.sourceInvalid', undefined, "The selected source address isn't valid for this network."), 'from'];
         }
         const pk = signingPubkey.trim();
         if (!pk) {
