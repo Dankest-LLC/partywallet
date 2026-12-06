@@ -81,6 +81,7 @@ final class WatchPrefsTests: XCTestCase {
     }
 
     func testProductionSuiteUsesTheWatchAppGroup() {
-        XCTAssertEqual(WatchPrefs.appGroup, "group.io.xchain.wallet.ios.watch")
+        // PartyWallet fork seam: Expect the PartyWallet watch app group.
+        XCTAssertEqual(WatchPrefs.appGroup, "group.io.partywallet.app.watch")
     }
 }

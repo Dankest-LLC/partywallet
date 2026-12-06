@@ -14,12 +14,12 @@ describe('PartyWallet upstream expectation catalog', () => {
         )).map(([reason, entries]) => [reason, entries.length]));
 
         expect(new Set(keys).size).toBe(keys.length);
-        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(1501);
+        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(1503);
         expect(counts).toEqual({
             'PartyWallet parity row H1 intentionally hides XChain fee controls and Dogecoin replace-by-fee.': 18,
             'PartyWallet parity row FX25 intentionally explains that Counterparty refuses issuance changes after a description lock.': 1,
             'PartyWallet parity row FX15 intentionally labels protocol fees with Counterparty and Dogeparty assets.': 39,
-            'PartyWallet parity row FX16 intentionally omits the unsupported Automatic Donations onboarding notice.': 26,
+            'PartyWallet parity row FX16 intentionally omits the unsupported Automatic Donations onboarding notice.': 28,
             'PartyWallet parity row H2 intentionally removes XChain-only lock controls.': 12,
             'PartyWallet parity row H3 intentionally removes XChain-only mint controls.': 35,
             'PartyWallet parity row H5 intentionally removes unsupported sweep choices.': 3,
