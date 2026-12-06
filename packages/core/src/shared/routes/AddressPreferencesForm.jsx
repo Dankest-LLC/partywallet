@@ -21,7 +21,7 @@
 
 import { userFacingMessage } from '../utils/userFacingMessage.js';
 import { useEffect, useRef, useState, useMemo } from 'react';
-import { Button, Checkbox, Icon, InfoTip, ListPage, PageHeader, IconSelect, Screen, StatusMessage } from '@xchain-wallet/core/ui';
+import { Button, Checkbox, FieldNote, Icon, InfoTip, ListPage, PageHeader, IconSelect, Screen, StatusMessage } from '@xchain-wallet/core/ui';
 import { registry as registryLib } from '@xchain-wallet/core';
 // The Wallet Form Standard frame. Its
 // FormSection is the collapsible standard one, not ui/FormSection.jsx.
@@ -38,6 +38,14 @@ import { ResultScreen } from '../components/ResultScreen.jsx';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/addressPreferences.js';
 import '../../i18n/locales/en/components.js';
+import '../../i18n/locales/en/common.js';
+import '../../i18n/locales/en/composeMessage.js';
+import '../../i18n/locales/en/send.js';
+import '../../i18n/locales/en/addressList.js';
+import '../../i18n/locales/en/routes.js';
+import '../../i18n/locales/en/screens/g02b.js';
+import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/pinned22.js';
 import { nativeFeeForFeelessAction } from '../../flows/feeBearingActions.js';
 import { useActionForm } from '../hooks/useActionForm.js';
 import { useOwnerActionLane } from '../hooks/useOwnerActionLane.js';
@@ -96,7 +104,7 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
         initialChainId,
         initialFromAddress: address,
         lockedToken: true,
-        noAddressMessage: 'This wallet has no addresses on this network.',
+        noAddressMessage: t('screen.AddressPreferencesForm.noAddresses', undefined, 'This wallet has no addresses on this network.'),
     });
 
     const coinTicker = descriptor ? PROTOCOL_COIN_TICKER[descriptor.coin] : '';
@@ -185,7 +193,7 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
                     setDispPref(Number(prefs.dispenserPreference) === 2 ? '2' : '1');
                 }
             })
-            .catch((err) => { if (!cancelled) setCurrentError(userFacingMessage(err, 'Could not load current preferences.')); });
+            .catch((err) => { if (!cancelled) setCurrentError(userFacingMessage(err, t('screen.AddressPreferencesForm.loadCurrentFailed', undefined, "Couldn't load current preferences."))); });
         return () => { cancelled = true; };
     }, [messaging, chainId, editedAddress, demoGuard.blocked]);
 
@@ -244,7 +252,7 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
     function refuseMemo(value) {
         const trimmedMemo = value.trim();
         if (trimmedMemo.includes('|') || trimmedMemo.includes(';')) {
-            setFormError('Memo cannot contain "|" or ";".');
+            setFormError(t('screen.pinned22.memoDelimiter', undefined, "Memo can't contain \"|\" or \";\"."));
             markError('memo');
             return true;
         }
@@ -281,11 +289,11 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
                 setDispPref(Number(fresh.dispenserPreference) === 2 ? '2' : '1');
             }
             setReviewBaseline(fresh);
-            setStage('review');
+            setStage('review'); // i18n-ignore: internal state
         } catch (err) {
-            const lead = explorerReadFailure(err, 'load the current preferences')?.message
-                || "Couldn't load the current preferences. Try again in a moment.";
-            setFormError(lead + ' Review needs a live read, because every write resets all three preferences.');
+            const lead = explorerReadFailure(err, t('screen.AddressPreferencesForm.loadCurrentAction', undefined, 'load the current preferences'))?.message
+                || t('screen.AddressPreferencesForm.loadCurrentRetry', undefined, "Couldn't load the current preferences. Try again in a moment.");
+            setFormError(t('screen.AddressPreferencesForm.liveReadRequired', { lead }, '{lead} Review needs a live read, because every write resets all three preferences.'));
             // The raw failure goes in the notice's collapsed Technical details,
             // redacted as every diagnostic text is before it reaches the DOM.
             setFormErrorDetail(typeof err?.message === 'string' && err.message.trim()
@@ -298,7 +306,7 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
     async function handleSubmit(event) {
         event.preventDefault();
         if (stage === 'submitting' || ownerLane.composing) return;
-        setStage('submitting');
+        setStage('submitting'); // i18n-ignore: internal state
         setSubmitError(null);
         try {
             const res = await ownerLane.run({
@@ -310,38 +318,43 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
                 submitExtra: { params: actionParams },
             });
             setResult(res);
-            setStage('done');
+            setStage('done'); // i18n-ignore: internal state
         } catch (err) {
             if (isUserRejection(err)) {
-                setStage('review');
+                setStage('review'); // i18n-ignore: internal state
                 return;
             }
             const isBadPassword = err?.name === 'InvalidPasswordError';
             setSubmitError(
                 isBadPassword
-                    ? 'Incorrect password.'
+                    ? t('composeMessage.incorrectPassword', undefined, 'Incorrect password.')
                     : submitFailureMessage(err, {
                         chainId,
                         coinTicker,
                         mandatory: nativeFee.mandatory,
-                        fallback: humanizeError(err, 'address preferences').message,
+                        fallback: humanizeError(err, t('screen.AddressPreferencesForm.resultWhat', undefined, 'address preferences')).message,
                     }),
             );
-            setStage('review');
+            setStage('review'); // i18n-ignore: internal state
         }
     }
 
     function handleBuildAnother() {
         setResult(null);
         setSubmitError(null);
-        setStage('form');
+        setStage('form'); // i18n-ignore: internal state
     }
 
     const header = (
         <PageHeader
             nested={stage === 'review'}
-            onBack={stage === 'review' ? () => setStage('form') : onBack}
-            title={stage === 'review' || stage === 'submitting' ? 'Review Preferences' : 'Address Preferences'}
+            onBack={stage === 'review' ? () => {
+                // i18n-ignore: internal state
+                setStage('form');
+            } : onBack}
+            title={stage === 'review' || stage === 'submitting'
+                ? t('screen.AddressPreferencesForm.reviewTitle', undefined, 'Review Preferences')
+                : t('screen.AddressPreferencesForm.title', undefined, 'Address Preferences')}
         />
     );
     const wrap = (children) => (
@@ -358,7 +371,7 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
         );
     }
     if (!addressesByChain || !chainId || !fromAddress) {
-        return wrap(<ListPage><p className={styles.hint}>Loading…</p></ListPage>);
+        return wrap(<ListPage><p className={styles.hint}>{t('common.loading', undefined, 'Loading…')}</p></ListPage>);
     }
 
     if (ownerLane.open) {
@@ -387,7 +400,7 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
                 <ResultScreen
                     state="signed-not-broadcast"
                     onDone={onBack}
-                    what="address preferences"
+                    what={t('screen.AddressPreferencesForm.resultWhat', undefined, 'address preferences')}
                     unsaved={result?.unsaved}
                 />,
             );
@@ -399,18 +412,18 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
         }
         return wrap(
             <ListPage>
-                <h2 className={styles.successTitle}>Preferences written</h2>
+                <h2 className={styles.successTitle}>{t('screen.AddressPreferencesForm.written', undefined, 'Preferences written')}</h2>
                 <p className={styles.hint}>
-                    They take effect once the transaction confirms and indexes valid.
+                    {t('screen.AddressPreferencesForm.writtenBody', undefined, 'They take effect once the transaction confirms and indexes valid.')}
                 </p>
                 {txid ? (
                     <>
-                        <p className={styles.successLabel}>Transaction ID</p>
+                        <p className={styles.successLabel}>{t('send.txid', undefined, 'Transaction ID')}</p>
                         <code className={styles.txid}>{txid}</code>
                     </>
                 ) : null}
                 <div className={styles.actions}>
-                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button>
+                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done', undefined, 'Done')}</Button>
                 </div>
             </ListPage>,
         );
@@ -431,7 +444,11 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
                 onAcknowledge={() => {}}
                 canApprove={stage === 'review' && !ownerLane.composing}
                 onApprove={() => handleSubmit({ preventDefault() {} })}
-                onReject={() => { setSubmitError(null); setStage('form'); }}
+                onReject={() => {
+                    setSubmitError(null);
+                    // i18n-ignore: internal state
+                    setStage('form');
+                }}
                 decoded={null}
                 chainLabel={descriptor?.displayName || chainId}
                 screenVariant={variant}
@@ -450,12 +467,14 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
                     facts: [
                         ...rows.map((row) => ({
                             label: row.label,
-                            value: row.changed ? `${row.value} - changed` : `${row.value} (unchanged)`,
+                            value: row.changed
+                                ? t('screen.AddressPreferencesForm.changedValue', { value: row.value }, '{value} - changed')
+                                : t('screen.AddressPreferencesForm.unchangedValue', { value: row.value }, '{value} (unchanged)'),
                         })),
-                        ...(memo.trim() ? [{ label: 'Memo', value: memo.trim() }] : []),
+                        ...(memo.trim() ? [{ label: t('send.memo', undefined, 'Memo'), value: memo.trim() }] : []),
                     ],
                     notice: writesLegacyPreferences
-                        ? 'All three preferences are written together. Unchanged values are re-written with their current setting.'
+                        ? t('screen.AddressPreferencesForm.reviewNotice', undefined, 'All three preferences are written together. Unchanged values are re-written with their current setting.')
                         : 'The incoming memo requirement is written for this address.',
                 }}
                 networkFee={feeEstimate?.coinAmount ? {
@@ -469,7 +488,7 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
         return (
             <OwnAddressPickerScreen
                 variant={variant}
-                title="From Address"
+                title={t('send.fromAddress', undefined, 'From Address')}
                 walletId={walletId}
                 chainId={chainId}
                 onChainChange={(cid) => { setChainId(cid); setFromAddressId(null); resetForNewAddress(); }}
@@ -494,16 +513,16 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
     return wrap(
         <FormFrame
             demoGuard={demoGuard}
-            label="Address preferences"
+            label={t('screen.AddressPreferencesForm.formLabel', undefined, 'Address preferences')}
             onSubmit={handleReview}
             status={formError ? (
                 <StatusMessage variant="error" details={formErrorDetail || undefined}>{formError}</StatusMessage>
             // PartyWallet fork seam: Keep read failures visible when legacy controls are hidden.
-            ) : currentError ? (
+            ) : currentError && !partyFieldShown('address-preferences', 'protocolFeeHandling', chainId) ? (
                 <StatusMessage variant="error">{currentError}</StatusMessage>
             ) : null}
             action={(
-                <FormAction icon={<Icon.PencilIcon />}>Update Preferences</FormAction>
+                <FormAction icon={<Icon.PencilIcon />}>{t('screen.AddressPreferencesForm.updatePreferences', undefined, 'Update Preferences')}</FormAction>
             )}
             from={(
                 <FromSection
@@ -519,8 +538,8 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
                     networkHelp={t('addressPreferences.networkHelp')}
                     address={fromAddress.address}
                     onOpenPicker={() => setSourcePickerOpen(true)}
-                    pickerLabel="Choose source address"
-                    addressHelp="The address whose preferences you set. It sends this action and pays the network fee. Once written, its preferences are visible to the whole network."
+                    pickerLabel={t('send.source.choose', undefined, 'Choose source address')}
+                    addressHelp={t('screen.AddressPreferencesForm.addressHelp', undefined, 'The address whose preferences you set. It sends this action and pays the network fee. Once written, its preferences are visible to the whole network.')}
                 />
             )}
             fee={(
@@ -540,21 +559,26 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
             {partyFieldShown('address-preferences', 'protocolFeeHandling', chainId) ? (
                 <FormSection
                     id="protocol-fee"
-                    title="Protocol Fee Handling"
+                    title={t('screen.AddressPreferencesForm.protocolFeeHandlingTitle', undefined, 'Protocol Fee Handling')}
                     icon={Icon.CoinsIcon}
                     {...formSections.bind('protocolFee')}
-                    summary={feePref === '1' ? 'Destroy' : 'Donate (default)'}
+                    summary={feePref === '1'
+                        ? t('routes.manageToken.destroy', undefined, 'Destroy')
+                        : t('screen.AddressPreferencesForm.donateDefault', undefined, 'Donate (default)')}
                 >
+                    {currentError ? (
+                        <FieldNote variant="error">{currentError}</FieldNote>
+                    ) : null}
                     {/* The choices below start at this address's current settings, so
                         there is no separate "Currently on the network" line. */}
                     <IconSelect
-                        label="How the protocol fee is handled"
-                        help="When this address pays a protocol fee, donate it to protocol development (the default) or destroy it, which removes it from supply for good."
+                        label={t('screen.AddressPreferencesForm.protocolFeeHandling', undefined, 'How the protocol fee is handled')}
+                        help={t('screen.AddressPreferencesForm.protocolFeeHelp', undefined, 'When this address pays a protocol fee, donate it to protocol development (the default) or destroy it, which removes it from supply for good.')}
                         value={feePref}
                         onChange={pick('fee', setFeePref)}
                         options={[
-                            { value: '2', label: 'Donate to protocol development', icon: <Icon.HandshakeIcon /> },
-                            { value: '1', label: 'Destroy (reduces supply)', icon: <Icon.TrashIcon /> },
+                            { value: '2', label: t('screen.AddressPreferencesForm.donate', undefined, 'Donate to protocol development'), icon: <Icon.HandshakeIcon /> },
+                            { value: '1', label: t('screen.AddressPreferencesForm.destroyReducesSupply', undefined, 'Destroy (reduces supply)'), icon: <Icon.TrashIcon /> },
                         ]}
                     />
                 </FormSection>
@@ -562,35 +586,39 @@ export function AddressPreferencesForm({ walletId, chainId: initialChainId, addr
 
             <FormSection
                 id="incoming"
-                title="Incoming Sends"
+                title={t('screen.AddressPreferencesForm.incomingSendsTitle', undefined, 'Incoming Sends')}
                 icon={Icon.IncomingIcon}
                 {...formSections.bind('incoming')}
-                summary={requireMemo ? 'Memo required' : 'Any send'}
+                summary={requireMemo
+                    ? t('screen.AddressPreferencesForm.memoRequired', undefined, 'Memo required')
+                    : t('screen.AddressPreferencesForm.anySend', undefined, 'Any send')}
             >
-                <p className={styles.hint}>Useful for an exchange or service that tells customers apart by memo.</p>
+                <p className={styles.hint}>{t('screen.AddressPreferencesForm.incomingSendsHint', undefined, 'Useful for an exchange or service that tells customers apart by memo.')}</p>
                 <IconSelect
-                    label="Require memo on incoming sends"
-                    help="With Yes, the network refuses any send to this address that carries no memo."
+                    label={t('screen.AddressPreferencesForm.requireMemo', undefined, 'Require memo on incoming sends')}
+                    help={t('screen.AddressPreferencesForm.requireMemoHelp', undefined, 'With Yes, the network refuses any send to this address that carries no memo.')}
                     value={requireMemo ? 'yes' : 'no'}
                     onChange={(v) => pick('requireMemo', setRequireMemo)(v === 'yes')}
                     options={[
-                        { value: 'no', label: 'No', icon: <Icon.ThumbsDownIcon /> },
-                        { value: 'yes', label: 'Yes', icon: <Icon.ThumbsUpIcon /> },
+                        { value: 'no', label: t('screen.AddressPreferencesForm.no', undefined, 'No'), icon: <Icon.ThumbsDownIcon /> },
+                        { value: 'yes', label: t('screen.AddressPreferencesForm.yes', undefined, 'Yes'), icon: <Icon.ThumbsUpIcon /> },
                     ]}
                 />
             </FormSection>
 
             {/* PartyWallet fork seam: Hide dispenser permissions where the protocol refuses them. */}
             {partyFieldShown('address-preferences', 'dispenserPermissions', chainId) ? (
-                <FormSection id="dispensers" title="Dispensers" icon={Icon.DollarIcon} {...formSections.bind('dispensers')} summary={dispPref === '2' ? 'Anyone' : 'Only me'}>
+                <FormSection id="dispensers" title={t('addressList.detail.dispensers', undefined, 'Dispensers')} icon={Icon.DollarIcon} {...formSections.bind('dispensers')} summary={dispPref === '2'
+                    ? t('screen.CoSignerPolicyEditor.anyone', undefined, 'Anyone')
+                    : t('screen.AddressPreferencesForm.onlyMe', undefined, 'Only me')}>
                     <IconSelect
-                        label="Who may open dispensers"
-                        help="By default only this address can open a dispenser that sells from its balance. Allowing anyone lets other addresses open a dispenser funded by this address."
+                        label={t('screen.AddressPreferencesForm.whoMayOpenDispensers', undefined, 'Who may open dispensers')}
+                        help={t('screen.AddressPreferencesForm.dispensersHelp', undefined, 'By default only this address can open a dispenser that sells from its balance. Allowing anyone lets other addresses open a dispenser funded by this address.')}
                         value={dispPref}
                         onChange={pick('dispenser', setDispPref)}
                         options={[
-                            { value: '2', label: 'Anyone', icon: <Icon.UsersIcon /> },
-                            { value: '1', label: 'Only me', icon: <Icon.UserIcon /> },
+                            { value: '2', label: t('screen.CoSignerPolicyEditor.anyone', undefined, 'Anyone'), icon: <Icon.UsersIcon /> },
+                            { value: '1', label: t('screen.AddressPreferencesForm.onlyMe', undefined, 'Only me'), icon: <Icon.UserIcon /> },
                         ]}
                     />
                 </FormSection>
@@ -618,19 +646,19 @@ function writtenRows(params, baseline, chainId) {
     const dispNow = Number(base.dispenserPreference);
     return [
         ...(partyFieldShown('address-preferences', 'protocolFeeHandling', chainId) ? [{
-            label: 'Protocol fee handling',
+            label: t('screen.AddressPreferencesForm.protocolFeeHandlingSummary', undefined, 'Protocol fee handling'),
             value: feePreferenceLabel(params.FEE_PREFERENCE),
             // 0 and 2 share an effect, so rewriting a 0 as explicit 2 is not a change.
             changed: Number(params.FEE_PREFERENCE) !== (feeNow === 0 ? 2 : feeNow)
                 && Number(params.FEE_PREFERENCE) !== feeNow,
         }] : []),
         {
-            label: 'Incoming sends',
+            label: t('addressList.detail.incomingSends', undefined, 'Incoming sends'),
             value: requireMemoLabel(params.REQUIRE_MEMO),
             changed: Number(params.REQUIRE_MEMO) !== memoNow,
         },
         ...(partyFieldShown('address-preferences', 'dispenserPermissions', chainId) ? [{
-            label: 'Dispensers',
+            label: t('addressList.detail.dispensers', undefined, 'Dispensers'),
             value: dispenserPreferenceLabel(params.DISPENSER_PREFERENCE),
             changed: Number(params.DISPENSER_PREFERENCE) !== dispNow,
         }] : []),

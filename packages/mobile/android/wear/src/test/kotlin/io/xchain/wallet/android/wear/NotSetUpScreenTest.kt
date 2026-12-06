@@ -36,13 +36,14 @@ class NotSetUpScreenTest {
     fun opensPhoneFromInitialPrompt() {
         var opens = 0
         activity.setContent {
+            // PartyWallet fork seam: Exercise the branded phone handoff prompt.
             NotSetUpScreen(
-                message = "Open XChain Wallet on your phone",
+                message = "Open PartyWallet on your phone",
                 action = "Open on phone",
             ) { opens++ }
         }
 
-        compose.onNodeWithText("Open XChain Wallet on your phone").assertIsDisplayed()
+        compose.onNodeWithText("Open PartyWallet on your phone").assertIsDisplayed()
         compose.onNodeWithText("Open on phone").performClick()
         compose.runOnIdle { assertEquals(1, opens) }
     }

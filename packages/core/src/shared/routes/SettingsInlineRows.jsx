@@ -45,6 +45,7 @@ import {
     persistActiveNetwork,
 } from '../utils/activeNetworkSwitch.js';
 import { userFacingMessage } from '../utils/userFacingMessage.js';
+import { setImportPlan } from '../utils/contactImportSession.js';
 import inlineStyles from '../components/settings/SettingsInlineRow.module.css';
 import {
     clearBiometricCredential,
@@ -55,10 +56,22 @@ import { t } from '../../i18n/index.js';
 import { getNativePlugin, nativePlatformName } from '../nativeShell.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/ui.js';
+import '../../i18n/locales/en/screens/g13.js';
+import '../../i18n/locales/en/screens/pinned13.js';
 
 // A row's own entry (title, short line, help) comes from Settings.jsx; a
 // row drawn without one, as the route render sweeps do, still renders.
 const EMPTY_ROW = Object.freeze({ id: '', title: '', line: '' });
+const BIOMETRIC_CHECK_FAILED = t(
+    'screen.BiometricRow.checkFailed',
+    undefined,
+    "Couldn't check biometric unlock on this device.",
+);
+const settingUpdateFailed = (title) => t(
+    'screen.NotificationsSection.updateFailed',
+    { title },
+    "Couldn't update {title}. Try again.",
+);
 
 const readRegistered = () => { try { return isBiometricRegistered(); } catch { return false; } };
 
@@ -93,7 +106,7 @@ export function BiometricInlineRow({ row = EMPTY_ROW, leading }) {
                 setRegistered(readRegistered());
             }).catch(() => {
                 if (!cancelled && mine === generation) {
-                    setDescription({ supported: false, reason: 'Could not check biometric unlock on this device.', mechanism: 'device unlock', wrapNote: '' });
+                    setDescription({ supported: false, reason: BIOMETRIC_CHECK_FAILED, mechanism: 'device unlock', wrapNote: '' });
                 }
             });
         };
@@ -127,7 +140,7 @@ export function BiometricInlineRow({ row = EMPTY_ROW, leading }) {
     let help = row.help;
     if (description === null) line = t('settings.biometric.checkingThisDevice');
     else if (!supported) {
-        line = 'Not available on this device';
+        line = t("screen.SettingsInlineRows.notAvailableOnThisDevice", {}, "Not available on this device");
         help = `${row.help || ''} ${description.reason || ''}`.trim();
     }
     return (
@@ -157,7 +170,13 @@ export function BiometricInlineRow({ row = EMPTY_ROW, leading }) {
  * CSV) and the import runs here, behind the replace confirmation.
  */
 export function ContactsImportInlineRow({ row = EMPTY_ROW, leading }) {
-    const transfer = useContactsTransfer({ readCount: false });
+    const transfer = useContactsTransfer({
+        readCount: false,
+        onVcardPlan: (result) => {
+            setImportPlan(result);
+            row.onOpenReview?.();
+        },
+    });
     const inputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
     const hasMessage = Boolean(transfer.importResult || transfer.error || transfer.confirmDialog.request);
     return (
@@ -239,7 +258,7 @@ export function NotificationsPermissionInlineRow({ row = EMPTY_ROW, leading, set
         try {
             await update({ notifications: { desktop: next } });
         } catch (err) {
-            setSaveError('Could not save this setting. Try again.');
+            setSaveError(t('settings.saveFailed', {}, "Couldn't save this setting. Try again."));
             // eslint-disable-next-line no-console
             console.error('notifications.desktop update failed:', err);
         }
@@ -302,7 +321,7 @@ export function NotificationEventInlineRow({ row = EMPTY_ROW, leading, settings,
                 try {
                     await update({ notifications: { [row.flagKey]: next } });
                 } catch (err) {
-                    setError(`Could not update ${row.title.toLowerCase()}. Try again.`);
+                    setError(settingUpdateFailed(row.title.toLowerCase()));
                     // eslint-disable-next-line no-console
                     console.error(`notifications.${row.flagKey} update failed:`, err);
                 }

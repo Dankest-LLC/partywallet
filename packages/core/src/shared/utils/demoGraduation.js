@@ -181,7 +181,7 @@ export async function exitDemoWallet({
     reload = defaultReload,
 }) {
     if (typeof walletId !== 'string' || walletId.length === 0) {
-        throw new Error('exitDemoWallet: walletId is required');
+        throw new Error(/* i18n-ignore: developer-only diagnostic */ 'exitDemoWallet: walletId is required');
     }
     let removeError = null;
     try {
@@ -206,12 +206,12 @@ export async function exitDemoWallet({
     // only the wipe remains.
     if (removeError && remaining !== 'empty') throw removeError;
     if (remaining === 'unknown') {
-        throw new Error('Could not verify that the demo wallet was removed. Try again.');
+        throw new Error(/* i18n-ignore: developer-only diagnostic */ 'Could not verify that the demo wallet was removed. Try again.');
     }
     if (remaining === 'occupied') {
         const nextWallet = remainingWallets.find((wallet) => wallet?.id && wallet.id !== walletId);
         if (!nextWallet) {
-            throw new Error('Could not select a wallet after removing the demo. Try again.');
+            throw new Error(/* i18n-ignore: developer-only diagnostic */ 'Could not select a wallet after removing the demo. Try again.');
         }
         clearDemoWalletId();
         clearLastView(walletId);

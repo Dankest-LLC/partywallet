@@ -12,7 +12,15 @@ const modules = import.meta.glob(
     ['./*.js', '!./index.js'],
     { eager: true, import: 'default' },
 );
+const screenModules = import.meta.glob('./screens/*.js', {
+    eager: true,
+    import: 'default',
+});
 
-const ko = Object.assign({}, ...Object.values(modules));
+const ko = Object.assign(
+    {},
+    ...Object.values(modules),
+    ...Object.values(screenModules),
+);
 
 export default ko;

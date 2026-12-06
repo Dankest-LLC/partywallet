@@ -77,6 +77,7 @@ const formPath = join(sharedRoutes, 'AirdropForm.jsx');
 assert.ok(existsSync(formPath), 'AirdropForm.jsx exists');
 
 const src = readFileSync(formPath, 'utf8');
+const screenCopy = readFileSync(join(core, 'src', 'i18n', 'locales', 'en', 'screens', 'g02b.js'), 'utf8');
 
 // --- 1. Single-component export ---------------------------------------
 
@@ -133,8 +134,10 @@ assert.ok(/parseCsvEntries\(text\)/.test(src),
     'recipientsDrop retains CSV source lines while filling the recipients textarea');
 assert.ok(/\{\.\.\.recipientsDrop\.rootProps\}/.test(src),
     'recipientsDrop.rootProps spreads onto the recipients label so the drop target is visible');
-assert.ok(/recipientsDrop\.isDragOver\s*\?\s*'Drop the CSV \/ TXT file here'/.test(src),
+assert.ok(/recipientsDrop\.isDragOver\s*\?\s*t\('screen\.AirdropForm\.dropFileHere'/.test(src),
     'placeholder copy flips while a drag is in flight');
+assert.match(screenCopy, /"screen\.AirdropForm\.dropFileHere": "Drop the CSV \/ TXT file here"/,
+    'the drag-in-flight placeholder keeps its English copy');
 
 // --- 5. Polling loop visibility gate + interval -----------------------
 

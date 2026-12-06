@@ -2,7 +2,26 @@
 // Copyright © 2025–2026 Dankest, LLC
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../../../packages/core/src/flows/buildGuards/ownSpend.js',
+    async () => (await import('../buildGuards/guardStubs.js')).ownSpendStub());
+vi.mock('../../../../packages/core/src/flows/buildGuards/multipartPiece.js',
+    async () => (await import('../buildGuards/guardStubs.js')).multipartPieceStub());
+
+const { assertCarrierBinding, assertPhaseFundingBound, carrierActions } = vi.hoisted(() => ({
+    assertCarrierBinding: vi.fn(),
+    assertPhaseFundingBound: vi.fn(),
+    carrierActions: new Map(),
+}));
+
+vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({
+    assertCarrierBinding, assertPhaseFundingBound,
+}));
+vi.mock('xchain-sdk/src/carrier/bind_reveal_inputs.js', () => ({
+    assertRevealInputsBound: vi.fn(),
+}));
+
 import { defaultRegistry } from '../../../../packages/core/src/registry/index.js';
 import {
     handleLargeMultiSendList,
@@ -65,6 +84,7 @@ function fakeRuntime() {
             }
             const psbt = `action-psbt-${composed.size}`;
             composed.set(psbt, request.data);
+            carrierActions.set(psbt, request.data);
             return { psbt, encoding: 'OP_RETURN' };
         }),
         broadcastTx: vi.fn(async (hex) => {
@@ -82,11 +102,7 @@ function fakeRuntime() {
     const sdk = {
         encoder,
         wallet: { decomposePsbt: vi.fn(() => ({ inputs: [{}], outputs: [] })) },
-        decoder: {
-            assertCarrierBinding: vi.fn(({ psbt, actionString }) => {
-                if (composed.get(psbt) !== actionString) throw new Error('carrier mismatch');
-            }),
-        },
+        decoder: {},
         transaction: vi.fn(async (txid) => (
             network.has(txid) ? { block_index: 10 } : null
         )),
@@ -138,6 +154,14 @@ function backgroundHost(vault) {
 }
 
 describe('large multi-send host routes', () => {
+    beforeEach(() => {
+        carrierActions.clear();
+        assertCarrierBinding.mockReset();
+        assertCarrierBinding.mockImplementation(({ psbt, actionString }) => {
+            if (carrierActions.get(psbt) !== actionString) throw new Error('carrier mismatch');
+        });
+    });
+
     it('plans, stores, signs and broadcasts a start through the real flow modules', async () => {
         const h = harness();
         const result = await handleLargeMultiSendStart(request(), h.deps);
@@ -162,7 +186,7 @@ describe('large multi-send host routes', () => {
 
     it('lists only unfinished jobs for the requested wallet', async () => {
         const h = harness();
-        h.sdk.decoder.assertCarrierBinding.mockImplementation(() => {
+        assertCarrierBinding.mockImplementation(() => {
             throw new Error('changed carrier');
         });
         const { jobId } = await handleLargeMultiSendStart(request(), h.deps);
@@ -195,6 +219,30 @@ describe('large multi-send host routes', () => {
         expect(status.batches).toEqual([
             { index: 0, state: 'confirmed', txids: ['txid-action-psbt-0'] },
         ]);
+    });
+
+    it('joins a resume to the run already going for that job instead of starting a second', async () => {
+        const h = harness();
+        let release;
+        const held = new Promise((resolve) => { release = resolve; });
+        const sign = h.signer.signPsbt.getMockImplementation();
+        let holding = false;
+        h.signer.signPsbt.mockImplementation(async (input) => {
+            if (input.psbtHex.startsWith('action-psbt') && !holding) {
+                holding = true;
+                await held;
+            }
+            return sign(input);
+        });
+        const started = handleLargeMultiSendStart(request(), h.deps);
+        await vi.waitFor(() => expect(holding).toBe(true));
+        const { jobs: [{ jobId }] } = await handleLargeMultiSendList({ walletId: 'wallet-1' }, h.deps);
+
+        const resumed = handleLargeMultiSendResume({ walletId: 'wallet-1', jobId }, h.deps);
+        release();
+        await expect(Promise.all([started, resumed])).resolves.toEqual([{ jobId }, { jobId }]);
+        expect(h.signer.signPsbt).toHaveBeenCalledTimes(2);
+        expect(h.broadcasts).toEqual(['signed-funding-psbt', 'signed-action-psbt-0']);
     });
 
     it('dispatches largeMultiSend.list through the real background host', async () => {

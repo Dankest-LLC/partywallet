@@ -25,6 +25,11 @@ import {
     cspMetaTag,
     metaContentSecurityPolicyFor,
 } from '../../../packages/web/src/csp.js';
+// PartyWallet fork seam: derive protocol and custom-server origins from the fork registry.
+import {
+    PARTY_CONNECT_SOURCES,
+    PARTY_CUSTOM_CONNECT_SOURCES,
+} from '../../../packages/party/src/sdk/connectSources.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const wsRoot = join(here, '..', '..', '..');
@@ -67,22 +72,18 @@ const EXPECTED_DIRECTIVES = {
     'font-src': ["'self'", 'data:'],
     'connect-src': [
         "'self'",
-        'https://explorer.xchain.io',
-        'https://encoder.xchain.io',
-        'https://hub.xchain.io',
         'https://api.coingecko.com',
+        'https://api.kraken.com',
         'https://ipfs.io',
         'https://arweave.net',
-        // PartyWallet fork seam: pin the PartyWallet update host.
         'https://releases.partywallet.io',
         'http://localhost:18080',
         'http://localhost:3023',
         'http://localhost:10000',
         'http://localhost:3123',
-        'http://localhost:3223',
         'http://localhost:3005',
-        'wss://explorer.xchain.io',
         'ws://localhost:18080',
+        ...PARTY_CONNECT_SOURCES,
     ],
     'worker-src': ["'self'"],
     'object-src': ["'none'"],
@@ -94,13 +95,14 @@ const EXPECTED_DIRECTIVES = {
 const EXPECTED_BUILD_META_CONNECT_SOURCES = [
     "'self'",
     'https:',
+    'wss:',
     'http://localhost:18080',
     'http://localhost:3023',
     'http://localhost:10000',
     'http://localhost:3123',
-    'http://localhost:3223',
     'http://localhost:3005',
     'ws://localhost:18080',
+    ...PARTY_CUSTOM_CONNECT_SOURCES.filter((source) => source.startsWith('http://')),
 ];
 
 const shipped = parsePolicy(CONTENT_SECURITY_POLICY);
@@ -138,13 +140,13 @@ assert.doesNotMatch(
     /'unsafe-eval'/,
     'no unsafe-eval anywhere (argon2id is pure JS, no wasm-unsafe-eval needed)',
 );
-assert.ok(
-    shipped['connect-src'].every((source) => !source.includes('*')),
-    'connect-src contains no wildcard hosts or ports',
-);
-assert.ok(
-    shipped['connect-src'].every((source) => source !== 'https:' && source !== 'wss:'),
-    'connect-src contains no scheme-wide sources',
+// PartyWallet fork seam: permit only the exact custom-server widenings declared by the fork.
+assert.deepEqual(
+    shipped['connect-src'].filter((source) => (
+        source.includes('*') || source === 'https:' || source === 'wss:'
+    )),
+    PARTY_CUSTOM_CONNECT_SOURCES,
+    'connect-src broad sources are exactly the PartyWallet custom-server allowances',
 );
 
 const sourceScripts = [...indexSrc.matchAll(/<script\b[^>]*>/gi)].map((match) => match[0]);
@@ -179,7 +181,7 @@ const buildMetaShipped = parsePolicy(buildMetaContentSecurityPolicyFor());
 assert.deepEqual(
     buildMetaShipped,
     { ...metaShipped, 'connect-src': EXPECTED_BUILD_META_CONNECT_SOURCES },
-    'the built meta changes only connect-src to HTTPS plus the fixed local sources',
+    'the built meta changes only connect-src to HTTPS/WSS plus the fixed local sources',
 );
 
 // --- 3. vite.config wires the injector, build-only -----------------------
@@ -225,7 +227,7 @@ const firstMainImport = mainSrc.match(/^import .*;$/m)?.[0];
 assert.equal(firstMainImport, "import './bootCsp.js';", 'boot CSP is the first web entry import');
 assert.match(
     hostBridgeSrc,
-    /type === 'settings\.update'[\s\S]*?hasOwnProperty\.call\(patch, 'sdkEndpoints'\)[\s\S]*?saveBootCspSettings\(response\.result\)[\s\S]*?location\?\.reload/,
+    /function applyEndpointSettingsUpdate\(\{[\s\S]*?reload = globalThis\.location\?\.reload\?\.bind\(globalThis\.location\)[\s\S]*?type !== 'settings\.update'[\s\S]*?hasOwnProperty\.call\(patch, 'sdkEndpoints'\)[\s\S]*?saveBootCspSettings\(settings, storage\)[\s\S]*?typeof reload !== 'function'[\s\S]*?reload\(\)[\s\S]*?applyEndpointSettingsUpdate\(\{ type, request, settings: response\.result \}\)/,
     'a saved web endpoint refreshes the boot CSP projection and reloads the page',
 );
 

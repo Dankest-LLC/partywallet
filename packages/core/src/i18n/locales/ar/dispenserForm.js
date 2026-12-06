@@ -9,8 +9,8 @@
 // contact legal@dankest.llc.
 
 const messages = {
-    'dispenserForm.giveAmountPerFill': 'إعطاء المبلغ لكل ملء',
-    'dispenserForm.paymentAmountPerFill': 'مبلغ الدفع لكل تعبئة',
+    'dispenserForm.giveAmountPerFill': 'مقدار الصرف لكل عملية شراء',
+    'dispenserForm.paymentAmountPerFill': 'مبلغ الدفع لكل عملية شراء',
     'dispenserForm.tokenHelp': 'يتم قفل الرمز المميز في الموزع وإرساله إلى المشترين عند الدفع. تم إدراج الرموز المميزة المتاحة للإرسال من هذه المحفظة فقط.',
 };
 

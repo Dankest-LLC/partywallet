@@ -11,6 +11,12 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../packages/core/src/shared/routes/Home.jsx';
+import '../../packages/core/src/shared/routes/Settings.jsx';
+import '../../packages/core/src/shared/routes/WalletPicker.jsx';
+import '../../packages/core/src/shared/routes/Onboarding.jsx';
+import '../../packages/core/src/shared/routes/CreateWallet.jsx';
+import '../../packages/core/src/shared/routes/ImportWallet.jsx';
 
 const PHRASE = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 const PASSWORD = 'correct horse battery staple';

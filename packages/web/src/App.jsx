@@ -67,6 +67,8 @@ import {
 import { NOTIFICATION_EVENT } from './notifications/webNotifyAdapter.js';
 import { createNotificationToastGate } from './notifications/notificationToastGate.js';
 import { useWaitingLinkDropped } from '@xchain-wallet/core/shared/components/WaitingLinkDroppedNotice.jsx';
+import { listenWatchOpenOnPhone } from './watchOpenOnPhone.js';
+import { watchOpenTarget } from './watchOpenTarget.js';
 // §6 / D4. Renders nothing unless a shell installed a direct-update
 // provider, which only a sideloaded Android APK does; see flows/directUpdate.js.
 import { useCommandPalette } from '@xchain-wallet/core/shared/commandPalette/useCommandPalette.js';
@@ -107,19 +109,22 @@ import { canApplyNativeIntent, useNativeAppLifecycle } from './platform/nativeAp
 import { IosInstallHint, usePwaInstall } from './components/PwaInstall.jsx';
 import { useActiveVariant, shellForVariant } from './devVariant.js';
 import { deferNonCriticalWork } from './deferNonCriticalWork.js';
+import { lazyExport, lazyRoute } from './chunkRecovery.js';
 import devShellStyles from './DevVariantShell.module.css';
 
-const lazyRoute = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })));
+// Everything loaded with lazyRoute renders under a RouteErrorBoundary. The
+// link handoff, developer badge, and deferred shell render outside every
+// boundary, so they use lazyExport and leave a refused chunk to the full-page error.
 // PartyWallet fork seam: Load the unlocked navigation shell after session discovery.
-const LeftNav = lazyRoute(() => import('@xchain-wallet/core/shared/components/LeftNav.jsx'), 'LeftNav');
-const FullLayoutWithNav = lazyRoute(() => import('@xchain-wallet/core/shared/components/LeftNav.jsx'), 'FullLayoutWithNav');
-const ShellAppHeader = lazyRoute(() => import('@xchain-wallet/core/shared/components/ShellAppHeader.jsx'), 'ShellAppHeader');
-const BottomTabBar = lazyRoute(() => import('@xchain-wallet/core/shared/components/BottomTabBar.jsx'), 'BottomTabBar');
-const CoinpayObligationsProvider = lazyRoute(() => import('@xchain-wallet/core/shared/hooks/useCoinpayObligations.js'), 'CoinpayObligationsProvider');
-const ReachabilityBanner = lazyRoute(() => import('@xchain-wallet/core/shared/components/ReachabilityBanner.jsx'), 'ReachabilityBanner');
-const UpdateNoticeBanner = lazyRoute(() => import('@xchain-wallet/core/shared/components/UpdateNoticeBanner.jsx'), 'UpdateNoticeBanner');
-const ExtensionBanner = lazyRoute(() => import('./components/ExtensionBanner.jsx'), 'ExtensionBanner');
-const VaultUnavailable = lazyRoute(() => import('@xchain-wallet/core/shared/routes/VaultUnavailable.jsx'), 'VaultUnavailable');
+const LeftNav = lazyExport(() => import('@xchain-wallet/core/shared/components/LeftNav.jsx'), 'LeftNav');
+const FullLayoutWithNav = lazyExport(() => import('@xchain-wallet/core/shared/components/LeftNav.jsx'), 'FullLayoutWithNav');
+const ShellAppHeader = lazyExport(() => import('@xchain-wallet/core/shared/components/ShellAppHeader.jsx'), 'ShellAppHeader');
+const BottomTabBar = lazyExport(() => import('@xchain-wallet/core/shared/components/BottomTabBar.jsx'), 'BottomTabBar');
+const CoinpayObligationsProvider = lazyExport(() => import('@xchain-wallet/core/shared/hooks/useCoinpayObligations.js'), 'CoinpayObligationsProvider');
+const ReachabilityBanner = lazyExport(() => import('@xchain-wallet/core/shared/components/ReachabilityBanner.jsx'), 'ReachabilityBanner');
+const UpdateNoticeBanner = lazyExport(() => import('@xchain-wallet/core/shared/components/UpdateNoticeBanner.jsx'), 'UpdateNoticeBanner');
+const ExtensionBanner = lazyExport(() => import('./components/ExtensionBanner.jsx'), 'ExtensionBanner');
+const VaultUnavailable = lazyExport(() => import('@xchain-wallet/core/shared/routes/VaultUnavailable.jsx'), 'VaultUnavailable');
 
 // The queue is read after unlock and the banner shows only when it holds an
 // entry, so the banner and its styles load on idle instead of at startup.
@@ -142,7 +147,7 @@ const EraseScheduledNotice = onDemandComponent(
 const loadCommandPaletteHost = () => import('./CommandPaletteHost.jsx');
 const CommandPaletteHost = lazyRoute(loadCommandPaletteHost, 'CommandPaletteHost');
 const ShortcutHelp = lazyRoute(() => import('@xchain-wallet/core/shared/keyboard/ShortcutHelp.jsx'), 'ShortcutHelp');
-const DevVariantBadge = lazyRoute(() => import('./DevVariantBadge.jsx'), 'DevVariantBadge');
+const DevVariantBadge = lazyExport(() => import('./DevVariantBadge.jsx'), 'DevVariantBadge');
 
 // An unknown view renders inside the route outlet's Suspense like every other
 // route, so its EmptyState and ListPage styles stay out of the startup CSS.
@@ -151,7 +156,7 @@ const NewerWalletNeeded = lazyRoute(() => import('@xchain-wallet/core/shared/rou
 const SiteRequestApproval = lazyRoute(() => import('@xchain-wallet/core/shared/routes/NewerWalletNeeded.jsx'), 'SiteRequestApproval');
 const SignApproval = lazyRoute(() => import('@xchain-wallet/core/shared/approval/SignApproval.jsx'), 'SignApproval');
 const loadLinkHandoff = import.meta.glob('./routes/LinkHandoff.jsx')['./routes/LinkHandoff.jsx'];
-const LinkHandoff = loadLinkHandoff ? lazyRoute(loadLinkHandoff, 'LinkHandoff') : null;
+const LinkHandoff = loadLinkHandoff ? lazyExport(loadLinkHandoff, 'LinkHandoff') : null;
 const AddAccountForm = lazyRoute(() => import('@xchain-wallet/core/shared/routes/AddAccountForm.jsx'), 'AddAccountForm');
 const WalletPicker = lazyRoute(() => import('@xchain-wallet/core/shared/routes/WalletPicker.jsx'), 'WalletPicker');
 const AccountPicker = lazyRoute(() => import('@xchain-wallet/core/shared/routes/AccountPicker.jsx'), 'AccountPicker');
@@ -178,6 +183,8 @@ const TokenDetail = lazyRoute(() => import('@xchain-wallet/core/shared/routes/To
 // PartyWallet fork seam: keep token-owner route adapters in the lazy detail chunk.
 const WebTokenDetail = lazyRoute(() => import('./WebTokenDetail.jsx'), 'WebTokenDetail');
 const Send = lazyRoute(() => import('@xchain-wallet/core/shared/routes/Send.jsx'), 'Send');
+const LargeMultiSend = lazyRoute(() => import('@xchain-wallet/core/shared/routes/LargeMultiSend.jsx'), 'LargeMultiSend');
+const LargeMultiSendResumeBanner = lazyRoute(() => import('@xchain-wallet/core/shared/routes/LargeMultiSend.jsx'), 'LargeMultiSendResumeBanner');
 const SendPicker = lazyRoute(() => import('@xchain-wallet/core/shared/routes/SendPicker.jsx'), 'SendPicker');
 const Receive = lazyRoute(() => import('@xchain-wallet/core/shared/routes/Receive.jsx'), 'Receive');
 const ScanRoute = lazyRoute(() => import('@xchain-wallet/core/shared/routes/ScanRoute.jsx'), 'ScanRoute');
@@ -1051,6 +1058,22 @@ function AppInner({ pwaInstall }) {
         }
     }, []);
 
+    useEffect(() => {
+        const onOpen = (parsed) => {
+            const target = watchOpenTarget(parsed, APP_CHAIN_REGISTRY);
+            if (!target) return;
+            if (target.tokenRef) setTokenDetailRef(target.tokenRef);
+            launchRouteState.current.remember(target.view, statusStateRef.current);
+            if (canApplyNativeIntent(statusStateRef.current, nativeSuspendedRef.current)) {
+                setGlobalScannerOpen(false);
+                setUnlockedView(target.view);
+            } else if (statusStateRef.current === 'unlocked') {
+                launchRouteState.current.remember(target.view, 'suspended');
+            }
+        };
+        return listenWatchOpenOnPhone(globalThis, onOpen);
+    }, []);
+
     // §47 / Cluster L FOLLOWUP 1: consume `?uri=` from location.search
     // when the SPA boots (e.g. after the user clicked an `xchain:` link
     // and the browser routed it through the protocol-handler we
@@ -1592,6 +1615,12 @@ function AppInner({ pwaInstall }) {
                         }}
                         onReceive={() => { setReceivePrefill(null); setUnlockedView('receive'); }}
                         onOpenSendList={() => setUnlockedView('send-list')}
+                        formLead={(
+                            <LargeMultiSendResumeBanner
+                                walletId={activeWalletId}
+                                onOpen={() => setUnlockedView('send-list')}
+                            />
+                        )}
                         onDone={() => {
                             setSendPrefill(null);
                             setUnlockedView('home');
@@ -1603,6 +1632,17 @@ function AppInner({ pwaInstall }) {
                             setSendPrefill((prev) => beginSendAssetSwitch(prev, carry));
                             setUnlockedView('send-picker');
                         }}
+                    />
+                );
+            }
+            if (unlockedView === 'send-list' && activeWalletId) {
+                return (
+                    <LargeMultiSend
+                        key={`${activeWalletId}:${activeAccountId || 'all'}`}
+                        walletId={activeWalletId}
+                        accountId={activeAccountId || undefined}
+                        onBack={goBack}
+                        onDone={() => setUnlockedView('home')}
                     />
                 );
             }

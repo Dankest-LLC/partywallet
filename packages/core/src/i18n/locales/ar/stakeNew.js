@@ -9,14 +9,14 @@
 // contact legal@dankest.llc.
 
 const messages = {
-    'stakeNew.backToStaking': 'العودة إلى التوقيع المساحي',
+    'stakeNew.backToStaking': 'العودة إلى الحصص',
     'stakeNew.title': 'حصة جديدة',
-    'stakeNew.chooseNetwork': 'اختر الشبكة التي تريد المشاركة فيها.',
-    'stakeNew.bitcoinOnly': 'تتوفر خاصية التحقق من الصحة على Bitcoin فقط عند الإطلاق. استخدم الاستلام على شبكة Bitcoin لإنشاء عنوان أولاً.',
-    'stakeNew.validatorTitle': 'التوقيع المساحي',
-    'stakeNew.validatorDescription': 'قم بالمشاركة XCHAIN للمساعدة في تأمين الشبكة وكسب المكافآت.',
-    'stakeNew.contractTitle': 'التوقيع على العقد',
-    'stakeNew.contractDescription': 'حصة الرموز في العقد. عليك اختيار العقد المقبل.',
+    'stakeNew.chooseNetwork': 'اختر الشبكة التي تريد إيداع الحصة فيها.',
+    'stakeNew.bitcoinOnly': 'تتوفر حصص المدققين على Bitcoin فقط عند الإطلاق. استخدم استلام على شبكة Bitcoin لإنشاء عنوان أولاً.',
+    'stakeNew.validatorTitle': 'حصة المدقق',
+    'stakeNew.validatorDescription': 'أودع XCHAIN كحصة للمساعدة في تأمين الشبكة وكسب المكافآت.',
+    'stakeNew.contractTitle': 'حصة العقد',
+    'stakeNew.contractDescription': 'أودع الرموز المميزة كحصة في عقد. ستختار العقد تاليًا.',
 };
 
 export default messages;

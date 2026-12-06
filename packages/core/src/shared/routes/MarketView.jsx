@@ -19,6 +19,8 @@ import '../../i18n/locales/en/market.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/firstPaint.js';
+import '../../i18n/locales/en/palette.js';
+import '../../i18n/locales/en/screens/remainder.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { OrderbookPanel } from '../components/OrderbookPanel.jsx';
 import { RecentTradesPanel } from '../components/RecentTradesPanel.jsx';
@@ -119,7 +121,7 @@ function MarketViewScreen({ walletId, chainId, tick1, tick2, onBack, onSwap, onT
     useEffect(() => {
         setLocalTrade(null);
         setQuery('');
-        setOrderStatus('all');
+        setOrderStatus('all'); // i18n-ignore: internal order status identifier
     }, [chainId, tick1, tick2]);
 
     const openTrade = (trade) => {
@@ -503,9 +505,9 @@ function MarketViewScreen({ walletId, chainId, tick1, tick2, onBack, onSwap, onT
                 onChange={(id) => setTab(/** @type {any} */ (id))}
                 panelId={`${tabsId}-panel`}
                 items={[
-                    { id: 'book',   label: 'Book',      icon: <Icon.BookIcon /> },
-                    { id: 'trades', label: 'Trades',    icon: <Icon.SwapIcon /> },
-                    { id: 'orders', label: 'My Orders', icon: <Icon.TokenListIcon /> },
+                    { id: 'book',   label: t('screen.MarketView.book', {}, 'Book'),          icon: <Icon.BookIcon /> },
+                    { id: 'trades', label: t('screen.MarketView.trades', {}, 'Trades'),      icon: <Icon.SwapIcon /> },
+                    { id: 'orders', label: t('palette.navMyOrders.title', {}, 'My Orders'), icon: <Icon.TokenListIcon /> },
                 ]}
             />
 

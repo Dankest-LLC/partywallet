@@ -16,18 +16,14 @@
 // are read by nobody until a release is being cut, and three of the four
 // decisions they encode are IRREVERSIBLE or expensive to undo.
 //
-//   1. The bundle id is `io.xchain.wallet.ios` (D1) and is immutable after the
-//      first App Store upload. **The trap this guard exists for:** Capacitor has
-//      ONE `appId` in capacitor.config.json, it is the Android one, and
-//      `cap add ios` seeds the Xcode project from it - so the generated project
-//      arrived saying `io.xchain.wallet.android`, and anyone who regenerates the
-//      platform gets that back. The two ids are asserted together, in opposite
-//      directions, so the seam cannot quietly close.
+//   1. The bundle id comes from PartyWallet's native identity module and is
+//      immutable after the first App Store upload. Capacitor and Xcode are
+//      asserted together so a regenerated platform cannot quietly drift.
 //   2. Deployment target 16.0 (D5), in the project AND in Package.swift, which
 //      are two separate places that mean the same thing.
 //   3. Device family "1,2", universal (D6). iPad is a shipped surface, and the
 //      listing needs iPad screenshots because of it.
-//   4. Associated domains name xchain.io and claim `applinks` only. The paths
+//   4. Associated domains name PartyWallet's web hosts and claim `applinks` only. The paths
 // themselves live in the association file, not here.
 //
 // And three postures that are cheap to lose in a template regeneration:
@@ -37,6 +33,7 @@
 
 import { strict as assert } from 'node:assert';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -47,6 +44,14 @@ const wsRoot = join(here, '..', '..', '..');
 const mobile = join(wsRoot, 'packages', 'mobile');
 const ios = join(mobile, 'ios');
 const appDir = join(ios, 'App', 'App');
+// PartyWallet fork seam: derive the native identity checks from the fork identity module.
+const require = createRequire(import.meta.url);
+const {
+    PARTY_APP_ID,
+    PARTY_WALLET_HOST,
+    PARTY_WEB_HOST,
+} = require('../../../packages/party/src/mobile/identity.cjs');
+const PARTY_WATCH_APP_ID = `${PARTY_APP_ID}.watch`;
 
 // --- 1. Layout --------------------------------------------------------
 
@@ -124,13 +129,13 @@ assert.match(pbxproj, /path = App\/activity;/, 'missing synchronized phone activ
 assert.match(pbxproj, /path = App\/fold;/, 'missing synchronized phone fold source group');
 assert.match(pbxproj, /path = AppTests\/Native;/, 'missing synchronized native unit-test source group');
 assert.match(pbxproj, /path = AppUITests\/Native;/, 'missing synchronized native UI-test source group');
-assert.match(pbxproj, /PRODUCT_BUNDLE_IDENTIFIER = io\.xchain\.wallet\.ios\.watch;/);
-assert.match(pbxproj, /PRODUCT_BUNDLE_IDENTIFIER = io\.xchain\.wallet\.ios\.watch\.tests;/);
-assert.match(pbxproj, /PRODUCT_BUNDLE_IDENTIFIER = io\.xchain\.wallet\.ios\.watch\.widgets;/);
+assert.ok(pbxproj.includes(`PRODUCT_BUNDLE_IDENTIFIER = ${PARTY_WATCH_APP_ID};`));
+assert.ok(pbxproj.includes(`PRODUCT_BUNDLE_IDENTIFIER = ${PARTY_WATCH_APP_ID}.tests;`));
+assert.ok(pbxproj.includes(`PRODUCT_BUNDLE_IDENTIFIER = ${PARTY_WATCH_APP_ID}.widgets;`));
 assert.match(pbxproj, /INFOPLIST_FILE = "\$\(DERIVED_FILE_DIR\)\/WatchWidgets-Info\.plist";/);
 assert.match(pbxproj, /NSExtensionPointIdentifier.*com\.apple\.widgetkit-extension/);
 assert.doesNotMatch(pbxproj, /INFOPLIST_KEY_NSExtensionPointIdentifier/);
-assert.match(pbxproj, /INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io\.xchain\.wallet\.ios;/);
+assert.ok(pbxproj.includes(`INFOPLIST_KEY_WKCompanionAppBundleIdentifier = ${PARTY_APP_ID};`));
 assert.match(pbxproj, /INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;/);
 assert.match(pbxproj, /CODE_SIGN_ENTITLEMENTS = WatchApp\/WatchApp\.entitlements;/);
 assert.match(pbxproj, /CODE_SIGN_ENTITLEMENTS = WatchWidgets\/WatchWidgets\.entitlements;/);
@@ -150,7 +155,7 @@ assert.match(watchWidgetsSource, /@main[\s\S]*struct WatchWidgetsBundle: WidgetB
 for (const watchEntitlements of [watchAppEntitlements, watchWidgetsEntitlements]) {
     assert.deepEqual(
         plistValue(watchEntitlements, 'com.apple.security.application-groups'),
-        ['group.io.xchain.wallet.ios.watch'],
+        [`group.${PARTY_WATCH_APP_ID}`],
     );
 }
 assert.equal(
@@ -167,30 +172,26 @@ assert.doesNotMatch(watchTestScript, /-destination [^\n]*name=/);
 
 // The screenshot harness's UI-test bundle legitimately carries its
 // own id. It is allow-listed BY NAME rather than by loosening the check to a
-// prefix: `io.xchain.wallet.ios.anything` would then pass, and the whole point
+// prefix: `io.partywallet.app.anything` would then pass, and the whole point
 // of this assertion is that exactly one shipping id exists and it never moves.
 // A UI test bundle is never uploaded, so it cannot collide with D1. The same
 // holds for the AppTests unit-test bundle (native Argon2id golden vectors).
 const TEST_BUNDLE_IDS = new Set([
-    'io.xchain.wallet.ios.uitests',
-    'io.xchain.wallet.ios.tests',
-    'io.xchain.wallet.ios.watch.tests',
+    `${PARTY_APP_ID}.uitests`,
+    `${PARTY_APP_ID}.tests`,
+    `${PARTY_WATCH_APP_ID}.tests`,
 ]);
-const WATCH_BUNDLE_IDS = new Set(['io.xchain.wallet.ios.watch', 'io.xchain.wallet.ios.watch.widgets']);
+const WATCH_BUNDLE_IDS = new Set([PARTY_WATCH_APP_ID, `${PARTY_WATCH_APP_ID}.widgets`]);
 const bundleIds = [...pbxproj.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)]
     .map((m) => m[1].trim())
     .filter((id) => !TEST_BUNDLE_IDS.has(id) && !WATCH_BUNDLE_IDS.has(id));
 assert.ok(bundleIds.length >= 2, 'expected a bundle id in both the Debug and Release configurations');
 for (const id of bundleIds) {
-    assert.equal(id, 'io.xchain.wallet.ios', 'D1: immutable after the first App Store upload');
+    assert.equal(id, PARTY_APP_ID, 'D1: immutable after the first App Store upload');
 }
 assert.equal(
-    capConfig.appId, 'io.xchain.wallet.android',
-    'capacitor.config.json holds the ANDROID id; if this changed, re-check what cap add ios would now seed',
-);
-assert.ok(
-    !pbxproj.includes('io.xchain.wallet.android'),
-    'the Xcode project picked up the Android applicationId, which is what a bare `cap add ios` does',
+    capConfig.appId, PARTY_APP_ID,
+    'capacitor.config.json and the PartyWallet Xcode project must keep the shared native app id',
 );
 
 // --- 3. Deployment target, in both places that mean it ----------------
@@ -212,8 +213,8 @@ assert.match(pbxproj, /CODE_SIGN_ENTITLEMENTS = App\/App\.entitlements;/, 'entit
 const domains = plistValue(entitlements, 'com.apple.developer.associated-domains');
 assert.deepEqual(
     domains,
-    ['applinks:xchain.io', 'applinks:wallet.xchain.io'],
-    'both Universal Link domains, applinks only, with xchain.io first',
+    [`applinks:${PARTY_WEB_HOST}`, `applinks:${PARTY_WALLET_HOST}`],
+    'both PartyWallet Universal Link domains, applinks only, with the web host first',
 );
 assert.ok(
     !entitlements.includes('webcredentials:'),
@@ -327,6 +328,10 @@ const disabledPluginsSrc = readFileSync(
     join(ios, 'App', 'App', 'DisabledCapacitorPlugins.swift'),
     'utf8',
 );
+const contactsPluginSrc = readFileSync(
+    join(ios, 'App', 'App', 'contacts', 'XChainContactsPlugin.swift'),
+    'utf8',
+);
 
 // The native edge gesture must enter the SPA handler stack. WebKit history
 // bypasses route-local confirmation state and the signing-time back lock.
@@ -354,6 +359,19 @@ const didLoadBody = mainVCSrc.match(
     /override func capacitorDidLoad\(\) \{([\s\S]*?)\n    \}/,
 );
 assert.ok(didLoadBody, 'MainViewController still overrides capacitorDidLoad');
+assert.match(
+    didLoadBody[1],
+    /registerPluginInstance\(XChainContactsPlugin\(\)\)/,
+    'MainViewController must register the app-local contacts plugin',
+);
+assert.match(contactsPluginSrc, /jsName\s*=\s*"XChainContacts"/);
+for (const method of ['pick', 'saveCard']) {
+    assert.match(
+        contactsPluginSrc,
+        new RegExp(`CAPPluginMethod\\(name: "${method}", returnType: CAPPluginReturnPromise\\)`),
+        `XChainContacts must expose ${method} as a promise method`,
+    );
+}
 assert.match(
     didLoadBody[1],
     /disableUnusedCapacitorPlugins\(\)/,
@@ -1036,7 +1054,8 @@ assert.equal(
 // association file, cross-repo; what belongs here is that the JS gate and the
 // native gate agree on the origin, since each is the other's defence in depth.
 assert.ok(
-    linksSwift.includes('hostWeb = "xchain.io"') && deepLinkSource.includes("ALLOWED_HTTPS_ORIGIN = 'https://xchain.io'"),
+    linksSwift.includes(`hostWeb = "${PARTY_WEB_HOST}"`)
+        && deepLinkSource.includes(`ALLOWED_HTTPS_ORIGIN = 'https://${PARTY_WEB_HOST}'`),
     'the native and JS link filters disagree on the origin they accept',
 );
 
@@ -1306,12 +1325,12 @@ assert.match(
 );
 
 console.log(
-    'OK: iOS shell smoke (S1: bundle id io.xchain.wallet.ios in both configs and NOT the Android id'
-    + ' that cap add seeds from capacitor.config.json; deployment target 16.0 in the project and Package.swift;'
-    + ' universal device family; associated domains applinks:xchain.io then applinks:wallet.xchain.io only,'
+    `OK: iOS shell smoke (S1: PartyWallet bundle id ${PARTY_APP_ID} in Capacitor and Xcode;`
+    + ' deployment target 16.0 in the project and Package.swift; universal device family;'
+    + ` associated domains applinks:${PARTY_WEB_HOST} then applinks:${PARTY_WALLET_HOST} only,`
     + ' entitlements wired into the build;'
     + ' default ATS asserted by absence; camera + Face ID usage strings present and honest about what biometrics'
-    + ' do; inbound xchain and payment schemes; export-compliance flag set; armv7 leftover'
+    + ' do; inbound PartyWallet aliases and payment schemes; export-compliance flag set; armv7 leftover'
     + ' removed; generated web copy and config git-ignored. S4: no literal version anywhere in the project,'
     + ' both keys read from the git-ignored Version.xcconfig via $(MARKETING_VERSION)/$(CURRENT_PROJECT_VERSION),'
     + ' and the rails §2 store integer is the same one Android gets.: CAPACITOR_DEBUG lives only in'

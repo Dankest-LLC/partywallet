@@ -535,7 +535,7 @@ const messages = {
         "Na extensão de navegador, agrupa as edições de rótulos e contatos em um único pedido de publicação na blockchain por janela de desbloqueio, mantendo disponíveis a publicação e a restauração manuais em Backup.",
     "settings.privacy.hapticFeedback": "Resposta tátil",
     "settings.privacy.allowVibrationForTapSuccess":
-        "Permite vibração em toques, sucessos, avisos e erros quando houver suporte; as configurações de redução de movimento do sistema ou do aplicativo suprimem a resposta tátil.",
+        "Permite vibração em toques, sucessos, avisos e erros quando houver suporte; as configurações de redução de movimento do OS ou do aplicativo suprimem a resposta tátil.",
     "settings.privacy.allowCoingeckoRequestsForNative":
         "Permite requisições à CoinGecko para detalhes da moeda nativa, cotações alternativas em moeda fiduciária e alertas de preço ativados; desativar isto bloqueia essas requisições e oculta os detalhes e o gráfico, mas as cotações de oráculos na blockchain, obtidas pelo explorador, ainda podem aparecer.",
     "settings.privacy.fetchTokenMetadata": "Buscar metadados de tokens",
@@ -577,7 +577,7 @@ const messages = {
     "settings.about.pendingStoreReview": "A versão v{version} foi lançada, mas ainda aguarda a análise da {storeName}. Sua atualização chegará lá em breve. Para usar a nova versão agora, abra a carteira web.",
     "settings.choice.delete": "Excluir {title}",
     "settings.about.license": "Licença",
-    "settings.about.notice": "Avisos",
+    "settings.about.notice": "Aviso",
     "settings.about.reproducibleBuild": "Compilação reproduzível",
     "settings.about.verifyARelease": "Verificar uma versão",
     "settings.about.releaseSignatures": "Assinaturas da versão",
@@ -596,7 +596,7 @@ const messages = {
     "settings.about.copyDiagnosticsTitle": "Copiar diagnósticos",
     "settings.about.copyDiagnosticsDesc": "Copie um relatório, com dados sensíveis removidos, do estado desta carteira para um relato de bug",
     "settings.about.reportAProblemTitle": "Relatar um problema",
-    "settings.about.reportAProblemDesc": "Abra uma nova issue no rastreador público da carteira",
+    "settings.about.reportAProblemDesc": "Abra um novo problema no rastreador público da carteira",
     "settings.ads.offTitle": "Doações automáticas desativadas",
     "settings.ads.summaryLine":
         "Cada transação na mainnet acrescenta {perTransaction}. Quando o total chega a {sendAt}, ele vai para {recipient} junto com o seu próximo envio na mainnet que puder cobri-lo.",
@@ -647,6 +647,7 @@ const messages = {
     "settings.duress.couldNotRemove":
         "Este dispositivo não removeu a senha secreta de coação, então ela continua definida. Tente novamente para removê-la.",
     "settings.safety.autoLockTimeout": "Tempo para o bloqueio automático",
+    "settings.safety.never": "Nunca",
     "settings.safety.neverUntilAppCloses": "Nunca",
     "settings.safety.minutesCustom": "{autolockMinutes} minutos (personalizado)",
     "settings.safety.newRecipientTestSendWarning": "Aviso de envio de teste para novo destinatário",
@@ -712,7 +713,7 @@ const messages = {
     "settings.endpoints.savingPointsThisChainS":
         "Salvar passa a usar estes endereços de imediato para os saldos, o histórico e as transmissões desta rede.",
     "settings.endpoints.urlFormatIsCheckedHere":
-        "O formato da URL é verificado aqui, mas o host só é contatado quando a carteira o usa. Se ele estiver inacessível, os saldos, o histórico e as transações desta rede podem ficar indisponíveis.",
+        "O host é verificado quando você salva. Se ele ficar inacessível, os saldos, o histórico e as transações desta rede podem ficar indisponíveis.",
     "settings.endpoints.checkingEndpoints": "Verificando endpoints",
     "settings.endpoints.endpointCheckFailed":
         "Não foi possível salvar porque estes servidores falharam nas verificações: {servers}.",
@@ -919,7 +920,7 @@ const messages = {
     "settings.backup.theLabelsContactsAreEncrypted":
         "Os rótulos e os contatos são criptografados com uma chave derivada da semente desta carteira e guardados na blockchain. Somente quem já tem a sua semente consegue descriptografá-los. A transação paga uma taxa de rede.",
     "settings.backup.decryptsTheLabelsContactsFile":
-        "Descriptografa o ARQUIVO de rótulos e contatos que a semente desta carteira publicou na rede abaixo, se houver, e mescla o que encontrar nesta carteira. Nada do que já está aqui é removido.",
+        "Descriptografa o FILE de rótulos e contatos que a semente desta carteira publicou na rede abaixo, se houver, e mescla o que encontrar nesta carteira. Nada do que já está aqui é removido.",
     "settings.thisWallet.useAtLeastCharactersA":
         "Use pelo menos {MIN_WALLET_PASSWORD_LENGTH} caracteres. Uma senha exclusiva e mais longa é mais forte. Guarde-a em segurança, porque ela não pode ser recuperada.",
     "settings.thisWallet.anExtendedPublicKeyDoes":
@@ -1062,6 +1063,14 @@ const messages = {
     "settings.appearancePages.themeLightLine": "Texto escuro em fundo claro",
     "settings.appearancePages.themeDarkLine": "Texto claro em fundo escuro",
     "settings.appearancePages.themeSaveFailed": "Não foi possível salvar o tema. Tente novamente.",
+    "settings.appearancePages.colorThemes": "Temas de cores",
+    "settings.appearancePages.importTheme": "Importar tema",
+    "settings.appearancePages.themeFile": "Arquivo de tema",
+    "settings.appearancePages.themeImportError": "{path}: {reason}.",
+    "settings.appearancePages.themeReadFailed": "Não foi possível ler o arquivo de tema.",
+    "settings.appearancePages.themeBuiltInId": "O tema integrado já usa o ID “{id}”.",
+    "settings.appearancePages.themeImportSaveFailed": "Não foi possível salvar o tema importado. Tente novamente.",
+    "settings.appearancePages.themeRemoveFailed": "Não foi possível remover o tema importado. Tente novamente.",
     "settings.appearancePages.languages": "Idiomas",
     "settings.appearancePages.searchLanguages": "Pesquisar idiomas",
     "settings.appearancePages.filterLanguages": "Filtrar idiomas",
@@ -1076,7 +1085,7 @@ const messages = {
     "settings.appearancePages.formatFull": "Todas as casas decimais",
     "settings.appearancePages.formatTrim": "Remover zeros finais",
     "settings.appearancePages.formatPlain": "Sem separador, todas as casas decimais",
-    "settings.appearancePages.formatHelp": "Todas as casas decimais mostra todas as casas decimais que a moeda ou o token tem. Remover zeros finais elimina os zeros do final. Sem separador mostra todas as casas decimais sem o separador de milhares. O número de casas decimais sempre segue cada moeda ou token.",
+    "settings.appearancePages.formatHelp": "A opção Todas as casas decimais mostra todas as casas decimais que a moeda ou o token tem. Remover zeros finais elimina os zeros do final. Sem separador mostra todas as casas decimais sem o separador de milhares. O número de casas decimais sempre segue cada moeda ou token.",
     "settings.appearancePages.clearFiltersBody": "O Histórico lembra a rede que você escolheu por último em cada carteira. Limpar faz com que ele esqueça essa rede e volte a mostrar todas as redes.",
     "settings.appearancePages.clearFiltersKeeps": "Os saldos, os tokens e as suas outras configurações permanecem como estão.",
     "settings.appearancePages.clearFiltersAction": "Limpar filtros de rede",

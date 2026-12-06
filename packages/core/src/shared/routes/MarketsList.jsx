@@ -43,6 +43,11 @@ import { percentChangeDisplay } from '../utils/percentFormat.js';
 import { formatDecimalAmount } from '../utils/amountFormat.js';
 import { withRequestTimeout } from '../utils/requestTimeout.js';
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/g09.js';
+import '../../i18n/locales/en/screens/g10c.js';
+import '../../i18n/locales/en/screens/g11.js';
+import '../../i18n/locales/en/components.js';
+import '../../i18n/locales/en/history.js';
 import '../../i18n/locales/en/market.js';
 import '../../i18n/locales/en/routes.js';
 
@@ -247,7 +252,7 @@ function MarketsListScreen({
         withRequestTimeout(messaging.getMarkets({ chainId: selectedAsset.chainId, tick: selectedAsset.tick }))
             .then((resp) => applyResult(extractRows(resp)))
             .catch(() => {
-                if (!cancelled) setLoadError('Could not load markets. Try again.');
+                if (!cancelled) setLoadError(t('screen.MarketsList.loadError', {}, 'Couldn\'t load markets. Try again.'));
             })
             .finally(() => {
                 if (!cancelled) {
@@ -369,14 +374,14 @@ function MarketsListScreen({
                 setVisibleMarketCount(MARKETS_PAGE_SIZE);
             }}
             active={tab !== 'popular'}
-            label="Filter markets"
-            searchPlaceholder="Search"
-            searchLabel="Search markets"
+            label={t('screen.OracleRecord.filterMarkets', {}, 'Filter markets')}
+            searchPlaceholder={t('routes.addressList.search', {}, 'Search')}
+            searchLabel={t('screen.OracleRecord.searchMarkets', {}, 'Search markets')}
             onSearchKeyDown={handleSearchKeyDown}
             resultsId={marketResultsId}
         >
             <Select
-                aria-label="Show markets"
+                aria-label={t('screen.MarketsList.showMarkets', {}, 'Show markets')}
                 size="md"
                 value={tab}
                 onChange={(event) => {
@@ -384,9 +389,9 @@ function MarketsListScreen({
                     setVisibleMarketCount(MARKETS_PAGE_SIZE);
                 }}
             >
-                <Select.Option value="popular" icon={<Icon.LineChartIcon />}>Show popular</Select.Option>
-                <Select.Option value="all" icon={<Icon.ListIcon />}>Show all</Select.Option>
-                <Select.Option value="watchlist" icon={<Icon.HeartIcon />}>Show watchlist</Select.Option>
+                <Select.Option value="popular" icon={<Icon.LineChartIcon />}>{t('screen.MarketsList.showPopular', {}, 'Show popular')}</Select.Option>
+                <Select.Option value="all" icon={<Icon.ListIcon />}>{t('screen.MarketsList.showAll', {}, 'Show all')}</Select.Option>
+                <Select.Option value="watchlist" icon={<Icon.HeartIcon />}>{t('screen.MarketsList.showWatchlist', {}, 'Show watchlist')}</Select.Option>
             </Select>
             {/* With two panels, the market's own filter choices join this one menu. */}
             {twoPanel ? <div ref={setFilterSlot} className={marketsStyles.headerSlot} /> : null}
@@ -403,7 +408,7 @@ function MarketsListScreen({
         ? (isTokenSelection
             ? (selectedAsset.displayName || selectorTickUpper)
             : (selectorDescriptor?.displayName || selectorNativeTicker || selectorTickUpper))
-        : 'Select coin or token';
+        : t('screen.MarketsList.selectCoinOrToken', {}, 'Select coin or token');
     // A failed read leaves the list on its plain empty state, with no page error
     // or Try Again of its own (G91): the reachability banner reports network
     // trouble once. Offline, the results region's offline state is the page's
@@ -432,7 +437,7 @@ function MarketsListScreen({
     const header = (
         <PageHeader
             onBack={onBack}
-            title="Decentralized Exchange"
+            title={t('screen.MarketsList.titleDecentralizedExchange', {}, 'Decentralized Exchange')}
             trailing={showMarketPanel ? (
                 <div className={marketsStyles.headerTools}>
                     {filterMenu}
@@ -463,8 +468,8 @@ function MarketsListScreen({
                 icon={null}
                 onClick={onChangeAsset}
                 aria-label={selectedAsset
-                    ? `Change asset (currently ${assetName})`
-                    : 'Select coin or token'}
+                    ? t('screen.send.changeAssetCurrent', { asset: assetName }, 'Change asset (currently {asset})')
+                    : t('screen.MarketsList.selectCoinOrToken', {}, 'Select coin or token')}
             >
                 {selectedAsset && selectorDescriptor ? (
                     <AssetMark
@@ -484,17 +489,17 @@ function MarketsListScreen({
     );
     const listResults = (
                 <div>
-                    <div id={marketResultsId} role="region" aria-label="Markets results" aria-busy={(marketsLoading && !showOffline) || undefined}>
+                    <div id={marketResultsId} role="region" aria-label={t('screen.MarketsList.marketsResults', {}, 'Markets results')} aria-busy={(marketsLoading && !showOffline) || undefined}>
                         {!selectedAsset ? (
                             <EmptyState
-                                title="No asset selected"
-                                body="Choose a coin or token to view its markets."
-                                actionLabel="Choose an Asset"
+                                title={t('screen.MarketsList.titleNoAssetSelected', {}, 'No asset selected')}
+                                body={t('screen.MarketsList.bodyChooseACoinOrTokenToView', {}, 'Choose a coin or token to view its markets.')}
+                                actionLabel={t('screen.MarketsList.actionlabelChooseAnAsset', {}, 'Choose an Asset')}
                                 onAction={onChangeAsset}
                                 actionIcon={<Icon.MarketIcon />}
                             />
                         ) : showOffline ? (
-                            <OfflineEmptyState body="Markets load when the connection returns." onRetry={recheckNetwork} />
+                            <OfflineEmptyState body={t('screen.MarketsList.bodyMarketsLoadWhenTheConnectionReturns', {}, 'Markets load when the connection returns.')} onRetry={recheckNetwork} />
                         ) : showLoading ? (
                             <div aria-hidden="true">
                                 <Skeleton.List rows={5} rowHeight={60} avatarSize={36} />
@@ -502,26 +507,26 @@ function MarketsListScreen({
                         ) : displayMarkets.length === 0 ? (
                             <EmptyState
                                 title={filtersHideAllMarkets
-                                    ? 'No results for these filters'
+                                    ? t('history.empty.noMatchesTitle', {}, 'No results for these filters')
                                     : debouncedSearch.trim()
-                                    ? 'No matches'
+                                    ? t('home.tabs.noMatches', {}, 'No matches')
                                     : tab === 'watchlist'
-                                        ? 'Empty watchlist'
-                                        : `No markets for ${selectedAsset.tick}`}
+                                        ? t('screen.MarketsList.emptyWatchlist', {}, 'Empty watchlist')
+                                        : t('screen.MarketsList.noMarketsForAsset', { tick: selectedAsset.tick }, 'No markets for {tick}')}
                                 body={debouncedSearch.trim()
-                                    ? 'Matching markets appear here after you change or clear the search.'
+                                    ? t('screen.MarketsList.searchEmptyBody', {}, 'Matching markets appear here after you change or clear the search.')
                                     : filtersHideAllMarkets
-                                    ? 'Matching markets appear here after you reset or change the filters.'
+                                    ? t('screen.MarketsList.filtersEmptyBody', {}, 'Matching markets appear here after you reset or change the filters.')
                                     : tab === 'watchlist'
-                                        ? `Markets for ${selectedAsset.tick} that you star on their market page appear here.`
+                                        ? t('screen.MarketsList.watchlistEmptyBody', { tick: selectedAsset.tick }, 'Markets for {tick} that you star on their market page appear here.')
                                         : undefined}
-                                actionLabel={filtersHideAllMarkets ? 'Reset Filters' : undefined}
+                                actionLabel={filtersHideAllMarkets ? t('history.empty.clearFilters', {}, 'Reset Filters') : undefined}
                                 actionIcon={<Icon.RefreshIcon />}
                                 onAction={filtersHideAllMarkets ? resetFilters : undefined}
                             />
                         ) : (
                         <div className={marketsStyles.marketsCard} data-xc-split-list>
-                            <ul ref={marketResultsRef} aria-label="Markets" className={marketsStyles.marketsGrid}>
+                            <ul ref={marketResultsRef} aria-label={t('market.listRegion', {}, 'Markets')} className={marketsStyles.marketsGrid}>
                                 {visibleMarkets.map((m, idx) => (
                                     <MarketRow
                                         key={`${selectedAsset.chainId}::${m.tick1}::${m.tick2}::${idx}`}
@@ -547,16 +552,16 @@ function MarketsListScreen({
                                         className={marketsStyles.paginationCount}
                                         style={{ fontVariantNumeric: 'tabular-nums' }}
                                     >
-                                        {visibleMarketCount.toLocaleString('en-US')} of {displayMarkets.length.toLocaleString('en-US')} markets shown
-                                    </span>
+                                        {t('screen.MarketsList.marketsShownCount', {
+                                            visible: visibleMarketCount.toLocaleString('en-US'),
+                                            total: displayMarkets.length.toLocaleString('en-US'),
+                                        }, '{visible} of {total} markets shown')}</span>
                                     <Button
                                         type="button"
                                         variant="secondary"
                                         icon={<Icon.ChevronDownIcon />}
                                         onClick={() => setVisibleMarketCount((count) => count + MARKETS_PAGE_SIZE)}
-                                    >
-                                        Load More Markets
-                                    </Button>
+                                    >{t('screen.MarketsList.loadMoreMarkets', {}, 'Load More Markets')}</Button>
                                 </div>
                             ) : null}
                         </div>
@@ -621,7 +626,9 @@ function MarketsListScreen({
                         <div
                             className={marketsStyles.marketPanel}
                             role="region"
-                            aria-label={shownMarket ? `${shownMarket.tick1}/${shownMarket.tick2} market` : 'Market'}
+                            aria-label={shownMarket
+                                ? t('screen.MarketsList.pairMarket', { tick1: shownMarket.tick1, tick2: shownMarket.tick2 }, '{tick1}/{tick2} market')
+                                : t('components.placeOrderPanel.market', {}, 'Market')}
                             aria-busy={!shownMarket || undefined}
                             tabIndex={0}
                         >
@@ -688,8 +695,8 @@ function MarketRow({ chainId, selectedTick, tick1, tick2, name1, name2, lastPric
                 onClick={onOpen}
                 disabled={openDisabled}
                 aria-current={selected ? 'true' : undefined}
-                aria-label={`Open ${otherName || otherTick} market`}
-                tooltip={openDisabled ? 'Opening a market needs a network connection' : undefined}
+                aria-label={t('screen.MarketsList.openMarket', { value1: otherName || otherTick }, 'Open {value1} market')}
+                tooltip={openDisabled ? t('screen.MarketsList.openingNeedsConnection', {}, 'Opening a market needs a network connection') : undefined}
                 data-market-result="true"
                 chevron
                 contentClassName={marketsStyles.marketContent}
@@ -718,7 +725,7 @@ function MarketRow({ chainId, selectedTick, tick1, tick2, name1, name2, lastPric
                 // the picker above names, so a "/BTC" suffix repeats it.
                 title={<span className={marketsStyles.marketName} title={otherTick}>{otherTick}</span>}
                 // The market's open-order count, said plainly: "64 orders" (operator 2026-11-13).
-                subtitle={hasDepth ? <span className={marketsStyles.marketDepth}>{depth === 1 ? '1 order' : `${depth.toLocaleString('en-US')} orders`}</span> : null}
+                subtitle={hasDepth ? <span className={marketsStyles.marketDepth}>{t('screen.MarketsList.orderCount', { count: depth }, '{count, plural, one {# order} other {# orders}}')}</span> : null}
                 trailing={(lastPrice || change24h) ? (
                     <span className={marketsStyles.figures}>
                         {lastPrice ? (
@@ -727,7 +734,7 @@ function MarketRow({ chainId, selectedTick, tick1, tick2, name1, name2, lastPric
                         {change24h ? (
                             <span
                                 className={marketsStyles.change}
-                                aria-label={changeDisplay ? `24-hour change. ${changeDisplay.label}` : undefined}
+                                aria-label={changeDisplay ? t('market.change24hLabel', { change: changeDisplay.label }, '24-hour change. {change}') : undefined}
                                 data-change={tone}
                                 style={{ color: toneColor }}
                             >

@@ -3,6 +3,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { parse, TYPE } from '@formatjs/icu-messageformat-parser';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -23,71 +25,36 @@ const actionNames = new Set([
     'ORDER', 'PRICE', 'SEND', 'SLEEP', 'STAKE', 'SWAP', 'SWEEP', 'UNSTAKE',
     'VOTE', 'WITHDRAW', 'XBRIDGE',
 ]);
-const partANamespaces = [
-    'accountPicker.js',
-    'actionDetail.js',
-    'actionsMenu.js',
-    'actionWarnings.js',
-    'addressDiscovery.js',
-    'addressList.js',
-    'addressPreferences.js',
-    'adsNotice.js',
-    'airdrop.js',
-    'alerts.js',
-    'backupReminder.js',
-    'balanceList.js',
-    'balances.js',
-    'batch.js',
-    'betCreate.js',
-    'bridgeOrigin.js',
-    'commandPalette.js',
-    'common.js',
-    'components.js',
-    'composeMessage.js',
-    'confirmStandard.js',
-    'coSigner.js',
-    'createOrder.js',
-    'createWallet.js',
-    'crossChainOrder.js',
-    'crossChainSwap.js',
-    'demo.js',
-    'desktopUpdate.js',
-    'dispenserExplorer.js',
-    'dispenserForm.js',
-    'errors.js',
-    'execute.js',
-    'extension.js',
-    'firstPaint.js',
-    'flows.js',
-    'gatedPublish.js',
-    'governance.js',
-    'hardwareConnect.js',
-];
-const brandNames = ['CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor', 'Cloudflare'];
+const brandNames = ['CoinGecko', 'Trezor', 'Ledger', 'Chrome', 'Apple', 'Google', 'Tor', 'Cloudflare', 'App Store', 'Chrome Web Store', 'Firefox Add-ons', 'Google Play', 'Mac App Store', 'Microsoft Edge Add-ons', 'Microsoft Store', 'Snap Store', 'Brave', 'Edge', 'Firefox', 'Safari', 'Sparrow', 'Coldcard', 'SeedSigner', 'Keystone', 'Bitcoin', 'Litecoin', 'Dogecoin', 'Stax', 'Nano', 'WebHID', 'WebUSB', 'MetaMask', 'XChain'];
 const staticTickers = new Set(['BTC', 'MYTOKEN', 'TICK1', 'TICK2', 'XCHAIN']);
 const translatedUiLabels = new Set([
     'BUY', 'SELL', 'NEW', 'ALL', 'MAX', 'MIN', 'ON', 'OFF', 'OK', 'YES', 'NO',
     'LIVE', 'BETA', 'FREE', 'SOON', 'HOT', 'TOP', 'OPEN', 'CLOSED', 'PAID',
-    'DUE', 'SENT', 'FAILED', 'PENDING',
+    'DUE', 'SENT', 'FAILED', 'PENDING', 'ID', 'NOT',
 ]);
 
 const englishNamespaceModules = import.meta.glob(
     [
         '../../../packages/core/src/i18n/locales/en/*.js',
+        '../../../packages/core/src/i18n/locales/en/screens/*.js',
         '!../../../packages/core/src/i18n/locales/en/index.js',
+        '!../../../packages/core/src/i18n/locales/en/screens/index.js',
+        '!../../../packages/core/src/i18n/locales/en/screens/*.test-only.js',
     ],
     { eager: true },
 );
 const spanishNamespaceModules = import.meta.glob(
     [
         '../../../packages/core/src/i18n/locales/es/*.js',
+        '../../../packages/core/src/i18n/locales/es/screens/*.js',
         '!../../../packages/core/src/i18n/locales/es/index.js',
+        '!../../../packages/core/src/i18n/locales/es/screens/index.js',
     ],
     { eager: true },
 );
 
 function namespaceName(path) {
-    return path.split('/').at(-1);
+    return path.split('/locales/').at(-1).split('/').slice(1).join('/');
 }
 
 function modulesByName(modules) {
@@ -99,6 +66,9 @@ function modulesByName(modules) {
 const englishByName = modulesByName(englishNamespaceModules);
 const spanishByName = modulesByName(spanishNamespaceModules);
 const presentNamespaces = Object.keys(spanishByName).sort();
+const topLevelNamespaces = presentNamespaces.filter((name) => (
+    !name.includes('/') && Object.keys(englishByName[name] ?? {}).length > 0
+));
 const translationEntries = presentNamespaces.flatMap((name) =>
     Object.entries(spanishByName[name] ?? {}).flatMap(([key, spanish]) => (
         typeof en[key] === 'string'
@@ -202,6 +172,23 @@ describe('Spanish locale', () => {
         expect(extra).toEqual([]);
     });
 
+    it('reads every screens file Spanish has', () => {
+        let screenFiles = [];
+        try {
+            screenFiles = readdirSync(
+                resolve('packages/core/src/i18n/locales/es/screens'),
+            )
+                .filter((name) => name.endsWith('.js') && name !== 'index.js')
+                .map((name) => `screens/${name}`)
+                .sort();
+        } catch (error) {
+            if (error.code !== 'ENOENT') throw error;
+        }
+
+        expect(presentNamespaces.filter((name) => name.startsWith('screens/')))
+            .toEqual(screenFiles);
+    });
+
     it('keeps every ICU argument type, selector, and branch key', () => {
         const mismatches = translationEntries.flatMap(({ english, key, spanish }) => (
             JSON.stringify(icuStructure(spanish)) === JSON.stringify(icuStructure(english))
@@ -245,10 +232,20 @@ describe('Spanish locale', () => {
         ).toBeLessThan(0.05);
     });
 
+    it('tests every top-level namespace file Spanish has', () => {
+        const namespaceFiles = readdirSync(
+            resolve('packages/core/src/i18n/locales/es'),
+        )
+            .filter((name) => name.endsWith('.js') && name !== 'index.js')
+            .filter((name) => Object.keys(englishByName[name] ?? {}).length > 0)
+            .sort();
+
+        expect(topLevelNamespaces).toEqual(namespaceFiles);
+    });
+
     it("has a non-empty namespace file for every non-empty English namespace of this part", () => {
-        const missing = partANamespaces.filter((name) => (
-            Object.keys(englishByName[name] ?? {}).length > 0
-            && Object.keys(spanishByName[name] ?? {}).length === 0
+        const missing = topLevelNamespaces.filter((name) => (
+            Object.keys(spanishByName[name] ?? {}).length === 0
         ));
 
         expect(missing).toEqual([]);

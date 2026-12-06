@@ -75,7 +75,7 @@ const messages = {
     'hardwareConnect.accounts.nothingSelected': 'ネットワークとアカウントをそれぞれ1つ以上オンにしてください。',
     'hardwareConnect.accounts.notSupported': '非対応',
     'hardwareConnect.accounts.supportedBy': '{device}に対応',
-    'hardwareConnect.accounts.notSupportedBy': '{device}は非対応',
+    'hardwareConnect.accounts.notSupportedBy': '{device}では非対応',
     'hardwareConnect.accounts.networkName': '{name} {network}',
     'hardwareConnect.accounts.accountName': 'アカウント{number}',
     'hardwareConnect.accounts.amount': '{amount} {ticker}',

@@ -43,6 +43,18 @@ const messages = {
     'vaultUnavailable.wipeWarning':
         "복구 문구나 암호화된 백업 파일이 없으면 이 작업을 수행하지 마세요.",
     'vaultUnavailable.wipeConfirm': "확인하려면 WIPE를 입력하세요.",
+    'vaultUnavailable.removeDamagedDataRegion': "손상된 지갑 데이터 삭제",
+    'vaultUnavailable.removeDamagedDataBody':
+        "이 기기에서 손상된 지갑 데이터를 삭제하여 지갑을 다시 가져올 수 있게 합니다. 블록체인에서는 아무것도 바뀌지 않습니다. 복구 문구가 없으면 이 작업을 되돌릴 수 없습니다.",
+    'vaultUnavailable.removeDamagedDataAction': "손상된 데이터 삭제",
+    'vaultUnavailable.removeDamagedDataFailed':
+        "손상된 지갑 데이터를 삭제할 수 없습니다. 다시 시도하거나 앱을 다시 시작한 후 한 번 더 시도하세요.",
+    'vaultUnavailable.clearOldWalletRegion': "이전 지갑에 남은 데이터 지우기",
+    'vaultUnavailable.clearOldWalletBody':
+        "이 기기에서 이전 지갑의 남은 기록을 지워 복구 문구로 지갑을 다시 가져올 수 있게 합니다. 블록체인에서는 아무것도 바뀌지 않습니다. 데이터가 돌아오는지 먼저 확인하려면 ‘다시 시도하세요’를 사용하세요.",
+    'vaultUnavailable.clearOldWalletAction': "지우고 처음부터 다시 시작",
+    'vaultUnavailable.clearOldWalletFailed':
+        "이전 지갑 데이터를 지울 수 없습니다. 다시 시도하거나 앱을 다시 시작한 후 한 번 더 시도하세요.",
 
     'vaultUnavailable.incomplete.title': "이 지갑의 데이터가 불완전합니다",
     'vaultUnavailable.incomplete.body':

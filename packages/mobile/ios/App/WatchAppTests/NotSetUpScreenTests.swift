@@ -7,9 +7,10 @@ import XCTest
 
 final class NotSetUpScreenTests: XCTestCase {
     func testTextResolvesContractCopy() {
+        // PartyWallet fork seam: Verify the branded phone handoff prompt.
         XCTAssertEqual(
             NotSetUpScreen.text(for: "state.openWalletOnPhone"),
-            "Open XChain Wallet on your phone"
+            "Open PartyWallet on your phone"
         )
         XCTAssertEqual(
             NotSetUpScreen.text(for: "state.watchDisabled"),

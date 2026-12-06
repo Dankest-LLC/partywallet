@@ -18,6 +18,7 @@ import { StatusMessage } from '@xchain-wallet/core/ui';
 import { useMessaging } from '../useMessaging.js';
 import { formatAndList, t } from '../../i18n/index.js';
 import '../../i18n/locales/en/addressDiscovery.js';
+import '../../i18n/locales/en/screens/pinned07.js';
 
 export const ADDRESS_DISCOVERY_POLL_MS = 1000;
 
@@ -129,7 +130,10 @@ export function AddressDiscoveryNotice({ onFinished, dismissOnLeave = false }) {
             await messaging.discoverAddresses(walletIds.length === 1 ? { walletId: walletIds[0] } : {});
             setGeneration((g) => g + 1);
         } catch (err) {
-            setRetryError(userFacingMessage(err, 'Could not check for used addresses. Try again.'));
+            setRetryError(userFacingMessage(
+                err,
+                t('screen.Pinned07.addressCheckFailed', undefined, "Couldn't check for used addresses. Try again."),
+            ));
         }
     }
 

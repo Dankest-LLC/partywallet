@@ -540,7 +540,7 @@ describe('CrossChainOrderForm', () => {
         });
     });
 
-    it('locks the order fields while the review composes, so the terms cannot change under it', async () => {
+    it('locks the order fields while the review composes, so the terms can\'t change under it', async () => {
         let rejectCompose;
         const pending = new Promise((resolve, reject) => { rejectCompose = reject; });
         const { utils } = await mount({ initialChainId: DOGE }, { composeForConfirm: () => pending });
@@ -605,11 +605,11 @@ describe('CrossChainOrderForm', () => {
         const place = utils.getByRole('button', { name: 'Place Order' });
         expect(place).toBeEnabled();
         fireEvent.click(place);
-        expect(utils.getByLabelText('Form errors')).toHaveTextContent(/cannot get native BTC/);
+        expect(utils.getByLabelText('Form errors')).toHaveTextContent(/can't get native BTC/);
         expect(calls.some((c) => c.method === 'composeForConfirm')).toBe(false);
     });
 
-    it('will not compose without a receive address on the get network', async () => {
+    it('won\'t compose without a receive address on the get network', async () => {
         const { utils, calls } = await mount({ initialChainId: DOGE }, {
             getNewestAddress: () => Promise.resolve(null),
         });
@@ -675,7 +675,7 @@ describe('CrossChainOrderForm', () => {
             setValue(utils, 'Receive at', 'not an address');
             await drainMicrotasks();
         });
-        expect(utils.container.textContent).toContain('This is not a valid address.');
+        expect(utils.container.textContent).toContain('This isn\'t a valid address.');
 
         await pickCustomExpiry(utils);
         // The specific time starts from the Expires shown; clearing it is the empty expiry.
@@ -1013,7 +1013,7 @@ describe('CrossChainOrderForm Receive at field', () => {
         expect(compose.args.actionData.params.GET_ADDRESS).toBe(custom);
     });
 
-    it('shows the field error for an address that is not valid on the You get chain', async () => {
+    it('shows the field error for an address that isn\'t valid on the You get chain', async () => {
         const { utils, calls } = await mount({ initialChainId: DOGE });
         await fillPair(utils);
         await domAct(async () => {
@@ -1023,12 +1023,12 @@ describe('CrossChainOrderForm Receive at field', () => {
         // The field carries the error before submit; the enabled action repeats
         // it in the top summary and still composes nothing.
         expect(utils.getByLabelText('Receive at')).toHaveAttribute('aria-invalid', 'true');
-        expect(utils.getAllByText('This is not a valid address.')).toHaveLength(1);
+        expect(utils.getAllByText('This isn\'t a valid address.')).toHaveLength(1);
         const place = utils.getByRole('button', { name: 'Place Order' });
         expect(place).toBeEnabled();
         fireEvent.click(place);
-        expect(utils.getByLabelText('Form errors')).toHaveTextContent('This is not a valid address.');
-        expect(utils.getAllByText('This is not a valid address.')).toHaveLength(2);
+        expect(utils.getByLabelText('Form errors')).toHaveTextContent('This isn\'t a valid address.');
+        expect(utils.getAllByText('This isn\'t a valid address.')).toHaveLength(2);
         expect(calls.some((c) => c.method === 'composeForConfirm')).toBe(false);
     });
 

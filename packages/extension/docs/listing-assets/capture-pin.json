@@ -2,11 +2,11 @@
     "_comment": "Written by tools/release/verify-listing-assets.mjs (--write --set extension), normally from the end of a successful packages/extension/scripts/capture-listing-screenshots.mjs run. Records WHICH BUILD the store listing images depict, which their pixel dimensions cannot say. Do not hand-edit: a pin that was not written by a capture is a claim about a capture nobody watched.",
     "set": "extension",
     "capturedFrom": {
-        "commit": "407a3668e9692fe70742ea39ada27f21e3583a48",
+        "commit": "04da2f70852857a388c9939c3f21a3051857a4b1",
         "version": "0.2.0",
-        "how": "capture"
+        "how": "derived"
     },
-    "observedAt": "2026-12-01T06:04:04.127Z",
+    "observedAt": "2026-12-06T01:02:01.347Z",
     "assets": {
         "screenshot-popup.png": {
             "sha256": "7caf745aaeba949cd2e5c79e90089d58a2b9b9a25e4b5c6afd9e0b4b0a4d85df",
@@ -27,10 +27,10 @@
             "shows": "Sign-approval window (dApp message signature)"
         },
         "promo-tile-440x280.png": {
-            "sha256": "fcb84e6548ee2ab92c3969abbe32806aaba127de354d5e66994a5633ada97b57",
+            "sha256": "96ef7a86052f323d709dff9f09dfc298546a2ef836282b3f98c7c133465e9a2a",
             "width": 440,
             "height": 280,
-            "shows": "Designed tile: logo, \"One wallet for everything blockchain\", coin icons"
+            "shows": "Designed tile: PartyWallet, Counterparty and Dogeparty, coin icons"
         }
     }
 }

@@ -31,9 +31,10 @@ function postalRow(parts = {}) {
 describe('postalCountryValue and postalCountryOptions', () => {
     it('uses a known country code and the shared options', () => {
         const row = postalRow({ country: 'Germany', countryCode: 'DE' });
+        const options = postalCountryOptions(row);
 
         expect(postalCountryValue(row)).toBe('DE');
-        expect(postalCountryOptions(row)).toBe(COUNTRY_OPTIONS);
+        expect(options.map(({ value, label }) => ({ value, label }))).toEqual(COUNTRY_OPTIONS);
         expect(row).toEqual(postalRow({ country: 'Germany', countryCode: 'DE' }));
     });
 
@@ -42,7 +43,7 @@ describe('postalCountryValue and postalCountryOptions', () => {
         const options = postalCountryOptions(row);
 
         expect(postalCountryValue(row)).toBe(KEEP_COUNTRY);
-        expect(options).toEqual([
+        expect(options.map(({ value, label }) => ({ value, label }))).toEqual([
             { value: KEEP_COUNTRY, label: 'Atlantis' },
             ...COUNTRY_OPTIONS,
         ]);
@@ -55,8 +56,17 @@ describe('postalCountryValue and postalCountryOptions', () => {
         const row = postalRow();
 
         expect(postalCountryValue(row)).toBe('');
-        expect(postalCountryOptions(row)).toBe(COUNTRY_OPTIONS);
+        expect(postalCountryOptions(row).map(({ value, label }) => ({ value, label }))).toEqual(COUNTRY_OPTIONS);
         expect(row).toEqual(postalRow());
+    });
+
+    it('gives every returned country option an icon', () => {
+        const lists = [
+            postalCountryOptions(postalRow()),
+            postalCountryOptions(postalRow({ country: 'Atlantis' })),
+        ];
+
+        expect(lists.every((options) => options.every((option) => option.icon))).toBe(true);
     });
 });
 

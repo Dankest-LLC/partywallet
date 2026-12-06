@@ -32,7 +32,7 @@ const messages = {
     'gatedPublish.tokens.lookupFailed':
         'No se pudieron consultar todos los tokens que posees. El token de acceso actual sigue disponible.',
     'gatedPublish.tokens.lookupPartial':
-        'Fallaron algunas comprobaciones de propiedad de tokens. Puede que la lista de tokens esté incompleta.',
+        'Fallaron algunas comprobaciones de titularidad de tokens. Puede que la lista de tokens esté incompleta.',
     'gatedPublish.formHint.beforeToken': 'Publica un archivo que solo puede leer quien tenga',
     'gatedPublish.formHint.afterToken':
         'en su cartera. El archivo se cifra antes de llegar a la red; la clave viaja automáticamente con cada envío normal del token.',

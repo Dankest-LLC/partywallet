@@ -164,7 +164,8 @@ export const ASSETS = [
     },
     {
         name: 'promo-tile-440x280.png',
-        shows: 'Designed tile: logo, "One wallet for everything blockchain", coin icons',
+        // PartyWallet fork seam: describe the PartyWallet protocol promo tile.
+        shows: 'Designed tile: PartyWallet, Counterparty and Dogeparty, coin icons',
         // No wallet UI at all: the capture copies the approved art from its
         // committed source, so UI churn legitimately does not stale it.
         depends: [

@@ -132,7 +132,10 @@ describe('backup contact profiles', () => {
         const exported = await exportContact(contact);
         const { target } = await restoreContact(exported.fileContent);
 
-        expect(await target.contacts.get(contact.id)).toEqual(contact);
+        expect(await target.contacts.get(contact.id)).toEqual({
+            ...contact,
+            schemaVersion: 1,
+        });
     });
 
     it('drops only a malformed profile kind and restores the contact', async () => {
@@ -142,7 +145,10 @@ describe('backup contact profiles', () => {
         const { phones: _phones, ...withoutPhones } = contact;
         const { target } = await restoreContact(exported.fileContent);
 
-        expect(await target.contacts.get(contact.id)).toEqual(withoutPhones);
+        expect(await target.contacts.get(contact.id)).toEqual({
+            ...withoutPhones,
+            schemaVersion: 1,
+        });
     });
 
     it('fills missing profile and look fields in preserve mode without overwriting', async () => {
@@ -163,7 +169,7 @@ describe('backup contact profiles', () => {
 
         expect(await target.contacts.get(incoming.id)).toEqual({
             ...existing,
-            schemaVersion: 2,
+            schemaVersion: 1,
             look: incoming.look,
             postalAddresses: incoming.postalAddresses,
             phones: incoming.phones,

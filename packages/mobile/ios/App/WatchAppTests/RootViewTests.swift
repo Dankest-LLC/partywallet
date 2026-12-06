@@ -36,9 +36,10 @@ final class RootViewTests: XCTestCase {
             WatchScreenGraph.notSetUpTextKey(hasSnapshot: model.hasSnapshot, enabled: model.enabled)
         )
         XCTAssertEqual(beforeSnapshotKey, "state.openWalletOnPhone")
+        // PartyWallet fork seam: Verify the branded phone handoff prompt.
         XCTAssertEqual(
             NotSetUpScreen(textKey: beforeSnapshotKey).message,
-            "Open XChain Wallet on your phone"
+            "Open PartyWallet on your phone"
         )
 
         session.receive(snapshot(enabled: false))

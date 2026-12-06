@@ -13,7 +13,7 @@ const messages = {
     'stakeNew.backToStaking': "스테이킹으로 돌아가기",
     'stakeNew.title': "새 스테이킹",
     'stakeNew.chooseNetwork': "스테이킹할 네트워크를 선택하세요.",
-    'stakeNew.bitcoinOnly': "검증인 스테이킹은 출시 시점에 비트코인에서만 사용할 수 있습니다. 먼저 비트코인 네트워크에서 받기를 사용해 주소를 생성하세요.",
+    'stakeNew.bitcoinOnly': "검증인 스테이킹은 출시 시점에 Bitcoin에서만 사용할 수 있습니다. 먼저 Bitcoin 네트워크에서 받기를 사용해 주소를 생성하세요.",
     'stakeNew.validatorTitle': "검증인 스테이킹",
     'stakeNew.validatorDescription': "XCHAIN을 스테이킹해 네트워크 보안을 돕고 보상을 받으세요.",
     'stakeNew.contractTitle': "계약 스테이킹",

@@ -31,8 +31,8 @@ const messages = {
     'history.filters.toDate': 'Fecha final',
     'history.filters.fiatHelp': 'Muestra los valores en moneda local de la moneda propia de la red.',
     'history.filters.fiatCurrency': 'Moneda fiduciaria: {currency}',
-    'history.filters.showFiatOff': 'Mostrar moneda fiduciaria: desactivado',
-    'history.filters.fiatOff': 'Moneda fiduciaria: desactivado',
+    'history.filters.showFiatOff': 'Mostrar moneda fiduciaria: desactivada',
+    'history.filters.fiatOff': 'Moneda fiduciaria: desactivada',
     'history.filters.groupingMode': 'Modo de agrupación',
     'history.filters.grouped': 'Agrupado',
     'history.filters.flat': 'Sin agrupar',
@@ -114,6 +114,9 @@ const messages = {
     'history.resizeList': 'Cambiar el tamaño de la lista del historial',
     'history.resizeListHint': 'Arrastra para cambiar el tamaño de la lista del historial o pulsa Intro para restablecerlo.',
     'history.listLabel': 'Entradas del historial',
+    'history.filters.typeDispense': 'Dispensación',
+    'history.filters.typeAnnouncement': 'Anuncio',
+    'history.filters.typeCrossChainLink': 'Vínculo entre cadenas',
 };
 
 export default messages;

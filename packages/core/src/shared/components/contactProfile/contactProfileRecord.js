@@ -12,6 +12,48 @@ function isNonEmptyProfileValue(value) {
     return (Array.isArray(value) || typeof value === 'string') && value.length > 0;
 }
 
+const PROFILE_FORM_PARTS = Object.freeze({
+    phones: ['value'],
+    emails: ['value'],
+    postalAddresses: [
+        'recipient', 'street', 'extended', 'locality', 'region', 'postalCode',
+        'country', 'countryCode',
+    ],
+    website: ['value'],
+    birthday: ['day', 'month', 'year'],
+});
+
+function cleanFormRow(row, parts, keepLabel) {
+    const values = Object.fromEntries(parts.map((part) => [
+        part, typeof row?.[part] === 'string' ? row[part].trim() : '',
+    ]));
+    if (Object.values(values).every((value) => value.length === 0)) return null;
+    return keepLabel ? { label: row?.label, ...values } : values;
+}
+
+function cleanFormState(state = {}) {
+    const list = (slot) => (Array.isArray(state?.[slot]) ? state[slot] : [])
+        .map((row) => cleanFormRow(row, PROFILE_FORM_PARTS[slot], true))
+        .filter(Boolean);
+    return {
+        phones: list('phones'),
+        emails: list('emails'),
+        postalAddresses: list('postalAddresses'),
+        website: cleanFormRow(state?.website, PROFILE_FORM_PARTS.website, false),
+        birthday: cleanFormRow(state?.birthday, PROFILE_FORM_PARTS.birthday, false),
+    };
+}
+
+export function profileFormDirty(initialState, state) {
+    const current = cleanFormState(state);
+    if (initialState === null || initialState === undefined) {
+        return Object.values(current).some((value) => (
+            Array.isArray(value) ? value.length > 0 : value !== null
+        ));
+    }
+    return JSON.stringify(cleanFormState(initialState)) !== JSON.stringify(current);
+}
+
 export function withFormProfile(record, profile) {
     const result = { ...record };
     for (const key of CONTACT_PROFILE_KEYS) delete result[key];

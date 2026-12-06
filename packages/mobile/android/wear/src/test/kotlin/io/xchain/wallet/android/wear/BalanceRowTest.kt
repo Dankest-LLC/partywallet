@@ -72,7 +72,11 @@ class BalanceRowTest {
         if (stacked) {
             assertTrue(nameBounds.bottom <= primaryBounds.top)
         } else {
-            assertEquals(centerY(nameBounds), cellCenterY(primaryBounds, secondaryBounds), 1f)
+            // Design 5 sets the ticker under the name; the amount centres on that pair.
+            val tickBounds = bounds("BTC")
+            assertTrue(nameBounds.bottom <= tickBounds.top)
+            val identityCenter = (nameBounds.top.value + tickBounds.bottom.value) / 2f
+            assertEquals(identityCenter, cellCenterY(primaryBounds, secondaryBounds), 1f)
         }
     }
 

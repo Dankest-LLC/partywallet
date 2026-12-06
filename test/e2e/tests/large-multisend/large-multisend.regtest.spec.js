@@ -24,21 +24,21 @@ import {
     test,
 } from '../../fixtures/wallet.js';
 import {
-    approveConfirm,
     fundAddress,
     mintXchain,
     readReceiveAddress,
     REGTEST_CHAIN_ID,
-    selectPickerAsset,
     switchToRegtest,
     unlockAfterReload,
     waitForTokenBalance,
 } from '../../fixtures/regtest.js';
+import { pickOption } from '../../fixtures/pickOption.js';
+import { GAS_ISSUE } from '../../fixtures/gasToken.js';
 
 const WALLET_UNLOCK = ['large-list-regtest', 'pass', 'word'].join('-');
 const ROW_COUNT = 2_000;
 const FUNDING_BTC = 1;
-const MINT_XCHAIN = 3_000_000;
+const MINT_XCHAIN = 300_000;
 const PROOF_MODULE = '../../../../tools/regtest/largeMultiSendProof.mjs';
 const REGTEST_NETWORK = {
     bech32: 'bcrt',
@@ -142,20 +142,27 @@ function plantDuplicate(csv) {
     return `${lines.join('\n')}\n${lines[first]}\n`;
 }
 
+function mergedPlant(csv) {
+    const lines = csv.trim().split(/\r?\n/);
+    const first = /^address\s*,/i.test(lines[0]) ? 1 : 0;
+    const [address, amount] = lines[first].split(',');
+    lines[first] = `${address},${BigInt(amount.trim()) * 2n}`;
+    return `${lines.join('\n')}\n`;
+}
+
 async function openLargeList(page) {
-    await openPaletteCommand(page, 'send list', {
+    await openPaletteCommand(page, 'large send', {
         option: /^(?:Send (?:a )?list|Large.*send)\b/i,
     });
-    await expect(page.getByRole('main').getByRole('heading', { name: /send.*list|large.*send/i }))
+    await expect(page.getByRole('heading', { level: 1, name: /send.*list|large.*send/i }))
         .toBeVisible({ timeout: 30_000 });
 }
 
 async function chooseXchain(page) {
     const main = page.getByRole('main');
-    const trigger = main.getByRole('button', { name: /^(?:Token|Asset):/ }).first();
+    const trigger = main.getByRole('combobox', { name: /^Token for a two-column file$/i }).first();
     await expect(trigger, 'the large-list view has no token picker').toBeVisible();
-    await trigger.click();
-    await selectPickerAsset(page, 'XCHAIN');
+    await pickOption(trigger, 'XCHAIN');
 }
 
 async function reportText(report, result) {
@@ -176,9 +183,11 @@ test.describe('large multi-send on regtest', () => {
         await mkdir(reportDir, { recursive: true });
         const api = await proofApi();
         const options = proofOptions(report);
-        const csv = plantDuplicate(await generatedCsv(api.generate, options));
+        const generated = await generatedCsv(api.generate, options);
+        const csv = plantDuplicate(generated);
         const wallet = fundedImport();
         let sender;
+        let senderBefore;
 
         await test.step('import a funded wallet and mint the list balance', async () => {
             await fundAddress(wallet.address, FUNDING_BTC);
@@ -187,7 +196,14 @@ test.describe('large multi-send on regtest', () => {
             sender = await readReceiveAddress(page);
             expect(sender, 'the imported wallet opened a different funded address')
                 .toBe(wallet.address);
-            await mintXchain(page, MINT_XCHAIN);
+            for (
+                let minted = Number(GAS_ISSUE.MAX_MINT);
+                minted <= MINT_XCHAIN;
+                minted += Number(GAS_ISSUE.MAX_MINT)
+            ) {
+                await mintXchain(page, GAS_ISSUE.MAX_MINT);
+                await waitForTokenBalance(sender, 'XCHAIN', minted);
+            }
             await waitForTokenBalance(sender, 'XCHAIN', MINT_XCHAIN);
             await page.reload();
             await unlockAfterReload(page, WALLET_UNLOCK);
@@ -204,7 +220,7 @@ test.describe('large multi-send on regtest', () => {
 
             const main = page.getByRole('main');
             await expect(main).toContainText('2,001', { timeout: 30_000 });
-            const merge = main.getByRole('button', { name: 'Merge duplicates', exact: true });
+            const merge = main.getByRole('button', { name: /^Merge duplicates$/i });
             await expect(merge).toBeEnabled();
             await merge.click();
             await expect(main).toContainText('2,000');
@@ -215,23 +231,45 @@ test.describe('large multi-send on regtest', () => {
         });
 
         await test.step('approve once and reload while the job is running', async () => {
-            const confirm = page.getByTestId('confirm-modal');
-            await expect(confirm).toBeVisible({ timeout: 120_000 });
-            await expect(confirm).toContainText('2,000');
-            await approveConfirm(page, 'the 2,000-recipient send list');
+            const sendDialog = page.getByRole('dialog', { name: /^Confirm Large Send$/i });
+            await expect(sendDialog).toBeVisible({ timeout: 60_000 });
+            await expect(sendDialog).toContainText('2,000');
+            let release;
+            const held = new Promise((resolve) => { release = resolve; });
+            let broadcastSeen = false;
+            const holdBroadcast = async (route) => {
+                const body = route.request().postData() || '';
+                if (route.request().method() !== 'POST' || !body.includes('"broadcast_tx"')) {
+                    await route.fallback();
+                    return;
+                }
+                broadcastSeen = true;
+                await held;
+                await route.abort().catch(() => {});
+            };
+            senderBefore = String((await waitForTokenBalance(sender, 'XCHAIN', 0)).amount);
+            await page.route('**/*', holdBroadcast);
+            await sendDialog.getByRole('button', { name: /^Confirm Send$/i }).click();
+            await expect.poll(() => broadcastSeen, { message: 'the large send never reached a broadcast', timeout: 300_000 })
+                .toBe(true);
+            await page.unroute('**/*', holdBroadcast);
             await page.reload();
+            release();
             await unlockAfterReload(page, WALLET_UNLOCK);
         });
 
         await test.step('resume from the banner without another confirmation', async () => {
+            await openLargeList(page);
             const main = page.getByRole('main');
-            const resume = main.getByRole('button', { name: /^Resume\b/i }).first();
-            await expect(resume, 'the interrupted job has no resume banner')
+            const openJob = main.getByRole('button', { name: /^Open Job$/i }).first();
+            await expect(openJob, 'the interrupted job has no resume banner')
                 .toBeVisible({ timeout: 60_000 });
+            await openJob.click();
+            const resume = main.getByRole('button', { name: /^Resume$/i });
+            await expect(resume, 'the interrupted job panel has no Resume button').toBeEnabled({ timeout: 60_000 });
             await resume.click();
-            await expect(page.getByTestId('confirm-modal')).toHaveCount(0);
-            await expect(main.getByRole('heading', { name: /(?:send|list).*(?:complete|sent)|complete/i }).first())
-                .toBeVisible({ timeout: 1_200_000 });
+            await expect(page.getByRole('dialog', { name: /^Confirm Large Send$/i })).toHaveCount(0);
+            await expect(main.getByText(/^Every batch is done\.$/)).toBeVisible({ timeout: 1_200_000 });
         });
 
         await test.step('the proof reconcile reports every generated recipient credited once', async () => {
@@ -239,10 +277,14 @@ test.describe('large multi-send on regtest', () => {
                 .evaluateAll((links) => links.map((link) => (
                     link.href.match(/[0-9a-f]{64}/i)?.[0] || link.textContent?.trim()
                 )).filter(Boolean));
+            const merged = mergedPlant(generated);
+            const [lastAddress, lastAmount] = merged.trim().split(/\r?\n/).at(-1).split(',');
+            await waitForTokenBalance(lastAddress.trim(), 'XCHAIN', Number(lastAmount), 1_200_000);
             const result = await api.reconcile({
                 ...options,
-                csv,
+                csv: merged,
                 sender,
+                senderBefore,
                 tick: 'XCHAIN',
                 txids,
             });

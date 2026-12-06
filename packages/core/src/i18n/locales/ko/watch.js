@@ -30,8 +30,8 @@ const messages = {
     'watch.status.installed': "설치됨",
     'watch.status.reachable': "연결 가능",
     'watch.status.lastSync': "마지막 동기화",
-    'watch.status.hint.pairApple': "Apple Watch 앱에서 워치를 페어링하세요",
-    'watch.status.hint.installApple': "Apple Watch 앱에서 XChain을 켜세요",
+    'watch.status.hint.pairApple': "Apple 워치 앱에서 워치를 페어링하세요",
+    'watch.status.hint.installApple': "Apple 워치 앱에서 XChain을 켜세요",
     'watch.status.hint.installWear': "워치에서 Google Play로 XChain을 설치하세요",
     'watch.status.hint.unreachable': "워치를 가까이 가져오세요",
     'watch.sendTestAlert': "테스트 알림 보내기",
@@ -44,6 +44,8 @@ const messages = {
     'watch.torUnavailable': "Tor 라우팅이 켜져 있는 동안에는 사용할 수 없습니다.",
     'watch.openOnPhone': "휴대폰에서 열기",
     'watch.mobileAutopayNotice': "자동 결제는 이 휴대폰에서 XChain Wallet이 열려 있는 동안에만 실행됩니다. 자리를 비운 동안에도 자동 결제를 유지하려면 XChain Wallet 데스크톱 앱이나 브라우저 확장 프로그램을 계속 실행해 두세요.",
+    'watch.checkYourPhone': "iPhone을 확인하세요",
+    'watch.dismissRequest': "닫기",
 
 };
 

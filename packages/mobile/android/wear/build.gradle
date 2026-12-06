@@ -36,6 +36,8 @@ android {
         minSdk = 30
         targetSdk = rootProject.ext.targetSdkVersion
         versionCode versionProps['wearVersionCode'].toInteger()
+        // About shows this, so it comes from the same release tag as the phone app's name.
+        versionName versionProps['versionName']
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 

@@ -68,7 +68,7 @@ import {
     SIGN_ACTION_ENABLED as SUPPORTED_BRIDGE_ACTIONS,
     refusedBatchLeg,
 } from './signActionEnabled.js';
-import { screenSiteActionParams } from './siteActionParams.js';
+import { normalizeSiteActionField, screenSiteActionParams } from './siteActionParams.js';
 import { psbtToSignVerdict } from './psbtToSignGuard.js';
 
 const {
@@ -169,9 +169,11 @@ export function registerBridgeHandlers(host, opts = {}) {
     // localhost auto-sign can reuse it. A no-op unless Developer Mode + the
     // localhost auto-sign timeout are both on (shouldAutoApproveSign), so this
     // is inert on mainnet / production and for non-localhost origins.
-    const rememberSignPassword = (origin, settings, walletId, decision) => {
+    const mayUseSignPasswordCache = (req, settings) => req?.linkOrigin !== true
+        && shouldAutoApproveSign({ origin: req?.origin, settings });
+    const rememberSignPassword = (req, settings, walletId, decision) => {
         if (!walletId || !decision || typeof decision.password !== 'string') return;
-        if (!shouldAutoApproveSign({ origin, settings })) return;
+        if (!mayUseSignPasswordCache(req, settings)) return;
         signPasswordCache.remember(
             walletId,
             { password: decision.password },
@@ -586,7 +588,7 @@ export function registerBridgeHandlers(host, opts = {}) {
         assertNotThrottled(signThrottle, req);
 
         const settings = await deps.vault.settings.get().catch(() => null);
-        const autoSign = shouldAutoApproveSign({ origin: req.origin, settings });
+        const autoSign = mayUseSignPasswordCache(req, settings);
         // A unique permitted owner can use the password cache. When the same
         // address belongs to several granted wallets, wait for the approval's
         // wallet choice instead of turning vault order into a signer choice.
@@ -640,7 +642,7 @@ export function registerBridgeHandlers(host, opts = {}) {
         // Cache credentials and widen permissions only after signing produced
         // a valid result. A bad password or signer failure must leave no state
         // that changes how the next request is authorized.
-        rememberSignPassword(req.origin, settings, signingAddress.walletId, decision);
+        rememberSignPassword(req, settings, signingAddress.walletId, decision);
         if (!site.permissions.canSignMessage && decision.savePermanent) {
             await updateSitePermissions(deps.vault, site, { canSignMessage: true }, { events });
         }
@@ -760,6 +762,9 @@ export function registerBridgeHandlers(host, opts = {}) {
             aggregateAddress: req.aggregateAddress,
         });
         if (!account) {
+            if (!await siteCoversAllAccounts(deps, site)) {
+                throw bridgeError('ADDRESS_NOT_PERMITTED', req.aggregateAddress);
+            }
             throw bridgeError('UNKNOWN_COSIGNER_ACCOUNT', `no enabled co-signer account for ${req.aggregateAddress} on ${req.chainId}`);
         }
         // A site connected for account A must not be able to ask this wallet
@@ -1195,6 +1200,7 @@ async function executeSignAction(req, deps, ctx) {
     if (!decision
         && signPasswordCache
         && walletId
+        && req.linkOrigin !== true
         && shouldAutoApproveSign({ origin: req.origin, settings })) {
         const cached = signPasswordCache.recall(walletId);
         if (cached) {
@@ -1258,7 +1264,7 @@ async function executeSignAction(req, deps, ctx) {
         // The password cache follows the same commit point. A failed unlock
         // must prompt again rather than replaying a known-bad credential.
         if (!preDecision && !fromCache && typeof rememberSignPassword === 'function') {
-            rememberSignPassword(req.origin, settings, walletId, decision);
+            rememberSignPassword(req, settings, walletId, decision);
         }
         return success;
     };
@@ -1435,6 +1441,14 @@ async function prepareGenericAction(req, deps, params, spendFromAddress) {
         throw bridgeError('INVALID_PARAMS', err?.message ?? `${actionName} could not be composed`);
     }
 
+    const refusedComposedLeg = refusedBatchLeg(actionName, { COMMAND: composed?.actionString });
+    if (refusedComposedLeg) {
+        throw bridgeError(
+            'UNSUPPORTED_ACTION',
+            `this wallet does not sign ${refusedComposedLeg} inside BATCH`,
+        );
+    }
+
     if (CHAIN_GATED_ACTIONS.includes(actionName)) {
         try {
             assertActionAllowedOnChain(
@@ -1451,6 +1465,7 @@ async function prepareGenericAction(req, deps, params, spendFromAddress) {
     try {
         assertMainnetActionAllowed({
             chainId: req.chainId,
+            source: spendFromAddress,
             actionData: { action: actionName, params: safeParams },
             descriptor: deps.chainRegistry.get(req.chainId),
         });
@@ -1510,8 +1525,11 @@ const FLOW_PARAM_ALLOWLIST = {
 const FORBIDDEN_FLOW_PARAMS = ['legs', 'prebuiltPsbt'];
 
 function assertNoSigningDivergenceParams(params) {
-    for (const key of FORBIDDEN_FLOW_PARAMS) {
-        if (params?.[key] !== undefined) {
+    for (const key of Reflect.ownKeys(params ?? {})) {
+        if (typeof key === 'string'
+            && FORBIDDEN_FLOW_PARAMS.some((field) => (
+                normalizeSiteActionField(field) === normalizeSiteActionField(key)
+            ))) {
             throw bridgeError(
                 'INVALID_PARAMS',
                 `${key} is not accepted over the bridge: it changes what is signed without `
@@ -2116,9 +2134,13 @@ function assertNotThrottled(throttle, req) {
 // when the site was granted a subset. Throws ADDRESS_NOT_PERMITTED when the
 // address is out of scope (or unknown), matching getBalances' gate; the
 // approval prompt is a second gate, not the only one.
-async function assertAddressPermitted(deps, site, chainId, address) {
+async function siteCoversAllAccounts(deps, site) {
     const accountIds = site.permissions?.accounts ?? [];
-    if (accountIds.length === 0 && await grantCoversAllAccounts(deps.vault, site)) return;
+    return accountIds.length === 0 && await grantCoversAllAccounts(deps.vault, site);
+}
+
+async function assertAddressPermitted(deps, site, chainId, address) {
+    if (await siteCoversAllAccounts(deps, site)) return;
     if (typeof address !== 'string' || !address) {
         throw bridgeError('MISSING_ADDRESS', '');
     }
@@ -2134,7 +2156,7 @@ async function assertAddressPermitted(deps, site, chainId, address) {
 // ADDRESS_NOT_PERMITTED when that unique owner is out of scope or unavailable.
 async function assertCoSignerAccountPermitted(deps, site, account) {
     const accountIds = site.permissions?.accounts ?? [];
-    if (accountIds.length === 0 && await grantCoversAllAccounts(deps.vault, site)) return;
+    if (await siteCoversAllAccounts(deps, site)) return;
     const descriptor = deps.chainRegistry.get(account.chainId);
     const daemonPubkey = typeof account.daemonPubkey === 'string'
         ? account.daemonPubkey.toLowerCase()

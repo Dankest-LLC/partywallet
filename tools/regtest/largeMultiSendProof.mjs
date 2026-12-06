@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { execFile, spawn } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -23,6 +23,9 @@ const STORE_KIND = LARGE_MULTI_SEND_JOB_KIND;
 const WALLET_ID = 'large-multisend-proof';
 // The SDK accepts at most 20 addresses per batch balance read.
 const SDK_BATCH_ADDRESS_LIMIT = 20;
+const MAX_BALANCE_READ_ATTEMPTS = 20;
+const DEFAULT_BALANCE_RETRY_MS = 10_000;
+const BALANCE_RETRY_PADDING_MS = 1_000;
 const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const REGTEST_UTXO_INTERVAL_MS = 5_000;
 const REGTEST_UTXO_TIMEOUT_MS = 180_000;
@@ -176,7 +179,54 @@ function storesFor(file) {
     return { jobs, snapshots };
 }
 
+function compactSize(value) {
+    if (value < 0xfd) return Buffer.from([value]);
+    if (value <= 0xffff) {
+        const encoded = Buffer.allocUnsafe(3);
+        encoded[0] = 0xfd;
+        encoded.writeUInt16LE(value, 1);
+        return encoded;
+    }
+    const encoded = Buffer.allocUnsafe(5);
+    encoded[0] = 0xfe;
+    encoded.writeUInt32LE(value, 1);
+    return encoded;
+}
+
+function scriptPush(value) {
+    const data = Buffer.from(value);
+    if (data.length < 0x4c) return Buffer.concat([Buffer.from([data.length]), data]);
+    if (data.length <= 0xff) return Buffer.concat([Buffer.from([0x4c, data.length]), data]);
+    const length = Buffer.allocUnsafe(3);
+    length[0] = 0x4d;
+    length.writeUInt16LE(data.length, 1);
+    return Buffer.concat([length, data]);
+}
+
+function fakeActionPsbt(request) {
+    const inputHash = sha256(JSON.stringify(request));
+    const inputTxid = Buffer.from(inputHash).reverse().toString('hex');
+    const plain = Buffer.concat([
+        Buffer.from('XCHN'),
+        scriptPush(Buffer.from(request.data)),
+    ]);
+    const cipher = createCipheriv('aes-128-ctr', inputTxid.slice(0, 16), inputTxid.slice(16, 32));
+    const payload = Buffer.concat([cipher.update(plain), cipher.final()]);
+    const outputScript = Buffer.concat([Buffer.from([0x6a]), scriptPush(payload)]);
+    const transaction = Buffer.concat([
+        Buffer.from('02000000', 'hex'),
+        Buffer.from([1]), inputHash, Buffer.alloc(4), Buffer.from([0]), Buffer.from('ffffffff', 'hex'),
+        Buffer.from([1]), Buffer.alloc(8), compactSize(outputScript.length), outputScript,
+        Buffer.alloc(4),
+    ]);
+    return Buffer.concat([
+        Buffer.from('70736274ff0100', 'hex'), compactSize(transaction.length), transaction,
+        Buffer.from([0, 0, 0]),
+    ]).toString('hex');
+}
+
 function fakePsbt(request) {
+    if (request.data) return fakeActionPsbt(request);
     return Buffer.from(JSON.stringify(request)).toString('base64url');
 }
 
@@ -198,6 +248,17 @@ function actionRows(actionString) {
 }
 
 function fakeRuntime({ network, storedJob = null }) {
+    // An action PSBT is real bytes, so its request comes from this map; a
+    // funding PSBT is base64url JSON and decodes itself.
+    const requests = new Map();
+    for (const batch of storedJob?.batches ?? []) {
+        if (!batch.actionString) continue;
+        const carried = { data: batch.actionString };
+        for (const encoded of [batch.signedHex, batch.txHex, batch.revealTxHex]) {
+            if (encoded) requests.set(encoded, carried);
+        }
+    }
+    const requestFor = (psbt) => requests.get(psbt) ?? decodeFakePsbt(psbt);
     const balances = new Map();
     const source = storedJob?.from ?? deterministicP2pkh('large-proof-source');
     const total = storedJob?.proof?.total ?? '0';
@@ -219,34 +280,43 @@ function fakeRuntime({ network, storedJob = null }) {
             async getFeeTiers() { return { high: { rate: 2 } }; },
             async getTxBlock() { return { block_height: 1 }; },
             async createTx(request) {
+                const psbt = fakePsbt(request);
+                requests.set(psbt, request);
                 if (request.customOutputs) {
                     return {
-                        psbt: fakePsbt(request),
+                        psbt,
                         outputs: request.customOutputs.map((output, vout) => ({
                             ...output, vout, scriptPubKey: `fake-script-${vout}`,
                         })),
                     };
                 }
-                return { psbt: fakePsbt(request), encoding: 'OP_RETURN' };
+                return { psbt, encoding: 'OP_RETURN' };
             },
             async broadcastTx(txHex) {
                 broadcasts.push(txHex);
-                const request = decodeFakePsbt(txHex);
+                const request = requestFor(txHex);
                 if (request.data) apply(request.data);
             },
         },
         wallet: {
             decomposePsbt(psbt) {
-                const request = decodeFakePsbt(psbt);
+                const request = requestFor(psbt);
+                const funding = request.utxos?.[0];
                 return {
-                    inputs: [{}],
-                    outputs: (request.customOutputs ?? []).map((output, vout) => ({ ...output, vout })),
+                    // A batch spends exactly its funding output and pays a data output plus change.
+                    inputs: [funding ? { prevTxHash: funding.txid, prevTxIndex: funding.vout } : {}],
+                    outputs: request.customOutputs
+                        ? request.customOutputs.map((output, vout) => ({ ...output, vout }))
+                        : [
+                            { address: null, value: 0, scriptPubKeyHex: '6a00', vout: 0 },
+                            { address: request.change, value: 1, vout: 1 },
+                        ],
                 };
             },
         },
         decoder: {
             assertCarrierBinding({ psbt, actionString }) {
-                if (decodeFakePsbt(psbt).data !== actionString) throw new Error('fake carrier mismatch');
+                if (requestFor(psbt).data !== actionString) throw new Error('fake carrier mismatch');
             },
         },
         async getBalancesBatch(addresses) {
@@ -304,6 +374,12 @@ function positiveInteger(value, label) {
     if (!Number.isSafeInteger(number) || number <= 0) {
         throw new Error(`${label} must be a positive integer`);
     }
+    return number;
+}
+
+function nonNegativeNumber(value, label) {
+    const number = Number(value);
+    if (!Number.isFinite(number) || number < 0) throw new Error(`${label} must be a non-negative number`);
     return number;
 }
 
@@ -376,7 +452,9 @@ export function xchainMintAmount(tokenInfo) {
     const row = Array.isArray(tokenInfo) ? tokenInfo[0] : tokenInfo;
     const value = row?.mints?.max ?? row?.mintMax ?? row?.MAX_MINT;
     try {
-        const amount = BigInt(String(value ?? '').trim());
+        const text = String(value ?? '').trim();
+        if (!/^[+-]?\d+(?:\.\d+)?$/.test(text)) throw new TypeError('invalid mint amount');
+        const amount = BigInt(text.split('.')[0]);
         return amount > 0n ? amount.toString() : DEFAULT_XCHAIN_MINT_AMOUNT.toString();
     } catch {
         return DEFAULT_XCHAIN_MINT_AMOUNT.toString();
@@ -446,17 +524,21 @@ export async function liveRuntime({ network, storedJob = null }, dependencies = 
     const sdk = new XChainSDK(sdkOptions);
     let key;
     if (network === 'testnet') {
-        const phrase = (await readFile(path.join(homedir(), '.xchain-release/k51-test-wallet.seed'), 'utf8')).trim();
-        const [{ mnemonicToSeedSync }, { HDKey }, wifModule] = await Promise.all([
-            import('@scure/bip39'), import('@scure/bip32'), import('wif'),
-        ]);
-        const seed = mnemonicToSeedSync(phrase);
-        const child = HDKey.fromMasterSeed(seed).derive("m/44'/1'/0'/0/0");
-        const encode = wifModule.default?.encode ?? wifModule.encode;
-        const wif = encode({ version: 0xef, privateKey: Buffer.from(child.privateKey), compressed: true });
-        key = sdk.wallet.importWIF(wif);
-        key.wif = wif;
-        seed.fill(0);
+        if (typeof dependencies.loadTestnetKey === 'function') {
+            key = await dependencies.loadTestnetKey(sdk);
+        } else {
+            const phrase = (await readFile(path.join(homedir(), '.xchain-release/k51-test-wallet.seed'), 'utf8')).trim();
+            const [{ mnemonicToSeedSync }, { HDKey }, wifModule] = await Promise.all([
+                import('@scure/bip39'), import('@scure/bip32'), import('wif'),
+            ]);
+            const seed = mnemonicToSeedSync(phrase);
+            const child = HDKey.fromMasterSeed(seed).derive("m/44'/1'/0'/0/0");
+            const encode = wifModule.default?.encode ?? wifModule.encode;
+            const wif = encode({ version: 0xef, privateKey: Buffer.from(child.privateKey), compressed: true });
+            key = sdk.wallet.importWIF(wif);
+            key.wif = wif;
+            seed.fill(0);
+        }
     } else if (storedJob?.proof?.regtestWif) {
         key = sdk.wallet.importWIF(storedJob.proof.regtestWif);
         key.wif = storedJob.proof.regtestWif;
@@ -601,6 +683,17 @@ export async function liveRuntime({ network, storedJob = null }, dependencies = 
                     }
                     if (!funded) throw new Error('TBTC top-up did not confirm before timeout');
                 }
+                const balances = await sdk.getBalancesBatch([address], { fresh: true });
+                const xchainBalance = Number(tokenQuantity(balances?.[address], 'XCHAIN'));
+                if (!Number.isFinite(xchainBalance) || xchainBalance < 1) {
+                    let tokenInfo = null;
+                    try {
+                        if (typeof sdk.getToken === 'function') tokenInfo = await sdk.getToken('XCHAIN');
+                    } catch {}
+                    await submit('MINT', {
+                        VERSION: '0', TICK: 'XCHAIN', AMOUNT: xchainMintAmount(tokenInfo),
+                    });
+                }
             }
             await submit('ISSUE', {
                 VERSION: '0', TICK: tick, DECIMALS: '0', MAX_SUPPLY: total, MINT_SUPPLY: total,
@@ -659,15 +752,71 @@ function tokenQuantity(slot, tick) {
     return String(row?.quantity ?? row?.amount ?? row?.balance ?? '0');
 }
 
+function rateLimitDelayMs(error) {
+    if (!error || typeof error !== 'object') return null;
+    const message = String(error.message ?? '');
+    const status = Number(error.status ?? error.statusCode ?? error.response?.status);
+    const limited = error.name === 'SDKRateLimitedError'
+        || error.code === 'RATE_LIMITED'
+        || status === 429
+        || /\bHTTP 429\b/i.test(message);
+    if (!limited) return null;
+    if (error.retryAfterSeconds !== null && error.retryAfterSeconds !== undefined) {
+        const seconds = Number(error.retryAfterSeconds);
+        if (Number.isFinite(seconds) && seconds >= 0) {
+            return (seconds * 1000) + BALANCE_RETRY_PADDING_MS;
+        }
+    }
+    if (error.retryAfterMs !== null && error.retryAfterMs !== undefined) {
+        const milliseconds = Number(error.retryAfterMs);
+        if (Number.isFinite(milliseconds) && milliseconds >= 0) {
+            return milliseconds + BALANCE_RETRY_PADDING_MS;
+        }
+    }
+    const match = /retry after\s+(\d+(?:\.\d+)?)\s*seconds?/i.exec(message);
+    if (match) return (Number(match[1]) * 1000) + BALANCE_RETRY_PADDING_MS;
+    const headers = error.response?.headers ?? error.headers;
+    const header = typeof headers?.get === 'function'
+        ? headers.get('retry-after')
+        : headers?.['retry-after'] ?? headers?.['Retry-After'];
+    if (header !== null && header !== undefined) {
+        const seconds = Number(header);
+        if (Number.isFinite(seconds) && seconds >= 0) {
+            return (seconds * 1000) + BALANCE_RETRY_PADDING_MS;
+        }
+    }
+    return DEFAULT_BALANCE_RETRY_MS;
+}
+
+async function getBalanceChunk(sdk, chunk) {
+    for (let attempt = 1; attempt <= MAX_BALANCE_READ_ATTEMPTS; attempt += 1) {
+        try {
+            return await sdk.getBalancesBatch(chunk, { fresh: true });
+        } catch (error) {
+            const delayMs = rateLimitDelayMs(error);
+            if (delayMs === null || attempt === MAX_BALANCE_READ_ATTEMPTS) throw error;
+            await new Promise((resolve) => setTimeout(resolve, delayMs));
+        }
+    }
+    throw new Error('balance chunk retry loop exhausted');
+}
+
 async function bulkQuantities(sdk, addresses, tick) {
     if (typeof sdk?.getBalancesBatch !== 'function') {
         throw new Error('the SDK has no bulk balance read; refusing a per-recipient fallback');
     }
+    const paceMs = nonNegativeNumber(
+        process.env.XCHAIN_PROOF_BALANCE_PACE_MS ?? 0,
+        'XCHAIN_PROOF_BALANCE_PACE_MS',
+    );
     const quantities = new Map();
     for (let start = 0; start < addresses.length; start += SDK_BATCH_ADDRESS_LIMIT) {
         const chunk = addresses.slice(start, start + SDK_BATCH_ADDRESS_LIMIT);
-        const response = await sdk.getBalancesBatch(chunk, { fresh: true });
+        const response = await getBalanceChunk(sdk, chunk);
         for (const address of chunk) quantities.set(address, tokenQuantity(response?.[address], tick));
+        if (paceMs > 0 && start + SDK_BATCH_ADDRESS_LIMIT < addresses.length) {
+            await new Promise((resolve) => setTimeout(resolve, paceMs));
+        }
     }
     return quantities;
 }
@@ -751,7 +900,7 @@ async function prepareWorker(options) {
     });
 }
 
-async function resumeWorker(options) {
+export async function resumeWorker(options, dependencies = {}) {
     const started = Date.now();
     const { jobs, snapshots } = storesFor(options.store);
     const listed = await jobs.list();
@@ -773,12 +922,18 @@ async function resumeWorker(options) {
         network: options.network, chain: options.chain, csv, sdk: runtime.sdk,
         sender: stored.from, senderBefore: stored.proof.senderBefore, tick: stored.proof.tick,
     };
-    let reconciliation = await reconcileRecipients(reconcileOptions);
-    const deadline = Date.now() + 600_000;
-    while (reconciliation.failures.length && Date.now() < deadline
-        && process.env.XCHAIN_LARGE_MULTISEND_FAKE_SDK !== '1') {
-        await new Promise((resolve) => setTimeout(resolve, 5_000));
-        reconciliation = await reconcileRecipients(reconcileOptions);
+    const reconcile = dependencies.reconcile ?? reconcileRecipients;
+    let reconciliation = await reconcile(reconcileOptions);
+    const indexTimeoutMs = positiveInteger(
+        process.env.XCHAIN_PROOF_INDEX_TIMEOUT_MS
+            || (options.network === 'regtest' ? 600_000 : TESTNET_INDEX_TIMEOUT_MS),
+        'XCHAIN_PROOF_INDEX_TIMEOUT_MS',
+    );
+    const intervalMs = options.network === 'regtest' ? 5_000 : 30_000;
+    const deadline = Date.now() + indexTimeoutMs;
+    while (reconciliation.failures.length && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, intervalMs));
+        reconciliation = await reconcile(reconcileOptions);
     }
     const finalJob = await snapshots.get(stored.jobId);
     const txids = finalJob.batches.flatMap((batch) => batch.txids ?? []).filter(Boolean);

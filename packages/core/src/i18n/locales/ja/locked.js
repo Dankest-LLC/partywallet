@@ -110,6 +110,9 @@ const messages = {
     'locked.autopay.stopAria': '自動支払いを停止',
     'locked.autopay.stopFailed': '自動支払いを停止できませんでした。もう一度お試しください。',
     'locked.thisPermanentlyDeletesEveryWallet2': 'このアプリのこのデバイスに保存されているすべてのウォレットが、復旧情報、アカウント、アドレス、待機中のトランザクションを含めて完全に削除されます。必要なリカバリーフレーズまたはバックアップファイルがすべて揃っていることを確認してください。この操作は元に戻せません。',
+    'locked.LockedBiometricUnavailable': '生体認証によるロック解除は利用できません。ウォレットのパスワードを使用してください。',
+    'locked.LockedPassphraseMismatch': 'そのパスフレーズはこのウォレットと一致しません。確認してもう一度お試しください。',
+    'locked.LockedSavePassphraseError': 'ウォレットのパスフレーズを保存できませんでした。確認してもう一度お試しください。',
 };
 
 export default messages;

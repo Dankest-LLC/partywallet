@@ -130,6 +130,7 @@ function buildMetaConnectSources() {
     return [
         "'self'",
         'https:',
+        'wss:',
         ...fixedConnectSources().filter((source) => (
             source.startsWith('http://localhost:')
             || source.startsWith('ws://localhost:')

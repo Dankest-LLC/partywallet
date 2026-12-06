@@ -10,6 +10,7 @@ import { buildSendParams } from '../../../packages/core/src/flows/sendLegs.js';
 import {
     legsThatFit,
     sendBatchCapacity,
+    sendBatchEncoderOptions,
 } from '../../../packages/core/src/flows/sendBatchCapacity.js';
 import {
     MAX_VERIFIABLE_ACTION_BYTES,
@@ -71,6 +72,24 @@ describe('sendBatchCapacity', () => {
             .toEqual({ carrier: 'data', maxBytes: MAX_VERIFIABLE_ACTION_BYTES });
         expect(sendBatchCapacity({ chain: BTC, signerSupportsEnvelope: false }))
             .toEqual({ carrier: 'data', maxBytes: MAX_VERIFIABLE_ACTION_BYTES });
+    });
+
+    it('selects the TAPROOT build mode from the source address type', () => {
+        expect(sendBatchEncoderOptions({ carrier: 'envelope', addressType: 'p2pkh' }))
+            .toEqual({
+                exactInputs: true,
+                signerSupportsTapscript: true,
+                twoStepEnvelope: true,
+            });
+        expect(sendBatchEncoderOptions({ carrier: 'envelope', addressType: 'p2wpkh' }))
+            .toEqual({ exactInputs: true, signerSupportsTapscript: true });
+        expect(sendBatchEncoderOptions({ carrier: 'data', addressType: 'p2pkh' }))
+            .toEqual({ exactInputs: true });
+    });
+
+    it('names an unsupported source address type in the TAPROOT refusal', () => {
+        expect(() => sendBatchEncoderOptions({ carrier: 'envelope', addressType: 'p2wsh' }))
+            .toThrow('address type "p2wsh" cannot carry a TAPROOT batch');
     });
 
     it('counts the consecutive prefix that fits each carrier', () => {

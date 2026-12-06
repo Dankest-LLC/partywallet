@@ -13,6 +13,9 @@ import { ENVELOPE_MAX_PAYLOAD } from './fileSizeLimits.js';
 import { buildSendParams } from './sendLegs.js';
 import { MAX_VERIFIABLE_ACTION_BYTES, variadicActionBytes } from './variadicActionSize.js';
 
+const ENVELOPE_ONE_CALL_TYPES = new Set(['p2wpkh', 'p2tr']);
+const ENVELOPE_TWO_STEP_TYPES = new Set(['p2pkh', 'p2sh-p2wpkh']);
+
 /**
  * @param {{ chain?: object, signerSupportsEnvelope?: boolean }} args
  * @returns {{ carrier: 'envelope'|'data', maxBytes: number }}
@@ -22,6 +25,22 @@ export function sendBatchCapacity({ chain, signerSupportsEnvelope } = {}) {
         return { carrier: 'envelope', maxBytes: ENVELOPE_MAX_PAYLOAD };
     }
     return { carrier: 'data', maxBytes: MAX_VERIFIABLE_ACTION_BYTES };
+}
+
+export function sendBatchEncoderOptions({ carrier, addressType } = {}) {
+    const options = { exactInputs: true };
+    if (carrier !== 'envelope') return options;
+
+    const type = String(addressType || 'unknown').toLowerCase();
+    if (ENVELOPE_ONE_CALL_TYPES.has(type)) {
+        return { ...options, signerSupportsTapscript: true };
+    }
+    if (ENVELOPE_TWO_STEP_TYPES.has(type)) {
+        return { ...options, signerSupportsTapscript: true, twoStepEnvelope: true };
+    }
+    throw new Error(
+        `sendBatchEncoderOptions: address type "${type}" cannot carry a TAPROOT batch`,
+    );
 }
 
 /**

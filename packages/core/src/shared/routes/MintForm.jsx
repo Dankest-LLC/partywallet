@@ -9,6 +9,15 @@
 // contact legal@dankest.llc.
 
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/g07.js';
+import '../../i18n/locales/en/screens/g09.js';
+import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/pinned21b.js';
+import '../../i18n/locales/en/addressList.js';
+import '../../i18n/locales/en/airdrop.js';
+import '../../i18n/locales/en/composeMessage.js';
+import '../../i18n/locales/en/issue.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 // Network and the fee selector come from the Wallet Form Standard's
 // FromSection and FeeSection.
@@ -140,7 +149,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         initialFromAddress,
         lockedToken,
         noAddressMessage:
-            'No addresses on any network yet. Use Receive to generate one before minting.',
+            t('screen.MintForm.noAddresses', {}, 'No addresses on any network yet. Use Receive to generate one before minting.'),
     });
 
 
@@ -240,7 +249,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
             if (cancelled) return;
             const minted = result?.amount;
             if (compareDecimal(minted, '0') === null || compareDecimal(minted, '0') === -1) {
-                throw new Error('Mint history returned an unreadable amount.');
+                throw new Error(t('screen.MintForm.mintHistoryUnreadableAmount', {}, 'Mint history returned an unreadable amount.'));
             }
             setAddressMintRead({
                 key: addressReadKey,
@@ -554,7 +563,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         if (feeStop) { setFormError(feeStop.formError); return; }
         if (reviewInFlightRef.current) return;
         if (!chainId || !fromAddress) {
-            setFormError('Pick a source address first.');
+            setFormError(t('screen.CreateOrderForm.sourceAddressRequired', {}, 'Pick a source address first.'));
             return;
         }
         const tickerError = tickerReferenceError(ticker);
@@ -566,11 +575,11 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         // Digits, not a float: Number('.') is NaN and slips past a <= 0 test.
         const amountProblem = amountEntryProblem(amt);
         if (amountProblem === 'shape') {
-            refuseAmount('Write the amount with digits on both sides of the decimal point, such as 0.5.');
+            refuseAmount(t('screen.DestroyForm.writeTheAmountWithDigitsOnBothSides', {}, 'Write the amount with digits on both sides of the decimal point, such as 0.5.'));
             return;
         }
         if (amountProblem) {
-            refuseAmount('Amount must be a positive number.');
+            refuseAmount(t('screen.DestroyForm.amountMustBeAPositiveNumber', {}, 'Amount must be a positive number.'));
             return;
         }
         // Keep the amount within the token's on-chain decimal scale.
@@ -586,7 +595,11 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         if (showDestination && destination.trim() && !isValidAddressForChain(
             destination.trim(), descriptor?.coin, descriptor?.networkKind,
         )) {
-            setFormError(`Destination is not valid for ${descriptor?.displayName || 'this chain'}.`);
+            setFormError(t(
+                'screen.MintForm.invalidDestination',
+                { network: descriptor?.displayName || 'this chain' },
+                "Destination isn't valid for {network}.",
+            ));
             return;
         }
         // Stop an over-mint here rather than three screens later.
@@ -605,10 +618,10 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         if (showMintLimits && exceedsHeadroom(amt, headroom)) {
             const TICK = ticker.trim();
             setFormError(addressRoom === '0'
-                ? 'This address has reached its per-address cap.'
+                ? t('screen.MintForm.addressCapReached', {}, 'This address has reached its per-address cap.')
                 : (Number(headroom) > 0
-                    ? `Only ${formatWithThousands(headroom)} ${TICK} can still be minted.`
-                    : `${TICK} is at its supply cap - no more can be minted.`));
+                    ? t('screen.MintForm.onlyAmountCanBeMinted', { amount: formatWithThousands(headroom), tick: TICK }, 'Only {amount} {tick} can still be minted.')
+                    : t('screen.MintForm.supplyCapReached', { tick: TICK }, '{tick} is at its supply cap - no more can be minted.')));
             return;
         }
         // The gates above ran on the record read when the form opened. A lock,
@@ -647,7 +660,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         if (stage === 'submitting') return;
         if (!isWatcherMode && !isHwSource && !signerReady && password.length === 0) {
             setSubmitError(null);
-            reviewErrors.validate({ 'mint-review-password': 'Enter your wallet password.' });
+            reviewErrors.validate({ 'mint-review-password': t('locked.enterYourPassword', undefined, 'Enter your wallet password.') });
             return;
         }
         if (!isWatcherMode && isHwSource && hwStatus !== 'available') return;
@@ -672,11 +685,11 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
             const isBadPassword = err?.name === 'InvalidPasswordError';
             setSubmitError(
                 isBadPassword
-                    ? 'Incorrect password.'
+                    ? t('composeMessage.incorrectPassword', {}, 'Incorrect password.')
                     : submitFailureMessage(err, {
                         chainId,
                         coinTicker,
-                        fallback: err?.message || 'Mint failed.',
+                        fallback: err?.message || t('screen.MintForm.mintFailed', {}, 'Mint failed.'),
                     }),
             );
             setStage('review');
@@ -701,8 +714,8 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                 : onBack}
             backDisabled={stage === 'submitting'}
             title={stage === 'review' || stage === 'submitting'
-                    ? 'Review Mint'
-                    : `Mint`}
+                    ? t('screen.MintForm.reviewMint', {}, 'Review Mint')
+                    : t('routes.manageToken.mint', {}, 'Mint')}
         />
     );
     const wrap = (children, footer = null) => (
@@ -724,7 +737,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         );
     }
     if (!addressesByChain || !chainId) {
-        return wrap(<ListPage><p className={styles.hint}>Loading…</p></ListPage>);
+        return wrap(<ListPage><p className={styles.hint}>{t('addressList.detail.loading', {}, 'Loading…')}</p></ListPage>);
     }
 
     if (stage === 'done') {
@@ -746,23 +759,23 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         if (result?.queued) {
             return wrap(
                 <ListPage>
-                    <ResultScreen state="signed-not-broadcast" onDone={onBack} what="mint" unsaved={result.unsaved} />
+                    <ResultScreen state="signed-not-broadcast" onDone={onBack} what={t('screen.MintForm.mintLowercase', {}, 'mint')} unsaved={result.unsaved} />
                 </ListPage>,
             );
         }
         return wrap(
             <ListPage>
-                <h2 className={styles.successTitle}>Minted</h2>
+                <h2 className={styles.successTitle}>{t('screen.MintForm.minted', {}, 'Minted')}</h2>
                 {txid ? (
                     <>
-                        <p className={styles.successLabel}>Transaction ID</p>
+                        <p className={styles.successLabel}>{t('send.txid', {}, 'Transaction ID')}</p>
                         <code className={styles.txid}>{txid}</code>
                     </>
                 ) : (
-                    <p className={styles.hint}>Broadcast complete.</p>
+                    <p className={styles.hint}>{t('issue.broadcastComplete', {}, 'Broadcast complete.')}</p>
                 )}
                 <div className={styles.actions}>
-                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button>
+                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done', {}, 'Done')}</Button>
                 </div>
             </ListPage>,
         );
@@ -772,7 +785,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         return wrap(
             <FormPage
                 demoGuard={demoGuard}
-                label="Review mint"
+                label={t('screen.MintForm.labelReviewMint', {}, 'Review mint')}
                 onSubmit={handleSubmit}
                 errors={reviewErrors}
                 status={(isWatcherMode || isHwSource) && submitError ? (
@@ -787,18 +800,18 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                         aria-disabled={!isWatcherMode && isHwSource && hwStatus !== 'available' ? 'true' : undefined}
                     >
                         {isWatcherMode
-                            ? 'Create Unsigned Transaction: Mint'
-                            : 'Sign Mint'}
+                            ? t('screen.MintForm.createUnsignedMint', {}, 'Create Unsigned Transaction: Mint')
+                            : t('screen.MintForm.signMint', {}, 'Sign Mint')}
                     </Button>
                 )}
             >
                 <p className={styles.summary}>{decoded?.summary}</p>
                 <dl className={styles.detailsList}>
-                    <dt className={styles.detailsLabel}>Network</dt>
+                    <dt className={styles.detailsLabel}>{t('send.fields.chain', {}, 'Network')}</dt>
                     <dd className={styles.detailsValue}>
-                        {descriptor ? <ChainBadge descriptor={descriptor} size="sm" showName={false} /> : 'Selected network'}
+                        {descriptor ? <ChainBadge descriptor={descriptor} size="sm" showName={false} /> : t('screen.ListDetail.selectedNetwork', {}, 'Selected network')}
                     </dd>
-                    <dt className={styles.detailsLabel}>From</dt>
+                    <dt className={styles.detailsLabel}>{t('send.fields.from', {}, 'From')}</dt>
                     <dd className={styles.detailsValue}>
                         <AddressText address={fromAddress.address} />
                     </dd>
@@ -806,11 +819,15 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                         <DetailRow key={d.label} label={d.label} value={d.value} />
                     ))}
                     <DetailRow
-                        label="Network fee"
+                        label={t('send.networkFee', {}, 'Network fee')}
                         value={feeEstimate
-                            ? `${feeEstimate.coinAmount} ${coinTicker}${feeEstimate.rate ? ` (${feeEstimate.rate})` : ''}`
-                                + (feeFiat ? ` (${feeFiat})` : '')
-                            : 'Fee estimate unavailable for this network.'}
+                            ? t('screen.MintForm.feeEstimate', {
+                                amount: feeEstimate.coinAmount,
+                                ticker: coinTicker,
+                                rate: feeEstimate.rate ? t('screen.MintForm.parenthesizedValue', { value: feeEstimate.rate }, ' ({value})') : '',
+                                fiat: feeFiat ? t('screen.MintForm.parenthesizedValue', { value: feeFiat }, ' ({value})') : '',
+                            }, '{amount} {ticker}{rate}{fiat}')
+                            : t('screen.DispenserForm.feeEstimateUnavailable', {}, 'Fee estimate unavailable for this network.')}
                     />
                 </dl>
                 {decoded && decoded.warnings.length > 0 ? (
@@ -876,9 +893,12 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                 chainLabel={null}
                 // Fallback only: the composed PSBT's exact fee wins (§5.2.5).
                 feeText={feeEstimate?.coinAmount
-                    ? `Network fee: ${feeEstimate.coinAmount} ${coinTicker}`.trim()
-                        + (feeFiat ? ` (${feeFiat})` : '')
-                    : 'Network fee estimate unavailable.'}
+                    ? t('screen.MintForm.networkFee', {
+                        amount: feeEstimate.coinAmount,
+                        ticker: coinTicker,
+                        fiat: feeFiat ? t('screen.MintForm.parenthesizedValue', { value: feeFiat }, ' ({value})') : '',
+                    }, 'Network fee: {amount} {ticker}{fiat}').trim()
+                    : t('common.networkFeeUnavailable', {}, 'Network fee estimate unavailable.')}
                 signerReady={signerReady}
                 password={password}
                 onPasswordChange={setPassword}
@@ -904,7 +924,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                 // MINT adds token supply; the network coin cannot be minted.
                 kindFilter="tokens"
                 kindLocked
-                title="Select Token"
+                title={t('airdrop.picker.selectToken', {}, 'Select Token')}
                 rows={ownedTokens === null
                     ? null
                     : ownedTokens.map((token) => ({ chainId: token.chainId, tick: token.tick }))}
@@ -930,7 +950,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         return (
             <OwnAddressPickerScreen
                 variant={variant}
-                title="From Address"
+                title={t('send.fromAddress', {}, 'From Address')}
                 walletId={walletId}
                 chainId={chainId}
                 onChainChange={setChainId}
@@ -968,22 +988,57 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
         return 'mint';
     })();
     // G22 marks: shown once Mint was pressed, cleared as soon as filled.
-    const tokenMark = attempted && !ticker.trim() ? 'Pick the token to mint.' : undefined;
-    const amountMark = attempted && !String(amount).trim() ? 'Enter how much to mint.' : undefined;
+    const tokenMark = attempted && !ticker.trim()
+        ? t('screen.MintForm.pickTokenError', {}, 'Pick the token to mint.')
+        : undefined;
+    const amountMark = attempted && !String(amount).trim()
+        ? t('screen.MintForm.enterAmountError', {}, 'Enter how much to mint.')
+        : undefined;
     const sectionErrorKey = (id) => (
         errorSection === id || (id === 'mint' && (tokenMark || amountMark)) ? reviewAttempt + 1 : 0
     );
     const tickUpper = String(ticker || '').trim().toUpperCase();
     const mintSummary = joinSummaryParts([
         [amount ? formatWithThousands(amount) : null, tickUpper].filter(Boolean).join(' ') || null,
-        showDestination && destination.trim() ? <>to <SummaryAddress address={destination} /></> : null,
+        showDestination && destination.trim()
+            ? <>{t('screen.DelegateVoteForm.to', {}, 'to')}{' '}<SummaryAddress address={destination} /></>
+            : null,
     ]) || null;
     const sourceMissing = Boolean(addressesByChain) && !fromAddress
         && (addressesByChain[chainId] || []).length === 0;
+    // PartyWallet fork seam: Do not describe XChain mint caps on protocols that lack them.
+    let mintBalanceText = blockedNotice || null;
+    if (!mintBalanceText && !showMintLimits) {
+        mintBalanceText = tokenInfo && ticker
+            ? t('screen.MintForm.noSupplyCap', {}, 'No supply cap')
+            : null;
+    } else if (!mintBalanceText && addressRoom === '0') {
+        mintBalanceText = t('screen.MintForm.addressCapReached', {}, 'This address has reached its per-address cap.');
+    } else if (!mintBalanceText && headroom !== null && ticker) {
+        const balanceVars = {
+            amount: formatWithThousands(headroom),
+            tick: String(ticker),
+            cap: addressCap == null ? '' : formatWithThousands(addressCap),
+            addressRoom: addressRoom == null ? '' : formatWithThousands(addressRoom),
+        };
+        if (addressMintStatus === 'loading') {
+            mintBalanceText = t('screen.MintForm.availableWithHistoryLoading', { amount: balanceVars.amount, tick: balanceVars.tick, cap: balanceVars.cap }, '{amount} {tick} available to mint, {cap} per address in total (mint history loading)');
+        } else if (addressMintStatus === 'loaded') {
+            mintBalanceText = t('screen.MintForm.availableWithAddressRoom', { amount: balanceVars.amount, tick: balanceVars.tick, addressRoom: balanceVars.addressRoom }, '{amount} {tick} available to mint, {addressRoom} left for this address');
+        } else if (addressMintStatus === 'failed') {
+            mintBalanceText = t('screen.MintForm.availableWithAddressCap', { amount: balanceVars.amount, tick: balanceVars.tick, cap: balanceVars.cap }, '{amount} {tick} available to mint, {cap} per address in total');
+        } else {
+            mintBalanceText = t('screen.MintForm.availableToMint', { amount: balanceVars.amount, tick: balanceVars.tick }, '{amount} {tick} available to mint');
+        }
+    } else if (!mintBalanceText && addressMintStatus === 'loading') {
+        mintBalanceText = t('screen.MintForm.addressCapHistoryLoading', { cap: formatWithThousands(addressCap) }, '{cap} per address in total (mint history loading)');
+    } else if (!mintBalanceText && uncapped && ticker) {
+        mintBalanceText = t('screen.MintForm.noSupplyCap', {}, 'No supply cap');
+    }
     return wrap(
         <FormFrame
             demoGuard={demoGuard}
-            label="Mint tokens"
+            label={t('screen.MintForm.labelMintTokens', {}, 'Mint tokens')}
             onSubmit={handleReview}
             status={descriptionLockReason || formError ? (
                 <StatusMessage variant="error">{descriptionLockReason || formError}</StatusMessage>
@@ -994,9 +1049,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                     loading={confirmAction.composing}
                     disabled={confirmAction.composing || tokenInfoPending || Boolean(descriptionLockReason)}
                     title={descriptionLockReason || undefined}
-                >
-                    Mint
-                </FormAction>
+                >{t('routes.manageToken.mint', {}, 'Mint')}</FormAction>
             )}
             from={(
                 // Network and From live in the closed From section.
@@ -1010,10 +1063,10 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                     chainRegistry={chainRegistry}
                     onNetworkChange={setChainId}
                     lockNetwork={Boolean(ticker)}
-                    networkHelp="The chain the mint is recorded on. Your From address and the fee are on this network."
+                    networkHelp={t('screen.MintForm.networkhelpTheChainTheMintIsRecordedOn', {}, 'The chain the mint is recorded on. Your From address and the fee are on this network.')}
                     address={fromAddress?.address || null}
                     onOpenPicker={() => setSourcePickerOpen(true)}
-                    pickerLabel="Choose source address"
+                    pickerLabel={t('send.source.choose', {}, 'Choose source address')}
                     // PartyWallet fork seam: Describe the issuer without XChain caps.
                     addressHelp="The address that owns the token, signs the issuance, and pays its network fee."
                     missing={sourceMissing ? (
@@ -1040,7 +1093,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                 id="mint"
                 // The main section names the action without repeating
                 // the Mint button's own name.
-                title="Tokens to Mint"
+                title={t('screen.MintForm.titleTokensToMint', {}, 'Tokens to Mint')}
                 icon={Icon.MintIcon}
                 {...formSections.bind('mint')}
                 revealKey={sectionErrorKey('mint')}
@@ -1052,7 +1105,7 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                 <TokenField
                     id="mint-token"
                     error={tokenMark}
-                    label="Token"
+                    label={t('send.fields.token', {}, 'Token')}
                     // PartyWallet fork seam: Describe issuer reissuance eligibility.
                     help="The token you are issuing more of. Only unlocked tokens owned by this wallet are listed."
                     value={ticker && chainId ? { chainId, tick: ticker } : null}
@@ -1060,8 +1113,8 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                 />
             )}
             <AmountField
-                label="Amount"
-                help="How much to mint."
+                label={t('send.fields.amount', {}, 'Amount')}
+                help={t('screen.MintForm.helpHowMuchToMint', {}, 'How much to mint.')}
                 amount={amount}
                 tick={ticker}
                 divisibility={amountDivisibility}
@@ -1087,30 +1140,15 @@ export function MintForm({ walletId, onBack, initialChainId, initialTick, initia
                 // mint" over a closed window is a claim the network refuses on
                 // the same screen, so the window's own sentence replaces it
                 // rather than sitting beside it.
-                balanceText={blockedNotice || (!showMintLimits
-                    ? (tokenInfo && ticker ? 'No supply cap' : null)
-                    : (addressRoom === '0'
-                    ? 'This address has reached its per-address cap.'
-                    : (headroom !== null && ticker
-                        ? `${formatWithThousands(headroom)} ${String(ticker)} available to mint`
-                            + (addressMintStatus === 'loading'
-                                ? `, ${formatWithThousands(addressCap)} per address in total (mint history loading)`
-                                : (addressMintStatus === 'loaded'
-                                    ? `, ${formatWithThousands(addressRoom)} left for this address`
-                                    : (addressMintStatus === 'failed'
-                                        ? `, ${formatWithThousands(addressCap)} per address in total`
-                                        : '')))
-                        : (addressMintStatus === 'loading'
-                            ? `${formatWithThousands(addressCap)} per address in total (mint history loading)`
-                            : (uncapped && ticker ? 'No supply cap' : null)))))}
+                balanceText={mintBalanceText}
             />
             {/* PartyWallet fork seam: Hide unsupported mint destinations. */}
             {showDestination ? (
                 <AddressField
-                    label="Destination"
+                    label={t('screen.MintForm.labelDestination', {}, 'Destination')}
                     optional
                     icon="contacts"
-                    help="Leave blank to mint to the fee-paying address."
+                    help={t('screen.MintForm.helpLeaveBlankToMintToTheFee', {}, 'Leave blank to mint to the fee-paying address.')}
                     value={destination}
                     onChange={(e) => setDestination(e.target.value)}
                     onIconClick={() => setContactsPickerOpen(true)}

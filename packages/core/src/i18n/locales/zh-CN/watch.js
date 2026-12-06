@@ -8,7 +8,7 @@ const messages = {
     'watch.showWallet': '在手表上显示钱包',
     'watch.tokens': '手表上的代币',
     'watch.tokens.followHome': '与首页一致',
-    'watch.tokens.pinnedOnly': '仅固定',
+    'watch.tokens.pinnedOnly': '仅置顶',
     'watch.startIn': '默认显示',
     'watch.startIn.fiat': '法定货币',
     'watch.startIn.units': '单位',
@@ -20,7 +20,7 @@ const messages = {
     'watch.value.on': '开',
     'watch.value.off': '关',
     'watch.status.title': '状态',
-    'watch.status.paired': '配对',
+    'watch.status.paired': '已配对',
     'watch.status.installed': '已安装',
     'watch.status.reachable': '可连接',
     'watch.status.lastSync': '上次同步',
@@ -38,6 +38,8 @@ const messages = {
     'watch.torUnavailable': 'Tor 路由开启时不可用。',
     'watch.openOnPhone': '在手机上打开',
     'watch.mobileAutopayNotice': '只有 XChain Wallet 在此手机上打开时，自动付款才会运行。要在您离开时保持自动付款运行，请让 XChain Wallet 桌面应用或浏览器扩展程序保持运行。',
+    'watch.checkYourPhone': '请查看您的 Apple 手机',
+    'watch.dismissRequest': '忽略',
 };
 
 export default messages;

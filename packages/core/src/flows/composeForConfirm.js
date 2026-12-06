@@ -178,7 +178,7 @@ export async function composeForConfirm({
     }));
     const sdk = sdkRegistry.get(chainId);
     // PartyWallet fork seam: XChain's prelaunch date does not gate protocol sends.
-    if (sdk.partyWallet !== true) assertMainnetActionAllowed({ chainId, actionData, descriptor });
+    if (sdk.partyWallet !== true) assertMainnetActionAllowed({ chainId, source, actionData, descriptor });
     if (!sdk.encoder) {
         throw new Error('composeForConfirm: SDK encoder not initialized; call sdkRegistry.initActive([chainId]) first');
     }

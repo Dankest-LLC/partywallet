@@ -31,7 +31,7 @@ const messages = {
     'unbindForm.actionClassHelp': 'La clase cuyo controlador se va a quitar. Una desvinculación quita una clase.',
     'unbindForm.allNote': 'Quita la vinculación general. Las vinculaciones de clases concretas permanecen.',
     'unbindForm.ownershipNote': 'propiedad: transferencias del propio token (incluido un barrido), no transferencias de sus saldos.',
-    'unbindForm.watcherNote': 'Otro teléfono firma por esta cartera, por lo que esto crea una transacción sin firmar y no puede firmarla.',
+    'unbindForm.watcherNote': 'Otro teléfono firma por esta cartera, por lo que esta cartera crea una transacción sin firmar y no puede firmarla.',
     'unbindForm.memo': 'Nota',
     'unbindForm.none': 'Ninguna',
     'unbindForm.summaryToken': 'Desvincular controlador de {tick} ({actionClass})',

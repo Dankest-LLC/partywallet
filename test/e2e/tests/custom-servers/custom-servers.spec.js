@@ -6,6 +6,7 @@
 import { createWallet, expect, gotoSection, openSettings, test } from '../../fixtures/wallet.js';
 import { enableDeveloperMode, switchToRegtest, unlockAfterReload } from '../../fixtures/regtest.js';
 import {
+    serveDefaultRegtestEndpoints,
     startStubEndpoints,
     STUB_BALANCE,
     STUB_CHAIN_ID,
@@ -21,19 +22,20 @@ async function openRegtestEndpoints(page) {
     await main.getByRole('button', { name: /^Network and Fees\b/ }).click();
     await main.getByRole('button', { name: /^Network endpoints\b/ }).click();
     await main.getByRole('button', { name: /^Bitcoin · regtest\b/ }).click();
-    await expect(main.getByLabel('Explorer URL')).toBeVisible();
+    await expect(main.getByLabel('Explorer URL', { exact: true })).toBeVisible();
     return main;
 }
 
 async function fillEndpoints(main, endpoints) {
-    await main.getByLabel('Explorer URL').fill(endpoints.explorerUrl);
-    await main.getByLabel('Encoder URL').fill(endpoints.encoderUrl);
-    await main.getByLabel('Hub URL').fill(endpoints.hubUrl);
+    await main.getByLabel('Explorer URL', { exact: true }).fill(endpoints.explorerUrl);
+    await main.getByLabel('Encoder URL', { exact: true }).fill(endpoints.encoderUrl);
+    await main.getByLabel('Hub URL', { exact: true }).fill(endpoints.hubUrl);
 }
 
 async function saveAndUnlock(page, main) {
+    const save = main.getByRole('button', { name: 'Save Endpoints', exact: true });
     const loaded = page.waitForEvent('load');
-    await main.getByRole('button', { name: 'Save Endpoints', exact: true }).click();
+    await save.click();
     await loaded;
     await unlockAfterReload(page, WALLET_UNLOCK);
 }
@@ -43,6 +45,8 @@ function stubBalanceRow(page) {
 }
 
 test('a reachable custom server persists and an unreachable replacement is refused', async ({ page }) => {
+    await page.route(/^http:\/\/localhost:(18080|10000|3123|3223)\//, (route) => route.abort('connectionrefused'));
+    await serveDefaultRegtestEndpoints(page);
     const endpoints = await startStubEndpoints();
     try {
         await createWallet(page, { password: WALLET_UNLOCK, waitForBalances: false });
@@ -80,7 +84,7 @@ test('a reachable custom server persists and an unreachable replacement is refus
 
         await test.step('an unreachable explorer is refused without changing the stored value', async () => {
             const main = await openRegtestEndpoints(page);
-            await main.getByLabel('Explorer URL').fill(endpoints.unreachableUrl);
+            await main.getByLabel('Explorer URL', { exact: true }).fill(endpoints.unreachableUrl);
             await main.getByRole('button', { name: 'Save Endpoints', exact: true }).click();
             await expect(main.getByRole('alert').filter({ hasText: /Explorer/i }).first())
                 .toBeVisible({ timeout: 30_000 });
@@ -90,9 +94,9 @@ test('a reachable custom server persists and an unreachable replacement is refus
             await unlockAfterReload(page, WALLET_UNLOCK);
             await gotoSection(page, 'Home');
             const persisted = await openRegtestEndpoints(page);
-            await expect(persisted.getByLabel('Explorer URL')).toHaveValue(endpoints.explorerUrl);
-            await expect(persisted.getByLabel('Encoder URL')).toHaveValue(endpoints.encoderUrl);
-            await expect(persisted.getByLabel('Hub URL')).toHaveValue(endpoints.hubUrl);
+            await expect(persisted.getByLabel('Explorer URL', { exact: true })).toHaveValue(endpoints.explorerUrl);
+            await expect(persisted.getByLabel('Encoder URL', { exact: true })).toHaveValue(endpoints.encoderUrl);
+            await expect(persisted.getByLabel('Hub URL', { exact: true })).toHaveValue(endpoints.hubUrl);
         });
     } finally {
         await endpoints.close();

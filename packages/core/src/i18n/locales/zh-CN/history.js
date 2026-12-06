@@ -30,7 +30,7 @@ const messages = {
     'history.empty.noActivityTitle': '暂无活动',
     'history.empty.noActivityBody': '发送或接收后，活动会显示在这里。',
     'history.filters.label': '历史记录筛选条件',
-    'history.filters.searchPlaceholder': '按操作、地址、代币、交易编号或备注搜索…',
+    'history.filters.searchPlaceholder': '按操作、地址、代币、交易 ID 或备注搜索…',
     'history.filters.searchLabel': '搜索历史记录',
     'history.filters.fromDate': '起始日期',
     'history.filters.toDate': '结束日期',
@@ -109,7 +109,7 @@ const messages = {
     'history.group.yesterday': '昨天',
     'history.summary.launched': '已发行 {tick}',
     'history.summary.launchedSupply': '已发行 {tick}（供应量 {supply}）',
-    'history.summary.dispenser': '{count, plural, one {{source} 的发放器：# 次发放} other {{source} 的发放器：# 次发放}}',
+    'history.summary.dispenser': '{count, plural, one {{source} 的自动售卖器：# 次发放} other {{source} 的自动售卖器：# 次发放}}',
     'history.summary.orderFills': '{count, plural, one {限价订单：# 次成交} other {限价订单：# 次成交}}',
     'history.summary.batch': '{count, plural, one {批量操作：# 项操作} other {批量操作：# 项操作}}',
     'history.summary.link': '跨链关联：{peer} ↔ {leader}',
@@ -119,6 +119,9 @@ const messages = {
     'history.resizeList': '调整历史记录列表大小',
     'history.resizeListHint': '拖动以调整历史记录列表大小，或按回车键重置。',
     'history.listLabel': '历史记录条目',
+    'history.filters.typeDispense': '发放',
+    'history.filters.typeAnnouncement': '公告',
+    'history.filters.typeCrossChainLink': '跨链关联',
 };
 
 addEnglish(messages);

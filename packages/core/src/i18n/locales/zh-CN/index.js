@@ -6,7 +6,15 @@ const modules = import.meta.glob(
     ['./*.js', '!./index.js'],
     { eager: true, import: 'default' },
 );
+const screenModules = import.meta.glob('./screens/*.js', {
+    eager: true,
+    import: 'default',
+});
 
-const zhCN = Object.assign({}, ...Object.values(modules));
+const zhCN = Object.assign(
+    {},
+    ...Object.values(modules),
+    ...Object.values(screenModules),
+);
 
 export default zhCN;

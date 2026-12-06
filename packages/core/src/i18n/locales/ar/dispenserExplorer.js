@@ -13,7 +13,7 @@ const messages = {
     'dispenserExplorer.cardLabel': '{give} لـ {price}، {chain}',
     'dispenserExplorer.terms': 'شروط الموزع',
     'dispenserExplorer.forPrice': ' ل ',
-    'dispenserExplorer.opened': 'مفتوح {when}',
+    'dispenserExplorer.opened': 'فُتح {when}',
 };
 
 export default messages;

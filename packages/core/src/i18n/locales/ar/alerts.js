@@ -10,15 +10,15 @@
 
 const messages = {
     'alerts.title': 'الإخطارات',
-    'alerts.empty.title': 'لا الإخطارات',
+    'alerts.empty.title': 'لا توجد إشعارات',
     'alerts.empty.body': 'يظهر هنا نشاط المحفظة والأمان وتغييرات الأسعار.',
-    'alerts.markAllRead': 'وضع علامة على كل قراءة',
+    'alerts.markAllRead': 'وضع علامة مقروء على الكل',
     'alerts.unread': 'غير مقروءة',
     'alerts.search': 'بحث الإخطارات',
     'alerts.filter': 'تصفية الإخطارات',
     'alerts.filterType': 'نوع الإخطار',
     'alerts.filterTypeHelp': 'يعرض فقط الإشعارات التي تحددها: الإشعارات غير المقروءة، أو نوع واحد أو أكثر مثل المدفوعات أو الأمان.',
-    'alerts.matches': '{count} تطابق الإخطارات',
+    'alerts.matches': '{count} من الإشعارات متطابقة',
     'alerts.paymentDue.autoPayCannotSign': 'لا يمكن للدفع التلقائي التوقيع على هذا العنوان. انقر للدفع.',
     'alerts.type.all': 'جميع الأنواع',
     'alerts.type.payments': 'المدفوعات',

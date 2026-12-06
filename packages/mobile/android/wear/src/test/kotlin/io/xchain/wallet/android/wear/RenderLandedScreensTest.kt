@@ -93,10 +93,11 @@ class RenderLandedScreensTest {
     fun rendersReceiveAtBothSizes() {
         val receive = decode<List<SnapshotReceive>>("receive-chains.json")
         renderCase("w6", "receive-chains.json") {
-            ReceiveScreen(receive, "Open XChain Wallet on your phone once")
+            // PartyWallet fork seam: Render branded watch handoff states.
+            ReceiveScreen(receive, "Open PartyWallet on your phone once")
         }
         renderCase("w6", "receive-empty.json") {
-            ReceiveScreen(emptyList(), "Open XChain Wallet on your phone once")
+            ReceiveScreen(emptyList(), "Open PartyWallet on your phone once")
         }
     }
 
@@ -104,15 +105,16 @@ class RenderLandedScreensTest {
     fun rendersStatusAtBothSizes() {
         fixtures("snapshot-").forEach { fixture ->
             val snapshot = json.decodeFromString<Snapshot>(fixture.readText())
-            val rows = StatusRows.rows(
-                true,
-                snapshot.balancesAt,
-                snapshot.session,
-                false,
-                "1.0.0",
-            )
             renderCase("w8", fixture.name) {
-                StatusScreen(rows, {}, snapshot.builtAt, ::statusText)
+                StatusScreen(
+                    true,
+                    false,
+                    "1.0.0",
+                    snapshot.walletName,
+                    StatusRows.networkName(snapshot.network?.kind),
+                    {},
+                    ::statusText,
+                )
             }
         }
     }
@@ -120,7 +122,8 @@ class RenderLandedScreensTest {
     @Test
     fun rendersNotSetUpAtBothSizes() {
         renderCase("w9", "open-wallet.json") {
-            NotSetUpScreen("Open XChain Wallet on your phone", "Open on phone") {}
+            // PartyWallet fork seam: Render the branded setup state.
+            NotSetUpScreen("Open PartyWallet on your phone", "Open on phone") {}
         }
         renderCase("w9", "watch-disabled.json") {
             NotSetUpScreen("Show wallet on watch is off on your phone", "Open on phone") {}
@@ -186,19 +189,13 @@ class RenderLandedScreensTest {
 
     @Composable
     private fun statusText(key: String): String = mapOf(
-        "state.status" to "Status",
-        "state.phoneReachable" to "Phone reachable",
-        "state.lastSync" to "Last sync",
-        "state.session" to "Session",
+        // PartyWallet fork seam: Render the branded About screen.
+        "about.appName" to "PartyWallet",
+        "about.phone" to "Phone",
+        "about.connected" to "Connected",
+        "about.notConnected" to "Not connected",
         "state.hideAmounts" to "Hide amounts",
         "state.version" to "Version",
-        "state.sessionUnknown" to "Session unknown",
-        "state.locked" to "Wallet locked on phone",
-        "state.unreachable" to "Phone not in range",
-        "state.ageJustNow" to "Updated just now",
-        "state.ageMinutes" to "Updated {n} min ago",
-        "state.ageHours" to "Updated {n} h ago",
-        "state.stale24h" to "Open XChain Wallet on your phone to refresh",
     ).getValue(key)
 
     private fun noticeText(notice: TokenDetailNotice?): String? = when (notice) {

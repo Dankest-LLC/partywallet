@@ -4,13 +4,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { multipartFundingEncoderOpts } from '../multipartFundingOpts.js';
+import {
+    assertCarrierBinding,
+    assertPhaseFundingBound,
+} from 'xchain-sdk/src/carrier/bind_action_carrier.js';
+import { assertRevealInputsBound } from 'xchain-sdk/src/carrier/bind_reveal_inputs.js';
+import { hexToBytes } from '@noble/hashes/utils';
 import { matchFundingOutputs } from '../multipartFundingMatch.js';
 import { isAlreadyOnNetworkRejection } from '../broadcastPermanence.js';
 import { checkEnvelopeReveal } from '../envelopeRevealCheck.js';
-import { inclusionOf } from '../txInclusionProbe.js';
+import { inclusionOf, utxoListOf } from '../txInclusionProbe.js';
+import { sendBatchEncoderOptions } from '../sendBatchCapacity.js';
+import { assertSelfFundingBuild, assertSpendBound } from '../buildGuards/ownSpend.js';
 
 const MAX_FUNDING_OUTPUTS = 24;
 const CONFIRMATION_POLL_MS = 15_000;
+const FUNDING_CHANGE_POLL_MS = 1_000;
+const FUNDING_CHANGE_TIMEOUT_MS = 120_000;
+const FUNDING_UTXO_READ_TIMEOUT = Symbol('funding-utxo-read-timeout');
 
 function abortError(signal) {
     if (signal?.reason instanceof Error) return signal.reason;
@@ -135,6 +146,35 @@ function sourceOf(job) {
     return job.from;
 }
 
+function sourceAddressType(ctx) {
+    const declared = ctx.source.addressType ?? ctx.source.type;
+    if (typeof declared === 'string' && declared.length > 0) return declared.toLowerCase();
+    const owner = typeof ctx.sdk?.wallet?.validateAddress === 'function' ? ctx.sdk.wallet : ctx.sdk;
+    const validate = owner?.validateAddress;
+    if (typeof validate !== 'function') {
+        const address = String(ctx.source.address || '').toLowerCase();
+        if (/^(bc|tb|bcrt|ltc|tltc)1q/.test(address)) return 'p2wpkh';
+        if (/^(bc|tb|bcrt|ltc|tltc)1p/.test(address)) return 'p2tr';
+        return 'unknown';
+    }
+    try {
+        const checked = validate.call(owner, ctx.source.address);
+        return checked?.valid === true && typeof checked.type === 'string' && checked.type.length > 0
+            ? checked.type.toLowerCase()
+            : 'unknown';
+    } catch {
+        return 'unknown';
+    }
+}
+
+function carrierNetwork(ctx) {
+    const resolveNet = ctx.sdk?.wallet?.resolveNet;
+    if (typeof resolveNet === 'function') {
+        try { return resolveNet.call(ctx.sdk.wallet); } catch {}
+    }
+    return ctx.sdk.config?.network ?? ctx.job.chain;
+}
+
 async function highFeeRate(sdk) {
     const owner = typeof sdk?.getFeeTiers === 'function' ? sdk : sdk?.encoder;
     const read = owner?.getFeeTiers ?? owner?.estimate_fee;
@@ -248,11 +288,84 @@ async function resumeFunding(ctx) {
     }
 }
 
+function previousFundingWave(job) {
+    const latest = [...job.batches].reverse().find((batch) => (
+        batch.fundingOutpoint && typeof batch.fundingTxid === 'string'
+    ));
+    if (!latest) return null;
+    return {
+        txid: latest.fundingTxid,
+        outputs: job.batches
+            .filter((batch) => batch.fundingTxid === latest.fundingTxid)
+            .map((batch) => batch.fundingOutpoint),
+    };
+}
+
+function hasFundingChange(value, wave) {
+    const utxos = utxoListOf(value);
+    if (!utxos) return false;
+    const txid = wave.txid.toLowerCase();
+    const fundingVouts = new Set(wave.outputs.map((output) => Number(output.vout)));
+    return utxos.some((utxo) => (
+        String(utxo?.txid || '').toLowerCase() === txid
+        && Number.isInteger(Number(utxo.vout))
+        && !fundingVouts.has(Number(utxo.vout))
+    ));
+}
+
+async function readFundingUtxos(ctx, getUTXOs, timeoutMs) {
+    const controller = new AbortController();
+    const cancelled = () => controller.abort(ctx.signal?.reason);
+    ctx.signal?.addEventListener('abort', cancelled, { once: true });
+    try {
+        return await Promise.race([
+            abortable(
+                Promise.resolve().then(() => getUTXOs.call(
+                    ctx.sdk.encoder,
+                    ctx.source.address,
+                )),
+                controller.signal,
+            ),
+            wait(timeoutMs, controller.signal).then(() => FUNDING_UTXO_READ_TIMEOUT),
+        ]);
+    } finally {
+        ctx.signal?.removeEventListener('abort', cancelled);
+        if (!controller.signal.aborted) controller.abort();
+    }
+}
+
+async function waitForFundingChange(ctx, wave) {
+    const getUTXOs = ctx.sdk?.encoder?.getUTXOs;
+    if (typeof getUTXOs !== 'function') {
+        throw new Error('runJob: sdk.encoder.getUTXOs is required between funding waves');
+    }
+    const deadline = Date.now() + FUNDING_CHANGE_TIMEOUT_MS;
+    while (true) {
+        assertNotAborted(ctx.signal);
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
+        try {
+            const value = await readFundingUtxos(ctx, getUTXOs, remaining);
+            if (value === FUNDING_UTXO_READ_TIMEOUT) break;
+            if (hasFundingChange(value, wave)) return;
+        } catch (error) {
+            if (ctx.signal?.aborted) throw abortError(ctx.signal);
+        }
+        const delay = deadline - Date.now();
+        if (delay > 0) await wait(Math.min(FUNDING_CHANGE_POLL_MS, delay), ctx.signal);
+    }
+    throw new Error(
+        `runJob: funding transaction ${wave.txid} change output did not appear in source UTXOs within ${FUNDING_CHANGE_TIMEOUT_MS}ms`,
+    );
+}
+
 async function ensureFunding(ctx) {
     await resumeFunding(ctx);
     const unfunded = ctx.job.batches.filter((batch) => !batch.fundingOutpoint);
     if (unfunded.length === 0) {
-        if (ctx.job.batches.some((batch) => batch.state === 'planned')) {
+        if (ctx.job.batches.some((batch) => (
+            batch.state === 'planned' || needsChunkReveal(batch)
+        ))) {
             ctx.rate = await highFeeRate(ctx.sdk);
         }
         return;
@@ -262,13 +375,22 @@ async function ensureFunding(ctx) {
     const quote = await ctx.estimateFee(ctx.job, rate);
     const allValues = quoteValues(quote, ctx.job.batches);
     const valueByIndex = new Map(ctx.job.batches.map((batch, index) => [batch.index, allValues[index]]));
+    let priorWave = previousFundingWave(ctx.job);
 
     for (let start = 0; start < unfunded.length; start += MAX_FUNDING_OUTPUTS) {
         assertNotAborted(ctx.signal);
+        if (priorWave) await waitForFundingChange(ctx, priorWave);
         const wave = unfunded.slice(start, start + MAX_FUNDING_OUTPUTS);
         const values = wave.map((batch) => valueByIndex.get(batch.index));
         const request = multipartFundingEncoderOpts({ source: ctx.source, pieceValues: values, rate });
         const encoded = await ctx.sdk.encoder.createTx(request);
+        assertSelfFundingBuild({
+            decomposePsbt: (hex) => ctx.sdk.wallet.decomposePsbt(hex),
+            psbtHex: encoded.psbt,
+            expectedOutputs: request.customOutputs,
+            ownAddress: ctx.source.address,
+            label: 'large multi-send funding',
+        });
         const signed = await sign(ctx, encoded.psbt);
         const outputs = matchFundingOutputs(
             request.customOutputs,
@@ -276,6 +398,7 @@ async function ensureFunding(ctx) {
             signed.txid,
         );
         await persistFundingWave(ctx, wave, outputs, signed);
+        priorWave = { txid: signed.txid, outputs };
     }
 }
 
@@ -311,7 +434,9 @@ function storedHex(batch) {
 }
 
 async function broadcastStored(ctx, batch, phase = 'rebroadcast') {
-    if (batch.commitTxHex) await relay(ctx.sdk.encoder, batch.commitTxHex);
+    if (batch.commitTxHex && !batch.commitConfirmed) {
+        await relay(ctx.sdk.encoder, batch.commitTxHex);
+    }
     const txHex = storedHex(batch);
     if (typeof txHex !== 'string' || txHex.length === 0) {
         throw new Error(`runJob: batch ${batch.index} has no stored signed transaction`);
@@ -327,6 +452,14 @@ async function broadcastStored(ctx, batch, phase = 'rebroadcast') {
 async function applyReconciliation(ctx) {
     const result = await ctx.reconcile(ctx.job, ctx.sdk);
     const verdicts = verdictMap(result, ctx.job.batches);
+    for (const batch of ctx.job.batches) {
+        if (verdicts.get(batch.index) === 'done'
+            && batch.state === 'signed'
+            && isChunkEncoding(batch.encoding)
+            && batch.revealTxHex) {
+            verdicts.set(batch.index, 'rebroadcast');
+        }
+    }
     const unresolved = ctx.job.batches.some((batch) => {
         const verdict = verdicts.get(batch.index);
         return (batch.state === 'signed' && (verdict ?? 'unknown') === 'unknown')
@@ -364,6 +497,15 @@ function mismatch(batch) {
     return error;
 }
 
+function isChunkEncoding(encoding) {
+    const normalized = String(encoding || '').toUpperCase();
+    return normalized === 'P2SH' || normalized === 'P2WSH';
+}
+
+function needsChunkReveal(batch) {
+    return isChunkEncoding(batch.encoding) && !batch.revealTxHex;
+}
+
 function assertEnvelopeAction(ctx, batch, encoded) {
     if (!encoded?.revealPsbt || !encoded?.envelope) throw mismatch(batch);
     const decodeRevealAction = ctx.sdk?.decoder?.decodeActionFromPsbt;
@@ -394,19 +536,38 @@ function assertEnvelopeAction(ctx, batch, encoded) {
     if (!verdict.ok) throw mismatch(batch);
 }
 
-function assertDataAction(ctx, batch, encoded) {
-    const assertCarrierBinding = ctx.sdk?.decoder?.assertCarrierBinding;
-    if (typeof assertCarrierBinding !== 'function' || typeof encoded?.psbt !== 'string') {
+function assertDataAction(ctx, batch, encoded, { reveal = false } = {}) {
+    if (typeof encoded?.psbt !== 'string') {
         throw mismatch(batch);
     }
     try {
-        assertCarrierBinding.call(ctx.sdk.decoder, {
+        assertCarrierBinding({
             psbt: encoded.psbt,
             actionString: batch.actionString,
             encoding: encoded.encoding,
             carrierScripts: encoded.carrierScripts,
             rawData: null,
-            network: ctx.sdk.config?.network ?? ctx.job.chain,
+            network: carrierNetwork(ctx),
+            callerIdentities: [ctx.source.address, ctx.source.publicKey],
+            label: `large multi-send batch ${batch.index}`,
+            ...(reveal ? { allowRevealTag: true } : {}),
+        });
+        const encoding = String(encoded.encoding || '').toUpperCase();
+        const carrierType = encoding === 'P2SH' ? 'p2sh' : 'p2wsh';
+        const phaseFunding = ['P2SH', 'P2WSH'].includes(encoding)
+            ? (ctx.sdk.wallet.decomposePsbt(encoded.psbt)?.outputs || [])
+                .filter((output) => output?.scriptType === carrierType
+                    && output?.address !== ctx.source.address)
+                .map((output) => ({
+                    script: hexToBytes(String(output.scriptPubKeyHex || '')),
+                    value: output.value,
+                }))
+            : [];
+        assertPhaseFundingBound({
+            phaseFunding,
+            carrierScripts: encoded.carrierScripts,
+            encoding,
+            network: carrierNetwork(ctx),
             label: `large multi-send batch ${batch.index}`,
         });
     } catch {
@@ -414,15 +575,58 @@ function assertDataAction(ctx, batch, encoded) {
     }
 }
 
-function assertPlannedAction(ctx, batch, encoded) {
-    if (ctx.job.carrier === 'envelope') {
-        assertEnvelopeAction(ctx, batch, encoded);
-        return;
+// Bind the batch's inputs to its funding output (a reveal's inputs are bound
+// by assertRevealInputsBound) and refuse any output that is not change, a
+// zero-value data output, or this lane's carrier.
+function assertBatchSpend(ctx, batch, encoded, { reveal = false, twoStepCommit = false } = {}) {
+    const encoding = String(encoded?.encoding || '').toUpperCase();
+    const carrierType = encoding === 'P2SH' ? 'p2sh' : 'p2wsh';
+    const bound = (out, index) => {
+        if (reveal) return false;
+        if (isChunkEncoding(encoding)) return out?.scriptType === carrierType;
+        if (twoStepCommit) return out?.scriptType === 'p2tr';
+        return ctx.job.carrier === 'envelope' && index === encoded?.envelope?.commitVout;
+    };
+    try {
+        assertSpendBound({
+            decomposePsbt: (hex) => ctx.sdk.wallet.decomposePsbt(hex),
+            psbtHex: encoded?.psbt,
+            outpoint: reveal ? null : batch.fundingOutpoint,
+            ownAddresses: [ctx.source.address],
+            label: `large multi-send batch ${batch.index}`,
+            bound,
+            ...(twoStepCommit ? { boundCount: 1 } : {}),
+        });
+    } catch {
+        throw mismatch(batch);
     }
-    assertDataAction(ctx, batch, encoded);
 }
 
-function batchEncoderOpts(ctx, batch) {
+async function stopUnless(ctx, batch, check) {
+    try {
+        check();
+        return true;
+    } catch (error) {
+        await patchBatch(ctx, batch.index, { state: 'stopped', stopReason: error.code });
+        await report(ctx.onProgress, 'stopped', { batchIndex: batch.index, reason: error.code });
+        return false;
+    }
+}
+
+function assertPlannedAction(ctx, batch, encoded) {
+    if (ctx.job.carrier === 'envelope') assertEnvelopeAction(ctx, batch, encoded);
+    else assertDataAction(ctx, batch, encoded);
+    assertBatchSpend(ctx, batch, encoded);
+}
+
+function batchEncoderOpts(ctx, batch, envelopeCommitHex) {
+    let options = sendBatchEncoderOptions({
+        carrier: ctx.job.carrier,
+        addressType: ctx.job.carrier === 'envelope' ? sourceAddressType(ctx) : undefined,
+    });
+    if (envelopeCommitHex) {
+        options = { envelopeCommitHex, signerSupportsTapscript: true };
+    }
     return {
         data: batch.actionString,
         pubkey: ctx.source.address,
@@ -434,32 +638,49 @@ function batchEncoderOpts(ctx, batch) {
         feePerKb: ctx.rate * 1000,
         ...(ctx.job.carrier === 'envelope' ? {
             encoding: 'TAPROOT',
-            options: { exactInputs: true, signerSupportsTapscript: true },
-        } : { options: { exactInputs: true } }),
+            options,
+        } : { options }),
     };
 }
 
 async function composeAndSign(ctx, batch) {
-    const encoded = await ctx.sdk.encoder.createTx(batchEncoderOpts(ctx, batch));
-    try {
-        assertPlannedAction(ctx, batch, encoded);
-    } catch (error) {
-        await patchBatch(ctx, batch.index, { state: 'stopped', stopReason: error.code });
-        await report(ctx.onProgress, 'stopped', { batchIndex: batch.index, reason: error.code });
-        return null;
+    const request = batchEncoderOpts(ctx, batch);
+    let encoded = await ctx.sdk.encoder.createTx(request);
+    let commit = null;
+    if (request.options.twoStepEnvelope === true) {
+        const twoStepCommit = encoded;
+        if (!await stopUnless(ctx, batch, () => assertBatchSpend(ctx, batch, twoStepCommit, {
+            twoStepCommit: true,
+        }))) return null;
+        commit = await sign(ctx, encoded.psbt);
+        const reveal = await ctx.sdk.encoder.createTx(
+            batchEncoderOpts(ctx, batch, commit.txHex),
+        );
+        encoded = {
+            ...encoded,
+            envelope: reveal.envelope ?? encoded.envelope,
+            revealPsbt: reveal.psbt,
+        };
     }
+    const planned = encoded;
+    if (!await stopUnless(ctx, batch, () => assertPlannedAction(ctx, batch, planned))) return null;
 
-    const commit = await sign(ctx, encoded.psbt);
+    commit ??= await sign(ctx, encoded.psbt);
     let carrier = commit;
     if (encoded.revealPsbt) {
         carrier = await sign(ctx, encoded.revealPsbt, { envelopeReveal: true });
     }
+    const chunked = isChunkEncoding(encoded.encoding);
     const patch = {
         state: 'signed',
         signedHex: carrier.txHex,
         txHex: carrier.txHex,
         txid: carrier.txid,
         txids: carrier === commit ? [commit.txid] : [commit.txid, carrier.txid],
+        ...(chunked ? {
+            encoding: encoded.encoding,
+            carrierScripts: encoded.carrierScripts,
+        } : {}),
         ...(carrier === commit ? {} : { commitTxHex: commit.txHex, commitTxid: commit.txid }),
     };
     const signed = await patchBatch(ctx, batch.index, patch);
@@ -468,7 +689,7 @@ async function composeAndSign(ctx, batch) {
     return signed;
 }
 
-async function waitForConfirmation(ctx, batch) {
+async function waitForConfirmation(ctx, batch, { commit = false } = {}) {
     const txid = batch.txid ?? batch.txids?.at(-1);
     if (typeof txid !== 'string' || txid.length === 0) {
         throw new Error(`runJob: batch ${batch.index} has no carrier transaction id`);
@@ -486,13 +707,81 @@ async function waitForConfirmation(ctx, batch) {
             if (ctx.signal?.aborted) throw abortError(ctx.signal);
         }
         if (inclusionOf(confirmation)) {
-            const confirmed = await patchBatch(ctx, batch.index, { state: 'confirmed' });
-            await report(ctx.onProgress, 'confirmed', { batchIndex: batch.index, txid });
+            const patch = commit ? {
+                state: 'broadcast',
+                commitConfirmed: true,
+                commitTxHex: batch.commitTxHex ?? batch.txHex,
+                commitTxid: batch.commitTxid ?? txid,
+            } : { state: 'confirmed' };
+            const confirmed = await patchBatch(ctx, batch.index, patch);
+            await report(ctx.onProgress, commit ? 'commit-confirmed' : 'confirmed', {
+                batchIndex: batch.index, txid,
+            });
             assertNotAborted(ctx.signal);
             return confirmed;
         }
         await wait(CONFIRMATION_POLL_MS, ctx.signal);
     }
+}
+
+function chunkRevealRequest(ctx, batch) {
+    return {
+        pubkey: ctx.source.address,
+        compressedPubKey: ctx.source.publicKey,
+        p2shHash: batch.commitTxid ?? batch.txid,
+        p2shHex: batch.commitTxHex ?? batch.txHex,
+        data: batch.actionString,
+        encoding: batch.encoding,
+        rawData: null,
+        compress: false,
+        change: ctx.source.address,
+        feePerKb: ctx.rate * 1000,
+    };
+}
+
+async function composeAndSignChunkReveal(ctx, batch) {
+    let current = batch;
+    if (!current.commitConfirmed) {
+        current = await waitForConfirmation(ctx, current, { commit: true });
+    }
+    assertNotAborted(ctx.signal);
+    const encoded = await ctx.sdk.encoder.spendP2sh(chunkRevealRequest(ctx, current));
+    try {
+        assertDataAction(ctx, current, {
+            ...encoded,
+            encoding: current.encoding,
+        }, { reveal: true });
+        assertBatchSpend(ctx, current, encoded, { reveal: true });
+        assertRevealInputsBound({
+            psbt: encoded.psbt,
+            commitTxHex: current.commitTxHex ?? current.txHex,
+            carrierScripts: current.carrierScripts,
+            encoding: current.encoding,
+            network: carrierNetwork(ctx),
+            label: `large multi-send batch ${current.index} reveal`,
+        });
+    } catch (error) {
+        await patchBatch(ctx, current.index, { state: 'stopped', stopReason: error.code });
+        await report(ctx.onProgress, 'stopped', { batchIndex: current.index, reason: error.code });
+        return null;
+    }
+    const reveal = await sign(ctx, encoded.psbt, { reveal: true });
+    const commitTxid = current.commitTxid ?? current.txid;
+    const signed = await patchBatch(ctx, current.index, {
+        state: 'signed',
+        signedHex: reveal.txHex,
+        txHex: reveal.txHex,
+        txid: reveal.txid,
+        txids: [commitTxid, reveal.txid],
+        commitTxHex: current.commitTxHex ?? current.txHex,
+        commitTxid,
+        commitConfirmed: true,
+        revealTxHex: reveal.txHex,
+        revealTxid: reveal.txid,
+    });
+    await report(ctx.onProgress, 'signed', { batchIndex: current.index, txid: reveal.txid });
+    assertNotAborted(ctx.signal);
+    return signed;
 }
 
 /**
@@ -522,7 +811,7 @@ export async function runJob({
     await ensureFunding(ctx);
     for (const [position, candidate] of ctx.job.batches.entries()) {
         let batch = ctx.job.batches.find((item) => item.index === candidate.index);
-        if (batch.state === 'confirmed') continue;
+        if (batch.state === 'confirmed' && !needsChunkReveal(batch)) continue;
         if (batch.state === 'stopped') return { status: 'stopped', job: ctx.job };
         assertNotAborted(signal);
 
@@ -533,6 +822,11 @@ export async function runJob({
             return { status: 'waiting', job: ctx.job };
         } else if (batch.state !== 'broadcast') {
             batch = await composeAndSign(ctx, batch);
+            if (!batch) return { status: 'stopped', job: ctx.job };
+            batch = await broadcastStored(ctx, batch, 'broadcast');
+        }
+        if (needsChunkReveal(batch)) {
+            batch = await composeAndSignChunkReveal(ctx, batch);
             if (!batch) return { status: 'stopped', job: ctx.job };
             batch = await broadcastStored(ctx, batch, 'broadcast');
         }

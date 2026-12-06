@@ -79,8 +79,7 @@ import { legacySettingsMigrationCtx } from './legacyRates.js';
 import { validateAccount } from '../schemas/account.js';
 import { validateAddress } from '../schemas/address.js';
 import {
-    PROFILE_VERSION as CONTACT_PROFILE_VERSION,
-    upgradeContactRecord,
+    CURRENT_VERSION as CONTACT_VERSION,
     validateContact,
 } from '../schemas/contact.js';
 import { CONTACT_PROFILE_KEYS } from '../schemas/contactProfile.js';
@@ -94,6 +93,7 @@ import { defaultRegistry } from '../registry/index.js';
 import { WalletNotFoundError } from './unlockWallet.js';
 import { refuseHardwareWallet } from './hardwareWallet.js';
 import { withoutBadProfile } from './contacts.js';
+import { addressBelongsToWallet, importedAddressIdsOfWallet } from './_importedAddressIds.js';
 import { serializeSettingsWrites } from './settings.js';
 import {
     RESTORE_PASSWORD_LABELS,
@@ -103,8 +103,7 @@ import {
 // Address sources whose signerId names a SignerRecord in the same backup.
 const SIGNER_RECORD_SOURCES = new Set(SIGNER_KINDS.map(addressSourceForSignerKind));
 
-export const BACKUP_PAYLOAD_VERSION = 2;
-export const LEGACY_BACKUP_PAYLOAD_VERSION = 1;
+export const BACKUP_PAYLOAD_VERSION = 1;
 export const MIN_BACKUP_PASSWORD_LENGTH = 8;
 
 export class BackupConflictError extends Error {
@@ -198,7 +197,7 @@ function sealOpenError(err, what) {
 
 /**
  * @typedef {Object} BackupPayload
- * @property {2} payloadVersion
+ * @property {1} payloadVersion
  * @property {import('../schemas/wallet.js').Wallet} wallet
  * @property {import('../schemas/account.js').Account[]} accounts
  * @property {import('../schemas/address.js').Address[]} addresses
@@ -268,10 +267,10 @@ export async function exportBackupFile({
     // through whole. Accounts and addresses filter by accountId ancestry.
     const accounts = allAccounts.filter((a) => a.walletId === walletId);
     const accountIds = new Set(accounts.map((a) => a.id));
-    const importedAddrIds = new Set(wallet.importedKeys.map((k) => k.addressId));
-    const addresses = allAddresses.filter((a) =>
-        (a.accountId && accountIds.has(a.accountId)) || importedAddrIds.has(a.id),
-    );
+    const importedAddrIds = importedAddressIdsOfWallet(wallet);
+    const addresses = allAddresses.filter((a) => (
+        addressBelongsToWallet(a, accountIds, importedAddrIds)
+    ));
     const addressScopes = new Set(addresses.map(addressScopeKey));
     const pendingTxs = includePendingTxs
         ? allPending.filter((p) => addressScopes.has(pendingTxScopeKey(p)))
@@ -298,7 +297,7 @@ export async function exportBackupFile({
         wallet,
         accounts,
         addresses,
-        contacts: allContacts.map(upgradeContactRecord),
+        contacts: allContacts.map(migrateBackupContact),
         connectedSites,
         settings,
         signers: allSigners.filter((signer) => signer.walletId === walletId),
@@ -450,7 +449,7 @@ export async function importBackupFile({
     await stageCollection(vault.wallets, [decoded.wallet], onConflict, writes, skipped, 'wallets', migrateWallet, staged);
     await stageCollection(vault.accounts, decoded.accounts ?? [], onConflict, writes, skipped, 'accounts', migrateAccount, staged);
     await stageCollection(vault.addresses, decoded.addresses ?? [], onConflict, writes, skipped, 'addresses', migrateAddress, staged);
-    await stageCollection(vault.contacts, decoded.contacts ?? [], onConflict, writes, skipped, 'contacts', upgradeContactRecord, staged);
+    await stageCollection(vault.contacts, decoded.contacts ?? [], onConflict, writes, skipped, 'contacts', migrateContact, staged);
     await stageCollection(vault.connectedSites, decoded.connectedSites ?? [], onConflict, writes, skipped, 'connectedSites', migrateConnectedSite, staged);
     await stageCollection(vault.signers, decoded.signers ?? [], onConflict, writes, skipped, 'signers', migrateSigner, staged);
     await stageCollection(vault.pendingTxs, decoded.pendingTxs ?? [], onConflict, writes, skipped, 'pendingTxs', migratePendingTx, staged);
@@ -1049,11 +1048,7 @@ function prepareDecodedPayload(decoded, { chainRegistry }) {
     decoded.wallet = migrateWallet(decoded.wallet, { legacyWalletMode: decoded.settings?.walletMode });
     decoded.accounts = migratePayloadRecords(decoded.accounts, 'accounts', migrateAccount);
     decoded.addresses = migratePayloadRecords(decoded.addresses, 'addresses', migrateAddress);
-    decoded.contacts = migratePayloadRecords(
-        decoded.contacts,
-        'contacts',
-        migrateBackupContact,
-    );
+    decoded.contacts = migratePayloadRecords(decoded.contacts, 'contacts', migrateBackupContact);
     decoded.connectedSites = migratePayloadRecords(
         decoded.connectedSites, 'connectedSites', migrateConnectedSite,
     );
@@ -1066,16 +1061,11 @@ function prepareDecodedPayload(decoded, { chainRegistry }) {
     assertWalletScoped('account', decoded.accounts, walletId);
     assertWalletScoped('signer', decoded.signers, walletId);
 
-    const importedAddressIds = new Set(
-        (Array.isArray(decoded.wallet.importedKeys) ? decoded.wallet.importedKeys : [])
-            .map((key) => key?.addressId)
-            .filter((id) => typeof id === 'string' && id.length > 0),
-    );
+    const importedAddressIds = importedAddressIdsOfWallet(decoded.wallet);
     const addressScopes = new Set();
     for (const address of decoded.addresses) {
-        const belongsToAccount = typeof address.accountId === 'string'
-            && accountIds.has(address.accountId);
-        if (!belongsToAccount && !importedAddressIds.has(address.id)) {
+        const owned = addressBelongsToWallet(address, accountIds, importedAddressIds);
+        if (!owned) {
             throw new Error(`importBackupFile: address "${address.id}" belongs to another wallet`);
         }
         addressScopes.add(addressScopeKey(address));
@@ -1121,8 +1111,10 @@ function prepareDecodedPayload(decoded, { chainRegistry }) {
 }
 
 function migrateBackupContact(contact) {
-    if (contact.schemaVersion === CONTACT_PROFILE_VERSION) return contact;
-    return upgradeContactRecord(migrateContact(contact));
+    if (contact?.schemaVersion === CONTACT_VERSION + 1) {
+        return { ...contact, schemaVersion: CONTACT_VERSION };
+    }
+    return migrateContact(contact);
 }
 
 function assertAddressTypesSupported(addresses, chainRegistry) {
@@ -1223,26 +1215,12 @@ function normalizeReadablePayload(decoded, functionName) {
     if (!decoded || typeof decoded !== 'object') {
         throw new Error(`${functionName}: decoded payload is not an object`);
     }
-    if (
-        decoded.payloadVersion !== LEGACY_BACKUP_PAYLOAD_VERSION
-        && decoded.payloadVersion !== BACKUP_PAYLOAD_VERSION
-    ) {
+    if (decoded.payloadVersion !== BACKUP_PAYLOAD_VERSION) {
         throw new Error(
             `${functionName}: unsupported payloadVersion ${decoded.payloadVersion} `
-            + `(expected ${LEGACY_BACKUP_PAYLOAD_VERSION} or ${BACKUP_PAYLOAD_VERSION})`,
+            + `(expected ${BACKUP_PAYLOAD_VERSION})`,
         );
     }
-    if (
-        decoded.payloadVersion === BACKUP_PAYLOAD_VERSION
-        && decoded.wallet
-        && decoded.wallet.schemaVersion === undefined
-    ) {
-        throw new Error(
-            `${functionName}: unsupported payloadVersion ${decoded.payloadVersion} record `
-            + '(wallet has no schemaVersion)',
-        );
-    }
-    decoded.payloadVersion = BACKUP_PAYLOAD_VERSION;
     if (!decoded.wallet || typeof decoded.wallet.id !== 'string' || decoded.wallet.id.length === 0) {
         throw new Error(`${functionName}: payload missing wallet record`);
     }

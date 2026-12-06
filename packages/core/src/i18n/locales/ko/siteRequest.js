@@ -11,7 +11,7 @@
 const messages = {
 
     'siteRequest.newerWallet.title': "이 요청에는 더 최신 지갑이 필요합니다",
-    'siteRequest.newerWallet.body': "XChain Wallet을 업데이트한 다음 사이트에서 다시 시도하세요.",
+    'siteRequest.newerWallet.body': "XChain Wallet을 업데이트한 다음 사이트에 다시 시도하도록 요청하세요.",
 
 };
 

@@ -78,7 +78,7 @@ const messages = {
     'locked.forgot.backup.verified': "파일과 해당 비밀번호로 안의 지갑을 열 수 있습니다.",
     'locked.forgot.backup.verifiedNamed': "파일과 해당 비밀번호로 {name}을(를) 열 수 있습니다.",
     'locked.forgot.backup.eraseBody': "이 기기의 모든 지갑을 삭제한 다음 백업 복원 화면을 엽니다. 거기서 같은 파일을 선택하고 비밀번호를 다시 입력하세요. 블록체인의 자금에는 영향이 없습니다.",
-    'locked.forgot.backup.foreignBody': "이 백업은 다른 지갑에서 가져온 것입니다. 이 기기를 삭제하려면 48시간 기다려야 합니다.",
+    'locked.forgot.backup.foreignBody': "이 백업은 다른 지갑에서 가져온 것입니다. 이 기기의 지갑을 삭제하려면 48시간 기다려야 합니다.",
     'locked.forgot.backup.eraseAndRestore': "삭제 후 복원",
     'locked.forgot.erase.title': "모두 삭제",
     'locked.forgot.erase.rowDescription': "48시간 대기 후 이 기기의 모든 지갑을 삭제합니다.",
@@ -106,7 +106,7 @@ const messages = {
     'locked.usesAPassphrase': "암호 문구를 사용합니다.",
     'locked.enterItOnceToFinish': "이 기기 설정을 완료하려면 한 번 입력하세요. 지갑 비밀번호로 보호되어 이 기기에 저장되므로 다시 묻지 않습니다.",
     'locked.passphrase': "암호 문구",
-    'locked.passphraseHelp': "이 지갑을 설정할 때 사용한 추가 암호 문구를 대소문자와 공백까지 정확히 입력하세요. 이 지갑에 속한 주소를 엽니다.",
+    'locked.passphraseHelp': "이 지갑을 설정할 때 사용한 추가 암호 문구를 대소문자와 공백까지 정확히 입력하세요. 이 지갑에 속한 주소에 접근할 수 있습니다.",
     'locked.countdown.seconds': "{count, plural, one {#초} other {#초}}",
     'locked.countdown.minutes': "{count, plural, one {#분} other {#분}}",
     'locked.countdown.hours': "{count, plural, one {#시간} other {#시간}}",
@@ -117,6 +117,9 @@ const messages = {
     'locked.autopay.stopAria': "자동 결제 중지",
     'locked.autopay.stopFailed': "자동 결제를 중지할 수 없습니다. 다시 시도하세요.",
     'locked.thisPermanentlyDeletesEveryWallet2': "이 기기의 이 앱에 저장된 모든 지갑을 복구 정보, 계정, 주소 및 대기 중인 거래와 함께 영구적으로 삭제합니다. 필요한 모든 복구 문구나 백업 파일을 가지고 있는지 확인하세요. 이 작업은 되돌릴 수 없습니다.",
+    'locked.LockedBiometricUnavailable': "생체 인식 잠금 해제를 사용할 수 없습니다. 지갑 비밀번호를 사용하세요.",
+    'locked.LockedPassphraseMismatch': "해당 암호 문구가 이 지갑과 일치하지 않습니다. 확인한 후 다시 시도하세요.",
+    'locked.LockedSavePassphraseError': "지갑의 암호 문구를 저장할 수 없습니다. 확인한 후 다시 시도하세요.",
 };
 
 export default messages;

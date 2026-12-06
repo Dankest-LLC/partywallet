@@ -26,7 +26,7 @@ const messages = {
 
     'hardwareConnect.connect.formLabel': 'Conecta la cartera de hardware',
     'hardwareConnect.connect.statusLabel': 'Progreso de la conexión',
-    'hardwareConnect.connect.pluggedIn': 'Enchufada',
+    'hardwareConnect.connect.pluggedIn': 'Conectado por cable',
     'hardwareConnect.connect.unlock': 'Desbloquear',
     'hardwareConnect.connect.allow': 'Permitir XChain',
     'hardwareConnect.connect.optionsLabel': 'Opciones de conexión',

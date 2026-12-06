@@ -331,9 +331,10 @@ function sweepStoragePrefix(store, prefix) {
  */
 function deleteVaultDatabase() {
     return new Promise((resolve, reject) => {
-        const refused = (cause) => reject(new Error(
-            `Could not clear the wallet data this browser stores: ${cause?.message || cause?.name || 'the browser did not say why'}`,
-        ));
+        const refused = async (cause) => {
+            const { browserWalletStorageFailureMessage } = await import('./submitFailureMessage.js');
+            reject(new Error(browserWalletStorageFailureMessage(cause?.message || cause?.name)));
+        };
         try {
             const idb = typeof globalThis !== 'undefined' ? globalThis.indexedDB : null;
             if (!idb || typeof idb.deleteDatabase !== 'function') {
@@ -380,13 +381,11 @@ async function wipeShellStorage() {
     try {
         response = await bridge.wipeStorage();
     } catch (err) {
-        throw new Error(
-            `Could not clear the wallet data this app stores on your computer: ${err?.message || err}`,
-        );
+        const { appWalletStorageFailureMessage } = await import('./submitFailureMessage.js');
+        throw new Error(appWalletStorageFailureMessage(err?.message || err));
     }
     if (!response || response.ok !== true) {
-        throw new Error(
-            `Could not clear the wallet data this app stores on your computer: ${response?.error || 'the app did not say why'}`,
-        );
+        const { appWalletStorageFailureMessage } = await import('./submitFailureMessage.js');
+        throw new Error(appWalletStorageFailureMessage(response?.error));
     }
 }

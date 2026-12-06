@@ -1,0 +1,126 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { DICTIONARIES } from '../../../../packages/core/src/i18n/store.js';
+import { registerLocale, setLocale } from '../../../../packages/core/src/i18n/index.js';
+import ar from '../../../../packages/core/src/i18n/locales/ar/index.js';
+import en from '../../../../packages/core/src/i18n/locales/en/index.js';
+import es from '../../../../packages/core/src/i18n/locales/es/index.js';
+import ja from '../../../../packages/core/src/i18n/locales/ja/index.js';
+import ko from '../../../../packages/core/src/i18n/locales/ko/index.js';
+import ptBR from '../../../../packages/core/src/i18n/locales/pt-BR/index.js';
+import pseudoRtl from '../../../../packages/core/src/i18n/locales/pseudo-rtl/index.js';
+import ru from '../../../../packages/core/src/i18n/locales/ru/index.js';
+import zhCN from '../../../../packages/core/src/i18n/locales/zh-CN/index.js';
+import { brandEnglishMessages } from '../../../../packages/party/src/brand/english.js';
+import {
+    LOCALE_MESSAGE_OVERRIDES,
+    LOCALIZED_OVERRIDE_KEYS,
+} from '../../../../packages/party/src/brand/locales.js';
+
+const CATALOGS = {
+    ar,
+    es,
+    ja,
+    ko,
+    'pt-BR': ptBR,
+    'pseudo-rtl': pseudoRtl,
+    ru,
+    'zh-CN': zhCN,
+};
+
+// These values name an upstream protocol identifier or a compatibility format,
+// not the wallet product. Every exception is keyed so new copy cannot bypass review.
+const XCHAIN_ALLOWLIST = Object.freeze({
+    'coSigner.policy.tokens.fieldHelp': 'XCHAIN is an example protocol ticker.',
+    'flows.protocolFee.amount': 'XCHAIN is the protocol fee ticker.',
+    'flows.protocolFee.toggleHelp': 'XCHAIN is the protocol fee balance ticker.',
+    'routes.stakeForm.fromHelp': 'XCHAIN is the protocol staking ticker.',
+    'scan.error.unknownXchainIntent': 'Legacy XChain links must still be identified in errors.',
+    'screen.CoSignerPolicyEditor.tokenPlaceholder': 'XCHAIN is an example protocol ticker on the hidden co-signer surface.',
+    'screen.CoSignerPolicyEditor.xchainPlaceholder': 'XCHAIN is the protocol ticker on the hidden co-signer surface.',
+    'screen.CreateBetFeedForm.marketCost': 'XCHAIN is the protocol fee ticker on the hidden bet-authoring surface.',
+    'screen.CreatePollForm.creationDepositHelp': 'XCHAIN is the protocol ticker on the hidden poll-authoring surface.',
+    'screen.CreatePollForm.depositInvalid': 'XCHAIN is the protocol ticker on the hidden poll-authoring surface.',
+    'screen.CreatePollForm.escrowExceedsBalance': 'XCHAIN is the protocol ticker on the hidden poll-authoring surface.',
+    'screen.CreatePollForm.escrowToFundCallHelp': 'XCHAIN is the protocol ticker on the hidden poll-authoring surface.',
+    'screen.CreatePollForm.xchainAvailable': 'XCHAIN is the protocol ticker on the hidden poll-authoring surface.',
+    'screen.DividendForm.protocolFeeBalance': 'XCHAIN is the upstream balance ticker in the disabled protocol-fee lane.',
+    'screen.ExecuteContractForm.tickPlaceholder': 'XCHAIN is an example protocol ticker on the hidden contract surface.',
+    'screen.NativeFeeToggle.paymentChoice': 'XCHAIN is the upstream balance ticker in the disabled protocol-fee toggle.',
+    'screen.StakingForm.amountExceedsXchainAvailable': 'XCHAIN is the protocol ticker on the hidden staking surface.',
+    'screen.StakingForm.fullXchainAmount': 'XCHAIN is the protocol ticker on the hidden staking surface.',
+    'screen.StakingForm.networkActionHelp': 'XCHAIN is the protocol ticker on the hidden staking surface.',
+    'screen.StakingForm.networkStakeSummary': 'XCHAIN is the protocol ticker on the hidden staking surface.',
+    'screen.StakingForm.partialClaimSummary': 'XCHAIN is the protocol ticker on the hidden staking surface.',
+    'screen.StakingForm.partialUnstakeSummary': 'XCHAIN is the protocol ticker on the hidden staking surface.',
+    'screen.StakingForm.stakeModeHelp': 'XCHAIN is the protocol ticker on the hidden staking surface.',
+    'screen.StakingForm.stakeXchain': 'XCHAIN is the protocol ticker on the hidden staking surface.',
+    'screen.StakingForm.totalStakeBasis': 'XCHAIN is the protocol ticker on the hidden staking surface.',
+    'screen.StakingForm.unstakeBroadcast': 'XCHAIN is the protocol ticker on the hidden staking surface.',
+    'screen.StakingForm.validatorTargetHelp': 'XCHAIN is the protocol ticker on the hidden staking surface.',
+    'screen.StakingForm.xchainAmount': 'XCHAIN is the protocol ticker on the hidden staking surface.',
+    'screen.StakingForm.xchainAvailable': 'XCHAIN is the protocol ticker on the hidden staking surface.',
+    'screen.StakingList.value0XCHAINReward': 'XCHAIN is the protocol reward ticker on the hidden staking surface.',
+    'settings.backup.saveTheWalletAddressesLabels': 'The .xchain-wallet backup suffix remains import compatible.',
+    'settings.backup.httpsExampleComMyBackup': 'The example shows the compatible .xchain-wallet backup suffix.',
+    'settings.testNetworks.faucet.mint': 'XCHAIN is the test protocol token ticker.',
+    'settings.testNetworks.faucet.mintLabel': 'XCHAIN is the test protocol token ticker.',
+    'settings.testNetworks.faucet.mintLine': 'XCHAIN is the test protocol token ticker.',
+    'stakeNew.validatorDescription': 'XCHAIN is the protocol staking ticker.',
+});
+
+const XCHAIN_TEXT = /xchain|إكس تشين/iu;
+
+afterEach(async () => {
+    await setLocale('en');
+});
+
+describe('translated PartyWallet catalogs', () => {
+    it.each(Object.entries(CATALOGS))(
+        'brands the full %s catalog through registerLocale',
+        (locale, catalog) => {
+            registerLocale(locale, catalog);
+
+            const remaining = Object.entries(DICTIONARIES[locale])
+                .filter(([, value]) => typeof value === 'string' && XCHAIN_TEXT.test(value))
+                .map(([key]) => key);
+
+            expect(remaining.filter((key) => !Object.hasOwn(XCHAIN_ALLOWLIST, key))).toEqual([]);
+            expect(DICTIONARIES[locale]['settings.about.logoAlt']).toContain('PartyWallet');
+        },
+    );
+
+    it('defines every translated override against a real English message key', () => {
+        for (const key of LOCALIZED_OVERRIDE_KEYS) {
+            expect(Object.hasOwn(en, key), key).toBe(true);
+        }
+    });
+
+    it('normalizes the localized Arabic product scheme', () => {
+        registerLocale('ar', ar);
+        expect(DICTIONARIES.ar['scan.pastePlaceholder']).toContain('partywallet:');
+    });
+
+    it.each(Object.entries(CATALOGS).filter(([locale]) => locale !== 'pseudo-rtl'))(
+        'applies every natural-language override to %s',
+        (locale, catalog) => {
+            registerLocale(locale, catalog);
+            for (const key of LOCALIZED_OVERRIDE_KEYS) {
+                expect(Object.hasOwn(DICTIONARIES[locale], key), key).toBe(true);
+                expect(DICTIONARIES[locale][key]).toBe(LOCALE_MESSAGE_OVERRIDES[locale][key]);
+            }
+        },
+    );
+
+    it('applies English semantic overrides inside pseudo-RTL markers', () => {
+        registerLocale('pseudo-rtl', pseudoRtl);
+        for (const key of LOCALIZED_OVERRIDE_KEYS) {
+            const expected = brandEnglishMessages({ [key]: en[key] })[key];
+            expect(DICTIONARIES['pseudo-rtl'][key]).toBe(`\u200f⟦${expected}⟧`);
+        }
+    });
+});

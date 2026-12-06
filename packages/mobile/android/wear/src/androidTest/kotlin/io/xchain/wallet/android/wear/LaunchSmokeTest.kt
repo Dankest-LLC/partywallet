@@ -19,7 +19,8 @@ class LaunchSmokeTest {
 
     @Test
     fun launchWithoutPhoneSurvivesBezelRotation() {
-        val prompt = compose.onNodeWithText("Open XChain Wallet on your phone")
+        // PartyWallet fork seam: Verify the branded phone handoff prompt.
+        val prompt = compose.onNodeWithText("Open PartyWallet on your phone")
 
         prompt.assertIsDisplayed()
         compose.onRoot().rotateBezel(72f)

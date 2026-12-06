@@ -9,6 +9,16 @@
 // contact legal@dankest.llc.
 
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/g14.js';
+import '../../i18n/locales/en/screens/g11.js';
+import '../../i18n/locales/en/issue.js';
+import '../../i18n/locales/en/composeMessage.js';
+import '../../i18n/locales/en/migration.js';
+import '../../i18n/locales/en/palette.js';
+import '../../i18n/locales/en/screens/g05.js';
+import '../../i18n/locales/en/screens/g06.js';
+import '../../i18n/locales/en/screens/g13Staking.js';
+import '../../i18n/locales/en/screens/pinned01.js';
 import { isExactTypedConfirmation } from '../../flows/typedConfirmation.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // Network, From, the fee selector and the section frame come from the Form Standard.
@@ -74,7 +84,11 @@ const PROTOCOL_COIN_TICKER = {
     litecoin: 'LTC',
     dogecoin: 'DOGE',
 };
-const COIN_DISPLAY = { bitcoin: 'Bitcoin', litecoin: 'Litecoin', dogecoin: 'Dogecoin' };
+const COIN_DISPLAY = {
+    bitcoin: t('screen.send.bitcoin', {}, 'Bitcoin'),
+    litecoin: t('screen.send.litecoin', {}, 'Litecoin'),
+    dogecoin: t('screen.send.dogecoin', {}, 'Dogecoin'),
+};
 const PROTOCOL_MEMO_MAX_BYTES = 34;
 
 // Mirrors Send.jsx's checksum-level destination validation: a SWEEP
@@ -87,9 +101,9 @@ function destinationAddressError(address, descriptor) {
     const chainName = COIN_DISPLAY[descriptor.coin] || descriptor.coin;
     const detected = detectAddressCoin(a);
     if (detected && detected !== descriptor.coin) {
-        return `This looks like a ${COIN_DISPLAY[detected] || detected} address, not a ${chainName} address.`;
+        return t('screen.SweepForm.looksLikeWrongChainAddress', { detected: COIN_DISPLAY[detected] || detected, chainName }, 'This looks like a {detected} address, not a {chainName} address.');
     }
-    return `This is not a valid ${chainName} address. Check it for typos.`;
+    return t('screen.SweepForm.invalidAddress', { chainName }, "This isn't a valid {chainName} address. Check it for typos.");
 }
 
 // Bech32 is case-insensitive and a QR code carries it in capitals, but its
@@ -118,7 +132,9 @@ function sweepMemoError(value, memoIsHex) {
             return 'Hex memo must contain an even number of hexadecimal characters.';
         }
     } else {
-        if (value.includes('|') || value.includes(';')) return 'Memo cannot contain "|" or ";".';
+        if (value.includes('|') || value.includes(';')) {
+            return t('screen.SweepForm.memoInvalidCharacters', undefined, "Memo can't contain \"|\" or \";\".");
+        }
         const textError = memoLengthError(value);
         if (textError) return textError;
     }
@@ -130,11 +146,11 @@ function sweepMemoError(value, memoIsHex) {
 }
 
 const CATEGORY_META = [
-    { key: 'balances', label: 'Token balances', icon: 'CoinsIcon', defaultOn: true, hint: 'Every token balance this address holds.' },
-    { key: 'ownerships', label: 'Token ownerships', icon: 'KeyIcon', defaultOn: true, hint: 'Issuer control of every token this address owns.' },
-    { key: 'orders', partyFieldId: 'openOrders', label: 'Open orders (force-close)', icon: 'MarketIcon', defaultOn: false, hint: 'Cancels every open order; escrow goes to the destination.' },
-    { key: 'swaps', partyFieldId: 'openSwaps', label: 'Open swaps (force-close)', icon: 'SwapIcon', defaultOn: false, hint: 'Cancels every open swap; escrow goes to the destination.' },
-    { key: 'dispensers', partyFieldId: 'openDispensers', label: 'Open dispensers (force-close)', icon: 'TokenIcon', defaultOn: false, hint: 'Closes every open dispenser (1-hour close window); remaining escrow goes to the destination.' },
+    { key: 'balances', label: t("screen.SweepForm.tokenBalances", {}, "Token balances"), icon: 'CoinsIcon', defaultOn: true, hint: t('screen.SweepForm.tokenBalancesHint', {}, 'Every token balance this address holds.') },
+    { key: 'ownerships', label: t("screen.SweepForm.tokenOwnerships", {}, "Token ownerships"), icon: 'KeyIcon', defaultOn: true, hint: t('screen.SweepForm.tokenOwnershipsHint', {}, 'Issuer control of every token this address owns.') },
+    { key: 'orders', partyFieldId: 'openOrders', label: t("screen.SweepForm.openOrdersForceClose", {}, "Open orders (force-close)"), icon: 'MarketIcon', defaultOn: false, hint: t('screen.SweepForm.openOrdersHint', {}, 'Cancels every open order; escrow goes to the destination.') },
+    { key: 'swaps', partyFieldId: 'openSwaps', label: t("screen.SweepForm.openSwapsForceClose", {}, "Open swaps (force-close)"), icon: 'SwapIcon', defaultOn: false, hint: t('screen.SweepForm.openSwapsHint', {}, 'Cancels every open swap; escrow goes to the destination.') },
+    { key: 'dispensers', partyFieldId: 'openDispensers', label: t("screen.SweepForm.openDispensersForceClose", {}, "Open dispensers (force-close)"), icon: 'TokenIcon', defaultOn: false, hint: t('screen.SweepForm.openDispensersHint', {}, 'Closes every open dispenser (1-hour close window); remaining escrow goes to the destination.') },
 ];
 
 /**
@@ -195,8 +211,7 @@ export function SweepForm({
         initialFromAddress,
         // Migrate lane arrives chain-locked (one sweep per chain row).
         lockedToken: migrateLane,
-        noAddressMessage:
-            'No addresses on any network yet. Use Receive to generate one before sweeping.',
+        noAddressMessage: t('screen.SweepForm.noAddressesBeforeSweeping', {}, 'No addresses on any network yet. Use Receive to generate one before sweeping.'),
     });
 
     const [destination, setDestination] = useState(
@@ -307,7 +322,7 @@ export function SweepForm({
                 // A count failure never blocks the sweep; the typed confirm
                 // already covers all holdings in the selected categories.
                 if (previewRequestRef.current === requestId) {
-                    setPreviewError('Counts unavailable.');
+                    setPreviewError(t("screen.SweepForm.countsUnavailable", {}, "Counts unavailable."));
                 }
             })
             .finally(() => {
@@ -368,7 +383,7 @@ export function SweepForm({
                         packCount: 1,
                         missingCount: 1,
                         missingKeyHashes: [],
-                        checkError: 'Could not determine which unlock key is missing.',
+                        checkError: t('screen.SweepForm.couldNotDetermineMissingKey', {}, "Couldn't determine which unlock key is missing."),
                     });
                 }
             }
@@ -406,7 +421,7 @@ export function SweepForm({
         if (!canScan || scanning) return;
         if (!formErrors.validate({
             'sweep-recovery-password': scanPassword.length === 0
-                ? 'Enter the wallet password to scan.'
+                ? t('screen.SweepForm.enterPasswordToScan', {}, 'Enter the wallet password to scan.')
                 : null,
         })) return;
         setScanning(true);
@@ -421,8 +436,8 @@ export function SweepForm({
             setGateCheckSeq((n) => n + 1); // re-check presence + re-copy
         } catch (err) {
             setScanError(err?.name === 'InvalidPasswordError' || err?.name === 'WrongPasswordError'
-                ? 'Incorrect password.'
-                : 'Could not recover unlock keys. Check your connection and try again.');
+                ? t('composeMessage.incorrectPassword', {}, 'Incorrect password.')
+                : t('screen.SweepForm.recoverKeysFailed', undefined, "Couldn't recover unlock keys. Check your connection and try again."));
         } finally {
             setScanning(false);
         }
@@ -531,9 +546,9 @@ export function SweepForm({
         if (!decoded) return null;
         const warnings = [...(decoded.warnings || [])];
         if (thirdPartyDestination) {
-            warnings.push("This destination is not one of this wallet's addresses. Everything selected will belong to that address's owner. Triple-check it before approving.");
+            warnings.push(t('screen.SweepForm.destinationNotInWalletWarning', {}, "This destination isn't one of this wallet's addresses. Everything selected will belong to that address's owner. Triple-check it before approving."));
         }
-        if (!migrateLane) warnings.push(...gatedTicks.map((tick) => gatedTickWarningCopy(tick, 'sweep recipients')));
+        if (!migrateLane) warnings.push(...gatedTicks.map((tick) => gatedTickWarningCopy(tick, t('screen.SweepForm.sweepRecipients', {}, 'sweep recipients'))));
         if (missingKeysNotice) warnings.push(missingKeysNotice);
         return { ...decoded, warnings };
     }, [decoded, gatedTicks, migrateLane, missingKeysNotice, thirdPartyDestination]);
@@ -616,7 +631,7 @@ export function SweepForm({
             setResult(res);
             setPassword('');
             noteMigrationSweep(res);
-            setStage('done');
+            setStage('done' /* i18n-ignore: stage id */);
         } catch (err) {
             if (err && (err.reason === 'user-rejected' || err.name === 'UserRejectedError')) return;
             console.error('Sweep (confirm) failed:', err); // eslint-disable-line no-console
@@ -636,17 +651,17 @@ export function SweepForm({
         const memoError = sweepMemoError(m, memoIsHex);
         const feeStop = customFeeReviewStop({ feePick, tiers: feeTiers, estimate: feeCustomEstimate });
         const problems = {
-            'sweep-source': !chainId || !fromAddress ? 'Pick a source address first.' : null,
+            'sweep-source': !chainId || !fromAddress ? t('screen.CreateOrderForm.sourceAddressRequired', {}, 'Pick a source address first.') : null,
             'sweep-destination': !destTrimmed
-                ? 'Destination address is required.'
+                ? t('screen.SweepForm.destinationRequired', {}, 'Destination address is required.')
                 : destFormatError || (fromAddress && destTrimmed === fromAddress.address
-                    ? 'Destination is the source address itself; the sweep would move nothing anywhere.'
+                    ? t('screen.SweepForm.destinationIsSource', {}, 'Destination is the source address itself; the sweep would move nothing anywhere.')
                     : null),
-            'form:categories': selectedCount === 0 ? 'Select at least one category to sweep.' : null,
+            'form:categories': selectedCount === 0 ? t('screen.SweepForm.selectCategory', {}, 'Select at least one category to sweep.') : null,
             'sweep-memo': memoError,
             'form:fee': feeStop?.formError || null,
             'form:keys': !gateSatisfied
-                ? 'Still checking the vault for gated-content unlock keys. Try again in a moment.'
+                ? t('screen.SweepForm.stillCheckingVault', {}, 'Still checking the vault for gated-content unlock keys. Try again in a moment.')
                 : null,
         };
         if (!formErrors.validate(problems)) {
@@ -662,7 +677,7 @@ export function SweepForm({
             openConfirmModal();
             return;
         }
-        setStage('review');
+        setStage('review' /* i18n-ignore: stage id */);
     }
 
     const hwSignerInfo = useSignerInfo({
@@ -675,7 +690,7 @@ export function SweepForm({
         if (stage === 'submitting') return;
         if (!isWatcherMode && !isHwSource && (!signerReady && password.length === 0)) return;
         if (!isWatcherMode && isHwSource && hwStatus !== 'available') return;
-        setStage('submitting');
+        setStage('submitting' /* i18n-ignore: stage id */);
         setSubmitError(null);
         try {
             const res = await submit({
@@ -690,20 +705,20 @@ export function SweepForm({
             setResult(res);
             setPassword('');
             noteMigrationSweep(res);
-            setStage('done');
+            setStage('done' /* i18n-ignore: stage id */);
         } catch (err) {
             const isBadPassword = err?.name === 'InvalidPasswordError';
             setSubmitError(
                 isBadPassword
-                    ? 'Incorrect password.'
+                    ? t('composeMessage.incorrectPassword', {}, 'Incorrect password.')
                     : submitFailureMessage(err, {
                         chainId,
                         coinTicker,
                         mandatory: nativeFee.mandatory,
-                        fallback: err?.message || 'Sweep failed.',
+                        fallback: err?.message || t('screen.SweepForm.sweepFailed', {}, 'Sweep failed.'),
                     }),
             );
-            setStage('review');
+            setStage('review' /* i18n-ignore: stage id */);
             if (!isWatcherMode && !isHwSource) {
                 passwordRef.current?.focus();
                 passwordRef.current?.select();
@@ -714,17 +729,19 @@ export function SweepForm({
     function handleBuildAnother() {
         setResult(null);
         setSubmitError(null);
-        setStage('form');
+        setStage('form' /* i18n-ignore: stage id */);
     }
 
     const header = (
         <PageHeader
             nested={stage === 'review' || stage === 'submitting'}
-            onBack={stage === 'review' ? () => setStage('form') : onBack}
+            onBack={stage === 'review' ? () => setStage('form' /* i18n-ignore: stage id */) : onBack}
             backDisabled={stage === 'submitting'}
             title={stage === 'review' || stage === 'submitting'
-                ? 'Review Sweep'
-                : (migrateLane ? 'Sweep to New Wallet' : 'Sweep Address')}
+                ? t('migration.reviewSweep', {}, 'Review Sweep')
+                : (migrateLane
+                    ? t('screen.SweepForm.sweepToNewWalletTitle', {}, 'Sweep to New Wallet')
+                    : t('screen.SweepForm.sweepAddressTitle', {}, 'Sweep Address'))}
         />
     );
     // The review always opens at its top instead of inheriting how far the
@@ -742,7 +759,9 @@ export function SweepForm({
 
     // The load error, the loading line and every result lay out through
     // FormPage like the form itself, so no state draws straight into Screen.
-    const pageLabel = migrateLane ? 'Sweep to new wallet' : 'Sweep address';
+    const pageLabel = migrateLane
+        ? t('screen.SweepForm.sweepToNewWallet', {}, 'Sweep to new wallet')
+        : t('palette.createSweep.title', {}, 'Sweep address');
     if (loadError) {
         return wrap(
             <FormPage
@@ -752,14 +771,14 @@ export function SweepForm({
         );
     }
     if (!addressesByChain || !chainId) {
-        return wrap(<FormPage label={pageLabel}><p className={styles.hint}>Loading…</p></FormPage>);
+        return wrap(<FormPage label={pageLabel}><p className={styles.hint}>{t("common.loading", {}, "Loading…")}</p></FormPage>);
     }
 
     if (stage === 'done') {
         const txid = result?.txid || result?.broadcast?.txid;
         if (result?.psbtHex && !txid) {
             return wrap(
-                <FormPage label="Unsigned sweep transaction">
+                <FormPage label={t("screen.SweepForm.unsignedSweepTransaction", {}, "Unsigned sweep transaction")}>
                     <ResultScreen
                         state="unsigned"
                         result={result}
@@ -773,45 +792,57 @@ export function SweepForm({
         // below (auto-pay disarmed, dispensers closing) have happened.
         if (result?.queued) {
             return wrap(
-                <FormPage label="Queued sweep transaction">
-                    <ResultScreen state="signed-not-broadcast" onDone={onBack} what="sweep" unsaved={result.unsaved} />
+                <FormPage label={t("screen.SweepForm.queuedSweepTransaction", {}, "Queued sweep transaction")}>
+                    <ResultScreen state="signed-not-broadcast" onDone={onBack} what={t('screen.SweepForm.sweepLower', {}, 'sweep')} unsaved={result.unsaved} />
                 </FormPage>,
             );
         }
         const forceClose = result?.forceClose;
+        const reservationRelease = forceClose?.holdsReleased > 0
+            ? t('screen.SweepForm.reservationHoldsReleased', {
+                count: forceClose.holdsReleased,
+                holdWord: forceClose.holdsReleased === 1
+                    ? t('screen.SweepForm.holdWord', {}, 'hold')
+                    : t('screen.SweepForm.holdsWord', {}, 'holds'),
+            }, '; {count} reservation {holdWord} released')
+            : '';
         return wrap(
             <FormPage
-                label="Sweep result"
-                actions={<Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button>}
+                label={t("screen.SweepForm.sweepResult", {}, "Sweep result")}
+                actions={<Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t("common.done", {}, "Done")}</Button>}
             >
-                <h2 className={styles.successTitle}>Sweep broadcast</h2>
+                <h2 className={styles.successTitle}>{t("screen.SweepForm.sweepBroadcast", {}, "Sweep broadcast")}</h2>
                 {txid ? (
                     <>
-                        <p className={styles.successLabel}>Transaction ID</p>
+                        <p className={styles.successLabel}>{t("send.txid", {}, "Transaction ID")}</p>
                         <code className={styles.txid}>{txid}</code>
                     </>
                 ) : (
-                    <p className={styles.hint}>Broadcast complete.</p>
+                    <p className={styles.hint}>{t("issue.broadcastComplete", {}, "Broadcast complete.")}</p>
                 )}
                 {forceClose && (forceClose.autopayDisabled > 0 || forceClose.holdsReleased > 0) ? (
                     <p className={styles.hint}>
-                        Auto pay disarmed on {forceClose.autopayDisabled} order
-                        {forceClose.autopayDisabled === 1 ? '' : 's'} from the swept address
-                        {forceClose.holdsReleased > 0
-                            ? `; ${forceClose.holdsReleased} reservation hold${forceClose.holdsReleased === 1 ? '' : 's'} released`
-                            : ''}.
+                        {t('screen.SweepForm.autoPayDisarmed', {
+                            count: forceClose.autopayDisabled,
+                            orderWord: forceClose.autopayDisabled === 1
+                                ? t('screen.CreateOrderForm.orderLower', {}, 'order')
+                                : t('screen.SweepForm.ordersWord', {}, 'orders'),
+                            reservationRelease,
+                        }, 'Auto pay disarmed on {count} {orderWord} from the swept address{reservationRelease}.')}
                     </p>
                 ) : null}
                 {flags.dispensers ? (
-                    <p className={styles.hint}>
-                        Dispensers close after the standard 1-hour window; their
-                        remaining escrow reaches the destination at close time.
-                    </p>
+                    <p className={styles.hint}>{t("screen.SweepForm.dispensersCloseAfterTheStandard1HourWindow", {}, "Dispensers close after the standard 1-hour window; their remaining escrow reaches the destination at close time.")}</p>
                 ) : null}
                 {migrateLane && gateCopied > 0 ? (
                     <p className={styles.hint}>
-                        {gateCopied} gated unlock key{gateCopied === 1 ? '' : 's'} now
-                        available to {migrateTo.name || 'the new wallet'}.
+                        {t('screen.SweepForm.gatedUnlockKeysAvailable', {
+                            count: gateCopied,
+                            keyWord: gateCopied === 1
+                                ? t('screen.StakeDetail.key', {}, 'key')
+                                : t('screen.SweepForm.keysWord', {}, 'keys'),
+                            wallet: migrateTo.name || t('screen.SweepForm.theNewWallet', {}, 'the new wallet'),
+                        }, '{count} gated unlock {keyWord} now available to {wallet}.')}
                     </p>
                 ) : null}
             </FormPage>,
@@ -823,17 +854,13 @@ export function SweepForm({
     const sweepWarnings = (
         <>
             {thirdPartyDestination ? (
-                <StatusMessage variant="warning" role="alert" title="This destination is not one of this wallet's addresses.">
-                    <p>
-                        Everything selected - balances, ownerships, and released
-                        escrow - will belong to that address's owner. Triple-check
-                        it before signing.
-                    </p>
+                <StatusMessage variant="warning" role="alert" title={t("screen.SweepForm.thisDestinationIsNotOneOfThisWallets", {}, "This destination isn't one of this wallet's addresses.")}>
+                    <p>{t("screen.SweepForm.everythingSelectedBalancesOwnershipsAndReleasedEscrowWill", {}, "Everything selected - balances, ownerships, and released escrow - will belong to that address's owner. Triple-check it before signing.")}</p>
                 </StatusMessage>
             ) : null}
             {!migrateLane && gatedTicks.length > 0 ? (
                 <StatusMessage variant="warning" role="alert">
-                    <NoticeList items={gatedTicks.map((tick) => ({ key: tick, content: gatedTickWarningCopy(tick, 'sweep recipients') }))} />
+                    <NoticeList items={gatedTicks.map((tick) => ({ key: tick, content: gatedTickWarningCopy(tick, t('screen.SweepForm.sweepRecipients', {}, 'sweep recipients')) }))} />
                 </StatusMessage>
             ) : null}
         </>
@@ -849,7 +876,7 @@ export function SweepForm({
                 onAcknowledge={() => {}}
                 canApprove={stage === 'review'}
                 onApprove={() => handleSubmit({ preventDefault() {} })}
-                onReject={() => { setSubmitError(null); setTypedConfirm(''); setStage('form'); }}
+                onReject={() => { setSubmitError(null); setTypedConfirm(''); setStage('form' /* i18n-ignore: stage id */); }}
                 decoded={sweepReviewDecoded}
                 chainLabel={descriptor?.displayName || chainId}
                 screenVariant={variant}
@@ -861,7 +888,7 @@ export function SweepForm({
                     <>
                         <p className={styles.hint}>{t('common.watcherBuildsUnsigned')}</p>
                         <Input
-                            label='Type "SWEEP" to confirm'
+                            label={t("screen.SweepForm.typeSweepToConfirm", {}, "Type \"SWEEP\" to confirm")}
                             help={t('common.typedConfirmationHint', { word: 'SWEEP' })}
                             value={typedConfirm}
                             onChange={(event) => setTypedConfirm(event.target.value)}
@@ -878,7 +905,7 @@ export function SweepForm({
                     address: fromAddress?.address,
                     recipient: actionParams.DESTINATION,
                     facts: [{
-                        label: 'Sweeps',
+                        label: t("screen.SweepForm.sweeps", {}, "Sweeps"),
                         value: visibleCategories.filter((category) => flags[category.key]).map((category) => category.label).join(', '),
                     }],
                 }}
@@ -908,7 +935,10 @@ export function SweepForm({
                 chainLabel={descriptor?.displayName || chainId}
                 feeEstimate={feeEstimate}
                 feeText={feeEstimate?.coinAmount
-                    ? `Network fee: ${feeEstimate.coinAmount} ${coinTicker}`.trim()
+                    ? t('send.networkFeeValue', {
+                        amount: feeEstimate.coinAmount,
+                        ticker: coinTicker,
+                    }, 'Network fee: {amount} {ticker}').trim()
                     : undefined}
                 signerReady={signerReady}
                 password={password}
@@ -921,7 +951,7 @@ export function SweepForm({
                     <>
                         {sweepWarnings}
                         <Input
-                            label='Type "SWEEP" to confirm'
+                            label={t("screen.SweepForm.typeSweepToConfirm", {}, "Type \"SWEEP\" to confirm")}
                             help={t('common.typedConfirmationHint', { word: 'SWEEP' })}
                             value={typedConfirm}
                             onChange={(e) => setTypedConfirm(e.target.value)}
@@ -943,7 +973,7 @@ export function SweepForm({
         return (
             <OwnAddressPickerScreen
                 variant={variant}
-                title="From Address"
+                title={t("send.fromAddress", {}, "From Address")}
                 walletId={walletId}
                 chainId={chainId}
                 onChainChange={setChainId}
@@ -961,7 +991,7 @@ export function SweepForm({
         return (
             <OwnAddressPickerScreen
                 variant={variant}
-                title="Destination Address"
+                title={t("screen.SweepForm.destinationAddress", {}, "Destination Address")}
                 walletId={walletId}
                 chainId={chainId}
                 onChainChange={setChainId}
@@ -977,18 +1007,25 @@ export function SweepForm({
 
     // One-line summaries for the closed sections.
     const sweepSummary = joinSummaryParts([
-        `${selectedCount} ${selectedCount === 1 ? 'category' : 'categories'}`,
-        destTrimmed ? <>to <SummaryAddress address={destTrimmed} /></> : null,
+        t('screen.SweepForm.selectedCategories', {
+            count: selectedCount,
+            categoryWord: selectedCount === 1
+                ? t('screen.SweepForm.categoryWord', {}, 'category')
+                : t('screen.SweepForm.categoriesWord', {}, 'categories'),
+        }, '{count} {categoryWord}'),
+        destTrimmed ? <>{t('screen.DelegateVoteForm.to', {}, 'to')} <SummaryAddress address={destTrimmed} /></> : null,
     ], ' ');
     const keysSummary = gateLoading
-        ? 'Checking the vault'
+        ? t('screen.SweepForm.checkingTheVault', {}, 'Checking the vault')
         : (gateMissingTicks.length > 0
-            ? `Missing for ${gateMissingTicks.join(', ')}`
-            : 'All in the vault');
+            ? t('screen.SweepForm.missingForTicks', { ticks: gateMissingTicks.join(', ') }, 'Missing for {ticks}')
+            : t('screen.SweepForm.allInTheVault', {}, 'All in the vault'));
     return wrap(
         <FormFrame
             demoGuard={demoGuard}
-            label={migrateLane ? 'Sweep to new wallet' : 'Sweep address'}
+            label={migrateLane
+                ? t('screen.SweepForm.sweepToNewWallet', {}, 'Sweep to new wallet')
+                : t('palette.createSweep.title', {}, 'Sweep address')}
             onSubmit={handleReview}
             errors={formErrors}
             // No standing warning; the confirm screen says exactly what the
@@ -1001,9 +1038,7 @@ export function SweepForm({
                 <FormAction
                     icon={<Icon.SweepIcon />}
                     loading={confirmAction.composing}
-                >
-                    Sweep
-                </FormAction>
+                >{t("components.confirmSummary.verbSweep", {}, "Sweep")}</FormAction>
             )}
             from={(
                 // The standard From section (Network + From address), closed,
@@ -1016,14 +1051,14 @@ export function SweepForm({
                     chainRegistry={chainRegistry}
                     onNetworkChange={migrateLane ? undefined : setChainId}
                     lockNetwork={migrateLane}
-                    networkHelp="The chain whose holdings are swept. The From and destination addresses and fees are on this network."
+                    networkHelp={t('screen.SweepForm.networkHelp', {}, 'The chain whose holdings are swept. The From and destination addresses and fees are on this network.')}
                     address={fromAddress?.address}
                     addressId="sweep-source"
                     formErrorKey="sweep-source"
                     onOpenPicker={migrateLane ? undefined : () => setSourcePickerOpen(true)}
-                    pickerLabel={migrateLane ? undefined : 'Choose source address'}
-                    pickerLockedReason="A migration sweeps the address it started from"
-                    addressHelp="The address being emptied. Everything selected below moves out of it, and it pays the network fee."
+                    pickerLabel={migrateLane ? undefined : t('send.source.choose', {}, 'Choose source address')}
+                    pickerLockedReason={t('screen.SweepForm.migrationSourceLocked', {}, 'A migration sweeps the address it started from')}
+                    addressHelp={t('screen.SweepForm.sourceAddressHelp', {}, 'The address being emptied. Everything selected below moves out of it, and it pays the network fee.')}
                     // Only when this network truly has no address; a
                     // render before the source is picked must not open From for good.
                     missing={(addressesByChain?.[chainId] || []).length === 0 ? (
@@ -1055,9 +1090,7 @@ export function SweepForm({
             {/* The main section, open: where it goes and, under the plain
                 What to sweep label, what moves. Its title differs from the
                 Sweep action so the two buttons keep distinct names. */}
-            <FormSection
-                id="sweep"
-                title="Sweep Details"
+            <FormSection id="sweep" title={t('screen.SweepForm.sweepDetails', undefined, 'Sweep Details')}
                 icon={Icon.SweepIcon}
                 {...formSections.bind('sweep')}
                 revealKey={sectionReveal('sweep')}
@@ -1071,14 +1104,15 @@ export function SweepForm({
                 <>
                     <WarningCard data-sweep-migration-note="">
                         <WarningLine>
-                            Migration sweep: moves this legacy address's tokens to{' '}
-                            {migrateTo.name || 'your new BIP39 wallet'}.
+                            {t('screen.SweepForm.migrationSweepMovesTokens', {
+                                wallet: migrateTo.name || t('screen.SweepForm.yourNewBip39Wallet', {}, 'your new BIP39 wallet'),
+                            }, "Migration sweep: moves this legacy address's tokens to {wallet}.")}
                         </WarningLine>
                     </WarningCard>
                     <Notice tone="danger" role="note" data-sweep-migration-caution="">
-                        Your {coinTicker || 'coin'} balance stays on the legacy
-                        address; send it across separately, and keep the legacy
-                        recovery phrase until you have.
+                        {t('screen.SweepForm.coinBalanceStaysOnLegacyAddress', {
+                            coin: coinTicker || t('screen.CreateOrderForm.coin', {}, 'coin'),
+                        }, 'Your {coin} balance stays on the legacy address; send it across separately, and keep the legacy recovery phrase until you have.')}
                     </Notice>
                 </>
             ) : null}
@@ -1088,8 +1122,10 @@ export function SweepForm({
             {migrateLane ? (
                 <Input
                     id="sweep-destination"
-                    label="Destination address"
-                    help={`The matching address in ${migrateTo.name || 'the new wallet'}.`}
+                    label={t("screen.SweepForm.destinationAddress2", {}, "Destination address")}
+                    help={t('screen.SweepForm.matchingAddressInWallet', {
+                        wallet: migrateTo.name || t('screen.SweepForm.theNewWallet', {}, 'the new wallet'),
+                    }, 'The matching address in {wallet}.')}
                     value={destination}
                     onChange={() => {}}
                     readOnly
@@ -1101,11 +1137,11 @@ export function SweepForm({
             ) : (
                 <AddressField
                     id="sweep-destination"
-                    label="Destination address"
-                    help="Where every selected holding (and released escrow) is credited."
+                    label={t("screen.SweepForm.destinationAddress2", {}, "Destination address")}
+                    help={t("screen.SweepForm.whereEverySelectedHoldingAndReleasedEscrowIs", {}, "Where every selected holding (and released escrow) is credited.")}
                     icon="addresses"
                     ref={destinationRef}
-                    iconLabel="Choose destination address"
+                    iconLabel={t("screen.SweepForm.chooseDestinationAddress", {}, "Choose destination address")}
                     onIconClick={() => setDestinationPickerOpen(true)}
                     value={destination}
                     onChange={(e) => { setDestination(e.target.value); clearFormError(); }}
@@ -1114,9 +1150,8 @@ export function SweepForm({
             )}
             {thirdPartyDestination ? (
                 <FieldNote variant="warning" role="alert">
-                    <strong>Not your address.</strong> This wallet does not own
-                    the destination; everything swept will belong to whoever
-                    controls it.
+                    <strong>{t("screen.SweepForm.notYourAddress", {}, "Not your address.")}</strong>{' '}
+                    {t('screen.SweepForm.thisWalletDoesNotOwnTheDestination', {}, "This wallet doesn't own the destination; everything swept will belong to whoever controls it.")}
                 </FieldNote>
             ) : null}
             {!migrateLane && gatedTicks.length > 0 ? (
@@ -1124,7 +1159,7 @@ export function SweepForm({
                 <FormNotice
                     variant="warning"
                     role="alert"
-                    lines={gatedTicks.map((tick) => gatedTickWarningCopy(tick, 'sweep recipients'))}
+                    lines={gatedTicks.map((tick) => gatedTickWarningCopy(tick, t('screen.SweepForm.sweepRecipients', {}, 'sweep recipients')))}
                     bullets
                 />
             ) : null}
@@ -1133,10 +1168,10 @@ export function SweepForm({
                 and muted colour) with its help tip: no section heading, no
                 divider and no padding above it. */}
             <span className={styles.sweepGroupLabel} data-sweep-what-label="">
-                What to sweep
+                {t('screen.SweepForm.whatToSweep', {}, 'What to sweep')}
                 <InfoTip
-                    aria="About sweeping"
-                    label="A sweep moves everything you tick here from this address to the destination address in one transaction, for example when you retire an address or move to a new wallet. The counts show what the address holds now; the sweep moves whatever it holds when the transaction confirms."
+                    aria={t("screen.SweepForm.aboutSweeping", {}, "About sweeping")}
+                    label={t("screen.SweepForm.aSweepMovesEverythingYouTickHereFrom", {}, "A sweep moves everything you tick here from this address to the destination address in one transaction, for example when you retire an address or move to a new wallet. The counts show what the address holds now; the sweep moves whatever it holds when the transaction confirms.")}
                 />
             </span>
             <OptionSwitchList id="sweep-categories" data-sweep-what-list="">
@@ -1159,14 +1194,14 @@ export function SweepForm({
                 })}
             </OptionSwitchList>
             {selectedPreviewUnavailable ? (
-                <p className={styles.hint}>Count unavailable for this category; the sweep still moves it.</p>
+                <p className={styles.hint}>{t("screen.SweepForm.countUnavailableForThisCategoryTheSweepStill", {}, "Count unavailable for this category; the sweep still moves it.")}</p>
             ) : null}
-            {previewLoading ? <p className={styles.hint}>Loading counts…</p> : null}
+            {previewLoading ? <p className={styles.hint}>{t("screen.SweepForm.loadingCounts", {}, "Loading counts…")}</p> : null}
             {/* Live lines only (U57): the "counts are a snapshot" fact lives in
                 the What to sweep tip above. */}
             {previewError ? <p className={styles.hint}>{previewError}</p> : null}
             {selectedPreviewEmpty ? (
-                <p className={styles.hint}>Nothing is in the selected categories right now.</p>
+                <p className={styles.hint}>{t("screen.SweepForm.nothingIsInTheSelectedCategoriesRightNow", {}, "Nothing is in the selected categories right now.")}</p>
             ) : null}
             </FormSection>
 
@@ -1174,31 +1209,37 @@ export function SweepForm({
                 // A closed standard section; required, so no Optional tag.
                 <FormSection
                     id="keys"
-                    title="Gated-Content Keys"
+                    title={t("screen.SweepForm.gatedContentKeys", {}, "Gated-Content Keys")}
                     icon={Icon.KeyIcon}
                     {...formSections.bind('keys')}
                     revealKey={sectionReveal('keys')}
                     summary={keysSummary}
                 >
                     {/* A safety caution: a danger notice, never a box in a card. */}
-                    <Notice tone="danger" role="note" flush data-sweep-keys-note="">
-                        On-chain key handoffs are encrypted to this legacy address,
-                        so unlock keys must be secured in the vault BEFORE the
-                        sweep; they cannot be recovered from the new wallet's seed
-                        afterwards.
-                    </Notice>
-                    {gateLoading ? <p className={styles.hint}>Checking vault keys…</p> : null}
+                    <Notice tone="danger" role="note" flush data-sweep-keys-note="">{t("screen.SweepForm.onChainKeyHandoffsAreEncryptedToThis", {}, "On-chain key handoffs are encrypted to this legacy address, so unlock keys must be secured in the vault BEFORE the sweep; they can't be recovered from the new wallet's seed afterwards.")}</Notice>
+                    {gateLoading ? <p className={styles.hint}>{t("screen.SweepForm.checkingVaultKeys", {}, "Checking vault keys…")}</p> : null}
                     {(gateRows || []).map((r) => (
                         <div key={r.tick}>
                             {r.missingCount > 0 ? (
                                 <FieldNote variant="warning" role={null}>
-                                    {r.tick}: {r.packCount - r.missingCount}/{r.packCount} unlock
-                                    key{r.packCount === 1 ? '' : 's'} in the vault - missing
+                                    {t('screen.SweepForm.unlockKeysMissing', {
+                                        tick: r.tick,
+                                        held: r.packCount - r.missingCount,
+                                        total: r.packCount,
+                                        keyWord: r.packCount === 1
+                                            ? t('screen.StakeDetail.key', {}, 'key')
+                                            : t('screen.SweepForm.keysWord', {}, 'keys'),
+                                    }, '{tick}: {held}/{total} unlock {keyWord} in the vault - missing')}
                                 </FieldNote>
                             ) : (
                                 <p className={styles.hint}>
-                                    {r.tick}: {r.packCount}/{r.packCount} unlock
-                                    key{r.packCount === 1 ? '' : 's'} in the vault
+                                    {t('screen.SweepForm.unlockKeysInVault', {
+                                        tick: r.tick,
+                                        count: r.packCount,
+                                        keyWord: r.packCount === 1
+                                            ? t('screen.StakeDetail.key', {}, 'key')
+                                            : t('screen.SweepForm.keysWord', {}, 'keys'),
+                                    }, '{tick}: {count}/{count} unlock {keyWord} in the vault')}
                                 </p>
                             )}
                             {r.missingKeyHashes.length > 0 ? (
@@ -1214,8 +1255,13 @@ export function SweepForm({
                     ))}
                     {gateCopied > 0 ? (
                         <p className={styles.hint}>
-                            {gateCopied} key{gateCopied === 1 ? '' : 's'} carried over to{' '}
-                            {migrateTo.name || 'the new wallet'}.
+                            {t('screen.SweepForm.keysCarriedOver', {
+                                count: gateCopied,
+                                keyWord: gateCopied === 1
+                                    ? t('screen.StakeDetail.key', {}, 'key')
+                                    : t('screen.SweepForm.keysWord', {}, 'keys'),
+                                wallet: migrateTo.name || t('screen.SweepForm.theNewWallet', {}, 'the new wallet'),
+                            }, '{count} {keyWord} carried over to {wallet}.')}
                         </p>
                     ) : null}
                     {canScan ? (
@@ -1223,8 +1269,8 @@ export function SweepForm({
                             <Input
                                 id="sweep-recovery-password"
                                 type="password"
-                                label="Wallet password (key recovery scan)"
-                                help="Scans this wallet's on-chain messages for the missing unlock keys and stores them in the vault."
+                                label={t("screen.SweepForm.walletPasswordKeyRecoveryScan", {}, "Wallet password (key recovery scan)")}
+                                help={t("screen.SweepForm.scansThisWalletsOnChainMessagesForThe", {}, "Scans this wallet's on-chain messages for the missing unlock keys and stores them in the vault.")}
                                 value={scanPassword}
                                 onChange={(e) => {
                                     setScanPassword(e.target.value);
@@ -1241,15 +1287,18 @@ export function SweepForm({
                                     icon={<Icon.KeyIcon />}
                                     onClick={handleRecoverKeys}
                                     loading={scanning}
-                                >
-                                    Recover Keys
-                                </Button>
+                                >{t("send.gated.recover", {}, "Recover Keys")}</Button>
                             </div>
                         </>
                     ) : null}
                     {(isHwSource || isWatcherMode) && gateMissingTicks.length > 0 ? (
                         <FormNotice variant="warning" role={null}>
-                            {`This wallet cannot run the key recovery scan (${isWatcherMode ? 'another phone holds its keys' : 'the keys stay on the hardware wallet'}, so no key can be exported). Unlock keys for ${gateMissingTicks.join(', ')} may be lost after migration.`}
+                            {t('screen.SweepForm.cannotRunKeyRecoveryScan', {
+                                reason: isWatcherMode
+                                    ? t('screen.SweepForm.anotherPhoneHoldsKeys', {}, 'another phone holds its keys')
+                                    : t('screen.SweepForm.keysStayOnHardwareWallet', {}, 'the keys stay on the hardware wallet'),
+                                ticks: gateMissingTicks.join(', '),
+                            }, "This wallet can't run the key recovery scan ({reason}, so no key can be exported). Unlock keys for {ticks} may be lost after migration.")}
                         </FormNotice>
                     ) : null}
                 </FormSection>
@@ -1303,7 +1352,7 @@ export function SweepForm({
 function categoryCount(preview, key) {
     const cat = preview?.[key];
     if (!cat) return '…';
-    if (cat.error) return 'count unavailable';
+    if (cat.error) return t('screen.SweepForm.countUnavailable', {}, 'count unavailable');
     const n = Array.isArray(cat.rows) ? cat.rows.length : 0;
     return String(n);
 }

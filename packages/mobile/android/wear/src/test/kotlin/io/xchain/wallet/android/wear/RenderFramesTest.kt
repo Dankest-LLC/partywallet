@@ -56,10 +56,11 @@ class RenderFramesTest {
                 TokenDetailScreen(display, null, "Open on phone", null) {}
             }
             renderCase("w6", "receive-chains.json", size) {
-                ReceiveScreen(receive, "Open XChain Wallet on your phone once")
+                // PartyWallet fork seam: Render branded watch handoff states.
+                ReceiveScreen(receive, "Open PartyWallet on your phone once")
             }
             renderCase("w9", "open-wallet.json", size) {
-                NotSetUpScreen("Open XChain Wallet on your phone", "Open on phone") {}
+                NotSetUpScreen("Open PartyWallet on your phone", "Open on phone") {}
             }
             renderCase("w9", "watch-disabled.json", size) {
                 NotSetUpScreen("Show wallet on watch is off on your phone", "Open on phone") {}

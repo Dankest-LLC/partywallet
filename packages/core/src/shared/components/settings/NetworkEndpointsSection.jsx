@@ -60,6 +60,8 @@ import {
     partyServerSummary,
     validatePartyServerUrl,
 } from '../../../../../party/src/sdk/serverSettings.js';
+import '../../../i18n/locales/en/screens/g01d.js';
+import '../../../i18n/locales/en/screens/g02a.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 
@@ -192,7 +194,11 @@ function ChainRegistryRefreshRow() {
             if (request !== requestRef.current) return;
             setStatus({
                 ok: false,
-                error: userFacingMessage(err, 'Could not refresh the network registry. Try again.'),
+                error: userFacingMessage(err, t(
+                    'screen.NetworkEndpointsSection.registryRefreshFailed',
+                    {},
+                    "Couldn't refresh the network registry. Try again.",
+                )),
             });
             setManualResult(true);
         } finally {
@@ -229,24 +235,44 @@ function registryStatusText(status, manualResult) {
     if (!status?.error) {
         return t('settings.endpoints.noRefreshYet');
     }
-    const raw = userFacingMessage(status.error, 'The registry could not be refreshed.');
+    const raw = userFacingMessage(status.error, t(
+        'screen.NetworkEndpointsSection.registryNotRefreshed',
+        {},
+        "The registry couldn't be refreshed.",
+    ));
     const unreachable = /fetch|network|timed? out|timeout|unreachable|econn|enotfound|connection/i.test(raw);
     const reason = unreachable
-        ? 'The registry host could not be reached.'
-        : `The registry could not be refreshed: ${raw}`;
-    return `Refresh failed. ${reason} The networks bundled with this wallet remain active.`;
+        ? t('screen.NetworkEndpointsSection.registryHostUnreachable', {}, "The registry host couldn't be reached.")
+        : t(
+            'screen.NetworkEndpointsSection.registryReason',
+            { error: raw },
+            "The registry couldn't be refreshed: {error}",
+        );
+    return t(
+        'screen.NetworkEndpointsSection.refreshFailed',
+        { reason },
+        'Refresh failed. {reason} The networks bundled with this wallet remain active.',
+    );
 }
 
 function formatRelative(iso) {
-    if (!iso) return 'never';
+    if (!iso) return t('screen.ConnectedSitesSection.never', {}, 'never');
     try {
-        const t = Date.parse(iso);
-        if (!Number.isFinite(t)) return iso;
-        const ageS = Math.max(0, (Date.now() - t) / 1000);
-        if (ageS < 60) return 'just now';
-        if (ageS < 3600) return `${Math.floor(ageS / 60)}m ago`;
-        if (ageS < 86400) return `${Math.floor(ageS / 3600)}h ago`;
-        return new Date(t).toISOString().slice(0, 10);
+        const timestamp = Date.parse(iso);
+        if (!Number.isFinite(timestamp)) return iso;
+        const ageS = Math.max(0, (Date.now() - timestamp) / 1000);
+        if (ageS < 60) return t('screen.ConnectedSitesSection.justNow', {}, 'just now');
+        if (ageS < 3600) return t(
+            'screen.ConnectedSitesSection.minutesAgo',
+            { count: Math.floor(ageS / 60) },
+            '{count}m ago',
+        );
+        if (ageS < 86400) return t(
+            'screen.ConnectedSitesSection.hoursAgo',
+            { count: Math.floor(ageS / 3600) },
+            '{count}h ago',
+        );
+        return new Date(timestamp).toISOString().slice(0, 10);
     } catch {
         return iso;
     }
@@ -297,6 +323,15 @@ function canonicalEndpoint(value) {
     } catch {
         return trimmed;
     }
+}
+
+function endpointFailureNames(failures) {
+    const labels = {
+        explorer: t('settings.endpoints.explorerUrl'),
+        encoder: t('settings.endpoints.encoderUrl'),
+        hub: t('settings.endpoints.hubUrl'),
+    };
+    return failures.map(({ which }) => labels[which]).filter(Boolean).join(', ');
 }
 
 function ChainEndpointBlock({ descriptor, override, onSave }) {
@@ -355,6 +390,16 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
         defaults.hubUrl,
     ]);
 
+    useEffect(() => {
+        const failures = globalThis.xchainEndpointSaveBridge?.takeNotice?.(descriptor.id);
+        if (Array.isArray(failures) && failures.length > 0) {
+            form.fail(t('settings.endpoints.endpointCheckFailed', {
+                servers: endpointFailureNames(failures),
+            }));
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [descriptor.id]);
+
     const isCustom = Boolean(override?.custom);
     const networkSuffix = descriptor.networkKind !== 'mainnet'
         ? ` · ${descriptor.networkKind}`
@@ -395,7 +440,10 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
             || next.hubUrl !== persisted.hubUrl
         );
         if (!hasEffectiveChange && !problems.some(([, message]) => message)) {
-            problems[0] = [fieldIds.explorerUrl, 'Change at least one endpoint before saving.'];
+            problems[0] = [
+                fieldIds.explorerUrl,
+                t('screen.NetworkEndpointsSection.changeEndpoint', {}, 'Change at least one endpoint before saving.'),
+            ];
         }
         if (!form.validate(Object.fromEntries(problems))) return;
         const matchesDefault = (
@@ -410,25 +458,34 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
             hubUrl: next.hubUrl !== persisted.hubUrl ? next.hubUrl : undefined,
             chain: descriptor,
         };
-        // PartyWallet fork seam: Skip XChain explorer and encoder probes for protocol servers (format only, per the Servers notice).
-        setChecking(!partyServer);
-        const checked = partyServer ? { ok: true, failures: [] } : await checkEndpoints(changed, { fetch: globalThis.fetch });
-        setChecking(false);
-        if (!checked.ok) {
-            const names = checked.failures.map(({ which }) => ({
-                explorer: t('settings.endpoints.explorerUrl'),
-                encoder: t('settings.endpoints.encoderUrl'),
-                hub: t('settings.endpoints.hubUrl'),
-            })[which]).join(', ');
-            form.fail(t('settings.endpoints.endpointCheckFailed', { servers: names }));
-            return;
+        // PartyWallet fork seam: Skip XChain probes, including deferred bridge probes, for protocol servers.
+        const deferred = !partyServer && globalThis.xchainEndpointSaveBridge?.stage?.({
+            chainId: descriptor.id,
+            previous: override ?? { ...persisted, custom: false },
+            changed,
+        }) === true;
+        if (!partyServer && !deferred) {
+            setChecking(true);
+            const checked = await checkEndpoints(changed, { fetch: globalThis.fetch });
+            setChecking(false);
+            if (!checked.ok) {
+                form.fail(t('settings.endpoints.endpointCheckFailed', {
+                    servers: endpointFailureNames(checked.failures),
+                }));
+                return;
+            }
         }
         setSaving(true);
         try {
             await onSave({ ...next, custom: !matchesDefault });
         } catch (err) {
+            if (deferred) globalThis.xchainEndpointSaveBridge?.cancel?.(descriptor.id);
             setDraft(persisted);
-            form.fail(userFacingMessage(err, 'Could not save these endpoints. Try again.'));
+            form.fail(userFacingMessage(err, t(
+                'screen.NetworkEndpointsSection.saveFailed',
+                {},
+                "Couldn't save these endpoints. Try again.",
+            )));
         } finally {
             setSaving(false);
         }
@@ -446,7 +503,11 @@ function ChainEndpointBlock({ descriptor, override, onSave }) {
             });
         } catch (err) {
             setDraft(persisted);
-            form.fail(userFacingMessage(err, 'Could not reset these endpoints. Try again.'));
+            form.fail(userFacingMessage(err, t(
+                'screen.NetworkEndpointsSection.resetFailed',
+                {},
+                "Couldn't reset these endpoints. Try again.",
+            )));
         } finally {
             setSaving(false);
         }

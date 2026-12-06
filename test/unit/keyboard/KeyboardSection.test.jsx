@@ -68,7 +68,7 @@ describe('KeyboardSection', () => {
         });
     });
 
-    it('does not list the DEX shortcut when that surface is unavailable', async () => {
+    it('doesn\'t list the DEX shortcut when that surface is unavailable', async () => {
         await setup({}, null, false);
         expect(screen.queryByText('Go to DEX')).toBeNull();
         expect(screen.getByText('Go to balances')).toBeTruthy();
@@ -166,7 +166,7 @@ describe('KeyboardSection', () => {
         fireEvent.click(screen.getByText('Lock wallet').closest('div').querySelector('button'));
         press({ key: 'j', ctrlKey: true });
 
-        expect(await screen.findByText('Could not save this shortcut. Try again.')).toBeTruthy();
+        expect(await screen.findByText('Couldn\'t save this shortcut. Try again.')).toBeTruthy();
         expect(document.body).not.toHaveTextContent(/updateSettings|keyboard.bindings/);
     });
 
@@ -174,7 +174,7 @@ describe('KeyboardSection', () => {
         await setup({ lock: 'mod+j' }, new Error('updateSettings: patch must be an object'));
         fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
 
-        expect(await screen.findByText('Could not reset this shortcut. Try again.')).toBeTruthy();
+        expect(await screen.findByText('Couldn\'t reset this shortcut. Try again.')).toBeTruthy();
         expect(document.body).not.toHaveTextContent(/updateSettings|patch must be/);
     });
 
@@ -182,7 +182,7 @@ describe('KeyboardSection', () => {
         await setup({ lock: 'mod+j' }, new Error('updateSettings: patch must be an object'));
         fireEvent.click(screen.getByRole('button', { name: 'Reset All Shortcuts' }));
 
-        expect(await screen.findByText('Could not reset shortcuts. Try again.')).toBeTruthy();
+        expect(await screen.findByText('Couldn\'t reset shortcuts. Try again.')).toBeTruthy();
         expect(document.body).not.toHaveTextContent(/updateSettings|patch must be/);
     });
 });

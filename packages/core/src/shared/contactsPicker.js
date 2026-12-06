@@ -96,13 +96,23 @@ function postalFrom(list) {
     });
 }
 
+function websiteFrom(list) {
+    return (Array.isArray(list) ? list : [])
+        .map((item) => {
+            if (typeof item === 'string') return item;
+            if (item && typeof item === 'object') return item.value;
+            return undefined;
+        })
+        .find((value) => typeof value === 'string' && value.trim());
+}
+
 export function candidateFromPicked(picked) {
     const source = picked && typeof picked === 'object' ? picked : {};
     const normalized = normalizeContactProfile({
         phones: pointsFrom(source.phones, phoneLabelFrom),
         emails: pointsFrom(source.emails, emailLabelFrom),
         postalAddresses: postalFrom(source.postalAddresses),
-        website: Array.isArray(source.urls) ? source.urls.find((url) => typeof url === 'string' && url.trim()) : undefined,
+        website: websiteFrom(source.urls),
         birthday: birthdayFrom(source.birthday),
     });
     const phones = (normalized.phones ?? []).filter(isPhone);

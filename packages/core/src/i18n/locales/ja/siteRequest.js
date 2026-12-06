@@ -3,7 +3,7 @@
 
 const messages = {
     'siteRequest.newerWallet.title': 'このリクエストには新しいバージョンのウォレットが必要です',
-    'siteRequest.newerWallet.body': 'XChain Walletを更新してから、サイトでもう一度お試しください。',
+    'siteRequest.newerWallet.body': 'XChain Walletを更新してから、サイトに再試行を依頼してください。',
 };
 
 export default messages;

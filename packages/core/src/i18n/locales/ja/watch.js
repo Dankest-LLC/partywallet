@@ -10,7 +10,7 @@ const messages = {
     'watch.startIn': '起動時の表示',
     'watch.startIn.fiat': '法定通貨',
     'watch.startIn.units': '単位',
-    'watch.showTotal': '文字盤とタイルに合計を表示',
+    'watch.showTotal': '文字盤とTileに合計を表示',
     'watch.backgroundActivityCheck': 'バックグラウンドのアクティビティ確認',
     'watch.backgroundActivityCheck.help': 'このウォレットの公開アドレスを1日に数回確認し、アクティビティに変化があると通知します。',
     'watch.backgroundActivityRuns': '最近の実行（{count}件）',
@@ -36,6 +36,8 @@ const messages = {
     'watch.torUnavailable': 'Torルーティングがオンの間は利用できません。',
     'watch.openOnPhone': 'スマートフォンで開く',
     'watch.mobileAutopayNotice': '自動支払いは、このスマートフォンでXChain Walletを開いている間だけ実行されます。外出中も自動支払いを続けるには、XChain Walletのデスクトップアプリまたはブラウザー拡張機能を起動したままにしてください。',
+    'watch.checkYourPhone': 'iPhoneを確認してください',
+    'watch.dismissRequest': '閉じる',
 };
 
 export default messages;

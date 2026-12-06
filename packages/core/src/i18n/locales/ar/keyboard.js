@@ -15,7 +15,7 @@ const messages = {
     'keyboard.shortcutHelp.browserExtension': 'امتداد المتصفح',
     'keyboard.shortcutHelp.notSet': 'لم يتم ضبطه',
     'keyboard.shortcutHelp.rebindWalletShortcutsInSettings': 'أعد ربط اختصارات المحفظة في الإعدادات → لوحة المفاتيح.',
-    'keyboard.shortcutHelp.manageBrowserExtensionShortcutsIn': ' إدارة اختصارات ملحق المتصفح في متصفحك.',
+    'keyboard.shortcutHelp.manageBrowserExtensionShortcutsIn': ' أدِر اختصارات ملحق المتصفح في متصفحك.',
 };
 
 export default messages;

@@ -12,7 +12,7 @@ const messages = {
     'stakeNew.backToStaking': '回到质押',
     'stakeNew.title': '新建质押',
     'stakeNew.chooseNetwork': '选择要质押的网络。',
-    'stakeNew.bitcoinOnly': '上线时仅支持在比特币网络进行验证者质押。请先在比特币网络上使用“接收”生成地址。',
+    'stakeNew.bitcoinOnly': '上线时仅支持在 Bitcoin 网络进行验证者质押。请先在 Bitcoin 网络上使用“接收”生成地址。',
     'stakeNew.validatorTitle': '验证者质押',
     'stakeNew.validatorDescription': '质押 XCHAIN 以帮助保护网络并赚取奖励。',
     'stakeNew.contractTitle': '合约质押',

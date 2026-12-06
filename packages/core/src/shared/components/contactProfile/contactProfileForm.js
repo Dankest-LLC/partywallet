@@ -16,6 +16,8 @@ import {
     isWebsite,
     normalizeContactProfile,
 } from '../../../schemas/contactProfile.js';
+import { t } from '../../../i18n/index.js';
+import '../../../i18n/locales/en/contacts.js';
 
 export const PROFILE_KINDS = Object.freeze([
     'phone', 'email', 'postal', 'website', 'birthday',
@@ -25,6 +27,14 @@ const POSTAL_FIELDS = Object.freeze([
     'label', 'recipient', 'street', 'extended', 'locality', 'region',
     'postalCode', 'country', 'countryCode',
 ]);
+
+const POINT_FIELDS = Object.freeze(['label', 'value']);
+
+const LIST_KINDS = Object.freeze({
+    phone: Object.freeze({ slot: 'phones', fields: POINT_FIELDS }),
+    email: Object.freeze({ slot: 'emails', fields: POINT_FIELDS }),
+    postal: Object.freeze({ slot: 'postalAddresses', fields: POSTAL_FIELDS }),
+});
 
 const POSTAL_TEXT_FIELDS = Object.freeze([
     'recipient', 'street', 'extended', 'locality', 'region', 'postalCode', 'country',
@@ -38,20 +48,11 @@ function unpad(value) {
     return value.replace(/^0+(?=\d)/, '');
 }
 
-function valueRows(rows, kind) {
-    if (!Array.isArray(rows)) return [];
-    return rows.map((row, index) => ({
-        key: `${kind}-${index}`,
-        label: stringPart(row?.label),
-        value: stringPart(row?.value),
-    }));
-}
-
-function postalRows(rows) {
+function editableRows(rows, kind, fields) {
     if (!Array.isArray(rows)) return [];
     return rows.map((row, index) => Object.fromEntries([
-        ['key', `postal-${index}`],
-        ...POSTAL_FIELDS.map((field) => [field, stringPart(row?.[field])]),
+        ['key', `${kind}-${index}`],
+        ...fields.map((field) => [field, stringPart(row?.[field])]),
     ]));
 }
 
@@ -69,9 +70,9 @@ function birthdayRow(value) {
 
 export function profileFormState(contact = {}) {
     return {
-        phones: valueRows(contact?.phones, 'phone'),
-        emails: valueRows(contact?.emails, 'email'),
-        postalAddresses: postalRows(contact?.postalAddresses),
+        phones: editableRows(contact?.phones, 'phone', POINT_FIELDS),
+        emails: editableRows(contact?.emails, 'email', POINT_FIELDS),
+        postalAddresses: editableRows(contact?.postalAddresses, 'postal', POSTAL_FIELDS),
         website: typeof contact?.website === 'string'
             ? { key: 'website-0', value: contact.website }
             : null,
@@ -79,13 +80,10 @@ export function profileFormState(contact = {}) {
     };
 }
 
-function rowsWithoutKeys(rows) {
+function recordRows(rows, fields) {
     if (!Array.isArray(rows)) return [];
-    return rows.map((row) => {
-        const value = { ...row };
-        delete value.key;
-        return value;
-    });
+    return rows.map((row) => Object.fromEntries(fields
+        .map((field) => [field, stringPart(row?.[field])])));
 }
 
 function birthdayValue(birthday) {
@@ -98,9 +96,9 @@ function birthdayValue(birthday) {
 
 export function profileFromForm(state = {}) {
     const profile = {
-        phones: rowsWithoutKeys(state?.phones),
-        emails: rowsWithoutKeys(state?.emails),
-        postalAddresses: rowsWithoutKeys(state?.postalAddresses),
+        phones: recordRows(state?.phones, POINT_FIELDS),
+        emails: recordRows(state?.emails, POINT_FIELDS),
+        postalAddresses: recordRows(state?.postalAddresses, POSTAL_FIELDS),
         website: stringPart(state?.website?.value),
         birthday: birthdayValue(state?.birthday),
     };
@@ -111,21 +109,12 @@ export function profileFromForm(state = {}) {
 }
 
 export function addableKinds(state = {}) {
-    const counts = {
-        phone: Array.isArray(state?.phones) ? state.phones.length : 0,
-        email: Array.isArray(state?.emails) ? state.emails.length : 0,
-        postal: Array.isArray(state?.postalAddresses) ? state.postalAddresses.length : 0,
-        website: state?.website ? 1 : 0,
-        birthday: state?.birthday ? 1 : 0,
-    };
-    const caps = {
-        phone: CONTACT_PROFILE_LIMITS.phones,
-        email: CONTACT_PROFILE_LIMITS.emails,
-        postal: CONTACT_PROFILE_LIMITS.postalAddresses,
-        website: 1,
-        birthday: 1,
-    };
-    return PROFILE_KINDS.filter((kind) => counts[kind] < caps[kind]);
+    return PROFILE_KINDS.filter((kind) => {
+        const list = LIST_KINDS[kind];
+        if (!list) return state?.[kind] === null || state?.[kind] === undefined;
+        const rows = Array.isArray(state?.[list.slot]) ? state[list.slot] : [];
+        return rows.length < CONTACT_PROFILE_LIMITS[list.slot];
+    });
 }
 
 function pointErrorCodes(errors, rows, kind, predicate) {
@@ -136,7 +125,7 @@ function pointErrorCodes(errors, rows, kind, predicate) {
         const field = `profile-${kind}-${index}`;
         if (value.length > max) {
             errors[field] = { code: 'tooLong', max };
-        } else if (!predicate({ label: 'other', value })) {
+        } else if (!predicate({ label: 'other', value })) { // i18n-ignore: profile label id, not copy
             errors[field] = { code: kind };
         }
     });
@@ -187,4 +176,18 @@ export function profileFormErrorCodes(state = {}, { year = new Date().getFullYea
     }
 
     return errors;
+}
+
+function profileErrorMessage(error) {
+    if (error.code === 'phone') return t('contacts.profile.error.phone');
+    if (error.code === 'email') return t('contacts.profile.error.email');
+    if (error.code === 'website') return t('contacts.profile.error.website');
+    if (error.code === 'birthday') return t('contacts.profile.error.birthday');
+    if (error.code === 'postalEmpty') return t('contacts.profile.error.postalEmpty');
+    return t('contacts.profile.error.tooLong', { max: error.max });
+}
+
+export function validateProfileForm(state = {}, options = {}) {
+    return Object.fromEntries(Object.entries(profileFormErrorCodes(state, options))
+        .map(([fieldId, error]) => [fieldId, profileErrorMessage(error)]));
 }

@@ -16,6 +16,8 @@ const MESSAGE_OVERRIDES = Object.freeze({
     'View on the XChain explorer': 'View on the PartyWallet explorer',
     'Pick any XChain action to compose it from its raw fields.': 'Pick any available protocol action to compose it from its raw fields.',
     'The encoder this wallet asks to build XChain actions into transactions on this network. Leave it empty to use the default.': 'The encoder this wallet asks to build Counterparty and Dogeparty actions into transactions on this network. Leave it empty to use the default.',
+    'partywallet:… / bitcoin:… / address / transaction code': 'partywallet:… / bitcoin:… / dogecoin:… / address / transaction code',
+    'Paste an xchain: or bitcoin: payment link, an address, or a transaction code. The wallet will identify it and open the matching next step.': 'Paste a partywallet:, counterparty:, dogeparty:, freewallet:, or dogewallet: link; a bitcoin: or dogecoin: payment link; an address; or a transaction code. The wallet will identify it and open the matching next step.',
 });
 
 const PRODUCT_PHRASES = Object.freeze([

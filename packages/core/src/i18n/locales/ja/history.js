@@ -10,7 +10,7 @@ const messages = {
     'history.offline.refreshFailed': '履歴を更新できませんでした。最後に保存された履歴を表示しています。',
     'history.offline.refreshTitle': '履歴の更新にはネットワーク接続が必要です',
     'history.showMore': '履歴をさらに表示',
-    'history.itemsShown': '{total, plural, one {#件の履歴のうち{shown, number}件を表示} other {#件の履歴のうち{shown, number}件を表示}}',
+    'history.itemsShown': '{total, plural, one {#件の履歴} other {#件の履歴}}のうち{shown, number}件を表示',
     'history.showMoreGroupEntries': 'グループの項目をさらに表示（{total}件中{shown}件を表示）',
     'history.recipients.noHoldersFound': '保有者はまだいません',
     'history.recipients.noRecipientsFound': '受取人はまだいません',
@@ -71,7 +71,7 @@ const messages = {
     'history.recipients.showRecipients': '受取人を表示',
     'history.recipients.loadingHolders': '保有者を読み込み中…',
     'history.recipients.loadingRecipients': '受取人を読み込み中…',
-    'history.recipients.saved': '{count, plural, one {#件のアドレスを1件の連絡先「{name}」として保存しました。} other {#件のアドレスを1件の連絡先「{name}」として保存しました。}}',
+    'history.recipients.saved': '{count, plural, one {#件のアドレス} other {#件のアドレス}}を1件の連絡先「{name}」として保存しました。',
     'history.recipients.holderCount': '{count, plural, one {#人の保有者} other {#人の保有者}}',
     'history.recipients.recipientCount': '{count, plural, one {#人の受取人} other {#人の受取人}}',
     'history.recipients.moreNotShown': '…ほか{count}件は非表示',
@@ -117,6 +117,9 @@ const messages = {
     'history.resizeList': '履歴リストのサイズを変更',
     'history.resizeListHint': 'ドラッグして履歴リストのサイズを変更するか、エンターキーを押してリセットします。',
     'history.listLabel': '履歴項目',
+    'history.filters.typeDispense': '払い出し',
+    'history.filters.typeAnnouncement': 'お知らせ',
+    'history.filters.typeCrossChainLink': 'クロスチェーンリンク',
 };
 
 export default messages;

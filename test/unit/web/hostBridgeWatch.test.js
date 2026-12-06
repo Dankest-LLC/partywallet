@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
         onIntent: vi.fn(() => vi.fn()),
         sendDetail: vi.fn(async () => true),
     },
+    clearPendingRequest: vi.fn(),
     deadlineOptions: [],
     deferred: [],
     intentOptions: [],
@@ -26,6 +27,7 @@ vi.mock('../../../packages/core/src/watch/watchBridge.js', () => ({
     createWatchBridge: () => h.bridge,
 }));
 vi.mock('../../../packages/core/src/watch/watchHost.js', () => ({
+    clearPendingRequest: h.clearPendingRequest,
     startWatchHost: h.startWatchHost,
 }));
 vi.mock('../../../packages/core/src/watch/watchIntents.js', () => ({

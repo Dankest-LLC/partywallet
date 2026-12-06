@@ -64,7 +64,8 @@ describe('watch formatting', () => {
         [NOW - 59 * MINUTE, 'Updated 59 min ago'],
         [NOW - HOUR, 'Updated 1 h ago'],
         [NOW - 23 * HOUR - 59 * MINUTE, 'Updated 23 h ago'],
-        [NOW - 24 * HOUR, 'Open XChain Wallet on your phone to refresh'],
+        // PartyWallet fork seam: Verify the branded stale state.
+        [NOW - 24 * HOUR, 'Open PartyWallet on your phone to refresh'],
     ])('formats balance age %s', (balancesAt, expected) => {
         expect(ageText(balancesAt, NOW)).toBe(expected);
     });

@@ -87,13 +87,22 @@ const messages = {
     'components.reachabilityLine.affectedCoins': 'Moedas afetadas',
     'components.routeErrorBoundary.thisScreenCouldNotBe': 'Não foi possível exibir esta tela',
     'components.routeErrorBoundary.somethingWentWrongWhileShowing': 'Ocorreu um erro ao exibir esta tela. Tente novamente ou vá para o início.',
+    'components.routeErrorBoundary.thisScreenCouldNotBeLoaded': 'Não foi possível carregar esta tela',
+    'components.routeErrorBoundary.partOfTheWalletDidNotLoad': 'Uma parte da carteira não carregou corretamente. Tente novamente ou vá para o início.',
     'components.toastHost.more': '+{hiddenCount} a mais',
     'components.toastHost.dismissNotification': 'Fechar notificação',
     'components.demoExitConfirm.exitDemoAndDeleteIts': 'Sair da demonstração e excluir seus dados?',
     'components.watchOnlyBadge.watchOnlyWallet': 'Outro celular assina por esta carteira',
     'components.watchOnlyBadge.watchOnly': 'Assina em outro celular',
+    'tokenDetail.tabs.actions': 'Ações',
     'ui.input.capsLockIsOn': 'Caps Lock está ativado',
     'ui.pageHeader.backToPreviousScreen': 'Voltar à tela anterior',
+    "multisig.signingLink.invalid": "Este não é um link de assinatura multisig válido.",
+    "multisig.signingLink.missingRequest": "Este link de assinatura não contém uma solicitação de assinatura.",
+    "multisig.signingLink.tooLarge": "Este link de assinatura é grande demais para ser aberto com segurança.",
+    "multisig.signingLink.badEncoding": "Este link de assinatura contém dados codificados inválidos.",
+    "multisig.signingLink.badRequest": "Este link de assinatura contém uma solicitação de assinatura inválida.",
+    "multisig.signingLink.requestOnly": "Este link não é uma solicitação de assinatura multisig.",
 };
 
 export default messages;

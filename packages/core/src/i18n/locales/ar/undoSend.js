@@ -9,10 +9,10 @@
 // contact legal@dankest.llc.
 
 const messages = {
-    'undoSend.toast.sendingInS': 'إرسال في {remaining} ث',
+    'undoSend.toast.sendingInS': 'الإرسال خلال {remaining} ث',
     'undoSend.toast.sendCancelled': 'تم إلغاء الإرسال',
     'undoSend.handoff.sendingInS': 'يتم إرسال إرسالك خلال {remaining} ثانية.',
-    'undoSend.handoff.sent': 'يتم بث إرسالك المعلق. ويظهر في التاريخ.',
+    'undoSend.handoff.sent': 'تم بث إرسالك المعلّق. ويظهر في السجل.',
     'undoSend.handoff.cancelled': 'تم إلغاء الإرسال. لم يتم بث أي شيء.',
     'undoSend.handoff.failed': 'لم ينته إرسالك المعلق. تحقق من السجل قبل إرساله مرة أخرى.',
 };

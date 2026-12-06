@@ -4,7 +4,7 @@
 const messages = {
     'migration.defaultWalletName': 'XChainリカバリーウォレット',
     'migration.backupRestore': 'この12語が新しいリカバリーフレーズです。紙に書き留め、安全に保管してください。このフレーズを使って、別のデバイスで新しいウォレットを復元できます。',
-    'migration.encryptingWallet': 'XChainプラットフォームが新しいウォレットをパスワードで暗号化しています。一部のデバイスでは1分ほどかかる場合があります。アプリを開いたままにしてください。従来のウォレットは変更されません。',
+    'migration.encryptingWallet': 'XChain Platformが新しいウォレットをパスワードで暗号化しています。一部のデバイスでは1分ほどかかる場合があります。アプリを開いたままにしてください。従来のウォレットは変更されません。',
     'migration.setupWallet': '新しいウォレットを設定',
     'migration.walletNameHelp': 'このデバイスのウォレット一覧で使用する新しいウォレットの名前です。',
     'migration.title': 'ウォレットをアップグレード',

@@ -26,7 +26,7 @@ const messages = {
     'mySwaps.detail.loading': '正在加载兑换',
     'mySwaps.detail.notFoundTitle': '未找到兑换',
     'mySwaps.detail.notFoundBody': '该兑换可能尚未建立索引。请返回并稍后再次打开。',
-    'mySwaps.detail.copyTransaction': '复制交易编号',
+    'mySwaps.detail.copyTransaction': '复制交易 ID',
     'mySwaps.detail.listIndex': '列表 #{index}',
 };
 addEnglish(messages);

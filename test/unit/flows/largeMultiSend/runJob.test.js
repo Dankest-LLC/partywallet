@@ -5,6 +5,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it, vi } from 'vitest';
+
+const { assertCarrierBinding, assertPhaseFundingBound, carrierActions } = vi.hoisted(() => ({
+    carrierActions: new Map(),
+    assertPhaseFundingBound: vi.fn(),
+    assertCarrierBinding: vi.fn(({ psbt, actionString }) => {
+        if (carrierActions.get(psbt) !== actionString) {
+            throw new Error('carrier mismatch');
+        }
+    }),
+}));
+
+vi.mock('xchain-sdk/src/carrier/bind_action_carrier.js', () => ({
+    assertCarrierBinding, assertPhaseFundingBound,
+}));
+vi.mock('xchain-sdk/src/carrier/bind_reveal_inputs.js', () => ({
+    assertRevealInputsBound: vi.fn(),
+}));
+
 import { runJob } from '../../../../packages/core/src/flows/largeMultiSend/runJob.js';
 
 const SOURCE = Object.freeze({
@@ -51,13 +69,14 @@ function harness({
         if (request.customOutputs) {
             const psbt = fundingBuild === 0 ? 'funding-psbt' : `funding-psbt-${fundingBuild}`;
             fundingBuild += 1;
-            return {
-                psbt,
-                outputs: request.customOutputs.map((output, vout) => ({
-                    ...output, vout, scriptPubKey: `funding-script-${vout}`,
-                })),
-            };
+            const outputs = request.customOutputs.map((output, vout) => ({
+                ...output, vout, scriptPubKey: `funding-script-${vout}`,
+            }));
+            composed.set(psbt, { inputs: [{}], outputs });
+            return { psbt, outputs };
         }
+        // Each batch spends exactly its funding output, as the real encoder builds it.
+        const spent = [{ prevTxHash: request.utxos[0].txid, prevTxIndex: request.utxos[0].vout }];
         const index = Number(request.data.split('-').at(-1).split('|')[0]);
         const carriedAction = index === missingAt
             ? null
@@ -72,7 +91,7 @@ function harness({
                 commitAddress: `bcrt1penvelope${index}`,
             };
             composed.set(psbt, {
-                inputs: [{}],
+                inputs: spent,
                 outputs: [{
                     address: envelope.commitAddress,
                     value: envelope.commitValue,
@@ -98,10 +117,14 @@ function harness({
             };
         }
         const psbt = `batch-psbt-${index}`;
+        carrierActions.set(psbt, carriedAction);
         composed.set(psbt, {
             actionString: carriedAction,
-            inputs: [{}],
-            outputs: [],
+            inputs: spent,
+            outputs: [
+                { address: null, value: 0, scriptPubKeyHex: '6a00' },
+                { address: SOURCE.address, value: 500 },
+            ],
         });
         return {
             psbt,
@@ -133,10 +156,6 @@ function harness({
             decomposePsbt: vi.fn((psbt) => composed.get(psbt) ?? { inputs: [{}], outputs: [] }),
         },
         decoder: {
-            assertCarrierBinding: vi.fn(({ psbt, actionString }) => {
-                const carried = composed.get(psbt)?.actionString;
-                if (carried !== actionString) throw new Error('carrier mismatch');
-            }),
             decodeActionFromPsbt: vi.fn((psbt) => {
                 const carried = composed.get(psbt)?.actionString;
                 return carried === null
@@ -402,7 +421,7 @@ describe('runJob', () => {
         await expect(h.createTx.mock.results[1].value).resolves.toMatchObject({
             actionString: plan().batches[0].actionString,
         });
-        expect(h.sdk.decoder.assertCarrierBinding).toHaveBeenCalledWith(expect.objectContaining({
+        expect(assertCarrierBinding).toHaveBeenCalledWith(expect.objectContaining({
             psbt: 'batch-psbt-0',
             actionString: plan().batches[0].actionString,
         }));
@@ -450,6 +469,9 @@ describe('runJob', () => {
             actionString: `SEND|1|TOKEN|destination-${index}|${index + 1}`,
         }));
         const h = harness({ initial: large });
+        h.encoder.getUTXOs = vi.fn(async () => [{
+            txid: 'txid-funding', vout: 24, value: 100_000,
+        }]);
 
         await runJob(h.options);
 

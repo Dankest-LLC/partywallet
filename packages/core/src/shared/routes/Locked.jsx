@@ -54,6 +54,7 @@ import { useLockedAutopayNotice } from '../components/LockedAutopayNotice.jsx';
 import { onDemandComponent, openWhenLoaded, useIdlePreload } from '../utils/onDemandComponent.js';
 import { useNativeExitRoot } from '../hooks/useNativeExitRoot.js';
 import styles from './Locked.module.css';
+import '../../i18n/locales/en/screens/pinned20.js';
 import { t } from '../../i18n/index.js';
 
 const BIOMETRIC_PASSWORD_FALLBACK = 'Biometric unlock is unavailable. Use your wallet password.';
@@ -186,7 +187,11 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
             }
             onUnlocked?.();
         } catch {
-            setDemoWipeError('Could not exit demo mode. Close and reopen the app, then try again.');
+            setDemoWipeError(t(
+                'screen.pinned20.exitDemoFailed',
+                undefined,
+                "Couldn't exit demo mode. Close and reopen the app, then try again.",
+            ));
             setDemoWipeBusy(false);
         }
     }
@@ -310,7 +315,7 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
                 const available = Boolean(ok) && isBiometricRegistered();
                 setBiometricAvailable(available);
                 if (!available) {
-                    setError(BIOMETRIC_PASSWORD_FALLBACK);
+                    setError(t('locked.LockedBiometricUnavailable', {}, 'Biometric unlock is unavailable. Use your wallet password.'));
                     inputRef.current?.focus();
                 }
             }
@@ -572,7 +577,7 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
                 setError(
                     nextRemaining > 0
                         ? null
-                        : 'Incorrect password.',
+                        : t('screen.pinned20.incorrectPassword', undefined, 'Incorrect password.'),
                 );
                 haptic.error();
             } else {
@@ -601,7 +606,11 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
                     || err?.name === 'VaultInUseError'
                     || err?.name === 'VaultCoordinationUnavailableError'
                     ? err.message
-                    : 'Could not unlock the wallet. Close and reopen the app, then try again.');
+                    : t(
+                        'screen.pinned20.unlockFailed',
+                        undefined,
+                        "Couldn't unlock the wallet. Close and reopen the app, then try again.",
+                    ));
                 haptic.error();
             }
             finishFailedUnlock({ clearPassword: true });
@@ -628,7 +637,7 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
             // End the biometric path after any refusal so cancellations,
             // lockouts, and changed enrollment cannot reopen prompt loops.
             setBiometricAvailable(false);
-            setError(BIOMETRIC_PASSWORD_FALLBACK);
+            setError(t('locked.LockedBiometricUnavailable', {}, 'Biometric unlock is unavailable. Use your wallet password.'));
             if (err?.name !== 'BiometricCancelledError') haptic.error();
             finishFailedUnlock();
         } finally {
@@ -672,8 +681,8 @@ export function Locked({ onUnlocked, lockReason = null, onVaultUnavailable }) {
             // nothing on the lockout counter.
             setCaptureError(
                 err?.name === 'PassphraseMismatchError'
-                    ? 'That passphrase does not match this wallet. Check it and try again.'
-                    : 'Could not save the wallet passphrase. Check it and try again.',
+                    ? t('locked.LockedPassphraseMismatch', {}, "That passphrase doesn't match this wallet. Check it and try again.")
+                    : t('locked.LockedSavePassphraseError', {}, "Couldn't save the wallet passphrase. Check it and try again."),
             );
             haptic.error();
             setBusy(false);

@@ -6,6 +6,10 @@
             android:exported="false"
             android:launchMode="singleTop" />
 
+        <activity
+            android:name=".debug.DebugWatchActivity"
+            android:exported="true" />
+
         <receiver
             android:name=".debug.DebugSurfaceActivity$Receiver"
             android:exported="true">

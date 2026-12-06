@@ -30,6 +30,7 @@ import { defaultRegistry } from '../../registry/index.js';
 import { OnboardingCarousel } from './OnboardingCarousel.jsx';
 import styles from './Onboarding.module.css';
 import { t } from '../../i18n/index.js';
+import '../../i18n/locales/en/screens/pinned12.js';
 import { lastInputWasKeyboard } from '../../ui/inputModality.js';
 
 const LICENSE_STORAGE_KEY = 'xc:licenseAcceptedAt';
@@ -68,30 +69,30 @@ function HardwareWalletGlyph() {
 // language screens covering the mental model a crypto newcomer needs
 // before the create/import fork. Copy avoids jargon ("gas", "network")
 // per the wallet's single product voice (§21.7).
-// PartyWallet fork seam: Brand onboarding and license copy through shared branding.
+// PartyWallet fork seam: English registration brands upstream copy; supported-network copy stays protocol-specific.
 const EXPLAINER_FRAMES = [
     {
         id: 'self-custody',
         icon: <Icon.LockIcon />,
-        title: 'Your Wallet',
-        body: `${branding.PRODUCT_NAME} gives you a self-custodial wallet. Your assets stay on their blockchains, and your keys authorize each transaction. ${branding.PRODUCT_NAME} cannot access or freeze your funds.`,
+        title: t('onboarding.OnboardingYourWallet', undefined, 'Your Wallet'),
+        body: t('onboarding.OnboardingYourWalletBody', undefined, "XChain Platform gives you a self-custodial wallet. Your assets stay on their blockchains, and your keys authorize each transaction. XChain Platform can't access or freeze your funds."),
     },
     {
         id: 'recovery-phrase',
         icon: <Icon.KeyIcon />,
-        title: 'Recovery Phrase',
-        body: 'Creating a wallet gives you a recovery phrase. Store it offline and never share it. You can use it to restore your wallet on a new device.',
+        title: t('locked.forgot.phrase.label', undefined, 'Recovery Phrase'),
+        body: t('onboarding.OnboardingRecoveryPhraseBody', undefined, 'Creating a wallet gives you a recovery phrase. Store it offline and never share it. You can use it to restore your wallet on a new device.'),
     },
     {
         id: 'transactions',
         icon: <Icon.SendIcon />,
-        title: 'Review First',
-        body: 'A confirmed blockchain transaction cannot be reversed. Check the network, address, and amount before you approve a send.',
+        title: t('onboarding.OnboardingReviewFirst', undefined, 'Review First'),
+        body: t('onboarding.OnboardingReviewFirstBody', undefined, "A confirmed blockchain transaction can't be reversed. Check the network, address, and amount before you approve a send."),
     },
     {
         id: 'multi-chain',
         icon: <Icon.TokenIcon />,
-        title: 'Supported Networks',
+        title: t('onboarding.OnboardingSupportedNetworks', undefined, 'Supported Networks'),
         body: `Use ${branding.PRODUCT_NAME} for Counterparty on Bitcoin and Dogeparty on Dogecoin. Each network has its own addresses here, kept separate so you always know where you are acting.`,
     },
 ];
@@ -111,20 +112,64 @@ function markExplainerSeen() {
 }
 
 const LICENSE_SUMMARY = [
-    { text: `By using ${branding.PRODUCT_NAME} you agree to the ${LICENSE_NAME}.` },
     {
-        text: `${branding.PRODUCT_NAME} is provided as-is, without warranties. Keep access to your recovery phrase, any extra passphrase, and hardware wallet. Confirm transaction details because confirmed blockchain transactions cannot be reversed.`,
+        text: t(
+            'screen.pinned12.licenseAgreement',
+            { licenseName: LICENSE_NAME },
+            'By using XChain Platform you agree to the {licenseName}.',
+        ),
+    },
+    {
+        text: t(
+            'screen.pinned12.licenseAsIs',
+            undefined,
+            "XChain Platform is provided as-is, without warranties. Keep access to your recovery phrase, any extra passphrase, and hardware wallet. Confirm transaction details because confirmed blockchain transactions can't be reversed.",
+        ),
         critical: true,
     },
     {
-        text: `${branding.PRODUCT_NAME} keeps your recovery phrase on this device and does not upload it to a server. Store an offline copy in a safe place. ${branding.PRODUCT_NAME} and support cannot retrieve it for you.`,
+        text: t(
+            'screen.pinned12.licenseLocalRecovery',
+            undefined,
+            "XChain Platform keeps your recovery phrase on this device and doesn't upload it to a server. Store an offline copy in a safe place. XChain Platform and support can't retrieve it for you.",
+        ),
         critical: true,
     },
-    { text: `${branding.PRODUCT_NAME} does not withhold or report taxes. You are responsible for your keys, transactions, and any tax or legal obligations.` },
-    { text: `Verify downloads from official ${branding.PRODUCT_NAME} sources and check the release signatures.` },
-    { text: `Software and tokens shown in ${branding.PRODUCT_NAME} may be subject to local laws on financial instruments, securities, money transmission, anti-money-laundering, or sanctions. Do not use the software where doing so is unlawful or to facilitate unlawful activity.` },
-    { text: `Some ${branding.PRODUCT_NAME} features connect to third-party software, including hardware wallets and the dApp bridge. Those tools have their own security and reliability risks.` },
-    { text: `The full license is in ${LICENSE_FILE} in the source repository. Continue only if you agree.` },
+    {
+        text: t(
+            'screen.pinned12.licenseTax',
+            undefined,
+            "XChain Platform doesn't withhold or report taxes. You are responsible for your keys, transactions, and any tax or legal obligations.",
+        ),
+    },
+    {
+        text: t(
+            'screen.pinned12.licenseVerifyDownloads',
+            undefined,
+            'Verify downloads from official XChain Platform sources and check the release signatures.',
+        ),
+    },
+    {
+        text: t(
+            'screen.pinned12.licenseLocalLaws',
+            undefined,
+            "Software and tokens shown in XChain Platform may be subject to local laws on financial instruments, securities, money transmission, anti-money-laundering, or sanctions. Don't use the software where doing so is unlawful or to facilitate unlawful activity.",
+        ),
+    },
+    {
+        text: t(
+            'screen.pinned12.licenseThirdParty',
+            undefined,
+            'Some XChain Platform features connect to third-party software, including hardware wallets and the dApp bridge. Those tools have their own security and reliability risks.',
+        ),
+    },
+    {
+        text: t(
+            'screen.pinned12.licenseFull',
+            { licenseFile: LICENSE_FILE },
+            'The full license is in {licenseFile} in the source repository. Continue only if you agree.',
+        ),
+    },
 ];
 
 function readAcceptedAt() {
@@ -213,9 +258,9 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
     const licenseTitleRef = useRef(/** @type {HTMLHeadingElement | null} */ (null));
     const licenseSatisfied = !!licenseAcceptedAt && licenseAcceptedVersion === LICENSE_VERSION;
     const licenseDisabledReason = !scrolledToEnd
-        ? 'Review all license terms to continue.'
+        ? t('onboarding.OnboardingReviewTermsError', undefined, 'Review all license terms to continue.')
         : !licenseAck
-            ? 'Check "I have read and agree to these terms" to continue.'
+            ? t('onboarding.OnboardingAcceptTermsError', undefined, 'Check "I have read and agree to these terms" to continue.')
             : null;
 
     useEffect(() => {
@@ -311,7 +356,7 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
     async function handleEnterDemo() {
         if (demoBusy) return;
         if (typeof messaging?.importMnemonic !== 'function') {
-            setDemoError('Demo mode is not available in this shell.');
+            setDemoError(t('onboarding.OnboardingDemoUnavailableError', undefined, "Demo mode isn't available in this shell."));
             return;
         }
         setDemoBusy(true);
@@ -357,7 +402,7 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
             const r = await messaging.importMnemonic({
                 password,
                 mnemonic,
-                name: 'Demo Wallet',
+                name: 'Demo Wallet', // i18n-ignore: persisted identifier used by demo-mode detection
                 origin: 'demo',
                 activeChainIds,
                 activeNetwork: 'mainnet',
@@ -396,7 +441,7 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
                 setWalletFound(true);
                 setDemoError(t('onboarding.demo.walletExists'));
             } else {
-                setDemoError(userFacingMessage(err, 'Could not start demo mode.'));
+                setDemoError(userFacingMessage(err, t('onboarding.OnboardingStartDemoError', undefined, "Couldn't start demo mode.")));
             }
         } finally {
             setDemoBusy(false);
@@ -439,7 +484,7 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
                 // know what is in it. Say so instead of waving the user
                 // into a lane that may repeat the trap.
                 setGradError(
-                    'Could not confirm the demo wallet was cleared. Reload and try again.',
+                    t('onboarding.OnboardingConfirmDemoClearedError', undefined, "Couldn't confirm the demo wallet was cleared. Reload and try again."),
                 );
                 return;
             }
@@ -450,7 +495,7 @@ export function Onboarding({ onCreate, onImport, onConnectHardware, hardwareFact
             setGraduated(true);
             if (typeof next === 'function') next();
         } catch (err) {
-            setGradError(userFacingMessage(err, 'Could not clear the demo wallet.'));
+            setGradError(userFacingMessage(err, t('onboarding.OnboardingClearDemoError', undefined, "Couldn't clear the demo wallet.")));
         } finally {
             setGradBusy(null);
         }

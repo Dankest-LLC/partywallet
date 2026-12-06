@@ -14,7 +14,7 @@ const messages = {
     "locked.demoPasswordHint": "A senha da carteira de demonstração é “{password}”.",
     "locked.forgotPassword": "Esqueceu a senha?",
     "locked.forgot.introTitle": "Opções de recuperação",
-    "locked.forgot.intro": "Escolha como recuperar o acesso à sua carteira. Uma frase ou um backup correspondente pode restaurá-lo agora. Outras formas de apagar aguardam 48 horas.",
+    "locked.forgot.intro": "Escolha como recuperar o acesso à sua carteira. Uma frase ou um backup correspondente pode restaurá-lo agora. As outras opções de apagamento exigem uma espera de 48 horas.",
     "locked.forgot.checking": "Verificando o que este dispositivo pode fazer…",
     "locked.forgot.typeWipe": "Digite WIPE exatamente para continuar.",
     "locked.forgot.eraseFailed": "Não foi possível apagar os dados da carteira. Feche e abra o aplicativo e tente novamente.",
@@ -107,6 +107,9 @@ const messages = {
     "locked.autopay.stopAria": "Parar pagamento automático",
     "locked.autopay.stopFailed": "Não foi possível interromper o pagamento automático. Tente novamente.",
     "locked.thisPermanentlyDeletesEveryWallet2": "Isso exclui permanentemente todas as carteiras salvas neste aplicativo e dispositivo, incluindo informações de recuperação, contas, endereços e transações na fila. Confirme que você tem todas as frases de recuperação ou arquivos de backup necessários. Isso não pode ser desfeito.",
+    "locked.LockedBiometricUnavailable": "O desbloqueio biométrico não está disponível. Use a senha da sua carteira.",
+    "locked.LockedPassphraseMismatch": "Essa senha secreta não corresponde a esta carteira. Verifique-a e tente novamente.",
+    "locked.LockedSavePassphraseError": "Não foi possível salvar a senha secreta da carteira. Verifique-a e tente novamente.",
 };
 
 export default messages;

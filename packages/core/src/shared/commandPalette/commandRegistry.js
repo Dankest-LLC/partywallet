@@ -39,6 +39,7 @@ import '../../i18n/locales/en/send.js';
 import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/ui.js';
 import '../../i18n/locales/en/walletMenu.js';
+import '../../i18n/locales/en/screens/largeMultiSend.js';
 import { Icon } from '../../ui/index.js';
 import { visibleWalletMenu, walletLockAction } from '../walletMenu.js';
 
@@ -114,6 +115,7 @@ const DEMO_UNAVAILABLE_COMMAND_IDS = new Set([
     'nav-cosigner-accounts',
     'sign-message',
     'sign-psbt',
+    'nav-send-list',
 ]);
 
 // Watch-only wallets can author unsigned transactions, but they cannot use
@@ -126,6 +128,7 @@ const SIGNER_UNAVAILABLE_CATEGORIES = new Set(['Create', 'Trade']);
 const WATCHER_UNAVAILABLE_COMMAND_IDS = new Set([
     'sign-message',
     'sign-psbt',
+    'nav-send-list',
 ]);
 
 const ALL_ACTION_CATEGORIES = new Set(['Navigate', 'Create', 'Trade', 'Sign']);
@@ -348,6 +351,18 @@ export function buildCommands(ctx) {
                 run: row.id === 'scan' && typeof ctx.scan === 'function' ? () => ctx.scan() : go(row.id),
             });
         }
+    }
+
+    if (!ctx.isSignerMode) {
+        list.push({
+            id: 'nav-send-list',
+            category: 'Navigate',
+            title: t('screen.LargeMultiSend.title'),
+            subtitle: t('screen.LargeMultiSend.paletteSubtitle'),
+            keywords: ['send', 'csv', 'bulk', 'many', 'list'],
+            Icon: Icon.ListIcon,
+            run: go('send-list'),
+        });
     }
 
 

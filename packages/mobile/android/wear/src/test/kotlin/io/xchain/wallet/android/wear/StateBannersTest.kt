@@ -38,7 +38,8 @@ class StateBannersTest {
             Banner.LOADING to "Waiting for phone",
             Banner.LOCKED to "Wallet locked on phone",
             Banner.UNREACHABLE to "Phone not in range",
-            Banner.STALE_24H to "Open XChain Wallet on your phone to refresh",
+            // PartyWallet fork seam: Exercise the branded stale state.
+            Banner.STALE_24H to "Open PartyWallet on your phone to refresh",
         )
         activity.setContent {
             StateBanners(Banner.entries, textFor = { text.getValue(it) })
@@ -48,7 +49,7 @@ class StateBannersTest {
             "Waiting for phone",
             "Wallet locked on phone",
             "Phone not in range",
-            "Open XChain Wallet on your phone to refresh",
+            "Open PartyWallet on your phone to refresh",
         ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
     }
 

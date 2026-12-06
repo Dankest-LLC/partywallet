@@ -28,7 +28,15 @@ import {
     decoder as decoderLib,
 } from '@xchain-wallet/core';
 import '../../i18n/locales/en/routes.js';
+import '../../i18n/locales/en/issue.js';
+import '../../i18n/locales/en/screens/pinned01.js';
+import '../../i18n/locales/en/screens/pinned01c.js';
 import '../../i18n/locales/en/send.js';
+import '../../i18n/locales/en/actionDetail.js';
+import '../../i18n/locales/en/addressPreferences.js';
+import '../../i18n/locales/en/composeMessage.js';
+import '../../i18n/locales/en/screens/g02b.js';
+import '../../i18n/locales/en/screens/g05.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { groupDecodedAmounts } from '../utils/amountFormat.js';
 import { useDemoGuard } from '../hooks/useDemoGuard.jsx';
@@ -90,9 +98,9 @@ export function formatValidationError(err) {
         const message = /** @type {{ message?: unknown }} */ (err).message;
         if (typeof message === 'string' && message) return message;
         const field = /** @type {{ field?: unknown }} */ (err).field;
-        if (typeof field === 'string' && field) return `${field}: invalid value`;
+        if (typeof field === 'string' && field) return t('screen.AdvancedActionsForm.fieldInvalid', { field }, '{field}: invalid value');
     }
-    return 'Invalid value';
+    return t('screen.AdvancedActionsForm.invalidValue', undefined, 'Invalid value');
 }
 
 // Rest-fields carry a '...' prefix in the SDK's field list (see
@@ -126,9 +134,9 @@ export function fieldLabel(base) {
 export function rawFieldHelp(fieldName) {
     const base = baseFieldName(fieldName);
     if (fieldName.startsWith(REST_PREFIX)) {
-        return `Raw values for ${fieldLabel(base)}, sent as a list. Enter one value per line or separate values with commas.`;
+        return t('screen.AdvancedActionsForm.rawListHelp', { field: fieldLabel(base) }, 'Raw values for {field}, sent as a list. Enter one value per line or separate values with commas.');
     }
-    return `Raw value for ${fieldLabel(base)}, sent as text.`;
+    return t('screen.AdvancedActionsForm.rawValueHelp', { field: fieldLabel(base) }, 'Raw value for {field}, sent as text.');
 }
 
 // VERSION is auto-selected by the SDK's FormatSelector, never
@@ -291,7 +299,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                 setActiveByChain(active || {});
                 if (Object.keys(byChain || {}).length === 0) {
                     setLoadError(
-                        'No addresses on any network yet. Use Receive to generate one before authoring an action.',
+                        t('screen.AdvancedActionsForm.noAddresses', undefined, 'No addresses on any network yet. Use Receive to generate one before authoring an action.'),
                     );
                     return;
                 }
@@ -305,7 +313,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                 }));
             })
             .catch((err) => {
-                if (!cancelled) setLoadError(userFacingMessage(err, 'Failed to load addresses.'));
+                if (!cancelled) setLoadError(userFacingMessage(err, t('composeMessage.loadFailed', undefined, 'Failed to load addresses.')));
             });
         return () => { cancelled = true; };
     }, [walletId, messaging]);
@@ -334,7 +342,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                 }
             })
             .catch((err) => {
-                if (!cancelled) setFormError(userFacingMessage(err, 'Failed to load actions.'));
+                if (!cancelled) setFormError(userFacingMessage(err, t('screen.AdvancedActionsForm.loadActionsFailed', undefined, 'Failed to load actions.')));
             });
         return () => { cancelled = true; };
     }, [chainId, messaging, hasDexSurface]);
@@ -373,7 +381,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                 setValidation(null);
             })
             .catch((err) => {
-                if (!cancelled) setFormError(userFacingMessage(err, 'Failed to load action fields.'));
+                if (!cancelled) setFormError(userFacingMessage(err, t('screen.AdvancedActionsForm.loadFieldsFailed', undefined, 'Failed to load action fields.')));
             });
         return () => { cancelled = true; };
     }, [chainId, action, messaging]);
@@ -521,12 +529,12 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         const feeStop = customFeeReviewStop({ feePick, tiers: feeTiers, estimate: feeCustomEstimate });
         if (feeStop) { setFormError(feeStop.formError); markError('fee'); return; }
         if (!chainId || !fromAddress) {
-            setFormError('Pick a source address first.');
+            setFormError(t('screen.CreateOrderForm.sourceAddressRequired', undefined, 'Pick a source address first.'));
             markError('from');
             return;
         }
         if (!action) {
-            setFormError('Pick an action.');
+            setFormError(t('screen.AdvancedActionsForm.pickAction', undefined, 'Pick an action.'));
             markError('action');
             return;
         }
@@ -536,25 +544,25 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
             const first = baseFieldName(fields[0]);
             setBlankField(first);
             setBlankFieldMessage(null);
-            setFormError(`Enter a value for ${first}.`);
+            setFormError(t('screen.AdvancedActionsForm.enterFieldValue', { field: first }, 'Enter a value for {field}.'));
             markError('action');
             return;
         }
         if (validation && !validation.valid) {
-            setFormError('Fix the validation errors below before previewing.');
+            setFormError(t('screen.AdvancedActionsForm.fixValidationErrors', undefined, 'Fix the validation errors below before previewing.'));
             markError('action');
             return;
         }
         // A raw BATCH COMMAND can name ORDER or SWAP legs the picker never offered.
         if (!isActionDataOfferedInBuild({ action, params: actionParams }, { hasDexSurface })) {
-            setFormError('Order and swap actions are not available in this build, including as BATCH steps.');
+            setFormError(t('screen.AdvancedActionsForm.orderSwapUnavailable', undefined, "Order and swap actions aren't available in this build, including as BATCH steps."));
             markError('action');
             return;
         }
         setFormError(null);
         setErrorAt((prev) => (prev.section ? { ...prev, section: null } : prev));
         if (singleEncode) { openConfirmScreen(); return; }
-        setStage('review');
+        setStage('review'); // i18n-ignore: internal state
     }
 
     const isHwSource = isDeviceAddressSource(fromAddress?.source);
@@ -621,7 +629,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
             });
             setResult(res);
             setPassword('');
-            setStage('done');
+            setStage('done'); // i18n-ignore: internal state
         } catch (err) {
             if (isUserRejection(err)) return;
             const partyRefusal = partyActionFieldRefusal(err);
@@ -638,7 +646,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                 chainId,
                 coinTicker,
                 mandatory: nativeFeeMandatory,
-                fallback: err?.message || 'Action failed.',
+                fallback: err?.message || t('screen.AdvancedActionsForm.actionFailed', undefined, 'Action failed.'),
             }));
         }
     }
@@ -648,7 +656,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         if (stage === 'submitting') return;
         if (!isWatcherMode && !isHwSource && (!signerReady && password.length === 0)) return;
         if (!isWatcherMode && isHwSource && hwStatus !== 'available') return;
-        setStage('submitting');
+        setStage('submitting'); // i18n-ignore: internal state
         setSubmitError(null);
         try {
             const base = {
@@ -692,20 +700,20 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
             }
             setResult(res);
             setPassword('');
-            setStage('done');
+            setStage('done'); // i18n-ignore: internal state
         } catch (err) {
             const isBadPassword = err?.name === 'InvalidPasswordError';
             setSubmitError(
                 isBadPassword
-                    ? 'Incorrect password.'
+                    ? t('composeMessage.incorrectPassword', undefined, 'Incorrect password.')
                     : submitFailureMessage(err, {
                         chainId,
                         coinTicker,
                         mandatory: nativeFeeMandatory,
-                        fallback: err?.message || 'Action failed.',
+                        fallback: err?.message || t('screen.AdvancedActionsForm.actionFailed', undefined, 'Action failed.'),
                     }),
             );
-            setStage('review');
+            setStage('review'); // i18n-ignore: internal state
             if (!isWatcherMode && !isHwSource) {
                 passwordRef.current?.focus();
                 passwordRef.current?.select();
@@ -716,21 +724,25 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
     function handleBuildAnother() {
         setResult(null);
         setSubmitError(null);
-        setStage('form');
+        setStage('form'); // i18n-ignore: internal state
     }
 
     // Name the action in words on the review stage, as the queued and success copy do.
-    const actionLabelLower = actionDisplayLabel(action).toLowerCase() || 'action';
+    const actionLabelLower = actionDisplayLabel(action).toLowerCase() || t('screen.AdvancedActionsForm.actionLower', undefined, 'action');
     const header = (
         <PageHeader
             nested={stage === 'review' || stage === 'submitting'}
             onBack={stage === 'review'
-                ? () => { setSubmitError(null); setStage('form'); }
+                ? () => {
+                    setSubmitError(null);
+                    // i18n-ignore: internal state
+                    setStage('form');
+                }
                 : onBack}
             backDisabled={stage === 'submitting'}
             title={stage === 'review' || stage === 'submitting'
-                    ? titleCase(`Review ${actionLabelLower}`)
-                    : 'Advanced Action'}
+                    ? titleCase(t('screen.AdvancedActionsForm.reviewAction', { action: actionLabelLower }, 'Review {action}'))
+                    : t('screen.AdvancedActionsForm.title', undefined, 'Advanced Action')}
         />
     );
     const wrap = (children) => (
@@ -746,9 +758,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         return wrap(
             <ListPage>
                 <StatusMessage variant="status">
-                    This wallet is in signer mode, so Advanced action is unavailable.
-                    Use Sign transaction to sign an unsigned transaction from a watch-only wallet.
-                    The wallet mode is shown on Wallet Details.
+                    {t('screen.AdvancedActionsForm.signerModeUnavailable', undefined, 'This wallet is in signer mode, so Advanced action is unavailable. Use Sign transaction to sign an unsigned transaction from a watch-only wallet. The wallet mode is shown on Wallet Details.')}
                 </StatusMessage>
             </ListPage>,
         );
@@ -761,7 +771,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         );
     }
     if (!addressesByChain || !chainId) {
-        return wrap(<ListPage><p className={styles.hint}>Loading…</p></ListPage>);
+        return wrap(<ListPage><p className={styles.hint}>{t('common.loading', undefined, 'Loading…')}</p></ListPage>);
     }
 
     if (stage === 'done') {
@@ -794,17 +804,17 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         }
         return wrap(
             <ListPage>
-                <h2 className={styles.successTitle}>{actionDisplayLabel(action)} sent</h2>
+                <h2 className={styles.successTitle}>{t('screen.AdvancedActionsForm.actionSent', { action: actionDisplayLabel(action) }, '{action} sent')}</h2>
                 {txid ? (
                     <>
-                        <p className={styles.successLabel}>Transaction ID</p>
+                        <p className={styles.successLabel}>{t('send.txid', undefined, 'Transaction ID')}</p>
                         <code className={styles.txid}>{txid}</code>
                     </>
                 ) : (
-                    <p className={styles.hint}>Broadcast complete.</p>
+                    <p className={styles.hint}>{t('issue.broadcastComplete', undefined, 'Broadcast complete.')}</p>
                 )}
                 <div className={styles.actions}>
-                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>Done</Button>
+                    <Button variant="success" icon={<Icon.CheckIcon />} onClick={onBack}>{t('common.done', undefined, 'Done')}</Button>
                 </div>
             </ListPage>,
         );
@@ -821,7 +831,12 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                 onAcknowledge={() => {}}
                 canApprove={stage === 'review'}
                 onApprove={() => handleSubmit({ preventDefault() {} })}
-                onReject={() => { setSubmitError(null); setTypedConfirm(''); setStage('compose'); }}
+                onReject={() => {
+                    setSubmitError(null);
+                    setTypedConfirm('');
+                    // i18n-ignore: internal state
+                    setStage('compose');
+                }}
                 decoded={reviewDecoded}
                 chainLabel={descriptor?.displayName || chainId}
                 screenVariant={variant}
@@ -834,7 +849,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                         <p className={styles.hint}>{t('common.watcherBuildsUnsigned')}</p>
                         {confirmWord ? (
                             <Input
-                                label={`Type "${confirmWord}" to confirm`}
+                                label={t('screen.AdvancedActionsForm.typeWordToConfirm', { word: confirmWord }, 'Type "{word}" to confirm')}
                                 help={t('common.typedConfirmationHint', { word: confirmWord })}
                                 value={typedConfirm}
                                 onChange={(event) => setTypedConfirm(event.target.value)}
@@ -881,7 +896,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                 screenVariant={variant}
                 feeEstimate={feeEstimate}
                 feeText={feeEstimate?.coinAmount
-                    ? `Network fee: ${feeEstimate.coinAmount} ${coinTicker}`.trim()
+                    ? t('send.networkFeeValue', { amount: feeEstimate.coinAmount, ticker: coinTicker }, 'Network fee: {amount} {ticker}').trim()
                     : undefined}
                 signerReady={signerReady}
                 password={password}
@@ -899,7 +914,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                     : (signerReady || password.length > 0)) && typedConfirmOk}
                 extraCredentials={confirmWord ? (
                     <Input
-                        label={`Type "${confirmWord}" to confirm`}
+                        label={t('screen.AdvancedActionsForm.typeWordToConfirm', { word: confirmWord }, 'Type "{word}" to confirm')}
                         help={t('common.typedConfirmationHint', { word: confirmWord })}
                         value={typedConfirm}
                         onChange={(e) => setTypedConfirm(e.target.value)}
@@ -914,7 +929,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         return (
             <OwnAddressPickerScreen
                 variant={variant}
-                title="From Address"
+                title={t('send.fromAddress', undefined, 'From Address')}
                 walletId={walletId}
                 chainId={chainId}
                 onChainChange={handleChainChange}
@@ -931,14 +946,14 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
     const errorKey = (section) => (errorAt.section === section ? errorAt.attempt : 0);
     // The closed summary of the Action section names the picked action; the
     // Fees section writes its own.
-    const actionSummary = action ? actionDisplayLabel(action) : 'Not set';
+    const actionSummary = action ? actionDisplayLabel(action) : t('addressPreferences.notSet', undefined, 'Not set');
     // The Wallet Form Standard. From holds the Network and the From address;
     // Action holds the picker, format version and raw fields; then the Network
     // fee row (Fees card for a protocol fee), the status slot and Sign action.
     return wrap(
         <FormFrame
             demoGuard={demoGuard}
-            label="Compose advanced action"
+            label={t('screen.AdvancedActionsForm.composeLabel', undefined, 'Compose advanced action')}
             onSubmit={handleReview}
             status={formError ? (
                 <StatusMessage variant="error">{formError}</StatusMessage>
@@ -950,8 +965,8 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                     disabled={actionConfirm.composing || (!!action && formats === null)}
                 >
                     {actionConfirm.composing
-                        ? 'Preparing Review…'
-                        : 'Sign Action'}
+                        ? t('screen.CreateBetFeedForm.preparingReview', undefined, 'Preparing Review…')
+                        : t('screen.AdvancedActionsForm.signAction', undefined, 'Sign Action')}
                 </FormAction>
             )}
             from={(
@@ -961,11 +976,11 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                     chainIds={chainsWithAddresses.length ? chainsWithAddresses : (chainId ? [chainId] : [])}
                     chainRegistry={chainRegistry}
                     onNetworkChange={handleChainChange}
-                    networkHelp="The chain where the raw action is recorded. The available actions, From address, and fees follow this network."
+                    networkHelp={t('screen.AdvancedActionsForm.networkHelp', undefined, 'The chain where the raw action is recorded. The available actions, From address, and fees follow this network.')}
                     address={fromAddress?.address || null}
-                    addressHelp="The address that signs and pays for this action. Tap the icon to pick another of your addresses."
+                    addressHelp={t('screen.AdvancedActionsForm.addressHelp', undefined, 'The address that signs and pays for this action. Tap the icon to pick another of your addresses.')}
                     onOpenPicker={() => setSourcePickerOpen(true)}
-                    pickerLabel="Choose source address"
+                    pickerLabel={t('send.source.choose', undefined, 'Choose source address')}
                     revealKey={errorKey('from')}
                     // Only when this network has no address at all: the
                     // default address is picked by an effect after the list
@@ -1008,20 +1023,19 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         >
             <FormSection
                 id="action"
-                title="Action"
+                title={t('actionDetail.title', undefined, 'Action')}
                 icon={Icon.GearIcon}
                 {...formSections.bind('action')}
                 revealKey={errorKey('action')}
                 summary={actionSummary}
             >
-            <Select
-                label="Action"
-                help="Pick any available protocol action to compose it from its raw fields."
+            <Select label={t('actionDetail.title', undefined, 'Action')}
+                help={t('screen.AdvancedActionsForm.actionHelp', undefined, 'Pick any XChain action to compose it from its raw fields.')}
                 className={styles.picker}
                 value={action}
                 onChange={(e) => handleActionChange(e.target.value)}
             >
-                {actionSelectOptions(actions || [], 'Pick an action')}
+                {actionSelectOptions(actions || [], t('screen.AdvancedActionsForm.pickActionLabel', undefined, 'Pick an action'))}
             </Select>
 
             {action === 'SEND' || action === 'BATCH' ? (
@@ -1029,15 +1043,13 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                     variant="warning"
                     role="alert"
                     lines={[
-                        'Token-gated content rule: a SEND of a tick with active gated files is '
-                            + 'REJECTED by the network unless it rides in a BATCH with a MESSAGE v2 '
-                            + 'handing the unlock key to the same destination. This raw form composes '
-                            + 'exactly what you type and does not add that pairing; use the Send form '
-                            + 'for gated tokens unless you are building the BATCH yourself.',
+                        t('screen.AdvancedActionsForm.gatedRuleBody', undefined, 'Token-gated content rule: a SEND of a tick with active gated files is REJECTED by the network unless it rides in a BATCH with a MESSAGE v2 handing the unlock key to the same destination. This raw form composes exactly what you type and doesn\'t add that pairing; use the Send form for gated tokens unless you are building the BATCH yourself.'),
                         ...(gatedRawNotice.gated
-                            ? [`${String(values.TICK || '').trim().toUpperCase()} HAS active gated content `
-                                + `(${gatedRawNotice.packCount} pack${gatedRawNotice.packCount === 1 ? '' : 's'}): `
-                                + 'a bare SEND of it will be rejected.']
+                            ? [t('screen.AdvancedActionsForm.gatedActiveBody', {
+                                ticker: String(values.TICK || '').trim().toUpperCase(),
+                                count: gatedRawNotice.packCount,
+                                suffix: gatedRawNotice.packCount === 1 ? '' : 's',
+                            }, '{ticker} HAS active gated content ({count} pack{suffix}): a bare SEND of it will be rejected.')]
                             : []),
                     ]}
                 />
@@ -1045,16 +1057,16 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
 
             {action && formats && Object.keys(formats).length > 1 ? (
                 <Select
-                    label="Format version"
-                    help="Choose the raw SDK format version for this action. Auto-select lets the SDK choose a compatible version from the fields you provide."
+                    label={t('screen.AdvancedActionsForm.formatVersion', undefined, 'Format version')}
+                    help={t('screen.AdvancedActionsForm.formatVersionHelp', undefined, 'Choose the raw SDK format version for this action. Auto-select lets the SDK choose a compatible version from the fields you provide.')}
                     className={styles.picker}
                     value={version}
                     onChange={(e) => { setVersion(e.target.value); setValidation(null); }}
                 >
-                    <Select.Option value="" icon={<Icon.ZapIcon />}>Auto-select (recommended)</Select.Option>
+                    <Select.Option value="" icon={<Icon.ZapIcon />}>{t('screen.AdvancedActionsForm.autoSelect', undefined, 'Auto-select (recommended)')}</Select.Option>
                     {Object.keys(formats).map((v) => (
                         <Select.Option key={v} value={v} icon={<Icon.DocumentIcon />}>
-                            v{v}: {formats[v]}
+                            {t('screen.AdvancedActionsForm.versionOption', { version: v, format: formats[v] }, 'v{version}: {format}')}
                         </Select.Option>
                     ))}
                 </Select>
@@ -1062,7 +1074,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
 
             {action && formats !== null && fields.length === 0 ? (
                 <p className={styles.hint}>
-                    This action takes no user-provided fields.
+                    {t('screen.AdvancedActionsForm.noFields', undefined, 'This action takes no user-provided fields.')}
                 </p>
             ) : null}
 
@@ -1083,7 +1095,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                             spellCheck={false}
                             autoCapitalize="off"
                             autoCorrect="off"
-                            aria-label={`${base}: list values, one per line or comma-separated`}
+                            aria-label={t('screen.AdvancedActionsForm.listValuesLabel', { field: base }, '{field}: list values, one per line or comma-separated')}
                         />
                     );
                 }
@@ -1093,7 +1105,9 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                         label={fieldLabel(base)}
                         help={rawFieldHelp(fieldName)}
                         value={raw}
-                        error={blankField === base ? blankFieldMessage || `Enter a value for ${base}.` : undefined}
+                        error={blankField === base
+                            ? blankFieldMessage || t('screen.AdvancedActionsForm.enterFieldValue', { field: base }, 'Enter a value for {field}.')
+                            : undefined}
                         onChange={(e) => handleFieldChange(base, e.target.value)}
                         autoCapitalize="off"
                         autoComplete="off"

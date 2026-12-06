@@ -66,7 +66,7 @@ const messages = {
     'issue.subtokenName': '子代币名称',
     'issue.subtokenNetworkHelp': '创建子代币所在的链。必须与其父代币所在的链相同。',
     'issue.subtokenFromHelp': '只有拥有父代币的地址才能发行子代币。',
-    'issue.imageUrl': '图片网址',
+    'issue.imageUrl': '图片 URL',
     'issue.imageUrlHelp': '作品所在位置（https、http、ipfs 或 ar）。此位置会存储为代币描述。',
     'issue.chooseAllowListTitle': '选择允许列表',
     'issue.chooseBlockListTitle': '选择阻止列表',

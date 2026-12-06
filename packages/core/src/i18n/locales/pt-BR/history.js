@@ -104,7 +104,7 @@ const messages = {
     "history.group.yesterday": "Ontem",
     "history.summary.launched": "Emitiu {tick}",
     "history.summary.launchedSupply": "Emitiu {tick} (oferta {supply})",
-    "history.summary.dispenser": "{count, plural, one {Dispensador em {source}: # distribuição} other {Dispensador em {source}: # distribuições}}",
+    "history.summary.dispenser": "{count, plural, one {Distribuidor em {source}: # distribuição} other {Distribuidor em {source}: # distribuições}}",
     "history.summary.orderFills": "{count, plural, one {Ordem limitada: # execução} other {Ordem limitada: # execuções}}",
     "history.summary.batch": "{count, plural, one {Lote: # ação} other {Lote: # ações}}",
     "history.summary.link": "Vínculo entre redes: {peer} ↔ {leader}",
@@ -114,6 +114,9 @@ const messages = {
     "history.resizeList": "Redimensionar a lista do histórico",
     "history.resizeListHint": "Arraste para redimensionar a lista do histórico ou pressione Enter para redefinir.",
     "history.listLabel": "Entradas do histórico",
+    "history.filters.typeDispense": "Distribuição",
+    "history.filters.typeAnnouncement": "Anúncio",
+    "history.filters.typeCrossChainLink": "Vínculo entre redes",
 };
 
 export default messages;

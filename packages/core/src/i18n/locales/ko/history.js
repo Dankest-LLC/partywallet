@@ -86,7 +86,7 @@ const messages = {
     'history.row.linkedTo': "{ticker} #{index}에 연결됨",
     'history.row.block': "블록 {block}",
     'history.row.confirmations': "{count, plural, one {확인 #회} other {확인 #회}}",
-    'history.row.receivedAt': "{label}에서 받음",
+    'history.row.receivedAt': "{label} 주소로 받음",
     'history.group.latest': "최근 {when}",
     'history.group.linked': "연결됨",
     'history.status.confirmed': "확인됨",
@@ -125,6 +125,9 @@ const messages = {
     'history.resizeList': "내역 목록 크기 조절",
     'history.resizeListHint': "드래그하여 내역 목록의 크기를 조절하거나 엔터 키를 눌러 초기화하세요.",
     'history.listLabel': "내역 항목",
+    'history.filters.typeDispense': "디스펜스",
+    'history.filters.typeAnnouncement': "공지",
+    'history.filters.typeCrossChainLink': "크로스체인 연결",
 };
 
 export default messages;

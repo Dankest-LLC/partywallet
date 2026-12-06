@@ -1295,6 +1295,7 @@ for (const shell of ['web', 'extension']) {
 // itself when the documentation sibling is absent, and §13's lesson was that a
 // check whose subject the venue does not check out is not a check in that
 // venue.
+// PartyWallet fork seam: verify the PartyWallet listing asset capture pin.
 const pinned = verifyPin();
 assert.ok(!pinned.reason,
     `the Chrome Web Store listing assets have no usable capture pin: ${pinned.reason}. `
