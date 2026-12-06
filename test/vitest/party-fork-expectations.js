@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
+import { fileURLToPath } from 'node:url';
+
 const BRANDING = 'PartyWallet intentionally replaces upstream product identity and association metadata.';
 const HIDDEN_VIEW = 'PartyWallet intentionally hides this XChain-only navigation surface.';
 const LITECOIN = 'PartyWallet intentionally omits Litecoin from visible chain choices.';
@@ -255,8 +257,6 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
     ...pins('test/unit/web/addWalletActivation.flow.test.jsx', PARITY_FX16, [
         'defaults a second wallet to Wallet 2 and keeps the header reactive while switching',
         'activates an imported wallet and confirms its name',
-        // Skip the numbered-name case too: it passes alone but fails after its skipped neighbour's teardown (PW-051).
-        'skips a numbered name that is already in use',
     ]),
     ...pins('test/unit/components/formStandard.advanced.test.jsx', PARITY_H1, [
         'stays off and locked on Dogecoin, and composes no rbf at all',
@@ -2677,24 +2677,21 @@ const wholeFileExcludes = [...new Set(PARTY_FORK_EXPECTATIONS
     .filter((expectation) => expectation.wholeFile)
     .map((expectation) => expectation.file))];
 
-export function partyForkExpectationsPlugin() {
-    return {
-        name: 'partywallet-fork-expectations',
-        configResolved(config) {
-            config.test.exclude.push(...wholeFileExcludes);
-            config.test.setupFiles.push('./test/vitest/party-fork-expectations.js');
-        },
-    };
+export function getPartyForkExpectation(filepath, testName) {
+    const marker = '/test/';
+    const absoluteFile = filepath.replaceAll('\\', '/');
+    const markerIndex = absoluteFile.lastIndexOf(marker);
+    const file = markerIndex >= 0 ? absoluteFile.slice(markerIndex + 1) : absoluteFile;
+    return expectationByTest.get(`${file}\0${testName}`);
 }
 
-if (process.env.VITEST_WORKER_ID !== undefined) {
-    const { beforeEach } = await import('vitest');
-    beforeEach((context) => {
-        const marker = '/test/';
-        const absoluteFile = context.task.file.filepath.replaceAll('\\', '/');
-        const markerIndex = absoluteFile.lastIndexOf(marker);
-        const file = markerIndex >= 0 ? absoluteFile.slice(markerIndex + 1) : absoluteFile;
-        const expectation = expectationByTest.get(`${file}\0${context.task.name}`);
-        if (expectation) context.skip(expectation.reason);
-    });
+export function partyForkExpectationsPlugin() {
+    const runner = fileURLToPath(new URL('./party-fork-runner.js', import.meta.url));
+    return {
+        name: 'partywallet-fork-expectations',
+        config: () => ({ test: { runner } }),
+        configResolved(config) {
+            config.test.exclude.push(...wholeFileExcludes);
+        },
+    };
 }
