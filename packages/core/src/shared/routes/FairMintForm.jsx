@@ -3,6 +3,7 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import { Suspense, lazy } from 'react';
+import { t } from '../../i18n/index.js';
 
 // PartyWallet fork seam: expose the fork form to shared route discovery lazily.
 const LazyFairMintForm = lazy(() => import('../../../../party/src/forms/FairMintForm.jsx')
@@ -10,7 +11,7 @@ const LazyFairMintForm = lazy(() => import('../../../../party/src/forms/FairMint
 
 export function FairMintForm(props) {
     return (
-        <Suspense fallback={<h1>Fair mint</h1>}>
+        <Suspense fallback={<h1>{t('party.actions.fairMint')}</h1>}>
             <LazyFairMintForm {...props} />
         </Suspense>
     );

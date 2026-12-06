@@ -54,6 +54,14 @@ describe('brandEnglishMessages', () => {
         expect(brandEnglishMessages({ count: 2 })).toEqual({ count: 2 });
     });
 
+    it('preserves the legacy XChain link format in compatibility errors', () => {
+        expect(brandEnglishMessages({
+            'scan.error.unknownXchainIntent': "This XChain link isn't supported.",
+        })).toEqual({
+            'scan.error.unknownXchainIntent': "This XChain link isn't supported.",
+        });
+    });
+
     it('brands legacy explorer and raw-action literals through the fork catalog', () => {
         expect(brandEnglishMessages({
             explorer: 'View on the XChain explorer',
@@ -61,6 +69,12 @@ describe('brandEnglishMessages', () => {
         })).toEqual({
             explorer: 'View on the PartyWallet explorer',
             advanced: 'Pick any available protocol action to compose it from its raw fields.',
+        });
+    });
+
+    it('uses natural grammar when a branded action label follows an article', () => {
+        expect(brandEnglishMessages({ summary: 'Carries an {label}' })).toEqual({
+            summary: 'Carries a {label}',
         });
     });
 });

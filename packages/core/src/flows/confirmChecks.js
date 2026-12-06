@@ -114,7 +114,7 @@ export function sameSats(a, b) {
  *
  * @param {Object} args
  * @param {Array<{ address: string, value: number|string }>} [args.customOutputs]
- * @param {string} args.encoding   reported lane; MULTISIGN is retained only so the blocking check can refuse it
+ * @param {string} args.encoding   reported lane; MULTISIGN requires exact adapter-bound carrier outputs
  * @param {{ address: string|null, value: number|string }|null} [args.adsOutput]   the automatic donation the build kept, when present (named on its own confirm line)
  * @param {number} [args.payloadByteLen]   byte length of the compiled action+rawData push, which decides the carrier allowance
  * @param {Array<{ scriptPubKeyHex: string, maxValue: number|string|bigint }>} [args.carrierOutputs]
@@ -168,7 +168,7 @@ export function buildExpectedOutputs({
  * @param {ReturnType<typeof buildExpectedOutputs>} args.expected
  * @param {string[]} args.ownAddresses            wallet-owned addresses (change is allowed here)
  * @param {(psbtHex: string) => { outputs: Array<{ address: string|null, scriptPubKeyHex: string, scriptType: string, value: number|string }> }} args.decomposePsbt
- * @returns {{ ok: boolean, unexpected: Array<{ index: number, address: string|null, value: number|string, scriptType: string }>, missing: Array<{ address: string, value: number|string, isAds: boolean }>, carrierCount: number, carrierOutputs: object[] }}
+ * @returns {{ ok: boolean, unexpected: Array<{ index: number, address: string|null, value: number|string, scriptType: string }>, missing: Array<{ address: string, value: number|string, isAds: boolean }>, missingCarriers: object[], carrierCount: number, carrierOutputs: object[] }}
  */
 export function checkOutputSet({ psbtHex, expected, ownAddresses, decomposePsbt }) {
     const own = new Set((ownAddresses || []).map(String));
@@ -236,11 +236,19 @@ export function checkOutputSet({ psbtHex, expected, ownAddresses, decomposePsbt 
     const missing = addressed
         .filter((s) => !s.consumed)
         .map((s) => ({ address: s.address, value: s.value, isAds: !!s.isAds }));
+    // PartyWallet fork seam: Require every exact protocol carrier supplied by the adapter.
+    const missingCarriers = carriers
+        ? carriers.filter((carrier) => !carrier.consumed).map(({ scriptPubKeyHex, maxValue }) => ({
+            scriptPubKeyHex,
+            maxValue,
+        }))
+        : [];
 
     return {
-        ok: unexpected.length === 0 && missing.length === 0,
+        ok: unexpected.length === 0 && missing.length === 0 && missingCarriers.length === 0,
         unexpected,
         missing,
+        missingCarriers,
         carrierCount,
         carrierOutputs,
     };
@@ -459,7 +467,8 @@ export const ACTION_ENCODINGS = Object.freeze(['OP_RETURN', 'P2SH', 'P2WSH', 'MU
 // only because both callers refuse an incomplete envelope before this runs,
 // and its carrier is checked as an addressed slot and by the reveal check.
 // OP_RETURN and the chunk lanes read their carrier out of the PSBT in their
-// own checks. MULTISIGN has no read-back check, so the wallet refuses it.
+// own checks. PartyWallet admits MULTISIGN only when its adapter binds every
+// exact carrier script to both the approved action string and the output set.
 function assertKnownActionLane(expected, actionString) {
     if (typeof actionString !== 'string' || actionString.length === 0) return;
     const reported = expected.reportedEncoding !== undefined ? expected.reportedEncoding : expected.encoding;
@@ -467,7 +476,14 @@ function assertKnownActionLane(expected, actionString) {
         'The action encoded in the transaction does not match what you approved.',
         { reason, encoding: reported });
     if (!ACTION_ENCODINGS.includes(reported)) throw mismatch('unknown-encoding');
-    if (reported === 'MULTISIGN') throw mismatch('unsupported-lane');
+    if (reported === 'MULTISIGN') {
+        // PartyWallet fork seam: Admit only exact adapter-bound bare-multisig carriers.
+        const carriers = Array.isArray(expected.carriers) ? expected.carriers : [];
+        const boundAction = carriers.map(({ scriptPubKeyHex }) => scriptPubKeyHex).join(':');
+        if (carriers.length === 0 || boundAction !== actionString.toLowerCase()) {
+            throw mismatch('unsupported-lane');
+        }
+    }
 }
 
 function committedCarrierScript(encoding, scriptHex) {
@@ -543,6 +559,11 @@ export function assertNoTamper({ psbtHex, expected, ownAddresses, decomposePsbt,
         throw new TamperDetectedError(
             `The transaction is missing ${outputSet.missing.length} output(s) you approved.`,
             { missing: outputSet.missing, expected: expected.addressed });
+    }
+    if (outputSet.missingCarriers.length) {
+        throw new TamperDetectedError(
+            'The action encoded in the transaction does not match what you approved.',
+            { reason: 'carrier-missing', missing: outputSet.missingCarriers });
     }
     const inputs = checkInputOwnership({ psbtHex, ownAddresses, decomposePsbt });
     if (!inputs.ok) {

@@ -61,7 +61,10 @@ export function expirationOptionsForLimit(limit) {
             const days = PRESET_DAYS[option.value];
             return days === undefined || option.value === 'default' || days * DAY_SECONDS <= maxSeconds;
         })
-        .map((option) => (option.value === 'default' ? { ...option, label: 'Protocol default' } : option));
+        // PartyWallet fork seam: Translate the protocol-specific default label.
+        .map((option) => (option.value === 'default'
+            ? { ...option, label: t('party.common.protocolDefault') }
+            : option));
 }
 
 /** The days a preset runs for; null for 'custom'. */

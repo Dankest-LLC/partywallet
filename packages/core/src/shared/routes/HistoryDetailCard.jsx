@@ -1289,7 +1289,7 @@ function explorerLinksFor(entry, settings) {
     if (protocolUrl) {
         links.push({
             id: 'tokenscan',
-            label: 'Tokenscan',
+            label: t('party.explorer.tokenscan'),
             // PartyWallet fork seam: The link opens TokenScan, so it shows the TokenScan mark.
             iconImg: branding.explorerLogoUrl('xchain'),
             url: protocolUrl,

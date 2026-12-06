@@ -4,6 +4,235 @@
 
 import { brandEnglishMessages } from './english.js';
 
+// PartyWallet fork-only shared surfaces keep their copy outside upstream catalogs.
+export const PARTY_FORK_MESSAGES = Object.freeze({
+    'party.actions.fairMint': 'Fair mint',
+    'party.actions.fairMintDescription': 'Mint from an open Counterparty fair minter.',
+    'party.actions.resetSupply': 'Reset supply',
+    'party.actions.resetSupplyDescription': 'Replace the supply of an unlocked token you own.',
+    'party.broadcast.feedValue': 'Feed value',
+    'party.broadcast.feeFraction': 'Fee fraction',
+    'party.broadcast.timestamp': 'Timestamp',
+    'party.common.bytes': 'bytes',
+    'party.common.memo': 'Memo',
+    'party.common.protocolDefault': 'Protocol default',
+    'party.createOrder.balanceLoading': 'Give balance is still loading. Wait before placing the order.',
+    'party.destroy.tag': 'Tag',
+    'party.dispenser.fiatAmountPerFill': 'Fiat amount per fill',
+    'party.explorer.tokenscan': 'Tokenscan',
+    'party.send.invalidPaymentAmount': 'This payment request contains an invalid amount.',
+    'party.send.invalidPaymentToken': 'This payment request contains an invalid token.',
+    'party.send.memoFormat': 'Memo format',
+    'party.send.paymentLinkFilled': 'Payment details filled from the pasted payment link.',
+    'party.send.rawHex': 'Raw hex',
+    'party.send.text': 'Text',
+    'party.sweep.hexMemo': 'Hex memo',
+    'party.sweep.hexMemoHelp': 'Treat the memo as hexadecimal bytes instead of text.',
+    'party.tokenAdmin.everythingLockedForProtocol': 'Everything is already locked for this protocol.',
+    'party.tokenAdmin.lockDescriptionLast': 'Lock the description last. Counterparty will not allow any more token changes after it is locked.',
+});
+
+const PSEUDO_RTL_OPEN = '\u200f⟦';
+const PSEUDO_RTL_CLOSE = '⟧';
+
+export const PSEUDO_RTL_MESSAGE_OVERRIDES = Object.freeze({
+    'screen.scanRoute.pasteHelp': `${PSEUDO_RTL_OPEN}Paste a partywallet:, counterparty:, dogeparty:, freewallet:, or dogewallet: link; a bitcoin: or dogecoin: payment link; an address; or a transaction code. The wallet will identify it and open the matching next step.${PSEUDO_RTL_CLOSE}`,
+});
+
+const pseudoRtlForkMessages = Object.freeze(Object.fromEntries(
+    Object.entries(PARTY_FORK_MESSAGES).map(([key, value]) => [
+        key,
+        `${PSEUDO_RTL_OPEN}${value}${PSEUDO_RTL_CLOSE}`,
+    ]),
+));
+
+// Fork-only translations stay here so upstream locale catalogs remain mergeable.
+export const PARTY_FORK_TRANSLATIONS = Object.freeze({
+    ar: Object.freeze({
+        'party.actions.fairMint': 'سكّ عادل',
+        'party.actions.fairMintDescription': 'اسكك الرموز من مُنشئ سكّ عادل مفتوح على Counterparty.',
+        'party.actions.resetSupply': 'إعادة ضبط المعروض',
+        'party.actions.resetSupplyDescription': 'استبدل معروض رمز مميز غير مقفل تملكه.',
+        'party.broadcast.feedValue': 'قيمة التغذية',
+        'party.broadcast.feeFraction': 'نسبة الرسوم',
+        'party.broadcast.timestamp': 'الطابع الزمني',
+        'party.common.bytes': 'بايت',
+        'party.common.memo': 'مذكرة',
+        'party.common.protocolDefault': 'الإعداد الافتراضي للبروتوكول',
+        'party.createOrder.balanceLoading': 'لا يزال رصيد الأصل المعروض قيد التحميل. انتظر قبل تقديم الطلب.',
+        'party.destroy.tag': 'وسم',
+        'party.dispenser.fiatAmountPerFill': 'مبلغ العملة الورقية لكل عملية شراء',
+        'party.explorer.tokenscan': 'Tokenscan',
+        'party.send.invalidPaymentAmount': 'يحتوي طلب الدفع هذا على مبلغ غير صالح.',
+        'party.send.invalidPaymentToken': 'يحتوي طلب الدفع هذا على رمز مميز غير صالح.',
+        'party.send.memoFormat': 'تنسيق المذكرة',
+        'party.send.paymentLinkFilled': 'تم ملء تفاصيل الدفع من رابط الدفع الملصق.',
+        'party.send.rawHex': 'قيمة سداسية عشرية خام',
+        'party.send.text': 'نص',
+        'party.sweep.hexMemo': 'مذكرة سداسية عشرية',
+        'party.sweep.hexMemoHelp': 'عامل المذكرة كبايتات سداسية عشرية بدلاً من النص.',
+        'party.tokenAdmin.everythingLockedForProtocol': 'جميع الإعدادات مقفلة بالفعل لهذا البروتوكول.',
+        'party.tokenAdmin.lockDescriptionLast': 'اقفل الوصف أخيرًا. لن يسمح Counterparty بأي تغييرات أخرى على الرمز المميز بعد قفله.',
+    }),
+    es: Object.freeze({
+        'party.actions.fairMint': 'Acuñación justa',
+        'party.actions.fairMintDescription': 'Acuña desde un acuñador justo abierto de Counterparty.',
+        'party.actions.resetSupply': 'Restablecer suministro',
+        'party.actions.resetSupplyDescription': 'Sustituye el suministro de un token desbloqueado que posees.',
+        'party.broadcast.feedValue': 'Valor del feed',
+        'party.broadcast.feeFraction': 'Fracción de la comisión',
+        'party.broadcast.timestamp': 'Marca de tiempo',
+        'party.common.bytes': 'bytes',
+        'party.common.memo': 'Memo',
+        'party.common.protocolDefault': 'Valor predeterminado del protocolo',
+        'party.createOrder.balanceLoading': 'El saldo que entregas todavía se está cargando. Espera antes de crear la orden.',
+        'party.destroy.tag': 'Etiqueta',
+        'party.dispenser.fiatAmountPerFill': 'Importe en moneda fiduciaria por ejecución',
+        'party.explorer.tokenscan': 'Tokenscan',
+        'party.send.invalidPaymentAmount': 'Esta solicitud de pago contiene un importe no válido.',
+        'party.send.invalidPaymentToken': 'Esta solicitud de pago contiene un token no válido.',
+        'party.send.memoFormat': 'Formato del memo',
+        'party.send.paymentLinkFilled': 'Se han completado los datos de pago a partir del enlace pegado.',
+        'party.send.rawHex': 'Hexadecimal sin procesar',
+        'party.send.text': 'Texto',
+        'party.sweep.hexMemo': 'Memo hexadecimal',
+        'party.sweep.hexMemoHelp': 'Interpreta el memo como bytes hexadecimales en lugar de texto.',
+        'party.tokenAdmin.everythingLockedForProtocol': 'Todo lo que permite bloquear este protocolo ya está bloqueado.',
+        'party.tokenAdmin.lockDescriptionLast': 'Bloquea la descripción al final. Counterparty no permitirá más cambios en el token después de bloquearla.',
+    }),
+    ja: Object.freeze({
+        'party.actions.fairMint': 'フェアミント',
+        'party.actions.fairMintDescription': 'Counterpartyの公開フェアミンターからミントします。',
+        'party.actions.resetSupply': '供給量をリセット',
+        'party.actions.resetSupplyDescription': '所有するロックされていないトークンの供給量を置き換えます。',
+        'party.broadcast.feedValue': 'フィード値',
+        'party.broadcast.feeFraction': '手数料比率',
+        'party.broadcast.timestamp': 'タイムスタンプ',
+        'party.common.bytes': 'バイト',
+        'party.common.memo': 'メモ',
+        'party.common.protocolDefault': 'プロトコルのデフォルト',
+        'party.createOrder.balanceLoading': '提示する残高はまだ読み込み中です。注文を出す前にお待ちください。',
+        'party.destroy.tag': 'タグ',
+        'party.dispenser.fiatAmountPerFill': '法定通貨建ての1回分の金額',
+        'party.explorer.tokenscan': 'Tokenscan',
+        'party.send.invalidPaymentAmount': 'この支払いリクエストに無効な金額が含まれています。',
+        'party.send.invalidPaymentToken': 'この支払いリクエストに無効なトークンが含まれています。',
+        'party.send.memoFormat': 'メモの形式',
+        'party.send.paymentLinkFilled': '貼り付けた支払いリンクから支払い情報を入力しました。',
+        'party.send.rawHex': '生の16進数',
+        'party.send.text': 'テキスト',
+        'party.sweep.hexMemo': '16進数メモ',
+        'party.sweep.hexMemoHelp': 'メモをテキストではなく16進数バイトとして扱います。',
+        'party.tokenAdmin.everythingLockedForProtocol': 'このプロトコルで設定可能な項目はすべてロック済みです。',
+        'party.tokenAdmin.lockDescriptionLast': '説明は最後にロックしてください。ロックすると、Counterpartyではトークンを一切変更できなくなります。',
+    }),
+    ko: Object.freeze({
+        'party.actions.fairMint': '공정 민팅',
+        'party.actions.fairMintDescription': '열려 있는 Counterparty 공정 민터에서 민팅합니다.',
+        'party.actions.resetSupply': '공급량 재설정',
+        'party.actions.resetSupplyDescription': '내가 소유한 잠금되지 않은 토큰의 공급량을 교체합니다.',
+        'party.broadcast.feedValue': '피드 값',
+        'party.broadcast.feeFraction': '수수료 비율',
+        'party.broadcast.timestamp': '타임스탬프',
+        'party.common.bytes': '바이트',
+        'party.common.memo': '메모',
+        'party.common.protocolDefault': '프로토콜 기본값',
+        'party.createOrder.balanceLoading': '제공 잔액을 아직 불러오는 중입니다. 주문을 내기 전에 기다리세요.',
+        'party.destroy.tag': '태그',
+        'party.dispenser.fiatAmountPerFill': '1회 구매당 법정화폐 금액',
+        'party.explorer.tokenscan': 'Tokenscan',
+        'party.send.invalidPaymentAmount': '이 결제 요청에 잘못된 금액이 포함되어 있습니다.',
+        'party.send.invalidPaymentToken': '이 결제 요청에 잘못된 토큰이 포함되어 있습니다.',
+        'party.send.memoFormat': '메모 형식',
+        'party.send.paymentLinkFilled': '붙여 넣은 결제 링크에서 결제 정보를 채웠습니다.',
+        'party.send.rawHex': '원시 16진수',
+        'party.send.text': '텍스트',
+        'party.sweep.hexMemo': '16진수 메모',
+        'party.sweep.hexMemoHelp': '메모를 텍스트가 아닌 16진수 바이트로 처리합니다.',
+        'party.tokenAdmin.everythingLockedForProtocol': '이 프로토콜에서 지원하는 항목은 이미 모두 잠겼습니다.',
+        'party.tokenAdmin.lockDescriptionLast': '설명은 마지막에 잠그세요. 잠그면 Counterparty에서는 토큰을 더 이상 변경할 수 없습니다.',
+    }),
+    'pt-BR': Object.freeze({
+        'party.actions.fairMint': 'Cunhagem justa',
+        'party.actions.fairMintDescription': 'Cunhe por meio de um cunhador justo aberto da Counterparty.',
+        'party.actions.resetSupply': 'Redefinir oferta',
+        'party.actions.resetSupplyDescription': 'Substitua a oferta de um token desbloqueado que você possui.',
+        'party.broadcast.feedValue': 'Valor do feed',
+        'party.broadcast.feeFraction': 'Fração da taxa',
+        'party.broadcast.timestamp': 'Carimbo de data e hora',
+        'party.common.bytes': 'bytes',
+        'party.common.memo': 'Memo',
+        'party.common.protocolDefault': 'Padrão do protocolo',
+        'party.createOrder.balanceLoading': 'O saldo oferecido ainda está sendo carregado. Aguarde antes de criar a ordem.',
+        'party.destroy.tag': 'Etiqueta',
+        'party.dispenser.fiatAmountPerFill': 'Valor em moeda fiduciária por compra',
+        'party.explorer.tokenscan': 'Tokenscan',
+        'party.send.invalidPaymentAmount': 'Esta solicitação de pagamento contém um valor inválido.',
+        'party.send.invalidPaymentToken': 'Esta solicitação de pagamento contém um token inválido.',
+        'party.send.memoFormat': 'Formato do memo',
+        'party.send.paymentLinkFilled': 'Os dados de pagamento foram preenchidos a partir do link colado.',
+        'party.send.rawHex': 'Hexadecimal bruto',
+        'party.send.text': 'Texto',
+        'party.sweep.hexMemo': 'Memo hexadecimal',
+        'party.sweep.hexMemoHelp': 'Interprete o memo como bytes hexadecimais em vez de texto.',
+        'party.tokenAdmin.everythingLockedForProtocol': 'Tudo que este protocolo permite bloquear já está bloqueado.',
+        'party.tokenAdmin.lockDescriptionLast': 'Bloqueie a descrição por último. Depois que ela for bloqueada, a Counterparty não permitirá nenhuma outra alteração no token.',
+    }),
+    ru: Object.freeze({
+        'party.actions.fairMint': 'Справедливый минт',
+        'party.actions.fairMintDescription': 'Выпустить токены через открытый справедливый минтер Counterparty.',
+        'party.actions.resetSupply': 'Сбросить предложение',
+        'party.actions.resetSupplyDescription': 'Заменить предложение принадлежащего вам разблокированного токена.',
+        'party.broadcast.feedValue': 'Значение фида',
+        'party.broadcast.feeFraction': 'Доля комиссии',
+        'party.broadcast.timestamp': 'Временная метка',
+        'party.common.bytes': 'байт',
+        'party.common.memo': 'Мемо',
+        'party.common.protocolDefault': 'Значение по умолчанию для протокола',
+        'party.createOrder.balanceLoading': 'Отдаваемый баланс еще загружается. Дождитесь загрузки, прежде чем размещать ордер.',
+        'party.destroy.tag': 'Тег',
+        'party.dispenser.fiatAmountPerFill': 'Сумма в фиатной валюте за одну покупку',
+        'party.explorer.tokenscan': 'Tokenscan',
+        'party.send.invalidPaymentAmount': 'Этот платежный запрос содержит недопустимую сумму.',
+        'party.send.invalidPaymentToken': 'Этот платежный запрос содержит недопустимый токен.',
+        'party.send.memoFormat': 'Формат мемо',
+        'party.send.paymentLinkFilled': 'Платежные данные заполнены из вставленной ссылки.',
+        'party.send.rawHex': 'Необработанный hex-код',
+        'party.send.text': 'Текст',
+        'party.sweep.hexMemo': 'Шестнадцатеричное мемо',
+        'party.sweep.hexMemoHelp': 'Считать мемо шестнадцатеричными байтами, а не текстом.',
+        'party.tokenAdmin.everythingLockedForProtocol': 'Все доступные в этом протоколе параметры уже заблокированы.',
+        'party.tokenAdmin.lockDescriptionLast': 'Заблокируйте описание в последнюю очередь. После этого Counterparty больше не позволит изменять токен.',
+    }),
+    'zh-CN': Object.freeze({
+        'party.actions.fairMint': '公平铸造',
+        'party.actions.fairMintDescription': '从开放的 Counterparty 公平铸造器中铸造。',
+        'party.actions.resetSupply': '重置供应量',
+        'party.actions.resetSupplyDescription': '替换您所拥有的未锁定代币的供应量。',
+        'party.broadcast.feedValue': '数据源值',
+        'party.broadcast.feeFraction': '费用比例',
+        'party.broadcast.timestamp': '时间戳',
+        'party.common.bytes': '字节',
+        'party.common.memo': '备注',
+        'party.common.protocolDefault': '协议默认值',
+        'party.createOrder.balanceLoading': '支付余额仍在加载中。请等待加载完成后再下单。',
+        'party.destroy.tag': '标签',
+        'party.dispenser.fiatAmountPerFill': '每次成交的法币金额',
+        'party.explorer.tokenscan': 'Tokenscan',
+        'party.send.invalidPaymentAmount': '此付款请求包含无效金额。',
+        'party.send.invalidPaymentToken': '此付款请求包含无效代币。',
+        'party.send.memoFormat': '备注格式',
+        'party.send.paymentLinkFilled': '已根据粘贴的付款链接填写付款详情。',
+        'party.send.rawHex': '原始十六进制',
+        'party.send.text': '文本',
+        'party.sweep.hexMemo': '十六进制备注',
+        'party.sweep.hexMemoHelp': '将备注视为十六进制字节而不是文本。',
+        'party.tokenAdmin.everythingLockedForProtocol': '此协议支持的锁定项均已锁定。',
+        'party.tokenAdmin.lockDescriptionLast': '最后再锁定说明。锁定后，Counterparty 将不再允许更改该代币。',
+    }),
+    'pseudo-rtl': pseudoRtlForkMessages,
+});
+
 export const LOCALE_MESSAGE_OVERRIDES = Object.freeze({
     ar: Object.freeze({
         'actionDetail.receipt.shareTitle': 'إيصال معاملة PartyWallet',
@@ -116,23 +345,32 @@ const PRESERVED_COMPATIBILITY_KEYS = new Set([
 
 /** Apply the English rules inside pseudo-RTL's display markers. */
 function brandPseudoRtlMessages(messages) {
-    const open = '\u200f⟦';
-    const close = '⟧';
-    return Object.fromEntries(Object.entries(messages).map(([key, value]) => {
-        if (typeof value !== 'string' || !value.startsWith(open) || !value.endsWith(close)) {
+    const branded = Object.fromEntries(Object.entries(messages).map(([key, value]) => {
+        if (typeof value !== 'string'
+            || !value.startsWith(PSEUDO_RTL_OPEN)
+            || !value.endsWith(PSEUDO_RTL_CLOSE)) {
             return [key, value];
         }
-        const inner = value.slice(open.length, -close.length);
+        const inner = value.slice(PSEUDO_RTL_OPEN.length, -PSEUDO_RTL_CLOSE.length);
         const branded = brandEnglishMessages({ [key]: inner });
-        return [key, `${open}${branded[key]}${close}`];
+        return [key, `${PSEUDO_RTL_OPEN}${branded[key]}${PSEUDO_RTL_CLOSE}`];
     }));
+    return Object.assign(branded, PSEUDO_RTL_MESSAGE_OVERRIDES);
 }
 
 /** Return a branded copy of one flat translated message catalog. */
 export function brandLocaleMessages(locale, messages) {
-    if (locale === 'en') return brandEnglishMessages(messages);
-    if (locale === 'pseudo-rtl') return brandPseudoRtlMessages(messages);
+    if (locale === 'en') {
+        return Object.assign(brandEnglishMessages(messages), PARTY_FORK_MESSAGES);
+    }
+    if (locale === 'pseudo-rtl') {
+        return Object.assign(
+            brandPseudoRtlMessages(messages),
+            PARTY_FORK_TRANSLATIONS['pseudo-rtl'],
+        );
+    }
     const overrides = LOCALE_MESSAGE_OVERRIDES[locale] || {};
+    const forkMessages = PARTY_FORK_TRANSLATIONS[locale] || {};
     const branded = Object.fromEntries(Object.entries(messages).map(([key, value]) => {
         if (typeof value !== 'string' || PRESERVED_COMPATIBILITY_KEYS.has(key)) {
             return [key, value];
@@ -146,5 +384,5 @@ export function brandLocaleMessages(locale, messages) {
         }
         return [key, text];
     }));
-    return Object.assign(branded, overrides);
+    return Object.assign(branded, forkMessages, overrides);
 }

@@ -7,6 +7,8 @@ import { readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { brandLocaleMessages } from '../../../packages/party/src/brand/locales.js';
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const localesDirectory = join(repoRoot, 'packages/core/src/i18n/locales');
 
@@ -38,9 +40,9 @@ async function importFiles(files) {
 export async function loadEnglishDictionary() {
     const englishDirectory = join(localesDirectory, 'en');
     const namespaceFiles = await javascriptFiles(englishDirectory, { excludeIndex: true });
-    const screenFiles = await javascriptFiles(join(englishDirectory, 'screens'), {
+    const screenFiles = (await javascriptFiles(join(englishDirectory, 'screens'), {
         optional: true,
-    });
+    })).filter((file) => !file.endsWith('/zz-missing-keys-probe.test-only.js'));
     await importFiles([...namespaceFiles, ...screenFiles]);
 
     const store = join(repoRoot, 'packages/core/src/i18n/store.js');
@@ -62,5 +64,9 @@ export async function loadLocaleDictionary(code) {
         optional: true,
     });
     const modules = await importFiles([...files, ...screenFiles]);
-    return Object.assign({}, ...modules.map((module) => module.default));
+    // PartyWallet fork seam: Include translated fork-only keys in parity checks.
+    return brandLocaleMessages(
+        code,
+        Object.assign({}, ...modules.map((module) => module.default)),
+    );
 }

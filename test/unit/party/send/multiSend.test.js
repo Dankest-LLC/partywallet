@@ -369,6 +369,19 @@ describe('PartyWallet multi-send compose and signing', () => {
         }));
     });
 
+    it('rejects a missing exact data carrier', async () => {
+        const { sdk, composed } = await composeDogepartyMultiSend();
+        composed.expectedOutputs.carriers.push({
+            ...composed.expectedOutputs.carriers[0],
+            scriptPubKeyHex: bareMultisigScript('3').toString('hex'),
+        });
+
+        expect(() => assertApproved(sdk, composed)).toThrow(expect.objectContaining({
+            name: TamperDetectedError.name,
+            details: expect.objectContaining({ reason: 'carrier-missing' }),
+        }));
+    });
+
     it('rejects bare-multisig outputs above the protocol dust ceiling', async () => {
         const { sdk, composed } = await composeDogepartyMultiSend({ carrierValue: 1_000_001 });
 

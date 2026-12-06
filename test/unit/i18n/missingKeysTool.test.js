@@ -23,6 +23,7 @@ import {
 } from 'vitest';
 
 import { DICTIONARIES } from '../../../packages/core/src/i18n/store.js';
+import { brandLocaleMessages } from '../../../packages/party/src/brand/locales.js';
 
 const englishModules = import.meta.glob(
     [
@@ -47,7 +48,10 @@ const screenDirectory = resolve(repoRoot, 'packages/core/src/i18n/locales/en/scr
 const probeFile = resolve(screenDirectory, 'zz-missing-keys-probe.test-only.js');
 const probeKey = 'screen.zzMissingKeysProbe.only';
 const probeEnvironment = 'XCHAIN_I18N_MISSING_KEYS_PROBE';
-const spanish = Object.assign({}, ...Object.values(spanishModules));
+const spanish = brandLocaleMessages(
+    'es',
+    Object.assign({}, ...Object.values(spanishModules)),
+);
 const expectedMissing = Object.keys(DICTIONARIES.en)
     .filter((key) => !Object.hasOwn(spanish, key))
     .sort();

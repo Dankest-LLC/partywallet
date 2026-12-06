@@ -15,11 +15,15 @@
 
 // PartyWallet fork seam: Transform user-facing English brand copy as each namespace registers.
 import { brandEnglishMessages } from '../../../party/src/brand/english.js';
+// PartyWallet fork seam: Register fork-only shared copy without changing upstream catalogs.
+import { PARTY_FORK_MESSAGES } from '../../../party/src/brand/locales.js';
 
 /** @typedef {Record<string, string>} Dictionary */
 
 /** Dictionaries by locale code; English grows as its namespaces load. */
-export const DICTIONARIES = /** @type {Record<string, Dictionary>} */ ({ en: {} });
+export const DICTIONARIES = /** @type {Record<string, Dictionary>} */ ({
+    en: brandEnglishMessages(PARTY_FORK_MESSAGES),
+});
 
 /**
  * Merge one English namespace into the live English dictionary. Each

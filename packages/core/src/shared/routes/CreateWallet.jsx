@@ -32,7 +32,7 @@ import '../../i18n/locales/en/createWallet.js';
 import '../../i18n/locales/en/importWallet.js';
 import '../../i18n/locales/en/renameWallet.js';
 import '../../i18n/locales/en/settings.js';
-import '../../i18n/locales/en/adsNotice.js';
+// PartyWallet fork seam: Omit the hidden Automatic Donations onboarding namespace.
 import '../../i18n/locales/en/common.js';
 import '../../i18n/locales/en/firstPaint.js';
 import '../../i18n/locales/en/locked.js';

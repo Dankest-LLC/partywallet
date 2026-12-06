@@ -1339,7 +1339,11 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 setPastedRecipient(null);
                 setPasteHint(null);
                 setToError(null);
-                setPasteWarning('This payment request names a network this wallet cannot use.');
+                setPasteWarning(t(
+                    'screen.send.paymentRequestUnsupportedNetwork',
+                    undefined,
+                    "This payment request names a network this wallet can't use.",
+                ));
                 return;
             }
             const nextChainId = requestDescriptor.id;
@@ -1349,7 +1353,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 setPastedRecipient(null);
                 setPasteHint(null);
                 setToError(null);
-                setPasteWarning('This payment request contains an invalid token.');
+                setPasteWarning(t('party.send.invalidPaymentToken'));
                 return;
             }
             let nextAmount;
@@ -1362,7 +1366,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 setPastedRecipient(null);
                 setPasteHint(null);
                 setToError(null);
-                setPasteWarning('This payment request contains an invalid amount.');
+                setPasteWarning(t('party.send.invalidPaymentAmount'));
                 return;
             }
             const chainChanged = nextChainId !== chainId;
@@ -1394,14 +1398,18 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             if (safeMemo) setMemo(safeMemo);
             else if (memo === requestMessage) setMemo('');
             if (chainChanged) setChainId(nextChainId);
-            setPasteHint('Payment details filled from the pasted payment link.');
+            setPasteHint(t('party.send.paymentLinkFilled'));
         } else if (detected.type === 'unknown' && /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
             // PartyWallet fork seam: reject payment schemes removed from the bundled registry.
             e.preventDefault();
             setPastedRecipient(null);
             setPasteHint(null);
             setToError(null);
-            setPasteWarning('This payment request names a network this wallet cannot use.');
+            setPasteWarning(t(
+                'screen.send.paymentRequestUnsupportedNetwork',
+                undefined,
+                "This payment request names a network this wallet can't use.",
+            ));
             return;
         } else if (detected.type === 'bip21') {
             e.preventDefault();
@@ -5283,7 +5291,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     summary={trimmedMemo || t('send.advanced.none')}
                     count={(
                         <span data-memo-count="">
-                            {sendMemoByteLength(trimmedMemo, { hex: memoIsHex })} / {MAX_SEND_MEMO_BYTES} bytes
+                            {sendMemoByteLength(trimmedMemo, { hex: memoIsHex })} / {MAX_SEND_MEMO_BYTES} {t('party.common.bytes')}
                         </span>
                     )}
                 >
@@ -5299,13 +5307,13 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                         spellCheck={false}
                     />
                     <IconSelect
-                        label="Memo format"
+                        label={t('party.send.memoFormat')}
                         help="Text stores what you type. Raw hex stores the bytes represented by pairs of hexadecimal characters."
                         value={memoIsHex ? 'hex' : 'text'}
                         onChange={(value) => setMemoIsHex(value === 'hex')}
                         options={[
-                            { value: 'text', label: 'Text', icon: <Icon.DocumentIcon /> },
-                            { value: 'hex', label: 'Raw hex', icon: <Icon.KeyIcon /> },
+                            { value: 'text', label: t('party.send.text'), icon: <Icon.DocumentIcon /> },
+                            { value: 'hex', label: t('party.send.rawHex'), icon: <Icon.KeyIcon /> },
                         ]}
                     />
                 </FormSection>

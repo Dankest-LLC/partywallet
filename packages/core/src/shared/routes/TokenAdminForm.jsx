@@ -493,11 +493,12 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
     const descriptionLockReason = descriptionLockedIssuanceReason(chainId, currentAssetInfo);
     const descriptionLocked = mode === 'description'
         && (!!descriptionLockReason || !!tokenLocks.description);
-    const descriptionLockMessage = descriptionLocked
+    // PartyWallet fork seam: Keep the protocol refusal consistent across every blocked issuance mode.
+    const descriptionLockMessage = descriptionLockReason || (descriptionLocked
         ? t('screen.TokenAdminForm.descriptionPermanentlyLocked', {
             tick: ticker,
         }, "Description is permanently locked for {tick} and can't be updated.")
-        : descriptionLockReason;
+        : null);
     const eligibilityError = descriptionLockMessage || ownershipError;
     // A non-owner is told at submit (handleReview), never as soon as the token
     // is picked. Only an unconfirmed issuer and a locked description show early.
@@ -1800,13 +1801,17 @@ export function TokenAdminForm({ walletId, mode, onBack, initialChainId, initial
 
             {mode === 'lock' ? (
                 <>
+                    {/* PartyWallet fork seam: Translate Counterparty lock ordering guidance. */}
                     {partyFieldShown('lock', 'description', chainId) ? (
                         <p className={styles.hint}>
-                            Lock the description last. Counterparty will not allow any more token changes after it is locked.
+                            {t('party.tokenAdmin.lockDescriptionLast')}
                         </p>
                     ) : null}
                     {allLocksSet ? (
-                        <p className={styles.hint}>{t("screen.TokenAdminForm.everythingIsAlreadyLocked", {}, "Everything is already locked.")}</p>
+                        // PartyWallet fork seam: Describe completion against the active protocol's supported locks.
+                        <p className={styles.hint}>
+                            {t('party.tokenAdmin.everythingLockedForProtocol')}
+                        </p>
                     ) : null}
                     {/* The same lock switches as the Issue form: each row's icon
                         names the thing locked; the switch shows the state. The

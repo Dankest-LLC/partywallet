@@ -883,7 +883,7 @@ export function DestroyForm({ walletId, onBack, initialChainId, initialTick, ini
             />
             {/* PartyWallet fork seam: Expose the protocol destruction tag. */}
             <Input
-                label="Tag"
+                label={t('party.destroy.tag')}
                 help="An optional note stored with this destruction."
                 value={tag}
                 onChange={(event) => setTag(event.target.value)}

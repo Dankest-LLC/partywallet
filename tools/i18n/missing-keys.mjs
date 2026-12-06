@@ -12,6 +12,8 @@ import { readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { brandLocaleMessages } from '../../packages/party/src/brand/locales.js';
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const localesDirectory = join(repoRoot, 'packages/core/src/i18n/locales');
 
@@ -67,7 +69,11 @@ async function loadLocale(locale) {
         optional: true,
     });
     const modules = await importFiles([...files, ...screenFiles]);
-    return Object.assign({}, ...modules.map((module) => module.default));
+    // PartyWallet fork seam: Compare the registered catalog, including fork-only translations.
+    return brandLocaleMessages(
+        locale,
+        Object.assign({}, ...modules.map((module) => module.default)),
+    );
 }
 
 function invalid(reason) {

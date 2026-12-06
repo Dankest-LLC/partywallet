@@ -104,7 +104,7 @@ function RecipientEditor({
             {/* PartyWallet fork seam: Collect the protocol memo for each recipient. */}
             <Input
                 id={`${fieldPrefix}-memo`}
-                label="Memo"
+                label={t('party.common.memo')}
                 help="Optional public memo for this recipient."
                 value={draft.memo || ''}
                 onChange={(event) => onDraftChange({ memo: event.target.value })}

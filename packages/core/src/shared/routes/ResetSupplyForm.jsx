@@ -3,6 +3,7 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import { Suspense, lazy } from 'react';
+import { t } from '../../i18n/index.js';
 
 // PartyWallet fork seam: expose the fork form to shared route discovery lazily.
 const LazyResetSupplyForm = lazy(() => import('../../../../party/src/forms/ResetSupplyForm.jsx')
@@ -10,7 +11,7 @@ const LazyResetSupplyForm = lazy(() => import('../../../../party/src/forms/Reset
 
 export function ResetSupplyForm(props) {
     return (
-        <Suspense fallback={<h1>Reset supply</h1>}>
+        <Suspense fallback={<h1>{t('party.actions.resetSupply')}</h1>}>
             <LazyResetSupplyForm {...props} />
         </Suspense>
     );

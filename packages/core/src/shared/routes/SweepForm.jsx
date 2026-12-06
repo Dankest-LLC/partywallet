@@ -1304,9 +1304,10 @@ export function SweepForm({
                 </FormSection>
             ) : null}
 
+            {/* PartyWallet fork seam: Translate the protocol memo controls. */}
             <FormSection
                 id="memo"
-                title="Memo"
+                title={t('party.common.memo')}
                 icon={Icon.MessageIcon}
                 optional
                 {...formSections.bind('memo')}
@@ -1316,7 +1317,7 @@ export function SweepForm({
             >
                 <Input
                     id="sweep-memo"
-                    label="Memo"
+                    label={t('party.common.memo')}
                     help={memoIsHex
                         ? 'Hexadecimal bytes saved publicly with this sweep. Enter two characters per byte.'
                         : 'A public note saved with this sweep.'}
@@ -1334,8 +1335,8 @@ export function SweepForm({
                     spellCheck={false}
                 />
                 <OptionSwitch
-                    label="Hex memo"
-                    description="Treat the memo as hexadecimal bytes instead of text."
+                    label={t('party.sweep.hexMemo')}
+                    description={t('party.sweep.hexMemoHelp')}
                     checked={memoIsHex}
                     onChange={(e) => {
                         setMemoIsHex(e.target.checked);

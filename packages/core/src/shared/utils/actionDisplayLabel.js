@@ -164,5 +164,7 @@ export function psbtActionSummary(parsed) {
             action: actionDisplayLabel(parsed.action),
         }, 'XChain {action} action')
         : t('screen.actionDisplayLabel.unknownPsbtAction', {}, 'XChain action of unknown type');
-    return t('screen.actionDisplayLabel.psbtSummary', { label }, 'Carries an {label}');
+    const summary = t('screen.actionDisplayLabel.psbtSummary', { label }, 'Carries an {label}');
+    // PartyWallet fork seam: Repair the English article after product-name branding.
+    return summary.replace('an PartyWallet', 'a PartyWallet');
 }

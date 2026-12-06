@@ -427,10 +427,11 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
         quote: protocolFeeQuote,
         protocolFeeKnownFree: quotedProtocolFee.known && quotedProtocolFee.free,
     } : null), [chainId, decoded, protocolFeeQuote, quotedProtocolFee.free, quotedProtocolFee.known]);
+    // PartyWallet fork seam: Translate the protocol-specific expiration summary.
     const orderFacts = [{
         label: t('components.placeOrderPanel.expiration', {}, 'Expiration'),
         value: expMode === 'default'
-            ? 'Protocol default'
+            ? t('party.common.protocolDefault')
             : (localInputToUnix(expInput.trim())
                 ? formatLocalDateTime(localInputToUnix(expInput.trim()))
                 : t('screen.CreateOrderForm.customExpiry', {}, 'Custom expiry')),
@@ -440,7 +441,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
         if (!chainId || !fromAddress) { setFormError(t('screen.CreateOrderForm.sourceAddressRequired', {}, 'Pick a source address first.')); revealSection('from'); return false; }
         // PartyWallet fork seam: Wait for the chain-specific funding read before validation.
         if (giveType === 'coin' && giveBalanceLoading) {
-            setFormError('Give balance is still loading. Wait before placing the order.');
+            setFormError(t('party.createOrder.balanceLoading'));
             return false;
         }
         if (giveType === 'coin' && getType === 'coin') {

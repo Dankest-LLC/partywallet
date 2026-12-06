@@ -19,6 +19,9 @@ import { brandEnglishMessages } from '../../../../packages/party/src/brand/engli
 import {
     LOCALE_MESSAGE_OVERRIDES,
     LOCALIZED_OVERRIDE_KEYS,
+    PARTY_FORK_MESSAGES,
+    PARTY_FORK_TRANSLATIONS,
+    PSEUDO_RTL_MESSAGE_OVERRIDES,
 } from '../../../../packages/party/src/brand/locales.js';
 
 const CATALOGS = {
@@ -100,6 +103,20 @@ describe('translated PartyWallet catalogs', () => {
         }
     });
 
+    it.each(Object.entries(CATALOGS))(
+        'serves localized fork-only shared messages in %s',
+        (locale, catalog) => {
+            registerLocale(locale, catalog);
+            expect(Object.keys(PARTY_FORK_TRANSLATIONS[locale]).sort()).toEqual(
+                Object.keys(PARTY_FORK_MESSAGES).sort(),
+            );
+            for (const key of Object.keys(PARTY_FORK_MESSAGES)) {
+                expect(DICTIONARIES[locale][key], key)
+                    .toBe(PARTY_FORK_TRANSLATIONS[locale][key]);
+            }
+        },
+    );
+
     it('normalizes the localized Arabic product scheme', () => {
         registerLocale('ar', ar);
         expect(DICTIONARIES.ar['scan.pastePlaceholder']).toContain('partywallet:');
@@ -119,8 +136,10 @@ describe('translated PartyWallet catalogs', () => {
     it('applies English semantic overrides inside pseudo-RTL markers', () => {
         registerLocale('pseudo-rtl', pseudoRtl);
         for (const key of LOCALIZED_OVERRIDE_KEYS) {
-            const expected = brandEnglishMessages({ [key]: en[key] })[key];
-            expect(DICTIONARIES['pseudo-rtl'][key]).toBe(`\u200f⟦${expected}⟧`);
+            const englishExpected = brandEnglishMessages({ [key]: en[key] })[key];
+            const expected = PSEUDO_RTL_MESSAGE_OVERRIDES[key]
+                || `\u200f⟦${englishExpected}⟧`;
+            expect(DICTIONARIES['pseudo-rtl'][key]).toBe(expected);
         }
     });
 });

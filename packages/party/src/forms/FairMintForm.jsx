@@ -252,9 +252,18 @@ export function FairMintForm({
     }
 
     if (confirmFlow.open) {
+        const fairMintSummary = {
+            verb: 'Fair mint',
+            amount: showQuantity ? quantity.trim() : undefined,
+            ticker: selectedAsset,
+            chainId,
+            direction: 'in',
+            address: fromAddress?.address,
+        };
         return (
             <ActionConfirmScreen
                 confirmAction={confirmFlow.confirmAction}
+                summary={fairMintSummary}
                 walletId={walletId}
                 screenVariant={variant}
                 chainLabel={descriptor?.displayName || chainId}

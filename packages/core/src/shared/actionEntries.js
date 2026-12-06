@@ -88,14 +88,14 @@ export const ACTION_ENTRY_DEFS = Object.freeze([
     {
         id: 'reset-supply',
         handler: 'onResetSupply',
-        labelKey: 'Reset supply',
-        descriptionKey: 'Replace the supply of an unlocked token you own.',
+        labelKey: 'party.actions.resetSupply',
+        descriptionKey: 'party.actions.resetSupplyDescription',
     },
     {
         id: 'fair-mint',
         handler: 'onFairMint',
-        labelKey: 'Fair mint',
-        descriptionKey: 'Mint from an open Counterparty fair minter.',
+        labelKey: 'party.actions.fairMint',
+        descriptionKey: 'party.actions.fairMintDescription',
     },
     {
         id: 'destroy',

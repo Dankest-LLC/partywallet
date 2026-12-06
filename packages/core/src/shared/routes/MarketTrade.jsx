@@ -17,6 +17,8 @@ import { ListPage, PageHeader, Screen, StatusMessage } from '@xchain-wallet/core
 import { flows as flowsLib } from '@xchain-wallet/core';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/market.js';
+// PartyWallet fork seam: Load copy used by the protocol-only market panel.
+import '../../i18n/locales/en/components.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { PlaceOrderPanel } from '../components/PlaceOrderPanel.jsx';
 import { tidyQuotePrice } from '../components/marketTradeParts.jsx';

@@ -39,6 +39,9 @@ const PARITY_W1 = 'PartyWallet parity row W1 intentionally wires web-only fork r
 const PARITY_FX25 = 'PartyWallet parity row FX25 intentionally explains that Counterparty refuses issuance changes after a description lock.';
 const PARITY_FX15 = 'PartyWallet parity row FX15 intentionally labels protocol fees with Counterparty and Dogeparty assets.';
 const PARITY_FX16 = 'PartyWallet parity row FX16 intentionally omits the unsupported Automatic Donations onboarding notice.';
+const ADDRESS_PREFERENCES = 'PartyWallet intentionally removes XChain-only protocol fee and dispenser address preferences unsupported by Counterparty and Dogeparty.';
+const FORK_COPY = 'PartyWallet intentionally sources fork-only Counterparty fair mint and protocol memo copy outside upstream locale catalogs.';
+const MULTI_SEND_MEMOS = 'PartyWallet intentionally offers a separate protocol memo for each multi-send recipient.';
 
 function pins(file, reason, tests, { wholeFile = false } = {}) {
     return tests.map((test) => Object.freeze({ file, test, reason, wholeFile }));
@@ -2025,6 +2028,636 @@ export const PARTY_FORK_EXPECTATIONS = Object.freeze([
         "shows named allow-list and block-list picks and composes their indexes",
         "clears a picked list and its label with Remove",
         "keeps the existing label for an unnamed pick",
+    ]),
+    // PartyWallet upstream merge 2026-12-05: pins for intentional fork differences.
+    ...pins('test/unit/i18n/inlineFallback.test.js', BRANDING, [
+        "match the English dictionary value",
+    ]),
+    ...pins('test/unit/i18n/keys-present.test.js', WIZARD_CONTROLS, [
+        "does not add missing keys beyond the audited baseline",
+    ]),
+    ...pins('test/unit/i18n/lateLocaleText.test.js', BRANDING, [
+        "returns translated document and route titles after their modules load",
+    ]),
+    ...pins('test/unit/i18n/locale-ar.test.js', BRANDING, [
+        "leaves no Latin-letter word outside the allowed identifiers",
+    ]),
+    ...pins('test/unit/i18n/locale-zh-CN.test.js', BRANDING, [
+        "rejects non-exempt Latin-letter words",
+    ]),
+    ...pins('test/unit/routes/SignMessageRefusal.test.js', BRANDING, [
+        "names the reserved sign-in prefix",
+    ]),
+    ...pins('test/unit/routes/SleepForm.render.test.jsx', BRANDING, [
+        "starts an unlocked token pause with Network, From, and Token and refreshes token state",
+    ]),
+    ...pins('test/unit/shared/actionDisplayLabel.test.js', BRANDING, [
+        "names the decoded action by its display label, without the wire version",
+        "summarizes a SLEEP action as a lock or pause",
+        "summarizes ADDRESS without describing a messaging action",
+        "uses the plain display names for announcement and recall actions",
+        "reads cleanly when the action name is missing",
+    ]),
+    ...pins('test/unit/web/mainBoot.test.jsx', BRANDING, [
+        "checks a failed JavaScript chunk at its pinned URL without executing it",
+    ]),
+    ...pins('test/unit/routes/MyTokens.ownershipCopy.test.jsx', HIDDEN_VIEW, [
+        "the command-palette entry doesn't claim issuance scope",
+    ]),
+    ...pins('test/unit/routes/TokenAdminForm.mintValidation.test.jsx', BRANDING, [
+        "refuses the chain coin as the payout token",
+    ]),
+    ...pins('test/unit/routes/DispenserForm.otherAddress.test.jsx', PARITY_H7, [
+        "warns but allows when the preference can't be read",
+    ]),
+    ...pins('test/unit/routes/Onboarding.keyboard.test.jsx', PARITY_FX16, [
+        "doesn't let an iOS swipe bypass the completion notice",
+        "doesn't let an iOS swipe bypass the import completion notice",
+    ]),
+    ...pins('test/unit/routes/SweepForm.formErrors.test.jsx', LITECOIN, [
+        "doesn't let an older chain preview replace the current source preview",
+    ]),
+    ...pins('test/unit/routes/confirm-variant-routes.test.jsx', BRANDING, [
+        "opens the confirm page with the input/output enumeration instead of signing inline",
+    ]),
+    ...pins('test/unit/routes/bridgeMoveForm.test.js', PARITY_FX15, [
+        "warns with the REAL quoted fee, and quotes the bytes it's about to send",
+        "discloses the quoted protocol fee even when it's less than the amount",
+    ]),
+    ...pins('test/unit/components/AboutSection.updateCheck.test.jsx', UPDATE_HOSTS, [
+        "ignores a feed-selected store listing path",
+        "ignores a feed-selected android-play destination",
+        "ignores a feed-selected windows-store destination",
+        "ignores a feed-selected android-direct destination",
+    ]),
+    ...pins('test/unit/sdk/SDKRegistry.test.js', LITECOIN, [
+        "retries the metered EXECUTE refusal through the exact explorer route",
+    ]),
+    ...pins('test/unit/web/endpointSaveTwoPhase.test.js', SERVERS, [
+        "saves a new origin without a pre-save probe and checks it after reload",
+        "restores a failed candidate and raises the notice on the chain page",
+        "checks before saving when the changed origin is already projected",
+    ]),
+    ...pins('test/unit/web/routeChunkRecovery.test.jsx', BRANDING, [
+        "still ends an unclaimed chunk, such as a locale, on the full-page load error",
+        "ends an unclaimed chunk that cannot be retried on the full-page load error at once",
+    ]),
+    ...pins('test/unit/routes/HomeWatchPublish.test.jsx', PRICE_SOURCES, [
+        "publishes once per change and not again on a rerender with the same inputs",
+    ]),
+    ...pins('test/unit/flows/adsPlanHelper.test.js', LITECOIN, [
+        "applies the bound to non-USD and unknown quote currencies",
+    ]),
+    ...pins('test/unit/approval/connectApprovalChains.test.jsx', LITECOIN, [
+        "preselects requested families and counts them once in the field",
+    ]),
+    ...pins('test/unit/commandPalette/walletMenuSurface.test.jsx', HIDDEN_VIEW, [
+        "renders group boxes in catalogue order, Settings as a row and Lock as a header button",
+        "exposes catalogue groups and rows through the controlled listbox",
+        "puts direct destinations first for common searches",
+    ]),
+    ...pins('test/unit/components/HardwareWalletDetails.addNetwork.test.jsx', LITECOIN, [
+        "lists each network the account lacks on the wallet's network setting, under its own group label",
+        "reads the network into that account, keeps retry on the standard row, then drops it once added",
+    ]),
+    ...pins('test/unit/components/networkEndpointsSection.test.jsx', HUB_SYNC, [
+        "reports a successful manual registry refresh as complete",
+        "ignores registry status returned by a replaced messaging source",
+        "explains an unreachable registry host and preserves the bundled fallback",
+    ]),
+    ...pins('test/unit/components/NetworkStatusIndicator.test.jsx', LITECOIN, [
+        "names every affected network in a degraded state",
+    ]),
+    ...pins('test/unit/components/NotificationsSection.alerts.test.jsx', HIDDEN_VIEW, [
+        "keeps only trigger details that add to category labels",
+    ]),
+    ...pins('test/unit/components/PortfolioChart.partialHistory.test.jsx', LITECOIN, [
+        "fills a successful retry into the full portfolio sum and removes the notice",
+        "never replaces a good held series with a later null",
+        "shows no notice when every valued native coin contributes",
+    ]),
+    ...pins('test/unit/components/TokenListsSection.test.jsx', LITECOIN, [
+        "searches every network, marks watched tokens and watches a result with its plus",
+    ]),
+    ...pins('test/unit/forms/validation-messages.test.js', PARITY_H7, [
+        "rejects a negative amount and excessive fiat decimals with plain copy",
+    ]),
+    ...pins('test/unit/i18n-shared-jsx-literals.test.js', FORK_COPY, [
+        "translated screens, E-K routes, extension screens and shell code keep user-facing copy in the locale dictionary",
+    ]),
+    ...pins('test/unit/i18n/namespaceImports.test.js', BRANDING, [
+        "import every later namespace whose keys they name",
+    ]),
+    ...pins('test/unit/mobile/addWatchTargetsScript.test.js', BRANDING, [
+        "creates idempotent watch targets backed by Version.xcconfig",
+    ]),
+    ...pins('test/unit/navigationRouteState.test.jsx', PARITY_X2, [
+        "renders plain not-found states for deleted token and market params",
+    ]),
+    ...pins('test/unit/popup/App.onboardingHolds.test.jsx', PARITY_FX16, [
+        "keeps an import lane on its donation notice through its own write",
+    ]),
+    ...pins('test/unit/popup/App.ownWalletWrite.test.jsx', PARITY_FX16, [
+        "shows the donation notice after the lane imports a recovery phrase",
+    ]),
+    ...pins('test/unit/routes/ActionDetail.fields.test.jsx', EXPLORERS, [
+        "derives 'send' direction, signed asset amount, and counterparty",
+        "derives 'receive' direction, signed asset amount, and counterparty",
+        "derives 'self-transfer' direction, signed asset amount, and counterparty",
+        "links a blockless hash to the transaction explorer route",
+    ]),
+    ...pins('test/unit/routes/ActionDetail.layout.test.jsx', EXPLORERS, [
+        "holds the explorer link, the receipt and Save as contact, each with an icon and a description",
+    ]),
+    ...pins('test/unit/routes/AddressDetail.test.jsx', EXPLORERS, [
+        "locks Secret key on a watch-only address, says why, and offers Set active and Unhide",
+    ]),
+    ...pins('test/unit/routes/AddressList.actions.test.jsx', EXPLORERS, [
+        "hides record-only actions for a synthetic multisig receive address",
+    ]),
+    ...pins('test/unit/routes/AddressPreferencesForm.prefillRace.test.jsx', ADDRESS_PREFERENCES, [
+        "a late on-chain read does not overwrite the user's picks",
+        "still prefills from chain when the user has not touched the form",
+        "refreshes untouched fields at review without replacing a user choice",
+        "does not let the initial read replace a newer review-time read",
+    ]),
+    ...pins('test/unit/routes/AddressPreferencesForm.rulings.test.jsx', ADDRESS_PREFERENCES, [
+        "opens with Network, then Address, with tips and no disclosure box",
+        "keeps Memo and the network fee out of the Dispensers section",
+        "picking another own address edits that address and reloads its values",
+    ]),
+    ...pins('test/unit/routes/AddressPreferencesForm.stress.test.jsx', ADDRESS_PREFERENCES, [
+        "every field set writes exactly what the review shows",
+        "a field changed while Review reads the baseline is the value review shows and compose writes",
+        "switching the address with Review open never writes the first address's baseline unseen",
+        "a malformed prefill of null leaves defaults and Review still works",
+        "a malformed prefill of a string leaves defaults and Review still works",
+        "a malformed prefill of an array leaves defaults and Review still works",
+        "a late reply for the previous address never prefills the new one",
+    ]),
+    ...pins('test/unit/routes/AirdropForm.crossChainSourcePick.test.jsx', LITECOIN, [
+        "switches Network and keeps the picked source address",
+    ]),
+    ...pins('test/unit/routes/AirdropForm.holderCountRetry.test.jsx', LITECOIN, [
+        "keeps a symbol ticker spelling selected for the holder list",
+    ]),
+    ...pins('test/unit/routes/AirdropForm.pageTemplates.test.jsx', PARITY_H1, [
+        "shows the AIRDROP fees in the compose form",
+    ]),
+    ...pins('test/unit/routes/BatchComposerForm.ownAddressPicker.test.jsx', LITECOIN, [
+        "keeps the cross-chain pick and validates the batch on that chain",
+    ], { wholeFile: true }),
+    ...pins('test/unit/routes/BatchComposerForm.transactions.test.jsx', LITECOIN, [
+        "shows three transactions closed with their summaries, and opens one in place",
+        "adds a transaction on another network and reviews both on their own chains",
+        "removes transaction 1 and hands its place to the next transaction",
+    ]),
+    ...pins('test/unit/routes/bridgeRouteReachability.test.jsx', HIDDEN_VIEW, [
+        "disables the row and says why once the bridge is frozen",
+        "stays live when the flag is absent, which is unknown and not frozen",
+        "opens for a non-issuer so the form can perform its own source preflight",
+    ]),
+    ...pins('test/unit/routes/ChooseAssetPicker.filter.test.jsx', BRANDING, [
+        "is titled Choose Asset on the page and in the window title",
+    ]),
+    ...pins('test/unit/routes/ContactsList.addresses.test.jsx', LITECOIN, [
+        "keeps the notes out of the header and shows them under Details with the facts",
+        "draws one card per address: coin icon and name, the full address, Copy, Send and Remove",
+    ]),
+    ...pins('test/unit/routes/contract-forms.nativefee.test.jsx', PARITY_H1, [
+        "forces the fee on a chain with no XCHAIN lane, and states it instead of offering a choice",
+        "keeps it an opt-in on Bitcoin, absent (not false) until ticked",
+        "threads the opt-in into both the composed PSBT and the signing submit",
+    ]),
+    ...pins('test/unit/routes/ControllerBindForm.sourceSelection.test.jsx', LITECOIN, [
+        "keeps Network available when the chosen chain has no eligible address",
+        "lays out the broadcast panel and its Done action inside ListPage",
+    ]),
+    ...pins('test/unit/routes/CreateOrderForm.coverage.test.jsx', PARITY_H10, [
+        "exposes the ownership and auto-pay controls through their native semantic roles",
+        "keeps the receive address with the get side and the expiration in Order Terms",
+        "surfaces actionable validation for malformed order fields",
+        "previews and builds an unsigned order in watcher mode",
+        "refuses a memo over 250 characters before composing",
+        "refuses a memo a bidirectional override before composing",
+        "refuses a memo a tab before composing",
+        "accepts a memo of exactly 250 bytes",
+    ]),
+    ...pins('test/unit/routes/CreateOrderForm.receiveAt.test.jsx', PARITY_H10, [
+        "sits right after You get, labelled Receive at, and defaults to the From address",
+        "submits a custom receive address as GET_ADDRESS",
+        "falls back to From when the field is left default or cleared",
+        "shows the field error for an invalid receive address and sends nothing",
+    ], { wholeFile: true }),
+    ...pins('test/unit/routes/CreateOrderForm.rulings.test.jsx', PARITY_H10, [
+        "gives every field label a help tip",
+        "draws the allow and block lists as picker fields with icons and the expiration as a dropdown",
+    ]),
+    ...pins('test/unit/routes/CreateOrderForm.sameAsset.test.jsx', PARITY_H10, [
+        "refuses ownership of a ticker traded for ownership of the same ticker",
+    ]),
+    ...pins('test/unit/routes/DemoOfflineNetwork.test.jsx', DEMO_DATA, [
+        "keeps owner lists, token detail, and Send off network messaging",
+    ]),
+    ...pins('test/unit/routes/DispenserDetail.actionList.test.jsx', PARITY_H8, [
+        "gives the owner three tabs, Actions first and selected, holding one action list",
+        "shows each setting row its current value",
+        "opens each setting on its own page, and Back returns to the tabs",
+        "reads the bound list names for the lists page only, never for the expiration page",
+        "keeps the owner rows dimmed with their reason while the dispenser is closing",
+    ]),
+    ...pins('test/unit/routes/DispenserDetail.actionList.test.jsx', EXPLORERS, [
+        "links the explorer row out in a new tab",
+    ]),
+    ...pins('test/unit/routes/DispenserDetail.demoFixture.test.jsx', PARITY_H8, [
+        "offers the same open-dispenser controls from fixture data as from live data",
+    ]),
+    ...pins('test/unit/routes/DispenserDetail.dispenserAddressOwner.test.jsx', PARITY_H8, [
+        "gets Close, Refill and both setting rows enabled on an open dispenser",
+        "edits from the dispenser address",
+    ]),
+    ...pins('test/unit/routes/DispenserDetail.fiatPricing.test.jsx', LITECOIN, [
+        "blocks an in-wallet Buy only for an explicitly stale price",
+        "keeps the in-wallet form, now with the balance line, and no Pay to buy for a payable coin-priced dispenser",
+    ]),
+    ...pins('test/unit/routes/DispenserDetail.terminalStatus.test.jsx', PARITY_H8, [
+        "keeps Close, Refill and the setting rows enabled for the owner, with no terminal notice or Open again",
+    ]),
+    ...pins('test/unit/routes/DispenserForm.getAddress.test.jsx', DISPENSER_SOURCE, [
+        "doesn't expose a function-prefixed error when the address picker returns",
+        "mode existing: a reused dispenser address rides as GET_ADDRESS, and nothing is derived",
+        "mode current: picking the source itself omits GET_ADDRESS so the protocol defaults to SOURCE",
+    ]),
+    ...pins('test/unit/routes/DispenserForm.getAddress.test.jsx', PARITY_H7, [
+        "hides the native trigger and composes the oracle placeholder as zero",
+    ]),
+    ...pins('test/unit/routes/DispensersList.market.test.jsx', PARITY_H7, [
+        "reads and filters the price side while keeping the selected detail until a row click",
+        "does not invent a stock total when the bulk row omits its denominator",
+        "keeps the wide split and selected detail when the flipped read is empty",
+    ]),
+    ...pins('test/unit/routes/DividendForm.perUnitMax.test.jsx', PARITY_H1, [
+        "changes no notice when the pay-in-coin switch is flipped",
+    ]),
+    ...pins('test/unit/routes/EditOrderCancelOrderForms.test.jsx', PARITY_H10, [
+        "draws the Form Standard frame: From with Network, the main section, Speed and Fees, one green action",
+    ]),
+    ...pins('test/unit/routes/feesCard.liveQuote.contractsAndSwaps.test.jsx', LITECOIN, [
+        "quotes the cross-chain SWAP on the give chain",
+    ]),
+    ...pins('test/unit/routes/fieldHelpTipsB1.test.jsx', PARITY_H7, [
+        "keeps the dispenser purpose explanation in its help tip",
+    ]),
+    ...pins('test/unit/routes/fieldHelpTipsB2.test.jsx', PARITY_H3, [
+        "puts the mint amount explanation in the amount label tip",
+    ]),
+    ...pins('test/unit/routes/GatedPublishForm.fields.test.jsx', LITECOIN, [
+        "opens the standard token picker on owned tokens and switches the gate, network, and owner",
+        "opens the From picker filtered to the network and follows a cross-network pick",
+    ]),
+    ...pins('test/unit/routes/GiveGetQuick.networkFromAsset.test.jsx', LITECOIN, [
+        "has no Network field on its cards, and a token on another network moves the form and its From there",
+    ]),
+    ...pins('test/unit/routes/History.offline.test.jsx', EXPLORERS, [
+        "shows the last wallet-scoped rows offline and disables network actions with a reason",
+    ]),
+    ...pins('test/unit/routes/History.usability.test.jsx', EXPLORERS, [
+        "shows the full transaction hash in Details and builds working explorer destinations",
+        "copies a plain-text transaction receipt from the detail menu",
+    ]),
+    ...pins('test/unit/routes/ImportWallet.privateKey.test.jsx', LITECOIN, [
+        "orders coin, network, address type, key and address with icons",
+        "preselects litecoin-mainnet from its WIF byte and derives its address",
+        "lets a manual coin choice stand until the key changes",
+    ]),
+    ...pins('test/unit/routes/LinkForm.layout.test.jsx', HIDDEN_VIEW, [
+        "uses the form network for a LINK composed from two action cards",
+    ]),
+    ...pins('test/unit/routes/LinkForm.previewValidation.test.jsx', HIDDEN_VIEW, [
+        "doesn't advance when either referenced action can't be verified",
+    ]),
+    ...pins('test/unit/routes/LinkForm.singleError.test.jsx', HIDDEN_VIEW, [
+        "states a rejected action number once, not once for the live check and once for Review",
+    ]),
+    ...pins('test/unit/routes/ListCreateForm.share.test.jsx', PARITY_FX15, [
+        "uses the reported owner, shows the fee choice, and composes format 2 through createList",
+        "keeps the action live with the SDK reason when share support is false",
+        "keeps the action live with the SDK reason when share support is absent",
+    ]),
+    ...pins('test/unit/routes/listFees.beforeReview.test.jsx', PARITY_FX15, [
+        "shows the fee even while the form can't be submitted (not the owner)",
+        "keeps the pay-in-coin choice and sends it, with the speed, to the share",
+        "reads the fee schedule once, however often the form renders",
+    ]),
+    ...pins('test/unit/routes/listFees.beforeReview.test.jsx', LITECOIN, [
+        "on Litecoin with no oracle price, still shows the fee in XCHAIN; only the coin amount waits",
+    ]),
+    ...pins('test/unit/routes/Litecoin.flow.test.jsx', LITECOIN, [
+        "shows a native SegWit address and encodes the same Litecoin payment request in the QR",
+        "enforces the Litecoin dust floor and composes a valid address with sat/vB fee units",
+        "keeps the mandatory flag on a feeless action without adding a fee output",
+    ]),
+    ...pins('test/unit/routes/MarketsList.twoPanel.test.jsx', PARITY_X2, [
+        "opens the Trade form from Buy and Sell in the right panel",
+        "reads the markets once and each shown market once with 3 rows",
+        "reads the markets once and each shown market once with 10 rows",
+    ]),
+    ...pins('test/unit/routes/MarketView.audit.test.jsx', PARITY_X2, [
+        "announces the initial market load and replaces it with a load error",
+    ]),
+    ...pins('test/unit/routes/MarketView.oneLoadError.test.jsx', PARITY_X2, [
+        "shows one error naming what failed, and one Try again reloads all three",
+    ]),
+    ...pins('test/unit/routes/MarketView.placeDraft.test.jsx', PARITY_X2, [
+        "keeps the typed price and amount across a switch to Swap and back",
+    ]),
+    ...pins('test/unit/routes/MintForm.amountFormat.test.jsx', PARITY_H3, [
+        "keeps a whole amount whole and pads a fractional one to an 8-place token once the edit ends",
+        "refuses a fraction for a whole-number token with a field error and holds Mint",
+    ]),
+    ...pins('test/unit/routes/MintForm.approveRecheck.test.jsx', PARITY_H3, [
+        "refuses at Approve when minting locks while the confirm page is open",
+        "refuses at Approve when only the total supply moves while the confirm page is open",
+        "signs when the Approve re-read fails with throw",
+        "signs when the Approve re-read fails with loadError",
+        "signs at Approve when the record is unchanged and re-reads it fresh",
+        "signs once when Approve is pressed twice",
+        "shows a notice after one signer call when the host drops it",
+    ], { wholeFile: true }),
+    ...pins('test/unit/routes/MintForm.headroom.test.jsx', PARITY_H3, [
+        "reads 0 available for a token sitting at its supply cap",
+        "offers no Max at the cap, so it can't fill a rejectable amount",
+        "quotes the remaining headroom when the token is below its cap",
+        "Max fills the headroom, not the balance",
+        "lets the per-transaction MAX_MINT bind when it's the smaller cap",
+        "Max subtracts this source address mint history from its per-address cap",
+        "disables Max and names a reached per-address cap",
+        "Max fills the smallest of three set caps when MAX_MINT binds",
+        "Max fills the smallest of three set caps when supply room binds",
+        "Max fills the smallest of three set caps when address room binds",
+        "Max fills an exact divisible remainder when this address room binds",
+        "holds Max while this address mint history loads, then fills the three-cap minimum",
+        "falls back to the stated address cap when mint history can't load",
+        "uses the other caps and labels address history while that read is loading",
+        "blocks an over-mint at the form, before any composing or signing",
+        "names the amount that would still fit when there is some headroom",
+        "keeps an indivisible mint out of review when the amount has decimals",
+        "rejects a malformed optional destination before composing",
+        "lets a mint the headroom covers through to composing",
+        "offers no protocol-fee control or native fee output on bitcoin-mainnet",
+        "offers no protocol-fee control or native fee output on litecoin-mainnet",
+        "offers no protocol-fee control or native fee output on dogecoin-mainnet",
+    ]),
+    ...pins('test/unit/routes/miscFormsChainDefault.test.jsx', LITECOIN, [
+        "a network seeded by the route still wins over the last-used network",
+    ]),
+    ...pins('test/unit/routes/MyTokensContractsDispensers.audit.test.jsx', LITECOIN, [
+        "says an empty section once, not once per chain",
+    ]),
+    ...pins('test/unit/routes/oracleFormChainPicker.test.jsx', LITECOIN, [
+        "renders a Network field listing every chain the wallet holds addresses on",
+    ]),
+    ...pins('test/unit/routes/orderSwapEditWording.test.jsx', PARITY_H10, [
+        "describes the date picker and formats expiration on confirmation",
+    ]),
+    ...pins('test/unit/routes/orderSwapEditWording.test.jsx', EXPLORERS, [
+        "shows the cancel broadcast transaction with an explorer link",
+    ]),
+    ...pins('test/unit/routes/PairSignerForm.addressType.test.jsx', LITECOIN, [
+        "trezor mainnet: every account's recorded type is its address's encoding and the chain's default",
+        "trezor testnet: every account's recorded type is its address's encoding and the chain's default",
+        "trezor regtest: every account's recorded type is its address's encoding and the chain's default",
+        "ledger mainnet: every account's recorded type is its address's encoding and the chain's default",
+        "ledger testnet: every account's recorded type is its address's encoding and the chain's default",
+        "ledger regtest: every account's recorded type is its address's encoding and the chain's default",
+        "trezor: Litecoin mainnet is native segwit at 84', as the software signer derives it",
+        "ledger: Litecoin mainnet is native segwit at 84', as the software signer derives it",
+    ], { wholeFile: true }),
+    ...pins('test/unit/routes/PairSignerForm.ledgerApps.test.jsx', LITECOIN, [
+        "reads Bitcoin from the Bitcoin app and leaves Litecoin and Dogecoin waiting, without asking the device for them",
+        "Try again with the Litecoin app open reads Litecoin and keeps Bitcoin",
+        "Try again while the same app is still open leaves the network waiting",
+        "refuses a different Ledger reopened in the same app and keeps the network waiting",
+        "Add Wallet saves the networks read so far and hands the bridge the saved record with its identities",
+        "saves only Account 2 with Account 1 switched off, and still records the Ledger identity",
+        "a wrong-app refusal waits for that app and keeps the rest",
+        "any other failure keeps the networks already read and offers Try again for the list",
+    ]),
+    ...pins('test/unit/routes/ParallelComposer.ownAddressPicker.test.jsx', LITECOIN, [
+        "keeps a cross-network pick in its row and review",
+    ]),
+    ...pins('test/unit/routes/PsbtSignForm.inputHandling.test.jsx', LITECOIN, [
+        "lets the user change the network and parses the paste for that network",
+    ]),
+    ...pins('test/unit/routes/PsbtSignForm.ownAddressPicker.test.jsx', LITECOIN, [
+        "keeps a cross-network signing address and disables an address that can't sign",
+    ]),
+    ...pins('test/unit/routes/Receive.keyboard.test.jsx', EXPLORERS, [
+        "tabs through controls in their visual order",
+        "tabs through the wrapping hero in visual order at 360px",
+        "tabs through the wrapping hero in visual order at 1280px",
+    ]),
+    ...pins('test/unit/mobile/addWatchTargetsScratch.test.js', BRANDING, [
+        'creates two idempotent watch targets without changing the existing targets',
+    ]),
+    ...pins('test/unit/routes/SellOwnershipForm.render.test.jsx', LITECOIN, [
+        "validates the price token, expiration, and memo before review",
+        "never renders the previous network source while the selected network loads",
+    ]),
+    ...pins('test/unit/routes/SellOwnershipForm.uiRulings.test.jsx', LITECOIN, [
+        "switches Network, keeps a cross-chain source pick, and clears the old price token",
+    ]),
+    ...pins('test/unit/routes/Send.advanced.test.jsx', PARITY_H6, [
+        "counts memo UTF-16 units and refuses the network-invalid length before compose",
+    ]),
+    ...pins('test/unit/routes/Send.chainDefault.test.jsx', LITECOIN, [
+        "a successful send on Litecoin writes Litecoin as the last-used mainnet chain",
+        "a send that fails writes nothing",
+    ]),
+    ...pins('test/unit/routes/Send.encoderFieldErrors.test.jsx', LITECOIN, [
+        "puts a plain minimum-rate sentence under the fee field",
+        "refuses Review for a custom rate above the chain maximum",
+        "puts the shortfall under the amount field in the coin units",
+    ], { wholeFile: true }),
+    ...pins('test/unit/routes/Send.pasteAddressChain.test.jsx', LITECOIN, [
+        "moves Send to the chain the address belongs to",
+    ]),
+    ...pins('test/unit/routes/Send.pasteSchemeChain.test.jsx', LITECOIN, [
+        "moves a bitcoin: link on a shared-format testnet address to bitcoin-testnet",
+        "keeps the open chain when the link scheme already matches it",
+    ], { wholeFile: true }),
+    ...pins('test/unit/routes/Send.rbfCapability.test.jsx', PARITY_H1, [
+        "is off and disabled on Dogecoin with no stored fee entry",
+        "stays off on Dogecoin when a stored entry says rbfByDefault true",
+    ]),
+    ...pins('test/unit/routes/Send.sharedRules.test.jsx', MULTI_SEND_MEMOS, [
+        "puts Send-specific help on recipient and amount fields and uses AmountField for added rows",
+    ]),
+    ...pins('test/unit/routes/Send.spentCoinsRefresh.test.jsx', LITECOIN, [
+        "reads the balance again when the wallet refused the send before signing",
+        "reads the balance again when the node refused the send over spent coins",
+    ], { wholeFile: true }),
+    ...pins('test/unit/routes/Settings.adsSummary.test.jsx', PARITY_H15, [
+        "shows the per-transaction amount in the display currency",
+        "shows the same line while testnet is active",
+        "shows off when the per-transaction amount is none",
+    ], { wholeFile: true }),
+    ...pins('test/unit/routes/Settings.directPages.test.jsx', PARITY_H15, [
+        "g-backup /^Publish labels on-chain/ opens on its form with no intro button and no Cancel",
+        "g-backup /^Restore contacts/ opens on its form with no intro button and no Cancel",
+        "the backup-publish page does not repeat its title in a section heading",
+        "the backup-restore page does not repeat its title in a section heading",
+        "maps every cataloged setting on a row-list page to a row that exists",
+        "\"donation\" surfaces the Automatic Donations row on Network and Fees",
+    ]),
+    ...pins('test/unit/routes/Settings.directPages.test.jsx', BRANDING, [
+        "links the full license externally and Back returns from About to Settings",
+    ]),
+    ...pins('test/unit/routes/Settings.groupRows.test.jsx', PARITY_H15, [
+        "lays Advanced out under one Developer heading and opens each developer tool directly",
+        "dims Developer options while Developer mode is off, with no badge and no chevron",
+        "opens Developer options once Developer mode is on, with its switches and choice inline",
+        "resolves the retired Regtest networks and Custom networks pages to Test Networks",
+        "opens a network page from its id and the faucet with its own header",
+    ]),
+    ...pins('test/unit/routes/Settings.hardwareBackupRows.test.jsx', PARITY_H15, [
+        "keeps every row on a software wallet",
+    ]),
+    ...pins('test/unit/routes/Settings.loading.test.jsx', PARITY_H15, [
+        "renders the ads sub-page through the shared Settings template",
+    ]),
+    ...pins('test/unit/routes/Settings.mobile.test.jsx', PARITY_H15, [
+        "keeps the donation page and onboarding choices readable without forced word breaks",
+        "renders the ads section without a fixed-width overflow",
+        "keeps destructive actions rendered in narrow sections",
+    ]),
+    ...pins('test/unit/routes/Settings.networkPage.test.jsx', PARITY_H15, [
+        "leaves the Fee strategy and Automatic donations rows as they were",
+    ]),
+    ...pins('test/unit/routes/Settings.privacyInline.test.jsx', PARITY_H15, [
+        "is About first, then eight groups under Account and Preferences",
+        "opens the donations page for the old Donations group",
+    ]),
+    ...pins('test/unit/routes/Settings.privacySummary.test.jsx', PARITY_H15, [
+        "shows the default-on switches on when nothing is stored for them",
+        "reads the stored on state of the switches that default off",
+    ]),
+    ...pins('test/unit/routes/Settings.search.test.jsx', PARITY_H15, [
+        "omits redundant inline descriptions and keeps useful ones compact",
+        "finds \"donation\" as Automatic Donations under Network and Fees",
+        "exposes the donation drilldown as the Network and Fees page",
+    ]),
+    ...pins('test/unit/routes/sharedFormFieldHelp.test.jsx', PARITY_H10, [
+        "Create order: Network tip carries the line that used to sit under the field",
+    ]),
+    ...pins('test/unit/routes/SharedListDirectory.test.jsx', LITECOIN, [
+        "renders one unavailable line for each failed chain",
+    ]),
+    ...pins('test/unit/routes/SignatureForms.inputHandling.test.jsx', LITECOIN, [
+        "shows the complete selected address and updates it with the signing network",
+        "accepts wrapped base64 and verifies against the selected network",
+    ]),
+    ...pins('test/unit/routes/sleep_form_chain_picker.test.jsx', LITECOIN, [
+        "retargets the locked address and address picker when the network changes",
+    ]),
+    ...pins('test/unit/routes/SleepForm.addressLockState.test.jsx', BRANDING, [
+        "refuses an address that is already locked until a later block",
+        "refuses an address that is locked for good",
+        "refuses at sign time when another surface locked the address after review",
+    ]),
+    ...pins('test/unit/routes/StakeNew.lanes.test.jsx', LITECOIN, [
+        "opens contract staking for a wallet with only a Litecoin address and keeps validator staking closed",
+    ]),
+    ...pins('test/unit/routes/SwapDetail.test.jsx', EXPLORERS, [
+        "shows Actions first and chosen, every action one ActionList row",
+        "holds the expiry, network, owner, transaction and lists under Details",
+    ]),
+    ...pins('test/unit/routes/SweepForm.helpTips.test.jsx', PARITY_H6, [
+        "gives From and Destination address a help button on the label, and the lone memo none",
+    ]),
+    ...pins('test/unit/routes/SweepForm.refusalInView.test.jsx', PARITY_H6, [
+        "focuses and scrolls to the form status when the memo holds a separator",
+    ]),
+    ...pins('test/unit/routes/TokenAdminForm.interactions.test.jsx', PARITY_H2, [
+        "doesn't offer already-locked supply and description flags again",
+        "requires a fresh lock confirmation after going back",
+        "keeps the irreversible warning in confirmation instead of above the lock flags",
+    ]),
+    ...pins('test/unit/routes/TokenAdminForm.lockState.test.jsx', PARITY_H2, [
+        "loads the preset token state at once: locked on and disabled, the rest togglable",
+        "keeps every toggle disabled while the state loads",
+        "shows the standard error and keeps toggles disabled when the read fails",
+        "with every lock on: all toggles stay fixed and the enabled action composes nothing",
+        "switching token reloads its state and resets the toggles",
+        "submits only the newly turned-on locks",
+    ], { wholeFile: true }),
+    ...pins('test/unit/routes/TokenAdminForm.networkFaults.test.jsx', PARITY_H2, [
+        "renders the lock state the record reports and composes only new locks",
+    ]),
+    ...pins('test/unit/routes/TokenAdminForm.screenReview.test.jsx', PARITY_H2, [
+        "shows seven lock switches whose item icon stays the same when the switch flips",
+    ]),
+    ...pins('test/unit/routes/TokenAdminForm.sharedBlockList.test.jsx', HIDDEN_VIEW, [
+        "falls back to ManageToken onAccessLists",
+    ]),
+    ...pins('test/unit/routes/TokenDetail.content.test.jsx', EXPLORERS, [
+        "has exactly four tabs and names the attesting project in Details",
+        "shows project ownership, collection relations, and guarded HTML navigation",
+    ]),
+    ...pins('test/unit/routes/TokenDetail.keyboard.test.jsx', HIDDEN_VIEW, [
+        "reaches and activates quick actions in their visual order",
+    ]),
+    ...pins('test/unit/routes/TokenDetail.manageToken.test.jsx', HIDDEN_VIEW, [
+        "renders and navigates for a wallet that only holds the tick",
+    ]),
+    ...pins('test/unit/routes/TokenDetail.tisRender.test.jsx', EXPLORERS, [
+        "renders every structured Details field as inert issuer text",
+    ]),
+    ...pins('test/unit/routes/tokenRecordDrift.review.test.jsx', PARITY_H3, [
+        "Mint stops when LOCK_MINT lands after the form opened",
+        "Mint goes through when the token did not move",
+    ]),
+    ...pins('test/unit/routes/TradeOwnerActionForm.review.test.jsx', PARITY_H10, [
+        "renders From, its own section, Memo, then Speed and Fees at the bottom",
+        "sends a typed memo as MEMO, trimmed, to compose and to the signing flow",
+        "refuses a memo the network would refuse, opening Memo and composing nothing",
+    ]),
+    ...pins('test/unit/settings/backupFormPages.layout.test.jsx', PARITY_H15, [
+        "'backup-publish' is a plain form page: notice, fields, then the button, with no wrapping card",
+        "'backup-restore' is a plain form page: notice, fields, then the button, with no wrapping card",
+        "titles the restore page with a short Title Case title and keeps the full name in its notice",
+    ]),
+    ...pins('test/unit/settings/formFrame.test.jsx', PARITY_H15, [
+        "frames Automatic Donations as a form page: no inline flat style, the form frame mode",
+        "backup-publish follows the same form frame",
+        "backup-restore follows the same form frame",
+    ]),
+    ...pins('test/unit/settings/LanguageNetworkFees.u57.test.jsx', PARITY_H1, [
+        "never names the chain in the unsupported fee-bump line",
+    ]),
+    ...pins('test/unit/settings/networkFeesPages.layout.test.jsx', PARITY_H1, [
+        "keeps a network with no fee bump explained in its tip, not under the switch",
+    ]),
+    ...pins('test/unit/shared/displayPrefs.test.jsx', BRANDING, [
+        "renders one short action sentence and links to live docs",
+        "renders one short message sentence and links to live docs",
+        "renders one short psbt sentence and links to live docs",
+    ]),
+    ...pins('test/unit/shared/utils/memoLimit.test.jsx', PARITY_H6, [
+        "uses the shared optional state and network limit on every input",
+    ]),
+    ...pins('test/unit/shared/utils/memoLimit.test.jsx', PARITY_H20, [
+        "uses the same UTF-16 units as its refusal",
+    ]),
+    ...pins('test/unit/ui/ChainPicker.accessibleName.test.jsx', LITECOIN, [
+        "distinguishes two pickers on one screen, which is the cross-chain case",
+        "lists every network with its ticker and kind and closes on Escape without a change",
+    ]),
+    ...pins('test/unit/ui/formFieldHelp.test.js', PARITY_H6, [
+        "draws a memo alone in its Memo section through MemoSection, with no label or tip",
+    ]),
+    ...pins('test/unit/ui/NetworkPicker.test.jsx', LITECOIN, [
+        "renders one icon row per network and marks the current row",
     ]),
 ]);
 

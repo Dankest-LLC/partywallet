@@ -764,7 +764,7 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
             />
             {/* PartyWallet fork seam: expose feed value, fee fraction, and timestamp. */}
             <Input
-                label="Feed value"
+                label={t('party.broadcast.feedValue')}
                 help="Numeric value published by this feed. Keep -1 for a text-only announcement."
                 value={feedValue}
                 error={feedValueError || undefined}
@@ -776,7 +776,7 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
                 autoComplete="off"
             />
             <Input
-                label="Fee fraction"
+                label={t('party.broadcast.feeFraction')}
                 help="Share of bets paid to the feed operator, from 0 to 1. Use 0 for no feed fee."
                 value={feeFraction}
                 error={feeFractionError || undefined}
@@ -788,7 +788,7 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
                 autoComplete="off"
             />
             <Input
-                label="Timestamp"
+                label={t('party.broadcast.timestamp')}
                 help="Date and time attached to the broadcast. It defaults to the current local time."
                 type="datetime-local"
                 value={timestampInput}

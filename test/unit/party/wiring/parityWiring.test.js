@@ -8,10 +8,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { registry as registryLib } from '@xchain-wallet/core';
 
-import {
-    ACTION_ENTRY_DEFS,
-    buildActionEntries,
-} from '../../../../packages/core/src/shared/actionEntries.js';
+import { buildActionEntries } from '../../../../packages/core/src/shared/actionEntries.js';
 import { ROUTE_REGISTRY } from '../../../../packages/core/src/shared/routeRegistry.js';
 import { orderExpirationLimit } from '../../../../packages/core/src/shared/components/expirationChoice.jsx';
 import { deepLinkRoute } from '../../../../packages/desktop/renderer/deepLinkRoute.js';
@@ -50,7 +47,16 @@ describe('FreeWallet parity wiring', () => {
     });
 
     it('uses protocol-accurate menu descriptions for audited actions', () => {
-        const descriptions = Object.fromEntries(ACTION_ENTRY_DEFS.map((entry) => [
+        const handler = () => {};
+        const entries = buildActionEntries({
+            onSweep: handler,
+            onLock: handler,
+            onBroadcast: handler,
+            onCreateDispenser: handler,
+            onCreateOrder: handler,
+            onMyOrders: handler,
+        });
+        const descriptions = Object.fromEntries(entries.map((entry) => [
             entry.id,
             entry.description,
         ]));

@@ -162,7 +162,11 @@ export function loadScreenNamespaces(dir) {
     let names;
     try {
         names = readdirSync(directory, { withFileTypes: true })
-            .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
+            .filter((entry) => (
+                entry.isFile()
+                && entry.name.endsWith('.js')
+                && entry.name !== 'zz-missing-keys-probe.test-only.js'
+            ))
             .map((entry) => entry.name)
             .sort();
     } catch (error) {
@@ -181,10 +185,13 @@ export function loadScreenNamespaces(dir) {
 
 let screenNamespaces;
 try {
-    screenNamespaces = loadScreenNamespaces(import.meta.glob('./screens/*.js', {
-        eager: true,
-        import: 'default',
-    }));
+    screenNamespaces = loadScreenNamespaces(import.meta.glob(
+        ['./screens/*.js', '!./screens/zz-missing-keys-probe.test-only.js'],
+        {
+            eager: true,
+            import: 'default',
+        },
+    ));
 } catch (_error) {
     screenNamespaces = loadScreenNamespaces(new URL('./screens/', import.meta.url));
 }

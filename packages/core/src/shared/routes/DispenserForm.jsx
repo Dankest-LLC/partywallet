@@ -2467,10 +2467,11 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                                     autoCorrect="off"
                                     spellCheck={false}
                                 />
+                                {/* PartyWallet fork seam: Translate the fiat oracle field. */}
                                 {oracleAddress.trim() ? (
                                     <Input
                                         id="dispenser-fiat-amount"
-                                        label="Fiat amount per fill"
+                                        label={t('party.dispenser.fiatAmountPerFill')}
                                         placeholder="12.34"
                                         help="Fiat price per fill quoted by this oracle. The protocol stores it in cents."
                                         inputMode="decimal"
