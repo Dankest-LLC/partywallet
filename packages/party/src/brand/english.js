@@ -4,6 +4,16 @@
 
 export const PARTY_PRODUCT_NAME = 'PartyWallet';
 
+export const PARTY_CONFIRM_MESSAGES = Object.freeze({
+    'party.confirm.assets': 'Assets',
+    'party.confirm.destinationAddress': 'Destination address',
+    'party.confirm.destinationOutput': 'Destination output',
+    'party.confirm.outpoint': 'Outpoint',
+    'party.confirm.quantity': 'Quantity',
+    'party.confirm.returnsToOwningAddress': 'Returns to owning address',
+    'party.confirm.token': 'Token',
+});
+
 export const PARTY_ORDER_MESSAGES = Object.freeze({
     'party.createOrder.dogepartyMinimum': 'DOGE amount must be at least 1 DOGE.',
     'party.createOrder.protocolDefaultBlocks': 'Protocol default ({blocks} blocks)',

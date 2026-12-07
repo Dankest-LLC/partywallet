@@ -570,7 +570,10 @@ export function decodedFacts({ decoded, sentence, name = '', address = null, rec
     const facts = [];
     details.forEach((detail, index) => {
         const label = String(detail?.label || '').trim();
-        const value = String(detail?.value ?? '').trim();
+        const rawValue = String(detail?.value ?? '').trim();
+        // PartyWallet fork seam: Translate fork-owned decoded labels only at the display boundary.
+        const displayLabel = detail?.labelKey ? t(detail.labelKey, undefined, label) : reviewLabel(label);
+        const value = detail?.valueKey ? t(detail.valueKey, undefined, rawValue) : rawValue;
         if (!label) return;
         if (kind === 'other') {
             facts.push({
@@ -600,7 +603,7 @@ export function decodedFacts({ decoded, sentence, name = '', address = null, rec
         }
         facts.push({
             key: `decoded-${index}`,
-            label: reviewLabel(label),
+            label: displayLabel,
             value,
             address: ADDRESS_LABEL.test(label) && !/\s/.test(bare) && bare.length >= 20,
         });

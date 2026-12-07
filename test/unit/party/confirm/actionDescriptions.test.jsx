@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ConfirmStandard } from '../../../../packages/core/src/shared/components/ConfirmStandard.jsx';
+import { registerLocale, setLocale } from '../../../../packages/core/src/i18n/index.js';
+import es from '../../../../packages/core/src/i18n/locales/es/index.js';
 import {
     confirmHeadline,
     confirmStatus,
@@ -153,11 +155,17 @@ const CASES = [
             inputs: [{ txid: TXID, vout: 2 }],
             outputs: [{ address: DESTINATION, value: 1200n }],
         },
-        expected: ['Move attached assets to a UTXO', 'To', `Outpoint${OUTPOINT}`],
+        expected: [
+            'Move attached assets to a UTXO', `Outpoint${OUTPOINT}`,
+            `Destination address${DESTINATION}`,
+        ],
     },
 ];
 
-afterEach(cleanup);
+afterEach(async () => {
+    cleanup();
+    await setLocale('en');
+});
 
 describe('PartyWallet confirmation descriptions', () => {
     it.each(CASES)('renders $actionData.action details without an unknown-action status', (entry) => {
@@ -198,9 +206,6 @@ describe('PartyWallet confirmation descriptions', () => {
         expect(screen.queryByTestId('confirm-action-code')).toBeNull();
         const rendered = screen.getByTestId('confirm-modal').textContent;
         for (const value of entry.expected) expect(rendered).toContain(value);
-        if (entry.actionData.action === 'MOVETOUTXO') {
-            expect(screen.getByTestId('confirm-address')).toHaveAttribute('title', DESTINATION);
-        }
     });
 
     it.each([
@@ -265,6 +270,132 @@ describe('PartyWallet confirmation descriptions', () => {
         expect(partyConfirmMismatchError(inspected.reason)).toMatchObject({
             code: 'PARTY_CONFIRM_MISMATCH',
             detail: inspected.reason,
+        });
+    });
+
+    it('refuses a move-to-UTXO compose response with a different destination', () => {
+        const inspected = inspectPartyConfirmAction({
+            actionData: {
+                action: 'MOVETOUTXO',
+                params: { UTXO: OUTPOINT, DESTINATION },
+            },
+            request: { utxo: OUTPOINT, destination: DESTINATION },
+            decodedAction: {
+                type: 'movetoutxo',
+                source: OUTPOINT,
+                destination: 'bcrt1qforgeddestination00000000000000000000000',
+            },
+            transaction: {
+                inputs: [{ txid: TXID, vout: 2 }],
+                outputs: [{ address: DESTINATION, value: 1200n }],
+            },
+        });
+
+        expect(inspected).toMatchObject({
+            ok: false,
+            reason: expect.stringContaining('Destination address differs'),
+        });
+    });
+
+    it('describes an implicit detach destination as returning to the owning address', () => {
+        const inspected = inspectPartyConfirmAction({
+            actionData: { action: 'DETACH', params: { UTXO: OUTPOINT } },
+            request: { utxo: OUTPOINT },
+            decodedAction: { type: 'detach', destination: null },
+            transaction: { inputs: [{ txid: TXID, vout: 2 }], outputs: [] },
+        });
+
+        expect(inspected).toMatchObject({
+            ok: true,
+            decoded: {
+                details: expect.arrayContaining([
+                    expect.objectContaining({
+                        label: 'Destination address',
+                        value: 'Returns to owning address',
+                    }),
+                ]),
+            },
+        });
+    });
+
+    it('localizes the UTXO confirmation labels at the rendered-facts boundary', async () => {
+        registerLocale('es', es);
+        await setLocale('es');
+        const inspected = inspectPartyConfirmAction({
+            actionData: { action: 'DETACH', params: { UTXO: OUTPOINT } },
+            request: { utxo: OUTPOINT },
+            decodedAction: { type: 'detach', destination: null },
+            transaction: { inputs: [{ txid: TXID, vout: 2 }], outputs: [] },
+        });
+        const facts = decodedFacts({
+            decoded: inspected.decoded,
+            sentence: inspected.decoded.summary,
+            kind: 'review',
+        });
+
+        expect(facts).toEqual(expect.arrayContaining([
+            expect.objectContaining({ label: 'Punto de salida', value: OUTPOINT }),
+            expect.objectContaining({
+                label: 'Dirección de destino',
+                value: 'Vuelve a la dirección del propietario',
+            }),
+        ]));
+    });
+
+    describe.each(['counterparty', 'dogeparty'])('%s subasset issuance validation', (protocol) => {
+        const request = {
+            asset: 'A1234567890123456789.child',
+            quantity: 100n,
+            divisible: false,
+        };
+
+        it.each([
+            ['PARENT.child', 'PARENT', 'child'],
+            ['A1234567890123456789.child', 'A1234567890123456789', 'child'],
+        ])('accepts decoded parent and child identity for %s', (
+            requestedAsset, asset, subassetLongname,
+        ) => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: { action: 'ISSUE', params: { TICK: requestedAsset } },
+                request: { ...request, asset: requestedAsset },
+                decodedAction: {
+                    type: 'issuance',
+                    asset,
+                    subassetLongname,
+                    quantity: 100n,
+                    divisible: false,
+                },
+                transaction: { inputs: [], outputs: [] },
+                protocol,
+            });
+
+            expect(inspected).toMatchObject({
+                ok: true,
+                decoded: {
+                    summary: `Issue ${requestedAsset}`,
+                    details: expect.arrayContaining([{ label: 'Token', value: requestedAsset }]),
+                },
+            });
+        });
+
+        it.each([
+            ['parent', 'A9999999999999999999', 'child'],
+            ['child long name', 'A1234567890123456789', 'forged'],
+        ])('refuses a forged %s', (_field, asset, subassetLongname) => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: { action: 'ISSUE', params: { TICK: request.asset } },
+                request,
+                decodedAction: {
+                    type: 'issuance', asset, subassetLongname, quantity: 100n, divisible: false,
+                },
+                transaction: { inputs: [], outputs: [] },
+                protocol,
+            });
+
+            expect(inspected).toMatchObject({
+                ok: false,
+                reason: expect.stringContaining('Subasset long name differs'),
+            });
         });
     });
 

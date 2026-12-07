@@ -44,6 +44,15 @@ function comparable(value) {
     return text(value);
 }
 
+function detail(labelKey, label, value, valueKey) {
+    return {
+        label,
+        labelKey,
+        value,
+        ...(valueKey ? { valueKey } : {}),
+    };
+}
+
 function decimalFromAtomic(value, divisible) {
     const raw = comparable(value);
     if (!/^\d+$/.test(raw) || !divisible) return raw;
@@ -141,9 +150,10 @@ function requireOptionalMatch(actual, expected, field) {
 
 function requireInput(transaction, outpoint) {
     const wanted = text(outpoint).toLowerCase();
-    const present = (transaction?.inputs || [])
-        .some((input) => `${text(input?.txid).toLowerCase()}:${input?.vout}` === wanted);
-    if (!present) throw new Error('UTXO differs from the composed transaction inputs');
+    const input = (transaction?.inputs || [])
+        .find((candidate) => `${text(candidate?.txid).toLowerCase()}:${candidate?.vout}` === wanted);
+    if (!input) throw new Error('UTXO differs from the composed transaction inputs');
+    return `${text(input.txid)}:${input.vout}`;
 }
 
 function outputAddress(output, network, protocol = 'counterparty') {
@@ -189,8 +199,17 @@ function validateFairminter(decoded, request) {
     requireOptionalMatch(decoded.divisible, request.divisible, 'Divisibility');
 }
 
+function issuanceAsset(decoded) {
+    const suffix = text(decoded.subassetLongname);
+    return suffix ? `${text(decoded.asset)}.${suffix}` : decoded.asset;
+}
+
 function validateIssuance(decoded, request, transaction, network, protocol) {
-    requireMatch(decoded.asset, request.asset, 'Asset');
+    requireMatch(
+        issuanceAsset(decoded),
+        request.asset,
+        text(decoded.subassetLongname) ? 'Subasset long name' : 'Asset',
+    );
     requireMatch(decoded.quantity, request.quantity, 'Quantity');
     requireMatch(decoded.divisible, request.divisible, 'Divisibility');
     requireOptionalMatch(decoded.lock, request.lock, 'Supply lock');
@@ -239,17 +258,19 @@ function validateAttach(decoded, request, transaction, network) {
 }
 
 function validateDetach(decoded, request, transaction) {
-    requireInput(transaction, request.utxo);
+    const source = requireInput(transaction, request.utxo);
     requireMatch(decoded.destination, request.destination ?? null, 'Destination address');
+    return { ...decoded, source };
 }
 
 function validateMoveToUtxo(decoded, request, transaction, network) {
-    requireInput(transaction, request.utxo);
-    requireOptionalMatch(decoded.source, request.utxo, 'UTXO');
-    requireOptionalMatch(decoded.destination, request.destination, 'Destination address');
-    const output = destinationOutput(transaction, request.destination, network);
+    const source = requireInput(transaction, request.utxo);
+    requireMatch(decoded.source, request.utxo, 'UTXO');
+    requireMatch(decoded.destination, request.destination, 'Destination address');
+    const output = destinationOutput(transaction, decoded.destination, network);
     if (!output) throw new Error('Destination differs from the composed transaction outputs');
     requireOptionalMatch(output.value, request.utxo_value, 'Destination output value');
+    return { ...decoded, source };
 }
 
 function validateCoinpay(decoded, request) {
@@ -305,10 +326,11 @@ function descriptionFor(actionData, decoded, request, confirmationData, expected
     const action = text(actionData?.action).toUpperCase();
     const params = actionData?.params || {};
     if (action === 'ISSUE' || action === 'MINT') {
+        const asset = issuanceAsset(decoded);
         return {
-            summary: `${action === 'MINT' ? 'Mint' : 'Issue'} ${decoded.asset}`,
+            summary: `${action === 'MINT' ? 'Mint' : 'Issue'} ${asset}`,
             details: [
-                { label: 'Token', value: decoded.asset },
+                { label: 'Token', value: asset },
                 {
                     label: 'Quantity',
                     value: decimalFromAtomic(decoded.quantity, decoded.divisible === true),
@@ -375,9 +397,13 @@ function descriptionFor(actionData, decoded, request, confirmationData, expected
         return {
             summary: `Attach ${quantity} ${asset} to a UTXO`,
             details: [
-                { label: 'Token', value: asset },
-                { label: 'Quantity', value: quantity },
-                { label: 'Destination output', value: comparable(decoded.destinationVout ?? 0) },
+                detail('party.confirm.token', 'Token', asset),
+                detail('party.confirm.quantity', 'Quantity', quantity),
+                detail(
+                    'party.confirm.destinationOutput',
+                    'Destination output',
+                    comparable(decoded.destinationVout ?? 0),
+                ),
             ],
         };
     }
@@ -388,9 +414,16 @@ function descriptionFor(actionData, decoded, request, confirmationData, expected
                 ? `Detach ${balances[0]} from a UTXO`
                 : 'Detach assets from a UTXO',
             details: [
-                ...(balances.length > 0 ? [{ label: 'Assets', value: balances.join(', ') }] : []),
-                { label: 'Outpoint', value: request.utxo },
-                { label: 'Destination address', value: request.destination || 'Signing address' },
+                ...(balances.length > 0
+                    ? [detail('party.confirm.assets', 'Assets', balances.join(', '))]
+                    : []),
+                detail('party.confirm.outpoint', 'Outpoint', decoded.source),
+                detail(
+                    'party.confirm.destinationAddress',
+                    'Destination address',
+                    decoded.destination || 'Returns to owning address',
+                    decoded.destination ? null : 'party.confirm.returnsToOwningAddress',
+                ),
             ],
         };
     }
@@ -410,8 +443,8 @@ function descriptionFor(actionData, decoded, request, confirmationData, expected
     return {
         summary: 'Move attached assets to a UTXO',
         details: [
-            { label: 'Outpoint', value: request.utxo },
-            { label: 'Destination', value: request.destination },
+            detail('party.confirm.outpoint', 'Outpoint', decoded.source),
+            detail('party.confirm.destinationAddress', 'Destination address', decoded.destination),
         ],
     };
 }
@@ -464,9 +497,11 @@ export function inspectPartyConfirmAction({
                 ...decoded,
                 destinationVout: validateAttach(decoded, request, transaction, network),
             };
-        } else if (action === 'DETACH') validateDetach(decoded, request, transaction);
+        } else if (action === 'DETACH') {
+            described = validateDetach(decoded, request, transaction);
+        }
         else if (action === 'BTCPAY' || action === 'COINPAY') validateCoinpay(decoded, request);
-        else validateMoveToUtxo(decoded, request, transaction, network);
+        else described = validateMoveToUtxo(decoded, request, transaction, network);
         return {
             ok: true,
             decoded: {
