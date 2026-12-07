@@ -14,8 +14,6 @@ import '../../i18n/locales/en/actionsMenu.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
 import { useWalletMode } from '../hooks/useWalletMode.js';
 import { ActionList, ActionListItem } from '../components/ActionList.jsx';
-// PartyWallet fork seam: Remove unsafe action destinations by view id.
-import { isPartyViewVisible } from '../../../../party/src/visibility/index.js';
 
 const SIGNER_ACTION_IDS = new Set(['sign-psbt', 'sign-message', 'verify-signature']);
 
@@ -70,7 +68,7 @@ export const ENTRY_ICON = {
  * Entries are passed in as a prop so each host (popup, web) can choose
  * which items to surface and wire each one to its own sub-route.
  *
- * @typedef {{ id: string, targetView?: string, label: string, description?: string, group?: string, groupLabel?: string, onSelect?: () => void, disabled?: boolean, disabledReason?: string }} ActionEntry
+ * @typedef {{ id: string, label: string, description?: string, group?: string, groupLabel?: string, onSelect?: () => void, disabled?: boolean, disabledReason?: string }} ActionEntry
  *
  * @param {object} props
  * @param {ActionEntry[]} props.entries
@@ -81,8 +79,6 @@ export function ActionsMenu({ entries, onBack }) {
     const { isSignerMode } = useWalletMode();
     const variant = screenVariantFor(shell);
     const visibleEntries = entries.filter((entry) => {
-        // PartyWallet fork seam: validate menu aliases against their destination route.
-        if (!isPartyViewVisible(entry.targetView || entry.id)) return false;
         if (isSignerMode && !SIGNER_ACTION_IDS.has(entry.id)) return false;
         return typeof entry.onSelect === 'function'
             || (entry.disabled === true && Boolean(entry.disabledReason));

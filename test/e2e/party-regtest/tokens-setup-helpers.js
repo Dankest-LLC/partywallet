@@ -32,11 +32,6 @@ export async function openAction(party, action, visibleField) {
     const { page } = party;
     if (visibleField && await visibleField(page).isVisible().catch(() => false)) return;
     await leaveResult(page);
-    if (action === 'Issue token') {
-        // All actions omits Issue token (NEW-ISSUE-MENU), so open it from the menu's Create a token row.
-        await ui.openMenuItem(page, 'Create a token');
-        return;
-    }
     await ui.openMenuItem(page, 'All actions');
     await expect(actionButton(page, action)).toBeVisible({ timeout: 60_000 });
     await actionButton(page, action).click();

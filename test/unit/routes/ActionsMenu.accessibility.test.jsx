@@ -87,6 +87,21 @@ describe('ActionsMenu navigation semantics', () => {
         expect(onSwap).toHaveBeenCalledTimes(1);
     });
 
+    it('does not filter an armed Issue token entry a second time by its menu id', () => {
+        const onIssue = vi.fn();
+        mount([{
+            id: 'issue',
+            label: 'Issue token',
+            description: 'Choose a token template.',
+            group: 'tokens',
+            groupLabel: 'Tokens',
+            onSelect: onIssue,
+        }]);
+
+        fireEvent.click(screen.getByRole('button', { name: /^Issue token/ }));
+        expect(onIssue).toHaveBeenCalledOnce();
+    });
+
     it.each([
         ['Counterparty', 'bitcoin-mainnet', EXPECTED_COUNTERPARTY_ACTION_IDS],
         ['Dogeparty', 'dogecoin-mainnet', EXPECTED_DOGEPARTY_ACTION_IDS],

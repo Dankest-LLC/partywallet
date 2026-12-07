@@ -389,7 +389,7 @@ export const ACTION_GROUPS = Object.freeze([
  *   the menu instead of rendering a button that does nothing.
  * @param {{ pairsTrezor?: boolean, chainId?: string | null }} [capabilities]
  *   What this host can do, where a capability changes the copy.
- * @returns {{ id: string, targetView?: string, label: string, description: string, group: string, groupLabel: string, onSelect: () => void }[]}
+ * @returns {{ id: string, label: string, description: string, group: string, groupLabel: string, onSelect: () => void }[]}
  */
 export function buildActionEntries(handlers = {}, capabilities = {}) {
     const { pairsTrezor = false, chainId = null } = capabilities;
@@ -402,8 +402,6 @@ export function buildActionEntries(handlers = {}, capabilities = {}) {
         .filter(({ def }) => def)
         .map(({ def, group }) => ({
             id: def.id,
-            // PartyWallet fork seam: retain the destination for the final render guard.
-            targetView: def.targetView,
             label: t(def.labelKey),
             description: def.id === 'pair-signer' && !pairsTrezor
                 ? t(
