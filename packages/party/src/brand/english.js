@@ -8,6 +8,10 @@ export const PARTY_ADDRESS_MESSAGES = Object.freeze({
     'party.address.watchOnlyCannotSign': 'This address is watch-only, so it cannot sign transactions.',
 });
 
+export const PARTY_ACTION_MESSAGES = Object.freeze({
+    'party.actions.moveToUtxo': 'Move to UTXO',
+});
+
 export const PARTY_CONFIRM_MESSAGES = Object.freeze({
     'party.confirm.assets': 'Assets',
     'party.confirm.destinationAddress': 'Destination address',

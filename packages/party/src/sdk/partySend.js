@@ -619,51 +619,54 @@ export function createPartySendService({ config, query, customServer, broadcastS
             fetch: fetch ?? globalThis.fetch.bind(globalThis),
             rbf: options.rbf,
         });
+        const psbtRawTransaction = unsignedTransaction(psbt);
+        const psbtTransaction = parsedTransaction(psbtRawTransaction);
         const carrier = partyCarrierPlan(
-            parsedTransaction(composed.rawtransaction).outputs,
+            psbtTransaction.outputs,
             config.protocol,
             { sourcePublicKey: options.publicKey },
         );
         const actionString = carrier?.actionString ?? null;
-        if (actionString) {
-            let confirmation = config.protocol === 'counterparty'
-                ? inspectPartyConfirmAction({
-                    actionData: options.actionData,
-                    request: confirmationRequest(options.actionData?.action, request),
-                    rawtransaction: composed.rawtransaction,
-                    transaction: parsedTransaction(composed.rawtransaction),
-                    network: config.networkKind === 'regtest' ? 'regtest' : config.network,
-                    protocol: config.protocol,
-                    confirmationData,
-                    expectedOutputs,
-                    nativeAsset: config.nativeAsset,
-                })
-                : null;
-            if (config.protocol === 'dogeparty' && method === 'btcpay') {
-                confirmation = inspectPartyConfirmAction({
-                    actionData: options.actionData,
-                    request,
-                    decodedAction: { type: 'btcpay', orderMatchId: request.order_match_id },
-                    confirmationData,
-                    expectedOutputs,
-                    nativeAsset: config.nativeAsset,
-                });
-            }
-            if (config.protocol === 'dogeparty'
-                && ['broadcast', 'dividend', 'issuance', 'dispenser'].includes(method)) {
-                confirmation = inspectPartyConfirmAction({
-                    actionData: options.actionData,
-                    request: confirmationRequest(options.actionData?.action, request),
-                    rawtransaction: composed.rawtransaction,
-                    transaction: parsedTransaction(composed.rawtransaction),
-                    network: config.networkKind === 'regtest' ? 'regtest' : config.network,
-                    protocol: config.protocol,
-                    confirmationData,
-                    expectedOutputs,
-                    nativeAsset: config.nativeAsset,
-                });
-            }
-            intents.set(actionString, { actionData: options.actionData, confirmation });
+        let confirmation = config.protocol === 'counterparty'
+            ? inspectPartyConfirmAction({
+                actionData: options.actionData,
+                request: confirmationRequest(options.actionData?.action, request),
+                rawtransaction: psbtRawTransaction,
+                transaction: psbtTransaction,
+                network: config.networkKind === 'regtest' ? 'regtest' : config.network,
+                protocol: config.protocol,
+                confirmationData,
+                expectedOutputs,
+                nativeAsset: config.nativeAsset,
+            })
+            : null;
+        if (config.protocol === 'dogeparty' && method === 'btcpay') {
+            confirmation = inspectPartyConfirmAction({
+                actionData: options.actionData,
+                request,
+                decodedAction: { type: 'btcpay', orderMatchId: request.order_match_id },
+                confirmationData,
+                expectedOutputs,
+                nativeAsset: config.nativeAsset,
+            });
+        }
+        if (config.protocol === 'dogeparty'
+            && ['broadcast', 'dividend', 'issuance', 'dispenser'].includes(method)) {
+            confirmation = inspectPartyConfirmAction({
+                actionData: options.actionData,
+                request: confirmationRequest(options.actionData?.action, request),
+                rawtransaction: psbtRawTransaction,
+                transaction: psbtTransaction,
+                network: config.networkKind === 'regtest' ? 'regtest' : config.network,
+                protocol: config.protocol,
+                confirmationData,
+                expectedOutputs,
+                nativeAsset: config.nativeAsset,
+            });
+        }
+        if (actionString) intents.set(actionString, { actionData: options.actionData, confirmation });
+        else if (confirmation?.ok === false) {
+            throw partyConfirmMismatchError(confirmation.reason);
         }
         return {
             psbt,
@@ -675,6 +678,12 @@ export function createPartySendService({ config, query, customServer, broadcastS
             networkFeeSats: composed.btc_fee ?? composed.doge_fee ?? null,
             request,
             composed,
+            partyParsed: confirmation?.ok === true ? {
+                ok: true,
+                action: options.actionData.action,
+                params: options.actionData.params,
+                partyDecoded: confirmation.decoded,
+            } : null,
         };
     };
 

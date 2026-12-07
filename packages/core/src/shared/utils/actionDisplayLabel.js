@@ -28,6 +28,8 @@ const DISPLAY_MAP = /** @type {Record<string, string>} */ ({
     RECEIVE: t("uri.intent.receive", {}, "Receive"),
     ISSUE: t("screen.actionDisplayLabel.ISSUE", {}, "Issue"),
     MINT: t("screen.actionDisplayLabel.MINT", {}, "Mint"),
+    // PartyWallet fork seam: Name Counterparty's no-carrier UTXO move in confirmation fallbacks.
+    MOVETOUTXO: t("party.actions.moveToUtxo", {}, "Move to UTXO"),
     DESTROY: t("screen.actionDisplayLabel.DESTROY", {}, "Destroy"),
     SWEEP: t("screen.actionDisplayLabel.SWEEP", {}, "Sweep"),
     DISPENSER: t("screen.actionDisplayLabel.DISPENSER", {}, "Dispenser"),

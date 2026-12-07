@@ -309,8 +309,14 @@ function validateDetach(decoded, request, transaction) {
 function validateMoveToUtxo(decoded, request, transaction, network) {
     const source = requireInput(transaction, request.utxo);
     requireMatch(decoded.source, request.utxo, 'UTXO');
-    requireAddressMatch(decoded.destination, request.destination, 'Destination address');
-    const output = destinationOutput(transaction, decoded.destination, network);
+    const outputs = transaction?.outputs || [];
+    const indexedOutput = Number.isSafeInteger(decoded.destinationVout)
+        ? outputs[decoded.destinationVout]
+        : null;
+    const decodedDestination = text(decoded.destination)
+        || outputAddress(indexedOutput, network);
+    requireAddressMatch(decodedDestination, request.destination, 'Destination address');
+    const output = indexedOutput || destinationOutput(transaction, decodedDestination, network);
     if (!output) throw new Error('Destination differs from the composed transaction outputs');
     requireOptionalMatch(output.value, request.utxo_value, 'Destination output value');
     return { ...decoded, source, destination: request.destination };

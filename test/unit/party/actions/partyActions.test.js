@@ -11,7 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultRegistry } from '../../../../packages/core/src/registry/index.js';
 import { buildExpectedOutputs, checkOutputSet } from '../../../../packages/core/src/flows/confirmChecks.js';
+import { composeActionForConfirm } from '../../../../packages/core/src/flows/composeActionForConfirm.js';
 import { composeForConfirm } from '../../../../packages/core/src/flows/composeForConfirm.js';
+import { confirmHeadline } from '../../../../packages/core/src/shared/utils/confirmStandardModel.js';
+import { actionDisplayLabel } from '../../../../packages/core/src/shared/utils/actionDisplayLabel.js';
 import { adaptXChainSDK } from '../../../../packages/core/src/sdk/defaultFactory.js';
 import { SDKRegistry } from '../../../../packages/core/src/sdk/SDKRegistry.js';
 import { SoftwareSigner } from '../../../../packages/core/src/signers/SoftwareSigner.js';
@@ -665,6 +668,98 @@ describe('PartyWallet action routing and capability gates', () => {
         );
         expect(transaction.ins.every((input) => input.sequence === 0xffff_fffd)).toBe(true);
         expect(calls.some((url) => url.pathname.endsWith('/compose/broadcast'))).toBe(true);
+    });
+
+    it('keeps the captured no-carrier move-to-UTXO intent in the Advanced form confirm envelope', async () => {
+        const payment = bitcoin.payments.p2wpkh({
+            pubkey: Buffer.from(PUBLIC_KEY, 'hex'),
+            network: bitcoin.networks.testnet,
+        });
+        const previousTx = new bitcoin.Transaction();
+        previousTx.addInput(Buffer.alloc(32), 0xffff_ffff);
+        previousTx.addOutput(payment.output, 100_000);
+        const movePsbt = new bitcoin.Psbt({ network: bitcoin.networks.testnet });
+        movePsbt.addInput({
+            hash: previousTx.getId(),
+            index: 0,
+            witnessUtxo: { script: payment.output, value: 100_000 },
+        });
+        movePsbt.addOutput({ address: payment.address, value: 2_000 });
+        movePsbt.addOutput({ address: payment.address, value: 96_746 });
+        const rawtransaction = movePsbt.data.globalMap.unsignedTx.toBuffer().toString('hex');
+        const moveOutpoint = `${previousTx.getId()}:0`;
+        const moveDestination = payment.address;
+        vi.stubGlobal('fetch', vi.fn(async () => json({ result: {
+            rawtransaction,
+            psbt: movePsbt.toBase64(),
+            btc_in: 100_000,
+            btc_out: 2_000,
+            btc_change: 96_746,
+            btc_fee: 1_254,
+            data: null,
+            name: 'move',
+        } })));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'bitcoin-testnet',
+            explorerUrl: 'https://counterparty.example',
+        });
+        sdk.wallet.getBitcoinNetwork = () => ({ dustThreshold: 546 });
+        sdk.wallet.decomposePsbt = vi.fn(() => ({
+            inputs: [{ value: 100_000 }],
+            outputs: [
+                { address: moveDestination, value: 2_000, scriptType: 'p2wpkh' },
+                { address: moveDestination, value: 96_746, scriptType: 'p2wpkh' },
+            ],
+        }));
+        const actionData = { action: 'MOVETOUTXO', params: {
+            VERSION: '0',
+            UTXO: moveOutpoint,
+            DESTINATION: moveDestination,
+            UTXO_VALUE: '2000',
+        } };
+        const confirmArgs = {
+            vault: { settings: { get: async () => ({ ads: { enabled: false, perChain: {} } }) } },
+            chainRegistry: defaultRegistry(),
+            sdkRegistry: { get: () => sdk },
+            chainId: 'bitcoin-testnet',
+            actionData,
+            encoderOpts: {
+                pubkey: PUBLIC_KEY,
+                change: moveDestination,
+                payFeeInNativeCoin: true,
+            },
+            source: moveDestination,
+            ownAddresses: [moveDestination],
+        };
+        const composed = await composeActionForConfirm(confirmArgs);
+        const head = confirmHeadline({
+            actionName: composed.action,
+            decoded: composed.decoded,
+            sourceAddress: moveDestination,
+            chainName: 'Bitcoin Testnet',
+        });
+
+        expect(composed.actionString).toBe(null);
+        expect(composed.decoded).toMatchObject({
+            summary: 'Move attached assets to a UTXO',
+            details: expect.arrayContaining([
+                expect.objectContaining({ label: 'Outpoint', value: moveOutpoint }),
+                expect.objectContaining({ label: 'Destination address', value: moveDestination }),
+            ]),
+        });
+        expect(head.sentence).toBe('Move attached assets to a UTXO');
+        expect(actionDisplayLabel(composed.action)).toBe('Move to UTXO');
+        await expect(composeActionForConfirm({
+            ...confirmArgs,
+            actionData: {
+                ...actionData,
+                params: { ...actionData.params, DESTINATION: CP_DISPENSER },
+            },
+        })).rejects.toMatchObject({
+            code: 'PARTY_CONFIRM_MISMATCH',
+            message: 'PartyWallet refused the transaction because its protocol data does not match the action you entered.',
+            detail: expect.stringContaining('Destination address differs'),
+        });
     });
 
     it('routes a fair mint through the shared confirm composer', async () => {

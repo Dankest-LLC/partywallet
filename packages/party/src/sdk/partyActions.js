@@ -1065,5 +1065,6 @@ export async function composePartyActionForConfirm({ sdk, actionData, encoderOpt
         releaseEncoderInputs: undefined,
         encoderOpts,
         compression: null,
+        partyParsed: composed.partyParsed ?? null,
     };
 }

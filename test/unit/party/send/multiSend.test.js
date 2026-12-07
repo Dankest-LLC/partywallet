@@ -45,6 +45,7 @@ const COUNTERPARTY_SOURCE = counterpartySend.request.source;
 const MPMA_SOURCE_KEY_HEX = Buffer.from(
     bitcoin.script.decompile(bitcoin.Transaction.fromHex(counterpartyMpma.rawHex).outs[0].script)[3],
 ).toString('hex');
+const MPMA_INPUT_COUNT = bitcoin.Transaction.fromHex(counterpartyMpma.rawHex).ins.length;
 
 function json(body, status = 200) {
     return new Response(JSON.stringify(body), {
@@ -72,6 +73,23 @@ function previousTransaction() {
     transaction.addInput(Buffer.alloc(32, 7), 0xffffffff);
     transaction.addOutput(SOURCE_PAYMENT.output, 10_000_000);
     return transaction;
+}
+
+function unsignedPsbt(rawTransaction) {
+    const transaction = bitcoin.Transaction.fromHex(rawTransaction);
+    const psbt = new bitcoin.Psbt({ network: bitcoin.networks.bitcoin });
+    psbt.setVersion(transaction.version);
+    psbt.setLocktime(transaction.locktime);
+    transaction.ins.forEach((input) => psbt.addInput({
+        hash: input.hash,
+        index: input.index,
+        sequence: input.sequence,
+    }));
+    transaction.outs.forEach((output) => psbt.addOutput({
+        script: output.script,
+        value: output.value,
+    }));
+    return psbt.toBase64();
 }
 
 function multiSendTransaction(previous, { extraOutput = false, carrierValue = 1_000_000 } = {}) {
@@ -202,7 +220,10 @@ describe('PartyWallet multi-send compose and signing', () => {
                 result: {
                     ...counterpartySend.response.result,
                     rawtransaction: counterpartyMpma.rawHex,
-                    lock_scripts: [`0014${'11'.repeat(20)}`],
+                    psbt: unsignedPsbt(counterpartyMpma.rawHex),
+                    inputs_values: Array(MPMA_INPUT_COUNT)
+                        .fill(counterpartySend.response.result.inputs_values[0]),
+                    lock_scripts: Array(MPMA_INPUT_COUNT).fill(`0014${'11'.repeat(20)}`),
                 },
             });
         }));

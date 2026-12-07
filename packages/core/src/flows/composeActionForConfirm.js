@@ -312,7 +312,10 @@ export async function composeActionForConfirm({
     // re-parse would be, and there is nothing else to read.
     let parsed = null;
     try {
-        parsed = composed.bareNativePayment
+        // PartyWallet fork seam: Preserve validated intent for protocol actions with no data carrier.
+        parsed = composed.partyParsed?.ok
+            ? composed.partyParsed
+            : composed.bareNativePayment
             ? { ok: true, action: actionData.action, params: actionData.params }
             : sdk.decoder.parse(composed.actionString);
     } catch {

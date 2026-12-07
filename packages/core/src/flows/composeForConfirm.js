@@ -145,6 +145,7 @@ function carriedPayloadOf(composedActionString, suppliedRawData, compression) {
  * @property {(() => Promise<any>)|undefined} releaseEncoderInputs  releases the encoder's held inputs, and the review claim on the donation queue, when this compose is abandoned; a function, so MessageHost swaps it for a releaseEncoderInputsToken before the result crosses sendMessage or IPC
  * @property {object} encoderOpts              the FINAL encoderOpts used to build the PSBT (fee + ADS folded in)
  * @property {{ compressed: boolean, data?: string, rawData?: string }|null} compression  the encoder's transparent-compression report for these bytes; NULL when it did not compress
+ * @property {object|null} [partyParsed]        PartyWallet fork seam: preserve a validated no-carrier protocol intent
  */
 
 /**

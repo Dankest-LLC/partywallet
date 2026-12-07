@@ -3,6 +3,7 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import {
+    PARTY_ACTION_MESSAGES,
     PARTY_ADDRESS_MESSAGES,
     PARTY_BRANDING_MESSAGES,
     PARTY_CONFIRM_MESSAGES,
@@ -12,6 +13,7 @@ import {
 
 // PartyWallet fork-only shared surfaces keep their copy outside upstream catalogs.
 export const PARTY_FORK_MESSAGES = Object.freeze({
+    ...PARTY_ACTION_MESSAGES,
     ...PARTY_ADDRESS_MESSAGES,
     ...PARTY_BRANDING_MESSAGES,
     ...PARTY_CONFIRM_MESSAGES,
@@ -85,6 +87,7 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.actions.fairMint': 'سكّ عادل',
         'party.actions.fairMintDescription': 'اسكك الرموز من مُنشئ سكّ عادل مفتوح على Counterparty.',
         'party.actions.fairMintUnavailable': 'السكّ العادل غير متاح على {protocol}.',
+        'party.actions.moveToUtxo': 'نقل إلى UTXO',
         'party.actions.resetSupply': 'إعادة ضبط المعروض',
         'party.actions.resetSupplyDescription': 'استبدل معروض رمز مميز غير مقفل تملكه.',
         'party.broadcast.feedValue': 'قيمة التغذية',
@@ -131,6 +134,7 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.actions.fairMint': 'Acuñación justa',
         'party.actions.fairMintDescription': 'Acuña desde un acuñador justo abierto de Counterparty.',
         'party.actions.fairMintUnavailable': 'La acuñación justa no está disponible en {protocol}.',
+        'party.actions.moveToUtxo': 'Mover a UTXO',
         'party.actions.resetSupply': 'Restablecer suministro',
         'party.actions.resetSupplyDescription': 'Sustituye el suministro de un token desbloqueado que posees.',
         'party.broadcast.feedValue': 'Valor del feed',
@@ -177,6 +181,7 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.actions.fairMint': 'フェアミント',
         'party.actions.fairMintDescription': 'Counterpartyの公開フェアミンターからミントします。',
         'party.actions.fairMintUnavailable': '{protocol}ではフェアミントを利用できません。',
+        'party.actions.moveToUtxo': 'UTXOへ移動',
         'party.actions.resetSupply': '供給量をリセット',
         'party.actions.resetSupplyDescription': '所有するロックされていないトークンの供給量を置き換えます。',
         'party.broadcast.feedValue': 'フィード値',
@@ -223,6 +228,7 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.actions.fairMint': '공정 민팅',
         'party.actions.fairMintDescription': '열려 있는 Counterparty 공정 민터에서 민팅합니다.',
         'party.actions.fairMintUnavailable': '{protocol}에서는 공정 민팅을 사용할 수 없습니다.',
+        'party.actions.moveToUtxo': 'UTXO로 이동',
         'party.actions.resetSupply': '공급량 재설정',
         'party.actions.resetSupplyDescription': '내가 소유한 잠금되지 않은 토큰의 공급량을 교체합니다.',
         'party.broadcast.feedValue': '피드 값',
@@ -269,6 +275,7 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.actions.fairMint': 'Cunhagem justa',
         'party.actions.fairMintDescription': 'Cunhe por meio de um cunhador justo aberto da Counterparty.',
         'party.actions.fairMintUnavailable': 'A cunhagem justa não está disponível na {protocol}.',
+        'party.actions.moveToUtxo': 'Mover para UTXO',
         'party.actions.resetSupply': 'Redefinir oferta',
         'party.actions.resetSupplyDescription': 'Substitua a oferta de um token desbloqueado que você possui.',
         'party.broadcast.feedValue': 'Valor do feed',
@@ -315,6 +322,7 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.actions.fairMint': 'Справедливый минт',
         'party.actions.fairMintDescription': 'Выпустить токены через открытый справедливый минтер Counterparty.',
         'party.actions.fairMintUnavailable': 'Справедливый минт недоступен в {protocol}.',
+        'party.actions.moveToUtxo': 'Переместить в UTXO',
         'party.actions.resetSupply': 'Сбросить предложение',
         'party.actions.resetSupplyDescription': 'Заменить предложение принадлежащего вам разблокированного токена.',
         'party.broadcast.feedValue': 'Значение фида',
@@ -361,6 +369,7 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.actions.fairMint': '公平铸造',
         'party.actions.fairMintDescription': '从开放的 Counterparty 公平铸造器中铸造。',
         'party.actions.fairMintUnavailable': '{protocol} 不支持公平铸造。',
+        'party.actions.moveToUtxo': '移动到 UTXO',
         'party.actions.resetSupply': '重置供应量',
         'party.actions.resetSupplyDescription': '替换您所拥有的未锁定代币的供应量。',
         'party.broadcast.feedValue': '数据源值',
