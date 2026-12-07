@@ -441,7 +441,7 @@ describe('createPartySdkFactory balance source', () => {
             balances: { confirmed: '0.0009', pending: '0.00001' },
         });
         utxos = { result: [{ value: 1, status: { confirmed: 'yes' } }] };
-        await expect(sdk.getAddress('bc1qwallet1')).rejects.toThrow('invalid balance row');
+        await expect(sdk.getAddress('bc1qwallet2')).rejects.toThrow('invalid balance row');
     });
 
     it('marks a malformed BTC read unavailable instead of manufacturing zero', async () => {
@@ -630,13 +630,17 @@ describe('createPartySdkFactory balance source', () => {
         });
 
         await sdk.getBalances('nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1');
+        await sdk.getBalances('nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1');
         await sdk.getAddress('nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1');
         await sdk.getStatus();
         await expect(sdk.encoder.broadcastTx('00', {
             source: 'nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1',
         })).resolves.toEqual({ txid: 'f'.repeat(64) });
+        await sdk.getBalances('nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1');
 
         expect(calls.some(({ url }) => url === 'https://regtest-dogeparty.example/custom/rpc/')).toBe(true);
+        expect(calls.filter(({ init }) => JSON.parse(String(init.body)).method === 'get_balances'))
+            .toHaveLength(2);
         const broadcast = calls.find(({ url }) => url === 'https://regtest-dogecoin.example/core');
         expect(JSON.parse(String(broadcast?.init.body))).toMatchObject({
             method: 'sendrawtransaction',

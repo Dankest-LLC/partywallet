@@ -4,11 +4,49 @@
 
 const RETRY_DELAYS_MS = Object.freeze([500, 1500, 4000]);
 const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
+const READ_CACHE_TTL_MS = 5_000;
 
 function requestMethod(input, init) {
     if (typeof init?.method === 'string') return init.method.toUpperCase();
     if (typeof Request !== 'undefined' && input instanceof Request) return input.method.toUpperCase();
     return 'GET';
+}
+
+function requestUrl(input) {
+    if (typeof input === 'string' || input instanceof URL) return String(input);
+    if (typeof Request !== 'undefined' && input instanceof Request) return input.url;
+    return String(input);
+}
+
+function readRequest(input, init) {
+    const method = requestMethod(input, init);
+    const url = requestUrl(input);
+    if (method === 'GET') return { key: `${method} ${url}`, searchText: url };
+    if (method !== 'POST' || typeof init?.body !== 'string') return null;
+    try {
+        const body = JSON.parse(init.body);
+        if (!body || typeof body !== 'object' || Array.isArray(body)
+            || typeof body.method !== 'string' || !/^get_[a-z0-9_]+$/i.test(body.method)) {
+            return null;
+        }
+        const semanticBody = { ...body };
+        delete semanticBody.id;
+        return {
+            key: `${method} ${url}\n${JSON.stringify(semanticBody)}`,
+            searchText: `${url}\n${init.body}`,
+        };
+    } catch {
+        return null;
+    }
+}
+
+function copyResponse(response) {
+    return typeof response?.clone === 'function' ? response.clone() : response;
+}
+
+function requestSignal(input, init) {
+    return init?.signal
+        ?? (typeof Request !== 'undefined' && input instanceof Request ? input.signal : undefined);
 }
 
 function retryAfterMs(response, now) {
@@ -46,12 +84,15 @@ export function createReadOnlyRetryFetch(fetchImpl, {
     sleep = wait,
     random = Math.random,
     now = Date.now,
+    cacheTtlMs = READ_CACHE_TTL_MS,
 } = {}) {
     if (typeof fetchImpl !== 'function') throw new TypeError('fetch is required');
-    return async function readOnlyRetryFetch(input, init) {
+    const cache = new Map();
+    const inFlight = new Map();
+
+    const fetchWithRetry = async (input, init) => {
         if (requestMethod(input, init) !== 'GET') return fetchImpl(input, init);
-        const signal = init?.signal
-            ?? (typeof Request !== 'undefined' && input instanceof Request ? input.signal : undefined);
+        const signal = requestSignal(input, init);
         let lastError;
         for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
             if (signal?.aborted) throw abortReason(signal);
@@ -71,4 +112,54 @@ export function createReadOnlyRetryFetch(fetchImpl, {
         }
         throw lastError;
     };
+
+    const readOnlyRetryFetch = (input, init) => {
+        const read = readRequest(input, init);
+        if (!read) return fetchImpl(input, init);
+        const signal = requestSignal(input, init);
+        if (signal?.aborted) return Promise.reject(abortReason(signal));
+
+        const currentTime = now();
+        for (const [key, entry] of cache) {
+            if (entry.expiresAt <= currentTime) cache.delete(key);
+        }
+        const cached = cache.get(read.key);
+        if (cached) return Promise.resolve(copyResponse(cached.response));
+
+        const pending = inFlight.get(read.key);
+        if (pending) return pending.promise.then(copyResponse);
+
+        const entry = { promise: null, searchText: read.searchText, invalidated: false };
+        entry.promise = fetchWithRetry(input, init).then((response) => {
+            if (!entry.invalidated && response?.ok === true && typeof response?.clone === 'function') {
+                cache.set(read.key, {
+                    response: response.clone(),
+                    searchText: read.searchText,
+                    expiresAt: now() + cacheTtlMs,
+                });
+            }
+            return response;
+        }).finally(() => {
+            if (inFlight.get(read.key) === entry) inFlight.delete(read.key);
+        });
+        inFlight.set(read.key, entry);
+        return entry.promise.then(copyResponse);
+    };
+
+    readOnlyRetryFetch.invalidateAddress = (address) => {
+        const text = String(address ?? '').trim();
+        if (!text) return;
+        const encoded = encodeURIComponent(text);
+        const matches = (searchText) => searchText.includes(text) || searchText.includes(encoded);
+        for (const [key, entry] of cache) {
+            if (matches(entry.searchText)) cache.delete(key);
+        }
+        for (const [key, entry] of inFlight) {
+            if (!matches(entry.searchText)) continue;
+            entry.invalidated = true;
+            inFlight.delete(key);
+        }
+    };
+
+    return readOnlyRetryFetch;
 }

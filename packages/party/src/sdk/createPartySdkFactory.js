@@ -428,10 +428,8 @@ function holderRow(raw, decimals, addressMapper = (value) => value) {
     return { ...raw, address: addressMapper(address), amount: String(amount) };
 }
 
-function createProtocolClient(config, timeout, customServer) {
+function createProtocolClient(config, timeout, customServer, fetch) {
     const options = Number.isInteger(timeout) && timeout > 0 ? { timeoutMs: timeout } : {};
-    // PartyWallet fork seam: Retry transient failures only for protocol query GET requests.
-    const fetch = createReadOnlyRetryFetch(globalThis.fetch?.bind(globalThis));
     if (config.protocol === 'counterparty') {
         return createCounterpartyQueryClient({
             servers: customServer ? [customServer] : config.defaultServers,
@@ -469,7 +467,9 @@ function createPartySdk(XChainSDKClass, options, config) {
     const broadcastServer = customPartyBroadcastServerFromOptions(network, options)
         ?? config.regtestCoreUrl
         ?? null;
-    const query = createProtocolClient(config, options.timeout, customServer);
+    // PartyWallet fork seam: Retry, deduplicate, and briefly cache protocol reads.
+    const queryFetch = createReadOnlyRetryFetch(globalThis.fetch?.bind(globalThis));
+    const query = createProtocolClient(config, options.timeout, customServer, queryFetch);
     const history = createPartyHistoryMethods(query, config.protocol);
     const markets = createPartyMarketMethods(query, config);
     const actionIntrospection = createPartyActionIntrospection(config.descriptor);
@@ -649,6 +649,17 @@ function createPartySdk(XChainSDKClass, options, config) {
     };
     const protocolHealth = () => protocolInfo().then(() => true);
 
+    const broadcastTx = async (txHex, metadata) => {
+        const result = await party.broadcast(txHex, metadata);
+        const source = String(metadata?.source ?? '').trim();
+        if (source) {
+            // PartyWallet fork seam: Invalidate address reads after a successful broadcast.
+            queryFetch.invalidateAddress(source);
+            queryFetch.invalidateAddress(party.protocolAddress(source));
+        }
+        return result;
+    };
+
     // Report the chain clock in block heights: protocol orders expire at a block, not a time.
     const chainClock = async () => {
         const info = await protocolInfo();
@@ -699,7 +710,7 @@ function createPartySdk(XChainSDKClass, options, config) {
         explorer,
         encoder: localSurface({
             ping: protocolHealth,
-            broadcastTx: (txHex, metadata) => party.broadcast(txHex, metadata),
+            broadcastTx,
         }, ['ping', 'broadcastTx'], 'encoder', network),
         decoder: party.decoder,
         hub: localSurface({ ping: protocolHealth }, ['ping'], 'hub', network),
