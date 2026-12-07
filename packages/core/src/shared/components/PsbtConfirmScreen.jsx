@@ -26,13 +26,16 @@
 
 import { Input } from '@xchain-wallet/core/ui';
 import { ConfirmActionModal } from './ConfirmActionModal.jsx';
-import { PsbtIntentPanel } from './PsbtIntentPanel.jsx';
+import {
+    barePsbtSendPresentation,
+    psbtHasProtocolCarrier,
+    PsbtIntentPanel,
+} from './PsbtIntentPanel.jsx';
 import { PanicPasswordGate, SigningReadyNote } from '../safety/PanicFreezeNotice.jsx';
 import { isUnreadableActionReason } from './psbtDecodeReasons.js';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/extension.js';
-import '../../i18n/locales/en/screens/pinned22.js';
 
 /**
  * The §5.5 fail-closed rule, as a pure predicate so it can be unit-tested
@@ -57,10 +60,11 @@ export function psbtRefusalReason({
     if (!spendsOwnInputs) return null;
     if (actionDecoded) return null;
     if (!isUnreadableActionReason(decodeReason)) return null;
+    // PartyWallet fork seam: Name protocol data without upstream product branding.
     return t(
-        'screen.pinned22.psbtRefusal',
+        'party.psbt.unreadableRefusal',
         undefined,
-        "This transaction spends from your wallet and carries XChain action data the wallet can't read. It won't sign what it can't show you. Turn on developer mode if you need to inspect and sign it anyway.",
+        "This transaction spends from your wallet and carries protocol action data the wallet can't read. It won't sign what it can't show you. Turn on developer mode if you need to inspect and sign it anyway.",
     );
 }
 
@@ -101,10 +105,15 @@ export function PsbtConfirmScreen({
     onPasswordChange,
     hintClassName,
 }) {
+    // PartyWallet fork seam: Present carrier-free PSBTs as native payments.
+    const hasProtocolCarrier = psbtHasProtocolCarrier(decomposed, decodeError);
+    const nativePayment = !decodedAction && decomposed && !hasProtocolCarrier
+        ? barePsbtSendPresentation({ decomposed, ownAddresses, chainDescriptor })
+        : null;
     const refusal = psbtRefusalReason({
         spendsOwnInputs,
-        actionDecoded: !!decodedAction,
-        decodeReason: decodeError,
+        actionDecoded: !!decodedAction || !hasProtocolCarrier,
+        decodeReason: hasProtocolCarrier ? decodeError : null,
         developerMode,
     });
 
@@ -135,8 +144,9 @@ export function PsbtConfirmScreen({
                     ownAddresses={ownAddresses}
                     signingAddress={signingAddress}
                     decodedAction={decodedAction}
-                    decodeError={decodeError}
+                    decodeError={hasProtocolCarrier ? decodeError : null}
                     chainDescriptor={chainDescriptor}
+                    nativePayment={nativePayment}
                 />
             )}
             credentialsReady={signerReady || password.length > 0}

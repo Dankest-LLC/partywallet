@@ -221,7 +221,7 @@ describe('§5.5 PsbtIntentPanel: shared confirmation intent', () => {
         // The signer reads plain words; the raw decoder code sits in the
         // collapsed technical details beside the alert, not inside it.
         expect(alert.textContent).not.toContain('P2SH_P2WSH_UNSUPPORTED');
-        expect(alert.textContent).toContain('cannot read yet');
+        expect(alert.textContent).toContain("can't read yet");
         const details = utils.getByTestId('psbt-action-undecoded-details');
         expect(details.textContent).toContain('P2SH_P2WSH_UNSUPPORTED');
         expect(alert.contains(details)).toBe(false);
@@ -241,8 +241,9 @@ describe('§5.5 PsbtIntentPanel: shared confirmation intent', () => {
             }));
             const alert = utils.getByTestId('psbt-action-undecoded');
             expect(alert.getAttribute('role')).toBe('alert');
+            // PartyWallet fork seam: Keep upstream product branding out of the warning.
             expect(messageText(alert)).toMatch(
-                /^The XChain action inside this transaction could not be read\.$/,
+                /^The protocol action inside this transaction could not be read\.$/,
             );
             expect(alert.textContent).not.toContain(decodeError);
             expect(utils.getByTestId('psbt-action-undecoded-details').textContent).toContain(decodeError);

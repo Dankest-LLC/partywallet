@@ -125,8 +125,9 @@ describe('§5.5 PsbtSignForm routes through the PSBT confirm variant', () => {
         expect(calls.some((c) => c.method === 'signPsbtUserInitiated')).toBe(false);
     });
 
-    async function drive(parseResult, { openConfirm = true } = {}) {
+    async function drive(parseResult, { openConfirm = true, chainId = CHAIN } = {}) {
         const { messaging, calls } = recordingMessaging({
+            getAddressesByChain: () => Promise.resolve({ [chainId]: [HD_ADDRESS] }),
             parsePsbtRequest: (args) => {
                 calls.push({ method: 'parsePsbtRequest', args });
                 return Promise.resolve(parseResult);
@@ -194,6 +195,11 @@ describe('§5.5 PsbtSignForm routes through the PSBT confirm variant', () => {
 
         expect(utils.queryByTestId('psbt-input')).toBeNull();
         expect(utils.queryByTestId('psbt-output')).toBeNull();
+        expect(utils.getByTestId('psbt-native-payment')).toHaveTextContent(recipientA);
+        expect(utils.getByTestId('psbt-native-payment')).toHaveTextContent('0.0012 BTC');
+        expect(utils.getByTestId('psbt-native-payment')).toHaveTextContent(recipientB);
+        expect(utils.getByTestId('psbt-native-payment')).toHaveTextContent('0.0002 BTC');
+        expect(utils.getByTestId('psbt-native-payment')).not.toHaveTextContent(OWN);
         expect(utils.getByTestId('confirm-sentence')).toHaveTextContent('Sign this transaction');
         expect(utils.getByTestId('confirm-network')).toHaveTextContent('Bitcoin');
         expect(calls.some((call) => call.method === 'signPsbtUserInitiated')).toBe(false);
@@ -282,6 +288,43 @@ describe('§5.5 PsbtSignForm routes through the PSBT confirm variant', () => {
             await drainMicrotasks();
         });
         expect(calls.find((c) => c.method === 'signPsbtUserInitiated')).toBeTruthy();
+    });
+
+    it('describes a bare regtest payment by destination, amount, and exact fee', async () => {
+        const destination = 'bcrt1qbarepaymentdestination0000000000000';
+        const { utils } = await drive({
+            decomposed: {
+                inputs: [{ address: OWN, value: 100_000_000 }],
+                outputs: [{ address: destination, value: 99_990_000 }],
+            },
+            action: null,
+            // The live Counterparty decoder returns no absence reason for this
+            // shape, so the host fallback reaches the route as DECODE_FAILED.
+            actionDecodeReason: 'DECODE_FAILED',
+        }, { chainId: 'bitcoin-regtest' });
+
+        expect(utils.queryByTestId('psbt-action-undecoded')).toBeNull();
+        expect(utils.getByTestId('psbt-native-payment')).toHaveTextContent(destination);
+        expect(utils.getByTestId('psbt-native-payment')).toHaveTextContent('0.9999 BTC');
+        expect(utils.getByTestId('psbt-native-payment')).toHaveTextContent('0.0001 BTC');
+    });
+
+    it('keeps the warning when an undecodable carrier output is present', async () => {
+        const { utils } = await drive({
+            decomposed: {
+                inputs: [{ address: OWN, value: 100_000_000 }],
+                outputs: [
+                    { address: OTHER, value: 99_990_000 },
+                    { address: null, value: 0, scriptPubKeyHex: '6a08434e545250525459' },
+                ],
+            },
+            action: null,
+            actionDecodeReason: 'DECODE_FAILED',
+        });
+
+        expect(utils.queryByTestId('psbt-native-payment')).toBeNull();
+        expect(utils.getByTestId('psbt-action-undecoded')).toHaveTextContent(/could not be read/i);
+        expect(utils.getByTestId('psbt-action-undecoded')).not.toHaveTextContent(/XChain/i);
     });
 
     it('REFUSES a wallet-spending PSBT whose action is present but unreadable', async () => {

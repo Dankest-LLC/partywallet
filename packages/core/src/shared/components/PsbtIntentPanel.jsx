@@ -29,7 +29,7 @@ import { formatWithThousands } from '../utils/amountFormat.js';
 import styles from './PsbtIntentPanel.module.css';
 import { t } from '../../i18n/index.js';
 import '../../i18n/locales/en/components.js';
-import '../../i18n/locales/en/screens/remainder.js';
+import '../../i18n/locales/en/screens/pinned09.js';
 import '../../i18n/locales/en/send.js';
 
 export function amountLabel(value, descriptor) {
@@ -81,7 +81,7 @@ export function barePsbtSendPresentation({ decomposed, ownAddresses, chainDescri
     const feeSats = exactNetworkFeeSats(decomposed);
     const feeAmount = feeSats === null ? null : formatNativeBaseUnits(feeSats, chainDescriptor);
     const feeText = feeSats === null ? null : amountLabel(feeSats, chainDescriptor);
-    if (feeAmount === null || feeText === null) return null;
+    // PartyWallet fork seam: Preserve payment details when the PSBT omits input values.
 
     if (recipients.length === 1) {
         const recipient = recipients[0];
@@ -90,7 +90,7 @@ export function barePsbtSendPresentation({ decomposed, ownAddresses, chainDescri
             actionName: 'SEND',
             decoded: {
                 summary: t(
-                    'screen.PsbtIntentPanel.sendSummary',
+                    'party.psbt.nativePaymentSummary',
                     { amount: shownAmount, ticker, to: recipient.to },
                     'Send {amount} {ticker} to {to}.',
                 ),
@@ -121,10 +121,26 @@ export function barePsbtSendPresentation({ decomposed, ownAddresses, chainDescri
     return {
         actionName: 'SEND',
         decoded: {
-            summary: `Send ${shownTotal} ${ticker} to ${recipients.length} recipients.`,
+            summary: t(
+                'party.psbt.nativePaymentManySummary',
+                { amount: shownTotal, ticker, count: recipients.length },
+                'Send {amount} {ticker} to {count} recipients.',
+            ),
             details: recipients.map((recipient, index) => ({
-                label: `Recipient ${index + 1}`,
-                value: `${formatWithThousands(recipient.amount) || recipient.amount} ${ticker} to ${recipient.to}`,
+                label: t(
+                    'party.psbt.recipientLabel',
+                    { number: index + 1 },
+                    'Recipient {number}',
+                ),
+                value: t(
+                    'party.psbt.recipientValue',
+                    {
+                        amount: formatWithThousands(recipient.amount) || recipient.amount,
+                        ticker,
+                        to: recipient.to,
+                    },
+                    '{amount} {ticker} to {to}',
+                ),
             })),
             warnings: [],
         },
@@ -139,6 +155,25 @@ export function barePsbtSendPresentation({ decomposed, ownAddresses, chainDescri
     };
 }
 
+const ABSENT_CARRIER_REASONS = new Set(['NO_OP_RETURN', 'NO_MAGIC_WORD']);
+
+/**
+ * Distinguish a missing action carrier from a carrier the protocol decoder
+ * could not understand. Generic decoder failure alone is not carrier evidence.
+ */
+export function psbtHasProtocolCarrier(decomposed, decodeError) {
+    // PartyWallet fork seam: Require carrier evidence before warning about protocol data.
+    if (ABSENT_CARRIER_REASONS.has(decodeError)) return false;
+    const outputCarrier = (decomposed?.outputs || []).some((output) => {
+        const script = String(output?.scriptPubKeyHex || '').toLowerCase();
+        return script.startsWith('6a')
+            || output?.scriptType === 'nulldata'
+            || output?.scriptType === 'op_return';
+    });
+    if (outputCarrier) return true;
+    return typeof decodeError === 'string' && decodeError !== 'DECODE_FAILED';
+}
+
 /**
  * The alert's first sentence for an action the wallet could not read. Names
  * the cause in plain words when the decoder's code has one, and otherwise
@@ -149,9 +184,24 @@ export function barePsbtSendPresentation({ decomposed, ownAddresses, chainDescri
  */
 function undecodedSentence(decodeError) {
     const why = describeUnreadableReason(decodeError);
-    return why
-        ? `The XChain action inside this transaction could not be read because ${why}.`
-        : 'The XChain action inside this transaction could not be read.';
+    const localizedWhy = why === 'the action is written in a form this wallet cannot read yet'
+        ? t('screen.SignApproval.unreadableReason.unsupportedForm')
+        : why === 'the action is a type or version this wallet does not recognize'
+            ? t('screen.SignApproval.unreadableReason.unknownType')
+            : why === 'the action data is malformed'
+                ? t('screen.SignApproval.unreadableReason.malformed')
+                : null;
+    return localizedWhy
+        ? t(
+            'party.psbt.unreadableActionBecause',
+            { reason: localizedWhy },
+            'The protocol action inside this transaction could not be read because {reason}.',
+        )
+        : t(
+            'party.psbt.unreadableAction',
+            undefined,
+            'The protocol action inside this transaction could not be read.',
+        );
 }
 
 /**
@@ -161,6 +211,7 @@ function undecodedSentence(decodeError) {
  * @param {string|null} [props.decodeError]       why the action decode failed / was punted
  * @param {string|null} [props.unavailableMessage] caller-facing reason the transaction is unavailable
  * @param {boolean} [props.loading]
+ * @param {{ decoded: {summary: string, details: Array<{label: string, value: string}>}, feeText: string|null } | null} [props.nativePayment]
  */
 export function PsbtIntentPanel({
     decomposed,
@@ -168,6 +219,7 @@ export function PsbtIntentPanel({
     decodeError = null,
     unavailableMessage = null,
     loading = false,
+    nativePayment = null,
 }) {
     if (loading) {
         return <p className={styles.actionIntent}>{t('components.psbtIntentPanel.decodingTransaction')}</p>;
@@ -186,6 +238,29 @@ export function PsbtIntentPanel({
         );
     }
 
+    if (nativePayment?.decoded?.summary) {
+        return (
+            <div className={styles.panel} data-testid="psbt-native-payment">
+                <p className={styles.actionIntent} data-testid="psbt-action-intent">
+                    {nativePayment.decoded.summary}
+                </p>
+                <dl className={styles.paymentFacts}>
+                    {(nativePayment.decoded.details || []).map((detail, index) => (
+                        <div className={styles.paymentFact} key={`${detail.label}:${index}`}>
+                            <dt>{detail.label}</dt>
+                            <dd>{detail.value}</dd>
+                        </div>
+                    ))}
+                    {nativePayment.feeText ? (
+                        <div className={styles.paymentFact} data-testid="psbt-native-fee">
+                            <dt>{t('send.networkFee')}</dt>
+                            <dd>{nativePayment.feeText}</dd>
+                        </div>
+                    ) : null}
+                </dl>
+            </div>
+        );
+    }
     if (decodedAction?.summary) {
         return (
             <div className={styles.panel} data-testid="psbt-intent-panel">

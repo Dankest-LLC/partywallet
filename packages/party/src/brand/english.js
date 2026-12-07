@@ -21,6 +21,13 @@ export const PARTY_CONFIRM_MESSAGES = Object.freeze({
     'party.confirm.quantity': 'Quantity',
     'party.confirm.returnsToOwningAddress': 'Returns to owning address',
     'party.confirm.token': 'Token',
+    'party.psbt.nativePaymentManySummary': 'Send {amount} {ticker} to {count} recipients.',
+    'party.psbt.nativePaymentSummary': 'Send {amount} {ticker} to {to}.',
+    'party.psbt.recipientLabel': 'Recipient {number}',
+    'party.psbt.recipientValue': '{amount} {ticker} to {to}',
+    'party.psbt.unreadableAction': 'The protocol action inside this transaction could not be read.',
+    'party.psbt.unreadableActionBecause': 'The protocol action inside this transaction could not be read because {reason}.',
+    'party.psbt.unreadableRefusal': "This transaction spends from your wallet and carries protocol action data the wallet can't read. It won't sign what it can't show you. Turn on developer mode if you need to inspect and sign it anyway.",
 });
 
 export const PARTY_ORDER_MESSAGES = Object.freeze({

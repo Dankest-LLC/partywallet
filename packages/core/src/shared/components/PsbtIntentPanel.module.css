@@ -16,6 +16,30 @@
     overflow-wrap: anywhere;
 }
 
+/* PartyWallet fork seam: List each native-payment destination and amount. */
+.paymentFacts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--xc-space-2);
+    margin: 0;
+}
+
+.paymentFact {
+    display: grid;
+    grid-template-columns: minmax(7rem, auto) minmax(0, 1fr);
+    gap: var(--xc-space-2);
+    font-size: var(--xc-text-sm);
+}
+
+.paymentFact dt {
+    color: var(--xc-text-muted);
+}
+
+.paymentFact dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
 /* Collapsed raw decoder code under the undecoded alert: there for support,
    kept out of the sentence a signer reads. */
 .details {
