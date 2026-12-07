@@ -136,6 +136,11 @@ export const dogepartyDescriptor = {
     defaultAmount: 1_000n,
     trigger: 2_500_000_000n,
   },
+  orderExpiration: {
+    defaultBlocks: 8_064,
+    maxBlocks: 129_600,
+    blockSeconds: 60,
+  },
   feeMinimum: 1_000_000n,
   dust: {
     regular: 1_000_000n,

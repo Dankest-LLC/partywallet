@@ -68,8 +68,6 @@ const XCHAIN_ALLOWLIST = Object.freeze({
     'screen.StakingForm.xchainAmount': 'XCHAIN is the protocol ticker on the hidden staking surface.',
     'screen.StakingForm.xchainAvailable': 'XCHAIN is the protocol ticker on the hidden staking surface.',
     'screen.StakingList.value0XCHAINReward': 'XCHAIN is the protocol reward ticker on the hidden staking surface.',
-    'settings.backup.saveTheWalletAddressesLabels': 'The .xchain-wallet backup suffix remains import compatible.',
-    'settings.backup.httpsExampleComMyBackup': 'The example shows the compatible .xchain-wallet backup suffix.',
     'settings.testNetworks.faucet.mint': 'XCHAIN is the test protocol token ticker.',
     'settings.testNetworks.faucet.mintLabel': 'XCHAIN is the test protocol token ticker.',
     'settings.testNetworks.faucet.mintLine': 'XCHAIN is the test protocol token ticker.',
@@ -77,6 +75,21 @@ const XCHAIN_ALLOWLIST = Object.freeze({
 });
 
 const XCHAIN_TEXT = /xchain|إكس تشين/iu;
+const FORBIDDEN_VISIBLE_BRANDING = /xchain|litecoin|\bLTC\b/iu;
+const BRANDING_COPY_KEYS = Object.freeze([
+    'party.migration.defaultWalletName',
+    'party.migration.encryptingWallet',
+    'party.migration.whyUpgrade',
+    'party.settings.backup.exportDescription',
+    'party.settings.backup.exampleUrl',
+]);
+const UPSTREAM_BRANDING_COPY_KEYS = Object.freeze([
+    'migration.defaultWalletName',
+    'migration.encryptingWallet',
+    'migration.whyUpgrade',
+    'settings.backup.saveTheWalletAddressesLabels',
+    'settings.backup.httpsExampleComMyBackup',
+]);
 
 afterEach(async () => {
     await setLocale('en');
@@ -114,6 +127,24 @@ describe('translated PartyWallet catalogs', () => {
                 expect(DICTIONARIES[locale][key], key)
                     .toBe(PARTY_FORK_TRANSLATIONS[locale][key]);
             }
+        },
+    );
+
+    it.each([['en', en], ...Object.entries(CATALOGS)])(
+        'keeps visible migration and backup branding out of %s',
+        (locale, catalog) => {
+            registerLocale(locale, catalog);
+            for (const key of BRANDING_COPY_KEYS) {
+                expect(DICTIONARIES[locale][key], key).toBeTypeOf('string');
+                expect(DICTIONARIES[locale][key], key).not.toMatch(FORBIDDEN_VISIBLE_BRANDING);
+            }
+            for (const key of UPSTREAM_BRANDING_COPY_KEYS) {
+                expect(DICTIONARIES[locale][key], key).not.toMatch(FORBIDDEN_VISIBLE_BRANDING);
+            }
+            expect(DICTIONARIES[locale]['party.settings.backup.exportDescription'])
+                .toContain('.partywallet');
+            expect(DICTIONARIES[locale]['party.settings.backup.exampleUrl'])
+                .toContain('.partywallet');
         },
     );
 

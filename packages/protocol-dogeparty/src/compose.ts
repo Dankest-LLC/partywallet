@@ -18,6 +18,7 @@ import {
 } from "./psbt.ts";
 import {
   DogepartyRpcClient,
+  DogepartyRpcError,
   type DogepartyRpcClientOptions,
 } from "./rpc.ts";
 
@@ -54,6 +55,29 @@ export interface DogepartyComposeClientOptions {
   readonly allowUnconfirmedInputs?: boolean;
   readonly disableUtxoLocks?: boolean;
   readonly signer?: DogepartySigner;
+}
+
+// PartyWallet fork seam: Preserve deterministic Dogeparty compose explanations like Counterparty.
+export class DogepartyComposeError extends Error {
+  readonly method: string;
+  readonly server?: string;
+  readonly status?: number;
+
+  constructor(
+    message: string,
+    options: {
+      readonly method: string;
+      readonly server?: string;
+      readonly status?: number;
+      readonly cause?: unknown;
+    },
+  ) {
+    super(message, options.cause === undefined ? undefined : { cause: options.cause });
+    this.name = "DogepartyComposeError";
+    this.method = options.method;
+    this.server = options.server;
+    this.status = options.status;
+  }
 }
 
 export interface DogepartyDecodedCompose<Action extends DogepartyComposeAction> {
@@ -271,6 +295,36 @@ function composeFeeQuote(
       });
 }
 
+const GENERIC_RPC_EXPLANATION = /^(?:internal|server)(?: rpc)? error$/i;
+
+function composeExplanation(value: unknown, seen = new Set<object>()): string | undefined {
+  if (typeof value === "string") {
+    const text = value.trim();
+    return text ? text.slice(0, 200) : undefined;
+  }
+  if (!value || typeof value !== "object" || seen.has(value)) return undefined;
+  seen.add(value);
+  const record = value as Record<string, unknown>;
+  const message = composeExplanation(record.message, seen);
+  const details = ["data", "detail", "reason", "error"]
+    .map((key) => composeExplanation(record[key], seen))
+    .find((entry) => entry && !GENERIC_RPC_EXPLANATION.test(entry));
+  if (!message || GENERIC_RPC_EXPLANATION.test(message)) return details ?? message;
+  return message;
+}
+
+function dogepartyComposeError(cause: unknown, method: string): unknown {
+  if (!(cause instanceof DogepartyRpcError) || cause.rpcError === undefined) return cause;
+  const message = composeExplanation(cause.rpcError);
+  if (!message) return cause;
+  return new DogepartyComposeError(message, {
+    method,
+    server: cause.server,
+    status: cause.status,
+    cause,
+  });
+}
+
 export class DogepartyComposeClient implements ComposeMethods {
   readonly #rpc: DogepartyRpcClient;
   readonly #fee: DogepartyFeeSelection;
@@ -418,7 +472,14 @@ export class DogepartyComposeClient implements ComposeMethods {
         "regular_dust_size",
       ),
     }) as ProtocolParams);
-    const result = await this.#rpc.call<unknown>(`create_${rpcAction}`, wireParams);
+    const method = `create_${rpcAction}`;
+    let result: unknown;
+    try {
+      result = await this.#rpc.call<unknown>(method, wireParams);
+    } catch (cause) {
+      // PartyWallet fork seam: Expose server compose refusals without RPC method prefixes.
+      throw dogepartyComposeError(cause, method);
+    }
     if (!result || typeof result !== "object" || Array.isArray(result)) {
       throw new TypeError(`create_${rpcAction} returned an invalid compose result`);
     }
@@ -437,7 +498,7 @@ export class DogepartyComposeClient implements ComposeMethods {
       params: wireParams,
       name: action,
       feeQuote,
-      decoded: { action, method: `create_${rpcAction}`, params: wireParams },
+      decoded: { action, method, params: wireParams },
     } as DogepartyComposeResult<Action>;
   }
 

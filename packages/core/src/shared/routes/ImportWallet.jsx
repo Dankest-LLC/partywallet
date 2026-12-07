@@ -89,6 +89,8 @@ import '../../i18n/locales/en/screens/g05.js';
 import '../../i18n/locales/en/screens/pinned23.js';
 
 const MIN_PASSWORD_LENGTH = 8;
+// PartyWallet fork seam: Accept new PartyWallet backups and legacy XChain backups during migration.
+const BACKUP_FILE_TYPES = ['.partywallet', '.xchain-wallet', 'application/json', '.json', 'text/plain', '.txt'];
 const ACCEPTED_WORD_COUNTS = [12, 15, 18, 21, 24];
 const BIP39_WORDS = new Set(englishWordlist);
 const COUNTERWALLET_WORDS = new Set(COUNTERWALLET_WORDLIST);
@@ -549,7 +551,7 @@ export function ImportWallet({
     // Backup file drop zone: the area, and the summary card that replaces it,
     // both take a dropped file the same way as a picked one.
     const backupDrop = useDropZone({
-        accept: ['.xchain-wallet', 'application/json', '.json', 'text/plain', '.txt'],
+        accept: BACKUP_FILE_TYPES,
         readAs: 'text',
         disabled: busy,
         onError: (message) => {

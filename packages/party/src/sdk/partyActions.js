@@ -7,8 +7,6 @@ import { PARTY_ORDER_EXPIRATION_BY_PROTOCOL } from '../fields/protocolFields.js'
 import { protocolToWalletAddress } from './addressForms.js';
 import { freeFairmintAmountRefusal } from './partyActionRefusals.js';
 
-const DEFAULT_ORDER_EXPIRATION = 8064;
-
 function partyUnsupported(action, message) {
     const error = new Error(message);
     error.code = 'PARTY_UNSUPPORTED';
@@ -420,11 +418,11 @@ function oracleDispenserFee(actionData, composed) {
 }
 
 function orderExpiration(value, now, config, action) {
-    if (value === undefined || value === '') return DEFAULT_ORDER_EXPIRATION;
-    const parsed = Number(value);
-    if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new TypeError('Order expiration is invalid');
     const limits = PARTY_ORDER_EXPIRATION_BY_PROTOCOL[config.protocol];
     if (!limits) throw partyUnsupported(action, 'Order expiration has no protocol limit');
+    if (value === undefined || value === '') return Math.min(limits.defaultBlocks, limits.capBlocks);
+    const parsed = Number(value);
+    if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new TypeError('Order expiration is invalid');
     const blocks = parsed > limits.capBlocks
         ? Math.ceil((parsed - Math.floor(now / 1000)) / limits.blockSeconds)
         : parsed;

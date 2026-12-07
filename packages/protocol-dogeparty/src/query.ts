@@ -457,6 +457,8 @@ export class DogepartyQueryClient implements QueryClient {
           url,
           {
             method: "POST",
+            // PartyWallet fork seam: Keep address-bound RPC reads out of shared browser caches.
+            cache: "no-store",
             headers: {
               authorization: this.#rpcAuthorization,
               "content-type": "application/json",

@@ -16,6 +16,7 @@ import {
     placeOrderExpirationPresets,
     PlaceOrderPanel,
 } from '../../../../packages/core/src/shared/components/PlaceOrderPanel.jsx';
+import { createOrderMinimumError } from '../../../../packages/core/src/shared/routes/CreateOrderForm.jsx';
 import {
     publishWalletModes,
     resetWalletModes,
@@ -110,6 +111,30 @@ describe('Dogeparty order limits', () => {
             tick2: 'BTC',
             size: '0.5',
             total: '0.5',
+        })).toBeNull();
+    });
+
+    it('applies the same DOGE minimum to either native leg of Create Order', () => {
+        expect(createOrderMinimumError({
+            chainId: 'dogecoin-regtest',
+            giveTick: 'PWXDPSVN',
+            getTick: 'DOGE',
+            giveAmount: '2',
+            getAmount: '0.5',
+        })).toBe('DOGE amount must be at least 1 DOGE.');
+        expect(createOrderMinimumError({
+            chainId: 'dogecoin-regtest',
+            giveTick: 'DOGE',
+            getTick: 'PWXDPSVN',
+            giveAmount: '0.5',
+            getAmount: '2',
+        })).toBe('DOGE amount must be at least 1 DOGE.');
+        expect(createOrderMinimumError({
+            chainId: 'bitcoin-regtest',
+            giveTick: 'PWCPSVN',
+            getTick: 'BTC',
+            giveAmount: '2',
+            getAmount: '0.5',
         })).toBeNull();
     });
 });

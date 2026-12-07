@@ -3,6 +3,7 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import { buildExpectedOutputs } from '../../../core/src/flows/confirmChecks.js';
+import { t } from '../../../core/src/i18n/index.js';
 import { CounterpartyComposeClient } from '../../../protocol-counterparty/src/compose.ts';
 import { CounterpartyBroadcastClient } from '../../../protocol-counterparty/src/broadcast.ts';
 import { DogepartyComposeClient } from '../../../protocol-dogeparty/src/compose.ts';
@@ -394,10 +395,22 @@ function approveRefusal(message, cause) {
 
 function composeRefusal(error) {
     const status = Number(error?.status);
-    if (error?.name !== 'CounterpartyComposeError'
-        || !Number.isInteger(status) || status < 400 || status >= 500) return error;
+    const counterpartyRefusal = error?.name === 'CounterpartyComposeError'
+        && Number.isInteger(status) && status >= 400 && status < 500;
+    const dogepartyRefusal = error?.name === 'DogepartyComposeError'
+        && (!Number.isInteger(status) || status < 500);
+    if (!counterpartyRefusal && !dogepartyRefusal) return error;
+    const message = String(error.message || '').trim();
+    if (!message) return error;
+    if (/\bno (?:spendable )?utxos?\b|\binsufficient doge\b/i.test(message)) {
+        return approveRefusal(t(
+            'party.compose.noFeeCoins',
+            {},
+            'This address has no coins to pay the network fee. Receive some first, or choose an address that holds coins.',
+        ), error);
+    }
     return approveRefusal(
-        String(error.message || 'Counterparty refused this action').trim(),
+        message,
         error,
     );
 }
@@ -565,7 +578,11 @@ export function createPartySendService({ config, query, customServer, broadcastS
                 signer: { kind: 'software', publicKey: options.publicKey },
                 ...(fetch ? { fetch } : {}),
             });
-            composed = await client[method](request);
+            try {
+                composed = await client[method](request);
+            } catch (error) {
+                throw composeRefusal(error);
+            }
         }
         const psbt = await hydratedPsbt(composed, {
             protocol: config.protocol,

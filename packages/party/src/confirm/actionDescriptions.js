@@ -5,6 +5,7 @@
 import { decodeCounterpartyTransaction } from '../../../protocol-counterparty/src/decoder/index.ts';
 import { scriptAddress } from '../../../protocol-counterparty/src/decoder/address.ts';
 import { decodeDogepartyTransaction } from '../../../protocol-dogeparty/src/decoder/index.ts';
+import { scriptAddress as dogepartyScriptAddress } from '../../../protocol-dogeparty/src/decoder/address.ts';
 import { PARTY_PRODUCT_NAME } from '../brand/english.js';
 
 const PARTY_CONFIRM_KINDS = Object.freeze({
@@ -145,14 +146,23 @@ function requireInput(transaction, outpoint) {
     if (!present) throw new Error('UTXO differs from the composed transaction inputs');
 }
 
-function outputAddress(output, network) {
+function outputAddress(output, network, protocol = 'counterparty') {
     if (text(output?.address)) return text(output.address);
-    return output?.scriptPubKey ? scriptAddress(output.scriptPubKey, network) : null;
+    if (!output?.scriptPubKey) return null;
+    return protocol === 'dogeparty'
+        ? dogepartyScriptAddress(output.scriptPubKey, network)
+        : scriptAddress(output.scriptPubKey, network);
 }
 
 function destinationOutput(transaction, destination, network) {
     return (transaction?.outputs || []).find((output) => (
         outputAddress(output, network) === destination
+    )) || null;
+}
+
+function firstAddressOutput(transaction, network, protocol) {
+    return (transaction?.outputs || []).find((output) => (
+        outputAddress(output, network, protocol) !== null
     )) || null;
 }
 
@@ -179,13 +189,24 @@ function validateFairminter(decoded, request) {
     requireOptionalMatch(decoded.divisible, request.divisible, 'Divisibility');
 }
 
-function validateIssuance(decoded, request) {
+function validateIssuance(decoded, request, transaction, network, protocol) {
     requireMatch(decoded.asset, request.asset, 'Asset');
     requireMatch(decoded.quantity, request.quantity, 'Quantity');
     requireMatch(decoded.divisible, request.divisible, 'Divisibility');
     requireOptionalMatch(decoded.lock, request.lock, 'Supply lock');
     requireOptionalMatch(decoded.reset, request.reset, 'Supply reset');
     requireOptionalMatch(decoded.description, request.description, 'Description');
+    if (text(request.transfer_destination)) {
+        requireMatch(
+            outputAddress(
+                firstAddressOutput(transaction, network, protocol),
+                network,
+                protocol,
+            ),
+            request.transfer_destination,
+            'Transfer destination',
+        );
+    }
 }
 
 function validateDispenser(decoded, request) {
@@ -425,7 +446,9 @@ export function inspectPartyConfirmAction({
             }));
         requireMatch(decoded.type, expectedType, 'Protocol action');
         let described = decoded;
-        if (action === 'ISSUE' || action === 'MINT') validateIssuance(decoded, request);
+        if (action === 'ISSUE' || action === 'MINT') {
+            validateIssuance(decoded, request, transaction, network, protocol);
+        }
         else if (action === 'DISPENSER') validateDispenser(decoded, request);
         else if (action === 'FAIRMINTER') validateFairminter(decoded, request);
         else if (action === 'FAIRMINT') {

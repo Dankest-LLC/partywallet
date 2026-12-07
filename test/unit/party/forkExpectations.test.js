@@ -14,7 +14,7 @@ describe('PartyWallet upstream expectation catalog', () => {
         )).map(([reason, entries]) => [reason, entries.length]));
 
         expect(new Set(keys).size).toBe(keys.length);
-        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(1502);
+        expect(PARTY_FORK_EXPECTATIONS).toHaveLength(1505);
         expect(counts).toEqual({
             'PartyWallet parity row H1 intentionally hides XChain fee controls and Dogecoin replace-by-fee.': 18,
             'PartyWallet parity row FX25 intentionally explains that Counterparty refuses issuance changes after a description lock.': 1,
@@ -56,6 +56,7 @@ describe('PartyWallet upstream expectation catalog', () => {
             'PartyWallet intentionally sources fork-only Counterparty fair mint and protocol memo copy outside upstream locale catalogs.': 1,
             'PartyWallet intentionally removes XChain-only protocol fee and dispenser address preferences unsupported by Counterparty and Dogeparty.': 14,
             'PartyWallet intentionally offers a separate protocol memo for each multi-send recipient.': 1,
+            'PartyWallet writes new backups with the .partywallet suffix while keeping legacy backups restorable.': 3,
         });
     });
 

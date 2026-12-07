@@ -19,12 +19,22 @@ import {
     useActionConfirmFlow,
 } from '../../../core/src/shared/hooks/useActionConfirmFlow.js';
 import { useMessaging, screenVariantFor } from '../../../core/src/shared/useMessaging.js';
+import { t } from '../../../core/src/i18n/index.js';
 import { getOpenFairMinters } from '../sdk/fairMinters.js';
+import { actionAvailableOnChain } from '../capabilities/actionCapabilities.js';
 
 const POSITIVE_DECIMAL = /^\d+(?:\.\d{1,8})?$/;
 
 function text(value) {
     return String(value ?? '').trim();
+}
+
+function firstText(row, fields) {
+    for (const field of fields) {
+        const value = text(row?.[field]);
+        if (value) return value;
+    }
+    return '';
 }
 
 function rowsOf(value) {
@@ -41,7 +51,7 @@ export function fairMinterAsset(row) {
 }
 
 export function fairMinterIsFree(row) {
-    const price = text(row?.price ?? row?.lot_price);
+    const price = firstText(row, ['price_normalized', 'lot_price_normalized', 'price', 'lot_price']);
     return price !== '' && /^0+(?:\.0+)?$/.test(price);
 }
 
@@ -75,7 +85,12 @@ function openFairMinters(value) {
 function minterLabel(row) {
     const asset = fairMinterAsset(row);
     if (fairMinterIsFree(row)) return `${asset}: free mint`;
-    const price = text(row?.price ?? row?.lot_price);
+    const price = firstText(row, ['price_normalized', 'lot_price_normalized', 'price', 'lot_price']);
+    const quantity = firstText(row, [
+        'quantity_by_price_normalized',
+        'lot_size_normalized',
+    ]);
+    if (price && quantity) return `${asset}: ${price} XCP / ${quantity} ${asset}`;
     return price ? `${asset}: ${price} XCP` : asset;
 }
 
@@ -133,7 +148,7 @@ export function FairMintForm({
         walletId,
         action: 'FAIRMINT',
         submitMethods: { software: 'advancedAction', hw: 'advancedActionHw' },
-        initialChainId: initialChainId?.startsWith('bitcoin-') ? initialChainId : undefined,
+        initialChainId,
         noAddressMessage: 'No Counterparty address is available for fair minting.',
     });
     const confirmFlow = useActionConfirmFlow({ messaging, walletId });
@@ -148,8 +163,9 @@ export function FairMintForm({
     const passwordRef = useRef('');
     passwordRef.current = password;
 
+    const fairMintAvailable = actionAvailableOnChain('fairmint', chainId);
     const counterpartyChainKey = chainsWithAddresses
-        .filter((id) => id.startsWith('bitcoin-'))
+        .filter((id) => actionAvailableOnChain('fairmint', id))
         .join('\u0000');
     const counterpartyChains = useMemo(
         () => (counterpartyChainKey ? counterpartyChainKey.split('\u0000') : []),
@@ -157,13 +173,7 @@ export function FairMintForm({
     );
 
     useEffect(() => {
-        if (counterpartyChains.length > 0 && !counterpartyChains.includes(chainId)) {
-            setChainId(counterpartyChains[0]);
-        }
-    }, [chainId, counterpartyChains, setChainId]);
-
-    useEffect(() => {
-        if (!chainId?.startsWith('bitcoin-') || !counterpartyChains.includes(chainId)) {
+        if (!fairMintAvailable || !counterpartyChains.includes(chainId)) {
             setMinters(null);
             setSelectedAsset('');
             return undefined;
@@ -197,7 +207,7 @@ export function FairMintForm({
                 }
             });
         return () => { cancelled = true; };
-    }, [chainId, counterpartyChains, loadFairMinters, messaging]);
+    }, [chainId, counterpartyChains, fairMintAvailable, loadFairMinters, messaging]);
 
     const selectedMinter = minters?.find((row) => fairMinterAsset(row) === selectedAsset) || null;
     const showQuantity = Boolean(selectedMinter && !fairMinterIsFree(selectedMinter));
@@ -207,7 +217,15 @@ export function FairMintForm({
         event.preventDefault();
         if (busy) return;
         setFormError(null);
-        if (!chainId?.startsWith('bitcoin-') || !fromAddress) {
+        if (!actionAvailableOnChain('fairmint', chainId)) {
+            setFormError(t(
+                'party.actions.fairMintUnavailable',
+                { protocol: 'Dogeparty' },
+                'Fair mint is not available on {protocol}.',
+            ));
+            return;
+        }
+        if (!fromAddress) {
             setFormError('Choose a Counterparty source address.');
             return;
         }
@@ -281,6 +299,27 @@ export function FairMintForm({
     }
 
     const header = <PageHeader nested title="Fair Mint" onBack={busy ? undefined : onBack} />;
+    if (chainId && !fairMintAvailable) {
+        const protocol = chainId.startsWith('dogecoin-')
+            ? 'Dogeparty'
+            : descriptor?.displayName || chainId;
+        return (
+            <Screen variant={variant} header={header}>
+                <FormPage
+                    label={t('party.actions.fairMint')}
+                    status={(
+                        <StatusMessage variant="error">
+                            {t(
+                                'party.actions.fairMintUnavailable',
+                                { protocol },
+                                'Fair mint is not available on {protocol}.',
+                            )}
+                        </StatusMessage>
+                    )}
+                />
+            </Screen>
+        );
+    }
     if (result) {
         return (
             <Screen variant={variant} header={header}>

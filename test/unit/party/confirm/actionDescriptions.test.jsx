@@ -30,6 +30,10 @@ const OUTPOINT = `${TXID}:2`;
 const DESTINATION = 'bcrt1qexampledestination000000000000000000000';
 const P2WPKH = Uint8Array.from([0, 20, ...new Uint8Array(20).fill(1)]);
 const OP_RETURN = Uint8Array.from([0x6a, 1, 1]);
+const p2pkh = (hash) => Uint8Array.from(
+    `76a914${hash}88ac`.match(/../g),
+    (pair) => Number.parseInt(pair, 16),
+);
 
 const CASES = [
     {
@@ -261,6 +265,76 @@ describe('PartyWallet confirmation descriptions', () => {
         expect(partyConfirmMismatchError(inspected.reason)).toMatchObject({
             code: 'PARTY_CONFIRM_MISMATCH',
             detail: inspected.reason,
+        });
+    });
+
+    describe.each([
+        {
+            protocol: 'counterparty',
+            network: 'testnet4',
+            destination: 'mq8YPv2QRKmak7WqKjZZWcN9yL5oxetmQW',
+            destinationScript: p2pkh('69742826bdc4fddbf8b995f5d4b7fcc185b5b0b9'),
+            dust: 330n,
+        },
+        {
+            protocol: 'dogeparty',
+            network: 'testnet',
+            destination: 'nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi',
+            destinationScript: p2pkh('2dec70d3b4a2da533de0a7377ffa3ae918412722'),
+            dust: 1_000_000n,
+        },
+    ])('$protocol issuance ownership transfer', ({
+        protocol, network, destination, destinationScript, dust,
+    }) => {
+        const request = {
+            asset: 'PWFIXTURE', quantity: 0n, divisible: true,
+            transfer_destination: destination,
+        };
+        const decodedAction = {
+            type: 'issuance', asset: 'PWFIXTURE', quantity: 0n, divisible: true,
+        };
+
+        it('refuses a forged compose response that transfers ownership elsewhere', () => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: { action: 'ISSUE', params: { TICK: 'PWFIXTURE', TRANSFER: destination } },
+                request,
+                decodedAction,
+                transaction: { inputs: [], outputs: [
+                    { scriptPubKey: p2pkh('01'.repeat(20)), value: dust },
+                    { value: 0n, scriptPubKey: OP_RETURN },
+                ] },
+                protocol,
+                network,
+            });
+
+            expect(inspected).toMatchObject({
+                ok: false,
+                reason: expect.stringContaining('Transfer destination differs'),
+            });
+            expect(partyConfirmMismatchError(inspected.reason)).toMatchObject({
+                code: 'PARTY_CONFIRM_MISMATCH',
+            });
+        });
+
+        it('accepts a compose response that transfers ownership as requested', () => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: { action: 'ISSUE', params: { TICK: 'PWFIXTURE', TRANSFER: destination } },
+                request,
+                decodedAction,
+                transaction: { inputs: [], outputs: [
+                    { scriptPubKey: destinationScript, value: dust },
+                    { value: 0n, scriptPubKey: OP_RETURN },
+                ] },
+                protocol,
+                network,
+            });
+
+            expect(inspected).toMatchObject({
+                ok: true,
+                decoded: {
+                    details: expect.arrayContaining([{ label: 'New owner', value: destination }]),
+                },
+            });
         });
     });
 

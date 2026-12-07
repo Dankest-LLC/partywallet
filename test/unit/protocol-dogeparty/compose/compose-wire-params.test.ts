@@ -2,12 +2,16 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { DogepartyComposeClient } from "../../../../packages/protocol-dogeparty/src/compose";
+import {
+  DogepartyComposeClient,
+  DogepartyComposeError,
+} from "../../../../packages/protocol-dogeparty/src/compose";
 import {
   DOGEPARTY_COMMON_ARGS,
   DOGEPARTY_COMPOSE_SIGNATURES,
   dogepartyWireParams,
 } from "../../../../packages/protocol-dogeparty/src/composeParams";
+import { DogepartyRpcError } from "../../../../packages/protocol-dogeparty/src/rpc";
 import type { DogepartyRpcClient } from "../../../../packages/protocol-dogeparty/src/rpc";
 
 const fixtureDirectory = new URL("../../../fixtures/dogeparty/", import.meta.url);
@@ -256,6 +260,35 @@ describe("DogepartyComposeClient wire params", () => {
       get_quantity: 5,
       expiration: 100,
       fee_required: 0,
+    });
+  });
+
+  it("exposes the server explanation from a compose RPC refusal", async () => {
+    const cause = new DogepartyRpcError("create_sweep returned JSON-RPC error: Server error", {
+      method: "create_sweep",
+      server: "https://fixture.example",
+      status: 200,
+      rpcError: {
+        code: -32000,
+        message: "Server error",
+        data: { message: "Insufficient DOGE at address DFixture" },
+      },
+    });
+    const rpc = {
+      call: vi.fn(async () => { throw cause; }),
+    } as unknown as DogepartyRpcClient;
+
+    const error = await new DogepartyComposeClient({ rpc })
+      .sweep({ source: "s", destination: "d", flags: 1 })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(DogepartyComposeError);
+    expect(error).toMatchObject({
+      name: "DogepartyComposeError",
+      message: "Insufficient DOGE at address DFixture",
+      method: "create_sweep",
+      server: "https://fixture.example",
+      status: 200,
     });
   });
 });

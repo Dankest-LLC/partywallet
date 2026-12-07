@@ -60,6 +60,10 @@ describe('Backup tab: empty', () => {
         expect(area).toHaveTextContent('Choose your backup file');
         expect(area).toHaveTextContent('or drop it here');
         const choose = screen.getByRole('button', { name: 'Choose File' });
+        expect(screen.getByLabelText('Backup file')).toHaveAttribute(
+            'accept',
+            '.partywallet,.xchain-wallet,application/json,.json,text/plain,.txt',
+        );
         expect(area.contains(choose)).toBe(true);
         expect(choose.className).toMatch(/success/);
 

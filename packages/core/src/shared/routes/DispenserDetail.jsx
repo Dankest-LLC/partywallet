@@ -491,13 +491,14 @@ export function DispenserDetail({
                 setHeldAddresses(onChain.map((a) => a.address).filter(Boolean));
                 setChainAddresses(onChain);
                 // Pre-populate the buyer-address picker with this wallet's
-                // HD addresses on the dispenser's chain. Non-HD (watch-
-                // only) addresses are filtered out because they can't
-                // sign. The default is the chain's active address, else
-                // the newest external address, as Send does.
+                // signing addresses on the dispenser's chain. The default
+                // is the chain's active address, else the newest external
+                // address, as Send does.
+                // PartyWallet fork seam: Admit imported-key buyers without admitting watch-only addresses.
                 const spendable = onChain.filter(
-                    (a) => a.source === 'hd'
-                        && externalIndexOf(a.derivationPath) !== null,
+                    (a) => a.source === 'imported-wif'
+                        || ((a.source === 'hd' || isHwSource(a))
+                            && externalIndexOf(a.derivationPath) !== null),
                 );
                 setBuyerAddresses(spendable);
                 if (spendable.length > 0) {

@@ -18,6 +18,8 @@ import { t } from '../i18n/index.js';
 import '../i18n/locales/en/walletMenu.js';
 // PartyWallet fork seam: Apply the fork allowlist before wallet gates.
 import { isPartyViewVisible } from '../../../party/src/visibility/index.js';
+// PartyWallet fork seam: apply protocol route capabilities before wallet gates.
+import { viewAvailableOnChain } from '../../../party/src/capabilities/actionCapabilities.js';
 
 /**
  * @typedef {'spendable' | 'dex' | 'vm' | 'btc' | 'governance'} WalletMenuGate
@@ -182,10 +184,11 @@ export const WALLET_TAB_BAR_IDS = Object.freeze(['home', 'send', 'receive', 'his
 
 /**
  * @param {WalletMenuRow} row
- * @param {{ isSignerMode?: boolean, hasDexSurface?: boolean, hasVmAddress?: boolean, hasBtcAddress?: boolean, hasGovernanceAddress?: boolean }} gates
+ * @param {{ isSignerMode?: boolean, hasDexSurface?: boolean, hasVmAddress?: boolean, hasBtcAddress?: boolean, hasGovernanceAddress?: boolean, chainId?: string | null }} gates
  */
 export function walletMenuRowVisible(row, gates = {}) {
     if (!isPartyViewVisible(row?.id)) return false;
+    if (!viewAvailableOnChain(row?.id, gates.chainId)) return false;
     const passes = (gate) => {
         switch (gate) {
             case 'spendable': return !gates.isSignerMode;
@@ -202,7 +205,7 @@ export function walletMenuRowVisible(row, gates = {}) {
 /**
  * The groups this wallet can use, with each label resolved. A group whose
  * rows are all gated away is dropped.
- * @param {{ isSignerMode?: boolean, hasDexSurface?: boolean, hasVmAddress?: boolean, hasBtcAddress?: boolean, hasGovernanceAddress?: boolean }} [gates]
+ * @param {{ isSignerMode?: boolean, hasDexSurface?: boolean, hasVmAddress?: boolean, hasBtcAddress?: boolean, hasGovernanceAddress?: boolean, chainId?: string | null }} [gates]
  * @returns {{ id: string, label: string, rows: (WalletMenuRow & { label: string })[] }[]}
  */
 export function visibleWalletMenu(gates = {}) {

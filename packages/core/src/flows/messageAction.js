@@ -89,7 +89,8 @@ function assertMessageFieldFits(value, label) {
 export class PubkeyNotFoundError extends Error {
     /** @param {string} address */
     constructor(address) {
-        super(`messageAction: no public key indexed for ${address}. The recipient must have sent at least one XChain transaction before you can send them an ECIES-encrypted message.`);
+        // PartyWallet fork seam: Describe the prerequisite without upstream product branding.
+        super(`messageAction: no public key indexed for ${address}. The recipient must have sent at least one protocol transaction before you can send them an ECIES-encrypted message.`);
         this.name = 'PubkeyNotFoundError';
         this.address = address;
     }

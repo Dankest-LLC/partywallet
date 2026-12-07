@@ -44,6 +44,7 @@ const PARITY_FX16 = 'PartyWallet parity row FX16 intentionally omits the unsuppo
 const ADDRESS_PREFERENCES = 'PartyWallet intentionally removes XChain-only protocol fee and dispenser address preferences unsupported by Counterparty and Dogeparty.';
 const FORK_COPY = 'PartyWallet intentionally sources fork-only Counterparty fair mint and protocol memo copy outside upstream locale catalogs.';
 const MULTI_SEND_MEMOS = 'PartyWallet intentionally offers a separate protocol memo for each multi-send recipient.';
+const BACKUP_BRANDING = 'PartyWallet writes new backups with the .partywallet suffix while keeping legacy backups restorable.';
 
 function pins(file, reason, tests, { wholeFile = false } = {}) {
     return tests.map((test) => Object.freeze({ file, test, reason, wholeFile }));
@@ -150,6 +151,12 @@ const wrongLedgerTests = ledgerApps.map(([chain, app]) => (
 ));
 
 export const PARTY_FORK_EXPECTATIONS = Object.freeze([
+    // Record upstream export assertions whose expected filename is fork branded.
+    ...pins('test/unit/components/BackupSection.export.test.jsx', BACKUP_BRANDING, [
+        'locks the prompt while saving and downloads the returned JSON under a safe descriptive name',
+        'picker: opens before encryption, and a cancelled picker exports nothing and marks nothing',
+        'desktop: a cancelled save dialog marks nothing and leaves no saved title',
+    ]),
     ...pins('test/unit/components/FeeSection.test.jsx', PARITY_H1, [
         'shows the slider, the Network fee line, a rule, the Protocol fee line and the switch, in that order',
         'shows the converted amount under its label while on',

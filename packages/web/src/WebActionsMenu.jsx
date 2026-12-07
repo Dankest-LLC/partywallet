@@ -55,6 +55,7 @@ export default function WebActionsMenu({
     hasGovernanceAddress,
     hasDexSurface,
     pairsTrezor,
+    chainId,
 }) {
     const open = (view) => () => onNavigate(view);
     const handlers = Object.fromEntries(
@@ -85,7 +86,7 @@ export default function WebActionsMenu({
 
     return (
         <ActionsMenu
-            entries={buildActionEntries(handlers, { pairsTrezor })}
+            entries={buildActionEntries(handlers, { pairsTrezor, chainId })}
             onBack={onBack}
         />
     );

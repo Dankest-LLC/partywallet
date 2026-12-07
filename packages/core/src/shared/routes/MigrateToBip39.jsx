@@ -111,7 +111,8 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
     const [stage, setStage] = useState(
         /** @type {'create' | 'backup' | 'verify' | 'submitting' | 'done'} */ (resumed ? 'done' : 'create'),
     );
-    const [name, setName] = useState(() => t('migration.defaultWalletName'));
+    // PartyWallet fork seam: Route migration identity and network copy through fork-owned translations.
+    const [name, setName] = useState(() => t('party.migration.defaultWalletName'));
     const [password, setPassword] = useState('');
     const [confirm, setConfirm] = useState('');
     const [error, setError] = useState(/** @type {string | null} */ (null));
@@ -326,7 +327,7 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
             const result = await messaging.addImportedWallet({
                 password,
                 mnemonic,
-                name: name.trim() || t('migration.defaultWalletName'),
+                name: name.trim() || t('party.migration.defaultWalletName'),
                 origin: 'created',
             });
             const id = result?.walletId || result?.id || result?.wallet?.id;
@@ -503,7 +504,7 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
             <FormPage label={t('createWallet.walletCreationStatus')}>
                 <div role="status" aria-live="polite">
                     <WarningCard>
-                        <WarningLine>{t('migration.encryptingWallet')}</WarningLine>
+                        <WarningLine>{t('party.migration.encryptingWallet')}</WarningLine>
                     </WarningCard>
                 </div>
             </FormPage>,
@@ -627,7 +628,7 @@ export function MigrateToBip39({ legacyWalletId, onBack, onMigrated, onSweepChai
                 // What the upgrade does, what the user does, and what stays
                 // behind. Coins are not moved by the token transfer.
                 <Notice key="why-upgrade" tone="info" role="note">
-                    {t('migration.whyUpgrade')}
+                    {t('party.migration.whyUpgrade')}
                 </Notice>,
                 error ? <StatusMessage key="create-error" variant="error">{error}</StatusMessage> : null,
             ]}

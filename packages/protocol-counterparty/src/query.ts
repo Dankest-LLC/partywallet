@@ -212,6 +212,7 @@ export class CounterpartyQueryClient implements QueryClient {
           || /^\/v2\/addresses\/[^/]+\/orders(?:[/?]|$)/.test(path)
           || /^\/v2\/transactions\/[^/?]+(?:[/?]|$)/.test(path)
           || /^\/v2\/bitcoin\/transactions\/[^/?]+(?:[/?]|$)/.test(path)
+          || /^\/v2\/bitcoin\/addresses\/(?:[^/]+\/)?utxos(?:[/?]|$)/.test(path)
           || /^\/v2\/addresses\/[^/]+\/dispensers(?:[/?]|$)/.test(path)
           || /^\/v2\/dispensers\/[^/?]+(?:[/?]|$)/.test(path)
           || /^\/v2\/addresses\/(?:[^/]+\/balances|balances)(?:[/?]|$)/.test(path);

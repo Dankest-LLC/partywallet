@@ -12,6 +12,7 @@ import { composeForConfirm } from '../../../../packages/core/src/flows/composeFo
 import { adaptXChainSDK } from '../../../../packages/core/src/sdk/defaultFactory.js';
 import { SDKRegistry } from '../../../../packages/core/src/sdk/SDKRegistry.js';
 import { submitWithSigner } from '../../../../packages/core/src/sdk/submitWithSigner.js';
+import { submitFailureMessage } from '../../../../packages/core/src/shared/utils/submitFailureMessage.js';
 import { SoftwareSigner } from '../../../../packages/core/src/signers/SoftwareSigner.js';
 import { encodeWif } from '../../../../packages/core/src/crypto/wif.js';
 import { createPartySdkFactory } from '../../../../packages/party/src/sdk/createPartySdkFactory.js';
@@ -109,6 +110,60 @@ afterEach(() => {
 });
 
 describe('PartyWallet Send protocol compose requests', () => {
+    it.each([
+        ['Counterparty', 'bitcoin-testnet', 'https://counterparty.example', CP_SOURCE,
+            () => json({ error: 'No UTXOs found' }, 400)],
+        ['Dogeparty', 'dogecoin-testnet', 'https://dogeparty.example/rpc', DOGE_SOURCE,
+            () => json({
+                jsonrpc: '2.0',
+                id: 'fixture',
+                error: { code: -32000, message: 'Insufficient DOGE at address DFixture' },
+            })],
+    ])('translates an empty %s fee address instead of showing the generic error', async (
+        _protocol, network, explorerUrl, source, response,
+    ) => {
+        vi.stubGlobal('fetch', vi.fn(async () => response()));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network, explorerUrl });
+
+        const error = await sdk.party.composeSend(composeOptions({
+            source,
+            destination: _protocol === 'Counterparty' ? CP_SOURCE : DOGE_DESTINATION,
+            asset: _protocol === 'Counterparty' ? 'XCP' : 'XDP',
+            amount: '1',
+        })).catch((caught) => caught);
+
+        expect(submitFailureMessage(error, { verb: 'send' })).toBe(
+            'This address has no coins to pay the network fee. Receive some first, '
+                + 'or choose an address that holds coins. Nothing was signed.',
+        );
+    });
+
+    it('preserves another Dogeparty compose explanation as an approval refusal', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => json({
+            jsonrpc: '2.0',
+            id: 'fixture',
+            error: { code: -32000, message: 'Destination is not valid for this action' },
+        })));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'dogecoin-testnet',
+            explorerUrl: 'https://dogeparty.example/rpc',
+        });
+
+        const error = await sdk.party.composeSend(composeOptions({
+            source: DOGE_SOURCE,
+            destination: DOGE_DESTINATION,
+            asset: 'XDP',
+            amount: '1',
+        })).catch((caught) => caught);
+
+        expect(error).toMatchObject({
+            name: 'ApproveRefusalError',
+            message: 'Destination is not valid for this action',
+        });
+        expect(submitFailureMessage(error, { verb: 'send' }))
+            .toBe('Destination is not valid for this action Nothing was signed.');
+    });
+
     it('routes the confirm composer directly to the PartyWallet protocol service', async () => {
         const requests = [];
         const sdk = counterpartySdk(requests);

@@ -123,6 +123,33 @@ afterEach(() => {
 });
 
 describe('createPartySdkFactory balance source', () => {
+    it('keeps sequential native balance reads bound to the requested address', async () => {
+        const watched = 'DLtFm7fnuVFHRWcUTsikccLnTyduWntHdF';
+        const selected = 'D94TjC9wrAsRApjpr6v9UjRYKTmmyscKLN';
+        let cachedResult = null;
+        const fetch = vi.fn(async (_input, init) => {
+            const body = JSON.parse(String(init?.body));
+            if (init?.cache !== 'no-store' && cachedResult !== null) {
+                return response({ jsonrpc: '2.0', id: body.id, result: cachedResult });
+            }
+            const result = body.params.address === watched
+                ? [{ value: 612_300_000_000, confirmations: 10 }]
+                : [];
+            if (init?.cache !== 'no-store') cachedResult = result;
+            return response({ jsonrpc: '2.0', id: body.id, result });
+        });
+        vi.stubGlobal('fetch', fetch);
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'dogecoin-mainnet' });
+
+        await expect(sdk.getAddress(watched)).resolves.toMatchObject({
+            balances: { confirmed: '6123' },
+        });
+        await expect(sdk.getAddress(selected)).resolves.toMatchObject({
+            balances: { confirmed: '0' },
+        });
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
     it('serves Counterparty order transactions, block matches, and unheld asset lookup', async () => {
         const txid = 'ab'.repeat(32);
         const other = 'cd'.repeat(32);

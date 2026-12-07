@@ -418,6 +418,26 @@ describe.each([
 
 describe('PartyWallet action routing and capability gates', () => {
     it.each([
+        ['Counterparty', counterpartySdk, CP_SOURCE],
+        ['Dogeparty', dogepartySdk, DOGE_SOURCE],
+    ])('uses the descriptor-backed %s default order window', async (protocol, sdkFactory, source) => {
+        const calls = [];
+        const sdk = sdkFactory(calls);
+        await sdk.party.composeAction('order', composeOptions({
+            action: 'ORDER',
+            params: {
+                VERSION: '0', GIVE_TICK: 'PWFIXTURE', GIVE_AMOUNT: '1',
+                GET_TICK: '', GET_AMOUNT: '2',
+            },
+        }, source));
+
+        const expiration = protocol === 'Counterparty'
+            ? new URL(calls.find((url) => url.pathname.endsWith('/compose/order'))).searchParams.get('expiration')
+            : calls.find(({ body }) => body.method === 'create_order').body.params.expiration;
+        expect(Number(expiration)).toBe(8_064);
+    });
+
+    it.each([
         ['Counterparty', counterpartySdk, CP_SOURCE, 65_535],
         ['Dogeparty', dogepartySdk, DOGE_SOURCE, 129_600],
     ])('accepts the measured %s order expiration cap and refuses one block more', async (

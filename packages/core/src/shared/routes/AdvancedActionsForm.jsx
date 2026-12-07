@@ -20,6 +20,8 @@ import { submitFailureMessage } from '../utils/submitFailureMessage.js';
 import { partyActionFieldRefusal } from '../../../../party/src/sdk/partyActionRefusals.js';
 // PartyWallet fork seam: Hide inherited raw fields that protocol composers cannot map.
 import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
+// PartyWallet fork seam: distrust host introspection for protocol-missing actions.
+import { actionAvailableOnChain } from '../../../../party/src/capabilities/actionCapabilities.js';
 import { Button, FieldNote, FormNotice, Icon, Input, ListPage, PageHeader, Screen, Select, StatusMessage, Textarea } from '@xchain-wallet/core/ui';
 // The Wallet Form Standard frame.
 import { FeeSection, FormAction, FormFrame, FormSection, FromSection, useFormSections } from '../components/formStandard/index.js';
@@ -38,7 +40,7 @@ import '../../i18n/locales/en/composeMessage.js';
 import '../../i18n/locales/en/screens/g02b.js';
 import '../../i18n/locales/en/screens/g05.js';
 import { useMessaging, screenVariantFor } from '../useMessaging.js';
-import { groupDecodedAmounts } from '../utils/amountFormat.js';
+import { compareDecimalStrings, groupDecodedAmounts } from '../utils/amountFormat.js';
 import { useDemoGuard } from '../hooks/useDemoGuard.jsx';
 import { useGatedTickNotice } from '../hooks/useGatedTickNotice.js';
 import { useActionConfirmFlow, useConfirmSubmit, isUserRejection } from '../hooks/useActionConfirmFlow.js';
@@ -336,6 +338,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
                     // The SDK lists every action; drop one this chain's indexer refuses at every version.
                     const sorted = [...(list || [])]
                         .filter((name) => isActionOfferedOnChain(chainRegistry, chainId, name))
+                        .filter((name) => actionAvailableOnChain(name, chainId))
                         .filter((name) => isActionOfferedInBuild(name, { hasDexSurface }))
                         .sort();
                     setActions(sorted);
@@ -524,7 +527,7 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
         setChainId(nextChainId);
     }
 
-    function handleReview(event) {
+    async function handleReview(event) {
         event.preventDefault();
         const feeStop = customFeeReviewStop({ feePick, tiers: feeTiers, estimate: feeCustomEstimate });
         if (feeStop) { setFormError(feeStop.formError); markError('fee'); return; }
@@ -558,6 +561,33 @@ export function AdvancedActionsForm({ walletId, onBack, hasDexSurface = true }) 
             setFormError(t('screen.AdvancedActionsForm.orderSwapUnavailable', undefined, "Order and swap actions aren't available in this build, including as BATCH steps."));
             markError('action');
             return;
+        }
+        // PartyWallet fork seam: Refuse an over-balance attach before protocol composition.
+        if (action === 'ATTACH' && typeof messaging.getAddressBalances === 'function') {
+            const fresh = await Promise.resolve()
+                .then(() => messaging.getAddressBalances(chainId, fromAddress.address))
+                .catch(() => null);
+            if (fresh && typeof fresh === 'object' && Array.isArray(fresh.tokens)) {
+                const balances = decoderLib.balancesFromSdk(fresh) || [];
+                const tokensUnreadable = balances.some((entry) => entry.unknown && !entry.isCoin);
+                const tick = String(actionParams.TICK || '').trim().toUpperCase();
+                const held = balances.find((entry) => (
+                    !entry.unknown && String(entry.tick || '').trim().toUpperCase() === tick
+                ))?.amount ?? '0';
+                if (!tokensUnreadable
+                    && compareDecimalStrings(String(actionParams.AMOUNT || ''), String(held)) === 1) {
+                    const message = t(
+                        'screen.send.amountExceedsBalance',
+                        undefined,
+                        'Amount exceeds the available balance.',
+                    );
+                    setBlankField('AMOUNT'); // i18n-ignore: field identifier
+                    setBlankFieldMessage(message);
+                    setFormError(message);
+                    markError('action');
+                    return;
+                }
+            }
         }
         setFormError(null);
         setErrorAt((prev) => (prev.section ? { ...prev, section: null } : prev));

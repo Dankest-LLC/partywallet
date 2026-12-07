@@ -246,10 +246,11 @@ export function assertMultiSendSupported({ legs, descriptor }) {
     if (!nativeTicker) return;
     const native = legs.filter((leg) => String(leg.tick).trim().toUpperCase() === nativeTicker);
     if (native.length === 0) return;
+    // PartyWallet fork seam: Explain native outputs without upstream product branding.
     throw new MultiSendUnsupportedError(
         'NATIVE_MULTI_SEND',
         `${nativeTicker} cannot be sent to several recipients in one transaction. `
-        + `A ${nativeTicker} send pays a real output rather than writing an XChain action, `
+        + `A ${nativeTicker} send pays a real output rather than writing a protocol action, `
         + 'so each recipient needs their own send.',
         { tick: nativeTicker },
     );

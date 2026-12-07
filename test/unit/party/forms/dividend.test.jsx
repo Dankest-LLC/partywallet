@@ -3,23 +3,46 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessagingProvider } from '../../../../packages/core/src/shared/MessagingProvider.jsx';
 import { DividendForm } from '../../../../packages/core/src/shared/routes/DividendForm.jsx';
 
+const hookMocks = vi.hoisted(() => ({
+    balances: {},
+    useTickBalance: vi.fn(({ tick }) => hookMocks.balances[tick] ?? '0'),
+}));
+
+vi.mock('../../../../packages/core/src/shared/hooks/useTickBalance.js', () => ({
+    useTickBalance: hookMocks.useTickBalance,
+}));
+
+vi.mock('../../../../packages/core/src/shared/hooks/useProtocolFeeQuote.js', () => ({
+    useProtocolFeeQuote: () => ({
+        quote: { supported: true, valid: true, xchainFee: '1.00000000' },
+        pending: false,
+    }),
+}));
+
 vi.mock('../../../../packages/core/src/shared/routes/TokenPicker.jsx', () => ({
-    TokenPicker: ({ purpose, title }) => (
-        <div data-testid="token-picker" data-purpose={purpose}>{title}</div>
+    TokenPicker: ({ purpose, title, onSelect }) => (
+        <button
+            type="button"
+            data-testid="token-picker"
+            data-purpose={purpose}
+            onClick={() => onSelect({ tick: 'PAY' })}
+        >
+            {title}
+        </button>
     ),
 }));
 
 const CHAINS = [
-    ['Counterparty', 'bitcoin-mainnet', '1BoatSLRHtKNngkdXEeobR76b53LETtpyT'],
-    ['Dogeparty', 'dogecoin-mainnet', 'DLtFm7fnuVFHRWcUTsikccLnTyduWntHdF'],
+    ['Counterparty', 'bitcoin-mainnet', '1BoatSLRHtKNngkdXEeobR76b53LETtpyT', 'XCP'],
+    ['Dogeparty', 'dogecoin-mainnet', 'DLtFm7fnuVFHRWcUTsikccLnTyduWntHdF', 'XDP'],
 ];
 
-function renderDividend(chainId, address) {
+function renderDividend(chainId, address, { initialTick } = {}) {
     const source = {
         id: `${chainId}-source`,
         address,
@@ -43,21 +66,45 @@ function renderDividend(chainId, address) {
                 },
             }],
         })),
+        getHoldersForToken: vi.fn(async () => ({
+            tick: 'OWNED',
+            total: 1,
+            data: [{ address: `${address}-holder`, amount: '1' }],
+        })),
+        getTokenInfo: vi.fn(async ({ tick }) => ({
+            chainId,
+            tick,
+            creator: address,
+            totalSupply: '100000000',
+            divisibility: 8,
+            locks: {},
+        })),
+        composeForConfirm: vi.fn(async () => ({
+            psbt: 'aa00', encoding: 'psbt', actionString: 'ACT', version: 1,
+        })),
+        preflight: vi.fn(async () => ({ verdict: 'pass', findings: [] })),
     };
 
     render(
         <MessagingProvider shell="web" messaging={messaging}>
-            <DividendForm walletId="party-wallet" initialChainId={chainId} onBack={() => {}} />
+            <DividendForm
+                walletId="party-wallet"
+                initialChainId={chainId}
+                initialTick={initialTick}
+                onBack={() => {}}
+            />
         </MessagingProvider>,
     );
+    return messaging;
 }
 
 afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    hookMocks.balances = {};
 });
 
-describe.each(CHAINS)('PartyWallet %s dividend form', (_name, chainId, address) => {
+describe.each(CHAINS)('PartyWallet %s dividend form', (_name, chainId, address, protocolAsset) => {
     it('hides the refused memo control and opens an owned-token picker', async () => {
         renderDividend(chainId, address);
 
@@ -69,5 +116,26 @@ describe.each(CHAINS)('PartyWallet %s dividend form', (_name, chainId, address) 
         const picker = await screen.findByTestId('token-picker');
         expect(picker.textContent).toBe('Select Token');
         expect(picker.dataset.purpose).toBe('send');
+    });
+
+    it(`checks the ${protocolAsset} balance and accepts a sufficient fee balance`, async () => {
+        hookMocks.balances = { PAY: '10', [protocolAsset]: '2', XCHAIN: '0' };
+        const messaging = renderDividend(chainId, address, { initialTick: 'OWNED' });
+
+        const dividendToken = await screen.findByRole('button', { name: /^Dividend token:/i });
+        fireEvent.click(dividendToken);
+        fireEvent.click(await screen.findByTestId('token-picker'));
+        fireEvent.change(await screen.findByLabelText(/^Per-unit amount/i), {
+            target: { value: '1' },
+        });
+
+        await waitFor(() => expect(hookMocks.useTickBalance).toHaveBeenCalledWith(
+            expect.objectContaining({ chainId, tick: protocolAsset }),
+        ));
+        await waitFor(() => expect(messaging.getHoldersForToken).toHaveBeenCalled());
+        fireEvent.click(screen.getByRole('button', { name: 'Pay Dividend' }));
+
+        await waitFor(() => expect(messaging.composeForConfirm).toHaveBeenCalled());
+        expect(document.body.textContent).not.toContain('but this address holds 0');
     });
 });

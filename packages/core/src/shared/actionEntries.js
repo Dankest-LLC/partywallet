@@ -55,6 +55,8 @@ import '../i18n/locales/en/screens/g14.js';
 import '../i18n/locales/en/walletMenu.js';
 // PartyWallet fork seam: hide action routes until the fork enables them.
 import { isPartyViewVisible } from '../../../party/src/visibility/index.js';
+// PartyWallet fork seam: enforce protocol capabilities on dedicated action entries.
+import { actionAvailableOnChain } from '../../../party/src/capabilities/actionCapabilities.js';
 
 /**
  * @typedef {Object} ActionEntryDef
@@ -63,6 +65,7 @@ import { isPartyViewVisible } from '../../../party/src/visibility/index.js';
  * @property {string} labelKey      Translation key for the button label.
  * @property {string} descriptionKey Translation key for the explanation.
  * @property {string} [targetView]  Route checked by the PartyWallet allowlist.
+ * @property {string} [capabilityAction] Protocol action checked for the selected chain.
  */
 
 /**
@@ -94,6 +97,7 @@ export const ACTION_ENTRY_DEFS = Object.freeze([
     {
         id: 'fair-mint',
         handler: 'onFairMint',
+        capabilityAction: 'fairmint',
         labelKey: 'party.actions.fairMint',
         descriptionKey: 'party.actions.fairMintDescription',
     },
@@ -379,12 +383,12 @@ export const ACTION_GROUPS = Object.freeze([
  *   Omit one (or pass undefined) to hide that entry: that is how a
  *   compiled-out surface and a capability the wallet lacks both stay off
  *   the menu instead of rendering a button that does nothing.
- * @param {{ pairsTrezor?: boolean }} [capabilities]
+ * @param {{ pairsTrezor?: boolean, chainId?: string | null }} [capabilities]
  *   What this host can do, where a capability changes the copy.
  * @returns {{ id: string, label: string, description: string, group: string, groupLabel: string, onSelect: () => void }[]}
  */
 export function buildActionEntries(handlers = {}, capabilities = {}) {
-    const { pairsTrezor = false } = capabilities;
+    const { pairsTrezor = false, chainId = null } = capabilities;
     const definitions = new Map(ACTION_ENTRY_DEFS.map((def) => [def.id, def]));
     return ACTION_GROUPS
         .flatMap((group) => group.entryIds.map((id) => ({
@@ -407,5 +411,6 @@ export function buildActionEntries(handlers = {}, capabilities = {}) {
             onSelect: handlers[def.handler],
         }))
         .filter((e) => typeof e.onSelect === 'function'
-            && isPartyViewVisible(definitions.get(e.id)?.targetView || e.id));
+            && isPartyViewVisible(definitions.get(e.id)?.targetView || e.id)
+            && actionAvailableOnChain(definitions.get(e.id)?.capabilityAction, chainId));
 }

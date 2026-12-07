@@ -49,6 +49,8 @@ import styles from './Locked.module.css';
 import { t } from '../../i18n/index.js';
 
 const MIN_NEW_PASSWORD_LENGTH = 8;
+// PartyWallet fork seam: Accept new PartyWallet backups and legacy XChain backups during recovery.
+const BACKUP_FILE_ACCEPT = '.partywallet,.xchain-wallet,.json,.txt,application/json,text/plain';
 
 /** @param {string} prefix */
 function useFieldId(prefix) {
@@ -471,7 +473,7 @@ function BackupRestorePage({ messaging, onBusy, onEraseScheduled }) {
                 help={t('locked.forgot.backup.fileHelp')}
                 fileName={fileName}
                 inputLabel={t('locked.forgot.backup.choose')}
-                accept=".xchain-wallet,.json,.txt,application/json,text/plain"
+                accept={BACKUP_FILE_ACCEPT}
                 onFile={handleFileChosen}
                 onClear={clearFile}
                 disabled={busy}

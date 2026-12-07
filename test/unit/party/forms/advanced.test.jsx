@@ -16,7 +16,7 @@ import {
 import { counterpartyDescriptor } from '../../../../packages/protocol-counterparty/src/descriptor.ts';
 import { dogepartyDescriptor } from '../../../../packages/protocol-dogeparty/src/descriptor.ts';
 import { createPartyActionIntrospection } from '../../../../packages/party/src/sdk/actionIntrospection.js';
-import { selectOption } from '../../../helpers/selectOption.js';
+import { selectOption, selectOptionValues } from '../../../helpers/selectOption.js';
 
 const SOURCES = {
     'bitcoin-mainnet': {
@@ -37,7 +37,7 @@ const SOURCES = {
     },
 };
 
-function makeMessaging(chainId) {
+function makeMessaging(chainId, overrides = {}) {
     const source = SOURCES[chainId];
     const introspection = createPartyActionIntrospection(
         chainId.startsWith('bitcoin-') ? counterpartyDescriptor : dogepartyDescriptor,
@@ -46,6 +46,10 @@ function makeMessaging(chainId) {
         getAddressesByChain: vi.fn(async () => ({ [chainId]: [source] })),
         getActiveAddresses: vi.fn(async () => ({ [chainId]: source.id })),
         getSettings: vi.fn(async () => ({})),
+        getAddressBalances: vi.fn(async () => ({
+            native: { tick: 'BTC', divisibility: 8, quantity: '100000000' },
+            tokens: [{ tick: 'PWFIXTURE', divisibility: 8, quantity: '100000000' }],
+        })),
         signerReady: vi.fn(async () => ({ ready: true })),
         listActions: vi.fn(async () => introspection.getActions()),
         getActionFormats: vi.fn(async ({ action }) => introspection.getActionFormats(action)),
@@ -60,15 +64,16 @@ function makeMessaging(chainId) {
         releaseReservation: vi.fn(),
         advancedAction: vi.fn(),
         advancedActionHw: vi.fn(),
+        ...overrides,
     };
 }
 
-function mountAdvanced(chainId) {
+function mountAdvanced(chainId, overrides = {}) {
     publishWalletModes({
         wallets: [{ id: 'wallet-1', walletMode: 'full' }],
         activeWalletId: 'wallet-1',
     });
-    const messaging = makeMessaging(chainId);
+    const messaging = makeMessaging(chainId, overrides);
     render(
         <MessagingProvider shell="web" messaging={messaging}>
             <AdvancedActionsForm walletId="wallet-1" onBack={() => {}} />
@@ -140,6 +145,19 @@ describe('PartyWallet Advanced action form', () => {
         )).toBeInTheDocument();
     });
 
+    it('filters every Dogeparty-missing capability even if a host over-reports it', async () => {
+        mountAdvanced('dogecoin-mainnet', {
+            listActions: vi.fn().mockResolvedValue([
+                'SEND', 'FAIRMINTER', 'FAIRMINT', 'ATTACH', 'DETACH', 'MOVETOUTXO',
+                'POOLDEPOSIT', 'POOLWITHDRAW',
+            ]),
+        });
+
+        const picker = await screen.findByLabelText('Action');
+        await waitFor(() => expect(picker).toBeEnabled());
+        expect(selectOptionValues(picker)).toEqual(['', 'SEND']);
+    });
+
     it('emits issuance reset and MIME type in the raw action object', async () => {
         const messaging = mountAdvanced('bitcoin-mainnet');
         await chooseAction('ISSUE');
@@ -180,5 +198,25 @@ describe('PartyWallet Advanced action form', () => {
                 FEE: '0.01',
             },
         });
+    });
+
+    it('refuses an ATTACH amount above the selected source balance at AMOUNT', async () => {
+        const messaging = mountAdvanced('bitcoin-mainnet');
+        await chooseAction('ATTACH');
+        fireEvent.change(await screen.findByLabelText('TICK'), { target: { value: 'PWFIXTURE' } });
+        fireEvent.change(screen.getByLabelText('AMOUNT'), { target: { value: '1.00000001' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Sign Action' }));
+
+        await waitFor(() => expect(screen.getByLabelText('AMOUNT')).toHaveAttribute('aria-invalid', 'true'));
+        expect(screen.getAllByText('Amount exceeds the available balance.').length).toBeGreaterThan(0);
+        expect(messaging.getAddressBalances).toHaveBeenCalledWith(
+            'bitcoin-mainnet',
+            SOURCES['bitcoin-mainnet'].address,
+        );
+        expect(messaging.composeForConfirm).not.toHaveBeenCalled();
+
+        fireEvent.change(screen.getByLabelText('AMOUNT'), { target: { value: '1' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Sign Action' }));
+        await waitFor(() => expect(messaging.composeForConfirm).toHaveBeenCalledTimes(1));
     });
 });

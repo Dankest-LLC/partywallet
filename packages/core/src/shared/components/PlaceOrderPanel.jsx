@@ -87,8 +87,9 @@ import { useTokenInfo } from '../hooks/useTokenInfo.js';
 // PartyWallet fork seam: enforce measured protocol order limits.
 import {
     partyOrderExpirationForChain,
-    protocolForChain,
 } from '../../../../party/src/fields/protocolFields.js';
+// PartyWallet fork seam: share Dogeparty's native-leg minimum across order forms.
+import { dogepartyOrderMinimumViolated } from '../../../../party/src/order/orderMinimum.js';
 import styles from './MarketTrading.module.css';
 import ownStyles from './PlaceOrderPanel.module.css';
 import { t } from '../../i18n/index.js';
@@ -139,18 +140,11 @@ export function placeOrderExpirationPresets(chainId, termsForChain = orderExpiry
     ));
 }
 
-const DOGEPARTY_ORDER_MINIMUM_DOGE = '1';
-
 /** PartyWallet fork seam: refuse Dogeparty orders below its native leg minimum. */
 export function dogepartyOrderMinimumError({ chainId, tick1, tick2, size, total }) {
-    if (protocolForChain(chainId) !== 'dogeparty') return null;
-    const nativeAmount = String(tick1).trim().toUpperCase() === 'DOGE'
-        ? size
-        : (String(tick2).trim().toUpperCase() === 'DOGE' ? total : null);
-    if (nativeAmount === null || compareAmounts(nativeAmount, DOGEPARTY_ORDER_MINIMUM_DOGE) !== -1) {
-        return null;
-    }
-    return 'DOGE amount must be at least 1 DOGE.';
+    return dogepartyOrderMinimumViolated({ chainId, tick1, tick2, size, total })
+        ? t('party.createOrder.dogepartyMinimum')
+        : null;
 }
 
 /**

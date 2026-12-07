@@ -88,6 +88,7 @@ describe("CounterpartyQueryClient", () => {
     await client.getDispenser({ hash: txid });
     await client.getBalances({ address: "bc1qwallet1" });
     await client.getBalances({ addresses: ["bc1qwallet1", "bc1qwallet2"] });
+    await client.getUtxos({ address: "bc1qwallet1", unconfirmed: true });
     await client.getAssetInfo("RAREPEPE");
 
     const calls = fetch.mock.calls.map(([url, init]) => ({ url: new URL(url), init }));
@@ -98,6 +99,7 @@ describe("CounterpartyQueryClient", () => {
       `/v2/dispensers/${txid}`,
       "/v2/addresses/bc1qwallet1/balances",
       "/v2/addresses/balances",
+      "/v2/bitcoin/addresses/bc1qwallet1/utxos",
     ];
     for (const path of mutablePaths) {
       const call = calls.find(({ url }) => url.pathname === path);

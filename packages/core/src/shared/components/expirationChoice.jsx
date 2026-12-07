@@ -30,7 +30,20 @@ const PRESET_DAYS = Object.freeze({ default: 90, '1m': 30, '3m': 90, '6m': 180, 
 /** PartyWallet fork seam: preserve the shared terms shape over the C3 export. */
 export function orderExpirationLimit(chainId) {
     const limit = partyOrderExpirationForChain(chainId);
-    return limit ? { maxBlocks: limit.capBlocks, blockSeconds: limit.blockSeconds } : null;
+    return limit ? {
+        defaultBlocks: limit.defaultBlocks,
+        maxBlocks: limit.capBlocks,
+        blockSeconds: limit.blockSeconds,
+    } : null;
+}
+
+/** PartyWallet fork seam: Convert the protocol default block window to wall time. */
+export function defaultOrderExpirationSeconds(limit) {
+    const defaultBlocks = Math.min(Number(limit?.defaultBlocks), Number(limit?.maxBlocks));
+    const blockSeconds = Number(limit?.blockSeconds);
+    if (!Number.isSafeInteger(defaultBlocks) || defaultBlocks < 1
+        || !Number.isFinite(blockSeconds) || blockSeconds <= 0) return null;
+    return defaultBlocks * blockSeconds;
 }
 
 export const EXPIRATION_OPTIONS = Object.freeze([
@@ -53,6 +66,7 @@ const DOGEPARTY_EXPIRATION_OPTIONS = Object.freeze([
 export function expirationOptionsForLimit(limit) {
     const maxSeconds = Number(limit?.maxBlocks) * Number(limit?.blockSeconds);
     if (!Number.isFinite(maxSeconds) || maxSeconds <= 0) return EXPIRATION_OPTIONS;
+    const defaultBlocks = Number(limit?.defaultBlocks);
     const options = Number(limit?.maxBlocks) === 129_600 && Number(limit?.blockSeconds) === 60
         ? DOGEPARTY_EXPIRATION_OPTIONS
         : EXPIRATION_OPTIONS;
@@ -61,9 +75,11 @@ export function expirationOptionsForLimit(limit) {
             const days = PRESET_DAYS[option.value];
             return days === undefined || option.value === 'default' || days * DAY_SECONDS <= maxSeconds;
         })
-        // PartyWallet fork seam: Translate the protocol-specific default label.
+        // PartyWallet fork seam: State the exact default block window the composer sends.
         .map((option) => (option.value === 'default'
-            ? { ...option, label: t('party.common.protocolDefault') }
+            ? { ...option, label: Number.isSafeInteger(defaultBlocks) && defaultBlocks > 0
+                ? t('party.createOrder.protocolDefaultBlocks', { blocks: defaultBlocks.toLocaleString() })
+                : t('party.common.protocolDefault') }
             : option));
 }
 
@@ -80,9 +96,10 @@ export function toLocalDateTimeInput(unixSeconds) {
 }
 
 /** The Expires value a preset sets, counted from now. */
-export function presetExpiresInput(mode, nowSec = Math.floor(Date.now() / 1000)) {
+export function presetExpiresInput(mode, nowSec = Math.floor(Date.now() / 1000), defaultSeconds = DAY_SECONDS * PRESET_DAYS.default) {
     const days = expirationPresetDays(mode);
-    return days === null ? '' : toLocalDateTimeInput(nowSec + days * DAY_SECONDS);
+    const seconds = mode === 'default' ? defaultSeconds : (days === null ? null : days * DAY_SECONDS);
+    return Number.isFinite(seconds) && seconds > 0 ? toLocalDateTimeInput(nowSec + seconds) : '';
 }
 
 /**
@@ -119,10 +136,11 @@ export function expirationWithinFreePeriod(mode, input, nowSec = Math.floor(Date
  * @param {string} [props.expiresHelp]  the Expires tip
  * @param {string} [props.id]           the Expires field's id
  * @param {typeof EXPIRATION_OPTIONS} [props.options] allowed expiry choices
+ * @param {number | null} [props.defaultSeconds] protocol default duration
  */
-export function ExpirationFields({ name, mode, input, onChange, help, expiresHelp, id, options = EXPIRATION_OPTIONS }) {
+export function ExpirationFields({ name, mode, input, onChange, help, expiresHelp, id, options = EXPIRATION_OPTIONS, defaultSeconds = DAY_SECONDS * PRESET_DAYS.default }) {
     // 'default' sends no time, so its Expires is shown from now each render.
-    const shown = mode === 'default' ? presetExpiresInput('default') : input;
+    const shown = mode === 'default' ? presetExpiresInput('default', Math.floor(Date.now() / 1000), defaultSeconds) : input;
     return (
         <>
             <Select
@@ -133,7 +151,9 @@ export function ExpirationFields({ name, mode, input, onChange, help, expiresHel
                 onChange={(event) => {
                     const next = event.target.value;
                     // A preset sets Expires; the specific time keeps what is there.
-                    onChange(next, next === 'custom' ? (shown || '') : presetExpiresInput(next));
+                    onChange(next, next === 'custom'
+                        ? (shown || '')
+                        : presetExpiresInput(next, Math.floor(Date.now() / 1000), defaultSeconds));
                 }}
                 options={options}
             />

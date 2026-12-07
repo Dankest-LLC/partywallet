@@ -162,6 +162,7 @@ function publishStepFailure(err, chainId) {
 // form on a phone. Every gate stays: the password steps, the blurred words,
 // the publish confirm screen.
 export function BackupSection({ activeWallet, onExportInTab, only = null, direct = false }) {
+    // PartyWallet fork seam: Route backup branding through fork-owned translations.
     // A hardware wallet keeps its keys on the device: there is no seed to
     // export, show or test against, and no seed key to publish or find labels
     // under, so every part here is refused by the host and none shows for it.
@@ -775,7 +776,7 @@ export function BackupSection({ activeWallet, onExportInTab, only = null, direct
                 <BackupRow
                     label={t('settings.backup.exportEncryptedBackup')}
                     /* Spec §19.4 */
-                    hint={t('settings.backup.saveTheWalletAddressesLabels')}
+                    hint={t('party.settings.backup.exportDescription')}
                     actionLabel={t('history.export.open')}
                     disabled={!activeWallet}
                     onClick={onExportInTab
@@ -1541,6 +1542,7 @@ function DirectWrap({ children }) {
 }
 
 function BackupExportResult({ result, onDone }) {
+    // PartyWallet fork seam: Show the fork-owned backup filename example.
     const [location, setLocation] = useState('');
     const [pointer, setPointer] = useState('');
     const [pointerError, setPointerError] = useState(/** @type {string | null} */ (null));
@@ -1592,7 +1594,7 @@ function BackupExportResult({ result, onDone }) {
                 label={t('settings.help.backup.pointerAddressLabel')}
                 optional
                 help={t('settings.help.backup.pointerAddress')}
-                placeholder={t('settings.backup.httpsExampleComMyBackup')}
+                placeholder={t('party.settings.backup.exampleUrl')}
                 value={location}
                 onChange={(e) => { setLocation(e.target.value); setPointer(''); setPointerError(null); }}
                 aria-label={t('settings.backup.backupFileHttpsAddress')}

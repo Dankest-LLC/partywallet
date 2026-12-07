@@ -11,6 +11,8 @@
 import { t } from '../i18n/index.js';
 import '../i18n/locales/en/screens/g16b.js';
 import { WALLET_TAB_BAR_IDS } from './walletMenu.js';
+// PartyWallet fork seam: expose route availability from the protocol capability registry.
+import { viewAvailableOnChain } from '../../../party/src/capabilities/actionCapabilities.js';
 
 const GROUPED_ROUTES = {
     home: [
@@ -304,6 +306,11 @@ export const ROUTE_REGISTRY = Object.freeze(Object.fromEntries(
         })],
     )),
 ));
+
+/** Return whether a registered route is available on the selected protocol chain. */
+export function routeAvailableOnChain(id, chainId) {
+    return Boolean(ROUTE_REGISTRY[id]) && viewAvailableOnChain(id, chainId);
+}
 
 // Top-level destinations per navigation surface: the routes each surface
 // links to directly. LeftNav and BottomTabBar build their rows from these

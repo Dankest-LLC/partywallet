@@ -50,7 +50,7 @@ import { createLaunchRouteState, shouldClearTransientState } from '@xchain-walle
 import { clearSensitiveCopy } from '@xchain-wallet/core/shared/clipboard.js';
 import {
     defaultDexAssetForNetwork, defaultDispenserAssetForNetwork,
-    syncDexAssetToNetwork, syncDispenserAssetToNetwork,
+    lastUsedChainIdFor, syncDexAssetToNetwork, syncDispenserAssetToNetwork,
 } from '@xchain-wallet/core/shared/chainSelection.js';
 import { lockImmediately } from '@xchain-wallet/core/shared/utils/lockAction.js';
 import { useMessagingUnread } from '@xchain-wallet/core/shared/hooks/useMessagingUnread.js';
@@ -425,6 +425,8 @@ function AppInner({ pwaInstall }) {
     // the palette hook, the dispatcher, and the help modal below.
     const { settings } = useSettings();
     const activeNetwork = settings ? (settings.activeNetwork || 'mainnet') : undefined;
+    // PartyWallet fork seam: gate protocol actions against the user's selected chain.
+    const selectedActionChainId = settings ? lastUsedChainIdFor(settings) : null;
     const [status, setStatus] = useState(/** @type {any} */ ({ state: 'loading' }));
     useClearToastsOnLock(status.state);
     // A wipe in another tab leaves this one holding a session for a vault that is gone.
@@ -1760,7 +1762,7 @@ function AppInner({ pwaInstall }) {
                     <FairMintForm
                         walletId={activeWalletId}
                         onBack={formBack}
-                        initialChainId={prefillChainId}
+                        initialChainId={prefillChainId || selectedActionChainId}
                     />
                 );
             }
@@ -3114,7 +3116,7 @@ function AppInner({ pwaInstall }) {
                         entries={(buildActionEntries) => buildActionEntries({
                             onResetSupply: () => setUnlockedView('reset-supply'),
                             onFairMint: hasBtcAddress ? () => setUnlockedView('fair-mint') : undefined,
-                        }, { pairsTrezor: TREZOR_PAIRING_ENABLED })}
+                        }, { pairsTrezor: TREZOR_PAIRING_ENABLED, chainId: selectedActionChainId })}
                         onNavigate={setUnlockedView}
                         onIssue={() => { setFormSource(null); setUnlockedView('wizard'); }}
                         onSweep={() => { setSweepCtx(null); setUnlockedView('sweep'); }}
@@ -3130,6 +3132,7 @@ function AppInner({ pwaInstall }) {
                         hasGovernanceAddress={hasGovernanceAddress}
                         hasDexSurface={DEX_SURFACE_ENABLED}
                         pairsTrezor={TREZOR_PAIRING_ENABLED}
+                        chainId={selectedActionChainId}
                         onBack={goBack}
                     />
                 );

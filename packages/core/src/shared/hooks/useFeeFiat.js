@@ -6,6 +6,8 @@ import { defaultRegistry } from '../../registry/index.js';
 import { coinToFiat } from '../../flows/priceLookup.js';
 import { formatFiat } from '../components/BalanceList.jsx';
 import { useFiatRate, useTickFiatRate } from './useFiatRate.js';
+// PartyWallet fork seam: Price the active descriptor's protocol asset.
+import { partyProtocolFeeTicker } from '../../../../party/src/fields/protocolAssets.js';
 
 /**
  * Fiat formatters for the two fees an XChain action can disclose.
@@ -32,7 +34,7 @@ export function useFeeFiat({ chainId, chainCoin, nativeTicker, settings, active 
     });
     const protocolRate = useTickFiatRate({
         chainCoin,
-        tick: 'XCHAIN',
+        tick: partyProtocolFeeTicker(chainId),
         nativeTicker,
         fiatCurrency,
         allowCoingeckoFallback,

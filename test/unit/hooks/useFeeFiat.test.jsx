@@ -37,6 +37,7 @@ const NOW = Date.parse('2026-10-12T12:00:00Z');
 const FRESH_TS = Math.floor(NOW / 1000) - 60;
 const EXPLORER = {
     bitcoin: 'https://bitcoin.explorer.test',
+    dogecoin: 'https://dogecoin.explorer.test',
     litecoin: 'https://litecoin.explorer.test',
 };
 
@@ -53,7 +54,10 @@ function venue() {
                     json: async () => ({
                         data: [
                             { coin_pair: 'BTC/USD', price: '100000', block_timestamp: FRESH_TS },
+                            { coin_pair: 'DOGE/USD', price: '0.10', block_timestamp: FRESH_TS },
                             { coin_pair: 'LTC/USD', price: '100', block_timestamp: FRESH_TS },
+                            { coin_pair: 'XCP/USD', price: '0.40', block_timestamp: FRESH_TS },
+                            { coin_pair: 'XDP/USD', price: '0.20', block_timestamp: FRESH_TS },
                             { coin_pair: 'XCHAIN/USD', price: '0.40', block_timestamp: FRESH_TS },
                         ],
                     }),
@@ -87,6 +91,20 @@ afterEach(() => {
 });
 
 describe('useFeeFiat', () => {
+    it.each([
+        ['bitcoin-mainnet', 'bitcoin', 'BTC', '~$2.00'],
+        ['dogecoin-mainnet', 'dogecoin', 'DOGE', '~$1.00'],
+    ])('prices the descriptor protocol asset on %s', async (chainId, chainCoin, nativeTicker, expected) => {
+        venue();
+        const { result } = renderHook(() => useFeeFiat(options({
+            chainId,
+            chainCoin,
+            nativeTicker,
+        })));
+
+        await waitFor(() => expect(result.current.formatProtocolFee('5')).toBe(expected));
+    });
+
     it('formats native and protocol fees with their own rates', async () => {
         venue();
         const { result } = renderHook(() => useFeeFiat(options()));

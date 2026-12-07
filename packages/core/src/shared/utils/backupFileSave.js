@@ -24,7 +24,8 @@
 // Feature-detected rather than shell-branched, since core imports nothing
 // from a shell package. Extension pages take the download route.
 
-const BACKUP_EXTENSION = '.xchain-wallet';
+// PartyWallet fork seam: Write new exports with the PartyWallet backup suffix.
+const BACKUP_EXTENSION = '.partywallet';
 
 /**
  * @param {any} [env]

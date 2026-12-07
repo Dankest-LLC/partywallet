@@ -12,13 +12,27 @@ vi.mock('../../../packages/core/src/shared/routes/AddressList.jsx', () => ({
         const unavailable = {
             id: 'watch-only',
             address: 'bc1qwatchonlypayment000000000000000000000',
-            source: 'watch',
+            source: 'watch-only',
+        };
+        const imported = {
+            id: 'imported-buyer',
+            address: 'bc1qimportedbuyer00000000000000000000000',
+            publicKey: '02cc',
+            source: 'imported-wif',
         };
         const reason = pickerUnavailableReason(unavailable, 'bitcoin-mainnet');
+        const importedReason = pickerUnavailableReason(imported, 'bitcoin-mainnet');
         return (
             <div>
                 <span data-testid="network-lock">{networkLocked ? 'locked' : 'switchable'}</span>
                 <button type="button" disabled={Boolean(reason)}>{reason}</button>
+                <button
+                    type="button"
+                    disabled={Boolean(importedReason)}
+                    onClick={() => onPick(imported, 'bitcoin-mainnet')}
+                >
+                    Pick imported buyer
+                </button>
                 <button
                     type="button"
                     onClick={() => onPick({
@@ -42,6 +56,7 @@ import { DispenserDetail } from '../../../packages/core/src/shared/routes/Dispen
 const CHAIN = 'bitcoin-mainnet';
 const BUYER_ONE = 'bc1qfirstbuyer0000000000000000000000000';
 const BUYER_TWO = 'bc1qsecondbuyer000000000000000000000000';
+const IMPORTED_BUYER = 'bc1qimportedbuyer00000000000000000000000';
 const OWNER = 'bc1qdispenserowner0000000000000000000000';
 const DISPENSER = {
     action_index: '734',
@@ -64,18 +79,22 @@ const buyers = [
         id: 'buyer-2', address: BUYER_TWO, publicKey: '02bb',
         derivationPath: "m/84'/0'/0'/0/1", source: 'hd',
     },
-    { id: 'watch-only', address: 'bc1qwatchonlypayment000000000000000000000', source: 'watch' },
+    {
+        id: 'imported-buyer', address: IMPORTED_BUYER, publicKey: '02cc',
+        source: 'imported-wif',
+    },
+    { id: 'watch-only', address: 'bc1qwatchonlypayment000000000000000000000', source: 'watch-only' },
 ];
 
-function mount() {
+function mount(chainId = CHAIN) {
     const target = {
         getDispenserByActionIndex: vi.fn().mockResolvedValue(DISPENSER),
-        getAddressesByChain: vi.fn().mockResolvedValue({ [CHAIN]: buyers }),
-        getActiveAddresses: vi.fn().mockResolvedValue({ [CHAIN]: buyers[0] }),
+        getAddressesByChain: vi.fn().mockResolvedValue({ [chainId]: buyers }),
+        getActiveAddresses: vi.fn().mockResolvedValue({ [chainId]: buyers[0] }),
         getDispenses: vi.fn().mockResolvedValue({ data: [] }),
         getDispensersForAddress: vi.fn().mockResolvedValue({ data: [DISPENSER] }),
         getWalletBalances: vi.fn().mockResolvedValue({
-            [CHAIN]: buyers.slice(0, 2).map((address) => ({
+            [chainId]: buyers.filter((address) => address.source !== 'watch-only').map((address) => ({
                 address: address.address,
                 balances: {
                     native: { tick: 'BTC', quantity: '100000000', divisibility: 8 },
@@ -103,7 +122,7 @@ function mount() {
         <MessagingProvider shell="web" messaging={messaging}>
             <DispenserDetail
                 walletId="wallet-1"
-                chainId={CHAIN}
+                chainId={chainId}
                 actionIndex={DISPENSER.action_index}
                 onBack={() => {}}
                 onCanceled={() => {}}
@@ -116,8 +135,11 @@ function mount() {
 afterEach(cleanup);
 
 describe('DispenserDetail own-address picker', () => {
-    it('locks payment picks to the dispenser network and reviews the picked payer', async () => {
-        const messaging = mount();
+    it.each([
+        ['Counterparty', 'bitcoin-mainnet'],
+        ['Dogeparty', 'dogecoin-mainnet'],
+    ])('offers imported-key buyers and excludes watch-only addresses on %s', async (_protocol, chainId) => {
+        const messaging = mount(chainId);
         // The buy panel is the Buy page a buyer's first action row opens.
         fireEvent.click(await screen.findByTestId('dispenser-buy-row'));
         const field = await screen.findByRole('textbox', { name: 'Pay from' });
@@ -135,16 +157,22 @@ describe('DispenserDetail own-address picker', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Choose payment address' }));
         expect(screen.getByTestId('network-lock')).toHaveTextContent('locked');
         expect(screen.getByRole('button', { name: 'This address can\'t sign a payment.' })).toBeDisabled();
-        fireEvent.click(screen.getByRole('button', { name: 'Pick second buyer' }));
+        const imported = screen.getByRole('button', { name: 'Pick imported buyer' });
+        expect(imported).toBeEnabled();
+        fireEvent.click(imported);
 
-        await waitFor(() => expect(screen.getByRole('textbox', { name: 'Pay from' })).toHaveValue(BUYER_TWO));
+        await waitFor(() => expect(screen.getByRole('textbox', { name: 'Pay from' })).toHaveValue(IMPORTED_BUYER));
         const buy = screen.getByRole('button', { name: 'Buy 1 Dispense' });
         await waitFor(() => expect(buy).toBeEnabled());
         expect(buy.className).toMatch(/success/);
         expect(buy.querySelector('svg')).toBeTruthy();
         fireEvent.click(buy);
         await waitFor(() => expect(messaging.composeForConfirm).toHaveBeenCalledWith(expect.objectContaining({
-            from: expect.objectContaining({ address: BUYER_TWO, addressId: 'buyer-2' }),
+            from: expect.objectContaining({
+                address: IMPORTED_BUYER,
+                addressId: 'imported-buyer',
+                source: 'imported-wif',
+            }),
         })));
     });
 });

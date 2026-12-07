@@ -124,7 +124,7 @@ describe('BackupSection encrypted export', () => {
 
         finish({ fileContent: CONTENT });
         expect(await screen.findByText('Confirm the backup file')).toBeTruthy();
-        expect(clickedDownload).toBe('Cold-Vault-backup-2026-10-13.xchain-wallet');
+        expect(clickedDownload).toBe('Cold-Vault-backup-2026-10-13.partywallet');
         fireEvent.click(screen.getByRole('button', { name: 'I Saved the File' }));
         expect(await screen.findByText('Backup file saved')).toBeTruthy();
         expect(screen.getByText(/configured download location, usually the Downloads folder/i)).toBeTruthy();
@@ -239,7 +239,11 @@ describe('BackupSection marks a backup done only on a real save signal', () => {
 
         expect(await screen.findByText(/The backup file wasn't saved/)).toBeTruthy();
         expect(window.showSaveFilePicker).toHaveBeenCalledWith(expect.objectContaining({
-            suggestedName: expect.stringMatching(/^Stale-name-backup-\d{4}-\d{2}-\d{2}\.xchain-wallet$/),
+            suggestedName: expect.stringMatching(/^Stale-name-backup-\d{4}-\d{2}-\d{2}\.partywallet$/),
+            types: [{
+                description: 'Wallet backup',
+                accept: { 'application/json': ['.partywallet'] },
+            }],
         }));
         expect(messaging.exportBackupFile).not.toHaveBeenCalled();
         expect(URL.createObjectURL).not.toHaveBeenCalled();
@@ -280,7 +284,7 @@ describe('BackupSection marks a backup done only on a real save signal', () => {
 
         expect(await screen.findByText(/The backup file wasn't saved/)).toBeTruthy();
         expect(window.xchainWalletBridge.saveBackupFile).toHaveBeenCalledWith({
-            fileName: 'Cold-Vault-backup-2026-10-13.xchain-wallet',
+            fileName: 'Cold-Vault-backup-2026-10-13.partywallet',
             content: CONTENT,
         });
         expect(URL.createObjectURL).not.toHaveBeenCalled();

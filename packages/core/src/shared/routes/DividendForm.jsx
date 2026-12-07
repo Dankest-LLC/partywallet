@@ -90,6 +90,8 @@ import { MAX_MEMO_LENGTH, memoLengthError } from '../utils/memoLimit.js';
 import { listMembers } from '../../flows/allowListSelfCheck.js';
 import { useProtocolFeeQuote } from '../hooks/useProtocolFeeQuote.js';
 import { normalizeProtocolFee } from '../../flows/protocolFeeRow.js';
+// PartyWallet fork seam: Resolve dividend fee balances from the active protocol descriptor.
+import { partyProtocolFeeTicker } from '../../../../party/src/fields/protocolAssets.js';
 // PartyWallet fork seam: Preserve subasset wire ids while displaying stored-case long names.
 import { partySubassetDisplayTick } from '../../../../party/src/subassetNames.js';
 // PartyWallet fork seam: Gate inherited controls by protocol support.
@@ -569,13 +571,13 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
     }, [holders.rows, fromAddress, dividendInfo?.divisibility, accessLists]);
 
     const protocolFee = normalizeProtocolFee(protocolFeeQuote).amount;
-    const protocolFeeTick = 'XCHAIN';
+    const protocolFeeTick = partyProtocolFeeTicker(chainId);
     const feeSharesPayoutBalance = !nativeFee.payFeeInNativeCoin
         && trimmedDividendTick === protocolFeeTick;
     const totalTokenCost = preview?.total != null
         ? addDecimal(preview.total, feeSharesPayoutBalance ? (protocolFee || '0') : '0')
         : null;
-    const xchainBalance = useTickBalance({
+    const protocolFeeBalance = useTickBalance({
         messaging,
         walletId,
         chainId,
@@ -636,7 +638,7 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
     const payoutShort = totalTokenCost != null
         && exceedsBalance(totalTokenCost, dividendBalance);
     const feeShort = !nativeFee.payFeeInNativeCoin && !feeSharesPayoutBalance
-        && protocolFee != null && exceedsBalance(protocolFee, xchainBalance);
+        && protocolFee != null && exceedsBalance(protocolFee, protocolFeeBalance);
     const balanceError = payoutShort
         ? insufficientDividendBalanceMessage({
             balance: dividendBalance,
@@ -646,10 +648,11 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
             maxPerUnit,
         })
         : feeShort
-            ? t('screen.DividendForm.protocolFeeBalance', {
+            ? t('party.dividend.protocolFeeBalance', {
                 fee: formatWithThousands(protocolFee),
-                balance: formatWithThousands(xchainBalance),
-            }, 'The protocol fee is {fee} XCHAIN, but this address holds {balance} XCHAIN.')
+                balance: formatWithThousands(protocolFeeBalance),
+                tick: protocolFeeTick,
+            }, 'The protocol fee is {fee} {tick}, but this address holds {balance} {tick}.')
             : null;
     const nativeProtocolFee = protocolFeeQuote?.requiredFeeNative != null
         ? String(protocolFeeQuote.requiredFeeNative) : null;
@@ -660,7 +663,7 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
         }, '{amount} {ticker}') : null)
         : (protocolFee ? t('hardwareConnect.accounts.amount', {
             amount: formatWithThousands(protocolFee),
-            ticker: 'XCHAIN',
+            ticker: protocolFeeTick,
         }, '{amount} {ticker}') : null);
     const totalCostText = preview?.total != null && trimmedDividendTick
         ? feeSharesPayoutBalance && protocolFee

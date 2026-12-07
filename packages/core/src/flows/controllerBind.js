@@ -115,9 +115,10 @@ export function controllerBindParams(opts) {
 
     const sdk = sdkRegistry.get(chainId);
     const controller = sdk && sdk.controller;
+    // PartyWallet fork seam: Describe SDK capability failures without upstream product branding.
     if (!controller) {
         throw new Error(
-            'Controller binding needs a newer XChain SDK. Update the wallet to bind or unbind a controller.',
+            'Controller binding needs a newer protocol SDK. Update the wallet to bind or unbind a controller.',
         );
     }
 
@@ -140,12 +141,12 @@ export function controllerBindParams(opts) {
         };
         if (unbind) {
             if (typeof controller.unbindToken !== 'function') {
-                throw new Error('Controller binding needs a newer XChain SDK (unbindToken unavailable).');
+                throw new Error('Controller binding needs a newer protocol SDK (unbindToken unavailable).');
             }
             params = controller.unbindToken(base);
         } else {
             if (typeof controller.bindToken !== 'function') {
-                throw new Error('Controller binding needs a newer XChain SDK (bindToken unavailable).');
+                throw new Error('Controller binding needs a newer protocol SDK (bindToken unavailable).');
             }
             params = controller.bindToken({
                 ...base,
@@ -162,12 +163,12 @@ export function controllerBindParams(opts) {
         };
         if (unbind) {
             if (typeof controller.unbindAddress !== 'function') {
-                throw new Error('Controller binding needs a newer XChain SDK (unbindAddress unavailable).');
+                throw new Error('Controller binding needs a newer protocol SDK (unbindAddress unavailable).');
             }
             params = controller.unbindAddress(base);
         } else {
             if (typeof controller.bindAddress !== 'function') {
-                throw new Error('Controller binding needs a newer XChain SDK (bindAddress unavailable).');
+                throw new Error('Controller binding needs a newer protocol SDK (bindAddress unavailable).');
             }
             params = controller.bindAddress({
                 ...base,

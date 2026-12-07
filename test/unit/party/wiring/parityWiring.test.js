@@ -9,7 +9,11 @@ import { describe, expect, it } from 'vitest';
 import { registry as registryLib } from '@xchain-wallet/core';
 
 import { buildActionEntries } from '../../../../packages/core/src/shared/actionEntries.js';
-import { ROUTE_REGISTRY } from '../../../../packages/core/src/shared/routeRegistry.js';
+import {
+    ROUTE_REGISTRY,
+    routeAvailableOnChain,
+} from '../../../../packages/core/src/shared/routeRegistry.js';
+import { walletMenuRowVisible } from '../../../../packages/core/src/shared/walletMenu.js';
 import { orderExpirationLimit } from '../../../../packages/core/src/shared/components/expirationChoice.jsx';
 import { deepLinkRoute } from '../../../../packages/desktop/renderer/deepLinkRoute.js';
 import { partyOrderExpirationForChain } from '../../../../packages/party/src/fields/protocolFields.js';
@@ -44,6 +48,27 @@ describe('FreeWallet parity wiring', () => {
         ]);
         expect(buildActionEntries({ ...baseHandlers, onFairMint: handler }).map((entry) => entry.id))
             .toEqual(['issue', 'reset-supply', 'fair-mint']);
+        expect(buildActionEntries(
+            { ...baseHandlers, onFairMint: handler },
+            { chainId: 'dogecoin-mainnet' },
+        ).map((entry) => entry.id)).toEqual(['issue', 'reset-supply']);
+        expect(buildActionEntries(
+            { ...baseHandlers, onFairMint: handler },
+            { chainId: 'bitcoin-mainnet' },
+        ).map((entry) => entry.id)).toEqual(['issue', 'reset-supply', 'fair-mint']);
+    });
+
+    it('marks the fair mint route unavailable on Dogeparty', () => {
+        expect(routeAvailableOnChain('fair-mint', 'dogecoin-mainnet')).toBe(false);
+        expect(routeAvailableOnChain('fair-mint', 'bitcoin-mainnet')).toBe(true);
+        expect(walletMenuRowVisible(
+            { id: 'fair-mint' },
+            { chainId: 'dogecoin-mainnet' },
+        )).toBe(false);
+        expect(walletMenuRowVisible(
+            { id: 'fair-mint' },
+            { chainId: 'bitcoin-mainnet' },
+        )).toBe(true);
     });
 
     it('uses protocol-accurate menu descriptions for audited actions', () => {
@@ -115,6 +140,7 @@ describe('FreeWallet parity wiring', () => {
         for (const chainId of ['bitcoin-mainnet', 'dogecoin-mainnet']) {
             const limit = partyOrderExpirationForChain(chainId);
             expect(orderExpirationLimit(chainId)).toEqual({
+                defaultBlocks: limit.defaultBlocks,
                 maxBlocks: limit.capBlocks,
                 blockSeconds: limit.blockSeconds,
             });

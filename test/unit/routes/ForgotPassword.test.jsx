@@ -231,6 +231,14 @@ describe('Restore from Backup File', () => {
         await screen.findByDisplayValue('savings.xchain-wallet');
     }
 
+    it('offers PartyWallet backups and keeps legacy XChain backups selectable', async () => {
+        await openBackup(baseMessaging());
+        expect(screen.getByLabelText('Choose Backup File')).toHaveAttribute(
+            'accept',
+            '.partywallet,.xchain-wallet,.json,.txt,application/json,text/plain',
+        );
+    });
+
     it('a wrong file password erases nothing', async () => {
         const messaging = baseMessaging({ verifyBackupForRestore: vi.fn().mockRejectedValue(named('BackupPasswordError')) });
         await openBackup(messaging);

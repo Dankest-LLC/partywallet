@@ -2,14 +2,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
+import { counterpartyDescriptor } from '../../../protocol-counterparty/src/descriptor.ts';
+import { dogepartyDescriptor } from '../../../protocol-dogeparty/src/descriptor.ts';
+
 const BOTH_PROTOCOLS = Object.freeze(['counterparty', 'dogeparty']);
 const COUNTERPARTY_ONLY = Object.freeze(['counterparty']);
 const DOGEPARTY_ONLY = Object.freeze(['dogeparty']);
 const NO_PROTOCOLS = Object.freeze([]);
 
 export const PARTY_ORDER_EXPIRATION_BY_PROTOCOL = Object.freeze({
-    counterparty: Object.freeze({ capBlocks: 65_535, blockSeconds: 600 }),
-    dogeparty: Object.freeze({ capBlocks: 129_600, blockSeconds: 60 }),
+    counterparty: Object.freeze({
+        defaultBlocks: counterpartyDescriptor.orderExpiration.defaultBlocks,
+        capBlocks: counterpartyDescriptor.orderExpiration.maxBlocks,
+        blockSeconds: counterpartyDescriptor.orderExpiration.blockSeconds,
+    }),
+    dogeparty: Object.freeze({
+        defaultBlocks: dogepartyDescriptor.orderExpiration.defaultBlocks,
+        capBlocks: dogepartyDescriptor.orderExpiration.maxBlocks,
+        blockSeconds: dogepartyDescriptor.orderExpiration.blockSeconds,
+    }),
 });
 
 export const PARTY_FIELD_PROTOCOLS = Object.freeze({

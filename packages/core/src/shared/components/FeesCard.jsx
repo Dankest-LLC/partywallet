@@ -23,20 +23,10 @@ import { useFeeFiat } from '../hooks/useFeeFiat.js';
 import { useSettings } from '../hooks/useSettings.js';
 import styles from './FeesCard.module.css';
 // PartyWallet fork seam: Resolve fee tickers from each protocol descriptor.
-import { protocolForChain } from '../../../../party/src/fields/protocolFields.js';
-import { counterpartyDescriptor } from '../../../../protocol-counterparty/src/descriptor.ts';
-import { dogepartyDescriptor } from '../../../../protocol-dogeparty/src/descriptor.ts';
+import { partyProtocolFeeTicker } from '../../../../party/src/fields/protocolAssets.js';
 
 const chainRegistry = defaultRegistry();
-const PARTY_PROTOCOL_ASSET_BY_PROTOCOL = Object.freeze({
-    [counterpartyDescriptor.id]: counterpartyDescriptor.protocolAsset,
-    [dogepartyDescriptor.id]: dogepartyDescriptor.protocolAsset,
-});
-
-// PartyWallet fork seam: Return the chain's protocol asset for fee labels.
-export function partyProtocolFeeTicker(chainId) {
-    return PARTY_PROTOCOL_ASSET_BY_PROTOCOL[protocolForChain(chainId)] || PROTOCOL_FEE_TICK;
-}
+export { partyProtocolFeeTicker };
 
 export function FeesCard(props) {
     if (props.fiat || !props.chainId) return <FeesCardContent {...props} />;

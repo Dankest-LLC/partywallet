@@ -4,6 +4,22 @@
 
 export const PARTY_PRODUCT_NAME = 'PartyWallet';
 
+export const PARTY_ORDER_MESSAGES = Object.freeze({
+    'party.createOrder.dogepartyMinimum': 'DOGE amount must be at least 1 DOGE.',
+    'party.createOrder.protocolDefaultBlocks': 'Protocol default ({blocks} blocks)',
+});
+
+export const PARTY_BRANDING_MESSAGES = Object.freeze({
+    'party.migration.defaultWalletName': 'PartyWallet Recovery Wallet',
+    'party.migration.encryptingWallet':
+        'PartyWallet is encrypting the new wallet with your password. This can take a minute on some devices. Keep the app open. Your legacy wallet stays unchanged.',
+    'party.migration.whyUpgrade':
+        'This makes a new wallet with a standard recovery phrase and new addresses. You write down the new phrase, then move your tokens from the old wallet into the new one. Coins (BTC and DOGE) move only when you send them yourself, so keep some for network fees. The old wallet stays on this device unchanged.',
+    'party.settings.backup.exportDescription':
+        'Save the wallet, addresses, labels, contacts, settings, and pending transactions in an encrypted .partywallet file that requires its separate backup password.',
+    'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
+});
+
 const MESSAGE_OVERRIDES = Object.freeze({
     'XChain transaction receipt': 'PartyWallet transaction receipt',
     'Login with XChain': 'Login with PartyWallet',

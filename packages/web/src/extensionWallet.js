@@ -47,8 +47,9 @@ export const EXT_WALLET_PREF_KEY = 'xc:use-extension-wallet';
 /** Thrown when a forward helper runs but no provider is present. */
 export class ExtensionUnavailableError extends Error {
     constructor(method) {
+        // PartyWallet fork seam: Name the provider the user is trying to reach.
         super(
-            `XChain extension provider not detected` +
+            `PartyWallet extension provider not detected` +
                 (method ? ` (needed for ${method})` : ''),
         );
         this.name = 'ExtensionUnavailableError';

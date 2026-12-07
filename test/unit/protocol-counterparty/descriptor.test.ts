@@ -47,6 +47,11 @@ describe("counterpartyDescriptor", () => {
     expect(counterpartyDescriptor.name).toBe("Counterparty");
     expect(counterpartyDescriptor.nativeAsset).toBe("BTC");
     expect(counterpartyDescriptor.protocolAsset).toBe("XCP");
+    expect(counterpartyDescriptor.orderExpiration).toEqual({
+      defaultBlocks: 8_064,
+      maxBlocks: 65_535,
+      blockSeconds: 600,
+    });
     expect(counterpartyDescriptor.addressTypes).toEqual([
       "P2PKH",
       "P2WPKH",

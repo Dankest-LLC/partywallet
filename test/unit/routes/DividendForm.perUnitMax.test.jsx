@@ -54,11 +54,13 @@ function baseUnits(decimalAmount, divisibility = 8) {
 /**
  * @param {object} opts
  * @param {string} [opts.balance]        XCHAIN the source address holds
+ * @param {string} [opts.protocolBalance] XCP the source address holds
  * @param {Array}  [opts.holders]        explorer holder rows for S19MINT
  * @param {number} [opts.divisibility]   divisibility of the DIVIDEND token
  */
 function mountDividend({
     balance = '4999',
+    protocolBalance = '4999',
     holders = [{ address: HOLDER, amount: '500' }],
     divisibility = 8,
     walletMode = 'full',
@@ -90,6 +92,7 @@ function mountDividend({
                     native: { tick: 'BTC', quantity: '100000000', divisibility: 8 },
                     tokens: [
                         { tick: 'XCHAIN', quantity: baseUnits(balance), divisibility: 8 },
+                        { tick: 'XCP', quantity: baseUnits(protocolBalance), divisibility: 8 },
                         { tick: 'S19MINT', quantity: '500', divisibility: 0 },
                     ],
                 },
@@ -203,17 +206,17 @@ describe('DividendForm Max fills a rate, not the balance', () => {
         });
         await pickDividendToken();
         fireEvent.change(amountField(), { target: { value: '1' } });
-        await expectText(/Total token cost ~501 XCHAIN/);
+        await expectText(/Total token cost ~500 XCHAIN \+ 1 XCP protocol fee/);
 
         fireEvent.change(amountField(), { target: { value: '2' } });
-        await expectText(/Total token cost ~1,001 XCHAIN/);
+        await expectText(/Total token cost ~1,000 XCHAIN \+ 1 XCP protocol fee/);
         fireEvent.click(submitButton());
         await flushTimers();
 
         // No Total block (G127 revised 2026-11-16): the whole payout is the
         // facts card's You send row.
         expect(screen.getByTestId('confirm-you-send')).toHaveTextContent('1,000 XCHAIN');
-        expect(screen.getByTestId('confirm-fee-protocol')).toHaveTextContent('1 XCHAIN');
+        expect(screen.getByTestId('confirm-fee-protocol')).toHaveTextContent('1 XCP');
         expect(screen.getByTestId('confirm-modal')).not.toHaveTextContent('501 XCHAIN');
     });
 
@@ -228,10 +231,10 @@ describe('DividendForm Max fills a rate, not the balance', () => {
         });
         await pickDividendToken();
         fireEvent.change(amountField(), { target: { value: '1' } });
-        await expectText(/Total token cost ~501 XCHAIN/);
+        await expectText(/Total token cost ~500 XCHAIN \+ 1 XCP protocol fee/);
 
         fireEvent.change(amountField(), { target: { value: '2' } });
-        await expectText(/Total token cost ~1,001 XCHAIN/);
+        await expectText(/Total token cost ~1,000 XCHAIN \+ 1 XCP protocol fee/);
         fireEvent.click(submitButton());
         await flushTimers();
 
@@ -240,7 +243,7 @@ describe('DividendForm Max fills a rate, not the balance', () => {
         // 2026-11-16).
         expect(screen.queryByTestId('confirm-total-main')).toBeNull();
         expect(screen.getByTestId('confirm-modal').textContent.split('1,000 XCHAIN').length - 1).toBe(1);
-        expect(screen.getByTestId('confirm-fee-protocol')).toHaveTextContent('1 XCHAIN');
+        expect(screen.getByTestId('confirm-fee-protocol')).toHaveTextContent('1 XCP');
     });
 
     it('names the per-unit ceiling next to the available balance', async () => {
@@ -328,8 +331,9 @@ describe('DividendForm Max fills a rate, not the balance', () => {
         expect(messaging.composeForConfirm).not.toHaveBeenCalled();
     });
 
-    it('includes an XCHAIN protocol fee in total cost and the balance refusal', async () => {
+    it('includes an XCP protocol fee in total cost and the balance refusal', async () => {
         const messaging = mountDividend({
+            protocolBalance: '0.5',
             feeQuote: {
                 supported: true,
                 valid: true,
@@ -342,10 +346,9 @@ describe('DividendForm Max fills a rate, not the balance', () => {
         await flushTimers();
 
         const cost = screen.getByTestId('dividend-cost-preview');
-        expect(cost.textContent).toContain('Total token cost ~5,000 XCHAIN');
-        expect(cost.textContent).toContain('includes 1 XCHAIN protocol fee');
+        expect(cost.textContent).toContain('Total token cost ~4,999 XCHAIN + 1 XCP protocol fee');
         // G120: the refusal shows when Review is pressed, never live.
-        const refusal = 'Total token cost is ~5,000 XCHAIN: 4,999 payout + 1 protocol fee, but this address holds 4,999 XCHAIN.';
+        const refusal = 'The protocol fee is 1 XCP, but this address holds 0.5 XCP.';
         expect(screen.queryByText(refusal)).toBeNull();
 
         fireEvent.click(submitButton());
@@ -511,7 +514,7 @@ describe('DividendForm review hint', () => {
 
         expect(screen.getByTestId('confirm-sentence')).toHaveTextContent('Pay 9 XCHAIN');
         expect(screen.getByText('Eligible holders').nextElementSibling).toHaveTextContent('1');
-        expect(screen.getByTestId('confirm-fee-protocol')).toHaveTextContent('1 XCHAIN');
+        expect(screen.getByTestId('confirm-fee-protocol')).toHaveTextContent('1 XCP');
         expect(screen.getByTestId('confirm-fee-network')).toHaveTextContent(/BTC/);
 
         fireEvent.click(screen.getByRole('button', { name: 'Back to previous screen' }));

@@ -75,7 +75,7 @@ import { takePostDemoIntent } from '@xchain-wallet/core/shared/utils/demoGraduat
 import { historyScopeForAsset } from '@xchain-wallet/core/shared/utils/historyEntryScope.js';
 import {
     defaultDexAssetForNetwork, defaultDispenserAssetForNetwork,
-    syncDexAssetToNetwork, syncDispenserAssetToNetwork,
+    lastUsedChainIdFor, syncDexAssetToNetwork, syncDispenserAssetToNetwork,
 } from '@xchain-wallet/core/shared/chainSelection.js';
 import { lockImmediately } from '@xchain-wallet/core/shared/utils/lockAction.js';
 import { clearSensitiveCopy } from '@xchain-wallet/core/shared/clipboard.js';
@@ -303,6 +303,8 @@ function AppInner() {
     // settings; null-safe reads below tolerate the pre-load window.
     const { settings } = useSettings();
     const activeNetwork = settings ? (settings.activeNetwork || 'mainnet') : undefined;
+    // PartyWallet fork seam: gate protocol actions against the user's selected chain.
+    const selectedActionChainId = settings ? lastUsedChainIdFor(settings) : null;
     // A demo graduation wipes the vault and reloads, so the lane
     // the user picked (create / import / FreeWallet) is handed across the
     // reload here. One-shot read: it never survives to hijack a later visit.
@@ -1529,7 +1531,7 @@ function AppInner() {
                     <FairMintForm
                         walletId={activeWalletId}
                         onBack={formBack}
-                        initialChainId={prefillChainId}
+                        initialChainId={prefillChainId || selectedActionChainId}
                     />
                 );
             }
@@ -3310,7 +3312,7 @@ function AppInner() {
                             onSignMessage: () => setUnlockedView('sign-message'),
                             onVerifySignature: () => setUnlockedView('verify-signature'),
                             onSignPsbt: () => setUnlockedView('sign-psbt'),
-                        }, { pairsTrezor: true })}
+                        }, { pairsTrezor: true, chainId: selectedActionChainId })}
                         onBack={goBack}
                     />
                 );

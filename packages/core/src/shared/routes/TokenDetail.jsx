@@ -977,6 +977,7 @@ function TokenDetailContent({
         isNative,
         isSignerMode,
         isWatcherMode,
+        chainId,
         tick,
         sourceCoin: coinFromChainId(chainId),
         atomicQuantity,
@@ -1536,6 +1537,7 @@ function buildAssetActionTiles({
     isNative,
     isSignerMode,
     isWatcherMode,
+    chainId,
     tick,
     sourceCoin,
     atomicQuantity,
@@ -1547,7 +1549,8 @@ function buildAssetActionTiles({
 }) {
     const entries = isSignerMode || isNative || !assetActions
         ? []
-        : buildActionEntries(assetActions);
+        // PartyWallet fork seam: filter token actions against the asset's protocol chain.
+        : buildActionEntries(assetActions, { chainId });
     const registryTile = (entry) => {
         const EntryIcon = ENTRY_ICON[entry.id] || Icon.iconForLabel?.(entry.label) || Icon.MoreIcon;
         let reason = null;

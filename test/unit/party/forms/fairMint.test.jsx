@@ -139,6 +139,23 @@ describe('PartyWallet fair mint form', () => {
         });
     });
 
+    it('shows normalized v2 price and quantity instead of atomic fair-minter values', async () => {
+        mountFairMint(vi.fn(), {
+            getOpenFairMinters: vi.fn().mockResolvedValue({ result: [{
+                asset: 'ATOMIC',
+                status: 'open',
+                price: 50_000_000,
+                price_normalized: '0.5',
+                quantity_by_price: 100_000_000,
+                quantity_by_price_normalized: '1',
+            }] }),
+        });
+
+        const minter = await screen.findByRole('combobox', { name: 'Fair minter' });
+        await waitFor(() => expect(minter).toHaveTextContent('ATOMIC: 0.5 XCP / 1 ATOMIC'));
+        expect(minter).not.toHaveTextContent('50000000 XCP');
+    });
+
     it('hides and omits quantity for a free fair minter', async () => {
         const { onSubmitAction } = mountFairMint();
         const minter = await screen.findByRole('combobox', { name: 'Fair minter' });
@@ -177,6 +194,17 @@ describe('PartyWallet fair mint form', () => {
         expect(network).toHaveTextContent('Bitcoin');
         expect(network).toBeDisabled();
         expect(screen.queryByText(/Dogeparty/)).not.toBeInTheDocument();
+    });
+
+    it('refuses a Dogeparty deep link before loading or composing', async () => {
+        const onSubmitAction = vi.fn();
+        const { messaging } = mountFairMint(onSubmitAction, {}, 'dogecoin-mainnet');
+
+        expect(await screen.findByText('Fair mint is not available on Dogeparty.')).toBeInTheDocument();
+        expect(screen.queryByRole('combobox', { name: 'Network' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Fair Mint' })).not.toBeInTheDocument();
+        expect(messaging.getOpenFairMinters).not.toHaveBeenCalled();
+        expect(onSubmitAction).not.toHaveBeenCalled();
     });
 
     it('exports the action builder and lazy route loader', async () => {

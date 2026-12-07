@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
-import { brandEnglishMessages } from './english.js';
+import { PARTY_BRANDING_MESSAGES, brandEnglishMessages, PARTY_ORDER_MESSAGES } from './english.js';
 
 // PartyWallet fork-only shared surfaces keep their copy outside upstream catalogs.
 export const PARTY_FORK_MESSAGES = Object.freeze({
+    ...PARTY_BRANDING_MESSAGES,
+    ...PARTY_ORDER_MESSAGES,
     'party.actions.fairMint': 'Fair mint',
     'party.actions.fairMintDescription': 'Mint from an open Counterparty fair minter.',
+    'party.actions.fairMintUnavailable': 'Fair mint is not available on {protocol}.',
     'party.actions.resetSupply': 'Reset supply',
     'party.actions.resetSupplyDescription': 'Replace the supply of an unlocked token you own.',
     'party.broadcast.feedValue': 'Feed value',
@@ -16,9 +19,11 @@ export const PARTY_FORK_MESSAGES = Object.freeze({
     'party.common.bytes': 'bytes',
     'party.common.memo': 'Memo',
     'party.common.protocolDefault': 'Protocol default',
+    'party.compose.noFeeCoins': 'This address has no coins to pay the network fee. Receive some first, or choose an address that holds coins.',
     'party.createOrder.balanceLoading': 'Give balance is still loading. Wait before placing the order.',
     'party.destroy.tag': 'Tag',
     'party.dispenser.fiatAmountPerFill': 'Fiat amount per fill',
+    'party.dividend.protocolFeeBalance': 'The protocol fee is {fee} {tick}, but this address holds {balance} {tick}.',
     'party.explorer.tokenscan': 'Tokenscan',
     'party.send.invalidPaymentAmount': 'This payment request contains an invalid amount.',
     'party.send.invalidPaymentToken': 'This payment request contains an invalid token.',
@@ -39,6 +44,20 @@ export const PSEUDO_RTL_MESSAGE_OVERRIDES = Object.freeze({
     'screen.scanRoute.pasteHelp': `${PSEUDO_RTL_OPEN}Paste a partywallet:, counterparty:, dogeparty:, freewallet:, or dogewallet: link; a bitcoin: or dogecoin: payment link; an address; or a transaction code. The wallet will identify it and open the matching next step.${PSEUDO_RTL_CLOSE}`,
 });
 
+const PARTY_MESSAGE_ALIASES = Object.freeze({
+    'migration.defaultWalletName': 'party.migration.defaultWalletName',
+    'migration.encryptingWallet': 'party.migration.encryptingWallet',
+    'migration.whyUpgrade': 'party.migration.whyUpgrade',
+    'settings.backup.saveTheWalletAddressesLabels': 'party.settings.backup.exportDescription',
+    'settings.backup.httpsExampleComMyBackup': 'party.settings.backup.exampleUrl',
+});
+
+function aliasedPartyMessages(messages) {
+    return Object.fromEntries(Object.entries(PARTY_MESSAGE_ALIASES).map(([key, partyKey]) => (
+        [key, messages[partyKey]]
+    )));
+}
+
 const pseudoRtlForkMessages = Object.freeze(Object.fromEntries(
     Object.entries(PARTY_FORK_MESSAGES).map(([key, value]) => [
         key,
@@ -49,8 +68,14 @@ const pseudoRtlForkMessages = Object.freeze(Object.fromEntries(
 // Fork-only translations stay here so upstream locale catalogs remain mergeable.
 export const PARTY_FORK_TRANSLATIONS = Object.freeze({
     ar: Object.freeze({
+        'party.migration.defaultWalletName': 'محفظة استرداد PartyWallet',
+        'party.migration.encryptingWallet': 'تقوم PartyWallet بتشفير المحفظة الجديدة بكلمة المرور الخاصة بك. قد يستغرق هذا دقيقة واحدة على بعض الأجهزة. أبقِ التطبيق مفتوحًا. تظل محفظتك القديمة دون تغيير.',
+        'party.migration.whyUpgrade': 'يؤدي هذا إلى إنشاء محفظة جديدة تحتوي على عبارة استرداد قياسية وعناوين جديدة. اكتب العبارة الجديدة، ثم انقل رموزك المميزة من المحفظة القديمة إلى المحفظة الجديدة. العملات (BTC وDOGE) لا تتحرك إلا عندما ترسلها بنفسك، لذا احتفظ ببعضها لرسوم الشبكة. تبقى المحفظة القديمة على هذا الجهاز دون تغيير.',
+        'party.settings.backup.exportDescription': 'احفظ المحفظة والعناوين والتسميات وجهات الاتصال والإعدادات والمعاملات المعلقة في ملف .partywallet مشفر يتطلب كلمة مرور منفصلة للنسخة الاحتياطية.',
+        'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
         'party.actions.fairMint': 'سكّ عادل',
         'party.actions.fairMintDescription': 'اسكك الرموز من مُنشئ سكّ عادل مفتوح على Counterparty.',
+        'party.actions.fairMintUnavailable': 'السكّ العادل غير متاح على {protocol}.',
         'party.actions.resetSupply': 'إعادة ضبط المعروض',
         'party.actions.resetSupplyDescription': 'استبدل معروض رمز مميز غير مقفل تملكه.',
         'party.broadcast.feedValue': 'قيمة التغذية',
@@ -59,9 +84,13 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.common.bytes': 'بايت',
         'party.common.memo': 'مذكرة',
         'party.common.protocolDefault': 'الإعداد الافتراضي للبروتوكول',
+        'party.compose.noFeeCoins': 'لا توجد في هذا العنوان عملات لدفع رسوم الشبكة. استلم بعضها أولاً، أو اختر عنواناً يحتوي على عملات.',
         'party.createOrder.balanceLoading': 'لا يزال رصيد الأصل المعروض قيد التحميل. انتظر قبل تقديم الطلب.',
+        'party.createOrder.dogepartyMinimum': 'يجب ألا يقل مبلغ DOGE عن 1 DOGE.',
+        'party.createOrder.protocolDefaultBlocks': 'الإعداد الافتراضي للبروتوكول ({blocks} كتلة)',
         'party.destroy.tag': 'وسم',
         'party.dispenser.fiatAmountPerFill': 'مبلغ العملة الورقية لكل عملية شراء',
+        'party.dividend.protocolFeeBalance': 'رسوم البروتوكول هي {fee} {tick}، لكن هذا العنوان يحتوي على {balance} {tick}.',
         'party.explorer.tokenscan': 'Tokenscan',
         'party.send.invalidPaymentAmount': 'يحتوي طلب الدفع هذا على مبلغ غير صالح.',
         'party.send.invalidPaymentToken': 'يحتوي طلب الدفع هذا على رمز مميز غير صالح.',
@@ -75,8 +104,14 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.tokenAdmin.lockDescriptionLast': 'اقفل الوصف أخيرًا. لن يسمح Counterparty بأي تغييرات أخرى على الرمز المميز بعد قفله.',
     }),
     es: Object.freeze({
+        'party.migration.defaultWalletName': 'Cartera de recuperación de PartyWallet',
+        'party.migration.encryptingWallet': 'PartyWallet está cifrando la nueva cartera con tu contraseña. En algunos dispositivos puede tardar un minuto. Mantén abierta la aplicación. Tu cartera antigua no se modificará.',
+        'party.migration.whyUpgrade': 'Esto crea una cartera nueva con una frase de recuperación estándar y direcciones nuevas. Anota la nueva frase y después mueve tus tokens de la cartera antigua a la nueva. Las monedas (BTC y DOGE) solo se mueven cuando las envías tú, así que conserva algunas para las comisiones de red. La cartera antigua permanece sin cambios en este dispositivo.',
+        'party.settings.backup.exportDescription': 'Guarda la cartera, las direcciones, las etiquetas, los contactos, los ajustes y las transacciones pendientes en un archivo .partywallet cifrado que requiere su propia contraseña de copia de seguridad.',
+        'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
         'party.actions.fairMint': 'Acuñación justa',
         'party.actions.fairMintDescription': 'Acuña desde un acuñador justo abierto de Counterparty.',
+        'party.actions.fairMintUnavailable': 'La acuñación justa no está disponible en {protocol}.',
         'party.actions.resetSupply': 'Restablecer suministro',
         'party.actions.resetSupplyDescription': 'Sustituye el suministro de un token desbloqueado que posees.',
         'party.broadcast.feedValue': 'Valor del feed',
@@ -85,9 +120,13 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.common.bytes': 'bytes',
         'party.common.memo': 'Memo',
         'party.common.protocolDefault': 'Valor predeterminado del protocolo',
+        'party.compose.noFeeCoins': 'Esta dirección no tiene monedas para pagar la comisión de red. Recibe algunas primero o elige una dirección que tenga monedas.',
         'party.createOrder.balanceLoading': 'El saldo que entregas todavía se está cargando. Espera antes de crear la orden.',
+        'party.createOrder.dogepartyMinimum': 'El importe de DOGE debe ser de al menos 1 DOGE.',
+        'party.createOrder.protocolDefaultBlocks': 'Valor predeterminado del protocolo ({blocks} bloques)',
         'party.destroy.tag': 'Etiqueta',
         'party.dispenser.fiatAmountPerFill': 'Importe en moneda fiduciaria por ejecución',
+        'party.dividend.protocolFeeBalance': 'La comisión de protocolo es de {fee} {tick}, pero esta dirección tiene {balance} {tick}.',
         'party.explorer.tokenscan': 'Tokenscan',
         'party.send.invalidPaymentAmount': 'Esta solicitud de pago contiene un importe no válido.',
         'party.send.invalidPaymentToken': 'Esta solicitud de pago contiene un token no válido.',
@@ -101,8 +140,14 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.tokenAdmin.lockDescriptionLast': 'Bloquea la descripción al final. Counterparty no permitirá más cambios en el token después de bloquearla.',
     }),
     ja: Object.freeze({
+        'party.migration.defaultWalletName': 'PartyWalletリカバリーウォレット',
+        'party.migration.encryptingWallet': 'PartyWalletが新しいウォレットをパスワードで暗号化しています。一部のデバイスでは1分ほどかかる場合があります。アプリを開いたままにしてください。従来のウォレットは変更されません。',
+        'party.migration.whyUpgrade': '標準リカバリーフレーズと新しいアドレスを使う新しいウォレットを作成します。新しいフレーズを書き留めた後、古いウォレットから新しいウォレットへトークンを移動します。コイン（BTCとDOGE）は自分で送信した場合にのみ移動するため、ネットワーク手数料用に一部を残してください。古いウォレットは変更されず、このデバイスに残ります。',
+        'party.settings.backup.exportDescription': 'ウォレット、アドレス、ラベル、連絡先、設定、保留中のトランザクションを、専用のバックアップパスワードが必要な暗号化.partywalletファイルに保存します。',
+        'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
         'party.actions.fairMint': 'フェアミント',
         'party.actions.fairMintDescription': 'Counterpartyの公開フェアミンターからミントします。',
+        'party.actions.fairMintUnavailable': '{protocol}ではフェアミントを利用できません。',
         'party.actions.resetSupply': '供給量をリセット',
         'party.actions.resetSupplyDescription': '所有するロックされていないトークンの供給量を置き換えます。',
         'party.broadcast.feedValue': 'フィード値',
@@ -111,9 +156,13 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.common.bytes': 'バイト',
         'party.common.memo': 'メモ',
         'party.common.protocolDefault': 'プロトコルのデフォルト',
+        'party.compose.noFeeCoins': 'このアドレスにはネットワーク手数料を支払うコインがありません。まずコインを受け取るか、コインを保有するアドレスを選択してください。',
         'party.createOrder.balanceLoading': '提示する残高はまだ読み込み中です。注文を出す前にお待ちください。',
+        'party.createOrder.dogepartyMinimum': 'DOGEの金額は1 DOGE以上である必要があります。',
+        'party.createOrder.protocolDefaultBlocks': 'プロトコルのデフォルト（{blocks}ブロック）',
         'party.destroy.tag': 'タグ',
         'party.dispenser.fiatAmountPerFill': '法定通貨建ての1回分の金額',
+        'party.dividend.protocolFeeBalance': 'プロトコル手数料は{fee} {tick}ですが、このアドレスの残高は{balance} {tick}です。',
         'party.explorer.tokenscan': 'Tokenscan',
         'party.send.invalidPaymentAmount': 'この支払いリクエストに無効な金額が含まれています。',
         'party.send.invalidPaymentToken': 'この支払いリクエストに無効なトークンが含まれています。',
@@ -127,8 +176,14 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.tokenAdmin.lockDescriptionLast': '説明は最後にロックしてください。ロックすると、Counterpartyではトークンを一切変更できなくなります。',
     }),
     ko: Object.freeze({
+        'party.migration.defaultWalletName': 'PartyWallet 복구 지갑',
+        'party.migration.encryptingWallet': 'PartyWallet이 비밀번호로 새 지갑을 암호화하고 있습니다. 일부 기기에서는 1분 정도 걸릴 수 있습니다. 앱을 열어 두세요. 기존 지갑은 변경되지 않습니다.',
+        'party.migration.whyUpgrade': '표준 복구 문구와 새 주소로 새 지갑을 만듭니다. 새 문구를 적은 다음 기존 지갑의 토큰을 새 지갑으로 옮깁니다. 코인(BTC와 DOGE)은 직접 보낼 때만 이동하므로 네트워크 수수료용 코인을 일부 남겨 두세요. 기존 지갑은 이 기기에서 변경되지 않습니다.',
+        'party.settings.backup.exportDescription': '지갑, 주소, 라벨, 연락처, 설정, 대기 중인 거래를 별도의 백업 비밀번호가 필요한 암호화된 .partywallet 파일로 저장합니다.',
+        'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
         'party.actions.fairMint': '공정 민팅',
         'party.actions.fairMintDescription': '열려 있는 Counterparty 공정 민터에서 민팅합니다.',
+        'party.actions.fairMintUnavailable': '{protocol}에서는 공정 민팅을 사용할 수 없습니다.',
         'party.actions.resetSupply': '공급량 재설정',
         'party.actions.resetSupplyDescription': '내가 소유한 잠금되지 않은 토큰의 공급량을 교체합니다.',
         'party.broadcast.feedValue': '피드 값',
@@ -137,9 +192,13 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.common.bytes': '바이트',
         'party.common.memo': '메모',
         'party.common.protocolDefault': '프로토콜 기본값',
+        'party.compose.noFeeCoins': '이 주소에는 네트워크 수수료를 지불할 코인이 없습니다. 먼저 코인을 받거나 코인을 보유한 주소를 선택하세요.',
         'party.createOrder.balanceLoading': '제공 잔액을 아직 불러오는 중입니다. 주문을 내기 전에 기다리세요.',
+        'party.createOrder.dogepartyMinimum': 'DOGE 금액은 1 DOGE 이상이어야 합니다.',
+        'party.createOrder.protocolDefaultBlocks': '프로토콜 기본값({blocks}블록)',
         'party.destroy.tag': '태그',
         'party.dispenser.fiatAmountPerFill': '1회 구매당 법정화폐 금액',
+        'party.dividend.protocolFeeBalance': '프로토콜 수수료는 {fee} {tick}이지만 이 주소에는 {balance} {tick}이 있습니다.',
         'party.explorer.tokenscan': 'Tokenscan',
         'party.send.invalidPaymentAmount': '이 결제 요청에 잘못된 금액이 포함되어 있습니다.',
         'party.send.invalidPaymentToken': '이 결제 요청에 잘못된 토큰이 포함되어 있습니다.',
@@ -153,8 +212,14 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.tokenAdmin.lockDescriptionLast': '설명은 마지막에 잠그세요. 잠그면 Counterparty에서는 토큰을 더 이상 변경할 수 없습니다.',
     }),
     'pt-BR': Object.freeze({
+        'party.migration.defaultWalletName': 'Carteira de recuperação PartyWallet',
+        'party.migration.encryptingWallet': 'A PartyWallet está criptografando a nova carteira com sua senha. Isso pode levar um minuto em alguns dispositivos. Mantenha o aplicativo aberto. Sua carteira antiga permanece inalterada.',
+        'party.migration.whyUpgrade': 'Isso cria uma nova carteira com uma frase de recuperação padrão e novos endereços. Anote a nova frase e depois mova seus tokens da carteira antiga para a nova. As moedas (BTC e DOGE) só são movidas quando você mesmo as envia, então guarde algumas para as taxas de rede. A carteira antiga permanece inalterada neste dispositivo.',
+        'party.settings.backup.exportDescription': 'Salve a carteira, os endereços, os rótulos, os contatos, as configurações e as transações pendentes em um arquivo .partywallet criptografado, que exige uma senha de backup separada.',
+        'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
         'party.actions.fairMint': 'Cunhagem justa',
         'party.actions.fairMintDescription': 'Cunhe por meio de um cunhador justo aberto da Counterparty.',
+        'party.actions.fairMintUnavailable': 'A cunhagem justa não está disponível na {protocol}.',
         'party.actions.resetSupply': 'Redefinir oferta',
         'party.actions.resetSupplyDescription': 'Substitua a oferta de um token desbloqueado que você possui.',
         'party.broadcast.feedValue': 'Valor do feed',
@@ -163,9 +228,13 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.common.bytes': 'bytes',
         'party.common.memo': 'Memo',
         'party.common.protocolDefault': 'Padrão do protocolo',
+        'party.compose.noFeeCoins': 'Este endereço não tem moedas para pagar a taxa de rede. Primeiro, receba algumas ou escolha um endereço que tenha moedas.',
         'party.createOrder.balanceLoading': 'O saldo oferecido ainda está sendo carregado. Aguarde antes de criar a ordem.',
+        'party.createOrder.dogepartyMinimum': 'O valor em DOGE deve ser de pelo menos 1 DOGE.',
+        'party.createOrder.protocolDefaultBlocks': 'Padrão do protocolo ({blocks} blocos)',
         'party.destroy.tag': 'Etiqueta',
         'party.dispenser.fiatAmountPerFill': 'Valor em moeda fiduciária por compra',
+        'party.dividend.protocolFeeBalance': 'A taxa de protocolo é de {fee} {tick}, mas este endereço tem {balance} {tick}.',
         'party.explorer.tokenscan': 'Tokenscan',
         'party.send.invalidPaymentAmount': 'Esta solicitação de pagamento contém um valor inválido.',
         'party.send.invalidPaymentToken': 'Esta solicitação de pagamento contém um token inválido.',
@@ -179,8 +248,14 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.tokenAdmin.lockDescriptionLast': 'Bloqueie a descrição por último. Depois que ela for bloqueada, a Counterparty não permitirá nenhuma outra alteração no token.',
     }),
     ru: Object.freeze({
+        'party.migration.defaultWalletName': 'Кошелёк восстановления PartyWallet',
+        'party.migration.encryptingWallet': 'PartyWallet шифрует новый кошелёк вашим паролем. На некоторых устройствах это может занять минуту. Не закрывайте приложение. Ваш старый кошелёк останется без изменений.',
+        'party.migration.whyUpgrade': 'При этом создаётся новый кошелёк со стандартной фразой восстановления и новыми адресами. Запишите новую фразу, затем переместите токены из старого кошелька в новый. Монеты (BTC и DOGE) перемещаются только при отдельной отправке, поэтому оставьте часть для комиссий сети. Старый кошелёк останется на этом устройстве без изменений.',
+        'party.settings.backup.exportDescription': 'Сохраните кошелёк, адреса, метки, контакты, настройки и ожидающие транзакции в зашифрованном файле .partywallet, для которого нужен отдельный пароль резервной копии.',
+        'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
         'party.actions.fairMint': 'Справедливый минт',
         'party.actions.fairMintDescription': 'Выпустить токены через открытый справедливый минтер Counterparty.',
+        'party.actions.fairMintUnavailable': 'Справедливый минт недоступен в {protocol}.',
         'party.actions.resetSupply': 'Сбросить предложение',
         'party.actions.resetSupplyDescription': 'Заменить предложение принадлежащего вам разблокированного токена.',
         'party.broadcast.feedValue': 'Значение фида',
@@ -189,9 +264,13 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.common.bytes': 'байт',
         'party.common.memo': 'Мемо',
         'party.common.protocolDefault': 'Значение по умолчанию для протокола',
+        'party.compose.noFeeCoins': 'На этом адресе нет монет для оплаты комиссии сети. Сначала получите монеты или выберите адрес, на котором они есть.',
         'party.createOrder.balanceLoading': 'Отдаваемый баланс еще загружается. Дождитесь загрузки, прежде чем размещать ордер.',
+        'party.createOrder.dogepartyMinimum': 'Сумма DOGE должна быть не менее 1 DOGE.',
+        'party.createOrder.protocolDefaultBlocks': 'Значение протокола по умолчанию ({blocks} блоков)',
         'party.destroy.tag': 'Тег',
         'party.dispenser.fiatAmountPerFill': 'Сумма в фиатной валюте за одну покупку',
+        'party.dividend.protocolFeeBalance': 'Комиссия протокола составляет {fee} {tick}, но на этом адресе только {balance} {tick}.',
         'party.explorer.tokenscan': 'Tokenscan',
         'party.send.invalidPaymentAmount': 'Этот платежный запрос содержит недопустимую сумму.',
         'party.send.invalidPaymentToken': 'Этот платежный запрос содержит недопустимый токен.',
@@ -205,8 +284,14 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.tokenAdmin.lockDescriptionLast': 'Заблокируйте описание в последнюю очередь. После этого Counterparty больше не позволит изменять токен.',
     }),
     'zh-CN': Object.freeze({
+        'party.migration.defaultWalletName': 'PartyWallet 恢复钱包',
+        'party.migration.encryptingWallet': 'PartyWallet 正在使用您的密码加密新钱包。在某些设备上可能需要一分钟。请保持应用打开。您的旧版钱包不会改变。',
+        'party.migration.whyUpgrade': '这会创建一个使用标准助记词和新地址的新钱包。请抄写新助记词，然后将代币从旧钱包移入新钱包。币（BTC 和 DOGE）只有在您自行发送时才会移动，因此请保留一些用于支付网络费用。旧钱包会原样保留在此设备上。',
+        'party.settings.backup.exportDescription': '将钱包、地址、标签、联系人、设置和待处理交易保存到加密的 .partywallet 文件中。该文件需要单独的备份密码。',
+        'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
         'party.actions.fairMint': '公平铸造',
         'party.actions.fairMintDescription': '从开放的 Counterparty 公平铸造器中铸造。',
+        'party.actions.fairMintUnavailable': '{protocol} 不支持公平铸造。',
         'party.actions.resetSupply': '重置供应量',
         'party.actions.resetSupplyDescription': '替换您所拥有的未锁定代币的供应量。',
         'party.broadcast.feedValue': '数据源值',
@@ -215,9 +300,13 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
         'party.common.bytes': '字节',
         'party.common.memo': '备注',
         'party.common.protocolDefault': '协议默认值',
+        'party.compose.noFeeCoins': '此地址没有可用于支付网络手续费的币。请先接收一些币，或选择一个持有币的地址。',
         'party.createOrder.balanceLoading': '支付余额仍在加载中。请等待加载完成后再下单。',
+        'party.createOrder.dogepartyMinimum': 'DOGE 金额必须至少为 1 DOGE。',
+        'party.createOrder.protocolDefaultBlocks': '协议默认值（{blocks} 个区块）',
         'party.destroy.tag': '标签',
         'party.dispenser.fiatAmountPerFill': '每次成交的法币金额',
+        'party.dividend.protocolFeeBalance': '协议费用为{fee} {tick}，但此地址仅持有{balance} {tick}。',
         'party.explorer.tokenscan': 'Tokenscan',
         'party.send.invalidPaymentAmount': '此付款请求包含无效金额。',
         'party.send.invalidPaymentToken': '此付款请求包含无效代币。',
@@ -361,11 +450,16 @@ function brandPseudoRtlMessages(messages) {
 /** Return a branded copy of one flat translated message catalog. */
 export function brandLocaleMessages(locale, messages) {
     if (locale === 'en') {
-        return Object.assign(brandEnglishMessages(messages), PARTY_FORK_MESSAGES);
+        return Object.assign(
+            brandEnglishMessages(messages),
+            aliasedPartyMessages(PARTY_FORK_MESSAGES),
+            PARTY_FORK_MESSAGES,
+        );
     }
     if (locale === 'pseudo-rtl') {
         return Object.assign(
             brandPseudoRtlMessages(messages),
+            aliasedPartyMessages(PARTY_FORK_TRANSLATIONS['pseudo-rtl']),
             PARTY_FORK_TRANSLATIONS['pseudo-rtl'],
         );
     }
@@ -384,5 +478,5 @@ export function brandLocaleMessages(locale, messages) {
         }
         return [key, text];
     }));
-    return Object.assign(branded, forkMessages, overrides);
+    return Object.assign(branded, aliasedPartyMessages(forkMessages), forkMessages, overrides);
 }

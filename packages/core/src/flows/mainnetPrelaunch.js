@@ -21,7 +21,8 @@ export const MAINNET_LAUNCH_EPOCH = 1798761600;
 
 export class MainnetPrelaunchError extends Error {
     constructor(chainId) {
-        super(`XChain actions are not available on ${chainId} before mainnet launch`);
+        // PartyWallet fork seam: Describe the protocol action without upstream product branding.
+        super(`Protocol actions are not available on ${chainId} before mainnet launch`);
         this.name = 'MainnetPrelaunchError';
         this.code = 'MAINNET_PRELAUNCH';
         this.chainId = chainId;

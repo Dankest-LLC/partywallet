@@ -14,6 +14,7 @@ import { ListField } from '../components/ListField.jsx';
 import { WarningCard, WarningLine } from '../components/WarningCard.jsx';
 import {
     ExpirationFields,
+    defaultOrderExpirationSeconds,
     expirationOptionsForLimit,
     expirationWithinFreePeriod,
     orderExpirationLimit,
@@ -71,6 +72,8 @@ import { MAX_MEMO_LENGTH, memoCharacterError, memoLengthError } from '../utils/m
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
 // PartyWallet fork seam: Keep order discovery and funding reads chain-specific.
 import { orderAssetSearchScoped, useOrderGiveBalance } from '../../../../party/src/order/orderForm.js';
+// PartyWallet fork seam: share Dogeparty's native-leg minimum across order forms.
+import { dogepartyOrderMinimumViolated } from '../../../../party/src/order/orderMinimum.js';
 // PartyWallet fork seam: Hide order fields refused by both protocol composers.
 import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
 import { AmountField } from '../components/AmountField.jsx';
@@ -137,6 +140,17 @@ const isCanonicalActionIndex = (value, { allowZero = false } = {}) => (
     allowZero ? /^(?:0|[1-9]\d*)$/ : /^[1-9]\d*$/
 ).test(String(value ?? '').trim());
 
+/** PartyWallet fork seam: map Create Order's give/get fields to the shared minimum. */
+export function createOrderMinimumError({ chainId, giveTick, getTick, giveAmount, getAmount }) {
+    return dogepartyOrderMinimumViolated({
+        chainId,
+        tick1: giveTick,
+        tick2: getTick,
+        size: giveAmount,
+        total: getAmount,
+    }) ? t('party.createOrder.dogepartyMinimum') : null;
+}
+
 /**
  * Standalone Create Order form (PC-17). Composes a full ORDER v0 across
  * arbitrary same-chain pairs, including native-coin sides:
@@ -196,7 +210,9 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     const showOwnership = partyFieldShown('create-order', 'ownership', chainId);
     const showLists = partyFieldShown('create-order', 'allowBlockLists', chainId);
     const showMemo = partyFieldShown('create-order', 'memo', chainId);
-    const expirationOptions = expirationOptionsForLimit(orderExpirationLimit(chainId));
+    const expirationLimit = orderExpirationLimit(chainId);
+    const expirationOptions = expirationOptionsForLimit(expirationLimit);
+    const expirationDefaultSeconds = defaultOrderExpirationSeconds(expirationLimit);
 
     // PC-51: native-coin protocol fee (ORDER is quotable); the
     // authoritative price check runs at submit via applyNativeFeePreflight.
@@ -382,6 +398,13 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
             tick: getType === 'coin' ? coinTicker : getTick,
             noun: t('screen.CreateOrderForm.getAmount', {}, 'Get amount'),
         })) return null;
+        if (createOrderMinimumError({
+            chainId,
+            giveTick: giveAssetTick,
+            getTick: getType === 'coin' ? coinTicker : getTick,
+            giveAmount: wireAmount(giveAmount),
+            getAmount: wireAmount(getAmount),
+        })) return null;
         if (giveType === 'token' && getType === 'token'
             && giveTick.trim().toUpperCase() === getTick.trim().toUpperCase()) return null;
         if (getAddress.trim() && addressValidationError(getAddress.trim(), descriptor)) return null;
@@ -431,7 +454,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     const orderFacts = [{
         label: t('components.placeOrderPanel.expiration', {}, 'Expiration'),
         value: expMode === 'default'
-            ? t('party.common.protocolDefault')
+            ? expirationOptions[0]?.label ?? t('party.common.protocolDefault')
             : (localInputToUnix(expInput.trim())
                 ? formatLocalDateTime(localInputToUnix(expInput.trim()))
                 : t('screen.CreateOrderForm.customExpiry', {}, 'Custom expiry')),
@@ -489,6 +512,14 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
             });
             if (precisionError) { setFormError(precisionError); return false; }
         }
+        const minimumError = createOrderMinimumError({
+            chainId,
+            giveTick: giveAssetTick,
+            getTick: getType === 'coin' ? coinTicker : getTick,
+            giveAmount: wireAmount(giveAmount),
+            getAmount: wireAmount(getAmount),
+        });
+        if (minimumError) { setFormError(minimumError); return false; }
         // Consensus accepts the same token on both sides, and at any price
         // other than one the difference goes to whoever matches the order.
         if (giveType === 'token' && getType === 'token'
@@ -1011,7 +1042,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     // Order Terms reads the expiry (protocol default or "Expires <time>") and
     // auto-pay; Lists names the lists set, else "None".
     const termsParts = [];
-    if (expMode === 'default') termsParts.push('Protocol default');
+    if (expMode === 'default') termsParts.push(expirationOptions[0]?.label ?? t('party.common.protocolDefault'));
     else {
         const unix = localInputToUnix(expInput.trim());
         termsParts.push(expInput.trim() && unix
@@ -1209,6 +1240,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                             mode={expMode}
                             input={expInput}
                             options={expirationOptions}
+                            defaultSeconds={expirationDefaultSeconds}
                             onChange={(mode, input) => { setExpMode(mode); setExpInput(input); }}
                             help={t('screen.CreateOrderForm.expirationHelp', {}, 'How long the order stays open for matching. When it expires, what is still escrowed returns to you.')}
                             expiresHelp={t('screen.CreateOrderForm.expiresHelp', {}, 'The order is valid until this time. Set by the Expiration choice, or pick a time to expire at a specific time.')}

@@ -93,8 +93,8 @@ describe('PartyWallet protocol field table', () => {
 describe('order expiration limits', () => {
     it('exports measured caps and chain block times per protocol', () => {
         expect(PARTY_ORDER_EXPIRATION_BY_PROTOCOL).toEqual({
-            counterparty: { capBlocks: 65_535, blockSeconds: 600 },
-            dogeparty: { capBlocks: 129_600, blockSeconds: 60 },
+            counterparty: { defaultBlocks: 8_064, capBlocks: 65_535, blockSeconds: 600 },
+            dogeparty: { defaultBlocks: 8_064, capBlocks: 129_600, blockSeconds: 60 },
         });
         expect(partyOrderExpirationForChain('bitcoin-mainnet'))
             .toBe(PARTY_ORDER_EXPIRATION_BY_PROTOCOL.counterparty);

@@ -115,6 +115,11 @@ const networks = {
 type CounterpartyDescriptor = ProtocolDescriptor & {
   readonly networks: typeof networks;
   readonly encodingSupport: typeof counterpartyEncodingSupport;
+  readonly orderExpiration: {
+    readonly defaultBlocks: number;
+    readonly maxBlocks: number;
+    readonly blockSeconds: number;
+  };
 };
 
 export const counterpartyDescriptor = {
@@ -131,6 +136,11 @@ export const counterpartyDescriptor = {
   explorer: MAINNET_EXPLORER,
   donationAddress: MAINNET_DONATION_ADDRESS,
   donationTrigger: DONATION_TRIGGER,
+  orderExpiration: {
+    defaultBlocks: 8_064,
+    maxBlocks: 65_535,
+    blockSeconds: 600,
+  },
   capabilities,
   networks,
   encodingSupport: counterpartyEncodingSupport,
