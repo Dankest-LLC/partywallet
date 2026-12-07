@@ -322,7 +322,8 @@ export function BackupSection({ activeWallet, onExportInTab, only = null, direct
         const attempt = ++exportAttemptRef.current;
         setExporting(true);
         setExportError(null);
-        let route = backupSaveRoute();
+        // PartyWallet fork seam: Pass the shell so web exports use browser downloads.
+        let route = backupSaveRoute(globalThis, shell);
         let handle = null;
         if (route === 'picker') {
             // The picker opens inside this click, before encryption, because it
@@ -763,7 +764,7 @@ export function BackupSection({ activeWallet, onExportInTab, only = null, direct
             ) : pendingPassword !== null ? (
                 <PasswordPrompt
                     label={t('settings.backup.backupPassword')}
-                    hint={backupSaveRoute() === 'download'
+                    hint={backupSaveRoute(globalThis, shell) === 'download'
                         ? t('settings.backup.chooseAPasswordOfAt', { MIN_BACKUP_PASSWORD_LENGTH: flowsLib.MIN_BACKUP_PASSWORD_LENGTH })
                         : t('settings.backup.chooseAPasswordThenWhere', { MIN_BACKUP_PASSWORD_LENGTH: flowsLib.MIN_BACKUP_PASSWORD_LENGTH })}
                     busy={exporting}

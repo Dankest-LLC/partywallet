@@ -21,17 +21,20 @@
 //   'download' an ordinary download, which reports nothing back, so the user
 //              confirms the file is in their downloads.
 //
-// Feature-detected rather than shell-branched, since core imports nothing
-// from a shell package. Extension pages take the download route.
+// PartyWallet fork seam: Route web by shell, then feature-detect native save APIs.
+// Core still imports no shell package. Extension pages take the download route.
 
 // PartyWallet fork seam: Write new exports with the PartyWallet backup suffix.
 const BACKUP_EXTENSION = '.partywallet';
 
 /**
  * @param {any} [env]
+ * @param {string} [shell]
  * @returns {'desktop' | 'picker' | 'download'}
  */
-export function backupSaveRoute(env = globalThis) {
+export function backupSaveRoute(env = globalThis, shell = '') {
+    // PartyWallet fork seam: Prefer reliable anchor downloads in the web shell.
+    if (shell === 'web') return 'download';
     if (typeof env?.xchainWalletBridge?.saveBackupFile === 'function') return 'desktop';
     if (env?.location?.protocol === 'chrome-extension:') return 'download';
     if (typeof env?.showSaveFilePicker === 'function') return 'picker';

@@ -69,10 +69,11 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-function mount(exportBackupFile = vi.fn(async () => ({ fileContent: CONTENT })), props = {}) {
+// PartyWallet fork seam: Allow shell-specific export routing coverage.
+function mount(exportBackupFile = vi.fn(async () => ({ fileContent: CONTENT })), props = {}, shell = 'web') {
     const messaging = { exportBackupFile };
     render(
-        <MessagingProvider shell="web" messaging={messaging}>
+        <MessagingProvider shell={shell} messaging={messaging}>
             <BackupSection activeWallet={{ id: 'wallet-1', name: 'Stale name' }} {...props} />
         </MessagingProvider>,
     );
@@ -234,7 +235,7 @@ describe('BackupSection marks a backup done only on a real save signal', () => {
 
     it('picker: opens before encryption, and a cancelled picker exports nothing and marks nothing', async () => {
         window.showSaveFilePicker = vi.fn(async () => { throw abortError(); });
-        const messaging = mount();
+        const messaging = mount(undefined, {}, 'desktop');
         exportWithPassword();
 
         expect(await screen.findByText(/The backup file wasn't saved/)).toBeTruthy();
@@ -254,7 +255,7 @@ describe('BackupSection marks a backup done only on a real save signal', () => {
     it('picker: marks the backup done once the file write completes', async () => {
         const handle = fakeHandle('cold.xchain-wallet');
         window.showSaveFilePicker = vi.fn(async () => handle);
-        mount();
+        mount(undefined, {}, 'desktop');
         exportWithPassword();
 
         expect(await screen.findByText('Backup file saved')).toBeTruthy();
@@ -269,7 +270,7 @@ describe('BackupSection marks a backup done only on a real save signal', () => {
         const handle = fakeHandle();
         handle.writable.write = vi.fn(async () => { throw new Error('disk full'); });
         window.showSaveFilePicker = vi.fn(async () => handle);
-        mount();
+        mount(undefined, {}, 'desktop');
         exportWithPassword();
 
         expect(await screen.findByText(/Couldn't save the backup file/)).toBeTruthy();
@@ -279,7 +280,7 @@ describe('BackupSection marks a backup done only on a real save signal', () => {
 
     it('desktop: a cancelled save dialog marks nothing and leaves no saved title', async () => {
         window.xchainWalletBridge = { saveBackupFile: vi.fn(async () => ({ ok: true, saved: false })) };
-        mount();
+        mount(undefined, {}, 'desktop');
         exportWithPassword();
 
         expect(await screen.findByText(/The backup file wasn't saved/)).toBeTruthy();
@@ -296,7 +297,7 @@ describe('BackupSection marks a backup done only on a real save signal', () => {
         window.xchainWalletBridge = {
             saveBackupFile: vi.fn(async () => ({ ok: true, saved: true, path: '/Users/me/Backups/cold.xchain-wallet' })),
         };
-        mount();
+        mount(undefined, {}, 'desktop');
         exportWithPassword();
 
         expect(await screen.findByText('Backup file saved')).toBeTruthy();
