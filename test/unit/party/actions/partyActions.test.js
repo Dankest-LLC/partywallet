@@ -134,6 +134,10 @@ function counterpartySdk(calls, options = {}) {
             return json({ result: { asset: 'PWFIXTURE', divisible: true } });
         }
         const match = /\/compose\/([^/]+)$/.exec(url.pathname);
+        if (match && options.opreturnSizeError
+            && url.searchParams.get('encoding') === 'opreturn') {
+            return json({ error: 'One OP_RETURN output per transaction' }, 400);
+        }
         if (match && options.composeError) return json({ error: options.composeError }, 400);
         if (!match || !cpFixtures[match[1]]) return json({ error: 'unexpected request' }, 400);
         return json(cpFixtures[match[1]]);
@@ -654,22 +658,80 @@ describe('PartyWallet action routing and capability gates', () => {
     });
 
     it.each([
+        ['fairminter', { action: 'FAIRMINTER', params: {
+            VERSION: '0', TICK: 'A95428956661682555', LOT_PRICE: '0', LOT_SIZE: '1',
+            MAX_MINT_PER_TX: '1', HARD_CAP: '10', DIVISIBLE: '0',
+            DESCRIPTION: 'x'.repeat(120),
+        } }],
+        ['issuance', { action: 'ISSUE', params: {
+            VERSION: '0', TICK: 'PWFIXTURE', DECIMALS: '8', MAX_SUPPLY: '1',
+            MINT_SUPPLY: '1', DESCRIPTION: 'x'.repeat(120),
+        } }],
+    ])('retries a long Counterparty %s payload with multisig', async (action, actionData) => {
+        const calls = [];
+        const sdk = counterpartySdk(calls, { opreturnSizeError: true });
+
+        await sdk.party.composeAction(action, composeOptions(actionData, CP_SOURCE));
+
+        const requests = calls.filter((url) => url.pathname.endsWith(`/compose/${action}`));
+        expect(requests.map((request) => request.searchParams.get('encoding')))
+            .toEqual(['opreturn', 'multisig']);
+        expect(requests[1].searchParams.get('multisig_pubkey')).toBe(PUBLIC_KEY);
+    });
+
+    it('keeps a short Counterparty payload on OP_RETURN', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls);
+
+        await sdk.party.composeAction('issuance', composeOptions({
+            action: 'ISSUE', params: {
+                VERSION: '0', TICK: 'PWFIXTURE', DECIMALS: '8', MAX_SUPPLY: '1',
+                MINT_SUPPLY: '1', DESCRIPTION: 'short',
+            },
+        }, CP_SOURCE));
+
+        const requests = calls.filter((url) => url.pathname.endsWith('/compose/issuance'));
+        expect(requests).toHaveLength(1);
+        expect(requests[0].searchParams.get('encoding')).toBe('opreturn');
+    });
+
+    it('leaves long Dogeparty issuance encoding on server auto selection', async () => {
+        const calls = [];
+        const sdk = dogepartySdk(calls);
+
+        await sdk.party.composeAction('issuance', composeOptions({
+            action: 'ISSUE', params: {
+                VERSION: '0', TICK: 'PWFIXTURE', DECIMALS: '8', MAX_SUPPLY: '1',
+                MINT_SUPPLY: '1', DESCRIPTION: 'x'.repeat(120),
+            },
+        }, DOGE_SOURCE));
+
+        const request = calls.find(({ body }) => body.method === 'create_issuance');
+        expect(request.body.params.encoding).toBe('auto');
+        expect(request.body.params.pubkey).toBe(PUBLIC_KEY);
+    });
+
+    it.each([
         ['Counterparty', counterpartySdk, CP_SOURCE],
         ['Dogeparty', dogepartySdk, DOGE_SOURCE],
     ])('passes the %s source public key for broadcast text over 52 bytes', async (
         protocol, sdkFactory, source,
     ) => {
         const calls = [];
-        const sdk = sdkFactory(calls);
+        const sdk = protocol === 'Counterparty'
+            ? sdkFactory(calls, { opreturnSizeError: true })
+            : sdkFactory(calls);
         await sdk.party.composeAction('broadcast', composeOptions({
             action: 'BROADCAST',
             params: { VERSION: '0', MESSAGE: 'x'.repeat(53) },
         }, source));
 
         if (protocol === 'Counterparty') {
-            const request = calls.find((url) => url.pathname.endsWith('/compose/broadcast'));
-            expect(request.searchParams.get('encoding')).toBe('multisig');
-            expect(request.searchParams.get('multisig_pubkey')).toBe(PUBLIC_KEY);
+            const requests = calls.filter((url) => url.pathname.endsWith('/compose/broadcast'));
+            // Long broadcasts go straight to multisig, never an OP_RETURN attempt first.
+            expect(requests.map((request) => request.searchParams.get('encoding')))
+                .toEqual(['multisig']);
+            expect(requests[0].searchParams.get('multisig_pubkey')).toBe(PUBLIC_KEY);
         } else {
             const request = calls.find(({ body }) => body.method === 'create_broadcast');
             expect(request.body.params.pubkey).toBe(PUBLIC_KEY);
@@ -1009,6 +1071,32 @@ describe('PartyWallet action routing and capability gates', () => {
         });
         expect(submitFailureMessage({ name: error.name, message: error.message }))
             .toContain('quantity is not a multiple of lot_size');
+        const requests = calls.filter((url) => url.pathname.endsWith('/compose/fairmint'));
+        expect(requests).toHaveLength(1);
+        expect(requests[0].searchParams.get('encoding')).toBe('opreturn');
+    });
+
+    it('surfaces a multisig retry refusal instead of the OP_RETURN size error', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls, {
+            opreturnSizeError: true,
+            composeError: 'multisig compose failed validation',
+        });
+
+        const error = await sdk.party.composeAction('issuance', composeOptions({
+            action: 'ISSUE', params: {
+                VERSION: '0', TICK: 'PWFIXTURE', DECIMALS: '8', MAX_SUPPLY: '1',
+                MINT_SUPPLY: '1', DESCRIPTION: 'x'.repeat(120),
+            },
+        }, CP_SOURCE)).catch((caught) => caught);
+
+        expect(error).toMatchObject({
+            name: 'ApproveRefusalError',
+            message: 'multisig compose failed validation',
+        });
+        const requests = calls.filter((url) => url.pathname.endsWith('/compose/issuance'));
+        expect(requests.map((request) => request.searchParams.get('encoding')))
+            .toEqual(['opreturn', 'multisig']);
     });
 
     it.each([

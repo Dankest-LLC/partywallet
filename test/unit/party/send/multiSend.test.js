@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultRegistry } from '../../../../packages/core/src/registry/index.js';
 import {
-    assertNoTamper, TamperDetectedError,
+    assertNoTamper, buildExpectedOutputs, TamperDetectedError,
 } from '../../../../packages/core/src/flows/confirmChecks.js';
 import { encodeWif } from '../../../../packages/core/src/crypto/wif.js';
 import { SoftwareSigner } from '../../../../packages/core/src/signers/SoftwareSigner.js';
@@ -190,10 +190,14 @@ afterEach(() => {
 });
 
 describe('PartyWallet multi-send compose and signing', () => {
-    it('composes Counterparty MPMA with multisig instead of OP_RETURN', async () => {
+    it('composes Counterparty MPMA with multisig and approves its exact carriers', async () => {
         const requests = [];
         vi.stubGlobal('fetch', vi.fn(async (input) => {
             requests.push(String(input));
+            const request = new URL(String(input));
+            if (request.searchParams.get('encoding') === 'opreturn') {
+                return json({ error: 'One OP_RETURN output per transaction' }, 400);
+            }
             return json({
                 result: {
                     ...counterpartySend.response.result,
@@ -215,12 +219,41 @@ describe('PartyWallet multi-send compose and signing', () => {
             feePerKb: 1000,
         });
 
-        const request = new URL(requests[0]);
-        expect(request.pathname).toBe(`/v2/addresses/${COUNTERPARTY_SOURCE}/compose/mpma`);
-        expect(request.searchParams.get('encoding')).toBe('multisig');
-        expect(request.searchParams.getAll('assets')).toEqual(['XCP,XCP']);
+        const composeRequests = requests.map((request) => new URL(request));
+        expect(composeRequests[0].pathname).toBe(`/v2/addresses/${COUNTERPARTY_SOURCE}/compose/mpma`);
+        expect(composeRequests.map((request) => request.searchParams.get('encoding')))
+            .toEqual(['multisig']);
+        expect(composeRequests[0].searchParams.getAll('assets')).toEqual(['XCP,XCP']);
         expect(composed.encoding).toBe('MULTISIGN');
         expect(composed.carrierOutputs).toHaveLength(6);
+        expect(composed.networkFeeSats).toBe(counterpartySend.response.result.btc_fee);
+
+        const transaction = bitcoin.Transaction.fromHex(counterpartyMpma.rawHex);
+        const outputs = transaction.outs.map((output) => {
+            let address = null;
+            try { address = bitcoin.address.fromOutputScript(output.script, bitcoin.networks.bitcoin); } catch {}
+            return {
+                address,
+                scriptPubKeyHex: output.script.toString('hex'),
+                scriptType: address ? 'p2pkh' : 'unknown',
+                value: output.value,
+            };
+        });
+        const expected = buildExpectedOutputs({
+            customOutputs: composed.expectedOutputs,
+            encoding: composed.encoding,
+            carrierOutputs: composed.carrierOutputs,
+        });
+        expect(assertNoTamper({
+            psbtHex: composed.psbt,
+            expected,
+            ownAddresses: outputs.flatMap((output) => output.address ? [output.address] : []),
+            decomposePsbt: () => ({ inputs: [], outputs }),
+            actionString: composed.actionString,
+            decodeActionFromPsbt: () => ({ ok: false, reason: 'no-op-return' }),
+            psbt: composed.psbt,
+            carrierScripts: [],
+        }).outputSet).toMatchObject({ ok: true, carrierCount: 6 });
     });
 
     it('composes distinct text and hex memos for each recipient', async () => {

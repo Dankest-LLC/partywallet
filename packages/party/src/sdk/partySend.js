@@ -15,6 +15,7 @@ import { mapPartyActionRequest, partyActionRoute } from './partyActions.js';
 import { partyCarrierPlan } from './partyCarriers.js';
 
 const PARTY_MEMO_MAX_BYTES = 34;
+const OP_RETURN_OUTPUT_LIMIT_ERROR = 'One OP_RETURN output per transaction';
 
 function bytesHex(value) {
     return Array.from(value, (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -415,6 +416,12 @@ function composeRefusal(error) {
     );
 }
 
+function isOpReturnOutputLimit(error) {
+    return error?.name === 'CounterpartyComposeError'
+        && error.status === 400
+        && error.message === OP_RETURN_OUTPUT_LIMIT_ERROR;
+}
+
 function confirmationRequest(action, request) {
     if (action !== 'BROADCAST') return request;
     return {
@@ -548,28 +555,39 @@ export function createPartySendService({ config, query, customServer, broadcastS
         };
         let composed;
         if (config.protocol === 'counterparty') {
-            const client = new CounterpartyComposeClient({
+            const composeClient = (encoding) => new CounterpartyComposeClient({
                 network: config.network,
                 servers,
                 signer: {
                     kind: 'software',
                     publicKey: options.publicKey,
-                    ...((method === 'mpma'
-                        || (method === 'broadcast'
-                            && new TextEncoder().encode(String(actionParams.text ?? '')).length > 52))
-                        ? { encoding: 'multisig' }
-                        : {}),
+                    ...(encoding ? { encoding } : {}),
                 },
                 ...(fetch ? { fetch } : {}),
                 ...(timeout ? { timeoutMs: timeout } : {}),
             });
+            // Keep the upstream multisig choice for multi-sends and long broadcasts.
+            const firstEncoding = (method === 'mpma'
+                || (method === 'broadcast'
+                    && new TextEncoder().encode(String(actionParams.text ?? '')).length > 52))
+                ? 'multisig'
+                : undefined;
             try {
-                composed = await client[method]({
+                composed = await composeClient(firstEncoding)[method]({
                     ...request,
                     source: undefined,
                 });
             } catch (error) {
-                throw composeRefusal(error);
+                if (firstEncoding || !isOpReturnOutputLimit(error)) throw composeRefusal(error);
+                // PartyWallet fork seam: Retry the server's exact OP_RETURN size refusal once with multisig.
+                try {
+                    composed = await composeClient('multisig')[method]({
+                        ...request,
+                        source: undefined,
+                    });
+                } catch (retryError) {
+                    throw composeRefusal(retryError);
+                }
             }
         } else {
             const client = new DogepartyComposeClient({
