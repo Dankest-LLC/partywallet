@@ -997,6 +997,10 @@ function partyGuardAllowances({ sdk, actionData, encoderOpts, composed }) {
         addressed.push({ address: transfer, value: dogeparty ? 1_000_000 : 330 });
     }
 
+    if (action === 'MOVETOUTXO' && composed?.partyParsed?.ok) {
+        addressed.push(...(Array.isArray(composed.verifiedOutputs) ? composed.verifiedOutputs : []));
+    }
+
     const dispenserVersion = String(params.VERSION ?? '0');
     const oracleAddress = String(
         params.ORACLE_ADDRESS

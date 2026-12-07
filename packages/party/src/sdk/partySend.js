@@ -678,6 +678,7 @@ export function createPartySendService({ config, query, customServer, broadcastS
             networkFeeSats: composed.btc_fee ?? composed.doge_fee ?? null,
             request,
             composed,
+            verifiedOutputs: confirmation?.ok === true ? confirmation.verifiedOutputs : [],
             partyParsed: confirmation?.ok === true ? {
                 ok: true,
                 action: options.actionData.action,

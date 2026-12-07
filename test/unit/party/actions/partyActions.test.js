@@ -13,7 +13,7 @@ import { defaultRegistry } from '../../../../packages/core/src/registry/index.js
 import { buildExpectedOutputs, checkOutputSet } from '../../../../packages/core/src/flows/confirmChecks.js';
 import { composeActionForConfirm } from '../../../../packages/core/src/flows/composeActionForConfirm.js';
 import { composeForConfirm } from '../../../../packages/core/src/flows/composeForConfirm.js';
-import { confirmHeadline } from '../../../../packages/core/src/shared/utils/confirmStandardModel.js';
+import { confirmHeadline, decodedFacts } from '../../../../packages/core/src/shared/utils/confirmStandardModel.js';
 import { actionDisplayLabel } from '../../../../packages/core/src/shared/utils/actionDisplayLabel.js';
 import { adaptXChainSDK } from '../../../../packages/core/src/sdk/defaultFactory.js';
 import { SDKRegistry } from '../../../../packages/core/src/sdk/SDKRegistry.js';
@@ -684,11 +684,12 @@ describe('PartyWallet action routing and capability gates', () => {
             index: 0,
             witnessUtxo: { script: payment.output, value: 100_000 },
         });
-        movePsbt.addOutput({ address: payment.address, value: 2_000 });
+        movePsbt.addOutput({ address: CP_DISPENSER, value: 2_000 });
         movePsbt.addOutput({ address: payment.address, value: 96_746 });
         const rawtransaction = movePsbt.data.globalMap.unsignedTx.toBuffer().toString('hex');
         const moveOutpoint = `${previousTx.getId()}:0`;
-        const moveDestination = payment.address;
+        const moveSource = payment.address;
+        const moveDestination = CP_DISPENSER;
         vi.stubGlobal('fetch', vi.fn(async () => json({ result: {
             rawtransaction,
             psbt: movePsbt.toBase64(),
@@ -708,7 +709,7 @@ describe('PartyWallet action routing and capability gates', () => {
             inputs: [{ value: 100_000 }],
             outputs: [
                 { address: moveDestination, value: 2_000, scriptType: 'p2wpkh' },
-                { address: moveDestination, value: 96_746, scriptType: 'p2wpkh' },
+                { address: moveSource, value: 96_746, scriptType: 'p2wpkh' },
             ],
         }));
         const actionData = { action: 'MOVETOUTXO', params: {
@@ -725,18 +726,25 @@ describe('PartyWallet action routing and capability gates', () => {
             actionData,
             encoderOpts: {
                 pubkey: PUBLIC_KEY,
-                change: moveDestination,
+                change: moveSource,
                 payFeeInNativeCoin: true,
             },
-            source: moveDestination,
-            ownAddresses: [moveDestination],
+            source: moveSource,
+            ownAddresses: [moveSource],
         };
         const composed = await composeActionForConfirm(confirmArgs);
         const head = confirmHeadline({
             actionName: composed.action,
             decoded: composed.decoded,
-            sourceAddress: moveDestination,
+            sourceAddress: moveSource,
             chainName: 'Bitcoin Testnet',
+        });
+        const facts = decodedFacts({
+            decoded: composed.decoded,
+            sentence: head.sentence,
+            name: head.name,
+            address: head.address,
+            kind: head.kind,
         });
 
         expect(composed.actionString).toBe(null);
@@ -748,12 +756,15 @@ describe('PartyWallet action routing and capability gates', () => {
             ]),
         });
         expect(head.sentence).toBe('Move attached assets to a UTXO');
+        expect(facts).toEqual(expect.arrayContaining([
+            expect.objectContaining({ label: 'Destination address', value: moveDestination }),
+        ]));
         expect(actionDisplayLabel(composed.action)).toBe('Move to UTXO');
         await expect(composeActionForConfirm({
             ...confirmArgs,
             actionData: {
                 ...actionData,
-                params: { ...actionData.params, DESTINATION: CP_DISPENSER },
+                params: { ...actionData.params, DESTINATION: CP_SOURCE },
             },
         })).rejects.toMatchObject({
             code: 'PARTY_CONFIRM_MISMATCH',

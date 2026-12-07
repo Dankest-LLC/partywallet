@@ -313,13 +313,23 @@ function validateMoveToUtxo(decoded, request, transaction, network) {
     const indexedOutput = Number.isSafeInteger(decoded.destinationVout)
         ? outputs[decoded.destinationVout]
         : null;
-    const decodedDestination = text(decoded.destination)
-        || outputAddress(indexedOutput, network);
-    requireAddressMatch(decodedDestination, request.destination, 'Destination address');
-    const output = indexedOutput || destinationOutput(transaction, decodedDestination, network);
+    const indexedDestination = outputAddress(indexedOutput, network);
+    const decodedDestination = text(decoded.destination);
+    if (indexedOutput && !indexedDestination) {
+        throw new Error('Destination output does not pay an address');
+    }
+    if (decodedDestination && indexedDestination) {
+        requireAddressMatch(decodedDestination, indexedDestination, 'Destination output');
+    }
+    const verifiedDestination = indexedDestination || decodedDestination;
+    requireAddressMatch(verifiedDestination, request.destination, 'Destination address');
+    const output = indexedOutput || destinationOutput(transaction, verifiedDestination, network);
     if (!output) throw new Error('Destination differs from the composed transaction outputs');
     requireOptionalMatch(output.value, request.utxo_value, 'Destination output value');
-    return { ...decoded, source, destination: request.destination };
+    return {
+        described: { ...decoded, source, destination: verifiedDestination },
+        verifiedOutput: { address: verifiedDestination, value: output.value },
+    };
 }
 
 function validateCoinpay(decoded, request) {
@@ -560,6 +570,7 @@ export function inspectPartyConfirmAction({
             }));
         requireMatch(decoded.type, expectedType, 'Protocol action');
         let described = decoded;
+        let verifiedOutputs = [];
         if (action === 'ISSUE' || action === 'MINT') {
             validateIssuance(decoded, request, transaction, network, protocol);
         }
@@ -584,7 +595,11 @@ export function inspectPartyConfirmAction({
             described = validateDetach(decoded, request, transaction);
         }
         else if (action === 'BTCPAY' || action === 'COINPAY') validateCoinpay(decoded, request);
-        else described = validateMoveToUtxo(decoded, request, transaction, network);
+        else {
+            const move = validateMoveToUtxo(decoded, request, transaction, network);
+            described = move.described;
+            verifiedOutputs = [move.verifiedOutput];
+        }
         return {
             ok: true,
             decoded: {
@@ -598,6 +613,7 @@ export function inspectPartyConfirmAction({
                 ),
                 partyComposeValidated: true,
             },
+            verifiedOutputs,
         };
     } catch (error) {
         return {

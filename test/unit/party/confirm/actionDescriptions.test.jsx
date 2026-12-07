@@ -205,7 +205,7 @@ const CASES = [
             params: { UTXO: OUTPOINT, DESTINATION, UTXO_VALUE: '1200' },
         },
         request: { utxo: OUTPOINT, destination: DESTINATION, utxo_value: 1200n },
-        decodedAction: { type: 'movetoutxo', source: OUTPOINT, destination: DESTINATION },
+        decodedAction: { type: 'movetoutxo', source: OUTPOINT, destinationVout: 0 },
         transaction: {
             inputs: [{ txid: TXID, vout: 2 }],
             outputs: [{ address: DESTINATION, value: 1200n }],
