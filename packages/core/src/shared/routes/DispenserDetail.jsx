@@ -758,6 +758,12 @@ export function DispenserDetail({
     // Holding only the dispenser address grants close / refill / edit but no
     // origin standing, so such a wallet may not open a new dispenser there.
     const ownsOnlyDispenserAddress = Boolean(ownerAddress) && !creatorHeld;
+    // PartyWallet fork seam: Separate watch-only ownership from signer-backed owner actions.
+    const ownerCanSign = Boolean(ownerAddress && (
+        ownerAddress.source === 'hd'
+        || ownerAddress.source === 'imported-wif'
+        || isHwSource(ownerAddress)
+    ));
     const creatorSource = dispenser?.source || action?.source || '';
     const priceStale = isDispenserPriceStale(dispenser);
     const currentExpiration = liveState.expiration;
@@ -2882,7 +2888,7 @@ export function DispenserDetail({
                             data-testid="dispenser-buy-row"
                         />
                     ) : null}
-                    {ownerAddress && !isTerminal ? (
+                    {ownerCanSign && !isTerminal ? (
                         <>
                             <ActionListItem
                                 icon={<Icon.DownloadIcon />}
@@ -2925,7 +2931,7 @@ export function DispenserDetail({
                             />
                         </>
                     ) : null}
-                    {ownerAddress && canOpenAgain ? (
+                    {ownerCanSign && canOpenAgain ? (
                         <ActionListItem
                             icon={<Icon.RefreshIcon />}
                             title={t('screen.DispenserDetail.openAgain', {}, "Open again")}

@@ -4,10 +4,15 @@
 
 export const PARTY_PRODUCT_NAME = 'PartyWallet';
 
+export const PARTY_ADDRESS_MESSAGES = Object.freeze({
+    'party.address.watchOnlyCannotSign': 'This address is watch-only, so it cannot sign transactions.',
+});
+
 export const PARTY_CONFIRM_MESSAGES = Object.freeze({
     'party.confirm.assets': 'Assets',
     'party.confirm.destinationAddress': 'Destination address',
     'party.confirm.destinationOutput': 'Destination output',
+    'party.confirm.holdersOf': 'Holders of',
     'party.confirm.outpoint': 'Outpoint',
     'party.confirm.quantity': 'Quantity',
     'party.confirm.returnsToOwningAddress': 'Returns to owning address',
@@ -16,6 +21,7 @@ export const PARTY_CONFIRM_MESSAGES = Object.freeze({
 
 export const PARTY_ORDER_MESSAGES = Object.freeze({
     'party.createOrder.dogepartyMinimum': 'DOGE amount must be at least 1 DOGE.',
+    'party.createOrder.giveAmountExceedsAvailable': 'Give amount exceeds the available balance.',
     'party.createOrder.protocolDefaultBlocks': 'Protocol default ({blocks} blocks)',
 });
 

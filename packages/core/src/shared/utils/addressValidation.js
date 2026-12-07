@@ -30,6 +30,7 @@ const bsc = base58check(sha256);
 // in its input, so a pasted blob well past this length would otherwise freeze the
 // page for minutes before being refused.
 const MAX_ADDRESS_LENGTH = 90;
+const SUPPORTED_BECH32_PREFIXES = new Set(['bc', 'tb', 'bcrt', 'ltc', 'tltc', 'rltc']);
 const COIN_DISPLAY = {
     bitcoin: () => t('screen.addressValidation.bitcoin', {}, 'Bitcoin'),
     litecoin: () => t('screen.addressValidation.litecoin', {}, 'Litecoin'),
@@ -114,6 +115,53 @@ function matchesParams(address, params) {
     } catch {
         return false;
     }
+}
+
+// PartyWallet fork seam: Compare equivalent protocol aliases by locking-script identity.
+export function addressScriptIdentity(address) {
+    const value = String(address || '').trim();
+    if (!value || value.length > MAX_ADDRESS_LENGTH) return null;
+    try {
+        const payload = bsc.decode(value);
+        if (payload.length !== 21) return null;
+        const version = payload[0];
+        const types = new Set();
+        for (const networks of Object.values(ADDRESS_PARAMS)) {
+            for (const params of Object.values(networks)) {
+                if (version === params.p2pkh) types.add('p2pkh');
+                if (version === params.p2sh) types.add('p2sh');
+            }
+        }
+        if (types.size !== 1) return null;
+        const hash = Array.from(payload.slice(1), (byte) => (
+            byte.toString(16).padStart(2, '0')
+        )).join('');
+        return `${[...types][0]}:${hash}`;
+    } catch {
+        // Continue with witness address decoding.
+    }
+    if (value !== value.toLowerCase() && value !== value.toUpperCase()) return null;
+    const normalized = value.toLowerCase();
+    for (const codec of [bech32, bech32m]) {
+        try {
+            const decoded = codec.decode(normalized, MAX_ADDRESS_LENGTH);
+            if (!SUPPORTED_BECH32_PREFIXES.has(decoded.prefix) || decoded.words.length < 1) {
+                return null;
+            }
+            const version = decoded.words[0];
+            if (version > 16 || (version === 0) !== (codec === bech32)) return null;
+            const program = codec.fromWords(decoded.words.slice(1));
+            if (program.length < 2 || program.length > 40) return null;
+            if (version === 0 && program.length !== 20 && program.length !== 32) return null;
+            const programHex = Array.from(program, (byte) => (
+                byte.toString(16).padStart(2, '0')
+            )).join('');
+            return `witness:${version}:${programHex}`;
+        } catch {
+            // Try the other checksum codec.
+        }
+    }
+    return null;
 }
 
 /**

@@ -202,6 +202,13 @@
     box-shadow: 0 0 0 2px var(--xc-focus-ring);
 }
 
+/* PartyWallet fork seam: Match the shared field-error treatment in Quick order cards. */
+.amountError {
+    margin: 0;
+    color: var(--xc-danger-fg);
+    font-size: var(--xc-text-sm);
+}
+
 .bigOwnership {
     --xc-icon-size: 1.125rem;
     display: flex;

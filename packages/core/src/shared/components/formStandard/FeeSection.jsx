@@ -14,8 +14,10 @@
 // and, on an action with a protocol fee, the Protocol fee line and its
 // pay-in-coin switch. The Total lives on the confirm screen, never here.
 
-import { useContext } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { partyFieldShown } from '../../../../../party/src/fields/protocolFields.js';
+// PartyWallet fork seam: Restore only fee choices that can price a transaction.
+import { rememberedFeeChoice } from '../../../../../party/src/fees/rememberedFeeChoice.js';
 import { formatCoinBaseUnits, formatFeesTotal, selectedNetworkFee } from '../../../flows/feesCard.js';
 import { normalizeProtocolFee } from '../../../flows/protocolFeeRow.js';
 import { formatWithThousands } from '../../utils/amountFormat.js';
@@ -238,6 +240,7 @@ export function feeSummaryParts({
  * @param {boolean} [props.open]
  * @param {(open: boolean) => void} [props.onOpenChange]
  * @param {boolean} [props.defaultOpen]
+ * @param {boolean} [props.restoreSavedFee] restore the chain's saved fee profile on first open
  * @param {unknown} [props.revealKey]
  * @param {string} [props.formErrorKey]  the entry of the form's error map (useFormErrors) about the fee, e.g.
  *   'form:fee': it shows as the fee's refusal (`error` wins), reopens the section on every press, and leaves
@@ -271,6 +274,16 @@ export function FeeSection(props) {
 function FeeSectionWithFiat(props) {
     const { settings } = useSettings();
     const descriptor = props.chainId ? chainRegistry.get(props.chainId) : null;
+    const restoredChainRef = useRef(/** @type {string | null} */ (null));
+    useEffect(() => {
+        if (props.restoreSavedFee === false || props.fixedFee !== undefined
+            || !props.chainId || !settings || typeof props.onChange !== 'function') return;
+        if (restoredChainRef.current === props.chainId || props.value?.mode !== 'normal') return;
+        restoredChainRef.current = props.chainId;
+        const remembered = rememberedFeeChoice(settings.fees?.[props.chainId], descriptor);
+        // PartyWallet fork seam: Skip redundant saved-fee updates that clear form errors.
+        if (remembered.mode !== props.value.mode) props.onChange(remembered);
+    }, [descriptor, props.chainId, props.fixedFee, props.onChange, props.restoreSavedFee, props.value?.mode, settings]);
     // Prices are read only once there is a fee to price: a form still
     // waiting on its estimate (or a demo session that has none) reads none.
     const fiat = useFeeFiat({

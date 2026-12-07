@@ -111,30 +111,30 @@ afterEach(() => {
 
 describe('PartyWallet Send protocol compose requests', () => {
     it.each([
-        ['Counterparty', 'bitcoin-testnet', 'https://counterparty.example', CP_SOURCE,
+        ['Counterparty', 'BTC', 'bitcoin-testnet', 'https://counterparty.example', CP_SOURCE,
             () => json({ error: 'No UTXOs found' }, 400)],
-        ['Dogeparty', 'dogecoin-testnet', 'https://dogeparty.example/rpc', DOGE_SOURCE,
+        ['Dogeparty', 'DOGE', 'dogecoin-testnet', 'https://dogeparty.example/rpc', DOGE_SOURCE,
             () => json({
                 jsonrpc: '2.0',
                 id: 'fixture',
                 error: { code: -32000, message: 'Insufficient DOGE at address DFixture' },
             })],
     ])('translates an empty %s fee address instead of showing the generic error', async (
-        _protocol, network, explorerUrl, source, response,
+        protocol, ticker, network, explorerUrl, source, response,
     ) => {
         vi.stubGlobal('fetch', vi.fn(async () => response()));
         const sdk = createPartySdkFactory(LocalXChainSDK)({ network, explorerUrl });
 
         const error = await sdk.party.composeSend(composeOptions({
             source,
-            destination: _protocol === 'Counterparty' ? CP_SOURCE : DOGE_DESTINATION,
-            asset: _protocol === 'Counterparty' ? 'XCP' : 'XDP',
+            destination: protocol === 'Counterparty' ? CP_SOURCE : DOGE_DESTINATION,
+            asset: protocol === 'Counterparty' ? 'XCP' : 'XDP',
             amount: '1',
         })).catch((caught) => caught);
 
         expect(submitFailureMessage(error, { verb: 'send' })).toBe(
-            'This address has no coins to pay the network fee. Receive some first, '
-                + 'or choose an address that holds coins. Nothing was signed.',
+            `This address has no ${ticker} to pay the network fee. `
+                + `Add ${ticker} to it and try again. Nothing was signed.`,
         );
     });
 

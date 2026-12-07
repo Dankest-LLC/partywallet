@@ -420,7 +420,8 @@ function FeeSelectorContent({
                             }))}
                     className={styles.slider}
                 />
-                <div className={styles.sliderTicks} aria-hidden="true">
+                {/* PartyWallet fork seam: Expose localized fee presets and their selected state to assistive technology. */}
+                <div className={styles.sliderTicks}>
                     {SPEEDS.map((s, i) => (
                         <button
                             key={s}
@@ -431,6 +432,7 @@ function FeeSelectorContent({
                             disabled={disabled}
                             tabIndex={-1}
                             aria-label={speedLabel(s)}
+                            aria-pressed={sliderSpeed === s}
                         >
                             <span className={styles.sliderTickLabel}>
                                 {(() => { const Icon = SPEED_ICON[s]; return <Icon />; })()}

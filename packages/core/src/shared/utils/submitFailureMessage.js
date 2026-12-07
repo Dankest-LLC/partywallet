@@ -445,6 +445,17 @@ export function submitFailureMessage(
     // "prelaunch" in its own text, which the filters below reduce to the
     // generic line. Nothing was signed, and the remedy is a test network.
     if (isMainnetPrelaunch(err)) return MAINNET_PRELAUNCH_MESSAGE;
+    // PartyWallet fork seam: Replace current and legacy watch-only internals with localized copy.
+    if (/** @type {any} */ (err)?.name === 'WatchOnlySourceError'
+        || /(?:from\.source\s*=\s*["']watch-only["']; this address has no signer|address "[^"]+" is watch-only; it has no signer)/i.test(
+            String(/** @type {any} */ (err)?.message || ''),
+        )) {
+        return t(
+            'party.address.watchOnlyCannotSign',
+            {},
+            'This address is watch-only, so it cannot sign transactions.',
+        );
+    }
     // Errors the wallet raises with a sentence written for the user (a stale
     // donation, a changed fee, spent inputs, a refused cosigner reply) carry a
     // code the tail would otherwise reduce to the generic line.

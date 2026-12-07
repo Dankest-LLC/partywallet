@@ -22,7 +22,8 @@
 // therefore trusted, keeping that data off the wire narrows the blast
 // radius of any future logging or telemetry bug in the popup layer.
 
-import { crypto as coreCrypto, decoder, flows, notifications, registry, schemas } from '@xchain-wallet/core';
+// PartyWallet fork seam: Localize watch-only signer refusals before they cross the host boundary.
+import { crypto as coreCrypto, decoder, flows, i18n, notifications, registry, schemas } from '@xchain-wallet/core';
 import { WALLET_VERSION } from '@xchain-wallet/core/buildInfo.js';
 import { sharedListDirectory } from '@xchain-wallet/core/flows/sharedLists.js';
 import { listTickCoinSupport } from '@xchain-wallet/core/flows/listTickCoinSupport.js';
@@ -1036,7 +1037,13 @@ async function checkSignerAgainstStoredAddress(req, vault, leaveToFlow) {
     const signerId = typeof req?.signerId === 'string' && req.signerId.length > 0 ? req.signerId : null;
     if (record.source === 'watch-only') {
         if (leaveToFlow) return false;
-        throw new Error(`address "${named}" is watch-only; it has no signer`);
+        const error = new Error(i18n.t(
+            'party.address.watchOnlyCannotSign',
+            {},
+            'This address is watch-only, so it cannot sign transactions.',
+        ));
+        error.name = 'WatchOnlySourceError';
+        throw error;
     }
     if (isDeviceSource(record.source)) {
         if (signerId === null && leaveToFlow) return true;

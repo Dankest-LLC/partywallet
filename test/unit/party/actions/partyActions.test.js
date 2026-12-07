@@ -421,6 +421,37 @@ describe.each([
 });
 
 describe('PartyWallet action routing and capability gates', () => {
+    it('keeps every Dogeparty reset issuance parameter in create_issuance', async () => {
+        const calls = [];
+        const sdk = dogepartySdk(calls);
+
+        await sdk.party.composeAction('issuance', composeOptions({
+            action: 'ISSUE',
+            params: {
+                VERSION: '0',
+                TICK: 'PWFIXTURE',
+                DECIMALS: '0',
+                MINT_SUPPLY: '15',
+                RESET: '1',
+                DESCRIPTION: 'Reset supply',
+                TRANSFER: DOGE_DESTINATION,
+                LOCK_MINT: '1',
+            },
+        }, DOGE_SOURCE));
+
+        const request = calls.find(({ body }) => body.method === 'create_issuance');
+        expect(request?.body.params).toMatchObject({
+            source: DOGE_SOURCE,
+            transfer_destination: DOGE_DESTINATION,
+            asset: 'PWFIXTURE',
+            quantity: 15,
+            divisible: false,
+            lock: true,
+            reset: true,
+            description: 'Reset supply',
+        });
+    });
+
     it.each([
         ['Counterparty', counterpartySdk, CP_SOURCE],
         ['Dogeparty', dogepartySdk, DOGE_SOURCE],

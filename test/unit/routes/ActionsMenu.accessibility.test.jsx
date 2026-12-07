@@ -34,6 +34,26 @@ function mount(entries, walletMode = 'full') {
     );
 }
 
+const allHandlers = () => Object.fromEntries(
+    ACTION_ENTRY_DEFS.map((entry) => [entry.handler, vi.fn()]),
+);
+
+const EXPECTED_COUNTERPARTY_ACTION_IDS = [
+    'issue', 'mint', 'reset-supply', 'fair-mint', 'destroy', 'sweep', 'lock',
+    'description', 'transfer', 'broadcast', 'dispenser', 'dispensers-list',
+    'dispenser-explorer', 'dividend', 'coinpay', 'create-order', 'my-orders',
+    'sign-message', 'verify-signature', 'sign-psbt',
+];
+
+const EXPECTED_DOGEPARTY_ACTION_IDS = EXPECTED_COUNTERPARTY_ACTION_IDS
+    .filter((id) => id !== 'fair-mint');
+
+function renderedEntryIds(entries) {
+    return entries
+        .filter((entry) => screen.queryByText(entry.label, { exact: true }))
+        .map((entry) => entry.id);
+}
+
 describe('ActionsMenu navigation semantics', () => {
     it('titles the catalogue All actions and gives every entry a non-destructive icon row', () => {
         const handlers = Object.fromEntries(
@@ -65,6 +85,31 @@ describe('ActionsMenu navigation semantics', () => {
         expect(onIssue).toHaveBeenCalledTimes(1);
         fireEvent.click(within(screen.getByRole('list', { name: 'Markets' })).getByRole('button', { name: /^Swap/ }));
         expect(onSwap).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['Counterparty', 'bitcoin-mainnet', EXPECTED_COUNTERPARTY_ACTION_IDS],
+        ['Dogeparty', 'dogecoin-mainnet', EXPECTED_DOGEPARTY_ACTION_IDS],
+    ])('renders the expected %s catalogue, including Issue token', (_protocol, chainId, expectedIds) => {
+        const handlers = allHandlers();
+        const entries = buildActionEntries(handlers, { pairsTrezor: true, chainId });
+        mount(entries);
+
+        expect(entries.map((entry) => entry.id)).toEqual(expectedIds);
+        expect(renderedEntryIds(entries)).toEqual(expectedIds);
+        fireEvent.click(screen.getByRole('button', { name: /^Issue token/ }));
+        expect(handlers.onIssue).toHaveBeenCalledTimes(1);
+    });
+
+    it('records every menu id that differs from its destination route', () => {
+        expect(ACTION_ENTRY_DEFS
+            .filter((entry) => entry.targetView)
+            .map(({ id, targetView }) => ({ id, targetView })))
+            .toEqual([
+                { id: 'issue', targetView: 'wizard' },
+                { id: 'link', targetView: 'link-form' },
+                { id: 'batch', targetView: 'batch-compose' },
+            ]);
     });
 
     it('assigns every catalogue entry to exactly one stable section', () => {

@@ -3,13 +3,20 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { MessagingContext } from '../../../../packages/core/src/shared/MessagingContext.js';
 import { AdvancedSection } from '../../../../packages/core/src/shared/components/formStandard/AdvancedSection.jsx';
 import { FeeSection } from '../../../../packages/core/src/shared/components/formStandard/FeeSection.jsx';
 
+const settingsMock = vi.hoisted(() => ({ current: { fees: {} } }));
+
 vi.mock('../../../../packages/core/src/shared/hooks/useSettings.js', () => ({
-    useSettings: () => ({ settings: { fees: {} }, loading: false }),
+    useSettings: () => ({ settings: settingsMock.current, loading: false }),
+}));
+
+vi.mock('../../../../packages/core/src/shared/hooks/useFeeFiat.js', () => ({
+    useFeeFiat: () => null,
 }));
 
 const PROTOCOL_FEE = {
@@ -18,9 +25,67 @@ const PROTOCOL_FEE = {
     nativeFeeProps: { checked: false, onChange: vi.fn() },
 };
 
-afterEach(() => cleanup());
+afterEach(() => {
+    cleanup();
+    settingsMock.current = { fees: {} };
+});
+
+const FEE_TIERS = {
+    low: { rateValue: 1, coinAmount: '0.01', etaMinutes: 60 },
+    normal: { rateValue: 2, coinAmount: '0.02', etaMinutes: 30 },
+    fast: { rateValue: 3, coinAmount: '0.03', etaMinutes: 10 },
+    unit: 'DOGE/kB',
+};
+
+function RestoredFeeHost() {
+    const [value, setValue] = useState({ mode: 'normal' });
+    return (
+        <MessagingContext.Provider value={{ shell: 'web', messaging: {} }}>
+            <output data-testid="fee-pick">{`${value.mode}:${value.customRate ?? ''}`}</output>
+            <FeeSection
+                defaultOpen
+                chainId="dogecoin-mainnet"
+                coinTicker="DOGE"
+                tiers={FEE_TIERS}
+                value={value}
+                onChange={setValue}
+            />
+        </MessagingContext.Provider>
+    );
+}
 
 describe('PartyWallet shared fee controls', () => {
+    it('does not report an unchanged remembered fee as a user edit', () => {
+        const onChange = vi.fn();
+        render(
+            <MessagingContext.Provider value={{ shell: 'web', messaging: {} }}>
+                <FeeSection
+                    chainId="dogecoin-mainnet"
+                    coinTicker="DOGE"
+                    tiers={FEE_TIERS}
+                    value={{ mode: 'normal' }}
+                    onChange={onChange}
+                />
+            </MessagingContext.Provider>,
+        );
+
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['empty Custom rate', { strategy: 'custom', customSatsPerKb: null }, 'normal:'],
+        ['invalid Custom 0', { strategy: 'custom', customSatsPerKb: 0 }, 'normal:'],
+        ['negative Custom rate', { strategy: 'custom', customSatsPerKb: -1 }, 'normal:'],
+        ['non-numeric Custom rate', { strategy: 'custom', customSatsPerKb: 'five' }, 'normal:'],
+        ['valid Custom 5', { strategy: 'custom', customSatsPerKb: 500_000_000 }, 'custom:5'],
+    ])('restores %s safely when a form opens', async (_name, stored, expected) => {
+        settingsMock.current = { fees: { 'dogecoin-mainnet': stored } };
+        render(<RestoredFeeHost />);
+
+        await waitFor(() => expect(screen.getByTestId('fee-pick')).toHaveTextContent(expected));
+        expect(screen.queryByText('Custom fee rate must be greater than zero.')).toBeNull();
+    });
+
     it.each([
         ['Counterparty', 'bitcoin-mainnet', 'BTC'],
         ['Dogeparty', 'dogecoin-mainnet', 'DOGE'],

@@ -113,6 +113,34 @@ const fromField = () => screen.getByLabelText('From address');
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
 describe('Send opens on the last-used chain', () => {
+    it.each([
+        ['Custom 0', 0, /^Normal:/],
+        ['Custom 5', 5000, /^Custom: 5/],
+    ])('restores a stored %s fee safely', async (_label, customSatsPerKb, expected) => {
+        mount({
+            settings: {
+                fees: {
+                    [BTC]: { strategy: 'custom', customSatsPerKb, rbfByDefault: true },
+                },
+            },
+        });
+
+        await waitFor(() => expect(fromField().value).toBe(BTC_FROM));
+        await waitFor(() => expect(screen.getByLabelText('Network fee').getAttribute('aria-valuetext'))
+            .toMatch(expected));
+        expect(screen.queryByText('Custom fee rate must be greater than zero.')).toBeNull();
+    });
+
+    it('drops an invalid Custom fee carried back from a picker page', async () => {
+        mount({
+            prefill: { chainId: BTC, tick: 'BTC', feeSelection: { mode: 'custom', customRate: 0 } },
+        });
+
+        await waitFor(() => expect(fromField().value).toBe(BTC_FROM));
+        expect(screen.getByLabelText('Network fee').getAttribute('aria-valuetext')).toMatch(/^Normal:/);
+        expect(screen.queryByText('Custom fee rate must be greater than zero.')).toBeNull();
+    });
+
     it('opens on Dogecoin when Bitcoin was created first and Dogecoin was used last', async () => {
         mount({ settings: { lastUsedChain: { mainnet: DOGE } } });
         await waitFor(() => expect(fromField().value).toBe(DOGE_FROM));

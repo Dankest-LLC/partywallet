@@ -189,7 +189,11 @@ describe('a software route signs only with the signer the stored address calls f
         sendTokenMock.mockReset();
         const res = await send(makeHost(), { from: from('wo-1', { source: 'hd' }) });
         expect(res.ok).toBe(false);
-        expect(res.error.message).toMatch(/watch-only/);
+        expect(res.error).toMatchObject({
+            name: 'WatchOnlySourceError',
+            message: 'This address is watch-only, so it cannot sign transactions.',
+        });
+        expect(res.error.message).not.toMatch(/from\.source|has no signer/i);
         expect(sendTokenMock).not.toHaveBeenCalled();
     });
 

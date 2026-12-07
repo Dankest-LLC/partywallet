@@ -403,11 +403,12 @@ function composeRefusal(error) {
     if (!counterpartyRefusal && !dogepartyRefusal) return error;
     const message = String(error.message || '').trim();
     if (!message) return error;
-    if (/\bno (?:spendable )?utxos?\b|\binsufficient doge\b/i.test(message)) {
+    if (/\bno (?:spendable )?(?:utxos?|unspent (?:transaction )?outputs?)\b|\binsufficient doge\b/i.test(message)) {
+        const ticker = counterpartyRefusal ? 'BTC' : 'DOGE';
         return approveRefusal(t(
             'party.compose.noFeeCoins',
-            {},
-            'This address has no coins to pay the network fee. Receive some first, or choose an address that holds coins.',
+            { ticker },
+            'This address has no {ticker} to pay the network fee. Add {ticker} to it and try again.',
         ), error);
     }
     return approveRefusal(
@@ -639,7 +640,7 @@ export function createPartySendService({ config, query, customServer, broadcastS
                 });
             }
             if (config.protocol === 'dogeparty'
-                && ['broadcast', 'issuance', 'dispenser'].includes(method)) {
+                && ['broadcast', 'dividend', 'issuance', 'dispenser'].includes(method)) {
                 confirmation = inspectPartyConfirmAction({
                     actionData: options.actionData,
                     request: confirmationRequest(options.actionData?.action, request),

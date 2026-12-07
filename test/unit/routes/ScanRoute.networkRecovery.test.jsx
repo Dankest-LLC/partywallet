@@ -8,18 +8,7 @@ import React, { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 
-const scanner = vi.hoisted(() => ({ onFrame: null }));
-
-vi.mock('@xchain-wallet/core/ui', async (importOriginal) => {
-    const actual = await importOriginal();
-    return {
-        ...actual,
-        QrScanner: ({ onFrame }) => {
-            scanner.onFrame = onFrame;
-            return null;
-        },
-    };
-});
+const scanner = { onFrame: null };
 
 vi.mock('../../../packages/core/src/shared/hooks/useReachability.js', () => ({
     useReachability: () => ({
@@ -35,6 +24,7 @@ vi.mock('../../../packages/core/src/shared/hooks/useReachability.js', () => ({
 const { MessagingProvider } = await import('../../../packages/core/src/shared/MessagingProvider.jsx');
 const { ScanRoute } = await import('../../../packages/core/src/shared/routes/ScanRoute.jsx');
 const { Send } = await import('../../../packages/core/src/shared/routes/Send.jsx');
+const { setNativeQrScanner } = await import('../../../packages/core/src/ui/nativeQrScanner.js');
 
 const CHAIN = 'bitcoin-mainnet';
 const SOURCE = 'bc1qsendersendersendersendersendersendersa';
@@ -113,6 +103,7 @@ afterEach(() => {
     cleanup();
     localStorage.clear();
     scanner.onFrame = null;
+    setNativeQrScanner(null);
     delete navigator.onLine;
 });
 
@@ -120,9 +111,17 @@ describe('ScanRoute Send recovery', () => {
     it('retries a refused address read without dropping the scanned request', async () => {
         const firstRead = deferred();
         const messaging = messagingWithAddressRetry(firstRead);
+        setNativeQrScanner({
+            start: vi.fn(async (onFrame) => {
+                scanner.onFrame = onFrame;
+                return vi.fn();
+            }),
+        });
         setNavigatorOnline(true);
         render(<ScanToSend messaging={messaging} />);
 
+        screen.getByRole('button', { name: /scan with camera/i }).click();
+        await waitFor(() => expect(scanner.onFrame).toBeTypeOf('function'));
         act(() => {
             scanner.onFrame(`bitcoin:${DESTINATION}?amount=0.25`);
         });

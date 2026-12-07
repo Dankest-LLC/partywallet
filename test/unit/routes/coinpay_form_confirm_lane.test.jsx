@@ -130,6 +130,24 @@ async function step(fn) {
 
 describe('CoinpayForm shared confirmation', () => {
     it.each([
+        ['Custom 0', 0, /^Normal:/],
+        ['Custom 5', 500_000_000, /^Custom: 5/],
+    ])('opens a stored %s fee safely', async (_label, customSatsPerKb, expected) => {
+        const { utils } = await mount(undefined, {
+            getSettings: () => Promise.resolve({
+                fees: {
+                    [CHAIN]: { strategy: 'custom', customSatsPerKb, rbfByDefault: false },
+                },
+            }),
+        });
+
+        await step(() => fireEvent.click(utils.getByRole('button', { name: /^Speed and Fees\b/ })));
+        expect(utils.getByRole('slider', { name: 'Network fee' }).getAttribute('aria-valuetext'))
+            .toMatch(expected);
+        expect(utils.queryByText('Custom fee rate must be greater than zero.')).toBeNull();
+    });
+
+    it.each([
         {
             name: 'unknown network',
             row: OBLIGATION,

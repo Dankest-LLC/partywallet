@@ -5,6 +5,20 @@
 import { useEffect, useState } from 'react';
 import { decoder as decoderLib } from '@xchain-wallet/core';
 import { tickAmountOf } from '../../../core/src/shared/utils/walletBalanceShape.js';
+import {
+    compareDecimalStrings,
+    subtractDecimalStrings,
+} from '../../../core/src/shared/utils/amountFormat.js';
+
+/** Available give balance, reserving the selected posting fee when the give asset is native. */
+export function orderGiveAvailableBalance({ balance, native, networkFee }) {
+    if (balance === null || balance === undefined) return null;
+    const held = String(balance).trim();
+    if (!native || !networkFee) return held;
+    const available = subtractDecimalStrings(held, String(networkFee).trim());
+    if (available === null) return held;
+    return compareDecimalStrings(available, '0') === -1 ? '0' : available;
+}
 
 /** Keep Get discovery on the posting chain as soon as the form knows it. */
 export function orderAssetSearchScoped(side, chainId) {
@@ -34,33 +48,31 @@ export function useOrderGiveBalance({ messaging, walletId, accountId, chainId, a
             return undefined;
         }
         let cancelled = false;
-        const timer = setTimeout(() => {
-            messaging.getWalletBalances(walletId, accountId, chainId)
-                .then((byChain) => {
-                    if (cancelled) return;
-                    const entries = Array.isArray(byChain?.[chainId]) ? byChain[chainId] : null;
-                    const entry = entries?.find((candidate) => candidate?.address === address);
-                    if (!entry) {
-                        setState({ key, balance: null, loading: false, unavailable: true });
-                        return;
-                    }
-                    const rows = decoderLib.balancesFromSdk(entry.balances) || [];
-                    const match = rows.find((row) => String(row.tick).toUpperCase() === tickUpper);
-                    const balance = tickAmountOf(entry, match);
-                    setState({
-                        key,
-                        balance,
-                        loading: false,
-                        unavailable: balance === null,
-                    });
-                })
-                .catch(() => {
-                    if (!cancelled) setState({ key, balance: null, loading: false, unavailable: true });
+        // Balance validation gates composition, so begin the cached wallet read as soon as the asset changes.
+        messaging.getWalletBalances(walletId, accountId, chainId)
+            .then((byChain) => {
+                if (cancelled) return;
+                const entries = Array.isArray(byChain?.[chainId]) ? byChain[chainId] : null;
+                const entry = entries?.find((candidate) => candidate?.address === address);
+                if (!entry) {
+                    setState({ key, balance: null, loading: false, unavailable: true });
+                    return;
+                }
+                const rows = decoderLib.balancesFromSdk(entry.balances) || [];
+                const match = rows.find((row) => String(row.tick).toUpperCase() === tickUpper);
+                const balance = tickAmountOf(entry, match);
+                setState({
+                    key,
+                    balance,
+                    loading: false,
+                    unavailable: balance === null,
                 });
-        }, 400);
+            })
+            .catch(() => {
+                if (!cancelled) setState({ key, balance: null, loading: false, unavailable: true });
+            });
         return () => {
             cancelled = true;
-            clearTimeout(timer);
         };
     }, [messaging, walletId, accountId, chainId, address, tickUpper, key]);
 

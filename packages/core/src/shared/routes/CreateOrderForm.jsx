@@ -71,7 +71,11 @@ import { pickedListText } from '../utils/listLabel.js';
 import { MAX_MEMO_LENGTH, memoCharacterError, memoLengthError } from '../utils/memoLimit.js';
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
 // PartyWallet fork seam: Keep order discovery and funding reads chain-specific.
-import { orderAssetSearchScoped, useOrderGiveBalance } from '../../../../party/src/order/orderForm.js';
+import {
+    orderAssetSearchScoped,
+    orderGiveAvailableBalance,
+    useOrderGiveBalance,
+} from '../../../../party/src/order/orderForm.js';
 // PartyWallet fork seam: share Dogeparty's native-leg minimum across order forms.
 import { dogepartyOrderMinimumViolated } from '../../../../party/src/order/orderMinimum.js';
 // PartyWallet fork seam: Hide order fields refused by both protocol composers.
@@ -317,9 +321,56 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     const feePerKb = (feeEstimate && feeEstimate.unit && Number.isFinite(feeEstimate.rateValue) && feeEstimate.rateValue > 0)
         ? displayRateToSettingsCustom(feeEstimate.unit, feeEstimate.rateValue)
         : null;
+    // PartyWallet fork seam: Reserve the posting fee from native give availability before compose.
+    const giveAvailableBalance = orderGiveAvailableBalance({
+        balance: giveBalance,
+        native: giveType === 'coin',
+        networkFee: feeEstimate?.coinAmount,
+    });
+    const giveAssetValidForBalance = giveType === 'coin' || (
+        Boolean(giveTick.trim())
+        && !tickerReferenceError(giveTick, {
+            noun: t('screen.CreateOrderForm.giveTicker', {}, 'Give ticker'),
+            allowRef: true,
+        })
+        && !isNativeCoinName(giveTick, coinTicker)
+    );
+    // PartyWallet fork seam: Keep the field and action gate in sync with exact available funds.
+    const giveAmountBalanceError = !giveOwnership
+        && giveAssetValidForBalance
+        && !(giveType === 'coin' && getType === 'coin')
+        && giveAvailableBalance !== null
+        && isPlainPositive(giveAmount)
+        && compareAmounts(wireAmount(giveAmount), giveAvailableBalance) === 1
+        ? t('party.createOrder.giveAmountExceedsAvailable')
+        : null;
 
     const [stage, setStage] = useState(/** @type {'form' | 'review' | 'submitting' | 'done'} */ ('form'));
-    const [formError, setFormError] = useState(/** @type {string | null} */ (null));
+    // PartyWallet fork seam: Track validation ownership so corrected fields clear only their banner.
+    const [formErrorState, setFormErrorState] = useState(() => ({
+        message: /** @type {string | null} */ (null),
+        fields: /** @type {string[]} */ ([]),
+    }));
+    const formError = formErrorState.message;
+    function setFormError(message, fields = []) {
+        setFormErrorState({
+            message,
+            fields: message ? (Array.isArray(fields) ? fields : [fields]) : [],
+        });
+    }
+    function clearFormErrorFor(field) {
+        setFormErrorState((current) => (
+            current.fields.includes(field) ? { message: null, fields: [] } : current
+        ));
+    }
+    function changeGiveAmount(value) {
+        setGiveAmount(value);
+        clearFormErrorFor('give-amount');
+    }
+    function changeGetAmount(value) {
+        setGetAmount(value);
+        clearFormErrorFor('get-amount');
+    }
     const [submitError, setSubmitError] = useState(/** @type {string | null} */ (null));
     const [result, setResult] = useState(/** @type {any | null} */ (null));
     const passwordRef = useRef(/** @type {HTMLInputElement | null} */ (null));
@@ -385,7 +436,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 tick: giveAssetTick,
                 noun: t('screen.CreateOrderForm.giveAmount', {}, 'Give amount'),
             })) return null;
-            if (giveBalance !== null && compareAmounts(wireAmount(giveAmount), giveBalance) === 1) return null;
+            if (giveAmountBalanceError) return null;
         }
         if (getType === 'token') {
             if (!getTick.trim()
@@ -421,7 +472,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     }, [actionParams, allowListIdx, blockListIdx, chainId, coinTicker, descriptor,
         expInput, expMode, fromAddress, getAddress, getAmount, getOwnership, getTick,
         getTokenInfo?.divisibility, getType, giveAmount, giveAssetTick, giveBalance,
-        giveOwnership, giveTick, giveTokenInfo?.divisibility, giveType, memo]);
+        giveAmountBalanceError, giveOwnership, giveTick, giveTokenInfo?.divisibility, giveType, memo]);
     const { quote: protocolFeeQuote, pending: protocolFeePending, waiting: protocolFeeWaiting } = useProtocolFeeQuote({
         messaging,
         chainId,
@@ -461,25 +512,25 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     }];
 
     function guardBeforeSign() {
-        if (!chainId || !fromAddress) { setFormError(t('screen.CreateOrderForm.sourceAddressRequired', {}, 'Pick a source address first.')); revealSection('from'); return false; }
+        if (!chainId || !fromAddress) { setFormError(t('screen.CreateOrderForm.sourceAddressRequired', {}, 'Pick a source address first.'), 'from'); revealSection('from'); return false; }
         // PartyWallet fork seam: Wait for the chain-specific funding read before validation.
-        if (giveType === 'coin' && giveBalanceLoading) {
+        if (giveBalanceLoading) {
             setFormError(t('party.createOrder.balanceLoading'));
             return false;
         }
         if (giveType === 'coin' && getType === 'coin') {
-            setFormError(t('screen.CreateOrderForm.tokenSideRequired', {}, 'At least one side must be a token; coin-for-coin is a regular payment, not an order.'));
+            setFormError(t('screen.CreateOrderForm.tokenSideRequired', {}, 'At least one side must be a token; coin-for-coin is a regular payment, not an order.'), ['give-asset', 'get-asset']);
             return false;
         }
         // GIVE side.
         if (giveType === 'token') {
-            if (!giveTick.trim()) { setFormError(t('screen.CreateOrderForm.giveTickerRequired', {}, 'Enter the ticker to give.')); return false; }
+            if (!giveTick.trim()) { setFormError(t('screen.CreateOrderForm.giveTickerRequired', {}, 'Enter the ticker to give.'), 'give-asset'); return false; }
             const tickError = tickerReferenceError(giveTick, { noun: t('screen.CreateOrderForm.giveTicker', {}, 'Give ticker'), allowRef: true });
-            if (tickError) { setFormError(tickError); return false; }
-            if (isNativeCoinName(giveTick, coinTicker)) { setFormError(nativeCoinTickMessage(coinTicker)); return false; }
-            if (!giveOwnership && !isPlainPositive(giveAmount)) { setFormError(t('screen.CreateOrderForm.giveAmountRequired', {}, 'Enter a positive amount to give.')); return false; }
+            if (tickError) { setFormError(tickError, 'give-asset'); return false; }
+            if (isNativeCoinName(giveTick, coinTicker)) { setFormError(nativeCoinTickMessage(coinTicker), 'give-asset'); return false; }
+            if (!giveOwnership && !isPlainPositive(giveAmount)) { setFormError(t('screen.CreateOrderForm.giveAmountRequired', {}, 'Enter a positive amount to give.'), 'give-amount'); return false; }
         } else if (!isPlainPositive(giveAmount)) {
-            setFormError(t('screen.CreateOrderForm.giveCoinAmountRequired', { ticker: coinTicker }, 'Enter a positive amount of {ticker} to give.')); return false;
+            setFormError(t('screen.CreateOrderForm.giveCoinAmountRequired', { ticker: coinTicker }, 'Enter a positive amount of {ticker} to give.'), 'give-amount'); return false;
         }
         if (!giveOwnership) {
             const precisionError = tokenAmountPrecisionError(wireAmount(giveAmount), {
@@ -487,21 +538,21 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 tick: giveAssetTick,
                 noun: t('screen.CreateOrderForm.giveAmount', {}, 'Give amount'),
             });
-            if (precisionError) { setFormError(precisionError); return false; }
-            if (giveBalance !== null && compareAmounts(wireAmount(giveAmount), giveBalance) === 1) {
-                setFormError(t('screen.CreateOrderForm.giveAmountExceedsBalance', { ticker: giveAssetTick.toUpperCase(), balance: giveBalance }, 'Give amount exceeds your available {ticker} balance of {balance}.'));
+            if (precisionError) { setFormError(precisionError, 'give-amount'); return false; }
+            if (giveAmountBalanceError) {
+                setFormError(giveAmountBalanceError, 'give-amount');
                 return false;
             }
         }
         // GET side.
         if (getType === 'token') {
-            if (!getTick.trim()) { setFormError(t('screen.CreateOrderForm.getTickerRequired', {}, 'Enter the ticker to get.')); return false; }
+            if (!getTick.trim()) { setFormError(t('screen.CreateOrderForm.getTickerRequired', {}, 'Enter the ticker to get.'), 'get-asset'); return false; }
             const tickError = tickerReferenceError(getTick, { noun: t('screen.CreateOrderForm.getTicker', {}, 'Get ticker'), allowRef: true });
-            if (tickError) { setFormError(tickError); return false; }
-            if (isNativeCoinName(getTick, coinTicker)) { setFormError(nativeCoinTickMessage(coinTicker)); return false; }
-            if (!getOwnership && !isPlainPositive(getAmount)) { setFormError(t('screen.CreateOrderForm.getAmountRequired', {}, 'Enter a positive amount to get.')); return false; }
+            if (tickError) { setFormError(tickError, 'get-asset'); return false; }
+            if (isNativeCoinName(getTick, coinTicker)) { setFormError(nativeCoinTickMessage(coinTicker), 'get-asset'); return false; }
+            if (!getOwnership && !isPlainPositive(getAmount)) { setFormError(t('screen.CreateOrderForm.getAmountRequired', {}, 'Enter a positive amount to get.'), 'get-amount'); return false; }
         } else if (!isPlainPositive(getAmount)) {
-            setFormError(t('screen.CreateOrderForm.getCoinAmountRequired', { ticker: coinTicker }, 'Enter a positive amount of {ticker} to get.')); return false;
+            setFormError(t('screen.CreateOrderForm.getCoinAmountRequired', { ticker: coinTicker }, 'Enter a positive amount of {ticker} to get.'), 'get-amount'); return false;
         }
         if (!getOwnership) {
             const getAssetTick = getType === 'coin' ? coinTicker : getTick;
@@ -510,7 +561,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 tick: getAssetTick,
                 noun: t('screen.CreateOrderForm.getAmount', {}, 'Get amount'),
             });
-            if (precisionError) { setFormError(precisionError); return false; }
+            if (precisionError) { setFormError(precisionError, 'get-amount'); return false; }
         }
         const minimumError = createOrderMinimumError({
             chainId,
@@ -519,36 +570,39 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
             giveAmount: wireAmount(giveAmount),
             getAmount: wireAmount(getAmount),
         });
-        if (minimumError) { setFormError(minimumError); return false; }
+        if (minimumError) {
+            setFormError(minimumError, giveAssetTick.trim().toUpperCase() === 'DOGE' ? 'give-amount' : 'get-amount');
+            return false;
+        }
         // Consensus accepts the same token on both sides, and at any price
         // other than one the difference goes to whoever matches the order.
         if (giveType === 'token' && getType === 'token'
             && giveTick.trim().toUpperCase() === getTick.trim().toUpperCase()) {
-            setFormError(t('screen.CreateOrderForm.sameToken', {}, 'You give and get the same token. Choose a different token for one side.'));
+            setFormError(t('screen.CreateOrderForm.sameToken', {}, 'You give and get the same token. Choose a different token for one side.'), ['give-asset', 'get-asset']);
             return false;
         }
         // Receive at sits in the Order section; reveal it so the field is in sight.
         const ga = getAddress.trim();
         const receiveFailure = ga ? addressValidationError(ga, descriptor) : null;
         if (receiveFailure) {
-            setFormError(receiveFailure); setReceiveError(receiveFailure); revealSection('get'); return false;
+            setFormError(receiveFailure, 'receive-at'); setReceiveError(receiveFailure); revealSection('get'); return false;
         }
         // The order terms below live in Options; a failure there opens it so the field is in sight.
         if (expMode !== 'default') {
             const raw = expInput.trim();
-            if (!raw) { setFormError(t('screen.CreateOrderForm.expirationRequired', {}, 'Pick an expiration date and time, or choose a common term.')); revealSection('options'); return false; }
+            if (!raw) { setFormError(t('screen.CreateOrderForm.expirationRequired', {}, 'Pick an expiration date and time, or choose a common term.'), 'expiration'); revealSection('options'); return false; }
             const unix = localInputToUnix(raw);
-            if (!unix || unix <= Math.floor(Date.now() / 1000)) { setFormError(t('screen.CreateOrderForm.expirationInvalid', {}, 'Expiration must be a future date and time.')); revealSection('options'); return false; }
+            if (!unix || unix <= Math.floor(Date.now() / 1000)) { setFormError(t('screen.CreateOrderForm.expirationInvalid', {}, 'Expiration must be a future date and time.'), 'expiration'); revealSection('options'); return false; }
         }
         const m = memo.trim();
-        if (m.includes('|') || m.includes(';')) { setFormError(t('screen.CreateOrderForm.memoSeparatorsError', undefined, "Memo can't contain \"|\" or \";\".")); revealSection('memo'); return false; }
+        if (m.includes('|') || m.includes(';')) { setFormError(t('screen.CreateOrderForm.memoSeparatorsError', undefined, "Memo can't contain \"|\" or \";\"."), 'memo'); revealSection('memo'); return false; }
         const memoError = memoLengthError(m) || memoCharacterError(m);
-        if (memoError) { setFormError(memoError); revealSection('memo'); return false; }
+        if (memoError) { setFormError(memoError, 'memo'); revealSection('memo'); return false; }
         if (allowListIdx && !isCanonicalActionIndex(allowListIdx)) {
-            setFormError(t('screen.CreateOrderForm.allowListInvalid', {}, 'Allow-list ID must be a positive whole number.')); revealSection('lists'); return false;
+            setFormError(t('screen.CreateOrderForm.allowListInvalid', {}, 'Allow-list ID must be a positive whole number.'), 'allow-list'); revealSection('lists'); return false;
         }
         if (blockListIdx && !isCanonicalActionIndex(blockListIdx)) {
-            setFormError(t('screen.CreateOrderForm.blockListInvalid', {}, 'Block-list ID must be a positive whole number.')); revealSection('lists'); return false;
+            setFormError(t('screen.CreateOrderForm.blockListInvalid', {}, 'Block-list ID must be a positive whole number.'), 'block-list'); revealSection('lists'); return false;
         }
         return true;
     }
@@ -636,7 +690,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
         const feeStop = customFeeReviewStop({ feePick, tiers: feeTiers, estimate: feeCustomEstimate });
         // A refusal opens the section that holds its field; the main
         // Order section (open by default) reopens for its own fields.
-        if (feeStop) { setFormError(feeStop.formError); revealSection('fee'); return; }
+        if (feeStop) { setFormError(feeStop.formError, 'fee'); revealSection('fee'); return; }
         if (!guardBeforeSign()) { revealSection('order'); return; }
         setFormError(null);
         if (singleEncode) { void openConfirmModal(); return; }
@@ -683,12 +737,14 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
         setGiveTick('');
         setGiveAmount('');
         setGiveOwnership(false);
+        clearFormErrorFor('give-asset');
     }
 
     function clearGetAsset() {
         setGetTick('');
         setGetAmount('');
         setGetOwnership(false);
+        clearFormErrorFor('get-asset');
     }
 
     function handleChainChange(nextChainId) {
@@ -716,6 +772,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     // token row (or a typed name) selects that token. A type change clears
     // the side, a new ticker clears its amount.
     function pickGiveAsset(pick) {
+        clearFormErrorFor('give-asset');
         if (pick.native) { handleGiveTypeChange('coin'); return; }
         const nextTick = String(pick.tick || '').trim().toUpperCase();
         if (giveType !== 'token') { setGiveType('token'); clearGiveAsset(); }
@@ -724,6 +781,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     }
 
     function pickGetAsset(pick) {
+        clearFormErrorFor('get-asset');
         if (pick.native) { handleGetTypeChange('coin'); return; }
         const nextTick = String(pick.tick || '').trim().toUpperCase();
         if (getType !== 'token') { setGetType('token'); clearGetAsset(); }
@@ -735,11 +793,13 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     function changeGiveOwnership(next) {
         if (next !== giveOwnership) setGiveAmount('');
         setGiveOwnership(next);
+        clearFormErrorFor('give-amount');
     }
 
     function changeGetOwnership(next) {
         if (next !== getOwnership) setGetAmount('');
         setGetOwnership(next);
+        clearFormErrorFor('get-amount');
     }
 
     // The flip button swaps the whole side (coin or token, ticker,
@@ -875,7 +935,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 // moves the order's Network there first.
                 lockNetwork={Boolean((giveType === 'token' && giveTick.trim()) || (getType === 'token' && getTick.trim()))}
                 onChainChange={handleChainChange}
-                onPick={(a) => { setFromAddressId(a.id); setSourcePickerOpen(false); }}
+                onPick={(a) => { setFromAddressId(a.id); clearFormErrorFor('from'); setSourcePickerOpen(false); }}
                 onBack={() => setSourcePickerOpen(false)}
             />
         );
@@ -894,8 +954,8 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                     : t('screen.CreateBetFeedForm.chooseBlockList', {}, 'Choose Block-List')}
                 onSelect={(row) => {
                     const pick = { index: String(row.actionIndex), name: row.name };
-                    if (listPickerFor === 'allow') { setAllowListIdx(row.actionIndex); setAllowListCount(row.memberCount); setAllowListPick(pick); }
-                    else { setBlockListIdx(row.actionIndex); setBlockListCount(row.memberCount); setBlockListPick(pick); }
+                    if (listPickerFor === 'allow') { setAllowListIdx(row.actionIndex); setAllowListCount(row.memberCount); setAllowListPick(pick); clearFormErrorFor('allow-list'); }
+                    else { setBlockListIdx(row.actionIndex); setBlockListCount(row.memberCount); setBlockListPick(pick); clearFormErrorFor('block-list'); }
                     setListPickerFor(null);
                 }}
                 onBack={() => setListPickerFor(null)}
@@ -941,7 +1001,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 walletId={walletId}
                 chainId={chainId}
                 lockNetwork
-                onPick={(a) => { setGetAddress(a.address); setReceiveEdited(true); setReceiveError(null); setReceivePickerOpen(false); }}
+                onPick={(a) => { setGetAddress(a.address); setReceiveEdited(true); setReceiveError(null); clearFormErrorFor('receive-at'); setReceivePickerOpen(false); }}
                 onBack={() => setReceivePickerOpen(false)}
             />
         );
@@ -1012,21 +1072,21 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
     };
 
     const giveMax = giveType === 'token' && !giveOwnership && giveBalance && Number(giveBalance) > 0
-        ? () => setGiveAmount(giveBalance)
+        ? () => changeGiveAmount(giveBalance)
         : undefined;
     // PartyWallet fork seam: Distinguish a pending or failed chain read from zero.
     const giveBalanceText = giveAssetTick && giveBalanceLoading
         ? 'Loading balance…'
         : giveAssetTick && giveBalanceUnavailable
             ? 'Balance unavailable'
-            : giveAssetTick && giveBalance != null
+            : giveAssetTick && giveAvailableBalance != null
                 ? t('screen.CreateOrderForm.balanceAvailable', {
-                    balance: formatWithThousands(giveBalance) || giveBalance,
+                    balance: formatWithThousands(giveAvailableBalance) || giveAvailableBalance,
                     ticker: giveAssetTick.trim().toUpperCase(),
                 }, '{balance} {ticker} available')
                 : null;
     // PartyWallet fork seam: Hold review while the funding balance is pending.
-    const orderActionLoading = confirmAction.composing || (giveType === 'coin' && giveBalanceLoading);
+    const orderActionLoading = confirmAction.composing || giveBalanceLoading;
 
     const giveAssetValue = chainId && giveTickUpper ? { chainId, tick: giveTickUpper } : null;
     const getAssetValue = chainId && getTickUpper ? { chainId, tick: getTickUpper } : null;
@@ -1131,7 +1191,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
             label={t('screen.CrossChainOrderForm.receiveAt2', {}, 'Receive at')}
             help={receiveHelp}
             value={receiveEdited ? getAddress : (fromAddress?.address || '')}
-            onChange={(e) => { setGetAddress(e.target.value); setReceiveEdited(true); setReceiveError(null); }}
+            onChange={(e) => { setGetAddress(e.target.value); setReceiveEdited(true); setReceiveError(null); clearFormErrorFor('receive-at'); }}
             error={receiveError || undefined}
             icon="addresses"
             iconLabel={t('receive.chooseReceiveAddress', {}, 'Choose receive address')}
@@ -1154,12 +1214,13 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 assetLabel: t('screen.CreateOrderForm.giveAsset', {}, 'Give asset'), assetPlaceholder: t('send.selectAsset', {}, 'Select an asset'),
                 onOpenAsset: () => setAssetPickerFor('give'),
                 amount: giveAmount,
-                onAmountChange: amountInput(setGiveAmount, giveDivisibility),
+                onAmountChange: amountInput(changeGiveAmount, giveDivisibility),
                 amountLabel: t('screen.CreateOrderForm.giveAmount', {}, 'Give amount'),
                 divisibility: giveDivisibility,
                 ownership: giveType === 'token' && giveOwnership,
                 ownershipHint: t('screen.CreateOrderForm.singleFillHint', {}, 'Single fill, no partial matches.'),
                 balanceText: giveBalanceText,
+                amountError: giveAmountBalanceError || undefined,
                 onMax: giveMax || null,
                 maxDisabled: !giveMax,
                 // "Native coin is paid after a match" lives in the You give
@@ -1173,7 +1234,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 assetLabel: t('market.trade.getAsset', {}, 'Get asset'), assetPlaceholder: t('send.selectAsset', {}, 'Select an asset'),
                 onOpenAsset: () => setAssetPickerFor('get'),
                 amount: getAmount,
-                onAmountChange: amountInput(setGetAmount, getDivisibility),
+                onAmountChange: amountInput(changeGetAmount, getDivisibility),
                 amountLabel: t('screen.CreateOrderForm.getAmount', {}, 'Get amount'),
                 divisibility: getDivisibility,
                 ownership: getType === 'token' && getOwnership,
@@ -1199,7 +1260,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                         assetValue={giveAssetValue}
                         onOpenAsset={() => setAssetPickerFor('give')}
                         amount={giveAmount}
-                        onAmount={setGiveAmount}
+                        onAmount={changeGiveAmount}
                         ownership={giveOwnership}
                         coinTicker={coinTicker}
                         help={giveHelp}
@@ -1207,6 +1268,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                         onMax={giveMax}
                         maxDisabled={!giveMax}
                         balanceText={giveBalanceText}
+                        amountError={giveAmountBalanceError || undefined}
                     />
                         <SideFields
                             side="get"
@@ -1215,7 +1277,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                             assetValue={getAssetValue}
                             onOpenAsset={() => setAssetPickerFor('get')}
                             amount={getAmount}
-                            onAmount={setGetAmount}
+                            onAmount={changeGetAmount}
                             ownership={getOwnership}
                             coinTicker={coinTicker}
                             help={getHelp}
@@ -1241,7 +1303,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                             input={expInput}
                             options={expirationOptions}
                             defaultSeconds={expirationDefaultSeconds}
-                            onChange={(mode, input) => { setExpMode(mode); setExpInput(input); }}
+                            onChange={(mode, input) => { setExpMode(mode); setExpInput(input); clearFormErrorFor('expiration'); }}
                             help={t('screen.CreateOrderForm.expirationHelp', {}, 'How long the order stays open for matching. When it expires, what is still escrowed returns to you.')}
                             expiresHelp={t('screen.CreateOrderForm.expiresHelp', {}, 'The order is valid until this time. Set by the Expiration choice, or pick a time to expire at a specific time.')}
                         />
@@ -1290,7 +1352,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                                 count: allowListCount != null ? t('screen.CreateOrderForm.memberCount', { count: allowListCount }, ' · {count, plural, one {# member} other {# members}}') : '',
                             }, '{list}{count}') : null}
                             onOpenPicker={() => setListPickerFor('allow')}
-                            onClear={() => { setAllowListIdx(''); setAllowListCount(null); }}
+                            onClear={() => { setAllowListIdx(''); setAllowListCount(null); clearFormErrorFor('allow-list'); }}
                             clearLabel={t('screen.CreateBetFeedForm.clearAllowList', {}, 'Clear allow list')}
                         />
                         <ListField
@@ -1302,7 +1364,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                                 count: blockListCount != null ? t('screen.CreateOrderForm.memberCount', { count: blockListCount }, ' · {count, plural, one {# member} other {# members}}') : '',
                             }, '{list}{count}') : null}
                             onOpenPicker={() => setListPickerFor('block')}
-                            onClear={() => { setBlockListIdx(''); setBlockListCount(null); }}
+                            onClear={() => { setBlockListIdx(''); setBlockListCount(null); clearFormErrorFor('block-list'); }}
                             clearLabel={t('screen.CreateBetFeedForm.clearBlockList', {}, 'Clear block list')}
                         />
         </>
@@ -1350,7 +1412,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                     coinTicker={coinTicker}
                     tiers={feeTiers}
                     value={feePick}
-                    onChange={setFeePick}
+                    onChange={(next) => { setFeePick(next); clearFormErrorFor('fee'); }}
                     customEstimate={feeCustomEstimate}
                     fees={{
                         quote: protocolFeeQuote,
@@ -1368,6 +1430,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 <FormAction
                     icon={<Icon.MarketIcon />}
                     loading={orderActionLoading}
+                    disabled={Boolean(giveAmountBalanceError || formErrorState.fields.length > 0)}
                 >
                     {t('components.confirmSummary.verbPlaceOrder', {}, 'Place Order')}
                 </FormAction>
@@ -1427,7 +1490,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
                 {...bind('memo')}
                 maxLength={MAX_MEMO_LENGTH}
                 value={memo}
-                onChange={(e) => setMemo(e.target.value)}
+                onChange={(e) => { setMemo(e.target.value); clearFormErrorFor('memo'); }}
             /> : null}
         </FormFrame>,
     );
@@ -1439,7 +1502,7 @@ export function CreateOrderForm({ walletId, onBack, initialChainId, initialFromA
  */
 function SideFields({
     side, caption, type, assetValue, onOpenAsset, amount, onAmount, ownership, ownershipToggle, coinTicker,
-    help, onMax, maxDisabled = true, balanceText = null, divisibility,
+    help, onMax, maxDisabled = true, balanceText = null, divisibility, amountError,
 }) {
     // Both sides share the one Order section, so each side's
     // Asset and Amount sit under a small You give / You get caption.
@@ -1474,6 +1537,7 @@ function SideFields({
                     onMax={onMax}
                     maxDisabled={maxDisabled}
                     balanceText={balanceText}
+                    error={amountError}
                 />
             ) : null}
             {type === 'token' ? ownershipToggle : null}

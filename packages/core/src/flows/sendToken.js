@@ -20,6 +20,8 @@
 // gated ticks) so every SEND-composing path makes the same call.
 
 import { submitAction } from './submitAction.js';
+// PartyWallet fork seam: Localize watch-only source refusals at their origin.
+import { t } from '../i18n/index.js';
 import { isValidAddressForChain } from '../shared/utils/addressValidation.js';
 import { nativePaymentOutput } from './nativePayment.js';
 import { prepareGatedSend } from './gatedSendGuard.js';
@@ -255,9 +257,15 @@ export function normalizeSource(from, fnName = 'flow') {
         throw new Error(`${fnName}: from.publicKey must be a non-empty string`);
     }
     if (source.source === 'watch-only') {
-        throw new Error(
-            `${fnName}: from.source = "watch-only"; this address has no signer`,
+        const error = new Error(
+            t(
+                'party.address.watchOnlyCannotSign',
+                {},
+                'This address is watch-only, so it cannot sign transactions.',
+            ),
         );
+        error.name = 'WatchOnlySourceError';
+        throw error;
     }
     // HW sources ('trezor' / 'ledger') are valid here. The caller is
     // expected to supply a pre-built RemoteSigner via submitAction's

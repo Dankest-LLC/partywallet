@@ -24,6 +24,8 @@ import {
 } from '../../../../packages/party/src/confirm/actionDescriptions.js';
 import { createPartySendService } from '../../../../packages/party/src/sdk/partySend.js';
 import { counterpartyDescriptor } from '../../../../packages/protocol-counterparty/src/descriptor.ts';
+import { scriptAddress as counterpartyScriptAddress } from '../../../../packages/protocol-counterparty/src/decoder/address.ts';
+import { scriptAddress as dogepartyScriptAddress } from '../../../../packages/protocol-dogeparty/src/decoder/address.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtures = join(here, '..', '..', '..', 'fixtures');
@@ -34,6 +36,10 @@ const P2WPKH = Uint8Array.from([0, 20, ...new Uint8Array(20).fill(1)]);
 const OP_RETURN = Uint8Array.from([0x6a, 1, 1]);
 const p2pkh = (hash) => Uint8Array.from(
     `76a914${hash}88ac`.match(/../g),
+    (pair) => Number.parseInt(pair, 16),
+);
+const p2sh = (hash) => Uint8Array.from(
+    `a914${hash}87`.match(/../g),
     (pair) => Number.parseInt(pair, 16),
 );
 
@@ -342,6 +348,79 @@ describe('PartyWallet confirmation descriptions', () => {
         ]));
     });
 
+    describe.each([
+        ['counterparty', 'XCP'],
+        ['dogeparty', 'XDP'],
+    ])('%s dividend confirmation', (protocol, dividendAsset) => {
+        const request = {
+            asset: 'PWFIXTURE',
+            dividend_asset: dividendAsset,
+            quantity_per_unit: 10_000_000n,
+        };
+
+        it('shows which token holders receive the dividend', () => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: {
+                    action: 'DIVIDEND',
+                    params: {
+                        TICK: request.asset,
+                        DIVIDEND_TICK: dividendAsset,
+                        AMOUNT: '0.1',
+                    },
+                },
+                request,
+                decodedAction: {
+                    type: 'dividend',
+                    asset: request.asset,
+                    dividendAsset,
+                    quantityPerUnit: request.quantity_per_unit,
+                },
+                transaction: { inputs: [], outputs: [] },
+                protocol,
+            });
+
+            expect(inspected).toMatchObject({
+                ok: true,
+                decoded: {
+                    details: expect.arrayContaining([
+                        expect.objectContaining({
+                            label: 'Holders of',
+                            labelKey: 'party.confirm.holdersOf',
+                            value: request.asset,
+                        }),
+                    ]),
+                },
+            });
+            expect(decodedFacts({
+                decoded: inspected.decoded,
+                sentence: inspected.decoded.summary,
+                kind: 'dividend',
+            })).toEqual(expect.arrayContaining([
+                expect.objectContaining({ label: 'Holders of', value: request.asset }),
+            ]));
+        });
+
+        it('refuses a different decoded holder token', () => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: { action: 'DIVIDEND', params: { TICK: request.asset } },
+                request,
+                decodedAction: {
+                    type: 'dividend',
+                    asset: 'FORGED',
+                    dividendAsset,
+                    quantityPerUnit: request.quantity_per_unit,
+                },
+                transaction: { inputs: [], outputs: [] },
+                protocol,
+            });
+
+            expect(inspected).toMatchObject({
+                ok: false,
+                reason: expect.stringContaining('Holder token differs'),
+            });
+        });
+    });
+
     describe.each(['counterparty', 'dogeparty'])('%s subasset issuance validation', (protocol) => {
         const request = {
             asset: 'A1234567890123456789.child',
@@ -465,6 +544,215 @@ describe('PartyWallet confirmation descriptions', () => {
                 decoded: {
                     details: expect.arrayContaining([{ label: 'New owner', value: destination }]),
                 },
+            });
+        });
+    });
+
+    it('refuses a Dogeparty reset composed as a plain issuance', () => {
+        const inspected = inspectPartyConfirmAction({
+            actionData: {
+                action: 'ISSUE',
+                params: { TICK: 'PWFIXTURE', MINT_SUPPLY: '15', RESET: '1' },
+            },
+            request: {
+                asset: 'PWFIXTURE', quantity: 15n, divisible: false, reset: true,
+            },
+            decodedAction: {
+                type: 'issuance', asset: 'PWFIXTURE', quantity: 15n,
+                divisible: false, reset: false,
+            },
+            transaction: { inputs: [], outputs: [] },
+            protocol: 'dogeparty',
+            network: 'regtest',
+        });
+
+        expect(inspected).toMatchObject({
+            ok: false,
+            reason: expect.stringContaining('Supply reset differs'),
+        });
+        expect(partyConfirmMismatchError(inspected.reason)).toMatchObject({
+            code: 'PARTY_CONFIRM_MISMATCH',
+        });
+    });
+
+    describe('address comparison by locking-script identity', () => {
+        const hash = '5a9dc204f5df1db272de8d307301a6880358755d';
+        const walletAddress = 'mon66XdnaT3DCVKu61MjEoXgmGs5UbZBXy';
+        const protocolAlias = 'ncTJ4kEMzoxxqMc58r2ND45G2HNxpMSHFB';
+
+        it('accepts Dogeparty regtest aliases and displays the form encoding', () => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: {
+                    action: 'ISSUE',
+                    params: { TICK: 'PWFIXTURE', TRANSFER: walletAddress },
+                },
+                request: {
+                    asset: 'PWFIXTURE', quantity: 0n, divisible: true,
+                    transfer_destination: protocolAlias,
+                },
+                decodedAction: {
+                    type: 'issuance', asset: 'PWFIXTURE', quantity: 0n, divisible: true,
+                },
+                transaction: { inputs: [], outputs: [
+                    { scriptPubKey: p2pkh(hash), value: 1_000_000n },
+                    { value: 0n, scriptPubKey: OP_RETURN },
+                ] },
+                protocol: 'dogeparty',
+                network: 'regtest',
+            });
+
+            expect(inspected).toMatchObject({
+                ok: true,
+                decoded: {
+                    details: expect.arrayContaining([
+                        { label: 'New owner', value: walletAddress },
+                    ]),
+                },
+            });
+        });
+
+        it('refuses a Dogeparty alias with a different hash160', () => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: {
+                    action: 'ISSUE',
+                    params: { TICK: 'PWFIXTURE', TRANSFER: walletAddress },
+                },
+                request: {
+                    asset: 'PWFIXTURE', quantity: 0n, divisible: true,
+                    transfer_destination: protocolAlias,
+                },
+                decodedAction: {
+                    type: 'issuance', asset: 'PWFIXTURE', quantity: 0n, divisible: true,
+                },
+                transaction: { inputs: [], outputs: [
+                    { scriptPubKey: p2pkh('01'.repeat(20)), value: 1_000_000n },
+                    { value: 0n, scriptPubKey: OP_RETURN },
+                ] },
+                protocol: 'dogeparty',
+                network: 'regtest',
+            });
+
+            expect(inspected).toMatchObject({
+                ok: false,
+                reason: expect.stringContaining('Transfer destination differs'),
+            });
+        });
+
+        it('accepts dispenser address aliases and displays the form encoding', () => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: {
+                    action: 'DISPENSER',
+                    params: { GET_ADDRESS: walletAddress, ORACLE_ADDRESS: walletAddress },
+                },
+                request: {
+                    asset: 'PWFIXTURE', give_quantity: 1n, escrow_quantity: 2n,
+                    mainchainrate: 3n, status: 1,
+                    open_address: protocolAlias, oracle_address: protocolAlias,
+                },
+                decodedAction: {
+                    type: 'dispenser', asset: 'PWFIXTURE', giveQuantity: 1n,
+                    escrowQuantity: 2n, mainchainRate: 3n, status: 1,
+                    actionAddress: walletAddress, oracleAddress: walletAddress,
+                },
+                transaction: { inputs: [], outputs: [] },
+            });
+
+            expect(inspected).toMatchObject({
+                ok: true,
+                decoded: {
+                    details: expect.arrayContaining([
+                        { label: 'Oracle', value: walletAddress },
+                    ]),
+                },
+            });
+        });
+
+        it.each([
+            ['DETACH', { utxo: OUTPOINT, destination: protocolAlias }],
+            ['MOVETOUTXO', {
+                utxo: OUTPOINT, destination: protocolAlias, utxo_value: 1200n,
+            }],
+        ])('accepts %s destination aliases and displays the form encoding', (action, request) => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: { action, params: { UTXO: OUTPOINT, DESTINATION: walletAddress } },
+                request,
+                decodedAction: {
+                    type: action === 'DETACH' ? 'detach' : 'movetoutxo',
+                    ...(action === 'MOVETOUTXO' ? { source: OUTPOINT } : {}),
+                    destination: walletAddress,
+                },
+                transaction: {
+                    inputs: [{ txid: TXID, vout: 2 }],
+                    outputs: action === 'MOVETOUTXO'
+                        ? [{ address: walletAddress, value: 1200n }]
+                        : [],
+                },
+            });
+
+            expect(inspected).toMatchObject({
+                ok: true,
+                decoded: {
+                    details: expect.arrayContaining([
+                        expect.objectContaining({
+                            label: 'Destination address',
+                            value: walletAddress,
+                        }),
+                    ]),
+                },
+            });
+        });
+
+        it.each([
+            {
+                name: 'mainnet Dogecoin P2PKH',
+                address: dogepartyScriptAddress(p2pkh(hash), 'mainnet'),
+                other: dogepartyScriptAddress(p2pkh('02'.repeat(20)), 'mainnet'),
+            },
+            {
+                name: 'mainnet Bitcoin bech32',
+                address: counterpartyScriptAddress(P2WPKH, 'mainnet'),
+                other: counterpartyScriptAddress(
+                    Uint8Array.from([0, 20, ...new Uint8Array(20).fill(2)]),
+                    'mainnet',
+                ),
+            },
+        ])('keeps $name addresses restricted to the same script', ({ address, other }) => {
+            const matching = inspectPartyConfirmAction({
+                actionData: { action: 'DETACH', params: { UTXO: OUTPOINT, DESTINATION: address } },
+                request: { utxo: OUTPOINT, destination: address },
+                decodedAction: { type: 'detach', destination: address },
+                transaction: { inputs: [{ txid: TXID, vout: 2 }], outputs: [] },
+            });
+            const different = inspectPartyConfirmAction({
+                actionData: { action: 'DETACH', params: { UTXO: OUTPOINT, DESTINATION: address } },
+                request: { utxo: OUTPOINT, destination: address },
+                decodedAction: { type: 'detach', destination: other },
+                transaction: { inputs: [{ txid: TXID, vout: 2 }], outputs: [] },
+            });
+
+            expect(matching).toMatchObject({ ok: true });
+            expect(different).toMatchObject({
+                ok: false,
+                reason: expect.stringContaining('Destination address differs'),
+            });
+        });
+
+        it('refuses the same hash160 under a different address type', () => {
+            const p2pkhAddress = dogepartyScriptAddress(p2pkh(hash), 'mainnet');
+            const p2shAddress = dogepartyScriptAddress(p2sh(hash), 'mainnet');
+            const inspected = inspectPartyConfirmAction({
+                actionData: {
+                    action: 'DETACH',
+                    params: { UTXO: OUTPOINT, DESTINATION: p2pkhAddress },
+                },
+                request: { utxo: OUTPOINT, destination: p2pkhAddress },
+                decodedAction: { type: 'detach', destination: p2shAddress },
+                transaction: { inputs: [{ txid: TXID, vout: 2 }], outputs: [] },
+            });
+
+            expect(inspected).toMatchObject({
+                ok: false,
+                reason: expect.stringContaining('Destination address differs'),
             });
         });
     });

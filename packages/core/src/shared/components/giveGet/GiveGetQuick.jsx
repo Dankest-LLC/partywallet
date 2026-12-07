@@ -8,7 +8,7 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { registry as registryLib } from '../../../index.js';
 import { padToDecimals } from '../AmountField.jsx';
 import { InfoTip } from '../../../ui/InfoTip.jsx';
@@ -41,6 +41,7 @@ import styles from './GiveGet.module.css';
  * @property {(raw: string) => void} onAmountChange
  * @property {string} amountLabel                  accessible field name, e.g. 'Give amount'
  * @property {number | string | null} [divisibility] the asset's decimal places; once editing ends a fractional amount pads to them and a whole one shows without decimals (U61)
+ * @property {string} [amountError]
  * @property {boolean} [ownership]                 ownership mode: the amount gives way to the name
  * @property {string} [ownershipHint]             static note for ownership mode; it joins the card's '?' tip, never a line (U57)
  * @property {import('react').ReactNode} [balanceText]
@@ -120,6 +121,8 @@ export function GiveGetQuick({ give, get, onFlip, flipLabel = t('components.give
 const NOT_EDITING = Symbol('not-editing');
 
 function QuickSideCard({ side, fallbackLabel }) {
+    // PartyWallet fork seam: Associate Create Order balance failures with its Quick amount input.
+    const amountErrorId = useId();
     const label = side.label || fallbackLabel;
     // U61, as AmountField does it: typed text stays as typed while the field
     // has focus, then shows in the asset's exact format. The marker holds the
@@ -188,6 +191,8 @@ function QuickSideCard({ side, fallbackLabel }) {
                         spellCheck={false}
                         placeholder="0"
                         aria-label={amountName}
+                        aria-invalid={side.amountError ? 'true' : undefined}
+                        aria-errormessage={side.amountError ? amountErrorId : undefined}
                         value={amountShown}
                         disabled={side.disabled}
                         onChange={(e) => {
@@ -217,6 +222,8 @@ function QuickSideCard({ side, fallbackLabel }) {
                     <span className={styles.chipCaret} aria-hidden="true"><ChevronDownIcon /></span>
                 </button>
             </div>
+            {/* PartyWallet fork seam: Render the reactive give-balance failure as a field error. */}
+            {side.amountError ? <p id={amountErrorId} className={styles.amountError} role="alert">{side.amountError}</p> : null}
             {side.ownership ? null : (side.footNote || side.balanceText || side.onMax) ? (
                 <div className={styles.cardFoot}>
                     {side.footNote ? <span>{side.footNote}</span> : null}

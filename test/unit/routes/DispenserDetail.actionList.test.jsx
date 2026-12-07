@@ -36,6 +36,9 @@ const OWNER_ADDRESS = Object.freeze({
     id: 'addr-owner', address: OWNER, publicKey: '02aa', derivationPath: "m/84'/0'/0'/0/0",
     source: 'hd', signerId: 'signer-1', chainId: CHAIN,
 });
+const WATCH_ONLY_OWNER = Object.freeze({
+    id: 'addr-watch-owner', address: OWNER, publicKey: '02aa', source: 'watch-only', chainId: CHAIN,
+});
 const STRANGER_ADDRESS = Object.freeze({
     id: 'addr-other', address: 'bc1qstrangerstrangerstrangerstrangerstran', publicKey: '02bb',
     derivationPath: "m/84'/0'/0'/0/3", source: 'hd', signerId: 'signer-1', chainId: CHAIN,
@@ -141,6 +144,19 @@ afterEach(() => {
 });
 
 describe('DispenserDetail tabs and action list', () => {
+    it('shows signer actions only when the matching owner address can sign', async () => {
+        const signingOwner = await mount({ walletAddress: OWNER_ADDRESS });
+        expect(signingOwner.getByRole('button', { name: /^Refill/ })).toBeTruthy();
+        expect(signingOwner.getByRole('button', { name: /^Close/ })).toBeTruthy();
+        cleanup();
+
+        const watchOnlyOwner = await mount({ walletAddress: WATCH_ONLY_OWNER });
+        const list = watchOnlyOwner.getByRole('list', { name: 'Dispenser actions' });
+        expect(within(list).queryByRole('button', {
+            name: /^(Buy|Refill|Close|Change expiration|Allow and block lists|Open again)\b/,
+        })).toBeNull();
+    });
+
     it('gives the owner three tabs, Actions first and selected, holding one action list', async () => {
         const utils = await mount();
         expect(tabNames(utils)).toEqual(['Actions', 'Details', 'Activity']);

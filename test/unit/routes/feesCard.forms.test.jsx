@@ -141,6 +141,35 @@ describe('Fees card route adoption', () => {
 });
 
 describe('FeesCard', () => {
+    it.each([
+        ['bitcoin-mainnet', 'BTC'],
+        ['dogecoin-mainnet', 'DOGE'],
+    ])('exposes localized fee presets and the selected state on %s', (chainId, coinTicker) => {
+        render(
+            <FeesCard
+                chainId={chainId}
+                feeSelector={(
+                    <FeeSelector
+                        tiers={TIERS}
+                        value={{ mode: 'normal' }}
+                        onChange={() => {}}
+                        coinTicker={coinTicker}
+                    />
+                )}
+                quote={QUOTE}
+                nativeFeeProps={{ checked: false, onChange: () => {} }}
+                fiat={FIAT}
+            />,
+        );
+
+        for (const name of [/Slow/, /Normal/, /Fast/, /Custom/]) {
+            expect(screen.getByRole('button', { name })).toHaveAttribute(
+                'aria-pressed',
+                name.source === 'Normal' ? 'true' : 'false',
+            );
+        }
+    });
+
     it('shares one fiat lookup with its selector and network fee row', () => {
         useFeeFiatMock.mockClear();
         render(

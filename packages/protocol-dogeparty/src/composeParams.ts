@@ -41,6 +41,7 @@ export const DOGEPARTY_COMPOSE_SIGNATURES: Readonly<Record<string, readonly stri
       "quantity",
       "divisible",
       "lock",
+      // PartyWallet fork seam: Preserve reset when filtering Dogeparty issuance compose parameters.
       "reset",
       "description",
     ],

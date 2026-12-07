@@ -148,7 +148,7 @@ describe('executeAction', () => {
                 publicKey: '02abcdef',
                 derivationPath: null,
             },
-        }))).rejects.toThrow('executeAction: from.source = "watch-only"');
+        }))).rejects.toThrow('This address is watch-only, so it cannot sign transactions.');
         expect(submitAction).not.toHaveBeenCalled();
     });
 });

@@ -48,6 +48,8 @@ import { t } from '../../../i18n/index.js';
 import '../../../i18n/locales/en/settings.js';
 // PartyWallet fork seam: Hide fee fields unsupported by the active protocol.
 import { partyFieldShown } from '../../../../../party/src/fields/protocolFields.js';
+// PartyWallet fork seam: Seed Custom when a remembered rate cannot price a transaction.
+import { rememberedCustomRateOr } from '../../../../../party/src/fees/rememberedFeeChoice.js';
 import '../../../i18n/locales/en/ui.js';
 import '../../../i18n/locales/en/screens/g02a.js';
 import '../../../i18n/locales/en/screens/pinned16.js';
@@ -196,7 +198,9 @@ export function FeesNetworkPage({ chainId }) {
                             value={fees.strategy}
                             onChange={(e) => onPatch(chainId, {
                                 strategy: e.target.value,
-                                customSatsPerKb: e.target.value === 'custom' ? (fees.customSatsPerKb ?? seedRate) : null,
+                                customSatsPerKb: e.target.value === 'custom'
+                                    ? rememberedCustomRateOr(fees.customSatsPerKb, seedRate)
+                                    : null,
                             })}
                             aria-label={t('settings.fees.feeStrategy2', { displayName })}
                             data-testid="fee-strategy-select"

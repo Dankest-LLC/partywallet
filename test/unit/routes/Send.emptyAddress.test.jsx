@@ -121,6 +121,7 @@ describe('Send from an address holding no coin', () => {
         });
         await screen.findByText(/BTC available/, {}, { timeout: 10_000 });
 
+        fireEvent.click(screen.getByRole('button', { name: /^From/, expanded: false }));
         fireEvent.click(screen.getByRole('button', { name: 'Choose source address' }));
         // The multisig rides above the address list as a row of the one
         // shared own-address picker (U60), not a separate source list.

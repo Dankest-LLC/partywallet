@@ -102,7 +102,7 @@ describe('CoinpayForm opens one payment with no picker', () => {
         await screen.findByRole('form', { name: 'Selected payment' });
         expect(screen.queryByText('Payments due')).toBeNull();
         expect(document.querySelector('ul')).toBeNull();
-        expect(document.querySelector('[aria-pressed]')).toBeNull();
+        expect(screen.queryByRole('button', { name: /#(?:648|649)\b/ })).toBeNull();
     });
 
     it('opens the payment due soonest when none is named, skipping an expired one', async () => {

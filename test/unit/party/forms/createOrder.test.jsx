@@ -3,7 +3,7 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessagingProvider } from '../../../../packages/core/src/shared/MessagingProvider.jsx';
 import {
@@ -119,6 +119,51 @@ describe.each(CHAINS)('PartyWallet %s create order form', (_name, chainId, addre
             expect(screen.queryByRole('option', { name: '1 year' })).not.toBeInTheDocument();
         }
     });
+
+    it('nets the posting fee from a native give balance before enabling review', async () => {
+        const messaging = renderCreateOrder(chainId, address);
+        await screen.findByRole('button', { name: /^Order Terms/ });
+        await pickOrderAsset('give', 'PWFIXTURE');
+        fireEvent.click(screen.getByRole('button', { name: 'Flip give and get' }));
+        fireEvent.change(await screen.findByLabelText(/^Give amount/), { target: { value: '10' } });
+        fireEvent.change(screen.getByLabelText(/^Get amount/), { target: { value: '2' } });
+
+        expect(await screen.findByText('Give amount exceeds the available balance.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Place Order' })).toBeDisabled();
+        expect(messaging.composeForConfirm).not.toHaveBeenCalled();
+    });
+
+    it('clears only the corrected get-amount banner while an over-balance error stands', async () => {
+        renderCreateOrder(chainId, address);
+        await screen.findByRole('button', { name: /^Order Terms/ });
+        await pickOrderAsset('give', 'PWFIXTURE');
+        const action = screen.getByRole('button', { name: 'Place Order' });
+
+        await waitFor(() => expect(action).toBeEnabled());
+        fireEvent.click(action);
+        expect(await screen.findByText('Enter a positive amount to give.')).toBeInTheDocument();
+        expect(action).toBeDisabled();
+        fireEvent.change(await screen.findByLabelText(/^Give amount/), { target: { value: '0.1' } });
+        expect(screen.queryByText('Enter a positive amount to give.')).not.toBeInTheDocument();
+        await waitFor(() => expect(action).toBeEnabled());
+        fireEvent.click(action);
+        const getAmountError = chainId.startsWith('bitcoin-')
+            ? 'Enter a positive amount of BTC to get.'
+            : 'Enter a positive amount of DOGE to get.';
+        expect(await screen.findByText(getAmountError)).toBeInTheDocument();
+        expect(action).toBeDisabled();
+
+        fireEvent.change(screen.getByLabelText(/^Give amount/), { target: { value: '0.2' } });
+        expect(screen.getByText(getAmountError)).toBeInTheDocument();
+        expect(action).toBeDisabled();
+
+        fireEvent.change(screen.getByLabelText(/^Get amount/), { target: { value: '0.001' } });
+        await waitFor(() => expect(action).toBeEnabled());
+        fireEvent.change(screen.getByLabelText(/^Give amount/), { target: { value: '999999' } });
+        expect(await screen.findByText('Give amount exceeds the available balance.')).toBeInTheDocument();
+        expect(screen.queryByText(getAmountError)).not.toBeInTheDocument();
+        expect(action).toBeDisabled();
+    });
 });
 
 describe('PartyWallet Dogeparty create order minimum', () => {
@@ -131,7 +176,9 @@ describe('PartyWallet Dogeparty create order minimum', () => {
         await pickOrderAsset('give', 'PWFIXTURE');
         fireEvent.change(await screen.findByLabelText(/^Give amount/), { target: { value: '2' } });
         fireEvent.change(screen.getByLabelText(/^Get amount/), { target: { value: '0.5' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
+        const action = screen.getByRole('button', { name: 'Place Order' });
+        await waitFor(() => expect(action).toBeEnabled());
+        fireEvent.click(action);
 
         expect(await screen.findByText('DOGE amount must be at least 1 DOGE.')).toBeInTheDocument();
         expect(messaging.composeForConfirm).not.toHaveBeenCalled();

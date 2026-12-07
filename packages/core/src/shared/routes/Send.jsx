@@ -281,6 +281,8 @@ import { useBalancesHidden } from '../hooks/useBalancesHidden.js';
 import { partyDisplayDecodedAsset, partySubassetDisplayTick } from '../../../../party/src/subassetNames.js';
 // PartyWallet fork seam: Prefill Send from FreeWallet payment links.
 import { parseFreewalletLink } from '../../../../party/src/links/freewalletLinks.js';
+// PartyWallet fork seam: Reject invalid fee state restored from settings or picker pages.
+import { rememberedFeeChoice, restoredFeeSelection } from '../../../../party/src/fees/rememberedFeeChoice.js';
 import { BalancesUncheckedState } from '../components/BalancesUncheckedState.jsx';
 import { HideReachabilityNotice } from '../components/hideReachabilityNotice.js';
 import { readBalanceCache } from '../utils/balanceCache.js';
@@ -783,8 +785,8 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     const [activeByChain, setActiveByChain] = useState(
         /** @type {Record<string, { id: string, address: string }>} */ ({}),
     );
-    // PartyWallet fork seam: Prefer an address that the wallet-wide read proves is funded.
-    const [fundedSourceByChain, setFundedSourceByChain] = useState(
+    // PartyWallet fork seam: Cache addresses that the wallet-wide read proves are funded.
+    const fundedSourceByChainRef = useRef(
         /** @type {Record<string, string | null>} */ ({}),
     );
     // source picker, matching the From field every other action form
@@ -799,6 +801,8 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     const [pickedSourceChain, setPickedSourceChain] = useState(
         /** @type {string | null} */ (null),
     );
+    const pickedSourceChainRef = useRef(pickedSourceChain);
+    pickedSourceChainRef.current = pickedSourceChain;
     const [multisigAddresses, setMultisigAddresses] = useState(/** @type {any[]} */ ([]));
     const [multisigSource, setMultisigSource] = useState(
         /** @type {{ chainId: string, id: string } | null} */ (null),
@@ -1083,7 +1087,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         setChainId(prefillChainIdRef.current);
         setFromAddressId(null);
         setActiveByChain({});
-        setFundedSourceByChain({});
+        fundedSourceByChainRef.current = {};
         setPickedSourceChain(null);
         setHistoryRows([]);
     }, [walletId, accountId, messaging, addressLoadAttempt]);
@@ -1970,7 +1974,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             // A completed wallet-wide read can identify an imported or derived
             // address with funds. Prefer it after a chain switch, then use the
             // active address and existing derived-address fallbacks.
-            const fundedId = fundedSourceByChain[chainId];
+            const fundedId = fundedSourceByChainRef.current[chainId];
             const activeId = activeByChain[chainId]?.id;
             if (fundedId && all.some((a) => a.id === fundedId)) {
                 setFromAddressId(fundedId);
@@ -1989,7 +1993,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             const nativeTicker = nativeTickerFor(descriptor);
             if (nativeTicker) setTick(nativeTicker);
         }
-    }, [stage, confirmBusy, chainId, addressesByChain, activeByChain, fundedSourceByChain, pickedSourceChain]);
+    }, [stage, confirmBusy, chainId, addressesByChain, activeByChain, pickedSourceChain]);
 
     useLayoutEffect(() => {
         if (stage !== 'review') return;
@@ -2298,10 +2302,14 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                     .some((row) => compareDecimalStrings(String(row.amount || '0'), '0') === 1));
                 const fundedSourceId = (addressesByChain[chainId] || [])
                     .find((address) => address.address === fundedEntry?.address)?.id || null;
-                setFundedSourceByChain((previous) => ({
-                    ...previous,
+                // PartyWallet fork seam: Apply a funded source without feeding the defaulting effect.
+                fundedSourceByChainRef.current = {
+                    ...fundedSourceByChainRef.current,
                     [chainId]: fundedSourceId,
-                }));
+                };
+                if (fundedSourceId && pickedSourceChainRef.current !== chainId) {
+                    setFromAddressId(fundedSourceId);
+                }
                 setChainBalanceState({ chainId, status: fundedEntry ? 'funded' : 'empty' });
             })
             .catch(() => {
@@ -2511,9 +2519,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         }
         const selection = prefill?.feeSelection;
         if (selection && ['low', 'normal', 'fast', 'custom'].includes(selection.mode)) {
-            return selection.mode === 'custom'
-                ? { mode: 'custom', customRate: Number(selection.customRate) || 0 }
-                : { mode: selection.mode };
+            return restoredFeeSelection(selection);
         }
         return /** @type {{ mode: 'low' | 'normal' | 'fast' | 'custom', customRate?: number }} */ ({ mode: 'normal' });
     });
@@ -2543,24 +2549,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             return;
         }
         const desc = chainRegistry.get(chainId);
-        // §35.10: a stored null strategy follows the release default,
-        // resolved against the chain descriptor.
-        const chainFees = resolveFeeConfig(chainFeeSettings, desc);
-        // Display unit comes from the descriptor's declared feeStrategy.unit
-        // (one home), never from a coin-name check here.
-        const tableUnit = resolveFeeUnit(desc);
-        if (chainFees.strategy === 'custom' && Number.isFinite(chainFees.customSatsPerKb)) {
-            setFeePick({
-                mode: 'custom',
-                customRate: settingsCustomToDisplayRate(tableUnit, chainFees.customSatsPerKb),
-            });
-        } else {
-            setFeePick({
-                mode: ['low', 'normal', 'fast'].includes(chainFees.strategy)
-                    ? chainFees.strategy
-                    : 'normal',
-            });
-        }
+        setFeePick(rememberedFeeChoice(chainFeeSettings, desc));
     }, [chainId, chainFeeSettings]);
 
     // Keep a custom choice stable in smallest units per kB when a live
@@ -5043,6 +5032,8 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             )}
             fee={selectedChainBalancesFailed ? null : (
                 <FeeSection
+                    // PartyWallet fork seam: Preserve Send's URI-aware fee restore path.
+                    restoreSavedFee={false}
                     {...formSections.bind('fee')}
                     chainId={chainId}
                     coinTicker={nativeTick}

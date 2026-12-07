@@ -109,6 +109,12 @@ async function renderForm(props = {}) {
     await screen.findAllByDisplayValue('mSourceAddress');
 }
 
+async function placeOrder() {
+    const action = screen.getByRole('button', { name: 'Place Order' });
+    await waitFor(() => expect(action).toBeEnabled());
+    fireEvent.click(action);
+}
+
 beforeEach(() => {
     state.watcher = false;
     state.submit.mockReset().mockResolvedValue({ txid: 'tx-123' });
@@ -200,12 +206,12 @@ describe('CreateOrderForm coverage', () => {
         showFullOrderView();
         await renderForm();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
+        await placeOrder();
         expect(await screen.findByText('Enter the ticker to give.')).toBeInTheDocument();
 
         await fillBasicOrder({ full: true });
         fireEvent.change(screen.getByLabelText('Receive at'), { target: { value: 'bad|address' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
+        await placeOrder();
         // The form error and the Receive at field error both carry it.
         expect((await screen.findAllByText('This isn\'t a valid address.')).length).toBeGreaterThan(0);
 
@@ -214,7 +220,7 @@ describe('CreateOrderForm coverage', () => {
         // Memo is its own section (operator 2026-11-13).
         openOrderSection('Memo');
         fireEvent.change(screen.getByLabelText('Memo'), { target: { value: 'bad;memo' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
+        await placeOrder();
         expect(await screen.findByText('Memo can\'t contain "|" or ";".')).toBeInTheDocument();
 
         fireEvent.change(screen.getByLabelText('Memo'), { target: { value: '' } });
@@ -222,7 +228,7 @@ describe('CreateOrderForm coverage', () => {
         fireEvent.click(screen.getByRole('option', { name: 'Expire at a specific time' }));
         // The specific time starts from the Expires shown; clearing it is the empty expiry.
         fireEvent.change(screen.getByLabelText('Expires'), { target: { value: '' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
+        await placeOrder();
         expect(await screen.findByText('Pick an expiration date and time, or choose a common term.'))
             .toBeInTheDocument();
     });
@@ -234,7 +240,7 @@ describe('CreateOrderForm coverage', () => {
         await pickOrderAsset('give', '^bad', { full: true });
         fireEvent.change((await screen.findAllByLabelText('Amount'))[0], { target: { value: '2.5' } });
         fireEvent.change(screen.getByLabelText('Amount (BTC)'), { target: { value: '0.1' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
+        await placeOrder();
         expect(await screen.findByRole('alert')).toHaveTextContent(
             "Give ticker can be a name, or ^ followed by the token's number (^123).",
         );
@@ -242,7 +248,7 @@ describe('CreateOrderForm coverage', () => {
         await pickOrderAsset('give', 'XCP', { full: true });
         fireEvent.change((await screen.findAllByLabelText('Amount'))[0], { target: { value: '2.55' } });
         await waitFor(() => expect(state.messaging.getTokenInfo).toHaveBeenCalled());
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
+        await placeOrder();
         // The amount field shows its own decimal-places error beside the form's.
         await waitFor(() => expect(screen.getAllByRole('alert')
             .some((a) => /at most 1 decimal place/.test(a.textContent))).toBe(true));
@@ -250,11 +256,35 @@ describe('CreateOrderForm coverage', () => {
         fireEvent.change(screen.getAllByLabelText('Amount')[0], { target: { value: '100.1' } });
         await waitFor(() => expect(state.messaging.getWalletBalances).toHaveBeenCalled());
         expect(await screen.findByText(/XCP available/)).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
-        expect(await screen.findByRole('alert')).toHaveTextContent(
-            'Give amount exceeds your available XCP balance of 100.',
-        );
+        expect(await screen.findByText('Give amount exceeds the available balance.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Place Order' })).toBeDisabled();
         expect(state.confirm).not.toHaveBeenCalled();
+    });
+
+    it('disables review with a give amount field error until the amount fits the balance', async () => {
+        state.confirm.mockImplementation(async (options) => {
+            await options.compose();
+            return null;
+        });
+        await renderForm();
+        await pickOrderAsset('give', 'XCP');
+        const giveAmount = await screen.findByLabelText(/^Give amount/);
+        fireEvent.change(giveAmount, { target: { value: '100.1' } });
+        fireEvent.change(screen.getByLabelText(/^Get amount/), { target: { value: '0.1' } });
+
+        expect(await screen.findByText('Give amount exceeds the available balance.')).toBeInTheDocument();
+        expect(giveAmount).toHaveAccessibleErrorMessage('Give amount exceeds the available balance.');
+        expect(screen.getByRole('button', { name: 'Place Order' })).toBeDisabled();
+        expect(state.messaging.composeForConfirm).not.toHaveBeenCalled();
+
+        fireEvent.change(giveAmount, { target: { value: '100' } });
+        await waitFor(() => {
+            expect(screen.queryByText('Give amount exceeds the available balance.')).toBeNull();
+            expect(screen.getByRole('button', { name: 'Place Order' })).toBeEnabled();
+        });
+        await placeOrder();
+
+        await waitFor(() => expect(state.messaging.composeForConfirm).toHaveBeenCalledTimes(1));
     });
 
     it('threads a valid order through confirm composition and software submission', async () => {
@@ -271,7 +301,7 @@ describe('CreateOrderForm coverage', () => {
         await renderForm({ onManageOrders });
         await fillBasicOrder();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
+        await placeOrder();
 
         expect(await screen.findByText('Order broadcast')).toBeInTheDocument();
         expect(state.confirm).toHaveBeenCalledWith(expect.objectContaining({
@@ -311,7 +341,7 @@ describe('CreateOrderForm coverage', () => {
         await fillBasicOrder({ full: true });
         fireEvent.change(screen.getByLabelText('Receive at'), { target: { value: '1devmockabc' } });
 
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
+        await placeOrder();
         expect(await screen.findByRole('heading', { name: 'Confirm' })).toBeInTheDocument();
         expect(screen.getByText(/Another phone signs for this wallet: this prepares the transaction for it/)).toBeInTheDocument();
         expect(screen.getByTestId('confirm-sentence')).toHaveTextContent('2.5 XCP');
@@ -327,7 +357,7 @@ describe('CreateOrderForm coverage', () => {
         // Back from review the coin amount shows padded to 8 decimals (U61).
         expect(screen.getByLabelText('Amount (BTC)')).toHaveValue('0.10000000');
         expect(screen.getByLabelText('Receive at')).toHaveValue('1devmockabc');
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
+        await placeOrder();
 
         const approve = screen.getByTestId('confirm-approve');
         await waitFor(() => expect(approve).toBeEnabled());
@@ -346,7 +376,7 @@ describe('CreateOrderForm coverage', () => {
         await renderForm();
         await fillBasicOrder();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
+        await placeOrder();
         const approve = await screen.findByTestId('confirm-approve');
         await waitFor(() => expect(approve).toBeEnabled());
         fireEvent.click(approve);
@@ -368,7 +398,7 @@ describe('CreateOrderForm coverage', () => {
         await fillBasicOrder();
         openOrderSection('Order Terms');
         fireEvent.change(screen.getByLabelText('Memo'), { target: { value: memo } });
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
+        await placeOrder();
         expect(await screen.findByText(message)).toBeInTheDocument();
         expect(state.confirm).not.toHaveBeenCalled();
     });
@@ -378,7 +408,7 @@ describe('CreateOrderForm coverage', () => {
         await fillBasicOrder();
         openOrderSection('Order Terms');
         fireEvent.change(screen.getByLabelText('Memo'), { target: { value: 'x'.repeat(250) } });
-        fireEvent.click(screen.getByRole('button', { name: 'Place Order' }));
+        await placeOrder();
         await waitFor(() => expect(state.messaging.composeForConfirm.mock.calls.length + state.confirm.mock.calls.length + state.submit.mock.calls.length).toBeGreaterThan(0));
     });
 });

@@ -426,6 +426,32 @@ describe('settings form validation', () => {
         expect(input).toHaveAttribute('aria-invalid', 'true');
     });
 
+    it('replaces an invalid remembered Custom rate with a valid seed', () => {
+        settings = {
+            ...createDefaultSettings(),
+            fees: {
+                'bitcoin-mainnet': {
+                    strategy: 'normal',
+                    customSatsPerKb: 0,
+                    rbfByDefault: true,
+                },
+            },
+        };
+        render(<FeesSection />);
+        openFeesNetwork('bitcoin-mainnet');
+
+        selectOption(screen.getByLabelText('Bitcoin fee strategy'), 'custom');
+
+        expect(update).toHaveBeenCalledWith({
+            fees: {
+                'bitcoin-mainnet': {
+                    strategy: 'custom',
+                    customSatsPerKb: 1000,
+                },
+            },
+        });
+    });
+
     it('sends field-only fee patches so two in-flight saves cannot restore stale values', () => {
         settings = {
             ...createDefaultSettings(),

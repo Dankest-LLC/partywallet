@@ -18,6 +18,7 @@ import {
 import { createPartySendService } from './partySend.js';
 import { createPartyHistoryMethods } from './history.js';
 import { createPartyMarketMethods } from './markets.js';
+import { createReadOnlyRetryFetch } from './readOnlyRetryFetch.js';
 import { createPartyActionIntrospection } from './actionIntrospection.js';
 import { createPartyAddressPreferenceMethods } from './addressPreferences.js';
 import { protocolToWalletAddress } from './addressForms.js';
@@ -429,10 +430,13 @@ function holderRow(raw, decimals, addressMapper = (value) => value) {
 
 function createProtocolClient(config, timeout, customServer) {
     const options = Number.isInteger(timeout) && timeout > 0 ? { timeoutMs: timeout } : {};
+    // PartyWallet fork seam: Retry transient failures only for protocol query GET requests.
+    const fetch = createReadOnlyRetryFetch(globalThis.fetch?.bind(globalThis));
     if (config.protocol === 'counterparty') {
         return createCounterpartyQueryClient({
             servers: customServer ? [customServer] : config.defaultServers,
             explorers: customServer || !config.explorer ? [] : [config.explorer],
+            fetch,
             ...options,
         });
     }
@@ -444,6 +448,7 @@ function createProtocolClient(config, timeout, customServer) {
         nativeBalanceSources: config.network === 'mainnet'
             ? dogepartyDescriptor.nativeBalanceSources
             : [],
+        fetch,
         ...options,
     });
 }

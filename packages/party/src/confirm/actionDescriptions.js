@@ -6,6 +6,7 @@ import { decodeCounterpartyTransaction } from '../../../protocol-counterparty/sr
 import { scriptAddress } from '../../../protocol-counterparty/src/decoder/address.ts';
 import { decodeDogepartyTransaction } from '../../../protocol-dogeparty/src/decoder/index.ts';
 import { scriptAddress as dogepartyScriptAddress } from '../../../protocol-dogeparty/src/decoder/address.ts';
+import { addressScriptIdentity } from '../../../core/src/shared/utils/addressValidation.js';
 import { PARTY_PRODUCT_NAME } from '../brand/english.js';
 
 const PARTY_CONFIRM_KINDS = Object.freeze({
@@ -31,6 +32,7 @@ const PROTOCOL_TYPES = Object.freeze({
     BTCPAY: 'btcpay',
     COINPAY: 'btcpay',
     BROADCAST: 'broadcast',
+    DIVIDEND: 'dividend',
 });
 
 function text(value) {
@@ -142,6 +144,24 @@ function requireMatch(actual, expected, field) {
     }
 }
 
+function addressesMatch(actual, expected) {
+    const actualIdentity = addressScriptIdentity(actual);
+    const expectedIdentity = addressScriptIdentity(expected);
+    if (actualIdentity && expectedIdentity) return actualIdentity === expectedIdentity;
+    return comparable(actual) === comparable(expected);
+}
+
+function requireAddressMatch(actual, expected, field) {
+    if (!addressesMatch(actual, expected)) {
+        throw new Error(`${field} differs from the composed transaction`);
+    }
+}
+
+function enteredAddress(params, key, validated) {
+    const entered = text(params?.[key]);
+    return entered && addressesMatch(entered, validated) ? entered : validated;
+}
+
 function requireOptionalMatch(actual, expected, field) {
     if (expected !== undefined && expected !== null && expected !== '') {
         requireMatch(actual, expected, field);
@@ -166,7 +186,7 @@ function outputAddress(output, network, protocol = 'counterparty') {
 
 function destinationOutput(transaction, destination, network) {
     return (transaction?.outputs || []).find((output) => (
-        outputAddress(output, network) === destination
+        addressesMatch(outputAddress(output, network), destination)
     )) || null;
 }
 
@@ -216,7 +236,7 @@ function validateIssuance(decoded, request, transaction, network, protocol) {
     requireOptionalMatch(decoded.reset, request.reset, 'Supply reset');
     requireOptionalMatch(decoded.description, request.description, 'Description');
     if (text(request.transfer_destination)) {
-        requireMatch(
+        requireAddressMatch(
             outputAddress(
                 firstAddressOutput(transaction, network, protocol),
                 network,
@@ -234,8 +254,13 @@ function validateDispenser(decoded, request) {
     requireMatch(decoded.escrowQuantity, request.escrow_quantity, 'Escrow quantity');
     requireMatch(decoded.mainchainRate, request.mainchainrate, 'Price');
     requireMatch(decoded.status, request.status, 'Status');
-    requireMatch(decoded.actionAddress, request.open_address ?? null, 'Open address');
-    requireMatch(decoded.oracleAddress, request.oracle_address ?? null, 'Oracle address');
+    requireAddressMatch(decoded.actionAddress, request.open_address ?? null, 'Open address');
+    requireAddressMatch(decoded.oracleAddress, request.oracle_address ?? null, 'Oracle address');
+    return {
+        ...decoded,
+        actionAddress: request.open_address ?? null,
+        oracleAddress: request.oracle_address ?? null,
+    };
 }
 
 function isOpReturn(output) {
@@ -259,24 +284,30 @@ function validateAttach(decoded, request, transaction, network) {
 
 function validateDetach(decoded, request, transaction) {
     const source = requireInput(transaction, request.utxo);
-    requireMatch(decoded.destination, request.destination ?? null, 'Destination address');
-    return { ...decoded, source };
+    requireAddressMatch(decoded.destination, request.destination ?? null, 'Destination address');
+    return { ...decoded, source, destination: request.destination ?? null };
 }
 
 function validateMoveToUtxo(decoded, request, transaction, network) {
     const source = requireInput(transaction, request.utxo);
     requireMatch(decoded.source, request.utxo, 'UTXO');
-    requireMatch(decoded.destination, request.destination, 'Destination address');
+    requireAddressMatch(decoded.destination, request.destination, 'Destination address');
     const output = destinationOutput(transaction, decoded.destination, network);
     if (!output) throw new Error('Destination differs from the composed transaction outputs');
     requireOptionalMatch(output.value, request.utxo_value, 'Destination output value');
-    return { ...decoded, source };
+    return { ...decoded, source, destination: request.destination };
 }
 
 function validateCoinpay(decoded, request) {
     const decodedId = text(decoded.orderMatchId).replace('_', '');
     const requestedId = text(request.order_match_id).replace('_', '');
     requireMatch(decodedId, requestedId, 'Order match');
+}
+
+function validateDividend(decoded, request) {
+    requireMatch(decoded.asset, request.asset, 'Holder token');
+    requireMatch(decoded.dividendAsset, request.dividend_asset, 'Dividend token');
+    requireMatch(decoded.quantityPerUnit, request.quantity_per_unit, 'Per-unit amount');
 }
 
 function fairminterDescription(actionData, decoded) {
@@ -336,7 +367,14 @@ function descriptionFor(actionData, decoded, request, confirmationData, expected
                     value: decimalFromAtomic(decoded.quantity, decoded.divisible === true),
                 },
                 ...(request.transfer_destination
-                    ? [{ label: 'New owner', value: request.transfer_destination }]
+                    ? [{
+                        label: 'New owner',
+                        value: enteredAddress(
+                            params,
+                            'TRANSFER',
+                            request.transfer_destination,
+                        ),
+                    }]
                     : []),
             ],
         };
@@ -348,7 +386,10 @@ function descriptionFor(actionData, decoded, request, confirmationData, expected
                 { label: 'Token', value: decoded.asset },
                 { label: 'Escrow quantity', value: comparable(decoded.escrowQuantity) },
                 ...(decoded.oracleAddress
-                    ? [{ label: 'Oracle', value: decoded.oracleAddress }]
+                    ? [{
+                        label: 'Oracle',
+                        value: enteredAddress(params, 'ORACLE_ADDRESS', decoded.oracleAddress),
+                    }]
                     : []),
             ],
         };
@@ -391,6 +432,17 @@ function descriptionFor(actionData, decoded, request, confirmationData, expected
             ],
         };
     }
+    if (action === 'DIVIDEND') {
+        const amount = text(params.AMOUNT) || comparable(decoded.quantityPerUnit);
+        return {
+            summary: `Pay dividend ${amount} ${decoded.dividendAsset}`,
+            details: [
+                detail('party.confirm.holdersOf', 'Holders of', decoded.asset),
+                { label: 'Receive', value: decoded.dividendAsset },
+                { label: 'Per-unit amount', value: amount },
+            ],
+        };
+    }
     if (action === 'ATTACH') {
         const asset = text(params.TICK) || decoded.asset;
         const quantity = text(params.AMOUNT) || comparable(decoded.quantity);
@@ -421,7 +473,8 @@ function descriptionFor(actionData, decoded, request, confirmationData, expected
                 detail(
                     'party.confirm.destinationAddress',
                     'Destination address',
-                    decoded.destination || 'Returns to owning address',
+                    enteredAddress(params, 'DESTINATION', decoded.destination)
+                        || 'Returns to owning address',
                     decoded.destination ? null : 'party.confirm.returnsToOwningAddress',
                 ),
             ],
@@ -444,7 +497,11 @@ function descriptionFor(actionData, decoded, request, confirmationData, expected
         summary: 'Move attached assets to a UTXO',
         details: [
             detail('party.confirm.outpoint', 'Outpoint', decoded.source),
-            detail('party.confirm.destinationAddress', 'Destination address', decoded.destination),
+            detail(
+                'party.confirm.destinationAddress',
+                'Destination address',
+                enteredAddress(params, 'DESTINATION', decoded.destination),
+            ),
         ],
     };
 }
@@ -482,7 +539,7 @@ export function inspectPartyConfirmAction({
         if (action === 'ISSUE' || action === 'MINT') {
             validateIssuance(decoded, request, transaction, network, protocol);
         }
-        else if (action === 'DISPENSER') validateDispenser(decoded, request);
+        else if (action === 'DISPENSER') described = validateDispenser(decoded, request);
         else if (action === 'FAIRMINTER') validateFairminter(decoded, request);
         else if (action === 'FAIRMINT') {
             requireMatch(decoded.asset, request.asset, 'Asset');
@@ -492,6 +549,8 @@ export function inspectPartyConfirmAction({
             requireMatch(decoded.value, request.value, 'Value');
             requireMatch(decoded.feeFraction, request.fee_fraction, 'Fee fraction');
             requireMatch(decoded.text, request.text, 'Message');
+        } else if (action === 'DIVIDEND') {
+            validateDividend(decoded, request);
         } else if (action === 'ATTACH') {
             described = {
                 ...decoded,

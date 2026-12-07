@@ -13,6 +13,7 @@ vi.mock('../../../packages/core/src/flows/submitAction.js', () => ({
 
 import { prepareGatedSend, getGatedGroupsForSend } from '../../../packages/core/src/flows/gatedSendGuard.js';
 import { submitAction } from '../../../packages/core/src/flows/submitAction.js';
+import { submitFailureMessage } from '../../../packages/core/src/shared/utils/submitFailureMessage.js';
 import {
     assertValidDestination,
     normalizeSource,
@@ -102,7 +103,6 @@ describe('normalizeSource edge branches', () => {
         ['source', /from is required/],
         [{ publicKey: '02aa' }, /from.address must be a non-empty string/],
         [{ address: 'addr' }, /from.publicKey must be a non-empty string/],
-        [{ address: 'addr', publicKey: '02aa', source: 'watch-only' }, /has no signer/],
         [{ address: 'addr', publicKey: '02aa', derivationPath: null }, /must include an addressId/],
     ])('rejects an unusable source %#', (source, message) => {
         expect(() => normalizeSource(source, 'edgeFlow')).toThrow(message);
@@ -116,6 +116,28 @@ describe('normalizeSource edge branches', () => {
         });
         expect(normalizeSource({ address: 'addr', publicKey: '02aa', id: 'schema-id' }).addressId)
             .toBe('schema-id');
+    });
+
+    it('describes a watch-only refusal without exposing a field path', () => {
+        let refusal;
+        try {
+            normalizeSource({ address: 'addr', publicKey: '02aa', source: 'watch-only' }, 'edgeFlow');
+        } catch (error) {
+            refusal = error;
+        }
+
+        expect(refusal).toBeInstanceOf(Error);
+        expect(refusal.message).toBe('This address is watch-only, so it cannot sign transactions.');
+        expect(refusal.message).not.toContain('From.source');
+        expect(refusal.message).not.toContain('from.source');
+        expect(submitFailureMessage({
+            name: 'Error',
+            message: 'sendToken: from.source = "watch-only"; this address has no signer',
+        })).toBe('This address is watch-only, so it cannot sign transactions.');
+        expect(submitFailureMessage({
+            name: 'Error',
+            message: 'address "legacy-id" is watch-only; it has no signer',
+        })).toBe('This address is watch-only, so it cannot sign transactions.');
     });
 });
 

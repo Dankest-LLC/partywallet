@@ -6,6 +6,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+    orderGiveAvailableBalance,
     orderAssetSearchScoped,
     useOrderGiveBalance,
 } from '../../../../packages/party/src/order/orderForm.js';
@@ -42,6 +43,15 @@ afterEach(() => {
 });
 
 describe('Create order chain state', () => {
+    it('nets the selected network fee only from native give availability', () => {
+        expect(orderGiveAvailableBalance({ balance: '1', native: true, networkFee: '0.000015' }))
+            .toBe('0.999985');
+        expect(orderGiveAvailableBalance({ balance: '1', native: false, networkFee: '0.000015' }))
+            .toBe('1');
+        expect(orderGiveAvailableBalance({ balance: '0.00001', native: true, networkFee: '0.000015' }))
+            .toBe('0');
+    });
+
     it('scopes Get-first discovery when the posting chain is known', () => {
         expect(orderAssetSearchScoped('get', 'dogecoin-regtest')).toBe(true);
         expect(orderAssetSearchScoped('give', 'dogecoin-regtest')).toBe(false);
