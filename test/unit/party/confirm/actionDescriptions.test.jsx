@@ -25,7 +25,9 @@ import {
 import { createPartySendService } from '../../../../packages/party/src/sdk/partySend.js';
 import { counterpartyDescriptor } from '../../../../packages/protocol-counterparty/src/descriptor.ts';
 import { scriptAddress as counterpartyScriptAddress } from '../../../../packages/protocol-counterparty/src/decoder/address.ts';
+import { decodeCounterpartyData } from '../../../../packages/protocol-counterparty/src/decoder/index.ts';
 import { scriptAddress as dogepartyScriptAddress } from '../../../../packages/protocol-dogeparty/src/decoder/address.ts';
+import { decodeDogepartyData } from '../../../../packages/protocol-dogeparty/src/decoder/index.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtures = join(here, '..', '..', '..', 'fixtures');
@@ -34,6 +36,8 @@ const OUTPOINT = `${TXID}:2`;
 const DESTINATION = 'bcrt1qexampledestination000000000000000000000';
 const P2WPKH = Uint8Array.from([0, 20, ...new Uint8Array(20).fill(1)]);
 const OP_RETURN = Uint8Array.from([0x6a, 1, 1]);
+const SUBASSET_DIGITS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_@!';
+const SUBASSET_ID = 26n ** 12n + 123n;
 const p2pkh = (hash) => Uint8Array.from(
     `76a914${hash}88ac`.match(/../g),
     (pair) => Number.parseInt(pair, 16),
@@ -42,6 +46,51 @@ const p2sh = (hash) => Uint8Array.from(
     `a914${hash}87`.match(/../g),
     (pair) => Number.parseInt(pair, 16),
 );
+
+function joinBytes(...parts) {
+    const result = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
+    let offset = 0;
+    for (const part of parts) {
+        result.set(part, offset);
+        offset += part.length;
+    }
+    return result;
+}
+
+function uint64(value) {
+    const bytes = new Uint8Array(8);
+    new DataView(bytes.buffer).setBigUint64(0, value, false);
+    return bytes;
+}
+
+function compactSubasset(longname) {
+    let value = 0n;
+    for (const character of longname) {
+        const digit = SUBASSET_DIGITS.indexOf(character) + 1;
+        if (digit === 0) throw new Error(`Unsupported subasset character: ${character}`);
+        value = value * 68n + BigInt(digit);
+    }
+    const bytes = [];
+    while (value > 0n) {
+        bytes.unshift(Number(value % 256n));
+        value /= 256n;
+    }
+    return Uint8Array.from(bytes);
+}
+
+function decodedSubassetIssuance(protocol, longname) {
+    const compact = compactSubasset(longname);
+    const common = [
+        uint64(SUBASSET_ID),
+        uint64(100n),
+        Uint8Array.of(0, 0, 0, compact.length),
+        compact,
+        new TextEncoder().encode('child'),
+    ];
+    return protocol === 'counterparty'
+        ? decodeCounterpartyData(joinBytes(Uint8Array.of(23), ...common))
+        : decodeDogepartyData(joinBytes(Uint8Array.of(21), ...common));
+}
 
 const CASES = [
     {
@@ -423,27 +472,23 @@ describe('PartyWallet confirmation descriptions', () => {
 
     describe.each(['counterparty', 'dogeparty'])('%s subasset issuance validation', (protocol) => {
         const request = {
-            asset: 'A1234567890123456789.child',
+            asset: 'PWCMKKQEWTZT.SUBYFDFG',
             quantity: 100n,
             divisible: false,
         };
 
-        it.each([
-            ['PARENT.child', 'PARENT', 'child'],
-            ['A1234567890123456789.child', 'A1234567890123456789', 'child'],
-        ])('accepts decoded parent and child identity for %s', (
-            requestedAsset, asset, subassetLongname,
-        ) => {
+        it('accepts a packed issuance decoded by the real protocol decoder', () => {
+            const decodedAction = decodedSubassetIssuance(protocol, request.asset);
+            expect(decodedAction).toMatchObject({
+                type: 'issuance',
+                asset: `A${SUBASSET_ID}`,
+                subassetLongname: request.asset,
+            });
+
             const inspected = inspectPartyConfirmAction({
-                actionData: { action: 'ISSUE', params: { TICK: requestedAsset } },
-                request: { ...request, asset: requestedAsset },
-                decodedAction: {
-                    type: 'issuance',
-                    asset,
-                    subassetLongname,
-                    quantity: 100n,
-                    divisible: false,
-                },
+                actionData: { action: 'ISSUE', params: { TICK: request.asset } },
+                request,
+                decodedAction,
                 transaction: { inputs: [], outputs: [] },
                 protocol,
             });
@@ -451,30 +496,48 @@ describe('PartyWallet confirmation descriptions', () => {
             expect(inspected).toMatchObject({
                 ok: true,
                 decoded: {
-                    summary: `Issue ${requestedAsset}`,
-                    details: expect.arrayContaining([{ label: 'Token', value: requestedAsset }]),
+                    summary: `Issue ${request.asset}`,
+                    details: expect.arrayContaining([{ label: 'Token', value: request.asset }]),
                 },
             });
         });
 
         it.each([
-            ['parent', 'A9999999999999999999', 'child'],
-            ['child long name', 'A1234567890123456789', 'forged'],
-        ])('refuses a forged %s', (_field, asset, subassetLongname) => {
+            ['child', { subassetLongname: 'PWCMKKQEWTZT.FORGED' }],
+            ['parent', { subassetLongname: 'FORGED.SUBYFDFG' }],
+            ['plain asset', { asset: 'PWCMKKQEWTZT', subassetLongname: undefined }],
+        ])('refuses a forged %s', (_field, changes) => {
+            const decodedAction = {
+                ...decodedSubassetIssuance(protocol, request.asset),
+                ...changes,
+            };
             const inspected = inspectPartyConfirmAction({
                 actionData: { action: 'ISSUE', params: { TICK: request.asset } },
                 request,
-                decodedAction: {
-                    type: 'issuance', asset, subassetLongname, quantity: 100n, divisible: false,
-                },
+                decodedAction,
                 transaction: { inputs: [], outputs: [] },
                 protocol,
             });
 
             expect(inspected).toMatchObject({
                 ok: false,
-                reason: expect.stringContaining('Subasset long name differs'),
+                reason: expect.stringContaining('differs'),
             });
+        });
+
+        it('refuses a non-numeric decoded subasset id', () => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: { action: 'ISSUE', params: { TICK: request.asset } },
+                request,
+                decodedAction: {
+                    ...decodedSubassetIssuance(protocol, request.asset),
+                    asset: 'PWCMKKQEWTZT',
+                },
+                transaction: { inputs: [], outputs: [] },
+                protocol,
+            });
+
+            expect(inspected).toMatchObject({ ok: false });
         });
     });
 

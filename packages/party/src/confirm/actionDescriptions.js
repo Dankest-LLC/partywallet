@@ -9,6 +9,9 @@ import { scriptAddress as dogepartyScriptAddress } from '../../../protocol-dogep
 import { addressScriptIdentity } from '../../../core/src/shared/utils/addressValidation.js';
 import { PARTY_PRODUCT_NAME } from '../brand/english.js';
 
+const NUMERIC_ASSET_MIN = 26n ** 12n + 1n;
+const UINT64_MAX = (1n << 64n) - 1n;
+
 const PARTY_CONFIRM_KINDS = Object.freeze({
     FAIRMINTER: 'tokenSettings',
     FAIRMINT: 'mint',
@@ -220,16 +223,31 @@ function validateFairminter(decoded, request) {
 }
 
 function issuanceAsset(decoded) {
-    const suffix = text(decoded.subassetLongname);
-    return suffix ? `${text(decoded.asset)}.${suffix}` : decoded.asset;
+    return text(decoded.subassetLongname) || decoded.asset;
+}
+
+function isValidSubassetId(asset) {
+    const match = /^A([1-9]\d*)$/.exec(text(asset));
+    if (!match) return false;
+    const assetId = BigInt(match[1]);
+    return assetId >= NUMERIC_ASSET_MIN && assetId <= UINT64_MAX;
 }
 
 function validateIssuance(decoded, request, transaction, network, protocol) {
-    requireMatch(
-        issuanceAsset(decoded),
-        request.asset,
-        text(decoded.subassetLongname) ? 'Subasset long name' : 'Asset',
-    );
+    const subassetLongname = text(decoded.subassetLongname);
+    if (subassetLongname) {
+        if (!isValidSubassetId(decoded.asset)) {
+            throw new Error('Subasset numeric id differs from the composed transaction');
+        }
+        const requestedAsset = text(request.asset);
+        const separator = requestedAsset.indexOf('.');
+        if (separator > 0 && !subassetLongname.startsWith(`${requestedAsset.slice(0, separator)}.`)) {
+            throw new Error('Subasset parent differs from the composed transaction');
+        }
+        requireMatch(subassetLongname, request.asset, 'Subasset long name');
+    } else {
+        requireMatch(decoded.asset, request.asset, 'Asset');
+    }
     requireMatch(decoded.quantity, request.quantity, 'Quantity');
     requireMatch(decoded.divisible, request.divisible, 'Divisibility');
     requireOptionalMatch(decoded.lock, request.lock, 'Supply lock');
