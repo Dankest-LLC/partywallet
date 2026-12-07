@@ -621,9 +621,11 @@ export function DividendForm({ walletId, onBack, initialChainId, initialTick, in
     // preview. Same family as D-23 (contract Withdraw sized off the
     // wallet) and (Mint sized off holdings, not headroom).
     const maxFee = normalizeProtocolFee(maxFeeQuote);
+    // PartyWallet fork seam: Reuse the current fee when the max quote is unavailable.
+    const maxPayableFee = maxFee.known ? maxFee : normalizeProtocolFee(protocolFeeQuote);
     const payoutBalanceAfterFee = feeSharesPayoutBalance
-        ? (maxFee.known
-            ? addDecimal(dividendBalance, `-${maxFee.amount || '0'}`)
+        ? (maxPayableFee.known
+            ? addDecimal(dividendBalance, `-${maxPayableFee.amount || '0'}`)
             : null)
         : dividendBalance;
     const maxPerUnit = useMemo(

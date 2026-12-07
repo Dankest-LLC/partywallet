@@ -120,15 +120,14 @@ function mountDividend({
     return messaging;
 }
 
-// The dividend ticker is only settable through the shared TokenPicker, so
-// every case opens it and takes the XCHAIN row, exactly as a user does.
-async function pickDividendToken() {
+// Open the shared TokenPicker and select the requested dividend ticker as a user does.
+async function pickDividendToken(tick = 'XCHAIN') {
     await flushTimers();
     fireEvent.click(screen.getByRole('button', { name: /^Dividend token:/i }));
     await flushTimers();
     const row = Array.from(document.querySelectorAll('button'))
-        .find((button) => (button.textContent || '').includes('XCHAIN'));
-    if (!row) throw new Error('no XCHAIN row in the token picker');
+        .find((button) => (button.textContent || '').includes(tick));
+    if (!row) throw new Error(`no ${tick} row in the token picker`);
     fireEvent.click(row);
 }
 
@@ -251,6 +250,46 @@ describe('DividendForm Max fills a rate, not the balance', () => {
         await pickDividendToken();
         await expectText(/4,999 XCHAIN available · up to 9\.998 per unit/);
     });
+
+    it.each(['rejects', 'returns no quote'])(
+        'uses the current XCP fee when the max requote %s',
+        async (failureMode) => {
+            const feeQuote = {
+                supported: true,
+                valid: true,
+                xchainFee: '1.00000000',
+                requiredFeeNative: '0.00002',
+            };
+            const messaging = mountDividend({
+                protocolBalance: '2.5',
+                holders: [{ address: HOLDER, amount: '6' }],
+                feeQuote,
+            });
+            messaging.requoteNativeFee.mockImplementation(({ actionString }) => {
+                if (actionString.endsWith('|0.41666666')) {
+                    return failureMode === 'rejects'
+                        ? Promise.reject(new Error('max quote unavailable'))
+                        : Promise.resolve(null);
+                }
+                return Promise.resolve(feeQuote);
+            });
+
+            await pickDividendToken('XCP');
+            fireEvent.change(amountField(), { target: { value: '0.1' } });
+            await expectText(/2.5 XCP available · up to 0\.25 per unit/);
+            expect(maxButton()).toBeEnabled();
+            fireEvent.click(maxButton());
+            expect(amountField().value).toBe('0.25000000');
+
+            fireEvent.change(amountField(), { target: { value: '0.3' } });
+            await flushTimers();
+            fireEvent.click(submitButton());
+            expect(document.querySelector('[data-form-errors]')).toHaveTextContent(
+                'Total token cost is ~2.8 XCP: 1.8 payout + 1 protocol fee, but this address holds 2.5 XCP. Up to 0.25 per unit is payable.',
+            );
+            expect(messaging.composeForConfirm).not.toHaveBeenCalled();
+        },
+    );
 
     it('floors the rate to the dividend token divisibility', async () => {
         // An indivisible dividend token cannot be paid at 3.33333333 per
