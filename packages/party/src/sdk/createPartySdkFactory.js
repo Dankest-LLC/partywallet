@@ -396,6 +396,36 @@ function uniqueOwnedTokenRows(response) {
     return [...byTick.values()];
 }
 
+async function currentDogepartyOwnedTokenRows(query, issuances, issuer, invalidateAsset) {
+    const issuanceByAsset = new Map();
+    for (const raw of rowsOf(issuances)) {
+        if (raw && typeof raw === 'object' && typeof raw.asset === 'string' && raw.asset) {
+            issuanceByAsset.set(raw.asset, raw);
+        }
+    }
+    const assets = [...issuanceByAsset.keys()];
+    if (assets.length === 0) return [];
+    for (const asset of assets) invalidateAsset(asset);
+    const current = await query.getAssetsInfo({ assets });
+    const byTick = new Map();
+    for (const raw of rowsOf(current)) {
+        const owner = raw?.owner ?? raw?.issuer ?? raw?.info?.owner ?? null;
+        if (owner !== issuer) continue;
+        const issuance = issuanceByAsset.get(raw?.asset);
+        const row = ownedTokenRow({
+            ...raw,
+            asset_longname: raw?.asset_longname ?? issuance?.asset_longname,
+            description: raw?.description ?? issuance?.description,
+        });
+        if (!row) continue;
+        if (raw.supply_normalized == null && row.supply !== null) {
+            row.supply = decimalFromAtomic(row.supply, row.divisibility ?? 0) ?? row.supply;
+        }
+        byTick.set(row.tick, row);
+    }
+    return [...byTick.values()];
+}
+
 function detailRow(response) {
     if (Array.isArray(response)) return response[0] ?? null;
     if (Array.isArray(response?.result)) return response.result[0] ?? null;
@@ -638,10 +668,18 @@ function createPartySdk(XChainSDKClass, options, config) {
         }
         if (type !== 'address') throw new TypeError('getTokens: only address and token queries are supported');
         const { limit, offset } = listPage(opts);
+        const protocolAddress = party.protocolAddress(address);
         const response = config.protocol === 'counterparty'
             ? await query.getOwnedAssets({ address, limit, offset, verbose: true })
-            : await query.getIssuances({ issuer: party.protocolAddress(address) });
-        const allRows = uniqueOwnedTokenRows(response);
+            : await query.getIssuances({ issuer: protocolAddress });
+        const allRows = config.protocol === 'dogeparty'
+            ? await currentDogepartyOwnedTokenRows(
+                query,
+                response,
+                protocolAddress,
+                queryFetch.invalidateAsset,
+            )
+            : uniqueOwnedTokenRows(response);
         const data = config.protocol === 'dogeparty'
             ? allRows.slice(offset, offset + limit)
             : allRows;

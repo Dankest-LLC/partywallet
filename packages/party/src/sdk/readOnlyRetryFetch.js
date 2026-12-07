@@ -146,8 +146,8 @@ export function createReadOnlyRetryFetch(fetchImpl, {
         return entry.promise.then(copyResponse);
     };
 
-    readOnlyRetryFetch.invalidateAddress = (address) => {
-        const text = String(address ?? '').trim();
+    const invalidateMatching = (value) => {
+        const text = String(value ?? '').trim();
         if (!text) return;
         const encoded = encodeURIComponent(text);
         const matches = (searchText) => searchText.includes(text) || searchText.includes(encoded);
@@ -160,6 +160,8 @@ export function createReadOnlyRetryFetch(fetchImpl, {
             inFlight.delete(key);
         }
     };
+    readOnlyRetryFetch.invalidateAddress = invalidateMatching;
+    readOnlyRetryFetch.invalidateAsset = invalidateMatching;
 
     return readOnlyRetryFetch;
 }

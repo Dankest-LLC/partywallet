@@ -5,8 +5,10 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { walletBalances } from '../../../../packages/core/src/flows/balances.js';
+import { listOwnedTokens } from '../../../../packages/core/src/flows/listOwnedTokens.js';
 import { explorerReadFresh } from '../../../../packages/core/src/sdk/explorerRateLimit.js';
 import { normalizeTokenInfo } from '../../../../packages/core/src/flows/tokenInfo.js';
+import { resettableOwnedTokens } from '../../../../packages/party/src/forms/ResetSupplyForm.jsx';
 import {
     createPartySdkFactory,
     PartyUnsupportedError,
@@ -909,6 +911,107 @@ describe('createPartySdkFactory balance source', () => {
             .toEqual({ field: 'issuer', op: '==', value: protocolAddress });
         expect(calls.find(({ body }) => body.method === 'get_balances')?.body.params.filters)
             .toEqual({ field: 'asset', op: '==', value: 'PARENT' });
+    });
+
+    it('refreshes Dogeparty ownership and supply after transfer and mint before reset', async () => {
+        const walletAddress = 'mjmjYeG61VRQcnTeWTcA1ehMTNeWVp2DQp';
+        const protocolAddress = 'nYSwWrrfRrMAFejpZJGnyuEviPAPvM3Mc1';
+        const nextOwner = 'neVatF3PnJ55aKqNEaHK64CyE4S2m6hpaZ';
+        const calls = [];
+        let afterTransferAndMint = false;
+        vi.stubGlobal('fetch', vi.fn(async (_input, init) => {
+            const body = JSON.parse(String(init?.body));
+            calls.push(body);
+            if (body.method === 'get_issuances') return response({
+                jsonrpc: '2.0',
+                id: body.id,
+                result: [
+                    {
+                        asset: 'PWVJHMRLLHNN',
+                        issuer: protocolAddress,
+                        supply: 20,
+                        divisible: false,
+                        locked: false,
+                        description: 'Minted one block later',
+                    },
+                    {
+                        asset: 'A124395760677108835',
+                        issuer: protocolAddress,
+                        supply: 5,
+                        divisible: false,
+                        locked: false,
+                        description: 'Transferred one block later',
+                    },
+                ],
+            });
+            if (body.method === 'get_asset_info') {
+                return response({
+                    jsonrpc: '2.0',
+                    id: body.id,
+                    result: body.params.assets.map((asset) => ({
+                        asset,
+                        ...(afterTransferAndMint
+                            ? (asset === 'PWVJHMRLLHNN'
+                                ? { issuer: protocolAddress, supply: 24 }
+                                : { issuer: nextOwner, supply: 5 })
+                            : { issuer: protocolAddress, supply: asset === 'PWVJHMRLLHNN' ? 20 : 5 }),
+                        divisible: false,
+                        locked: false,
+                        description: 'Current asset metadata',
+                    })),
+                });
+            }
+            if (body.method === 'get_balances') return response({
+                jsonrpc: '2.0',
+                id: body.id,
+                result: [
+                    { address: protocolAddress, asset: 'PWVJHMRLLHNN', quantity: 24, divisible: false },
+                    { address: protocolAddress, asset: 'A124395760677108835', quantity: 5, divisible: false },
+                ],
+            });
+            return response({ jsonrpc: '2.0', id: body.id, result: [] });
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'dogecoin-regtest' });
+        const sdkRegistry = { get: () => sdk };
+        await listOwnedTokens({
+            sdkRegistry,
+            chainId: 'dogecoin-regtest',
+            address: walletAddress,
+        });
+        afterTransferAndMint = true;
+        const rows = await listOwnedTokens({
+            sdkRegistry,
+            chainId: 'dogecoin-regtest',
+            address: walletAddress,
+        });
+        const resettable = resettableOwnedTokens({
+            batches: [{
+                chainId: 'dogecoin-regtest',
+                source: { id: 'address-1', address: walletAddress },
+                rows,
+            }],
+            balances: {
+                'dogecoin-regtest': [{
+                    address: walletAddress,
+                    balances: {
+                        tokens: [
+                            { tick: 'PWVJHMRLLHNN', quantity: '24' },
+                            { tick: 'A124395760677108835', quantity: '5' },
+                        ],
+                    },
+                }],
+            },
+        });
+
+        expect(rows.map(({ tick, totalSupply }) => ({ tick, totalSupply }))).toEqual([
+            { tick: 'PWVJHMRLLHNN', totalSupply: '24' },
+        ]);
+        expect(resettable.map(({ tick, totalSupply }) => ({ tick, totalSupply }))).toEqual([
+            { tick: 'PWVJHMRLLHNN', totalSupply: '24' },
+        ]);
+        expect(calls.filter(({ method, params }) => (
+            method === 'get_asset_info' && params.assets.length === 2
+        ))).toHaveLength(2);
     });
 
     it('quotes the Counterparty dividend fee in XCP for every paid holder', async () => {

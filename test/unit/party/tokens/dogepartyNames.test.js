@@ -89,8 +89,8 @@ describe('Dogeparty application token reads', () => {
         await expect(sdk.getTokens(SOURCE, 'address')).resolves.toMatchObject({
             data: [{ tick: LONGNAME }],
         });
-        // Serve the second read from the protocol read cache.
-        expect(methods.filter((method) => method === 'get_asset_info')).toHaveLength(1);
+        // Ownership re-reads asset info so a recent transfer cannot reuse cached metadata.
+        expect(methods.filter((method) => method === 'get_asset_info')).toHaveLength(2);
     });
 });
 
