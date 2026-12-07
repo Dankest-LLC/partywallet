@@ -46,6 +46,7 @@ describe('PartyWallet oracle dispenser composition', () => {
                 status: 0,
                 oracle_address: ORACLE,
             },
+            confirmation: { divisible: true },
         });
     });
 

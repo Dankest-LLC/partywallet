@@ -165,6 +165,25 @@ function enteredAddress(params, key, validated) {
     return entered && addressesMatch(entered, validated) ? entered : validated;
 }
 
+function enteredAmount(params, key, validated, divisible) {
+    const entered = text(params?.[key]);
+    const atomic = decimalToAtomic(entered, divisible);
+    return atomic !== null && comparable(atomic) === comparable(validated)
+        ? entered
+        : decimalFromAtomic(validated, divisible);
+}
+
+function dispenserDivisible(params, decoded, confirmationData) {
+    if (typeof confirmationData?.divisible === 'boolean') return confirmationData.divisible;
+    const entered = [
+        ['GIVE_AMOUNT', decoded.giveQuantity],
+        ['GIVE_ESCROW', decoded.escrowQuantity],
+    ].filter(([key]) => text(params?.[key]));
+    return [true, false].find((divisible) => entered.every(([key, atomic]) => (
+        comparable(decimalToAtomic(params[key], divisible)) === comparable(atomic)
+    ))) ?? false;
+}
+
 function requireOptionalMatch(actual, expected, field) {
     if (expected !== undefined && expected !== null && expected !== '') {
         requireMatch(actual, expected, field);
@@ -414,11 +433,28 @@ function descriptionFor(actionData, decoded, request, confirmationData, expected
         };
     }
     if (action === 'DISPENSER') {
+        const divisible = dispenserDivisible(params, decoded, confirmationData);
         return {
             summary: `Open dispenser for ${decoded.asset}`,
             details: [
-                { label: 'Token', value: decoded.asset },
-                { label: 'Escrow quantity', value: comparable(decoded.escrowQuantity) },
+                detail('party.confirm.token', 'Token', decoded.asset),
+                detail(
+                    'party.confirm.givePerFill',
+                    'Give per fill',
+                    enteredAmount(params, 'GIVE_AMOUNT', decoded.giveQuantity, divisible),
+                ),
+                detail(
+                    'party.confirm.escrowQuantity',
+                    'Escrow quantity',
+                    enteredAmount(params, 'GIVE_ESCROW', decoded.escrowQuantity, divisible),
+                ),
+                ...(!decoded.oracleAddress
+                    ? [detail(
+                        'party.confirm.price',
+                        'Price',
+                        `${enteredAmount(params, 'GET_AMOUNT', decoded.mainchainRate, true)} ${nativeAsset}`,
+                    )]
+                    : []),
                 ...(decoded.oracleAddress
                     ? [{
                         label: 'Oracle',

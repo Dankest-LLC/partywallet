@@ -580,12 +580,13 @@ async function dispenserRequest({ actionData, query, config, source, normalizeAd
         || String(params.FIAT_AMOUNT ?? '').trim())) {
         throw partyUnsupported(actionData.action, 'Protocol fiat pricing requires an oracle address');
     }
+    const divisible = await assetDivisible(query, config, asset);
     return {
         method: 'dispenser',
         params: {
             asset,
-            give_quantity: await atomicAsset(query, config, asset, params.GIVE_AMOUNT, 'Give amount'),
-            escrow_quantity: await atomicAsset(query, config, asset, params.GIVE_ESCROW, 'Escrow amount'),
+            give_quantity: parseDecimal(params.GIVE_AMOUNT, 'Give amount', { divisible }),
+            escrow_quantity: parseDecimal(params.GIVE_ESCROW, 'Escrow amount', { divisible }),
             mainchainrate: oracleAddress
                 ? parseFiatCents(params.FIAT_AMOUNT, 'Fiat dispenser price')
                 : await atomicAsset(
@@ -595,6 +596,7 @@ async function dispenserRequest({ actionData, query, config, source, normalizeAd
             ...(openAddress ? { open_address: openAddress } : {}),
             ...(oracleAddress ? { oracle_address: oracleAddress } : {}),
         },
+        confirmation: { divisible },
     };
 }
 

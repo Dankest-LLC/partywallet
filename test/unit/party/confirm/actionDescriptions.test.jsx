@@ -312,6 +312,131 @@ describe('PartyWallet confirmation descriptions', () => {
         });
     });
 
+    describe.each([
+        ['counterparty', 'BTC', '0.00025', 25_000n],
+        ['dogeparty', 'DOGE', '1.25', 125_000_000n],
+    ])('%s dispenser confirmation', (protocol, nativeAsset, price, mainchainRate) => {
+        const request = {
+            asset: 'PWFIXTURE', give_quantity: 50_000_000n,
+            escrow_quantity: 100_000_000n, mainchainrate: mainchainRate, status: 0,
+        };
+
+        it('shows the decoded terms in the units entered by the user', () => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: {
+                    action: 'DISPENSER',
+                    params: {
+                        GIVE_TICK: request.asset,
+                        GIVE_AMOUNT: '0.5',
+                        GIVE_ESCROW: '1',
+                        GET_AMOUNT: price,
+                    },
+                },
+                confirmationData: { divisible: true },
+                request,
+                decodedAction: {
+                    type: 'dispenser', asset: request.asset,
+                    giveQuantity: request.give_quantity,
+                    escrowQuantity: request.escrow_quantity,
+                    mainchainRate, status: 0,
+                    actionAddress: null, oracleAddress: null,
+                },
+                transaction: { inputs: [], outputs: [] },
+                protocol,
+                nativeAsset,
+            });
+
+            expect(inspected).toMatchObject({
+                ok: true,
+                decoded: {
+                    details: expect.arrayContaining([
+                        { label: 'Give per fill', labelKey: 'party.confirm.givePerFill', value: '0.5' },
+                        { label: 'Escrow quantity', labelKey: 'party.confirm.escrowQuantity', value: '1' },
+                        { label: 'Price', labelKey: 'party.confirm.price', value: `${price} ${nativeAsset}` },
+                    ]),
+                },
+            });
+            const head = confirmHeadline({
+                actionName: 'DISPENSER',
+                decoded: inspected.decoded,
+                sourceAddress: 'bcrt1qsigningaddress00000000000000000000000',
+                chainName: `${nativeAsset} Regtest`,
+            });
+            render(
+                <ConfirmStandard
+                    status={confirmStatus({
+                        report: withPartyComposeValidationReport(null, { decoded: inspected.decoded }),
+                    })}
+                    icon={head.icon}
+                    sentence={head.sentence}
+                    facts={decodedFacts({
+                        decoded: inspected.decoded,
+                        sentence: head.sentence,
+                        name: head.name,
+                        address: head.address,
+                        kind: head.kind,
+                    })}
+                    chainName={`${nativeAsset} Regtest`}
+                />,
+            );
+            expect(screen.getByTestId('confirm-modal')).toHaveTextContent('Give per fill0.5');
+            expect(screen.getByTestId('confirm-modal')).toHaveTextContent('Escrow quantity1');
+            expect(screen.getByTestId('confirm-modal')).toHaveTextContent(`Price${price} ${nativeAsset}`);
+        });
+
+        it('refuses a forged decoded price', () => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: { action: 'DISPENSER', params: { GET_AMOUNT: price } },
+                request,
+                decodedAction: {
+                    type: 'dispenser', asset: request.asset,
+                    giveQuantity: request.give_quantity,
+                    escrowQuantity: request.escrow_quantity,
+                    mainchainRate: mainchainRate + 1n, status: 0,
+                    actionAddress: null, oracleAddress: null,
+                },
+                transaction: { inputs: [], outputs: [] },
+                protocol,
+                nativeAsset,
+            });
+
+            expect(inspected).toMatchObject({
+                ok: false,
+                reason: expect.stringContaining('Price differs'),
+            });
+        });
+
+        it('does not display entered amounts that differ from decoded values', () => {
+            const inspected = inspectPartyConfirmAction({
+                actionData: {
+                    action: 'DISPENSER',
+                    params: { GIVE_AMOUNT: '7', GIVE_ESCROW: '8', GET_AMOUNT: '9' },
+                },
+                confirmationData: { divisible: true },
+                request,
+                decodedAction: {
+                    type: 'dispenser', asset: request.asset,
+                    giveQuantity: request.give_quantity,
+                    escrowQuantity: request.escrow_quantity,
+                    mainchainRate, status: 0,
+                    actionAddress: null, oracleAddress: null,
+                },
+                transaction: { inputs: [], outputs: [] },
+                protocol,
+                nativeAsset,
+            });
+
+            expect(inspected).toMatchObject({
+                ok: true,
+                decoded: { details: expect.arrayContaining([
+                    expect.objectContaining({ label: 'Give per fill', value: '0.5' }),
+                    expect.objectContaining({ label: 'Escrow quantity', value: '1' }),
+                    expect.objectContaining({ label: 'Price', value: `${price} ${nativeAsset}` }),
+                ]) },
+            });
+        });
+    });
+
     it('flags protocol data that does not match the entered action', () => {
         const inspected = inspectPartyConfirmAction({
             actionData: { action: 'FAIRMINT', params: { TICK: 'PWFAIR', AMOUNT: '10' } },
