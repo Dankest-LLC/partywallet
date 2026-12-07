@@ -234,7 +234,23 @@ describe('DispenserForm numeric validation', () => {
         fireEvent.change(utils.getByLabelText(/^Trigger price/), { target: { value: '0.001' } });
         fireEvent.click(utils.getByRole('button', { name: 'Create Dispenser' }));
 
-        expect(utils.getByRole('alert', { name: 'Form errors' })).toHaveTextContent('This address holds only 5 JDOG.');
+        expect((await utils.findAllByText(
+            'This address holds only 5 JDOG. Enter an escrow amount at or below that balance.',
+        )).length).toBeGreaterThan(0);
+        expect(utils.composeForConfirm).not.toHaveBeenCalled();
+    });
+
+    it('holds review while the source balance is still loading', async () => {
+        const getWalletBalances = vi.fn(() => new Promise(() => {}));
+        const utils = await mountForm({ getWalletBalances });
+        fireEvent.change(utils.getByLabelText(/^Give amount/), { target: { value: '1' } });
+        fireEvent.change(utils.getByLabelText(/^Escrow amount/), { target: { value: '6' } });
+        fireEvent.change(utils.getByLabelText(/^Trigger price/), { target: { value: '0.001' } });
+        fireEvent.click(utils.getByRole('button', { name: 'Create Dispenser' }));
+
+        expect(utils.getAllByText(
+            'Escrow balance is still loading. Wait before creating the dispenser.',
+        ).length).toBeGreaterThan(0);
         expect(utils.composeForConfirm).not.toHaveBeenCalled();
     });
 

@@ -371,8 +371,11 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
     // SOURCE address's balance of `ticker` (coin-scale string), backing
     // the escrow AmountField's Max button + "available" footer. Null
     // while unresolved or when no ticker is entered.
-    const [sourceTickBalance, setSourceTickBalance] = useState(
-        /** @type {string | null} */ (null),
+    // PartyWallet fork seam: Track the escrow balance scope so unresolved reads cannot submit.
+    const [sourceTickBalanceState, setSourceTickBalanceState] = useState(
+        /** @type {{ key: string | null, balance: string | null, loading: boolean }} */ ({
+            key: null, balance: null, loading: false,
+        }),
     );
     const [password, setPassword] = useState('');
     const { payFeeInNativeCoin, setPayFeeInNativeCoin, mandatory: nativeFeeMandatory } =
@@ -927,28 +930,48 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
         ) : null;
 
     // Resolve the SOURCE address's balance of the entered ticker for the
-    // escrow AmountField (Max + "available"). Debounced on the ticker for
-    // the same reason as the source-resolve effect above.
+    // escrow AmountField (Max + "available"). PartyWallet fork seam: Start
+    // this read immediately because review remains blocked until it settles.
+    const sourceTickBalanceKey = chainId && sourceAddress?.address && ticker.trim()
+        ? [chainId, sourceAddress.address, ticker.trim().toUpperCase()].join('\0')
+        : null;
+    const sourceTickBalance = sourceTickBalanceState.key === sourceTickBalanceKey
+        ? sourceTickBalanceState.balance
+        : null;
+    const sourceTickBalanceLoading = Boolean(sourceTickBalanceKey
+        && (sourceTickBalanceState.key !== sourceTickBalanceKey || sourceTickBalanceState.loading));
     useEffect(() => {
-        const tick = ticker.trim();
-        setSourceTickBalance(null);
-        if (!chainId || !sourceAddress || !tick) return undefined;
-        if (typeof messaging.getWalletBalances !== 'function') return undefined;
+        const tick = ticker.trim().toUpperCase();
+        if (!sourceTickBalanceKey) {
+            setSourceTickBalanceState({ key: null, balance: null, loading: false });
+            return undefined;
+        }
+        setSourceTickBalanceState({ key: sourceTickBalanceKey, balance: null, loading: true });
+        if (typeof messaging.getWalletBalances !== 'function') {
+            setSourceTickBalanceState({ key: sourceTickBalanceKey, balance: null, loading: false });
+            return undefined;
+        }
         let cancelled = false;
-        const timer = setTimeout(() => {
-            messaging.getWalletBalances(walletId, activeAccountId)
-                .then((byChain) => {
-                    if (cancelled || !byChain) return;
-                    const entries = byChain[chainId] || [];
-                    const entry = entries.find((e) => e && e.address === sourceAddress.address);
-                    const rows = entry ? decoderLib.balancesFromSdk(entry.balances) || [] : [];
-                    const match = rows.find((b) => String(b.tick) === tick);
-                    setSourceTickBalance(tickAmountOf(entry, match));
-                })
-                .catch(() => { /* footer just stays empty on failure */ });
-        }, 400);
-        return () => { cancelled = true; clearTimeout(timer); };
-    }, [ticker, chainId, sourceAddress, activeAccountId, walletId, messaging]);
+        messaging.getWalletBalances(walletId, activeAccountId, chainId)
+            .then((byChain) => {
+                if (cancelled || !byChain) return;
+                const entries = byChain[chainId] || [];
+                const entry = entries.find((e) => e && e.address === sourceAddress.address);
+                const rows = entry ? decoderLib.balancesFromSdk(entry.balances) || [] : [];
+                const match = rows.find((b) => String(b.tick).toUpperCase() === tick);
+                setSourceTickBalanceState({
+                    key: sourceTickBalanceKey,
+                    balance: entry ? tickAmountOf(entry, match) : null,
+                    loading: false,
+                });
+            })
+            .catch(() => {
+                if (!cancelled) setSourceTickBalanceState({
+                    key: sourceTickBalanceKey, balance: null, loading: false,
+                });
+            });
+        return () => { cancelled = true; };
+    }, [ticker, chainId, sourceAddress, activeAccountId, walletId, messaging, sourceTickBalanceKey]);
 
     const fillsEstimate = useMemo(() => {
         return decimalQuotientFloor(escrow, giveAmount);
@@ -1117,6 +1140,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                 noun: t('screen.DispenserForm.escrowAmount', undefined, 'Escrow amount'),
             })
             && compareDecimalStrings(escrowAmount, give) !== -1
+            && !sourceTickBalanceLoading
             && !exceedsBalance(escrowAmount, sourceTickBalance)
             && paymentReady
             && (!dispenserFields.expirationPresets || !expirationValidationError(expMode, expInput))
@@ -1128,7 +1152,7 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
         effectiveAddressMode, dispenserGetAddress, canDeriveGetAddress, existingAddress, outsideTrimmed,
         outsideFormatError, outsideVerdict, effectivePayWith, getTick, getTokenAmount, paymentTokenInfo,
         descriptor, coinTicker, priceNotes.block, chainId, sourceAddress, ticker,
-        giveTokenInfo, sourceTickBalance, allowListIdx, blockListIdx, actionParams,
+        giveTokenInfo, sourceTickBalance, sourceTickBalanceLoading, allowListIdx, blockListIdx, actionParams,
         dispenserFields.expirationPresets, dispenserFields.allowBlockLists]);
     const { quote: protocolFeeQuote, pending: protocolFeePending, waiting: protocolFeeWaiting } = useProtocolFeeQuote({
         messaging,
@@ -1205,7 +1229,13 @@ export function DispenserForm({ walletId, activeAccountId, onBack, initialChainI
                     'Escrow is smaller than a single fill; the dispenser would never dispense.',
                 ));
             }
-            if (exceedsBalance(esc, sourceTickBalance)) {
+            if (sourceTickBalanceLoading) {
+                note('dispenser-escrow', t(
+                    'party.dispenser.balanceLoading',
+                    undefined,
+                    'Escrow balance is still loading. Wait before creating the dispenser.',
+                ));
+            } else if (exceedsBalance(esc, sourceTickBalance)) {
                 note(
                     'dispenser-escrow',
                     t('screen.DispenserForm.escrowExceedsBalance', {
