@@ -143,6 +143,22 @@ async function lookupSettled(messaging) {
 }
 
 describe('Send review: destination matches an open dispenser', () => {
+    it('looks up dispensers only after the destination is valid for the selected network', async () => {
+        const messaging = mount();
+        await flushTimers();
+
+        fireEvent.change(screen.getByLabelText(/^To$/), { target: { value: 'not-an-address' } });
+        await flushTimers();
+        expect(messaging.getDispensersForAddress).not.toHaveBeenCalled();
+
+        fireEvent.change(screen.getByLabelText(/^To$/), { target: { value: DISPENSER_ADDR } });
+        await flushTimers();
+        expect(messaging.getDispensersForAddress).toHaveBeenCalledTimes(1);
+        expect(messaging.getDispensersForAddress).toHaveBeenCalledWith({
+            chainId: CHAIN_ID, address: DISPENSER_ADDR,
+        });
+    });
+
     it('warns that a regular Send to bridge escrow is unrecoverable', async () => {
         mount();
         await fillAndReview({ to: BRIDGE_ESCROW, amount: '0.02' });

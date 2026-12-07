@@ -107,9 +107,10 @@ assert.match(sendSrc, /loading:\s*true[^,]*,\s*error:\s*null/);
 
 // Effect runs in form + review stages so Max, Available, and the safety
 // checks all use a current source balance. Skips on submitting / done.
+// PartyWallet fork seam: Accept the split guards that retain a settled same-source value.
 assert.match(
     sendSrc,
-    /if \(stage !== 'review' && stage !== 'form'\) return undefined;|if \(\(stage !== 'review' && stage !== 'form'\) \|\| !chainId \|\| !fromAddress\) \{[\s\S]{0,160}?return undefined;/,
+    /if \(\(stage !== 'review' && stage !== 'form'\) \|\| !chainId\) \{[\s\S]{0,220}?return undefined;[\s\S]{0,220}?if \(!fromAddress\) return undefined;/,
 );
 
 assert.match(

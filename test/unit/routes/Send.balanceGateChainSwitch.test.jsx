@@ -52,7 +52,8 @@ const BTC = 'bitcoin-mainnet';
 const DOGE = 'dogecoin-mainnet';
 const BTC_FROM = 'bc1qsendersendersendersendersendersendersa';
 const DOGE_FROM = 'DHy1Qk7Zx8dCn4eW1sT9pVb2xKq3rLm5Ns';
-const EMPTY_TITLE = 'This wallet has no coins to send yet.';
+const DOGE_IMPORTED = 'DLtFm7fnuVFHRWcUTsikccLnTyduWntHdF';
+const EMPTY_TITLE = 'Nothing to send yet';
 
 const balance = (tick, quantity) => ({
     native: { tick, quantity, divisibility: 8 },
@@ -71,13 +72,23 @@ function ChainPickerHarness({ messaging }) {
     );
 }
 
-function mount() {
+function mount({ fundedImported = false } = {}) {
     let finishDogeAddressRead = () => {};
     const btcBalance = balance('BTC', '100000000');
-    const dogeBalance = balance('DOGE', '200000000');
+    const dogeBalance = balance('DOGE', fundedImported ? '0' : '200000000');
+    const importedBalance = {
+        native: { tick: 'DOGE', quantity: '0', divisibility: 8 },
+        tokens: [{ tick: 'DOGI', quantity: '1', divisibility: 0 }],
+    };
     const addresses = {
         [BTC]: [{ id: 'btc-1', address: BTC_FROM, publicKey: '02ab', derivationPath: "m/84'/0'/0'/0/0", source: 'hd' }],
-        [DOGE]: [{ id: 'doge-1', address: DOGE_FROM, publicKey: '02cd', derivationPath: "m/44'/3'/0'/0/0", source: 'hd' }],
+        [DOGE]: [
+            { id: 'doge-1', address: DOGE_FROM, publicKey: '02cd', derivationPath: "m/44'/3'/0'/0/0", source: 'hd' },
+            ...(fundedImported ? [{
+                id: 'doge-imported', address: DOGE_IMPORTED, publicKey: '02ef',
+                derivationPath: null, source: 'imported-wif',
+            }] : []),
+        ],
     };
     // The picker reads each chain on its own (a third argument names the
     // chain); Send reads the whole wallet. Only Send's second read hangs.
@@ -85,7 +96,14 @@ function mount() {
         .mockResolvedValueOnce({
             [BTC]: [{ address: BTC_FROM, balances: btcBalance, error: null }],
         })
-        .mockImplementation(() => new Promise(() => {}));
+        .mockImplementation(() => (fundedImported
+            ? Promise.resolve({
+                [DOGE]: [
+                    { address: DOGE_FROM, balances: dogeBalance, error: null },
+                    { address: DOGE_IMPORTED, balances: importedBalance, error: null },
+                ],
+            })
+            : new Promise(() => {})));
     const getWalletBalances = vi.fn((walletId, accountId, chainId) => {
         if (!chainId) return sendWalletBalances(walletId, accountId);
         return Promise.resolve({
@@ -99,10 +117,12 @@ function mount() {
             [BTC]: { id: 'btc-1', address: BTC_FROM },
             [DOGE]: { id: 'doge-1', address: DOGE_FROM },
         }),
-        getAddressBalances: vi.fn((chainId) => (
+        getAddressBalances: vi.fn((chainId, address) => (
             chainId === BTC
                 ? Promise.resolve(btcBalance)
-                : new Promise((resolve) => { finishDogeAddressRead = () => resolve(dogeBalance); })
+                : fundedImported
+                    ? Promise.resolve(address === DOGE_IMPORTED ? importedBalance : dogeBalance)
+                    : new Promise((resolve) => { finishDogeAddressRead = () => resolve(dogeBalance); })
         )),
         getWalletBalances,
         getSettings: vi.fn().mockResolvedValue({
@@ -157,6 +177,21 @@ describe('Send balance gate during a chain switch', () => {
         await act(async () => { finishDogeAddressRead(); });
         await waitFor(() => expect(screen.getByText('2 DOGE available')).toBeInTheDocument());
         expect(screen.queryByText('Balance unavailable')).toBeNull();
+        expect(screen.getByRole('form', { name: 'Send' })).toBeInTheDocument();
+        expect(emptyStateTitles).not.toContain(EMPTY_TITLE);
+    });
+
+    it('selects a token-funded imported address and keeps the form after switching chains', async () => {
+        const { messaging, sendWalletBalances } = mount({ fundedImported: true });
+        await screen.findByRole('form', { name: 'Send' });
+        emptyStateTitles.length = 0;
+
+        fireEvent.click(screen.getByRole('button', { name: /^Asset: BTC/ }));
+        fireEvent.click(await screen.findByRole('button', { name: /^Select Dogecoin\b/ }));
+
+        await waitFor(() => expect(sendWalletBalances).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(screen.getByLabelText('From address')).toHaveValue(DOGE_IMPORTED));
+        expect(messaging.getAddressBalances).toHaveBeenCalledWith(DOGE, DOGE_IMPORTED);
         expect(screen.getByRole('form', { name: 'Send' })).toBeInTheDocument();
         expect(emptyStateTitles).not.toContain(EMPTY_TITLE);
     });

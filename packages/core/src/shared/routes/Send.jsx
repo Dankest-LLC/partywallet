@@ -783,6 +783,10 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     const [activeByChain, setActiveByChain] = useState(
         /** @type {Record<string, { id: string, address: string }>} */ ({}),
     );
+    // PartyWallet fork seam: Prefer an address that the wallet-wide read proves is funded.
+    const [fundedSourceByChain, setFundedSourceByChain] = useState(
+        /** @type {Record<string, string | null>} */ ({}),
+    );
     // source picker, matching the From field every other action form
     // carries. `pickedSourceChain` records the chain a manual pick was made on,
     // so the defaulting effect below re-defaults on a chain switch (where the
@@ -1079,6 +1083,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         setChainId(prefillChainIdRef.current);
         setFromAddressId(null);
         setActiveByChain({});
+        setFundedSourceByChain({});
         setPickedSourceChain(null);
         setHistoryRows([]);
     }, [walletId, accountId, messaging, addressLoadAttempt]);
@@ -1962,11 +1967,14 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         // The tick default below still runs either way, so only the
         // from-address half is skipped.
         if (pickedSourceChain !== chainId) {
-            // Prefer the chain's active (operating) address; fall back to the
-            // newest HD external address, then the newest hardware-device one,
-            // when no active address is resolvable.
+            // A completed wallet-wide read can identify an imported or derived
+            // address with funds. Prefer it after a chain switch, then use the
+            // active address and existing derived-address fallbacks.
+            const fundedId = fundedSourceByChain[chainId];
             const activeId = activeByChain[chainId]?.id;
-            if (activeId && all.some((a) => a.id === activeId)) {
+            if (fundedId && all.some((a) => a.id === fundedId)) {
+                setFromAddressId(fundedId);
+            } else if (activeId && all.some((a) => a.id === activeId)) {
                 setFromAddressId(activeId);
             } else {
                 setFromAddressId(newestDerivedExternalId(all));
@@ -1981,7 +1989,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             const nativeTicker = nativeTickerFor(descriptor);
             if (nativeTicker) setTick(nativeTicker);
         }
-    }, [stage, confirmBusy, chainId, addressesByChain, activeByChain, pickedSourceChain]);
+    }, [stage, confirmBusy, chainId, addressesByChain, activeByChain, fundedSourceByChain, pickedSourceChain]);
 
     useLayoutEffect(() => {
         if (stage !== 'review') return;
@@ -2159,14 +2167,26 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         /** @type {{ loading: boolean, error: string | null, sdkShape: any | null }} */
         ({ loading: false, error: null, sdkShape: null }),
     );
+    // PartyWallet fork seam: Keep a settled same-source balance while a fresh read is pending or fails.
+    const previewBalanceSettledRef = useRef(
+        /** @type {{ scope: string | null, sdkShape: any | null }} */
+        ({ scope: null, sdkShape: null }),
+    );
     useEffect(() => {
         // Fetch on review (for the simulator) AND on form (so Max + the
         // "Available: X" hint know what's spendable). Form-stage fetches
         // are non-blocking; failure leaves Max disabled, the hint hidden.
-        if ((stage !== 'review' && stage !== 'form') || !chainId || !fromAddress) {
+        if ((stage !== 'review' && stage !== 'form') || !chainId) {
+            previewBalanceSettledRef.current = { scope: null, sdkShape: null };
             setPreviewBalances({ loading: false, error: null, sdkShape: null });
             return undefined;
         }
+        // PartyWallet fork seam: Preserve the scoped value through a transient address-map reload.
+        if (!fromAddress) return undefined;
+        const balanceScope = `${chainId}:${fromAddress.address}`;
+        const settledBalance = previewBalanceSettledRef.current.scope === balanceScope
+            ? previewBalanceSettledRef.current.sdkShape
+            : null;
         // Offline the read cannot finish (the request layer retries it for up
         // to a minute), so the hint shows Home's saved copy of this address
         // when there is one and says the balance is unavailable when not.
@@ -2174,20 +2194,25 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             const saved = (readBalanceCache(walletId, accountId, settings?.activeNetwork || 'mainnet')
                 ?.balances?.[chainId] || [])
                 .find((row) => row?.address === fromAddress.address);
-            setPreviewBalances({ loading: false, error: null, sdkShape: saved?.balances || null });
+            const sdkShape = saved?.balances || settledBalance;
+            if (sdkShape) previewBalanceSettledRef.current = { scope: balanceScope, sdkShape };
+            setPreviewBalances({ loading: false, error: null, sdkShape });
             return undefined;
         }
         let cancelled = false;
-        setPreviewBalances({ loading: true, error: null, sdkShape: null });
+        setPreviewBalances({ loading: true, error: null, sdkShape: settledBalance });
         if (isDemo) {
             const entry = (flowsLib.synthesizeDemoBalances(addressesByChain)[chainId] || [])
                 .find((row) => row.address === fromAddress.address);
-            setPreviewBalances({ loading: false, error: null, sdkShape: entry?.balances || null });
+            const sdkShape = entry?.balances || null;
+            previewBalanceSettledRef.current = { scope: balanceScope, sdkShape };
+            setPreviewBalances({ loading: false, error: null, sdkShape });
             return undefined;
         }
         messaging.getAddressBalances(chainId, fromAddress.address)
             .then((sdkShape) => {
                 if (cancelled) return;
+                previewBalanceSettledRef.current = { scope: balanceScope, sdkShape };
                 setPreviewBalances({ loading: false, error: null, sdkShape });
             })
             .catch(() => {
@@ -2195,7 +2220,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                 setPreviewBalances({
                     loading: false,
                     error: true,
-                    sdkShape: null,
+                    sdkShape: settledBalance,
                 });
             });
         return () => { cancelled = true; };
@@ -2250,6 +2275,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
             .then((byChain) => {
                 if (cancelled) return;
                 const entries = byChain?.[chainId];
+                // PartyWallet fork seam: Treat any unavailable asset lane as unable to prove emptiness.
                 const chainReadFailed = (candidateChainId) => {
                     const candidateEntries = byChain?.[candidateChainId];
                     const candidateAddressCount = (addressesByChain[candidateChainId] || []).length;
@@ -2257,24 +2283,26 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
                         || candidateEntries.length < candidateAddressCount
                         || candidateEntries.some((entry) => entry?.error || !entry?.balances
                             || (Array.isArray(entry.balances.unavailable)
-                                && entry.balances.unavailable.includes('native')));
+                                && entry.balances.unavailable.length > 0));
                 };
                 const hasReadableChain = Object.keys(addressesByChain)
                     .some((candidateChainId) => !chainReadFailed(candidateChainId));
                 setHasReadableBalanceChain(hasReadableChain);
-                // An incomplete or failed aggregate, or one whose coin balance could not be
-                // read, cannot prove the chain is empty.
+                // An incomplete or failed aggregate cannot prove the chain is empty.
                 if (chainReadFailed(chainId)) {
                     setChainBalanceState({ chainId, status: 'unknown' });
                     return;
                 }
-                const nativeTicker = nativeTickerFor(chainRegistry.get(chainId));
-                const funded = entries.some((entry) => {
-                    const native = decoderLib.balancesFromSdk(entry.balances)
-                        .find((row) => String(row.tick || '').toUpperCase() === nativeTicker);
-                    return compareDecimalStrings(String(native?.amount || '0'), '0') === 1;
-                });
-                setChainBalanceState({ chainId, status: funded ? 'funded' : 'empty' });
+                // PartyWallet fork seam: Count every positive asset and select its source address.
+                const fundedEntry = entries.find((entry) => decoderLib.balancesFromSdk(entry.balances)
+                    .some((row) => compareDecimalStrings(String(row.amount || '0'), '0') === 1));
+                const fundedSourceId = (addressesByChain[chainId] || [])
+                    .find((address) => address.address === fundedEntry?.address)?.id || null;
+                setFundedSourceByChain((previous) => ({
+                    ...previous,
+                    [chainId]: fundedSourceId,
+                }));
+                setChainBalanceState({ chainId, status: fundedEntry ? 'funded' : 'empty' });
             })
             .catch(() => {
                 if (!cancelled) {
@@ -2351,13 +2379,16 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
 
     // A matching coin or token payment to an open dispenser is a purchase, and
     // a refused payment keeps the sent asset. Show that above the credentials.
+    // PartyWallet fork seam: Suppress API probes until the destination parses for this chain.
+    const dispenserDestinationValid = !toAddress.trim()
+        || !destinationAddressError(toAddress, descriptor);
     const dispensersAtDestination = useDispenserDestination({
         messaging,
         chainId,
         to: toAddress,
         paymentTick: tick,
         isNativePayment: isNativeSend,
-        enabled: !isDemo && !isMultiSend,
+        enabled: !isDemo && !isMultiSend && dispenserDestinationValid,
     });
     // Each recipient of a multi-recipient Send triggers the open dispensers at
     // its own address, so every row gets the same lookup and notice.
@@ -2366,7 +2397,7 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
         messaging,
         chainId,
         payments: isMultiSend ? sendLegs.map((leg) => ({
-            to: leg.to,
+            to: destinationAddressError(leg.to, descriptor) ? '' : leg.to,
             paymentTick: leg.tick,
             isNativePayment: Boolean(sendLegsNativeTicker) && leg.tick.toUpperCase() === sendLegsNativeTicker,
         })) : [],
@@ -2643,7 +2674,8 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     }, [previewBalances.sdkShape, tick]);
 
     const firstAmountBalanceError = useMemo(() => {
-        if (!sourceBalance || balancesUnchecked || balancesHidden) return null;
+        // PartyWallet fork seam: Enforce a resolved balance independently of reachability and display privacy.
+        if (!sourceBalance) return null;
         const divisibility = sourceBalance.divisibility
             ?? (isNativeSend ? nativeDecimalsFor(descriptor) : null);
         if (!Number.isInteger(divisibility) || divisibility < 0) return null;
@@ -2664,7 +2696,8 @@ export function Send({ walletId, accountId, onBack, prefill = null, onDone, onCh
     // composed, previewed and offered to sign an action the chain rejects after
     // the network fee is spent. Totals are exact decimal sums per token.
     const legTotalsBalanceError = useMemo(() => {
-        if (!isMultiSend || nativeMultiSendBlock || balancesUnchecked || balancesHidden) return null;
+        // PartyWallet fork seam: Enforce a resolved balance independently of reachability and display privacy.
+        if (!isMultiSend || nativeMultiSendBlock) return null;
         if (!previewBalances.sdkShape) return null;
         const held = decoderLib.balancesFromSdk(previewBalances.sdkShape);
         for (const total of sendTotals) {
