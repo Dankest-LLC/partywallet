@@ -11,6 +11,7 @@ function confirmedTransaction(row) {
     if (!row || typeof row !== 'object') return false;
     if (row.confirmed === false || row.status?.confirmed === false) return false;
     if (row.status === 'mempool') return false;
+    if (row.status === 'confirmed') return true;
     const blockHash = row.block_hash ?? row.blockHash;
     if (typeof blockHash === 'string' && blockHash.toLowerCase() === 'mempool') return false;
     const blockIndex = row.block_index ?? row.blockIndex;
@@ -21,7 +22,7 @@ function confirmedTransaction(row) {
 }
 
 /**
- * Poll protocol transaction rows until PartyWallet broadcasts reach a block.
+ * Poll coin status for plain payments and protocol rows for action broadcasts.
  * One shared timer prevents list size from multiplying polling intervals.
  */
 export function createPartyPendingConfirmationWatcher({
@@ -57,12 +58,19 @@ export function createPartyPendingConfirmationWatcher({
         }
         entry.inFlight = true;
         try {
-            const row = await entry.sdk.getTransaction(entry.txid, 'tx_hash');
+            const row = entry.native
+                ? await entry.sdk.getTransactionStatus(entry.txid)
+                : await entry.sdk.getTransaction(entry.txid, 'tx_hash');
             if (!pending.has(key) || !confirmedTransaction(row)) return;
+            await onConfirmed({
+                chainId: entry.chainId,
+                txid: entry.txid,
+                native: entry.native,
+            });
+            if (!pending.has(key)) return;
             pending.delete(key);
-            onConfirmed({ chainId: entry.chainId, txid: entry.txid });
         } catch {
-            // Keep transient protocol read failures pending for the next tick.
+            // Keep transient transaction read failures pending for the next tick.
         } finally {
             entry.inFlight = false;
             stopTimerIfIdle();
@@ -71,12 +79,15 @@ export function createPartyPendingConfirmationWatcher({
 
     const poll = () => Promise.all([...pending.entries()].map(([key, entry]) => pollOne(key, entry)));
 
-    const watch = ({ chainId, txid } = {}) => {
+    const watch = ({ chainId, txid, native = false } = {}) => {
         if (typeof chainId !== 'string' || !chainId) return false;
         if (typeof txid !== 'string' || !txid) return false;
         let sdk;
         try { sdk = getSdk(chainId); } catch { return false; }
-        if (sdk?.partyWallet !== true || typeof sdk.getTransaction !== 'function') return false;
+        if (sdk?.partyWallet !== true) return false;
+        if (native ? typeof sdk.getTransactionStatus !== 'function' : typeof sdk.getTransaction !== 'function') {
+            return false;
+        }
         const normalizedTxid = txid.toLowerCase();
         const key = `${chainId}:${normalizedTxid}`;
         if (!pending.has(key)) {
@@ -84,6 +95,7 @@ export function createPartyPendingConfirmationWatcher({
                 chainId,
                 txid: normalizedTxid,
                 sdk,
+                native,
                 addedAt: now(),
                 inFlight: false,
             });
@@ -96,7 +108,11 @@ export function createPartyPendingConfirmationWatcher({
         watch,
         watchBroadcast({ chainId, result } = {}) {
             const txid = result?.txid ?? result?.broadcast?.txid;
-            return watch({ chainId: chainId ?? result?.chainId, txid });
+            return watch({
+                chainId: chainId ?? result?.chainId,
+                txid,
+                native: result?.action === null,
+            });
         },
         stop() {
             pending.clear();

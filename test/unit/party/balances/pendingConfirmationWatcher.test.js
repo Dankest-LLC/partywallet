@@ -35,6 +35,105 @@ afterEach(() => {
 
 describe('PartyWallet pending confirmation watcher', () => {
     it.each([
+        ['BTC', 'bitcoin-regtest'],
+        ['DOGE', 'dogecoin-regtest'],
+    ])('tracks a plain %s send with coin transaction status and stops once confirmed', async (
+        _ticker,
+        chainId,
+    ) => {
+        const getTransaction = vi.fn();
+        const getTransactionStatus = vi.fn()
+            .mockResolvedValueOnce({ status: 'mempool' })
+            .mockResolvedValueOnce({ status: 'confirmed', confirmations: 1 });
+        const onConfirmed = vi.fn();
+        const watcher = createPartyPendingConfirmationWatcher({
+            getSdk: () => ({ partyWallet: true, getTransaction, getTransactionStatus }),
+            onConfirmed,
+        });
+
+        expect(watcher.watchBroadcast({
+            chainId,
+            result: { txid: TXID_A, action: null },
+        })).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS);
+        expect(getTransactionStatus).toHaveBeenCalledTimes(1);
+        expect(getTransactionStatus).toHaveBeenLastCalledWith(TXID_A);
+        expect(getTransaction).not.toHaveBeenCalled();
+        expect(onConfirmed).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS);
+        expect(getTransactionStatus).toHaveBeenCalledTimes(2);
+        expect(getTransaction).not.toHaveBeenCalled();
+        expect(onConfirmed).toHaveBeenCalledOnce();
+        expect(onConfirmed).toHaveBeenCalledWith({ chainId, txid: TXID_A, native: true });
+
+        await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS * 3);
+        expect(getTransactionStatus).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps a protocol send on the protocol transaction lookup until it is indexed', async () => {
+        const getTransaction = vi.fn()
+            .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce({ tx_hash: TXID_A, block_index: 901_234 });
+        const getTransactionStatus = vi.fn();
+        const onConfirmed = vi.fn();
+        const watcher = createPartyPendingConfirmationWatcher({
+            getSdk: () => ({ partyWallet: true, getTransaction, getTransactionStatus }),
+            onConfirmed,
+        });
+
+        watcher.watchBroadcast({
+            chainId: 'bitcoin-regtest',
+            result: { txid: TXID_A, action: 'SEND' },
+        });
+
+        await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS);
+        expect(getTransaction).toHaveBeenCalledTimes(1);
+        expect(getTransactionStatus).not.toHaveBeenCalled();
+        expect(onConfirmed).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS);
+        expect(getTransaction).toHaveBeenCalledTimes(2);
+        expect(getTransactionStatus).not.toHaveBeenCalled();
+        expect(onConfirmed).toHaveBeenCalledOnce();
+        expect(onConfirmed).toHaveBeenCalledWith({
+            chainId: 'bitcoin-regtest',
+            txid: TXID_A,
+            native: false,
+        });
+    });
+
+    it('retries a confirmed send when its pending-ledger transition fails', async () => {
+        const getTransactionStatus = vi.fn().mockResolvedValue({
+            status: 'confirmed',
+            confirmations: 1,
+        });
+        const onConfirmed = vi.fn()
+            .mockRejectedValueOnce(new Error('pending store unavailable'))
+            .mockResolvedValueOnce(true);
+        const watcher = createPartyPendingConfirmationWatcher({
+            getSdk: () => ({
+                partyWallet: true,
+                getTransaction: vi.fn(),
+                getTransactionStatus,
+            }),
+            onConfirmed,
+        });
+
+        watcher.watchBroadcast({
+            chainId: 'bitcoin-regtest',
+            result: { txid: TXID_A, action: null },
+        });
+        await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS);
+        expect(watcher.pendingCount()).toBe(1);
+
+        await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS);
+        expect(onConfirmed).toHaveBeenCalledTimes(2);
+        expect(watcher.pendingCount()).toBe(0);
+    });
+
+    it.each([
         [
             'Counterparty',
             'bitcoin-regtest',
@@ -71,7 +170,7 @@ describe('PartyWallet pending confirmation watcher', () => {
         await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS);
         expect(getTransaction).toHaveBeenCalledTimes(3);
         expect(markWalletDataStale).toHaveBeenCalledTimes(1);
-        expect(markWalletDataStale).toHaveBeenCalledWith({ chainId, txid: TXID_A });
+        expect(markWalletDataStale).toHaveBeenCalledWith({ chainId, txid: TXID_A, native: false });
 
         await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS * 3);
         expect(getTransaction).toHaveBeenCalledTimes(3);

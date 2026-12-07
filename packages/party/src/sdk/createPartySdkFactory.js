@@ -628,6 +628,8 @@ function createPartySdk(XChainSDKClass, options, config) {
         return { ...raw, actions: transactionActions(raw, order) };
     };
 
+    const getTransactionStatus = async (txid) => query.getTransactionStatus({ txid });
+
     // Answer reachability probes from the protocol server, sharing one read for 20 s.
     // (PartyWallet has no encoder or hub; the protocol API is the only service.)
     let healthRead = null;
@@ -704,6 +706,7 @@ function createPartySdk(XChainSDKClass, options, config) {
         getHistory,
         getHolders,
         getTransaction,
+        getTransactionStatus,
         getToken,
         getTokens,
         getUnconfirmed,

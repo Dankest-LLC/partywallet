@@ -876,7 +876,11 @@ let host = null;
 let vault = null;
 const partyPendingConfirmations = createPartyPendingConfirmationWatcher({
     getSdk: (chainId) => sdkRegistry.get(chainId),
-    onConfirmed: () => markWalletDataStale(),
+    // PartyWallet fork seam: Persist watched confirmations before invalidating wallet reads.
+    onConfirmed: async ({ txid, native }) => {
+        await markPendingTxIndexed(vault, txid, native ? { inclusion: { blockIndex: null } } : {});
+        markWalletDataStale();
+    },
 });
 let signerPool = null;
 // One broadcast-queue store for every host this page builds, so a host a lock

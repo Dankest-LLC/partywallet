@@ -123,6 +123,56 @@ afterEach(() => {
 });
 
 describe('createPartySdkFactory balance source', () => {
+    it('reads plain BTC status without requesting a Counterparty transaction row', async () => {
+        const txid = 'ab'.repeat(32);
+        const requested = [];
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            const url = new URL(String(input));
+            requested.push(url.pathname);
+            if (url.pathname === `/v2/bitcoin/transactions/${txid}`) {
+                return response({ result: { confirmations: 2 } });
+            }
+            return response({ error: 'fixture miss' }, 404);
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'bitcoin-regtest',
+            explorerUrl: 'http://127.0.0.1:24000',
+        });
+
+        await expect(sdk.getTransactionStatus(txid)).resolves.toEqual({
+            status: 'confirmed',
+            confirmations: 2,
+        });
+        expect(requested).toEqual([`/v2/bitcoin/transactions/${txid}`]);
+        expect(requested).not.toContain(`/v2/transactions/${txid}`);
+    });
+
+    it('reads plain DOGE status from the Dogecoin transaction RPC', async () => {
+        const txid = '12'.repeat(32);
+        const calls = [];
+        vi.stubGlobal('fetch', vi.fn(async (_input, init) => {
+            const request = JSON.parse(String(init.body));
+            calls.push(request);
+            return response({
+                jsonrpc: '2.0',
+                id: request.id,
+                result: { txid, confirmations: 3 },
+            });
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'dogecoin-regtest' });
+
+        await expect(sdk.getTransactionStatus(txid)).resolves.toEqual({
+            status: 'confirmed',
+            confirmations: 3,
+        });
+        expect(calls).toEqual([
+            expect.objectContaining({
+                method: 'getrawtransaction',
+                params: { tx_hash: txid, verbose: true },
+            }),
+        ]);
+    });
+
     it('keeps sequential native balance reads bound to the requested address', async () => {
         const watched = 'DLtFm7fnuVFHRWcUTsikccLnTyduWntHdF';
         const selected = 'D94TjC9wrAsRApjpr6v9UjRYKTmmyscKLN';
