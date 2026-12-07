@@ -13,6 +13,24 @@ import { WATCH_MESSAGES } from '../../../../packages/party/src/watch/messages.js
 import { defaultRegistry } from '../../../../packages/core/src/registry/index.js';
 
 describe('WatchAddressForm', () => {
+    const regtestSettings = {
+        activeNetwork: 'regtest',
+        fees: {
+            'bitcoin-regtest': { strategy: 'normal' },
+            'dogecoin-regtest': { strategy: 'normal' },
+        },
+    };
+
+    it('offers Bitcoin and Dogecoin regtest only in a regtest build configuration', () => {
+        const registry = defaultRegistry();
+        expect(watchChainIds(registry, false, regtestSettings)).toEqual([
+            'bitcoin-regtest',
+            'dogecoin-regtest',
+        ]);
+        expect(watchChainIds(registry, false)).not.toContain('bitcoin-regtest');
+        expect(watchChainIds(registry, false)).not.toContain('dogecoin-regtest');
+    });
+
     it('offers only mainnets normally and adds testnets in Developer Mode', () => {
         const registry = defaultRegistry();
         expect(watchChainIds(registry, false)).toEqual([

@@ -2794,6 +2794,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                         walletId={activeWalletId}
                         accountId={activeAccountId || undefined}
                         developerMode={settings?.developerMode === true}
+                        settings={settings}
                         variant="small"
                         onAdd={async (input) => {
                             const result = await messaging.addWatchAddressRequest({

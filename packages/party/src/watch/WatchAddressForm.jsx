@@ -13,13 +13,19 @@ import {
     StatusMessage,
 } from '../../../core/src/ui/index.js';
 import { defaultRegistry } from '../../../core/src/registry/index.js';
+import { offerableChainIds } from '../../../core/src/flows/seedChainIds.js';
 import { addWatchAddress } from './addWatchAddress.js';
 import { WATCH_MESSAGES, watchFailureMessage } from './messages.js';
 
 const MAINNET_CHAIN_IDS = Object.freeze(['bitcoin-mainnet', 'dogecoin-mainnet']);
 const TESTNET_CHAIN_IDS = Object.freeze(['bitcoin-testnet', 'dogecoin-testnet']);
 
-export function watchChainIds(chainRegistry, developerMode = false) {
+export function watchChainIds(chainRegistry, developerMode = false, settings = null) {
+    if (settings) {
+        // PartyWallet fork seam: match the import-address network source.
+        return offerableChainIds({ occupied: [], settings, chainRegistry })
+            .filter((chainId) => ['bitcoin', 'dogecoin'].includes(chainRegistry.get(chainId)?.coin));
+    }
     const requested = developerMode
         ? [...MAINNET_CHAIN_IDS, ...TESTNET_CHAIN_IDS]
         : MAINNET_CHAIN_IDS;
@@ -43,6 +49,7 @@ export function WatchAddressForm({
     walletId,
     accountId,
     developerMode = false,
+    settings = null,
     variant = 'full',
     storage,
     chainRegistry = defaultRegistry(),
@@ -52,8 +59,8 @@ export function WatchAddressForm({
     onSuccess,
 }) {
     const chainIds = useMemo(
-        () => watchChainIds(chainRegistry, developerMode),
-        [chainRegistry, developerMode],
+        () => watchChainIds(chainRegistry, developerMode, settings),
+        [chainRegistry, developerMode, settings],
     );
     const [chainId, setChainId] = useState(chainIds[0] || '');
     const selectedChainId = chainIds.includes(chainId) ? chainId : (chainIds[0] || '');

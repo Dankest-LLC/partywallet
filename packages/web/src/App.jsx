@@ -2385,6 +2385,7 @@ function AppInner({ pwaInstall }) {
                         walletId={activeWalletId}
                         accountId={activeAccountId || undefined}
                         developerMode={settings?.developerMode === true}
+                        settings={settings}
                         onAdd={async (input) => {
                             const r = await messaging.addWatchAddressRequest({ walletId: activeWalletId, accountId: activeAccountId || undefined, ...input });
                             // Make the watched address the coin's active one so Home shows it.

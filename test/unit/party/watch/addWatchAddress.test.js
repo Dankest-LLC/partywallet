@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import sdkModule from 'xchain-sdk';
 import {
     addWatchAddress,
@@ -19,6 +19,8 @@ import { InMemoryBackend } from '../../../../packages/core/src/storage/backend.j
 const XChainSDK = sdkModule.XChainSDK ?? sdkModule.default?.XChainSDK ?? sdkModule.default;
 const BTC = '1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH';
 const DOGE = 'DFpN6QqFfUm3gKNaxN6tNcab1FArL9cZLE';
+const BTC_REGTEST = 'bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080';
+const DOGE_REGTEST = 'nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi';
 
 function sdkFor(chainId) {
     const sdk = new XChainSDK({
@@ -76,6 +78,31 @@ describe('addWatchAddress', () => {
         });
         expect(record.derivationPath).toBe(`${WATCH_ONLY_PATH_PREFIX}${chainId}`);
         expect(await storage.addresses.get(record.id)).toEqual(record);
+    });
+
+    it.each([
+        ['bitcoin-regtest', BTC_REGTEST],
+        ['dogecoin-regtest', DOGE_REGTEST],
+    ])('persists a valid %s address when regtest is active', async (chainId, address) => {
+        vi.spyOn(storage.settings, 'get').mockResolvedValue({
+            activeNetwork: 'regtest',
+            fees: {
+                'bitcoin-regtest': { strategy: 'normal' },
+                'dogecoin-regtest': { strategy: 'normal' },
+            },
+        });
+        const record = await addWatchAddress({
+            storage, chainRegistry, sdkRegistry, walletId: 'wallet-1', accountId: account.id,
+        }, { chainId, address, label: 'Regtest' });
+        expect(record).toMatchObject({ address, network: 'regtest', source: 'watch-only' });
+    });
+
+    it('refuses a regtest address when the build configuration is mainnet-only', async () => {
+        await expect(addWatchAddress({
+            storage, chainRegistry, sdkRegistry, walletId: 'wallet-1', accountId: account.id,
+        }, { chainId: 'bitcoin-regtest', address: BTC_REGTEST }))
+            .rejects.toBeInstanceOf(InvalidWatchAddressError);
+        expect(await storage.addresses.list()).toEqual([]);
     });
 
     it('refuses an address from a different network without writing a record', async () => {

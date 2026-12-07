@@ -3,6 +3,7 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import { createAddress } from '../../../core/src/schemas/address.js';
+import { activeChainIdsFromSettings } from '../../../core/src/flows/seedChainIds.js';
 import { WATCH_MESSAGES } from './messages.js';
 
 export const WATCH_ONLY_PATH_PREFIX = 'watch-only:';
@@ -105,8 +106,14 @@ export async function addWatchAddress({
     const descriptor = chainRegistry.get(chainId);
     if (!descriptor) throw new InvalidWatchAddressError();
     if (!['bitcoin', 'dogecoin'].includes(descriptor.coin)
-        || !['mainnet', 'testnet'].includes(descriptor.networkKind)) {
+        || !['mainnet', 'testnet', 'regtest'].includes(descriptor.networkKind)) {
         throw new InvalidWatchAddressError();
+    }
+    if (descriptor.networkKind === 'regtest') {
+        const settings = await storage.settings?.get?.();
+        if (!activeChainIdsFromSettings(settings, chainRegistry).includes(chainId)) {
+            throw new InvalidWatchAddressError();
+        }
     }
 
     const normalizedAddress = typeof address === 'string' ? address.trim() : '';
@@ -118,6 +125,11 @@ export async function addWatchAddress({
     let validation;
     try {
         validation = sdk.wallet.validateAddress(normalizedAddress);
+        if (validation?.valid !== true && chainId === 'dogecoin-regtest') {
+            // PartyWallet fork seam: validate shared Dogecoin test and regtest prefixes.
+            validation = sdkRegistry.get('dogecoin-testnet')?.wallet?.validateAddress(normalizedAddress);
+            if (validation?.valid === true) validation = { ...validation, network: descriptor.id };
+        }
     } catch {
         throw new InvalidWatchAddressError();
     }

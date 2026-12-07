@@ -2579,6 +2579,7 @@ function AppInner() {
                         walletId={activeWalletId}
                         accountId={activeAccountId || undefined}
                         developerMode={settings?.developerMode === true}
+                        settings={settings}
                         onAdd={async (input) => {
                             const result = await messaging.addWatchAddressRequest({
                                 walletId: activeWalletId,
