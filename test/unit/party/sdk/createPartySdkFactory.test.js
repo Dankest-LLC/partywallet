@@ -911,6 +911,100 @@ describe('createPartySdkFactory balance source', () => {
             .toEqual({ field: 'asset', op: '==', value: 'PARENT' });
     });
 
+    it('quotes the Counterparty dividend fee in XCP for every paid holder', async () => {
+        const source = 'bc1qsource';
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            const url = new URL(String(input));
+            if (url.pathname === '/v2/assets/HOLDER/holders') {
+                return response({
+                    result: [{
+                        address: 'bc1qrecipient',
+                        quantity: '10',
+                        quantity_normalized: '10',
+                        divisible: false,
+                    }, {
+                        address: source,
+                        quantity: '10',
+                        quantity_normalized: '10',
+                        divisible: false,
+                    }, {
+                        address: 'bc1qroundstozero',
+                        quantity: '1',
+                        quantity_normalized: '0.00000001',
+                        divisible: true,
+                    }],
+                    next_cursor: null,
+                });
+            }
+            if (url.pathname === '/v2/assets/XCP') {
+                return response({ result: { asset: 'XCP', divisible: true } });
+            }
+            return response({ error: 'fixture miss' }, 404);
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'bitcoin-regtest',
+            explorerUrl: 'http://127.0.0.1:24000',
+        });
+        const actionData = {
+            action: 'DIVIDEND',
+            params: { VERSION: '0', TICK: 'HOLDER', DIVIDEND_TICK: 'XCP', AMOUNT: '0.1' },
+        };
+
+        await expect(sdk.quoteNativeFee(actionData, { source })).resolves.toEqual({
+            supported: true,
+            valid: true,
+            xchainFee: '0.0002',
+        });
+        await expect(sdk.preflight(
+            'DIVIDEND|0|HOLDER|XCP|0.1',
+            { source },
+        )).resolves.toMatchObject({
+            verdict: 'pass',
+            quote: { supported: true, valid: true, xchainFee: '0.0002' },
+        });
+    });
+
+    it('quotes the Dogeparty dividend fee in XDP for every paid holder', async () => {
+        const source = 'mjmjYeG61VRQcnTeWTcA1ehMTNeWVp2DQp';
+        const recipient = 'nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi';
+        vi.stubGlobal('fetch', vi.fn(async (_input, init) => {
+            const request = JSON.parse(String(init?.body));
+            if (request.method === 'get_balances') {
+                return response({ jsonrpc: '2.0', id: request.id, result: [{
+                    address: recipient,
+                    asset: 'HOLDER',
+                    quantity: 10,
+                    divisible: false,
+                }] });
+            }
+            if (request.method === 'get_asset_info') {
+                return response({ jsonrpc: '2.0', id: request.id, result: [{
+                    asset: 'XDP',
+                    divisible: true,
+                }] });
+            }
+            return response({ jsonrpc: '2.0', id: request.id, result: [] });
+        }));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({ network: 'dogecoin-regtest' });
+        const actionData = {
+            action: 'DIVIDEND',
+            params: { VERSION: '0', TICK: 'HOLDER', DIVIDEND_TICK: 'XDP', AMOUNT: '0.1' },
+        };
+
+        await expect(sdk.quoteNativeFee(actionData, { source })).resolves.toEqual({
+            supported: true,
+            valid: true,
+            xchainFee: '0.0002',
+        });
+        await expect(sdk.preflight(
+            'DIVIDEND|0|HOLDER|XDP|0.1',
+            { source },
+        )).resolves.toMatchObject({
+            verdict: 'pass',
+            quote: { supported: true, valid: true, xchainFee: '0.0002' },
+        });
+    });
+
     it('refuses an unknown method without touching the network', async () => {
         const fetch = vi.fn();
         vi.stubGlobal('fetch', fetch);

@@ -23,6 +23,7 @@ import { createPartyActionIntrospection } from './actionIntrospection.js';
 import { createPartyAddressPreferenceMethods } from './addressPreferences.js';
 import { protocolToWalletAddress } from './addressForms.js';
 import { partyAssetLongname } from '../subassetNames.js';
+import { dividendPreview } from '../../../core/src/shared/utils/dividendPerUnit.js';
 
 const LOCAL_WALLET_METHODS = Object.freeze([
     'deriveAddress',
@@ -104,6 +105,39 @@ function issuanceFeeQuote(actionData, config) {
         xchainFee = numeric || subasset ? '0' : '0.5';
     }
     return { supported: true, valid: true, xchainFee };
+}
+
+const DIVIDEND_FEE_PER_RECIPIENT_ATOMIC = 20_000n;
+
+async function dividendFeeQuote(actionData, { getHolders, getToken, source }) {
+    if (!actionData || typeof actionData !== 'object'
+        || String(actionData.action ?? '').toUpperCase() !== 'DIVIDEND') return null;
+    const params = actionData.params ?? {};
+    const tick = String(params.TICK ?? '').trim();
+    const dividendTick = String(params.DIVIDEND_TICK ?? '').trim();
+    const amount = String(params.AMOUNT ?? '').trim();
+    if (!tick || !dividendTick || !/^\d+(?:\.\d+)?$/.test(amount) || Number(amount) <= 0) return null;
+
+    // PartyWallet fork seam: Price the recipients locally because Party query APIs expose no fee quote.
+    const [holders, dividendToken] = await Promise.all([
+        getHolders(tick, { limit: Number.MAX_SAFE_INTEGER }),
+        getToken(dividendTick),
+    ]);
+    const preview = dividendPreview({
+        rows: holders?.data,
+        sourceAddress: source,
+        amount,
+        divisibility: dividendToken?.divisibility ?? 8,
+    });
+    if (!preview) return null;
+    return {
+        supported: true,
+        valid: true,
+        xchainFee: decimalFromAtomic(
+            BigInt(preview.eligibleCount) * DIVIDEND_FEE_PER_RECIPIENT_ATOMIC,
+            8,
+        ),
+    };
 }
 
 export class PartyUnsupportedError extends Error {
@@ -492,13 +526,32 @@ function createPartySdk(XChainSDKClass, options, config) {
         if (value && typeof value === 'object') return value;
         if (typeof value !== 'string') return null;
         const parsed = party.decoder.parse(value);
-        return parsed?.ok ? { action: parsed.action, params: parsed.params } : null;
+        if (parsed?.ok) return { action: parsed.action, params: parsed.params };
+        const [action, version, tick, dividendTick, amount, memo, ...extra] = value.split('|');
+        // PartyWallet fork seam: Read draft dividends before compose registers an intent.
+        if (action === 'DIVIDEND' && extra.length === 0) {
+            return {
+                action,
+                params: {
+                    VERSION: version,
+                    TICK: tick,
+                    DIVIDEND_TICK: dividendTick,
+                    AMOUNT: amount,
+                    ...(memo ? { MEMO: memo } : {}),
+                },
+            };
+        }
+        return null;
     };
-    const quoteNativeFee = async (value) => issuanceFeeQuote(feeActionData(value), config);
-    const preflight = async (actionString) => {
+    const quoteNativeFee = async (value, opts = {}) => {
+        const actionData = feeActionData(value);
+        return issuanceFeeQuote(actionData, config)
+            ?? dividendFeeQuote(actionData, { getHolders, getToken, source: opts.source });
+    };
+    const preflight = async (actionString, opts = {}) => {
         const actionData = feeActionData(actionString);
         if (!actionData) throw new Error('PartyWallet could not read the composed action');
-        const quote = issuanceFeeQuote(actionData, config);
+        const quote = await quoteNativeFee(actionData, opts);
         return {
             verdict: 'pass',
             restricted: false,

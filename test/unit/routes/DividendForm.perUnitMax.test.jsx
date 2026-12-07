@@ -27,6 +27,7 @@ import { publishWalletModes, resetWalletModes } from '../../../packages/core/src
 import { DividendForm } from '../../../packages/core/src/shared/routes/DividendForm.jsx';
 import { __clearTokenInfoCache } from '../../../packages/core/src/shared/hooks/useTokenInfo.js';
 import { useFakeTimeouts } from '../../helpers/fakeTimeouts.js';
+import { createPartySdkFactory } from '../../../packages/party/src/sdk/createPartySdkFactory.js';
 
 const CHAIN = 'bitcoin-mainnet';
 const SOURCE = 'bc1qexampleexampleexampleexampleexampleex';
@@ -42,6 +43,20 @@ const ADDRESSES = {
         signerId: 'signer-1',
     }],
 };
+
+class QuoteOnlyXChainSdk {
+    constructor() {
+        this.wallet = {};
+        this.auth = {};
+    }
+}
+
+function jsonResponse(body, status = 200) {
+    return new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+    });
+}
 
 // Wallet balances arrive base-scaled; the form's balance lookup divides
 // by divisibility, so the mock has to hand over the same shape the host
@@ -65,6 +80,7 @@ function mountDividend({
     divisibility = 8,
     walletMode = 'full',
     feeQuote = { supported: true, valid: true, xchainFee: '0.00000000' },
+    quoteNativeFee = null,
 } = {}) {
     // The wallet's mode is read from the wallet list, not from settings.
     publishWalletModes({ wallets: [{ id: 'w', walletMode }], activeWalletId: 'w' });
@@ -102,7 +118,9 @@ function mountDividend({
             psbt: 'aa00', encoding: 'psbt', actionString: 'ACT', version: 1,
         }),
         preflight: vi.fn().mockResolvedValue({ verdict: 'pass', findings: [] }),
-        requoteNativeFee: vi.fn().mockResolvedValue(feeQuote),
+        requoteNativeFee: quoteNativeFee
+            ? vi.fn(({ actionString, source }) => quoteNativeFee(actionString, { source }))
+            : vi.fn().mockResolvedValue(feeQuote),
         dividendAction: vi.fn(),
     };
     render(
@@ -290,6 +308,73 @@ describe('DividendForm Max fills a rate, not the balance', () => {
             expect(messaging.composeForConfirm).not.toHaveBeenCalled();
         },
     );
+
+    it('uses the PartyWallet XCP dividend quote for the available hint, Max, and refusal', async () => {
+        const fetched = [];
+        vi.stubGlobal('fetch', vi.fn(async (input) => {
+            const url = new URL(String(input));
+            fetched.push(url.pathname);
+            if (url.pathname === '/v2/assets/S19MINT/holders') {
+                return jsonResponse({
+                    result: [{
+                        address: HOLDER,
+                        quantity: '10',
+                        quantity_normalized: '10',
+                        divisible: false,
+                    }],
+                    next_cursor: null,
+                });
+            }
+            if (url.pathname === '/v2/assets/XCP') {
+                return jsonResponse({
+                    result: { asset: 'XCP', divisible: true, supply_normalized: '1' },
+                });
+            }
+            return jsonResponse({ error: 'fixture miss' }, 404);
+        }));
+        const sdk = createPartySdkFactory(QuoteOnlyXChainSdk)({
+            network: 'bitcoin-regtest',
+            explorerUrl: 'http://127.0.0.1:24000',
+        });
+        await expect(sdk.quoteNativeFee({
+            action: 'DIVIDEND',
+            params: { TICK: 'S19MINT', DIVIDEND_TICK: 'XCP', AMOUNT: '0.1' },
+        }, { source: SOURCE })).resolves.toEqual({
+            supported: true,
+            valid: true,
+            xchainFee: '0.0002',
+        });
+        await expect(sdk.quoteNativeFee(
+            'DIVIDEND|0|S19MINT|XCP|0.1',
+            { source: SOURCE },
+        )).resolves.toEqual({
+            supported: true,
+            valid: true,
+            xchainFee: '0.0002',
+        });
+        const messaging = mountDividend({
+            balance: '2.5',
+            protocolBalance: '2.5',
+            holders: [{ address: HOLDER, amount: '10' }],
+            quoteNativeFee: sdk.quoteNativeFee,
+        });
+
+        await pickDividendToken('XCP');
+        fireEvent.change(amountField(), { target: { value: '0.1' } });
+        await expectText(/2.5 XCP available · up to 0\.24998 per unit/);
+        expect(maxButton()).toBeEnabled();
+        fireEvent.click(maxButton());
+        expect(amountField().value).toBe('0.24998000');
+
+        fireEvent.change(amountField(), { target: { value: '0.3' } });
+        await flushTimers();
+        fireEvent.click(submitButton());
+        expect(document.querySelector('[data-form-errors]')).toHaveTextContent(
+            'Total token cost is ~3.0002 XCP: 3 payout + 0.0002 protocol fee, but this address holds 2.5 XCP. Up to 0.24998 per unit is payable.',
+        );
+        expect(messaging.composeForConfirm).not.toHaveBeenCalled();
+        expect(fetched).toContain('/v2/assets/S19MINT/holders');
+    });
 
     it('floors the rate to the dividend token divisibility', async () => {
         // An indivisible dividend token cannot be paid at 3.33333333 per
