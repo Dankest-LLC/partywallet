@@ -96,6 +96,9 @@ function composeOptions(actionData, source) {
 }
 
 function counterpartySdk(calls, options = {}) {
+    const opreturnSizeError = options.opreturnSizeError === true
+        ? 'One `OP_RETURN` output per transaction'
+        : options.opreturnSizeError;
     vi.stubGlobal('fetch', vi.fn(async (input) => {
         const url = new URL(String(input));
         calls.push(url);
@@ -134,9 +137,9 @@ function counterpartySdk(calls, options = {}) {
             return json({ result: { asset: 'PWFIXTURE', divisible: true } });
         }
         const match = /\/compose\/([^/]+)$/.exec(url.pathname);
-        if (match && options.opreturnSizeError
+        if (match && opreturnSizeError
             && url.searchParams.get('encoding') === 'opreturn') {
-            return json({ error: 'One OP_RETURN output per transaction' }, 400);
+            return json({ error: opreturnSizeError }, 400);
         }
         if (match && options.composeError) return json({ error: options.composeError }, 400);
         if (!match || !cpFixtures[match[1]]) return json({ error: 'unexpected request' }, 400);
@@ -710,6 +713,24 @@ describe('PartyWallet action routing and capability gates', () => {
         expect(requests[1].searchParams.get('multisig_pubkey')).toBe(PUBLIC_KEY);
     });
 
+    it('normalizes quotes, whitespace, and case before retrying with multisig', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls, {
+            opreturnSizeError: '  ONE  "op_return"\n output   per transaction  ',
+        });
+
+        await sdk.party.composeAction('issuance', composeOptions({
+            action: 'ISSUE', params: {
+                VERSION: '0', TICK: 'PWFIXTURE', DECIMALS: '8', MAX_SUPPLY: '1',
+                MINT_SUPPLY: '1', DESCRIPTION: 'x'.repeat(120),
+            },
+        }, CP_SOURCE));
+
+        const requests = calls.filter((url) => url.pathname.endsWith('/compose/issuance'));
+        expect(requests.map((request) => request.searchParams.get('encoding')))
+            .toEqual(['opreturn', 'multisig']);
+    });
+
     it('keeps a short Counterparty payload on OP_RETURN', async () => {
         const calls = [];
         const sdk = counterpartySdk(calls);
@@ -1082,7 +1103,7 @@ describe('PartyWallet action routing and capability gates', () => {
         })).toMatchObject({ valid: false, errors: [{ field: 'DESTINATION_VOUT' }] });
     });
 
-    it('preserves a Counterparty compose 4xx refusal for the form', async () => {
+    it('does not retry an unrelated Counterparty compose 400', async () => {
         const calls = [];
         const sdk = counterpartySdk(calls, {
             fairminter: {
@@ -1110,7 +1131,7 @@ describe('PartyWallet action routing and capability gates', () => {
     it('surfaces a multisig retry refusal instead of the OP_RETURN size error', async () => {
         const calls = [];
         const sdk = counterpartySdk(calls, {
-            opreturnSizeError: true,
+            opreturnSizeError: 'One OP_RETURN output per transaction',
             composeError: 'multisig compose failed validation',
         });
 

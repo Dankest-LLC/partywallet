@@ -417,10 +417,20 @@ function composeRefusal(error) {
     );
 }
 
+// PartyWallet fork seam: Normalize Counterparty's quoted OP_RETURN refusal across server versions.
+function normalizeComposeErrorMessage(message) {
+    return String(message ?? '')
+        .replace(/[`'"\u2018\u2019\u201c\u201d]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+}
+
 function isOpReturnOutputLimit(error) {
     return error?.name === 'CounterpartyComposeError'
         && error.status === 400
-        && error.message === OP_RETURN_OUTPUT_LIMIT_ERROR;
+        && normalizeComposeErrorMessage(error.message)
+            === normalizeComposeErrorMessage(OP_RETURN_OUTPUT_LIMIT_ERROR);
 }
 
 function confirmationRequest(action, request) {
@@ -580,7 +590,7 @@ export function createPartySendService({ config, query, customServer, broadcastS
                 });
             } catch (error) {
                 if (firstEncoding || !isOpReturnOutputLimit(error)) throw composeRefusal(error);
-                // PartyWallet fork seam: Retry the server's exact OP_RETURN size refusal once with multisig.
+                // PartyWallet fork seam: Retry the server's normalized OP_RETURN size refusal once with multisig.
                 try {
                     composed = await composeClient('multisig')[method]({
                         ...request,

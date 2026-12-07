@@ -196,7 +196,7 @@ describe('PartyWallet multi-send compose and signing', () => {
             requests.push(String(input));
             const request = new URL(String(input));
             if (request.searchParams.get('encoding') === 'opreturn') {
-                return json({ error: 'One OP_RETURN output per transaction' }, 400);
+                return json({ error: 'One `OP_RETURN` output per transaction' }, 400);
             }
             return json({
                 result: {
