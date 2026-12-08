@@ -119,6 +119,7 @@ describe('FreeWallet parity wiring', () => {
                 message: 'challenge',
                 address: undefined,
                 icon: undefined,
+                chainFamily: 'bitcoin',
             },
             callbackConfirmation: {
                 url: 'https://example.com/done',

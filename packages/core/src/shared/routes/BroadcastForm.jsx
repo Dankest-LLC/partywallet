@@ -104,8 +104,9 @@ function utf8ByteLength(value) {
  * @param {string} props.walletId
  * @param {() => void} props.onBack
  * @param {() => void} [props.onDone]
+ * @param {string} [props.initialMessage]
  */
-export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initialFromAddress }) {
+export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initialFromAddress, initialMessage }) {
     const { messaging, shell } = useMessaging();
     const demoGuard = useDemoGuard(walletId, { onBack });
     const { settings } = useSettings();
@@ -127,7 +128,8 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
         /** @type {string | null} */ (null),
     );
 
-    const [message, setMessage] = useState('');
+    // PartyWallet fork seam: seed the existing message field from a reviewed external link.
+    const [message, setMessage] = useState(typeof initialMessage === 'string' ? initialMessage : '');
     // PartyWallet fork seam: collect the protocol feed terms instead of fixing announcement defaults.
     const [feedValue, setFeedValue] = useState('-1');
     const [feeFraction, setFeeFraction] = useState('0');

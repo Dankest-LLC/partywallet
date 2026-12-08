@@ -104,7 +104,6 @@ import { openHardwareSigner } from '@xchain-wallet/core/signers/hardwareReconnec
 import { userFacingMessage } from '@xchain-wallet/core/shared/utils/userFacingMessage.js';
 import * as messaging from './messaging.js';
 import { getSessionStatus, listWallets, lockWallet, listAccounts } from './messaging.js';
-import { subscribeToNativeDeepLinks } from './deeplinks/nativeDeepLinks.js';
 import { canApplyNativeIntent, useNativeAppLifecycle } from './platform/nativeAppLifecycle.js';
 import { IosInstallHint, usePwaInstall } from './components/PwaInstall.jsx';
 import { useActiveVariant, shellForVariant } from './devVariant.js';
@@ -515,11 +514,13 @@ function AppInner({ pwaInstall }) {
     const formBack = () => {
         setFormSource(null);
         setTokenAdminInitialPicker(null);
+        freewalletFormPrefillRef.current = null;
         goBack();
     };
     const formDone = () => {
         setFormSource(null);
         setTokenAdminInitialPicker(null);
+        freewalletFormPrefillRef.current = null;
         setUnlockedView('home');
     };
     // When a form was launched from ManageToken, expose the locked
@@ -869,6 +870,24 @@ function AppInner({ pwaInstall }) {
     const [sendPrefill, setSendPrefill] = useState(
         /** @type {{ address?: string, amount?: string, tick?: string, chainId?: string, memo?: string } | null} */ (null),
     );
+    const freewalletFormPrefillModuleRef = useRef(null);
+    const freewalletFormPrefillRef = useRef(null);
+    const freewalletFormPrefill = freewalletFormPrefillRef.current;
+    const freewalletSignMessageProps = freewalletFormPrefill?.view === 'sign-message'
+        ? freewalletFormPrefill.props : null;
+    const freewalletBroadcastProps = freewalletFormPrefill?.view === 'broadcast'
+        ? freewalletFormPrefill.props : null;
+    const freewalletPsbtProps = freewalletFormPrefill?.view === 'sign-psbt'
+        ? freewalletFormPrefill.props : null;
+    // PartyWallet fork seam: clear consumed FreeWallet prefills after navigation leaves their form.
+    useEffect(() => {
+        const { advanceFreewalletFormPrefillView } = freewalletFormPrefillModuleRef.current || {};
+        if (!advanceFreewalletFormPrefillView) return;
+        freewalletFormPrefillRef.current = advanceFreewalletFormPrefillView(
+            freewalletFormPrefillRef.current,
+            unlockedView,
+        );
+    }, [unlockedView, sendLinkSeq]);
     // The transaction a scan just produced, handed to the Sign panel so
     // the scan delivers its payload rather than only its destination. Mirrors
     // `sendPrefill` above, which is what the send outcome has always done.
@@ -1033,6 +1052,15 @@ function AppInner({ pwaInstall }) {
                 setSendPrefill(route.sendPrefill);
                 setSendLinkSeq((n) => n + 1);
             }
+            // PartyWallet fork seam: load form prefill mapping only when a link arrives.
+            const freewalletFormPrefillModule = await import('../../party/src/links/freewalletFormPrefill.js');
+            freewalletFormPrefillModuleRef.current = freewalletFormPrefillModule;
+            const { nextFreewalletFormPrefill } = freewalletFormPrefillModule;
+            freewalletFormPrefillRef.current = nextFreewalletFormPrefill(
+                route,
+                freewalletFormPrefillRef.current,
+            );
+            if (freewalletFormPrefillRef.current) setSendLinkSeq((n) => n + 1);
             if (route.view === 'contract-execute') {
                 setContractRef(route.contractRef);
                 setExecutePrefill(route.executePrefill);
@@ -1103,7 +1131,15 @@ function AppInner({ pwaInstall }) {
     // Not merged into the effect above: that one runs once at mount and
     // strips a query param, while this one must stay subscribed for as long
     // as the app is open, since a tap can arrive at any moment.
-    useEffect(() => subscribeToNativeDeepLinks(applyUriIntent), [applyUriIntent]);
+    // PartyWallet fork seam: load native link intake after mount and drain its queued launch link.
+    useEffect(() => {
+        let dispose;
+        const load = import('./deeplinks/nativeDeepLinks.js')
+            .then(({ subscribeToNativeDeepLinks }) => {
+                dispose = subscribeToNativeDeepLinks(applyUriIntent);
+            });
+        return () => { load.then(() => dispose?.(), () => {}); };
+    }, [applyUriIntent]);
     const waitingLinkDropped = useWaitingLinkDropped(unlockedView);
     const showWaitingLinkDropped = waitingLinkDropped.show;
     // The waiting link opens only when the user left Send by Back or Done on
@@ -1870,11 +1906,13 @@ function AppInner({ pwaInstall }) {
             if (unlockedView === 'broadcast' && activeWalletId) {
                 return (
                     <BroadcastForm
+                        key={`${activeWalletId}:${freewalletFormPrefill?.sequence || 0}`}
                         walletId={activeWalletId}
                         onBack={formBack}
                         onDone={formDone}
                         initialChainId={prefillChainId}
                         initialFromAddress={prefillFromAddress}
+                        initialMessage={freewalletBroadcastProps?.initialMessage}
                     />
                 );
             }
@@ -2329,7 +2367,9 @@ function AppInner({ pwaInstall }) {
             if (unlockedView === 'sign-message' && activeWalletId) {
                 return (
                     <SignMessageForm
+                        key={`${activeWalletId}:${freewalletFormPrefill?.sequence || 0}`}
                         walletId={activeWalletId}
+                        prefill={freewalletSignMessageProps?.prefill}
                         onBack={formBack}
                     />
                 );
@@ -2344,8 +2384,9 @@ function AppInner({ pwaInstall }) {
             if (unlockedView === 'sign-psbt' && activeWalletId) {
                 return (
                     <PsbtSignForm
+                        key={`${activeWalletId}:${freewalletFormPrefill?.sequence || 0}`}
                         walletId={activeWalletId}
-                        initialPsbt={scannedPsbt || undefined}
+                        initialPsbt={freewalletPsbtProps?.initialPsbt || scannedPsbt || undefined}
                         onBack={formBack}
                     />
                 );

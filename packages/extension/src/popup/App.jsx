@@ -36,6 +36,11 @@ import { i18n, registry as registryLib } from '@xchain-wallet/core';
 import '@xchain-wallet/core/i18n/locales/en/extension.js';
 import { isDemoWallet } from '@xchain-wallet/core/flows';
 import { deepLinkRoute } from '../../../desktop/renderer/deepLinkRoute.js';
+// PartyWallet fork seam: share FreeWallet form props and replacement sequencing across shells.
+import {
+    advanceFreewalletFormPrefillView,
+    nextFreewalletFormPrefill,
+} from '../../../party/src/links/freewalletFormPrefill.js';
 import { withResolvedIssuer } from '@xchain-wallet/core/shared/utils/tokenDetailIssuer.js';
 
 // Resolves coin-code URIs (xchain:TBTC/...) to chainIds in the boot-time
@@ -433,11 +438,13 @@ function AppInner({ canOpenInTab, titleEnabled }) {
     const formBack = () => {
         setFormSource(null);
         setTokenAdminInitialPicker(null);
+        setFreewalletFormPrefill(null);
         goBack();
     };
     const formDone = () => {
         setFormSource(null);
         setTokenAdminInitialPicker(null);
+        setFreewalletFormPrefill(null);
         setUnlockedView('home');
     };
     // ManageToken and the Developer Mode faucet lock their chain and ticker
@@ -557,6 +564,19 @@ function AppInner({ canOpenInTab, titleEnabled }) {
     const [sendPrefill, setSendPrefill] = useState(
         /** @type {{ address?: string, amount?: string, tick?: string, chainId?: string, memo?: string } | null} */ (null),
     );
+    const [freewalletFormPrefill, setFreewalletFormPrefill] = useState(null);
+    const freewalletSignMessageProps = freewalletFormPrefill?.view === 'sign-message'
+        ? freewalletFormPrefill.props : null;
+    const freewalletBroadcastProps = freewalletFormPrefill?.view === 'broadcast'
+        ? freewalletFormPrefill.props : null;
+    const freewalletPsbtProps = freewalletFormPrefill?.view === 'sign-psbt'
+        ? freewalletFormPrefill.props : null;
+    // PartyWallet fork seam: clear consumed FreeWallet prefills after navigation leaves their form.
+    useEffect(() => {
+        setFreewalletFormPrefill((previous) => (
+            advanceFreewalletFormPrefillView(previous, unlockedView)
+        ));
+    }, [unlockedView, freewalletFormPrefill?.sequence]);
     // The transaction a scan just produced, handed to the Sign panel so
     // the scan delivers its payload rather than only its destination. Mirrors
     // `sendPrefill` above, which is what the send outcome has always done.
@@ -988,6 +1008,7 @@ function AppInner({ canOpenInTab, titleEnabled }) {
                 setSendPrefill(route.sendPrefill);
                 setSendLinkSeq((n) => n + 1);
             }
+            setFreewalletFormPrefill((previous) => nextFreewalletFormPrefill(route, previous));
             if (route.view === 'contract-execute') {
                 setContractRef(route.contractRef);
                 setExecutePrefill(route.executePrefill);
@@ -1864,9 +1885,11 @@ function AppInner({ canOpenInTab, titleEnabled }) {
             if (unlockedView === 'broadcast' && activeWalletId) {
                 return (
                     <BroadcastForm
+                        key={`${activeWalletId}:${freewalletFormPrefill?.sequence || 0}`}
                         walletId={activeWalletId}
                         initialChainId={prefillChainId}
                         initialFromAddress={prefillFromAddress}
+                        initialMessage={freewalletBroadcastProps?.initialMessage}
                         onBack={formBack}
                         onDone={formDone}
                     />
@@ -2532,7 +2555,9 @@ function AppInner({ canOpenInTab, titleEnabled }) {
             if (unlockedView === 'sign-message' && activeWalletId) {
                 return (
                     <SignMessageForm
+                        key={`${activeWalletId}:${freewalletFormPrefill?.sequence || 0}`}
                         walletId={activeWalletId}
+                        prefill={freewalletSignMessageProps?.prefill}
                         onBack={formBack}
                     />
                 );
@@ -2547,8 +2572,9 @@ function AppInner({ canOpenInTab, titleEnabled }) {
             if (unlockedView === 'sign-psbt' && activeWalletId) {
                 return (
                     <PsbtSignForm
+                        key={`${activeWalletId}:${freewalletFormPrefill?.sequence || 0}`}
                         walletId={activeWalletId}
-                        initialPsbt={scannedPsbt || undefined}
+                        initialPsbt={freewalletPsbtProps?.initialPsbt || scannedPsbt || undefined}
                         onBack={formBack}
                     />
                 );

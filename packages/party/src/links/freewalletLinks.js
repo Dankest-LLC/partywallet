@@ -15,6 +15,10 @@ const SCHEMES = Object.freeze({
     dogewallet: 'dogecoin',
 });
 
+export function freewalletChainFamilyForScheme(scheme) {
+    return typeof scheme === 'string' ? SCHEMES[scheme.toLowerCase()] : undefined;
+}
+
 const BASE58_BODY = '[1-9A-HJ-NP-Za-km-z]';
 const BITCOIN_BASE58 = new RegExp(`^[123mn]${BASE58_BODY}{25,34}$`);
 const DOGECOIN_BASE58 = new RegExp(`^[DA9mn2]${BASE58_BODY}{25,34}$`);

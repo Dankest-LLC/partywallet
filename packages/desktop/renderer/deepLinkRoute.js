@@ -23,6 +23,7 @@ import { tickerReferenceError } from '../../core/src/shared/utils/tickerGrammar.
 import { parseMultisigSessionLink } from '../../core/src/uri/multisigSessionLink.js';
 // PartyWallet fork seam: accept branded links and FreeWallet family aliases.
 import {
+    freewalletChainFamilyForScheme,
     freewalletLinkSchemes,
     parseFreewalletLink,
 } from '../../party/src/links/freewalletLinks.js';
@@ -54,7 +55,7 @@ function invalidRoute() {
     return { view: 'deep-link-error', message: INVALID_DEEP_LINK_MESSAGE };
 }
 
-function freewalletRoute(intent, chainRegistry) {
+function freewalletRoute(intent, chainRegistry, chainFamily) {
     if (intent.kind === 'payment') {
         const coin = intent.chainFamily;
         const chainId = coinLinkChainId(coin, intent.address, undefined, chainRegistry);
@@ -81,13 +82,16 @@ function freewalletRoute(intent, chainRegistry) {
         };
     }
     if (intent.kind === 'sign') {
+        const hardened = hardenUriIntentText({ message: intent.message });
+        const signMessagePrefill = {
+            message: hardened.message,
+            address: intent.address,
+            icon: intent.icon,
+            chainFamily,
+        };
         return {
             view: 'sign-message',
-            signMessagePrefill: {
-                message: intent.message,
-                address: intent.address,
-                icon: intent.icon,
-            },
+            signMessagePrefill,
             ...(intent.callback ? {
                 callbackConfirmation: {
                     url: intent.callback,
@@ -98,7 +102,8 @@ function freewalletRoute(intent, chainRegistry) {
         };
     }
     if (intent.kind === 'broadcast') {
-        return { view: 'broadcast', broadcastPrefill: { message: intent.message } };
+        const hardened = hardenUriIntentText({ message: intent.message });
+        return { view: 'broadcast', broadcastPrefill: { message: hardened.message } };
     }
     if (intent.kind === 'signTransaction') {
         return { view: 'sign-psbt', psbtPrefill: intent.tx };
@@ -156,9 +161,12 @@ export function deepLinkRoute(raw, chainRegistry) {
     const coinScheme = COIN_SCHEMES[scheme];
 
     const freewalletClaimed = freewalletLinkSchemes.includes(scheme);
-    if (freewalletClaimed) {
+    const freewalletCoinAction = Boolean(coinScheme && /[?&]action=/.test(normalized));
+    if (freewalletClaimed || freewalletCoinAction) {
         const intent = parseFreewalletLink(normalized);
-        return intent ? freewalletRoute(intent, chainRegistry) : invalidRoute();
+        return intent
+            ? freewalletRoute(intent, chainRegistry, freewalletChainFamilyForScheme(scheme))
+            : invalidRoute();
     }
 
     if (toUpstreamXchainLink(normalized).toLowerCase().startsWith('xchain://multisig-sign')) {

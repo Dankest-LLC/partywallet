@@ -6,6 +6,7 @@ export const PARTY_PRODUCT_NAME = 'PartyWallet';
 
 export const PARTY_ADDRESS_MESSAGES = Object.freeze({
     'party.address.watchOnlyCannotSign': 'This address is watch-only, so it cannot sign transactions.',
+    'party.signMessage.foreignAddress': 'This link requests an address that this wallet cannot sign for.',
 });
 
 export const PARTY_ACTION_MESSAGES = Object.freeze({

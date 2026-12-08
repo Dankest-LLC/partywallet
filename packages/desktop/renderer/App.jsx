@@ -180,6 +180,11 @@ import { userFacingMessage } from '@xchain-wallet/core/shared/utils/userFacingMe
 import { registry as registryLib } from '@xchain-wallet/core';
 import { isDemoWallet } from '@xchain-wallet/core/flows';
 import { INVALID_DEEP_LINK_MESSAGE, useDeepLinks } from './deepLinkRoute.js';
+// PartyWallet fork seam: share FreeWallet form props and replacement sequencing across shells.
+import {
+    advanceFreewalletFormPrefillView,
+    nextFreewalletFormPrefill,
+} from '../../party/src/links/freewalletFormPrefill.js';
 import { withResolvedIssuer } from '@xchain-wallet/core/shared/utils/tokenDetailIssuer.js';
 
 const lazyRoute = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })));
@@ -415,6 +420,19 @@ function AppInner() {
     const [sendPrefill, setSendPrefill] = useState(
         /** @type {{ address?: string, amount?: string, tick?: string, chainId?: string, memo?: string } | null} */ (null),
     );
+    const [freewalletFormPrefill, setFreewalletFormPrefill] = useState(null);
+    const freewalletSignMessageProps = freewalletFormPrefill?.view === 'sign-message'
+        ? freewalletFormPrefill.props : null;
+    const freewalletBroadcastProps = freewalletFormPrefill?.view === 'broadcast'
+        ? freewalletFormPrefill.props : null;
+    const freewalletPsbtProps = freewalletFormPrefill?.view === 'sign-psbt'
+        ? freewalletFormPrefill.props : null;
+    // PartyWallet fork seam: clear consumed FreeWallet prefills after navigation leaves their form.
+    useEffect(() => {
+        setFreewalletFormPrefill((previous) => (
+            advanceFreewalletFormPrefillView(previous, unlockedView)
+        ));
+    }, [unlockedView, freewalletFormPrefill?.sequence]);
     const [executePrefill, setExecutePrefill] = useState(
         /** @type {{ method?: string, paramsText?: string } | null} */ (null),
     );
@@ -604,11 +622,13 @@ function AppInner() {
     const formBack = () => {
         setFormSource(null);
         setTokenAdminInitialPicker(null);
+        setFreewalletFormPrefill(null);
         goBack();
     };
     const formDone = () => {
         setFormSource(null);
         setTokenAdminInitialPicker(null);
+        setFreewalletFormPrefill(null);
         setUnlockedView('home');
     };
     // 'token-detail' covers the coin and token page's Actions tab, which
@@ -1248,6 +1268,7 @@ function AppInner() {
                 setSendPrefill(route.sendPrefill);
                 setSendLinkSeq((n) => n + 1);
             }
+            setFreewalletFormPrefill((previous) => nextFreewalletFormPrefill(route, previous));
             if (route.contractRef) setContractRef(route.contractRef);
             if (route.executePrefill) setExecutePrefill(route.executePrefill);
             if (route.view === 'newer-wallet-needed') {
@@ -1639,9 +1660,11 @@ function AppInner() {
             if (unlockedView === 'broadcast' && activeWalletId) {
                 return (
                     <BroadcastForm
+                        key={`${activeWalletId}:${freewalletFormPrefill?.sequence || 0}`}
                         walletId={activeWalletId}
                         initialChainId={prefillChainId}
                         initialFromAddress={prefillFromAddress}
+                        initialMessage={freewalletBroadcastProps?.initialMessage}
                         onBack={formBack}
                         onDone={formDone}
                     />
@@ -1984,17 +2007,20 @@ function AppInner() {
             if (unlockedView === 'sign-psbt' && activeWalletId) {
                 return (
                     <PsbtSignForm
+                        key={`${activeWalletId}:${freewalletFormPrefill?.sequence || 0}`}
                         walletId={activeWalletId}
-                        initialPsbt={scannedPsbt || undefined}
-                        onBack={goBack}
+                        initialPsbt={freewalletPsbtProps?.initialPsbt || scannedPsbt || undefined}
+                        onBack={formBack}
                     />
                 );
             }
             if (unlockedView === 'sign-message' && activeWalletId) {
                 return (
                     <SignMessageForm
+                        key={`${activeWalletId}:${freewalletFormPrefill?.sequence || 0}`}
                         walletId={activeWalletId}
-                        onBack={goBack}
+                        prefill={freewalletSignMessageProps?.prefill}
+                        onBack={formBack}
                     />
                 );
             }

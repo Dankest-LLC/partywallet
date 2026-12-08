@@ -47,6 +47,7 @@ import {
 } from '../addressSelection.js';
 import { pickDefaultChainId } from '../chainSelection.js';
 import { readFailureMessage } from '../utils/readFailureMessage.js';
+import { isValidAddressForChain } from '../utils/addressValidation.js';
 import { assertNoDeceptiveCharacters, hasHiddenControls } from '../../flows/signRiskClassifier.js';
 import { SIGN_IN_CHALLENGE_PREFIX } from '../../flows/signFlows.js';
 import '../../i18n/locales/en/addressPreferences.js';
@@ -89,12 +90,27 @@ function hasMessageDraft(values) {
     return typeof values?.message === 'string' && values.message.trim().length > 0;
 }
 
+const PREFILL_NETWORK_KINDS = Object.freeze(['mainnet', 'testnet', 'regtest']);
+
+// PartyWallet fork seam: resolve branded sign links without letting a default address change their signer.
+function prefillChainId(prefill, settings) {
+    const family = prefill?.chainFamily;
+    if (!family) return null;
+    if (!prefill.address) return chainRegistry.chainIdFor(family, getActiveNetwork(settings)) || null;
+    const candidates = PREFILL_NETWORK_KINDS
+        .filter((networkKind) => isValidAddressForChain(prefill.address, family, networkKind))
+        .map((networkKind) => chainRegistry.chainIdFor(family, networkKind))
+        .filter(Boolean);
+    return candidates.length === 1 ? candidates[0] : null;
+}
+
 /**
  * @param {object} props
  * @param {string} props.walletId
  * @param {() => void} props.onBack
+ * @param {{ message?: string, address?: string, chainFamily?: string }} [props.prefill]
  */
-export function SignMessageForm({ walletId, onBack }) {
+export function SignMessageForm({ walletId, onBack, prefill }) {
     const { messaging, shell } = useMessaging();
     const signerReady = useSignerReady(walletId);
     const { settings } = useSettings();
@@ -111,9 +127,14 @@ export function SignMessageForm({ walletId, onBack }) {
     );
     const [loadError, setLoadError] = useState(/** @type {string | null} */ (null));
 
+    const hasLinkPrefill = typeof prefill?.message === 'string';
+    const linkedAddress = typeof prefill?.address === 'string' && prefill.address
+        ? prefill.address
+        : null;
     const [chainId, setChainId] = useState(/** @type {string | null} */ (null));
     const [addressId, setAddressId] = useState(/** @type {string | null} */ (null));
-    const [message, setMessage] = useState('');
+    // PartyWallet fork seam: initialize from the link before draft restoration can run.
+    const [message, setMessage] = useState(hasLinkPrefill ? prefill.message : '');
     const [password, setPassword] = useState('');
 
     const [error, setError] = useState(/** @type {string | null} */ (null));
@@ -121,6 +142,7 @@ export function SignMessageForm({ walletId, onBack }) {
     const [signature, setSignature] = useState('');
     const [signing, setSigning] = useState(false);
     const [addressPickerOpen, setAddressPickerOpen] = useState(false);
+    const [linkAddressRefused, setLinkAddressRefused] = useState(false);
     const pendingRequestRef = useRef(null);
     // Section open state, held above the picker page and the early
     // returns so it survives a trip to the address picker.
@@ -136,7 +158,9 @@ export function SignMessageForm({ walletId, onBack }) {
     const draft = useFormDraft({ view: 'sign-message', walletId, network: draftNetwork, ttlMs: formDraftTtlMs });
     // draftPending is true once the form may autosave: a fresh form saves at
     // once, a stored draft waits for an explicit Restore or Discard.
-    const [draftPending, setDraftPending] = useState(() => !hasMessageDraft(draft.load()));
+    const [draftPending, setDraftPending] = useState(() => (
+        hasLinkPrefill || !hasMessageDraft(draft.load())
+    ));
     // Settings resolve after the first render; once the network is known a draft
     // from another network reads as absent, so the form saves from then on.
     useEffect(() => {
@@ -200,13 +224,30 @@ export function SignMessageForm({ walletId, onBack }) {
                         : t("screen.SignMessageForm.noAddressesOnAnyNetworkYetUseReceiveToGenerateOneBefore", {}, "No addresses on any network yet. Use Receive to generate one before signing."));
                     return;
                 }
+                if (linkedAddress) {
+                    const requestedChainId = prefillChainId(prefill, chainSettings);
+                    const owned = requestedChainId
+                        ? (signingByChain[requestedChainId] || [])
+                            .find((address) => address.address === linkedAddress)
+                        : null;
+                    if (owned) {
+                        setChainId(requestedChainId);
+                        setAddressId(owned.id);
+                        setLinkAddressRefused(false);
+                    } else {
+                        setChainId(requestedChainId);
+                        setAddressId(null);
+                        setLinkAddressRefused(true);
+                    }
+                    return;
+                }
                 // `byChain` is in address-creation order, so opening on its
                 // first key opened Sign message on the wallet's OLDEST chain
                 // forever. Open on the last-used chain instead, ahead of the
                 // first-key fallback, exactly as Send does. A restored draft
                 // (restoreDraft) still overrides this afterward.
                 setChainId((prev) => pickDefaultChainId(signingByChain, {
-                    explicitChainId: prev,
+                    explicitChainId: prefillChainId(prefill, chainSettings) || prev,
                     settings: chainSettings,
                 }));
             })
@@ -214,7 +255,7 @@ export function SignMessageForm({ walletId, onBack }) {
                 if (!cancelled) setLoadError(readFailureMessage(err, t('screen.DelegateVoteForm.loadYourAddresses', undefined, 'load your addresses')));
             });
         return () => { cancelled = true; };
-    }, [walletId, messaging]);
+    }, [walletId, messaging, linkedAddress, prefill]);
 
     // Default to the same address Send and every action form start on
     // whenever the chain selector changes: the chain's active address, else
@@ -223,6 +264,11 @@ export function SignMessageForm({ walletId, onBack }) {
     useEffect(() => {
         if (!chainId || !addressesByChain || !activeByChain) return;
         const addrs = addressesByChain[chainId] || [];
+        if (linkedAddress) {
+            const linked = addrs.find((address) => address.address === linkedAddress);
+            setAddressId(linked?.id || null);
+            return;
+        }
         if (addrs.length === 0) {
             setAddressId(null);
             return;
@@ -233,7 +279,7 @@ export function SignMessageForm({ walletId, onBack }) {
                 ? current
                 : preferredSourceId(own, activeByChain[chainId]) || own[0]?.id || addrs[0].id
         ));
-    }, [chainId, addressesByChain, activeByChain]);
+    }, [chainId, addressesByChain, activeByChain, linkedAddress]);
 
     const chainIds = useMemo(() => {
         if (!addressesByChain) return [];
@@ -282,6 +328,7 @@ export function SignMessageForm({ walletId, onBack }) {
         if (signing || pendingRequestRef.current) return;
         setError(null);
         setPasswordError(null);
+        if (linkAddressRefused) return;
         if (!chainId) { setError(t("screen.SignMessageForm.pickANetwork", {}, "Pick a network.")); return; }
         if (!addressId || !selectedAddress) { setError(t("screen.SignMessageForm.pickAnAddress", {}, "Pick an address.")); return; }
         if (message.length === 0) { setError(t("screen.SignMessageForm.typeAMessageToSign", {}, "Type a message to sign.")); return; }
@@ -333,7 +380,7 @@ export function SignMessageForm({ walletId, onBack }) {
         );
     }
 
-    const draftBanner = draft.hasDraft() && !draftPending && !signature ? (
+    const draftBanner = !hasLinkPrefill && draft.hasDraft() && !draftPending && !signature ? (
         <DraftNotice
             onRestore={restoreDraft}
             onDiscard={discardSavedDraft}
@@ -342,6 +389,13 @@ export function SignMessageForm({ walletId, onBack }) {
 
     // The closed Message summary is the message's first line.
     const messageSummary = message.trim() ? message.trim().split('\n')[0] : t("addressPreferences.notSet", {}, "Not set");
+    const linkAddressError = linkAddressRefused
+        ? t(
+            'party.signMessage.foreignAddress',
+            undefined,
+            'This link requests an address that this wallet cannot sign for.',
+        )
+        : null;
 
     // The Wallet Form Standard. "Signing with" (closed) holds the Network and
     // the signing address; Message (open) holds the message, signature and
@@ -352,12 +406,12 @@ export function SignMessageForm({ walletId, onBack }) {
             label={t("walletMenu.row.signMessage", {}, "Sign message")}
             onSubmit={handleSubmit}
             lead={draftBanner}
-            status={error ? <StatusMessage variant="error">{error}</StatusMessage> : null}
+            status={(linkAddressError || error) ? <StatusMessage variant="error">{linkAddressError || error}</StatusMessage> : null}
             action={(
                 <FormAction
                     icon={<Icon.SignIcon />}
                     loading={signing}
-                    disabled={signing}
+                    disabled={signing || linkAddressRefused}
                 >
                     {signing ? t("screen.SignMessageForm.signing", {}, "Signing…") : t("screen.SignMessageForm.signMessage", {}, "Sign Message")}
                 </FormAction>
@@ -369,7 +423,7 @@ export function SignMessageForm({ walletId, onBack }) {
                     chainId={chainId}
                     chainIds={chainIds}
                     chainRegistry={chainRegistry}
-                    disabled={signing}
+                    disabled={signing || linkAddressRefused}
                     onNetworkChange={(nextChainId) => {
                         setAddressId(null);
                         setChainId(nextChainId);

@@ -80,6 +80,7 @@ const pseudoRtlForkMessages = Object.freeze(Object.fromEntries(
 export const PARTY_FORK_TRANSLATIONS = Object.freeze({
     ar: Object.freeze({
         'party.address.watchOnlyCannotSign': 'هذا العنوان للمشاهدة فقط، لذا لا يمكنه توقيع المعاملات.',
+        'party.signMessage.foreignAddress': 'يطلب هذا الرابط عنوانًا لا تستطيع هذه المحفظة التوقيع نيابةً عنه.',
         'party.migration.defaultWalletName': 'محفظة استرداد PartyWallet',
         'party.migration.encryptingWallet': 'تقوم PartyWallet بتشفير المحفظة الجديدة بكلمة المرور الخاصة بك. قد يستغرق هذا دقيقة واحدة على بعض الأجهزة. أبقِ التطبيق مفتوحًا. تظل محفظتك القديمة دون تغيير.',
         'party.migration.whyUpgrade': 'يؤدي هذا إلى إنشاء محفظة جديدة تحتوي على عبارة استرداد قياسية وعناوين جديدة. اكتب العبارة الجديدة، ثم انقل رموزك المميزة من المحفظة القديمة إلى المحفظة الجديدة. العملات (BTC وDOGE) لا تتحرك إلا عندما ترسلها بنفسك، لذا احتفظ ببعضها لرسوم الشبكة. تبقى المحفظة القديمة على هذا الجهاز دون تغيير.',
@@ -138,6 +139,7 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
     }),
     es: Object.freeze({
         'party.address.watchOnlyCannotSign': 'Esta dirección es de solo lectura, por lo que no puede firmar transacciones.',
+        'party.signMessage.foreignAddress': 'Este enlace solicita una dirección que esta cartera no puede firmar.',
         'party.migration.defaultWalletName': 'Cartera de recuperación de PartyWallet',
         'party.migration.encryptingWallet': 'PartyWallet está cifrando la nueva cartera con tu contraseña. En algunos dispositivos puede tardar un minuto. Mantén abierta la aplicación. Tu cartera antigua no se modificará.',
         'party.migration.whyUpgrade': 'Esto crea una cartera nueva con una frase de recuperación estándar y direcciones nuevas. Anota la nueva frase y después mueve tus tokens de la cartera antigua a la nueva. Las monedas (BTC y DOGE) solo se mueven cuando las envías tú, así que conserva algunas para las comisiones de red. La cartera antigua permanece sin cambios en este dispositivo.',
@@ -196,6 +198,7 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
     }),
     ja: Object.freeze({
         'party.address.watchOnlyCannotSign': 'このアドレスは監視専用のため、トランザクションに署名できません。',
+        'party.signMessage.foreignAddress': 'このリンクは、このウォレットでは署名できないアドレスを指定しています。',
         'party.migration.defaultWalletName': 'PartyWalletリカバリーウォレット',
         'party.migration.encryptingWallet': 'PartyWalletが新しいウォレットをパスワードで暗号化しています。一部のデバイスでは1分ほどかかる場合があります。アプリを開いたままにしてください。従来のウォレットは変更されません。',
         'party.migration.whyUpgrade': '標準リカバリーフレーズと新しいアドレスを使う新しいウォレットを作成します。新しいフレーズを書き留めた後、古いウォレットから新しいウォレットへトークンを移動します。コイン（BTCとDOGE）は自分で送信した場合にのみ移動するため、ネットワーク手数料用に一部を残してください。古いウォレットは変更されず、このデバイスに残ります。',
@@ -254,6 +257,7 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
     }),
     ko: Object.freeze({
         'party.address.watchOnlyCannotSign': '이 주소는 보기 전용이므로 트랜잭션에 서명할 수 없습니다.',
+        'party.signMessage.foreignAddress': '이 링크는 이 지갑이 서명할 수 없는 주소를 요청합니다.',
         'party.migration.defaultWalletName': 'PartyWallet 복구 지갑',
         'party.migration.encryptingWallet': 'PartyWallet이 비밀번호로 새 지갑을 암호화하고 있습니다. 일부 기기에서는 1분 정도 걸릴 수 있습니다. 앱을 열어 두세요. 기존 지갑은 변경되지 않습니다.',
         'party.migration.whyUpgrade': '표준 복구 문구와 새 주소로 새 지갑을 만듭니다. 새 문구를 적은 다음 기존 지갑의 토큰을 새 지갑으로 옮깁니다. 코인(BTC와 DOGE)은 직접 보낼 때만 이동하므로 네트워크 수수료용 코인을 일부 남겨 두세요. 기존 지갑은 이 기기에서 변경되지 않습니다.',
@@ -312,6 +316,7 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
     }),
     'pt-BR': Object.freeze({
         'party.address.watchOnlyCannotSign': 'Este endereço é somente para observação, portanto não pode assinar transações.',
+        'party.signMessage.foreignAddress': 'Este link solicita um endereço que esta carteira não pode assinar.',
         'party.migration.defaultWalletName': 'Carteira de recuperação PartyWallet',
         'party.migration.encryptingWallet': 'A PartyWallet está criptografando a nova carteira com sua senha. Isso pode levar um minuto em alguns dispositivos. Mantenha o aplicativo aberto. Sua carteira antiga permanece inalterada.',
         'party.migration.whyUpgrade': 'Isso cria uma nova carteira com uma frase de recuperação padrão e novos endereços. Anote a nova frase e depois mova seus tokens da carteira antiga para a nova. As moedas (BTC e DOGE) só são movidas quando você mesmo as envia, então guarde algumas para as taxas de rede. A carteira antiga permanece inalterada neste dispositivo.',
@@ -370,6 +375,7 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
     }),
     ru: Object.freeze({
         'party.address.watchOnlyCannotSign': 'Этот адрес доступен только для просмотра, поэтому он не может подписывать транзакции.',
+        'party.signMessage.foreignAddress': 'Эта ссылка запрашивает адрес, для которого этот кошелек не может создать подпись.',
         'party.migration.defaultWalletName': 'Кошелёк восстановления PartyWallet',
         'party.migration.encryptingWallet': 'PartyWallet шифрует новый кошелёк вашим паролем. На некоторых устройствах это может занять минуту. Не закрывайте приложение. Ваш старый кошелёк останется без изменений.',
         'party.migration.whyUpgrade': 'При этом создаётся новый кошелёк со стандартной фразой восстановления и новыми адресами. Запишите новую фразу, затем переместите токены из старого кошелька в новый. Монеты (BTC и DOGE) перемещаются только при отдельной отправке, поэтому оставьте часть для комиссий сети. Старый кошелёк останется на этом устройстве без изменений.',
@@ -428,6 +434,7 @@ export const PARTY_FORK_TRANSLATIONS = Object.freeze({
     }),
     'zh-CN': Object.freeze({
         'party.address.watchOnlyCannotSign': '此地址仅供观察，因此无法签署交易。',
+        'party.signMessage.foreignAddress': '此链接请求的地址不属于本钱包，无法签名。',
         'party.migration.defaultWalletName': 'PartyWallet 恢复钱包',
         'party.migration.encryptingWallet': 'PartyWallet 正在使用您的密码加密新钱包。在某些设备上可能需要一分钟。请保持应用打开。您的旧版钱包不会改变。',
         'party.migration.whyUpgrade': '这会创建一个使用标准助记词和新地址的新钱包。请抄写新助记词，然后将代币从旧钱包移入新钱包。币（BTC 和 DOGE）只有在您自行发送时才会移动，因此请保留一些用于支付网络费用。旧钱包会原样保留在此设备上。',
