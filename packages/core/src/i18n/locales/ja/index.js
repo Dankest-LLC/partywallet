@@ -3,6 +3,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// PartyWallet fork seam: Load the matching fork copy with this lazy catalog.
+import '../../../../../party/src/brand/locales/ja.js';
+
 const modules = import.meta.glob(
     ['./*.js', '!./index.js'],
     { eager: true, import: 'default' },

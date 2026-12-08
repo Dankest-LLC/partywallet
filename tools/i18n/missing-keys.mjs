@@ -12,7 +12,10 @@ import { readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { brandLocaleMessages } from '../../packages/party/src/brand/locales.js';
+import {
+    brandLocaleMessages,
+    loadBrandLocaleMessages,
+} from '../../packages/party/src/brand/locales.js';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const localesDirectory = join(repoRoot, 'packages/core/src/i18n/locales');
@@ -73,6 +76,7 @@ async function loadLocale(locale) {
     return brandLocaleMessages(
         locale,
         Object.assign({}, ...modules.map((module) => module.default)),
+        await loadBrandLocaleMessages(locale),
     );
 }
 

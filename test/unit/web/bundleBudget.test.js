@@ -59,4 +59,17 @@ describe('web initial bundle budget', () => {
             cssBytes: Buffer.byteLength('baseshell'),
         });
     });
+
+    it('counts Vite preload-map bytes in the final entry code', () => {
+        const preloadMap = 'const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/lazy.js"])))=>i.map(i=>d[i]);';
+        const bundle = {
+            'assets/index.js': chunk('assets/index.js', `entry;${preloadMap}`, {
+                name: 'index',
+                isEntry: true,
+            }),
+        };
+
+        expect(initialBundleSizes(bundle).jsBytes)
+            .toBe(Buffer.byteLength(`entry;${preloadMap}`));
+    });
 });

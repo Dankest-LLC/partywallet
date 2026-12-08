@@ -35,8 +35,11 @@ const outDir = await mkdtemp(resolve(temporaryRoot, 'web-initial-size-'));
 let sizes;
 const measuringPlugin = {
     name: 'xchain-report-web-initial-size',
-    generateBundle(_options, bundle) {
-        sizes = initialBundleSizes(bundle);
+    generateBundle: {
+        order: 'post',
+        handler(_options, bundle) {
+            sizes = initialBundleSizes(bundle);
+        },
     },
 };
 

@@ -8,6 +8,9 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
+// PartyWallet fork seam: Load the matching fork copy with this lazy catalog.
+import '../../../../../party/src/brand/locales/ar.js';
+
 import accountPicker from './accountPicker.js';
 import actionDetail from './actionDetail.js';
 import actionWarnings from './actionWarnings.js';

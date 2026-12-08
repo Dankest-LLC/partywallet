@@ -57,8 +57,11 @@
 import { IntlMessageFormat } from 'intl-messageformat';
 
 import { DICTIONARIES } from './store.js';
-// PartyWallet fork seam: Brand translated catalogs at their shared registration boundary.
-import { brandLocaleMessages } from '../../../party/src/brand/locales.js';
+// PartyWallet fork seam: Pair fork copy with each lazy upstream locale before registration.
+import {
+    brandLocaleMessages,
+    loadBrandLocaleMessages,
+} from '../../../party/src/brand/locales.js';
 import './locales/en/common.js';
 import './locales/en/errors.js';
 import './locales/en/firstPaint.js';
@@ -197,15 +200,16 @@ export function getDirection(locale = currentLocale) {
  * Register (or replace) a locale dictionary at runtime.
  * @param {string} locale
  * @param {Dictionary} dictionary
+ * @param {{ forkMessages?: Dictionary, overrides?: Dictionary } | null} [localeMessages]
  */
-export function registerLocale(locale, dictionary) {
+export function registerLocale(locale, dictionary, localeMessages = null) {
     if (typeof locale !== 'string' || locale.length === 0) {
         throw new Error('registerLocale: locale must be a non-empty string');
     }
     if (!dictionary || typeof dictionary !== 'object') {
         throw new Error('registerLocale: dictionary must be an object');
     }
-    DICTIONARIES[locale] = brandLocaleMessages(locale, dictionary);
+    DICTIONARIES[locale] = brandLocaleMessages(locale, dictionary, localeMessages);
 }
 
 /** @returns {string[]} registered plus lazily-discoverable locale codes */
@@ -281,13 +285,19 @@ export function setLocale(locale) {
     // failure, so a shell that registered an importer retries the chunk
     // under a fresh URL.
     const retryUrl = failedChunkUrls.get(locale);
-    const pending = retryUrl && freshImport ? importFresh(retryUrl) : loader.load();
-    return pending
-        .then((mod) => {
+    const retryingBrand = retryUrl?.includes('/party/src/brand/locales/');
+    const dictionaryPending = retryUrl && freshImport && !retryingBrand
+        ? importFresh(retryUrl)
+        : loader.load();
+    const brandPending = retryUrl && freshImport && retryingBrand
+        ? importFresh(retryUrl).then((mod) => mod && mod.default ? mod.default : mod)
+        : loadBrandLocaleMessages(locale);
+    return Promise.all([dictionaryPending, brandPending])
+        .then(([mod, localeMessages]) => {
             failedChunkUrls.delete(locale);
             // `{ import: 'default' }` hands back the default export
             // directly, but tolerate a namespace object too.
-            registerLocale(locale, mod && mod.default ? mod.default : mod);
+            registerLocale(locale, mod && mod.default ? mod.default : mod, localeMessages);
             if (requestId !== localeRequestId) return currentLocale;
             applyLocale(locale);
             return locale;

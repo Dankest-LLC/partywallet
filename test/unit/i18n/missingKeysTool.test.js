@@ -23,7 +23,10 @@ import {
 } from 'vitest';
 
 import { DICTIONARIES } from '../../../packages/core/src/i18n/store.js';
-import { brandLocaleMessages } from '../../../packages/party/src/brand/locales.js';
+import {
+    brandLocaleMessages,
+    loadBrandLocaleMessages,
+} from '../../../packages/party/src/brand/locales.js';
 
 const englishModules = import.meta.glob(
     [
@@ -51,6 +54,7 @@ const probeEnvironment = 'XCHAIN_I18N_MISSING_KEYS_PROBE';
 const spanish = brandLocaleMessages(
     'es',
     Object.assign({}, ...Object.values(spanishModules)),
+    await loadBrandLocaleMessages('es'),
 );
 const expectedMissing = Object.keys(DICTIONARIES.en)
     .filter((key) => !Object.hasOwn(spanish, key))

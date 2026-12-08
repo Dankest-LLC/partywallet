@@ -1,0 +1,83 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+import { registerBrandLocaleMessages } from '../locales.js';
+
+export const forkMessages = Object.freeze({
+    'party.address.watchOnlyCannotSign': '此地址仅供观察，因此无法签署交易。',
+    'party.signMessage.foreignAddress': '此链接请求的地址不属于本钱包，无法签名。',
+    'party.migration.defaultWalletName': 'PartyWallet 恢复钱包',
+    'party.migration.encryptingWallet': 'PartyWallet 正在使用您的密码加密新钱包。在某些设备上可能需要一分钟。请保持应用打开。您的旧版钱包不会改变。',
+    'party.migration.whyUpgrade': '这会创建一个使用标准助记词和新地址的新钱包。请抄写新助记词，然后将代币从旧钱包移入新钱包。币（BTC 和 DOGE）只有在您自行发送时才会移动，因此请保留一些用于支付网络费用。旧钱包会原样保留在此设备上。',
+    'party.settings.backup.exportDescription': '将钱包、地址、标签、联系人、设置和待处理交易保存到加密的 .partywallet 文件中。该文件需要单独的备份密码。',
+    'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
+    'party.actions.fairMint': '公平铸造',
+    'party.actions.fairMintDescription': '从开放的 Counterparty 公平铸造器中铸造。',
+    'party.actions.fairMintUnavailable': '{protocol} 不支持公平铸造。',
+    'party.actions.moveToUtxo': '移动到 UTXO',
+    'party.actions.resetSupply': '重置供应量',
+    'party.actions.resetSupplyDescription': '替换您所拥有的未锁定代币的供应量。',
+    'party.broadcast.feedValue': '数据源值',
+    'party.broadcast.feeFraction': '费用比例',
+    'party.broadcast.timestamp': '时间戳',
+    'party.common.bytes': '字节',
+    'party.common.memo': '备注',
+    'party.common.protocolDefault': '协议默认值',
+    'party.confirm.assets': '资产',
+    'party.confirm.destinationAddress': '目标地址',
+    'party.confirm.destinationOutput': '目标输出',
+    'party.confirm.escrowQuantity': '托管数量',
+    'party.confirm.givePerFill': '每次购买发放量',
+    'party.confirm.holdersOf': '持有者',
+    'party.confirm.outpoint': '输出点',
+    'party.confirm.price': '价格',
+    'party.confirm.quantity': '数量',
+    'party.confirm.returnsToOwningAddress': '返回所有者地址',
+    'party.confirm.token': '代币',
+    'party.psbt.nativePaymentManySummary': '向 {count} 个收款人发送 {amount} {ticker}。',
+    'party.psbt.nativePaymentSummary': '向 {to} 发送 {amount} {ticker}。',
+    'party.psbt.recipientLabel': '收款人 {number}',
+    'party.psbt.recipientValue': '向 {to} 发送 {amount} {ticker}',
+    'party.psbt.unreadableAction': '无法读取此交易中的协议操作。',
+    'party.psbt.unreadableActionBecause': '由于{reason}，无法读取此交易中的协议操作。',
+    'party.psbt.unreadableRefusal': '此交易将从您的钱包支出资金，并包含钱包无法读取的协议操作数据。钱包不会签署无法向您展示的内容。如果仍需检查并签署，请开启开发者模式。',
+    'party.compose.noFeeCoins': '此地址没有用于支付网络手续费的 {ticker}。请添加 {ticker} 后重试。',
+    'party.createOrder.balanceLoading': '支付余额仍在加载中。请等待加载完成后再下单。',
+    'party.dispenser.balanceLoading': '托管余额仍在加载中。请等待加载完成后再创建自动售卖器。',
+    'party.createOrder.dogepartyMinimum': 'DOGE 金额必须至少为 1 DOGE。',
+    'party.createOrder.giveAmountExceedsAvailable': '支付金额超过可用余额。',
+    'party.createOrder.protocolDefaultBlocks': '协议默认值（{blocks} 个区块）',
+    'party.destroy.tag': '标签',
+    'party.dispenser.fiatAmountPerFill': '每次成交的法币金额',
+    'party.dividend.protocolFeeBalance': '协议费用为{fee} {tick}，但此地址仅持有{balance} {tick}。',
+    'party.explorer.tokenscan': 'Tokenscan',
+    'party.send.invalidPaymentAmount': '此付款请求包含无效金额。',
+    'party.send.invalidPaymentToken': '此付款请求包含无效代币。',
+    'party.send.memoFormat': '备注格式',
+    'party.send.paymentLinkFilled': '已根据粘贴的付款链接填写付款详情。',
+    'party.send.rawHex': '原始十六进制',
+    'party.send.text': '文本',
+    'party.sweep.hexMemo': '十六进制备注',
+    'party.sweep.hexMemoHelp': '将备注视为十六进制字节而不是文本。',
+    'party.tokenAdmin.everythingLockedForProtocol': '此协议支持的锁定项均已锁定。',
+    'party.tokenAdmin.lockDescriptionLast': '最后再锁定说明。锁定后，Counterparty 将不再允许更改该代币。',
+});
+
+export const overrides = Object.freeze({
+    'actionDetail.receipt.shareTitle': 'PartyWallet 交易收据',
+    'extension.sign.loginTitle': '使用 PartyWallet 登录',
+    'hardwareConnect.connect.allow': '允许 PartyWallet',
+    'migration.defaultWalletName': 'PartyWallet 恢复钱包',
+    'onboarding.welcomeTagline': '专为 Counterparty 和 Dogeparty 打造的开源非托管钱包。',
+    'scan.pastePlaceholder': 'partywallet:… / bitcoin:… / dogecoin:… / 地址 / 交易代码',
+    'screen.scanRoute.pasteHelp': '粘贴 partywallet:、counterparty:、dogeparty:、freewallet: 或 dogewallet: 链接，bitcoin: 或 dogecoin: 付款链接、地址或交易代码。钱包会识别内容并打开相应的下一步。',
+    'settings.about.aSelfCustodialWalletFor': '适用于 Counterparty 和 Dogeparty 的自托管钱包。',
+    'settings.about.logoAlt': 'PartyWallet',
+    'settings.help.endpoints.encoderUrl': '此钱包请求编码器将 Counterparty 和 Dogeparty 操作构建为该网络上的交易。留空即使用默认值。',
+    'tokenDetail.actions.explorerTitle': '在 Tokenscan 上打开 {tick}',
+});
+
+const localeMessages = Object.freeze({ forkMessages, overrides });
+registerBrandLocaleMessages('zh-CN', localeMessages);
+export default localeMessages;

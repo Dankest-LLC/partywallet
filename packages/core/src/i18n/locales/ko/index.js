@@ -8,6 +8,9 @@
 // license (without AGPL source-disclosure terms) is available -
 // contact legal@dankest.llc.
 
+// PartyWallet fork seam: Load the matching fork copy with this lazy catalog.
+import '../../../../../party/src/brand/locales/ko.js';
+
 const modules = import.meta.glob(
     ['./*.js', '!./index.js'],
     { eager: true, import: 'default' },

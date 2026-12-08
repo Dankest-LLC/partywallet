@@ -1,0 +1,83 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+import { registerBrandLocaleMessages } from '../locales.js';
+
+export const forkMessages = Object.freeze({
+    'party.address.watchOnlyCannotSign': 'Этот адрес доступен только для просмотра, поэтому он не может подписывать транзакции.',
+    'party.signMessage.foreignAddress': 'Эта ссылка запрашивает адрес, для которого этот кошелек не может создать подпись.',
+    'party.migration.defaultWalletName': 'Кошелёк восстановления PartyWallet',
+    'party.migration.encryptingWallet': 'PartyWallet шифрует новый кошелёк вашим паролем. На некоторых устройствах это может занять минуту. Не закрывайте приложение. Ваш старый кошелёк останется без изменений.',
+    'party.migration.whyUpgrade': 'При этом создаётся новый кошелёк со стандартной фразой восстановления и новыми адресами. Запишите новую фразу, затем переместите токены из старого кошелька в новый. Монеты (BTC и DOGE) перемещаются только при отдельной отправке, поэтому оставьте часть для комиссий сети. Старый кошелёк останется на этом устройстве без изменений.',
+    'party.settings.backup.exportDescription': 'Сохраните кошелёк, адреса, метки, контакты, настройки и ожидающие транзакции в зашифрованном файле .partywallet, для которого нужен отдельный пароль резервной копии.',
+    'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
+    'party.actions.fairMint': 'Справедливый минт',
+    'party.actions.fairMintDescription': 'Выпустить токены через открытый справедливый минтер Counterparty.',
+    'party.actions.fairMintUnavailable': 'Справедливый минт недоступен в {protocol}.',
+    'party.actions.moveToUtxo': 'Переместить в UTXO',
+    'party.actions.resetSupply': 'Сбросить предложение',
+    'party.actions.resetSupplyDescription': 'Заменить предложение принадлежащего вам разблокированного токена.',
+    'party.broadcast.feedValue': 'Значение фида',
+    'party.broadcast.feeFraction': 'Доля комиссии',
+    'party.broadcast.timestamp': 'Временная метка',
+    'party.common.bytes': 'байт',
+    'party.common.memo': 'Мемо',
+    'party.common.protocolDefault': 'Значение по умолчанию для протокола',
+    'party.confirm.assets': 'Активы',
+    'party.confirm.destinationAddress': 'Адрес назначения',
+    'party.confirm.destinationOutput': 'Выход назначения',
+    'party.confirm.escrowQuantity': 'Количество в эскроу',
+    'party.confirm.givePerFill': 'Выдача за покупку',
+    'party.confirm.holdersOf': 'Держатели',
+    'party.confirm.outpoint': 'Точка выхода',
+    'party.confirm.price': 'Цена',
+    'party.confirm.quantity': 'Количество',
+    'party.confirm.returnsToOwningAddress': 'Возвращается на адрес владельца',
+    'party.confirm.token': 'Токен',
+    'party.psbt.nativePaymentManySummary': 'Отправить {amount} {ticker} {count} получателям.',
+    'party.psbt.nativePaymentSummary': 'Отправить {amount} {ticker} на {to}.',
+    'party.psbt.recipientLabel': 'Получатель {number}',
+    'party.psbt.recipientValue': '{amount} {ticker} на {to}',
+    'party.psbt.unreadableAction': 'Не удалось прочитать действие протокола в этой транзакции.',
+    'party.psbt.unreadableActionBecause': 'Не удалось прочитать действие протокола в этой транзакции: {reason}.',
+    'party.psbt.unreadableRefusal': 'Эта транзакция расходует средства из вашего кошелька и содержит данные действия протокола, которые кошелёк не может прочитать. Кошелёк не подпишет то, что не может вам показать. Включите режим разработчика, если всё равно нужно проверить и подписать транзакцию.',
+    'party.compose.noFeeCoins': 'На этом адресе нет {ticker} для оплаты комиссии сети. Добавьте {ticker} и повторите попытку.',
+    'party.createOrder.balanceLoading': 'Отдаваемый баланс еще загружается. Дождитесь загрузки, прежде чем размещать ордер.',
+    'party.dispenser.balanceLoading': 'Баланс эскроу еще загружается. Дождитесь загрузки, прежде чем создавать раздатчик.',
+    'party.createOrder.dogepartyMinimum': 'Сумма DOGE должна быть не менее 1 DOGE.',
+    'party.createOrder.giveAmountExceedsAvailable': 'Отдаваемая сумма превышает доступный баланс.',
+    'party.createOrder.protocolDefaultBlocks': 'Значение протокола по умолчанию ({blocks} блоков)',
+    'party.destroy.tag': 'Тег',
+    'party.dispenser.fiatAmountPerFill': 'Сумма в фиатной валюте за одну покупку',
+    'party.dividend.protocolFeeBalance': 'Комиссия протокола составляет {fee} {tick}, но на этом адресе только {balance} {tick}.',
+    'party.explorer.tokenscan': 'Tokenscan',
+    'party.send.invalidPaymentAmount': 'Этот платежный запрос содержит недопустимую сумму.',
+    'party.send.invalidPaymentToken': 'Этот платежный запрос содержит недопустимый токен.',
+    'party.send.memoFormat': 'Формат мемо',
+    'party.send.paymentLinkFilled': 'Платежные данные заполнены из вставленной ссылки.',
+    'party.send.rawHex': 'Необработанный hex-код',
+    'party.send.text': 'Текст',
+    'party.sweep.hexMemo': 'Шестнадцатеричное мемо',
+    'party.sweep.hexMemoHelp': 'Считать мемо шестнадцатеричными байтами, а не текстом.',
+    'party.tokenAdmin.everythingLockedForProtocol': 'Все доступные в этом протоколе параметры уже заблокированы.',
+    'party.tokenAdmin.lockDescriptionLast': 'Заблокируйте описание в последнюю очередь. После этого Counterparty больше не позволит изменять токен.',
+});
+
+export const overrides = Object.freeze({
+    'actionDetail.receipt.shareTitle': 'Квитанция транзакции PartyWallet',
+    'extension.sign.loginTitle': 'Войти через PartyWallet',
+    'hardwareConnect.connect.allow': 'Разрешить PartyWallet',
+    'migration.defaultWalletName': 'Кошелёк восстановления PartyWallet',
+    'onboarding.welcomeTagline': 'Некастодиальный кошелёк с открытым исходным кодом для Counterparty и Dogeparty.',
+    'scan.pastePlaceholder': 'partywallet:… / bitcoin:… / dogecoin:… / адрес / код транзакции',
+    'screen.scanRoute.pasteHelp': 'Вставьте ссылку partywallet:, counterparty:, dogeparty:, freewallet: или dogewallet:, платёжную ссылку bitcoin: или dogecoin:, адрес либо код транзакции. Кошелёк распознает содержимое и откроет подходящий следующий шаг.',
+    'settings.about.aSelfCustodialWalletFor': 'Некастодиальный кошелёк для Counterparty и Dogeparty.',
+    'settings.about.logoAlt': 'PartyWallet',
+    'settings.help.endpoints.encoderUrl': 'Кодировщик, которого кошелёк просит собрать действия Counterparty и Dogeparty в транзакции в этой сети. Оставьте поле пустым, чтобы использовать значение по умолчанию.',
+    'tokenDetail.actions.explorerTitle': 'Открыть {tick} в Tokenscan',
+});
+
+const localeMessages = Object.freeze({ forkMessages, overrides });
+registerBrandLocaleMessages('ru', localeMessages);
+export default localeMessages;

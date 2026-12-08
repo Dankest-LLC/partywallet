@@ -1,0 +1,83 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+import { registerBrandLocaleMessages } from '../locales.js';
+
+export const forkMessages = Object.freeze({
+    'party.address.watchOnlyCannotSign': 'Esta dirección es de solo lectura, por lo que no puede firmar transacciones.',
+    'party.signMessage.foreignAddress': 'Este enlace solicita una dirección que esta cartera no puede firmar.',
+    'party.migration.defaultWalletName': 'Cartera de recuperación de PartyWallet',
+    'party.migration.encryptingWallet': 'PartyWallet está cifrando la nueva cartera con tu contraseña. En algunos dispositivos puede tardar un minuto. Mantén abierta la aplicación. Tu cartera antigua no se modificará.',
+    'party.migration.whyUpgrade': 'Esto crea una cartera nueva con una frase de recuperación estándar y direcciones nuevas. Anota la nueva frase y después mueve tus tokens de la cartera antigua a la nueva. Las monedas (BTC y DOGE) solo se mueven cuando las envías tú, así que conserva algunas para las comisiones de red. La cartera antigua permanece sin cambios en este dispositivo.',
+    'party.settings.backup.exportDescription': 'Guarda la cartera, las direcciones, las etiquetas, los contactos, los ajustes y las transacciones pendientes en un archivo .partywallet cifrado que requiere su propia contraseña de copia de seguridad.',
+    'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
+    'party.actions.fairMint': 'Acuñación justa',
+    'party.actions.fairMintDescription': 'Acuña desde un acuñador justo abierto de Counterparty.',
+    'party.actions.fairMintUnavailable': 'La acuñación justa no está disponible en {protocol}.',
+    'party.actions.moveToUtxo': 'Mover a UTXO',
+    'party.actions.resetSupply': 'Restablecer suministro',
+    'party.actions.resetSupplyDescription': 'Sustituye el suministro de un token desbloqueado que posees.',
+    'party.broadcast.feedValue': 'Valor del feed',
+    'party.broadcast.feeFraction': 'Fracción de la comisión',
+    'party.broadcast.timestamp': 'Marca de tiempo',
+    'party.common.bytes': 'bytes',
+    'party.common.memo': 'Memo',
+    'party.common.protocolDefault': 'Valor predeterminado del protocolo',
+    'party.confirm.assets': 'Activos',
+    'party.confirm.destinationAddress': 'Dirección de destino',
+    'party.confirm.destinationOutput': 'Salida de destino',
+    'party.confirm.escrowQuantity': 'Cantidad en depósito',
+    'party.confirm.givePerFill': 'Entrega por compra',
+    'party.confirm.holdersOf': 'Titulares de',
+    'party.confirm.outpoint': 'Punto de salida',
+    'party.confirm.price': 'Precio',
+    'party.confirm.quantity': 'Cantidad',
+    'party.confirm.returnsToOwningAddress': 'Vuelve a la dirección del propietario',
+    'party.confirm.token': 'Token',
+    'party.psbt.nativePaymentManySummary': 'Envía {amount} {ticker} a {count} destinatarios.',
+    'party.psbt.nativePaymentSummary': 'Envía {amount} {ticker} a {to}.',
+    'party.psbt.recipientLabel': 'Destinatario {number}',
+    'party.psbt.recipientValue': '{amount} {ticker} a {to}',
+    'party.psbt.unreadableAction': 'No se pudo leer la acción de protocolo dentro de esta transacción.',
+    'party.psbt.unreadableActionBecause': 'No se pudo leer la acción de protocolo dentro de esta transacción porque {reason}.',
+    'party.psbt.unreadableRefusal': 'Esta transacción gasta fondos de tu cartera y contiene datos de una acción de protocolo que la cartera no puede leer. No firmará lo que no puede mostrarte. Activa el modo de desarrollador si necesitas inspeccionarla y firmarla de todos modos.',
+    'party.compose.noFeeCoins': 'Esta dirección no tiene {ticker} para pagar la comisión de red. Añade {ticker} e inténtalo de nuevo.',
+    'party.createOrder.balanceLoading': 'El saldo que entregas todavía se está cargando. Espera antes de crear la orden.',
+    'party.dispenser.balanceLoading': 'El saldo del depósito todavía se está cargando. Espera antes de crear el dispensador.',
+    'party.createOrder.dogepartyMinimum': 'El importe de DOGE debe ser de al menos 1 DOGE.',
+    'party.createOrder.giveAmountExceedsAvailable': 'El importe que entregas supera el saldo disponible.',
+    'party.createOrder.protocolDefaultBlocks': 'Valor predeterminado del protocolo ({blocks} bloques)',
+    'party.destroy.tag': 'Etiqueta',
+    'party.dispenser.fiatAmountPerFill': 'Importe en moneda fiduciaria por ejecución',
+    'party.dividend.protocolFeeBalance': 'La comisión de protocolo es de {fee} {tick}, pero esta dirección tiene {balance} {tick}.',
+    'party.explorer.tokenscan': 'Tokenscan',
+    'party.send.invalidPaymentAmount': 'Esta solicitud de pago contiene un importe no válido.',
+    'party.send.invalidPaymentToken': 'Esta solicitud de pago contiene un token no válido.',
+    'party.send.memoFormat': 'Formato del memo',
+    'party.send.paymentLinkFilled': 'Se han completado los datos de pago a partir del enlace pegado.',
+    'party.send.rawHex': 'Hexadecimal sin procesar',
+    'party.send.text': 'Texto',
+    'party.sweep.hexMemo': 'Memo hexadecimal',
+    'party.sweep.hexMemoHelp': 'Interpreta el memo como bytes hexadecimales en lugar de texto.',
+    'party.tokenAdmin.everythingLockedForProtocol': 'Todo lo que permite bloquear este protocolo ya está bloqueado.',
+    'party.tokenAdmin.lockDescriptionLast': 'Bloquea la descripción al final. Counterparty no permitirá más cambios en el token después de bloquearla.',
+});
+
+export const overrides = Object.freeze({
+    'actionDetail.receipt.shareTitle': 'Recibo de transacción de PartyWallet',
+    'extension.sign.loginTitle': 'Iniciar sesión con PartyWallet',
+    'hardwareConnect.connect.allow': 'Permitir PartyWallet',
+    'migration.defaultWalletName': 'Cartera de recuperación de PartyWallet',
+    'onboarding.welcomeTagline': 'La cartera de código abierto y sin custodia para Counterparty y Dogeparty.',
+    'scan.pastePlaceholder': 'partywallet:… / bitcoin:… / dogecoin:… / dirección / código de transacción',
+    'screen.scanRoute.pasteHelp': 'Pega un enlace partywallet:, counterparty:, dogeparty:, freewallet: o dogewallet:; un enlace de pago bitcoin: o dogecoin:; una dirección; o un código de transacción. La cartera lo identificará y abrirá el siguiente paso correspondiente.',
+    'settings.about.aSelfCustodialWalletFor': 'Una cartera de autocustodia para Counterparty y Dogeparty.',
+    'settings.about.logoAlt': 'PartyWallet',
+    'settings.help.endpoints.encoderUrl': 'El codificador al que esta cartera solicita que convierta las acciones de Counterparty y Dogeparty en transacciones en esta red. Déjalo vacío para usar el predeterminado.',
+    'tokenDetail.actions.explorerTitle': 'Abrir {tick} en Tokenscan',
+});
+
+const localeMessages = Object.freeze({ forkMessages, overrides });
+registerBrandLocaleMessages('es', localeMessages);
+export default localeMessages;

@@ -1,0 +1,83 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+import { registerBrandLocaleMessages } from '../locales.js';
+
+export const forkMessages = Object.freeze({
+    'party.address.watchOnlyCannotSign': '이 주소는 보기 전용이므로 트랜잭션에 서명할 수 없습니다.',
+    'party.signMessage.foreignAddress': '이 링크는 이 지갑이 서명할 수 없는 주소를 요청합니다.',
+    'party.migration.defaultWalletName': 'PartyWallet 복구 지갑',
+    'party.migration.encryptingWallet': 'PartyWallet이 비밀번호로 새 지갑을 암호화하고 있습니다. 일부 기기에서는 1분 정도 걸릴 수 있습니다. 앱을 열어 두세요. 기존 지갑은 변경되지 않습니다.',
+    'party.migration.whyUpgrade': '표준 복구 문구와 새 주소로 새 지갑을 만듭니다. 새 문구를 적은 다음 기존 지갑의 토큰을 새 지갑으로 옮깁니다. 코인(BTC와 DOGE)은 직접 보낼 때만 이동하므로 네트워크 수수료용 코인을 일부 남겨 두세요. 기존 지갑은 이 기기에서 변경되지 않습니다.',
+    'party.settings.backup.exportDescription': '지갑, 주소, 라벨, 연락처, 설정, 대기 중인 거래를 별도의 백업 비밀번호가 필요한 암호화된 .partywallet 파일로 저장합니다.',
+    'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
+    'party.actions.fairMint': '공정 민팅',
+    'party.actions.fairMintDescription': '열려 있는 Counterparty 공정 민터에서 민팅합니다.',
+    'party.actions.fairMintUnavailable': '{protocol}에서는 공정 민팅을 사용할 수 없습니다.',
+    'party.actions.moveToUtxo': 'UTXO로 이동',
+    'party.actions.resetSupply': '공급량 재설정',
+    'party.actions.resetSupplyDescription': '내가 소유한 잠금되지 않은 토큰의 공급량을 교체합니다.',
+    'party.broadcast.feedValue': '피드 값',
+    'party.broadcast.feeFraction': '수수료 비율',
+    'party.broadcast.timestamp': '타임스탬프',
+    'party.common.bytes': '바이트',
+    'party.common.memo': '메모',
+    'party.common.protocolDefault': '프로토콜 기본값',
+    'party.confirm.assets': '자산',
+    'party.confirm.destinationAddress': '대상 주소',
+    'party.confirm.destinationOutput': '대상 출력',
+    'party.confirm.escrowQuantity': '에스크로 수량',
+    'party.confirm.givePerFill': '구매당 지급량',
+    'party.confirm.holdersOf': '보유자',
+    'party.confirm.outpoint': '아웃포인트',
+    'party.confirm.price': '가격',
+    'party.confirm.quantity': '수량',
+    'party.confirm.returnsToOwningAddress': '소유자 주소로 반환',
+    'party.confirm.token': '토큰',
+    'party.psbt.nativePaymentManySummary': '{count}명의 수신자에게 {amount} {ticker}을(를) 보냅니다.',
+    'party.psbt.nativePaymentSummary': '{to} 주소로 {amount} {ticker}을(를) 보냅니다.',
+    'party.psbt.recipientLabel': '수신자 {number}',
+    'party.psbt.recipientValue': '{to} 주소로 {amount} {ticker}',
+    'party.psbt.unreadableAction': '이 거래의 프로토콜 작업을 읽을 수 없습니다.',
+    'party.psbt.unreadableActionBecause': '{reason} 때문에 이 거래의 프로토콜 작업을 읽을 수 없습니다.',
+    'party.psbt.unreadableRefusal': '이 거래는 지갑의 자금을 사용하며 지갑에서 읽을 수 없는 프로토콜 작업 데이터를 포함합니다. 지갑은 표시할 수 없는 내용에 서명하지 않습니다. 내용을 검토하고 서명해야 한다면 개발자 모드를 켜세요.',
+    'party.compose.noFeeCoins': '이 주소에는 네트워크 수수료를 지불할 {ticker}가 없습니다. {ticker}를 추가하고 다시 시도하세요.',
+    'party.createOrder.balanceLoading': '제공 잔액을 아직 불러오는 중입니다. 주문을 내기 전에 기다리세요.',
+    'party.dispenser.balanceLoading': '에스크로 잔액을 불러오는 중입니다. 디스펜서를 만들기 전에 기다리세요.',
+    'party.createOrder.dogepartyMinimum': 'DOGE 금액은 1 DOGE 이상이어야 합니다.',
+    'party.createOrder.giveAmountExceedsAvailable': '제공 금액이 사용 가능한 잔액을 초과합니다.',
+    'party.createOrder.protocolDefaultBlocks': '프로토콜 기본값({blocks}블록)',
+    'party.destroy.tag': '태그',
+    'party.dispenser.fiatAmountPerFill': '1회 구매당 법정화폐 금액',
+    'party.dividend.protocolFeeBalance': '프로토콜 수수료는 {fee} {tick}이지만 이 주소에는 {balance} {tick}이 있습니다.',
+    'party.explorer.tokenscan': 'Tokenscan',
+    'party.send.invalidPaymentAmount': '이 결제 요청에 잘못된 금액이 포함되어 있습니다.',
+    'party.send.invalidPaymentToken': '이 결제 요청에 잘못된 토큰이 포함되어 있습니다.',
+    'party.send.memoFormat': '메모 형식',
+    'party.send.paymentLinkFilled': '붙여 넣은 결제 링크에서 결제 정보를 채웠습니다.',
+    'party.send.rawHex': '원시 16진수',
+    'party.send.text': '텍스트',
+    'party.sweep.hexMemo': '16진수 메모',
+    'party.sweep.hexMemoHelp': '메모를 텍스트가 아닌 16진수 바이트로 처리합니다.',
+    'party.tokenAdmin.everythingLockedForProtocol': '이 프로토콜에서 지원하는 항목은 이미 모두 잠겼습니다.',
+    'party.tokenAdmin.lockDescriptionLast': '설명은 마지막에 잠그세요. 잠그면 Counterparty에서는 토큰을 더 이상 변경할 수 없습니다.',
+});
+
+export const overrides = Object.freeze({
+    'actionDetail.receipt.shareTitle': 'PartyWallet 거래 영수증',
+    'extension.sign.loginTitle': 'PartyWallet으로 로그인',
+    'hardwareConnect.connect.allow': 'PartyWallet 허용',
+    'migration.defaultWalletName': 'PartyWallet 복구 지갑',
+    'onboarding.welcomeTagline': 'Counterparty와 Dogeparty를 위한 오픈 소스 비수탁형 지갑.',
+    'scan.pastePlaceholder': 'partywallet:… / bitcoin:… / dogecoin:… / 주소 / 거래 코드',
+    'screen.scanRoute.pasteHelp': 'partywallet:, counterparty:, dogeparty:, freewallet:, dogewallet: 링크, bitcoin: 또는 dogecoin: 결제 링크, 주소나 트랜잭션 코드를 붙여 넣으세요. 지갑에서 내용을 식별하고 알맞은 다음 단계를 엽니다.',
+    'settings.about.aSelfCustodialWalletFor': 'Counterparty와 Dogeparty를 위한 자체 보관형 지갑입니다.',
+    'settings.about.logoAlt': 'PartyWallet',
+    'settings.help.endpoints.encoderUrl': '이 지갑이 이 네트워크에서 Counterparty와 Dogeparty 작업을 거래로 만들 때 요청하는 인코더입니다. 기본값을 사용하려면 비워 두세요.',
+    'tokenDetail.actions.explorerTitle': 'Tokenscan에서 {tick} 열기',
+});
+
+const localeMessages = Object.freeze({ forkMessages, overrides });
+registerBrandLocaleMessages('ko', localeMessages);
+export default localeMessages;

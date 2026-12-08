@@ -1,0 +1,83 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+import { registerBrandLocaleMessages } from '../locales.js';
+
+export const forkMessages = Object.freeze({
+    'party.address.watchOnlyCannotSign': 'هذا العنوان للمشاهدة فقط، لذا لا يمكنه توقيع المعاملات.',
+    'party.signMessage.foreignAddress': 'يطلب هذا الرابط عنوانًا لا تستطيع هذه المحفظة التوقيع نيابةً عنه.',
+    'party.migration.defaultWalletName': 'محفظة استرداد PartyWallet',
+    'party.migration.encryptingWallet': 'تقوم PartyWallet بتشفير المحفظة الجديدة بكلمة المرور الخاصة بك. قد يستغرق هذا دقيقة واحدة على بعض الأجهزة. أبقِ التطبيق مفتوحًا. تظل محفظتك القديمة دون تغيير.',
+    'party.migration.whyUpgrade': 'يؤدي هذا إلى إنشاء محفظة جديدة تحتوي على عبارة استرداد قياسية وعناوين جديدة. اكتب العبارة الجديدة، ثم انقل رموزك المميزة من المحفظة القديمة إلى المحفظة الجديدة. العملات (BTC وDOGE) لا تتحرك إلا عندما ترسلها بنفسك، لذا احتفظ ببعضها لرسوم الشبكة. تبقى المحفظة القديمة على هذا الجهاز دون تغيير.',
+    'party.settings.backup.exportDescription': 'احفظ المحفظة والعناوين والتسميات وجهات الاتصال والإعدادات والمعاملات المعلقة في ملف .partywallet مشفر يتطلب كلمة مرور منفصلة للنسخة الاحتياطية.',
+    'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
+    'party.actions.fairMint': 'سكّ عادل',
+    'party.actions.fairMintDescription': 'اسكك الرموز من مُنشئ سكّ عادل مفتوح على Counterparty.',
+    'party.actions.fairMintUnavailable': 'السكّ العادل غير متاح على {protocol}.',
+    'party.actions.moveToUtxo': 'نقل إلى UTXO',
+    'party.actions.resetSupply': 'إعادة ضبط المعروض',
+    'party.actions.resetSupplyDescription': 'استبدل معروض رمز مميز غير مقفل تملكه.',
+    'party.broadcast.feedValue': 'قيمة التغذية',
+    'party.broadcast.feeFraction': 'نسبة الرسوم',
+    'party.broadcast.timestamp': 'الطابع الزمني',
+    'party.common.bytes': 'بايت',
+    'party.common.memo': 'مذكرة',
+    'party.common.protocolDefault': 'الإعداد الافتراضي للبروتوكول',
+    'party.confirm.assets': 'الأصول',
+    'party.confirm.destinationAddress': 'عنوان الوجهة',
+    'party.confirm.destinationOutput': 'مخرج الوجهة',
+    'party.confirm.escrowQuantity': 'كمية الضمان',
+    'party.confirm.givePerFill': 'المبلغ لكل عملية شراء',
+    'party.confirm.holdersOf': 'حاملو',
+    'party.confirm.outpoint': 'نقطة الإخراج',
+    'party.confirm.price': 'السعر',
+    'party.confirm.quantity': 'الكمية',
+    'party.confirm.returnsToOwningAddress': 'يعود إلى عنوان المالك',
+    'party.confirm.token': 'الرمز المميز',
+    'party.psbt.nativePaymentManySummary': 'أرسل {amount} {ticker} إلى {count} مستلمين.',
+    'party.psbt.nativePaymentSummary': 'أرسل {amount} {ticker} إلى {to}.',
+    'party.psbt.recipientLabel': 'المستلم {number}',
+    'party.psbt.recipientValue': '{amount} {ticker} إلى {to}',
+    'party.psbt.unreadableAction': 'تعذرت قراءة إجراء البروتوكول داخل هذه المعاملة.',
+    'party.psbt.unreadableActionBecause': 'تعذرت قراءة إجراء البروتوكول داخل هذه المعاملة لأن {reason}.',
+    'party.psbt.unreadableRefusal': 'تنفق هذه المعاملة من محفظتك وتحمل بيانات إجراء بروتوكول لا تستطيع المحفظة قراءتها. لن توقع المحفظة ما لا تستطيع عرضه لك. فعّل وضع المطور إذا كنت بحاجة إلى فحصها وتوقيعها على أي حال.',
+    'party.compose.noFeeCoins': 'لا يحتوي هذا العنوان على {ticker} لدفع رسوم الشبكة. أضف {ticker} إليه وحاول مرة أخرى.',
+    'party.createOrder.balanceLoading': 'لا يزال رصيد الأصل المعروض قيد التحميل. انتظر قبل تقديم الطلب.',
+    'party.dispenser.balanceLoading': 'لا يزال رصيد الضمان قيد التحميل. انتظر قبل إنشاء الموزع.',
+    'party.createOrder.dogepartyMinimum': 'يجب ألا يقل مبلغ DOGE عن 1 DOGE.',
+    'party.createOrder.giveAmountExceedsAvailable': 'يتجاوز مبلغ العرض الرصيد المتاح.',
+    'party.createOrder.protocolDefaultBlocks': 'الإعداد الافتراضي للبروتوكول ({blocks} كتلة)',
+    'party.destroy.tag': 'وسم',
+    'party.dispenser.fiatAmountPerFill': 'مبلغ العملة الورقية لكل عملية شراء',
+    'party.dividend.protocolFeeBalance': 'رسوم البروتوكول هي {fee} {tick}، لكن هذا العنوان يحتوي على {balance} {tick}.',
+    'party.explorer.tokenscan': 'Tokenscan',
+    'party.send.invalidPaymentAmount': 'يحتوي طلب الدفع هذا على مبلغ غير صالح.',
+    'party.send.invalidPaymentToken': 'يحتوي طلب الدفع هذا على رمز مميز غير صالح.',
+    'party.send.memoFormat': 'تنسيق المذكرة',
+    'party.send.paymentLinkFilled': 'تم ملء تفاصيل الدفع من رابط الدفع الملصق.',
+    'party.send.rawHex': 'قيمة سداسية عشرية خام',
+    'party.send.text': 'نص',
+    'party.sweep.hexMemo': 'مذكرة سداسية عشرية',
+    'party.sweep.hexMemoHelp': 'عامل المذكرة كبايتات سداسية عشرية بدلاً من النص.',
+    'party.tokenAdmin.everythingLockedForProtocol': 'جميع الإعدادات مقفلة بالفعل لهذا البروتوكول.',
+    'party.tokenAdmin.lockDescriptionLast': 'اقفل الوصف أخيرًا. لن يسمح Counterparty بأي تغييرات أخرى على الرمز المميز بعد قفله.',
+});
+
+export const overrides = Object.freeze({
+    'actionDetail.receipt.shareTitle': 'إيصال معاملة PartyWallet',
+    'extension.sign.loginTitle': 'تسجيل الدخول باستخدام PartyWallet',
+    'hardwareConnect.connect.allow': 'السماح لـ PartyWallet',
+    'migration.defaultWalletName': 'محفظة استرداد PartyWallet',
+    'onboarding.welcomeTagline': 'المحفظة المفتوحة المصدر وغير الاحتجازية لـ Counterparty وDogeparty.',
+    'scan.pastePlaceholder': 'partywallet:… / bitcoin:… / dogecoin:… / عنوان / رمز معاملة',
+    'screen.scanRoute.pasteHelp': 'الصق رابطًا من نوع partywallet: أو counterparty: أو dogeparty: أو freewallet: أو dogewallet:، أو رابط دفع من نوع bitcoin: أو dogecoin:، أو عنوانًا، أو رمز معاملة. ستتعرف عليه المحفظة وتفتح الخطوة التالية المناسبة.',
+    'settings.about.aSelfCustodialWalletFor': 'محفظة ذاتية الحفظ لـ Counterparty وDogeparty.',
+    'settings.about.logoAlt': 'PartyWallet',
+    'settings.help.endpoints.encoderUrl': 'خدمة الترميز التي تطلب منها هذه المحفظة تحويل إجراءات Counterparty وDogeparty إلى معاملات على هذه الشبكة. اتركها فارغة لاستخدام الإعداد الافتراضي.',
+    'tokenDetail.actions.explorerTitle': 'افتح {tick} على Tokenscan',
+});
+
+const localeMessages = Object.freeze({ forkMessages, overrides });
+registerBrandLocaleMessages('ar', localeMessages);
+export default localeMessages;

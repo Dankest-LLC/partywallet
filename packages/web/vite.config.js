@@ -132,20 +132,24 @@ const devAllowedHost = process.env.VITE_DEV_ALLOWED_HOST || null;
 
 const initialBundleSizePlugin = {
     name: 'xchain-web-initial-bundle-size',
-    generateBundle(_options, bundle) {
-        // The budget is the wallet's initial load; the style-guide pass has none.
-        if (STYLE_GUIDE_PASS) return;
-        const { jsBytes, cssBytes } = initialBundleSizes(bundle);
-        if (jsBytes > WEB_INITIAL_JS_SIZE_LIMIT) {
-            this.error(
-                `web initial JavaScript is ${jsBytes} bytes; limit is ${WEB_INITIAL_JS_SIZE_LIMIT}`,
-            );
-        }
-        if (cssBytes > WEB_INITIAL_CSS_SIZE_LIMIT) {
-            this.error(
-                `web initial CSS is ${cssBytes} bytes; limit is ${WEB_INITIAL_CSS_SIZE_LIMIT}`,
-            );
-        }
+    // PartyWallet fork seam: Measure after Vite writes its preload dependency map.
+    generateBundle: {
+        order: 'post',
+        handler(_options, bundle) {
+            // The budget is the wallet's initial load; the style-guide pass has none.
+            if (STYLE_GUIDE_PASS) return;
+            const { jsBytes, cssBytes } = initialBundleSizes(bundle);
+            if (jsBytes > WEB_INITIAL_JS_SIZE_LIMIT) {
+                this.error(
+                    `web initial JavaScript is ${jsBytes} bytes; limit is ${WEB_INITIAL_JS_SIZE_LIMIT}`,
+                );
+            }
+            if (cssBytes > WEB_INITIAL_CSS_SIZE_LIMIT) {
+                this.error(
+                    `web initial CSS is ${cssBytes} bytes; limit is ${WEB_INITIAL_CSS_SIZE_LIMIT}`,
+                );
+            }
+        },
     },
 };
 
@@ -465,6 +469,16 @@ export default defineConfig({
     },
     build: {
         outDir: 'dist',
+        // PartyWallet fork seam: Keep CSS preloads while removing repeated hoisted JS lists.
+        modulePreload: {
+            resolveDependencies(_url, dependencies, context) {
+                if (context.hostType === 'html') return dependencies;
+                // Rollup hoists transitive imports, so a lazy chunk fetches its JS
+                // dependencies in one parallel round after the chunk itself. Listing
+                // them inline cost about 113 KB in the main script.
+                return dependencies.filter((dependency) => dependency.endsWith('.css'));
+            },
+        },
         // The style-guide pass writes beside the wallet build it follows, keeping
         // its chunks under style-guide/assets so the two never share a file.
         emptyOutDir: !STYLE_GUIDE_PASS,

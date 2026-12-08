@@ -1,0 +1,83 @@
+// Copyright (C) 2026 Dankest, LLC
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// PartyWallet fork layer (not part of upstream xchain-wallet).
+
+import { registerBrandLocaleMessages } from '../locales.js';
+
+export const forkMessages = Object.freeze({
+    'party.address.watchOnlyCannotSign': 'このアドレスは監視専用のため、トランザクションに署名できません。',
+    'party.signMessage.foreignAddress': 'このリンクは、このウォレットでは署名できないアドレスを指定しています。',
+    'party.migration.defaultWalletName': 'PartyWalletリカバリーウォレット',
+    'party.migration.encryptingWallet': 'PartyWalletが新しいウォレットをパスワードで暗号化しています。一部のデバイスでは1分ほどかかる場合があります。アプリを開いたままにしてください。従来のウォレットは変更されません。',
+    'party.migration.whyUpgrade': '標準リカバリーフレーズと新しいアドレスを使う新しいウォレットを作成します。新しいフレーズを書き留めた後、古いウォレットから新しいウォレットへトークンを移動します。コイン（BTCとDOGE）は自分で送信した場合にのみ移動するため、ネットワーク手数料用に一部を残してください。古いウォレットは変更されず、このデバイスに残ります。',
+    'party.settings.backup.exportDescription': 'ウォレット、アドレス、ラベル、連絡先、設定、保留中のトランザクションを、専用のバックアップパスワードが必要な暗号化.partywalletファイルに保存します。',
+    'party.settings.backup.exampleUrl': 'https://example.com/my-backup.partywallet',
+    'party.actions.fairMint': 'フェアミント',
+    'party.actions.fairMintDescription': 'Counterpartyの公開フェアミンターからミントします。',
+    'party.actions.fairMintUnavailable': '{protocol}ではフェアミントを利用できません。',
+    'party.actions.moveToUtxo': 'UTXOへ移動',
+    'party.actions.resetSupply': '供給量をリセット',
+    'party.actions.resetSupplyDescription': '所有するロックされていないトークンの供給量を置き換えます。',
+    'party.broadcast.feedValue': 'フィード値',
+    'party.broadcast.feeFraction': '手数料比率',
+    'party.broadcast.timestamp': 'タイムスタンプ',
+    'party.common.bytes': 'バイト',
+    'party.common.memo': 'メモ',
+    'party.common.protocolDefault': 'プロトコルのデフォルト',
+    'party.confirm.assets': 'アセット',
+    'party.confirm.destinationAddress': '宛先アドレス',
+    'party.confirm.destinationOutput': '宛先出力',
+    'party.confirm.escrowQuantity': 'エスクロー数量',
+    'party.confirm.givePerFill': '1回あたりの提供量',
+    'party.confirm.holdersOf': '保有者',
+    'party.confirm.outpoint': 'アウトポイント',
+    'party.confirm.price': '価格',
+    'party.confirm.quantity': '数量',
+    'party.confirm.returnsToOwningAddress': '所有者アドレスに戻る',
+    'party.confirm.token': 'トークン',
+    'party.psbt.nativePaymentManySummary': '{amount} {ticker}を{count}件の受取人に送信します。',
+    'party.psbt.nativePaymentSummary': '{amount} {ticker}を{to}に送信します。',
+    'party.psbt.recipientLabel': '受取人 {number}',
+    'party.psbt.recipientValue': '{amount} {ticker}を{to}へ',
+    'party.psbt.unreadableAction': 'このトランザクション内のプロトコルアクションを読み取れませんでした。',
+    'party.psbt.unreadableActionBecause': '{reason}ため、このトランザクション内のプロトコルアクションを読み取れませんでした。',
+    'party.psbt.unreadableRefusal': 'このトランザクションはウォレットから支払いを行い、ウォレットが読み取れないプロトコルアクションデータを含んでいます。表示できない内容には署名しません。内容を確認して署名する必要がある場合は、開発者モードを有効にしてください。',
+    'party.compose.noFeeCoins': 'このアドレスにはネットワーク手数料を支払うための{ticker}がありません。{ticker}を追加して、もう一度お試しください。',
+    'party.createOrder.balanceLoading': '提示する残高はまだ読み込み中です。注文を出す前にお待ちください。',
+    'party.dispenser.balanceLoading': 'エスクロー残高を読み込み中です。ディスペンサーを作成する前にお待ちください。',
+    'party.createOrder.dogepartyMinimum': 'DOGEの金額は1 DOGE以上である必要があります。',
+    'party.createOrder.giveAmountExceedsAvailable': '提供額が利用可能残高を超えています。',
+    'party.createOrder.protocolDefaultBlocks': 'プロトコルのデフォルト（{blocks}ブロック）',
+    'party.destroy.tag': 'タグ',
+    'party.dispenser.fiatAmountPerFill': '法定通貨建ての1回分の金額',
+    'party.dividend.protocolFeeBalance': 'プロトコル手数料は{fee} {tick}ですが、このアドレスの残高は{balance} {tick}です。',
+    'party.explorer.tokenscan': 'Tokenscan',
+    'party.send.invalidPaymentAmount': 'この支払いリクエストに無効な金額が含まれています。',
+    'party.send.invalidPaymentToken': 'この支払いリクエストに無効なトークンが含まれています。',
+    'party.send.memoFormat': 'メモの形式',
+    'party.send.paymentLinkFilled': '貼り付けた支払いリンクから支払い情報を入力しました。',
+    'party.send.rawHex': '生の16進数',
+    'party.send.text': 'テキスト',
+    'party.sweep.hexMemo': '16進数メモ',
+    'party.sweep.hexMemoHelp': 'メモをテキストではなく16進数バイトとして扱います。',
+    'party.tokenAdmin.everythingLockedForProtocol': 'このプロトコルで設定可能な項目はすべてロック済みです。',
+    'party.tokenAdmin.lockDescriptionLast': '説明は最後にロックしてください。ロックすると、Counterpartyではトークンを一切変更できなくなります。',
+});
+
+export const overrides = Object.freeze({
+    'actionDetail.receipt.shareTitle': 'PartyWallet トランザクション取引明細',
+    'extension.sign.loginTitle': 'PartyWallet でログイン',
+    'hardwareConnect.connect.allow': 'PartyWalletを許可',
+    'migration.defaultWalletName': 'PartyWalletリカバリーウォレット',
+    'onboarding.welcomeTagline': 'CounterpartyとDogeparty向けのオープンソース、ノンカストディアルウォレット。',
+    'scan.pastePlaceholder': 'partywallet:… / bitcoin:… / dogecoin:… / アドレス / トランザクションコード',
+    'screen.scanRoute.pasteHelp': 'partywallet:、counterparty:、dogeparty:、freewallet:、dogewallet: のリンク、bitcoin: または dogecoin: の支払いリンク、アドレス、トランザクションコードのいずれかを貼り付けてください。ウォレットが内容を識別し、対応する次の手順を開きます。',
+    'settings.about.aSelfCustodialWalletFor': 'CounterpartyとDogeparty向けのセルフカストディウォレットです。',
+    'settings.about.logoAlt': 'PartyWallet',
+    'settings.help.endpoints.encoderUrl': 'このネットワークで、ウォレットがCounterpartyとDogepartyのアクションをトランザクションに組み立てるよう依頼するエンコーダーです。空のままにすると初期設定を使用します。',
+    'tokenDetail.actions.explorerTitle': 'Tokenscanで{tick}を開く',
+});
+
+const localeMessages = Object.freeze({ forkMessages, overrides });
+registerBrandLocaleMessages('ja', localeMessages);
+export default localeMessages;
