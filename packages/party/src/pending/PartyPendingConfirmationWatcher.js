@@ -111,7 +111,7 @@ export function createPartyPendingConfirmationWatcher({
             return watch({
                 chainId: chainId ?? result?.chainId,
                 txid,
-                native: result?.action === null,
+                native: result?.action === null || result?.actionString === null,
             });
         },
         stop() {

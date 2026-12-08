@@ -72,6 +72,70 @@ describe('PartyWallet pending confirmation watcher', () => {
         expect(getTransactionStatus).toHaveBeenCalledTimes(2);
     });
 
+    it.each([
+        ['Counterparty', 'bitcoin-regtest'],
+        ['Dogeparty', 'dogecoin-regtest'],
+    ])('recognizes the real bare native %s send result shape', async (_protocol, chainId) => {
+        const getTransaction = vi.fn();
+        const getTransactionStatus = vi.fn().mockResolvedValue({
+            status: 'confirmed',
+            confirmations: 1,
+        });
+        const onConfirmed = vi.fn();
+        const watcher = createPartyPendingConfirmationWatcher({
+            getSdk: () => ({ partyWallet: true, getTransaction, getTransactionStatus }),
+            onConfirmed,
+        });
+
+        expect(watcher.watchBroadcast({
+            chainId,
+            result: {
+                txid: TXID_A,
+                actionString: null,
+                action: 'SEND',
+                version: null,
+                indexed: null,
+            },
+        })).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS);
+        expect(getTransactionStatus).toHaveBeenCalledOnce();
+        expect(getTransaction).not.toHaveBeenCalled();
+        expect(onConfirmed).toHaveBeenCalledWith({ chainId, txid: TXID_A, native: true });
+    });
+
+    it.each([
+        ['Counterparty', 'bitcoin-regtest'],
+        ['Dogeparty', 'dogecoin-regtest'],
+    ])('keeps the real %s action result shape on the protocol lookup', async (_protocol, chainId) => {
+        const getTransaction = vi.fn().mockResolvedValue({
+            tx_hash: TXID_A,
+            block_index: 901_234,
+        });
+        const getTransactionStatus = vi.fn();
+        const onConfirmed = vi.fn();
+        const watcher = createPartyPendingConfirmationWatcher({
+            getSdk: () => ({ partyWallet: true, getTransaction, getTransactionStatus }),
+            onConfirmed,
+        });
+
+        expect(watcher.watchBroadcast({
+            chainId,
+            result: {
+                txid: TXID_A,
+                actionString: 'ISSUANCE',
+                action: 'ISSUE',
+                version: 1,
+                indexed: null,
+            },
+        })).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(PARTY_CONFIRMATION_POLL_MS);
+        expect(getTransaction).toHaveBeenCalledWith(TXID_A, 'tx_hash');
+        expect(getTransactionStatus).not.toHaveBeenCalled();
+        expect(onConfirmed).toHaveBeenCalledWith({ chainId, txid: TXID_A, native: false });
+    });
+
     it('keeps a protocol send on the protocol transaction lookup until it is indexed', async () => {
         const getTransaction = vi.fn()
             .mockResolvedValueOnce(null)
