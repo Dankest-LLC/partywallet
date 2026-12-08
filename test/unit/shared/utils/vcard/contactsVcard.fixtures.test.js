@@ -56,28 +56,29 @@ function section(text, name, next) {
 function expectParseScaling(buildInput, parse, expectedName) {
     const smallInput = buildInput(350 * 1024);
     const largeInput = buildInput(1_400 * 1024);
-    const retained = [parse(smallInput)];
-    const medianOfSeven = (input) => {
-        const timings = [];
-        for (let attempt = 0; attempt < 7; attempt += 1) {
-            const started = performance.now();
-            const result = parse(input);
-            const elapsed = performance.now() - started;
-            retained.push(result);
-            timings.push(elapsed);
-        }
-        timings.sort((a, b) => a - b);
-        return timings[3];
+    const retained = [parse(smallInput), parse(largeInput)];
+    const measure = (input) => {
+        const started = performance.now();
+        retained.push(parse(input));
+        return performance.now() - started;
     };
-
-    const largeElapsed = medianOfSeven(largeInput);
-    const smallElapsed = medianOfSeven(smallInput);
+    const smallTimings = [];
+    const largeTimings = [];
+    for (let attempt = 0; attempt < 7; attempt += 1) {
+        const smallFirst = attempt % 2 === 0;
+        const firstElapsed = measure(smallFirst ? smallInput : largeInput);
+        const secondElapsed = measure(smallFirst ? largeInput : smallInput);
+        smallTimings.push(smallFirst ? firstElapsed : secondElapsed);
+        largeTimings.push(smallFirst ? secondElapsed : firstElapsed);
+    }
+    const scalingRatio = Math.min(...largeTimings)
+        / Math.max(Math.min(...smallTimings), Number.EPSILON);
     for (const result of retained) {
         expect(result.refused).toEqual([]);
         expect(result.candidates).toHaveLength(1);
         expect(result.candidates[0].name).toBe(expectedName);
     }
-    expect(largeElapsed / Math.max(smallElapsed, 1)).toBeLessThan(12);
+    expect(scalingRatio).toBeLessThan(12);
 }
 
 describe('vendor vCard fixtures', () => {
