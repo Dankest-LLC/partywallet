@@ -19,11 +19,10 @@
 // If a new screen lands that's NOT covered here, add a test case.
 // Silent coverage gaps are the failure mode this spec is meant to
 // prevent -- and it did happen: the license gate, the recovery-phrase
-// verification stage and the ADS consent screen all shipped unscanned
-// while this suite sat un-run. They are covered below.
+// verification stage shipped unscanned while this suite sat un-run. It is
+// covered below.
 
 import {
-    acknowledgeDonationNotice,
     createWallet,
     expect,
     dismissIntroCarousel,
@@ -32,6 +31,7 @@ import {
     readRecoveryPhrase,
     revealRecoveryPhrase,
     test,
+    unlockedShell,
 } from '../../fixtures/wallet.js';
 import { kdfStepTimeout } from '../../timeout-budget.js';
 import { scan } from '../../fixtures/a11y.js';
@@ -97,7 +97,7 @@ test.describe('a11y: WCAG 2.1 A/AA', () => {
         await scan(page, 'CreateWallet verification stage');
     });
 
-    test('donation notice', async ({ page }) => {
+    test('created wallet shell', async ({ page }) => {
         await page.goto('/');
         await dismissIntroCarousel(page);
         await page.getByRole('button', { name: 'Create new wallet' }).click();
@@ -114,16 +114,9 @@ test.describe('a11y: WCAG 2.1 A/AA', () => {
         }
         await page.getByRole('button', { name: 'Create wallet' }).click();
 
-        // Same far-side-of-the-KDF wait as acknowledgeDonationNotice: this
-        // heading cannot render until the derivation finishes, so it takes the
-        // shared budget rather than a bare number that happens to be big
-        // enough today.
-        await expect(
-            page.getByRole('heading', { name: /Automatic Donations/i }),
-        ).toBeVisible({ timeout: kdfStepTimeout() });
-        await scan(page, 'Donation notice');
-
-        await acknowledgeDonationNotice(page, 'on');
+        // PartyWallet fork seam: Scan the real shell reached directly after creation.
+        await expect(unlockedShell(page)).toBeVisible({ timeout: kdfStepTimeout() });
+        await scan(page, 'Created wallet shell');
     });
 
     test('import wallet', async ({ page }) => {

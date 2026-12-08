@@ -1124,62 +1124,23 @@ export async function dismissIntroCarousel(page) {
 }
 
 /**
- * Acknowledges the Automatic Donations notice shown at the end of
- * onboarding, then (by default) turns donations off in Settings.
+ * Preserves the shared fixture API for callers that once acknowledged the
+ * Automatic Donations onboarding notice. PartyWallet's create and import
+ * routes both finish directly, so there is no notice to query or dismiss.
  *
- * The notice informs; it does not ask (spec §36.1). It has one Continue
- * button and no decline, so `ads: 'off'` takes the walk a user would: Settings
- * -> Automatic Donations -> the switch. `ads: 'on'` only continues.
- *
- * Tolerant by design, like dismissIntroCarousel: the notice lives in
- * the shared CreateWallet route the web shell uses, and the extension popup
- * has its OWN onboarding implementation that does not include it. Waiting
- * unconditionally would hang every extension spec on a screen that is never
- * coming. Returns false when there was nothing to answer.
- *
- * WHAT IT MUST NOT DO IS WAIT ON A CLOCK. This screen renders on the far
- * side of the Argon2id derivation that "Create wallet" kicks off, so a fixed
- * budget here is a bet on the KDF finishing inside it, not on a render. The
- * bare `10_000` this replaced lost that bet on roughly a quarter of CI runs:
- * the helper returned false, `createWallet` then waited its full KDF budget
- * for a shell still sitting behind an unanswered notice screen, and the run
- * reported a 180s timeout on `unlockedShell` - a signature that reads as a
- * slow KDF and is nothing of the kind. Nine of nine failing and flaky tests
- * in run 30930194072 died on this screen. Same defect as the bare 90_000
- * that BASE_KDF_STEP_TIMEOUT_MS was extracted from, one function away.
- *
- * So race the two outcomes instead: either the notice arrives, or
- * this shell has none and the wallet itself does. Whichever lands first ends
- * the wait, which keeps the extension venue fast without pinning any number
- * to the derivation.
+ * @returns {Promise<false>} always, without touching the page
  */
+// PartyWallet fork seam: Skip the unsupported donation notice without waiting.
 export async function acknowledgeDonationNotice(page, ads = 'off', { waitForBalances = true } = {}) {
-    const notice = page.getByRole('heading', { name: 'Automatic Donations', exact: true });
-    const outcome = await Promise.race([
-        notice.waitFor({ state: 'visible', timeout: KDF_STEP_MS }).then(() => 'notice'),
-        createdWalletShell(page, waitForBalances)
-            .waitFor({ state: 'visible', timeout: KDF_STEP_MS }).then(() => 'shell'),
-    ]);
-    if (outcome === 'shell') return false;
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    if (ads === 'off') await turnOffDonations(page, { waitForBalances });
-    return true;
+    void page;
+    void ads;
+    void waitForBalances;
+    return false;
 }
 
 /**
- * Answers the notice that now ends every IMPORT: a recovery phrase, the
- * FreeWallet migration, and a backup or backup-pointer restore, in both
- * 'fresh' and 'add' modes (ImportWallet.jsx hands over to onImported only
- * from the notice's Continue button).
- *
- * Call it right after the Import or Restore click and before waiting for the
- * unlocked shell: the shell is not coming until Continue is pressed, so a
- * spec that waits for it first sits out its whole KDF budget on a screen that
- * needed one click. Defaults to `ads: 'on'` (just Continue), unlike the
- * create path, because an import spec that does not care about donations
- * should not pay for the Settings walk that switching them off costs.
- * Tolerant in the same way as acknowledgeDonationNotice, so the extension
- * venue, which has no notice, is a no-op.
+ * Preserves the import-specific fixture API on the same immediate path as
+ * wallet creation. PartyWallet imports finish directly into the shell.
  */
 export async function acknowledgeImportNotice(page, ads = 'on') {
     return acknowledgeDonationNotice(page, ads);

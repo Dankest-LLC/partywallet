@@ -133,46 +133,20 @@ assert.ok(
     'ci.yml installs the browser binaries the suite needs',
 );
 
-// --- 8. Nothing waits on the far side of the KDF with a bare number -
+// --- 8. PartyWallet never waits for an unsupported onboarding notice -
 //
-// The donation-consent screen renders only AFTER the Argon2id derivation
-// that "Create wallet" starts, so any fixed budget in front of it is a bet
-// on how fast the runner derives, not on how fast a component paints. That
-// bet was lost on roughly a quarter of CI runs: `acknowledgeDonationNotice`
-// waited a bare 10s, gave up SILENTLY (it returns false to stay usable on
-// the extension popup, which has no consent step), and `createWallet` then
-// spent its whole 180s KDF budget waiting for a shell parked behind an
-// unanswered screen. The run blamed `unlockedShell` and read as a slow KDF.
-// All nine failing and flaky tests of run 30930194072 died on that screen.
-//
-// The fix is structural rather than a bigger number: race the consent
-// button against the unlocked shell, so whichever outcome this shell has
-// ends the wait. These assertions pin the two halves that make it work --
-// the race, and the absence of a literal - because a future edit that
-// reintroduces `timeout: 10_000` here would restore a failure whose symptom
-// points at an entirely different line.
+// PartyWallet's create and import routes finish directly in the wallet shell.
+// PartyWallet fork seam: Pin the fixture helper as an immediate no-op.
 const consentFn = fixture.slice(fixture.indexOf('export async function acknowledgeDonationNotice'));
 const consentBody = consentFn.slice(0, consentFn.indexOf('\n}\n') + 2);
 assert.ok(consentBody.length > 100, 'located acknowledgeDonationNotice in the fixture');
-// Use two independent waits. A locator union followed by first() is not a
-// race: DOM order can select a hidden notice while the shell is already
-// visible, or select a hidden shell while the notice is already visible.
 assert.ok(
-    /Promise\.race\(\[/.test(consentBody),
-    'donation-notice wait uses an explicit promise race',
+    /return false;/.test(consentBody),
+    'donation-notice helper returns false immediately',
 );
 assert.ok(
-    /notice\.waitFor\(\{\s*state:\s*'visible',\s*timeout:\s*KDF_STEP_MS\s*\}\)/.test(consentBody),
-    'donation-notice race waits independently for the notice heading',
-);
-assert.ok(
-    /createdWalletShell\(page, waitForBalances\)\s*\.waitFor\(\{\s*state:\s*'visible',\s*timeout:\s*KDF_STEP_MS\s*\}\)/
-        .test(consentBody),
-    'donation-notice race waits independently for the created-wallet shell',
-);
-assert.ok(
-    /if \(outcome === 'shell'\) return false;/.test(consentBody),
-    'donation-notice race returns false only when the shell wins',
+    !/getByRole|\.waitFor\(|Promise\.race|turnOffDonations/.test(consentBody),
+    'donation-notice helper does not query or wait on the page',
 );
 const shellFn = fixture.slice(fixture.indexOf('function createdWalletShell'));
 const shellBody = shellFn.slice(0, shellFn.indexOf('\n}\n') + 2);
@@ -187,26 +161,19 @@ assert.ok(
     'an opened wallet Home is the balance hero or Home\'s offline message, nothing wider',
 );
 assert.ok(
-    /timeout:\s*KDF_STEP_MS/.test(consentBody),
-    'donation-notice wait is bounded by the shared KDF budget',
-);
-assert.ok(
-    !/timeout:\s*[0-9]/.test(consentBody),
-    'donation-notice wait carries no literal timeout (it sits behind the KDF)',
+    !/KDF_STEP_MS|timeout:/.test(consentBody),
+    'donation-notice helper carries no timeout',
 );
 
-// The a11y spec scans that same screen directly rather than through the
-// helper, so it waits on the identical post-derivation render and needs the
-// identical budget. It carried a bare 90_000, which is only bigger, not
-// correct: the CI budget is 180s.
+// The a11y spec scans the real shell reached directly after wallet creation.
 const a11ySrc = readFileSync(specs.a11y, 'utf8');
 assert.ok(
-    /kdfStepTimeout/.test(a11ySrc),
-    'a11y spec waits on the notice screen with the shared KDF budget',
+    /expect\(unlockedShell\(page\)\).*kdfStepTimeout/s.test(a11ySrc),
+    'a11y spec waits on the created wallet shell with the shared KDF budget',
 );
 assert.ok(
-    !/Automatic Donations[\s\S]{0,200}?timeout:\s*[0-9]/.test(a11ySrc),
-    'a11y spec pins no literal timeout on the notice heading',
+    !/Automatic Donations/.test(a11ySrc),
+    'a11y spec does not wait on the unsupported notice',
 );
 
 // And the invariant those two are instances OF, because pinning instances is

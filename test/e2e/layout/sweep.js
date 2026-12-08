@@ -1099,12 +1099,7 @@ export function createSweep(page, {
             return;
         }
         await page.getByRole('button', { name: 'Create wallet' }).click();
-        const notice = page.getByRole('heading', { name: 'Automatic Donations', exact: true });
-        await notice.or(unlockedShell(page)).first().waitFor({ state: 'visible', timeout: 240_000 });
-        if (await notice.isVisible()) {
-            await measure('create: donation notice');
-            await page.getByRole('button', { name: 'Continue', exact: true }).click();
-        }
+        // PartyWallet fork seam: Wait only for the shell because onboarding has no donation notice.
         await unlockedShell(page).waitFor({ state: 'visible', timeout: 240_000 });
         await applyFontScale(page, fontScale);
     }
