@@ -27,6 +27,7 @@ import {
 } from '../crypto/counterwallet.js';
 import { normalizeRecoveryPhrase } from '../crypto/recoveryPhrase.js';
 import { persistHdWallet } from './_persistHdWallet.js';
+import { adaptFreeWalletBip39Import } from '../../../party/src/onboarding/freewalletBip39.js';
 export class InvalidMnemonicError extends Error {
     constructor(format, errors) {
         super(
@@ -148,8 +149,7 @@ export async function importMnemonic({
     }
 
     let normalized = normalizeMnemonic(mnemonic);
-    // PartyWallet fork seam: load the FreeWallet adapter only during an import.
-    const { adaptFreeWalletBip39Import } = await import('../../../party/src/onboarding/freewalletBip39.js');
+    // PartyWallet fork seam: adapt FreeWallet phrases (static import: the service worker has no document for a lazy chunk preload).
     ({ mnemonic: normalized, format, origin } = adaptFreeWalletBip39Import({
         mnemonic: normalized,
         format,
