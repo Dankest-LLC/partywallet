@@ -285,7 +285,10 @@ describe('PartyWallet multi-send compose and signing', () => {
                 result: {
                     ...counterpartySend.response.result,
                     rawtransaction: counterpartyMpma.rawHex,
-                    lock_scripts: [`0014${'11'.repeat(20)}`],
+                    psbt: unsignedPsbt(counterpartyMpma.rawHex),
+                    inputs_values: Array(MPMA_INPUT_COUNT)
+                        .fill(counterpartySend.response.result.inputs_values[0]),
+                    lock_scripts: Array(MPMA_INPUT_COUNT).fill(`0014${'11'.repeat(20)}`),
                 },
             });
         }));

@@ -170,7 +170,7 @@ function take(bytes, cursor, length) {
 function parsedTransaction(value) {
     const bytes = typeof value === 'string' ? hexBytes(value) : value;
     const cursor = { offset: 0 };
-    take(bytes, cursor, 4);
+    const version = bytesHex(take(bytes, cursor, 4));
     const inputCount = compactSize(bytes, cursor);
     const inputs = [];
     for (let index = 0; index < inputCount; index += 1) {
@@ -193,9 +193,33 @@ function parsedTransaction(value) {
         }
         outputs.push({ value: valueSats, scriptPubKey: take(bytes, cursor, compactSize(bytes, cursor)) });
     }
-    take(bytes, cursor, 4);
+    const locktime = bytesHex(take(bytes, cursor, 4));
     if (cursor.offset !== bytes.length) throw new Error('PartyWallet transaction has trailing data');
-    return { bytes, inputCount, outputCount, inputs, outputs };
+    return { bytes, version, locktime, inputCount, outputCount, inputs, outputs };
+}
+
+// PartyWallet fork seam: Refuse compose replies whose raw transaction disagrees with their PSBT.
+function assertComposeTransactionMatchesPsbt(composed, psbtTransaction) {
+    if (composed.rawtransaction == null || composed.rawtransaction === '') return;
+    let transaction;
+    try {
+        transaction = parsedTransaction(composed.rawtransaction);
+    } catch {
+        throw partyConfirmMismatchError();
+    }
+    const matches = transaction.version === psbtTransaction.version
+        && transaction.locktime === psbtTransaction.locktime
+        && transaction.inputCount === psbtTransaction.inputCount
+        && transaction.outputCount === psbtTransaction.outputCount
+        && transaction.inputs.every((input, index) => (
+            input.txid === psbtTransaction.inputs[index].txid
+            && input.vout === psbtTransaction.inputs[index].vout
+        ))
+        && transaction.outputs.every((output, index) => (
+            output.value === psbtTransaction.outputs[index].value
+            && bytesHex(output.scriptPubKey) === bytesHex(psbtTransaction.outputs[index].scriptPubKey)
+        ));
+    if (!matches) throw partyConfirmMismatchError();
 }
 
 function unsignedTransaction(psbt) {
@@ -621,6 +645,7 @@ export function createPartySendService({ config, query, customServer, broadcastS
         });
         const psbtRawTransaction = unsignedTransaction(psbt);
         const psbtTransaction = parsedTransaction(psbtRawTransaction);
+        assertComposeTransactionMatchesPsbt(composed, psbtTransaction);
         const carrier = partyCarrierPlan(
             psbtTransaction.outputs,
             config.protocol,

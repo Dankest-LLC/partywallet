@@ -17,6 +17,7 @@ import { SoftwareSigner } from '../../../../packages/core/src/signers/SoftwareSi
 import { encodeWif } from '../../../../packages/core/src/crypto/wif.js';
 import { createPartySdkFactory } from '../../../../packages/party/src/sdk/createPartySdkFactory.js';
 import { partyPrebuiltPsbtForSend } from '../../../../packages/party/src/sdk/partySend.js';
+import { DogepartyComposeClient } from '../../../../packages/protocol-dogeparty/src/compose.ts';
 
 const require = createRequire(import.meta.url);
 const { XChainSDK } = require('xchain-sdk');
@@ -75,12 +76,13 @@ function composeOptions({ source, destination, asset, amount }) {
     };
 }
 
-function counterpartySdk(requests) {
+function counterpartySdk(requests, { rawtransaction = counterpartySend.response.result.rawtransaction } = {}) {
     vi.stubGlobal('fetch', vi.fn(async (input) => {
         requests.push(String(input));
         return json({
             result: {
                 ...counterpartySend.response.result,
+                rawtransaction,
                 lock_scripts: [`0014${'11'.repeat(20)}`],
             },
         });
@@ -104,12 +106,104 @@ function dogepartySdk(calls) {
     });
 }
 
+function transactionWithDifferentOutput(rawtransaction) {
+    const transaction = bitcoin.Transaction.fromHex(rawtransaction);
+    transaction.outs[0].value += 1;
+    return transaction.toHex();
+}
+
+function unsignedPsbtHex(rawtransaction) {
+    const transaction = bitcoin.Transaction.fromHex(rawtransaction);
+    const psbt = new bitcoin.Psbt({ network: bitcoin.networks.bitcoin });
+    psbt.setVersion(transaction.version);
+    psbt.setLocktime(transaction.locktime);
+    transaction.ins.forEach((input) => psbt.addInput({
+        hash: input.hash,
+        index: input.index,
+        sequence: input.sequence,
+    }));
+    transaction.outs.forEach((output) => psbt.addOutput({
+        script: output.script,
+        value: output.value,
+    }));
+    return psbt.toHex();
+}
+
 afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
 });
 
 describe('PartyWallet Send protocol compose requests', () => {
+    it.each([
+        ['Counterparty', counterpartySdk, CP_SOURCE, CP_SOURCE,
+            counterpartySend.response.result.rawtransaction],
+        ['Dogeparty', dogepartySdk, DOGE_SOURCE, DOGE_DESTINATION,
+            dogepartySend.response.result.tx_hex],
+    ])('refuses a %s compose reply whose raw transaction disagrees with its PSBT', async (
+        _protocol, sdkFactory, source, destination, rawtransaction,
+    ) => {
+        const calls = [];
+        const sdk = sdkFactory(calls, _protocol === 'Counterparty' ? {
+            rawtransaction: transactionWithDifferentOutput(rawtransaction),
+        } : undefined);
+        if (_protocol === 'Dogeparty') {
+            vi.spyOn(DogepartyComposeClient.prototype, 'send').mockResolvedValue({
+                rawtransaction: transactionWithDifferentOutput(rawtransaction),
+                psbt: unsignedPsbtHex(rawtransaction),
+                doge_fee: 1_000_000,
+            });
+        }
+
+        const error = await sdk.party.composeSend(composeOptions({
+            source,
+            destination,
+            asset: _protocol === 'Counterparty' ? 'XCP' : 'XDP',
+            amount: '1',
+        })).catch((caught) => caught);
+
+        expect(error).toMatchObject({
+            code: 'PARTY_CONFIRM_MISMATCH',
+            message: 'PartyWallet refused the transaction because its protocol data does not match the action you entered.',
+        });
+    });
+
+    it.each([
+        ['Counterparty', counterpartySdk, CP_SOURCE, CP_SOURCE],
+        ['Dogeparty', dogepartySdk, DOGE_SOURCE, DOGE_DESTINATION],
+    ])('accepts a %s compose reply whose raw transaction matches its PSBT', async (
+        protocol, sdkFactory, source, destination,
+    ) => {
+        const calls = [];
+        const sdk = sdkFactory(calls);
+
+        const composed = await sdk.party.composeSend(composeOptions({
+            source,
+            destination,
+            asset: protocol === 'Counterparty' ? 'XCP' : 'XDP',
+            amount: '1',
+        }));
+
+        expect(composed.psbt).toMatch(/^70736274ff/);
+    });
+
+    it('accepts a genuine Counterparty compose pair when RBF rewrites input sequences', async () => {
+        const calls = [];
+        const sdk = counterpartySdk(calls);
+
+        const composed = await sdk.party.composeSend({
+            ...composeOptions({
+                source: CP_SOURCE,
+                destination: CP_SOURCE,
+                asset: 'XCP',
+                amount: '1',
+            }),
+            rbf: true,
+        });
+
+        expect(bitcoin.Psbt.fromHex(composed.psbt).txInputs[0].sequence).toBe(0xffff_fffd);
+    });
+
     it.each([
         ['Counterparty', 'BTC', 'bitcoin-testnet', 'https://counterparty.example', CP_SOURCE,
             () => json({ error: 'No UTXOs found' }, 400)],
