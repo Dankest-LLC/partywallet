@@ -1,8 +1,8 @@
 {
-  "latest": "0.2.2",
+  "latest": "0.2.3",
   "channels": {
     "web": {
-      "version": "0.2.2",
+      "version": "0.2.3",
       "url": "https://wallet.partywallet.io/"
     }
   }

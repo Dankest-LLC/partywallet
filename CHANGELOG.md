@@ -61,6 +61,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Website requests screen action parameters and avoid exposing rejection details to the requesting site.
 - Watch snapshots are protected on the phone, exclude private addresses and hide amounts in ambient mode.
 
+## [0.2.3] - 2026-12-08
+
+### Added
+- The wallet speaks Arabic, Brazilian Portuguese, Japanese, Korean, Russian, Simplified Chinese and Spanish across every screen.
+- Contacts carry profile details such as postal address, website and birthday.
+- Contacts can be imported from a vCard file, with a review step before anything is saved.
+- Contacts can be exported as vCard files from Settings.
+- Large multi-send shows a confirmation summary and progress, and resumes after an interruption.
+- Issue token is listed in All actions.
+- PartyWallet opens its own partywallet: links and wallet.partywallet.io links on web and desktop.
+- FreeWallet sign, broadcast and sign-tx links fill their forms.
+- FreeWallet sign-in links send the signature to the site only after a confirm screen.
+
+### Changed
+- Dispenser confirmations show the verified dispenser terms.
+- Move to UTXO confirmations show the verified destination and keep their details.
+- Bare PSBT payments are described in plain words on the confirmation screen.
+- Sweep confirmations show the memo below the From address.
+- Dispenser buy prices use the same formatting as other native amounts.
+- Dividend fees on Counterparty and Dogeparty are priced from the holders who will receive the dividend.
+- Web backups save through the browser's normal download.
+- Repeated Counterparty and Dogeparty reads are shared and cached, so screens load with fewer requests.
+- The wallet keeps auto-lock on hold while a large multi-send is running.
+
+### Fixed
+- Dispenser review waits until the escrow balance has loaded.
+- Dividend Max works again when the fee requote is unavailable.
+- Subasset issuance confirmations show the correct token name.
+- Send keeps its balances settled and its source address funded.
+- Plain coin sends track their confirmations with the network's own status.
+- Counterparty actions fall back to multisig data when one OP_RETURN output is too small.
+- Counterparty compose refusals for OP_RETURN data show a clear message.
+- The wallet refuses a composed transaction that does not match the request.
+- Dogeparty supply resets refresh token ownership first.
+- Dogeparty reads retry while a server restarts.
+- The wallet refuses Dogeparty address replies for a different address.
+- Several form bugs found in the PartyWallet test drive are fixed.
+- Custom server addresses save and validate correctly on the web wallet.
+
 ## [0.343.1] - 2026-11-19
 
 ### Fixed
