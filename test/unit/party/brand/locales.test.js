@@ -22,6 +22,13 @@ import pseudoRtl from '../../../../packages/core/src/i18n/locales/pseudo-rtl/ind
 import ru from '../../../../packages/core/src/i18n/locales/ru/index.js';
 import zhCN from '../../../../packages/core/src/i18n/locales/zh-CN/index.js';
 import { brandEnglishMessages } from '../../../../packages/party/src/brand/english.js';
+import arBrand from '../../../../packages/party/src/brand/locales/ar.js';
+import esBrand from '../../../../packages/party/src/brand/locales/es.js';
+import jaBrand from '../../../../packages/party/src/brand/locales/ja.js';
+import koBrand from '../../../../packages/party/src/brand/locales/ko.js';
+import ptBRBrand from '../../../../packages/party/src/brand/locales/pt-BR.js';
+import ruBrand from '../../../../packages/party/src/brand/locales/ru.js';
+import zhCNBrand from '../../../../packages/party/src/brand/locales/zh-CN.js';
 import {
     brandLocaleMessages,
     loadBrandLocaleMessages,
@@ -40,6 +47,24 @@ const CATALOGS = {
     ru,
     'zh-CN': zhCN,
 };
+
+const NATURAL_LANGUAGE_BRAND_PACKS = Object.freeze({
+    ar: arBrand,
+    es: esBrand,
+    ja: jaBrand,
+    ko: koBrand,
+    'pt-BR': ptBRBrand,
+    ru: ruBrand,
+    'zh-CN': zhCNBrand,
+});
+const SIGN_IN_CALLBACK_KEYS = Object.freeze(
+    Object.keys(PARTY_FORK_MESSAGES)
+        .filter((key) => key.startsWith('party.signInCallback.')),
+);
+
+function placeholders(message) {
+    return [...message.matchAll(/\{[^{}]+\}/gu)].map(([placeholder]) => placeholder).sort();
+}
 
 // These values name an upstream protocol identifier or a compatibility format,
 // not the wallet product. Every exception is keyed so new copy cannot bypass review.
@@ -99,14 +124,14 @@ const UPSTREAM_BRANDING_COPY_KEYS = Object.freeze([
 
 const DEVELOP_CATALOG_HASHES = Object.freeze({
     en: '025842fd33a4a337ececf5caa8709820ada418c5f9b0be5a104c2f85de990aba',
-    ar: '3191c51a7076d21fcbb68258fecdd0bec84f12f7935278d2c002153722d0abd8',
-    es: '4fba46d51d6d87f4a8fb0c407043609262c24f7a92f5e0fa0cbabcce8d87a14c',
-    ja: 'ed0a0f7fe33f0c85b168e0520b69ccffa7d2c42790ab3c93c2f3d935863ad4d8',
-    ko: '0bcb6f355ec2ec943d6c42c9bada5a8c1bd3d5d427737c449de57749861a03ad',
-    'pt-BR': '6fb823a243c9acd858abffe2f5307832c71a2dfebc062c14a18b574db49a1b2a',
+    ar: '4fc1925fe8935300f9a74dc23356d194020816b7db3bd69dcc7bb7efcf99ee60',
+    es: 'b7350a673e11197078b9c8eecf825601fbb1016a2245ffbd3bc8e38b2cebf224',
+    ja: 'abeb8b5a26c436bbc1bfd4557879c94ab8272544eabc774269b6a937f4b8aae9',
+    ko: '0283c71c4475ec5d4540ad6fb56dcc5b901cacd9a42ad208f95d7ab46495135e',
+    'pt-BR': '1c844cb73806675423829ddb34ce8877cbb56e23bc3ad478030e2eaf4b312dce',
     'pseudo-rtl': '20913477aa669c52aa204209575eadf2a96763c61ed9ea91b72499e2cd0790f5',
-    ru: 'dafaf29b56b8d2cffe5ca93d65f09ee1080f49a54ede6851b3c6164727b0bc4c',
-    'zh-CN': 'aa46f7fd53237066d24d19c34ff1d8ccf10295582e4b425e2d55b80c8fb608a0',
+    ru: '904f307af61595cab83df9b32f9432424e3787d46b7283fcaacb385841c00222',
+    'zh-CN': '0b969d7ca561fedeb19810294e2505843536d78ab00c1ffd30013736f247b5ac',
 });
 
 async function registerBranded(locale, catalog) {
@@ -172,6 +197,30 @@ describe('translated PartyWallet catalogs', () => {
             for (const key of Object.keys(PARTY_FORK_MESSAGES)) {
                 expect(DICTIONARIES[locale][key], key)
                     .toBe(localeMessages.forkMessages[key]);
+            }
+        },
+    );
+
+    it.each(Object.entries(NATURAL_LANGUAGE_BRAND_PACKS))(
+        'defines every sign-in callback message with matching placeholders in %s',
+        (locale, localeMessages) => {
+            for (const key of SIGN_IN_CALLBACK_KEYS) {
+                expect(Object.hasOwn(localeMessages.forkMessages, key), `${locale}: ${key}`)
+                    .toBe(true);
+                expect(placeholders(localeMessages.forkMessages[key]), `${locale}: ${key}`)
+                    .toEqual(placeholders(PARTY_FORK_MESSAGES[key]));
+            }
+            expect(localeMessages.forkMessages['party.signInCallback.httpsEncrypted'])
+                .toContain('HTTPS');
+        },
+    );
+
+    it.each(Object.entries(NATURAL_LANGUAGE_BRAND_PACKS))(
+        'does not fall back to English sign-in callback copy in %s',
+        (locale, localeMessages) => {
+            for (const key of SIGN_IN_CALLBACK_KEYS) {
+                expect(localeMessages.forkMessages[key], `${locale}: ${key}`)
+                    .not.toBe(PARTY_FORK_MESSAGES[key]);
             }
         },
     );
