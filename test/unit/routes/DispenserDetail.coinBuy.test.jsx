@@ -73,24 +73,26 @@ const REFUSED = {
 
 async function mount(dispenser, {
     addresses = [buyerAddress],
-    dogeSats = '1000000000',
+    nativeBaseUnits = '1000000000',
     destinationRows = [],
     settings = {},
     walletMode = 'full',
     preflight = PASS,
+    chainId = CHAIN,
+    nativeTick = 'DOGE',
 } = {}) {
     // The wallet's mode is read from the wallet list, not from settings.
     publishWalletModes({ wallets: [{ id: 'w', walletMode }], activeWalletId: 'w' });
     useFakeTimeouts();
     const messaging = {
         getDispenserByActionIndex: vi.fn().mockResolvedValue(dispenser),
-        getAddressesByChain: vi.fn().mockResolvedValue({ [CHAIN]: addresses }),
+        getAddressesByChain: vi.fn().mockResolvedValue({ [chainId]: addresses }),
         getDispenses: vi.fn().mockResolvedValue({ data: [] }),
         getWalletBalances: vi.fn().mockResolvedValue({
-            [CHAIN]: addresses.map((a) => ({
+            [chainId]: addresses.map((a) => ({
                 address: a.address,
                 balances: {
-                    native: { tick: 'DOGE', quantity: dogeSats, divisibility: 8 },
+                    native: { tick: nativeTick, quantity: nativeBaseUnits, divisibility: 8 },
                     tokens: [{ tick: 'MEMEVALID', quantity: '250', divisibility: 0 }],
                 },
             })),
@@ -101,7 +103,7 @@ async function mount(dispenser, {
         composeForConfirm: vi.fn().mockImplementation(({ tick }) => Promise.resolve({
             ...COMPOSED,
             actionString: `SEND|1|${tick}`,
-            bareNativePayment: tick === 'DOGE',
+            bareNativePayment: tick === nativeTick,
         })),
         preflight: vi.fn().mockResolvedValue(preflight),
         reserve: vi.fn().mockResolvedValue(null),
@@ -122,7 +124,7 @@ async function mount(dispenser, {
             MessagingProvider,
             { shell: 'web', messaging },
             React.createElement(DispenserDetail, {
-                walletId: 'w', chainId: CHAIN, actionIndex: dispenser.action_index,
+                walletId: 'w', chainId, actionIndex: dispenser.action_index,
                 onBack() {}, onCanceled() {},
             }),
         ),
@@ -161,6 +163,22 @@ async function settleDestinationLookup() {
 }
 
 describe('coin-paid dispenser: Buy from this wallet', () => {
+    it.each([
+        ['Counterparty', 'bitcoin-testnet', 'BTC', '2.00000000', '2 BTC'],
+        ['Dogeparty', 'dogecoin-testnet', 'DOGE', '2000', '2,000 DOGE'],
+    ])('formats the %s native price on Buy confirm', async (_protocol, chainId, nativeTick, getAmount, expected) => {
+        await mount({
+            ...COIN_PAID,
+            get_coin: nativeTick,
+            get_amount: getAmount,
+        }, { chainId, nativeTick, nativeBaseUnits: '1000000000000' });
+        await screen.findByText(new RegExp(`${nativeTick} available`));
+        fireEvent.click(await buyButton());
+
+        const review = await screen.findByTestId('confirm-facts');
+        expect(review).toHaveTextContent(`Price per fill${expected}`);
+    });
+
     it('shows a Buy control with the native balance, beside the pay-to address and Copy', async () => {
         await mount(COIN_PAID);
         expect(await buyButton()).toBeInTheDocument();
@@ -188,7 +206,7 @@ describe('coin-paid dispenser: Buy from this wallet', () => {
         // The confirm screen's own title is the only review heading.
         expect(screen.queryByText('Review purchase')).toBeNull();
         const review = screen.getByTestId('confirm-facts');
-        expect(review).toHaveTextContent('Price per fill2.00000000 DOGE');
+        expect(review).toHaveTextContent('Price per fill2 DOGE');
         expect(review).toHaveTextContent('Fills3');
         expect(review).toHaveTextContent('You receive300 DOGESWAP');
         // No Total block (G127 revised 2026-11-16): the 6 DOGE payment is

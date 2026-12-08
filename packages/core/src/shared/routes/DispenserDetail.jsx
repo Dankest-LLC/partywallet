@@ -39,7 +39,7 @@ import '../../i18n/locales/en/settings.js';
 import '../../i18n/locales/en/ui.js';
 import { isHwSource } from '../components/SignCredentials.jsx';
 import { AmountField } from '../components/AmountField.jsx';
-import { divideDecimalStrings, formatWithThousands, tokenAmountPrecisionError } from '../utils/amountFormat.js';
+import { divideDecimalStrings, formatDisplayAmount, formatWithThousands, tokenAmountPrecisionError } from '../utils/amountFormat.js';
 import { useSignerReady } from '../hooks/useSignerReady.js';
 import { useTickBalance } from '../hooks/useTickBalance.js';
 import { useNativeFee } from '../hooks/useNativeFee.js';
@@ -1902,7 +1902,7 @@ export function DispenserDetail({
             address: buyFrom?.address,
             ...(dispAddr ? { recipient: dispAddr } : {}),
             facts: [
-                { label: t('screen.DispenserDetail.pricePerFill', {}, "Price per fill"), value: t('screen.DispenserDetail.copy', { formatWithThousands: formatWithThousands(String(getAmount)), payTick: payTick }, "{formatWithThousands} {payTick}") },
+                { label: t('screen.DispenserDetail.pricePerFill', {}, "Price per fill"), value: t('screen.DispenserDetail.copy', { formatWithThousands: formatDisplayAmount(getAmount), payTick: payTick }, "{formatWithThousands} {payTick}") },
                 { label: t('components.placeOrderPanel.fills', {}, "Fills"), value: formatWithThousands(String(fillsCount)) },
                 { label: t('screen.DispenserDetail.youReceive', {}, "You receive"), value: t('screen.DispenserDetail.copy2', { formatWithThousands: formatWithThousands(String(totalReceive)), giveTick: giveTick }, "{formatWithThousands} {giveTick}") },
             ],
