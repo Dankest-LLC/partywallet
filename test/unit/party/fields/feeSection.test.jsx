@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { MessagingContext } from '../../../../packages/core/src/shared/MessagingContext.js';
 import { AdvancedSection } from '../../../../packages/core/src/shared/components/formStandard/AdvancedSection.jsx';
 import { FeeSection } from '../../../../packages/core/src/shared/components/formStandard/FeeSection.jsx';
+import { customFeeReviewStop } from '../../../../packages/core/src/flows/feeEstimate.js';
 
 const settingsMock = vi.hoisted(() => ({ current: { fees: {} } }));
 
@@ -42,6 +43,8 @@ function RestoredFeeHost() {
     return (
         <MessagingContext.Provider value={{ shell: 'web', messaging: {} }}>
             <output data-testid="fee-pick">{`${value.mode}:${value.customRate ?? ''}`}</output>
+            {/* The same stop Send runs when Review is pressed: null leaves Review open. */}
+            <output data-testid="review-stop">{customFeeReviewStop({ feePick: value, tiers: FEE_TIERS, estimate: FEE_TIERS[value.mode] }) ? 'blocked' : 'open'}</output>
             <FeeSection
                 defaultOpen
                 chainId="dogecoin-mainnet"
@@ -84,6 +87,23 @@ describe('PartyWallet shared fee controls', () => {
 
         await waitFor(() => expect(screen.getByTestId('fee-pick')).toHaveTextContent(expected));
         expect(screen.queryByText('Custom fee rate must be greater than zero.')).toBeNull();
+    });
+
+    it.each([
+        ['empty Custom rate', { strategy: 'custom', customSatsPerKb: null }],
+        ['invalid Custom 0', { strategy: 'custom', customSatsPerKb: 0 }],
+        ['negative Custom rate', { strategy: 'custom', customSatsPerKb: -1 }],
+        ['non-numeric Custom rate', { strategy: 'custom', customSatsPerKb: 'five' }],
+    ])('opens on a valid preset with Review enabled after %s', async (_name, stored) => {
+        settingsMock.current = { fees: { 'dogecoin-mainnet': stored } };
+        render(<RestoredFeeHost />);
+
+        await waitFor(() => expect(screen.getByTestId('fee-pick')).toHaveTextContent(/^(low|normal|fast):$/));
+        expect(screen.getByTestId('review-stop')).toHaveTextContent('open');
+    });
+
+    it('control: a Custom rate of 0 would block Review, so the check can fail', () => {
+        expect(customFeeReviewStop({ feePick: { mode: 'custom', customRate: 0 }, tiers: FEE_TIERS, estimate: null })).not.toBeNull();
     });
 
     it.each([

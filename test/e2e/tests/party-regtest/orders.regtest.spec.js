@@ -396,7 +396,7 @@ async function coinpayRefusal(party, key) {
 async function payPending(party, key, viaObligations) {
     const cfg = CASES[key];
     const match = await openPendingCoinpay(party, key, viaObligations, true);
-    // The refusal test's Custom fee of 0 stays selected when the form reopens; pick Normal again.
+    // A Custom fee of 0 is not restored on reopen (PW-068); the form opens on Normal, and this click only makes that explicit.
     const normal = party.page.getByRole('main').getByText('Normal', { exact: true }).first();
     if (await normal.isVisible()) await normal.click();
     // Pay Order opens a Review Payment page; its Pay button opens the confirm screen.
