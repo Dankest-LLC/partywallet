@@ -24,8 +24,12 @@ import {
 } from '../../fixtures/responsive.js';
 
 const REQUEST_AMOUNT = '0.025';
-const HISTORY_TX_ID = 'demo-bitcoin-mainnet-nft-recv-1';
-const HISTORY_SOURCE = 'demo-collector-1xchainpubnftsender';
+// PartyWallet fork seam: Track protocol demo activity instead of replaced XChain fixtures.
+const HISTORY_TX_ID = 'party-demo-bitcoin-mainnet-1';
+const HISTORY_SOURCE = 'demo-faucet-1xchainpubdemoxchain';
+const HISTORY_ACTION_INDEX = '9621001';
+const HISTORY_AMOUNT = '+0.12345678';
+const HISTORY_TICK = 'BTC';
 
 async function expectNoHorizontalOverflow(page, label) {
     const offenders = await overflowingElements(page);
@@ -167,16 +171,16 @@ test.describe('Receive to History on LG K51', { tag: '@lg-k51' }, () => {
             await rows.getByRole('button').click();
 
             // An incoming transfer is titled from this wallet's side.
-            await expect(page.getByRole('heading', { name: 'Receive #100012' })).toBeVisible();
+            await expect(page.getByRole('heading', { name: `Receive #${HISTORY_ACTION_INDEX}` })).toBeVisible();
             await page.getByRole('tab', { name: 'Details' }).click();
-            await expect(detailRow(page, 'Action number')).toContainText('100012');
+            await expect(detailRow(page, 'Action number')).toContainText(HISTORY_ACTION_INDEX);
             // Long values may render cut in the middle at this width; the
             // address text still carries the full value in its title.
             await expect(detailRow(page, 'Transaction ID').locator('[title]').first()).toHaveAttribute('title', HISTORY_TX_ID);
             await expect(detailRow(page, 'From').locator('[title]').first()).toHaveAttribute('title', HISTORY_SOURCE);
             await expect(detailRow(page, 'To').locator('[title]').first()).toHaveAttribute('title', receiveAddress);
-            await expect(detailRow(page, 'Amount')).toContainText('+1');
-            await expect(detailRow(page, 'Tick')).toContainText('STUDIOPASS');
+            await expect(detailRow(page, 'Amount')).toContainText(HISTORY_AMOUNT);
+            await expect(detailRow(page, 'Tick')).toContainText(HISTORY_TICK);
             await expectNoHorizontalOverflow(page, 'transaction detail');
         });
 
