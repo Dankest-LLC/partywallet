@@ -3,7 +3,7 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessagingProvider } from '../../../../packages/core/src/shared/MessagingProvider.jsx';
 import { SweepForm } from '../../../../packages/core/src/shared/routes/SweepForm.jsx';
@@ -72,6 +72,26 @@ function renderSweep(chain) {
     return messaging;
 }
 
+function resolveConfirm(messaging, chain) {
+    messaging.composeForConfirm.mockResolvedValue({
+        psbt: 'aa00',
+        encoding: 'psbt',
+        action: 'SWEEP',
+        actionString: 'SWEEP|0',
+        version: 0,
+        chainId: chain.chainId,
+        protocolFeeKnownFree: true,
+        decoded: {
+            summary: `Sweep balances, ownerships to ${chain.destination}`,
+            details: [
+                { label: 'Destination', value: chain.destination },
+                { label: 'Sweeps', value: 'balances, ownerships' },
+            ],
+            warnings: [],
+        },
+    });
+}
+
 afterEach(() => {
     cleanup();
     vi.clearAllMocks();
@@ -110,6 +130,42 @@ describe.each(CHAINS)('PartyWallet $name sweep form', (chain) => {
                 MEMO_IS_HEX: '1',
             },
         });
+    });
+
+    it('shows a typed memo on confirm and omits an empty memo', async () => {
+        const messaging = renderSweep(chain);
+        resolveConfirm(messaging, chain);
+
+        await screen.findByRole('switch', { name: /Token balances/ });
+        fireEvent.click(screen.getByRole('button', { name: /^Memo/ }));
+        fireEvent.change(screen.getByRole('textbox', { name: 'Memo' }), {
+            target: { value: 'Treasury consolidation' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Sweep' }));
+
+        const facts = await screen.findByTestId('confirm-facts');
+        expect(within(facts).getByText('Memo', { selector: 'dt' })).toBeTruthy();
+        expect(within(facts).getByTitle('Treasury consolidation')).toBeTruthy();
+        const rows = Array.from(facts.querySelectorAll('dt')).map((label) => ({
+            label: label.textContent,
+            value: label.nextElementSibling?.getAttribute('title') || label.nextElementSibling?.textContent,
+        }));
+        expect(rows.filter((row) => ['To', 'From', 'Memo'].includes(row.label))).toEqual([
+            { label: 'To', value: chain.destination },
+            { label: 'From', value: chain.source },
+            { label: 'Memo', value: 'Treasury consolidation' },
+        ]);
+        expect(rows.findIndex((row) => row.label === 'Memo'))
+            .toBe(rows.findIndex((row) => row.label === 'From') + 1);
+
+        cleanup();
+        const emptyMessaging = renderSweep(chain);
+        resolveConfirm(emptyMessaging, chain);
+        await screen.findByRole('switch', { name: /Token balances/ });
+        fireEvent.click(screen.getByRole('button', { name: 'Sweep' }));
+
+        const emptyFacts = await screen.findByTestId('confirm-facts');
+        expect(within(emptyFacts).queryByText('Memo', { selector: 'dt' })).toBeNull();
     });
 });
 

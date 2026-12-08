@@ -737,7 +737,15 @@ export function ConfirmActionModal({
         .filter((fact) => !decodedLabels.has(String(fact.label).toLowerCase()))
         // The name line above the sentence already says it.
         .filter((fact) => !head.name || String(fact.value).trim() !== head.name)
-        .map((fact, index) => ({ key: `form-${index}`, label: String(fact.label), value: String(fact.value), address: Boolean(fact.address), testId: fact.testId }));
+        .map((fact, index) => ({ key: `form-${index}`, label: String(fact.label), value: String(fact.value), address: Boolean(fact.address), testId: fact.testId, afterSource: fact.afterSource === true }));
+    // PartyWallet fork seam: Place explicitly marked facts immediately after the source row.
+    const afterSourceLabels = new Set((Array.isArray(summary?.facts) ? summary.facts : [])
+        .filter((fact) => fact?.afterSource === true)
+        .map((fact) => String(fact.label || '').toLowerCase()));
+    const beforeSourceComposedFacts = composedFacts.filter((fact) => !afterSourceLabels.has(fact.label.toLowerCase()));
+    const afterSourceComposedFacts = composedFacts.filter((fact) => afterSourceLabels.has(fact.label.toLowerCase()));
+    const beforeSourceFormFacts = formFacts.filter((fact) => !fact.afterSource);
+    const afterSourceFormFacts = formFacts.filter((fact) => fact.afterSource);
     // What leaves the wallet, when the sentence does not already say it (a
     // dividend's whole payout, a coin buy's payment): one "You send" row in
     // place of the retired Total's large figure.
@@ -758,8 +766,8 @@ export function ConfirmActionModal({
     const facts = [
         ...recipientFacts(recipients, chainId),
         ...sentFact,
-        ...composedFacts,
-        ...formFacts,
+        ...beforeSourceComposedFacts,
+        ...beforeSourceFormFacts,
         // #40: the page names the spender. When the one address line shows
         // something else (a send's recipient), the source is a From row, so
         // each address still shows once. A caller's PSBT lists its inputs,
@@ -768,6 +776,8 @@ export function ConfirmActionModal({
             && !recipients.some((row) => row.to === spender)
             ? [{ key: 'from', label: sourceLabel, value: spender, address: true, testId: 'confirm-source' }]
             : []),
+        ...afterSourceComposedFacts,
+        ...afterSourceFormFacts,
         // The wallet that signs, which a switch in another surface must not
         // change under an open review. Plain text: the hero is the page's
         // one icon (G127).

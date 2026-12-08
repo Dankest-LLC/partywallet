@@ -56,6 +56,8 @@ const TARGET_MAX = 120;
  *   list, a poll, a contract): the hero's big line when there is no amount, else after the
  *   chain on the line under it; a token target without an amount is `ticker`
  * @property {ConfirmChange[]} [changes]   rows only the form knows (a supply)
+ * @property {Array<{ label: string, value: string, address?: boolean, testId?: string, afterSource?: boolean }>} [facts]
+ *   action rows; `afterSource` keeps a row immediately after the source address
  * @property {{ amount: string, ticker?: string }} [networkFee]   the form's fee ESTIMATE, used only when the composed fee is unknown
  * @property {{ amount: string, ticker: string }} [protocolFee]  the form's protocol fee figure, used only when the screen has none
  * @property {string} [notice]          a fact the form no longer shows as a standing warning, shown as a muted line under the cost

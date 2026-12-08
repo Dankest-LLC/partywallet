@@ -403,7 +403,9 @@ async function sweepSuccess(party, protocol) {
     const result = await typedAndLog(party, protocol, 'Sweep', 'SWEEP', p.coin);
     expect(result.confirmText).toContain(destination);
     expect(result.confirmText).toContain(p.address);
-    // The sweep confirm shows the destination and the irreversibility warning, not the memo (checked on the API below).
+    // The sweep confirm shows the destination, source, memo, and irreversibility warning.
+    expect(result.confirmText).toContain(memo);
+    expect(result.confirmText.indexOf(memo)).toBeGreaterThan(result.confirmText.indexOf(p.address));
     expect(result.confirmText).toMatch(/can.t undo this/i);
     await p.mineAndSync();
     await expectSweep({
