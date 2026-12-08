@@ -13,7 +13,7 @@ import { Agent as UndiciAgent } from 'undici';
 
 import { allowlistedExternalUrl } from './security.js';
 // PartyWallet fork seam: apply the stricter FreeWallet sign-in target rules in main.
-import { parseFreewalletCallback } from '../../party/src/links/freewalletCallback.js';
+import { parseFreewalletCallback } from '@partywallet/party/links/freewalletCallback.js';
 
 export const SITE_REQUEST_CHANNEL = 'xchain:site-request';
 

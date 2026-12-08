@@ -89,7 +89,7 @@ import {
 } from './updateVerify.js';
 import { reportMainFailure } from './errorBoundary.js';
 // PartyWallet fork seam: share the release origin with build and release tooling.
-import partyReleaseFeed from '../../party/src/releaseFeed.cjs';
+import partyReleaseFeed from '@partywallet/party/releaseFeed.cjs';
 
 /** Where the signed release manifests live. Matches the publish block. */
 // PartyWallet fork seam: verify desktop updates against PartyWallet release manifests.

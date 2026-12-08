@@ -47,8 +47,8 @@ import {
     PARTY_APP_SCHEME,
     PARTY_PAYMENT_SCHEMES,
     toUpstreamXchainLink,
-} from '../../party/src/links/partySchemes.js';
-import { parseFreewalletLink } from '../../party/src/links/freewalletLinks.js';
+} from '@partywallet/party/links/partySchemes.js';
+import { parseFreewalletLink } from '@partywallet/party/links/freewalletLinks.js';
 import { reportMainFailure } from './errorBoundary.js';
 import { focusWindow, showWindow } from './testFocus.js';
 
