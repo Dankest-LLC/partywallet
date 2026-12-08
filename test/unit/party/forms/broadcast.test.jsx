@@ -13,13 +13,16 @@ const PROTOCOLS = [
     ['Dogeparty', 'dogecoin-mainnet', 'DLtFm7fnuVFHRWcUTsikccLnTyduWntHdF'],
 ];
 
-function messagingFor(chainId, address, { publicKey = '0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798' } = {}) {
+function messagingFor(chainId, address, {
+    publicKey = '0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798',
+    source: sourceType = 'hd',
+} = {}) {
     const source = {
         id: `${chainId}-source`,
         address,
         publicKey,
         derivationPath: "m/44'/0'/0'/0/0",
-        source: 'hd',
+        source: sourceType,
         signerId: 'software-signer',
         role: 'receive',
     };
@@ -121,6 +124,22 @@ describe('PartyWallet broadcast text encoding', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Announce' }));
 
         expect(await screen.findAllByText(/Messages over 52 bytes need the source public key/)).not.toHaveLength(0);
+        expect(messaging.composeForConfirm).not.toHaveBeenCalled();
+    });
+});
+
+describe('PartyWallet Counterparty broadcast source refusal', () => {
+    it('refuses a watch-only source before compose', async () => {
+        const [, chainId, address] = PROTOCOLS[0];
+        const messaging = renderBroadcast(chainId, address, { source: 'watch-only' });
+        fireEvent.change(await screen.findByRole('textbox', { name: 'Message' }), {
+            target: { value: 'watch-only announcement' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Announce' }));
+
+        expect(await screen.findByText(
+            'This address is watch-only, so it cannot sign transactions.',
+        )).toBeInTheDocument();
         expect(messaging.composeForConfirm).not.toHaveBeenCalled();
     });
 });

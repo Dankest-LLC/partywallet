@@ -71,6 +71,8 @@ import { customFeeReviewStop } from '../../flows/feeEstimate.js';
 import { OwnAddressPickerScreen } from '../components/OwnAddressPickerScreen.jsx';
 import styles from './IssueTokenForm.module.css';
 import { submitFailureMessage } from '../utils/submitFailureMessage.js';
+// PartyWallet fork seam: Reuse the shared watch-only refusal in Sweep.
+import { WATCH_ONLY_SIGNING_MESSAGE } from '../addressSelection.js';
 import { memoLengthError } from '../utils/memoLimit.js';
 import { markMigrationSwept } from '../../flows/migrationSweeps.js';
 // PartyWallet fork seam: Gate inherited sweep fields by protocol support.
@@ -766,10 +768,14 @@ export function SweepForm({
         ? t('screen.SweepForm.sweepToNewWallet', {}, 'Sweep to new wallet')
         : t('palette.createSweep.title', {}, 'Sweep address');
     if (loadError) {
+        // PartyWallet fork seam: Replace Sweep's legacy watch-only copy before render.
+        const displayedLoadError = loadError === WATCH_ONLY_SIGNING_MESSAGE
+            ? submitFailureMessage({ name: 'WatchOnlySourceError' })
+            : loadError;
         return wrap(
             <FormPage
                 label={pageLabel}
-                status={<StatusMessage variant="error">{loadError}</StatusMessage>}
+                status={<StatusMessage variant="error">{displayedLoadError}</StatusMessage>}
             />,
         );
     }

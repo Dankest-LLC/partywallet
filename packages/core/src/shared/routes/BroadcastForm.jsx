@@ -312,6 +312,12 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
             setFormError(t('screen.CreateOrderForm.sourceAddressRequired', {}, 'Pick a source address first.'));
             return;
         }
+        // PartyWallet fork seam: Refuse watch-only sources before compose.
+        if (fromAddress.source === 'watch-only') {
+            setErrorSection('from'); // i18n-ignore: internal section identifier
+            setFormError(submitFailureMessage({ name: 'WatchOnlySourceError' }));
+            return;
+        }
         if (!message.trim()) {
             setErrorSection('message'); // i18n-ignore: internal section identifier
             setFormError(null);

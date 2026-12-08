@@ -23,13 +23,13 @@ const CHAINS = [
     },
 ];
 
-function makeMessaging(chain) {
+function makeMessaging(chain, { source: sourceType = 'hd' } = {}) {
     const source = {
         id: `${chain.chainId}-source`,
         address: chain.source,
         publicKey: '0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798',
         derivationPath: "m/44'/0'/0'/0/0",
-        source: 'hd',
+        source: sourceType,
         signerId: 'software-signer',
     };
     const methods = {
@@ -56,8 +56,8 @@ function makeMessaging(chain) {
     });
 }
 
-function renderSweep(chain) {
-    const messaging = makeMessaging(chain);
+function renderSweep(chain, options) {
+    const messaging = makeMessaging(chain, options);
     render(
         <MessagingProvider shell="web" messaging={messaging}>
             <SweepForm
@@ -166,6 +166,18 @@ describe.each(CHAINS)('PartyWallet $name sweep form', (chain) => {
 
         const emptyFacts = await screen.findByTestId('confirm-facts');
         expect(within(emptyFacts).queryByText('Memo', { selector: 'dt' })).toBeNull();
+    });
+});
+
+describe('PartyWallet Counterparty sweep source refusal', () => {
+    it('refuses a watch-only source before compose', async () => {
+        const chain = CHAINS[0];
+        const messaging = renderSweep(chain, { source: 'watch-only' });
+
+        expect(await screen.findByText(
+            'This address is watch-only, so it cannot sign transactions.',
+        )).toBeInTheDocument();
+        expect(messaging.composeForConfirm).not.toHaveBeenCalled();
     });
 });
 
