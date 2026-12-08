@@ -1,8 +1,6 @@
 # Dogeparty regtest lane
 
-This stack runs Dogecoin Core 1.14.9 in regtest mode, addrindexrs-dc 0.4.0, and dogeparty-lib from the local checkout selected by `DOGEPARTY_LIB_SOURCE`. The bring-up script builds the pinned master commit `3db4a08b12e46e4c523d89340619f18b01a255ec`: v9.62.1 plus upstream dispenser rule commit `4c1ebd0`, the busy-timeout fix `c83b423`, and the address-index reply locking fix `3db4a08`.
-
-Set `DOGEPARTY_REF` to override the pinned commit. The ref must resolve to a commit in the local dogeparty-lib checkout, so fetch dogeparty-lib master first when selecting a commit that is not yet available locally.
+This stack runs Dogecoin Core 1.14.9 in regtest mode, addrindexrs-dc 0.4.0, and dogeparty-lib 9.62.1 from the local checkout selected by `DOGEPARTY_LIB_SOURCE`. The bring-up script exports the exact `v9.62.1` tree from that checkout before building it.
 
 Start and verify it with:
 
@@ -21,7 +19,6 @@ Override the local sources or host ports when needed:
 
 ```sh
 DOGEPARTY_LIB_SOURCE=/path/to/dogeparty-lib \
-DOGEPARTY_REF=other-commit-or-tag \
 ADDRINDEXRS_SOURCE=/path/to/addrindexrs-dc \
 DOGECOIN_RPC_PORT=38335 \
 DOGEPARTY_RPC_PORT=34005 \

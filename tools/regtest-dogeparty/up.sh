@@ -8,7 +8,7 @@ COMPOSE=(docker compose -f "$SCRIPT_DIR/docker-compose.yml")
 NODE_BIN="$(command -v node)"
 DOGEPARTY_SOURCE="${DOGEPARTY_LIB_SOURCE:-$REPO_ROOT/../Dogeparty/dogeparty-lib}"
 ADDRINDEXRS_SOURCE="${ADDRINDEXRS_SOURCE:-$REPO_ROOT/../Dogeparty/addrindexrs-dc}"
-DOGEPARTY_REF="${DOGEPARTY_REF:-3db4a08b12e46e4c523d89340619f18b01a255ec}"
+DOGEPARTY_TAG="v9.62.1"
 
 for command in docker git curl; do
   if ! command -v "$command" >/dev/null 2>&1; then
@@ -25,11 +25,6 @@ if [[ ! -d "$DOGEPARTY_SOURCE" ]]; then
   echo "up.sh: dogeparty-lib source not found at $DOGEPARTY_SOURCE" >&2
   exit 2
 fi
-if ! git -C "$DOGEPARTY_SOURCE" cat-file -e "$DOGEPARTY_REF^{commit}"; then
-  echo "up.sh: dogeparty-lib ref $DOGEPARTY_REF was not found; fetch dogeparty-lib master" >&2
-  exit 2
-fi
-DOGEPARTY_COMMIT="$(git -C "$DOGEPARTY_SOURCE" show -s --format=%H "$DOGEPARTY_REF^{commit}")"
 if [[ ! -d "$ADDRINDEXRS_SOURCE" ]]; then
   echo "up.sh: addrindexrs-dc source not found at $ADDRINDEXRS_SOURCE" >&2
   exit 2
@@ -50,16 +45,13 @@ case "$(docker version --format '{{.Server.Arch}}')" in
     ;;
 esac
 
-echo "Building dogeparty-lib commit $DOGEPARTY_COMMIT"
-git -C "$DOGEPARTY_SOURCE" archive "$DOGEPARTY_COMMIT" | tar -x -C "$build_dir"
+git -C "$DOGEPARTY_SOURCE" archive "$DOGEPARTY_TAG" | tar -x -C "$build_dir"
 docker build \
   --pull \
-  --label "org.partywallet.dogeparty-ref=$DOGEPARTY_COMMIT" \
   --tag partywallet-dogeparty-upstream:9.62.1 \
   --build-arg CLI_BRANCH=master \
   "$build_dir"
 docker build \
-  --label "org.partywallet.dogeparty-ref=$DOGEPARTY_COMMIT" \
   --tag partywallet-dogeparty-regtest:9.62.1 \
   --file "$SCRIPT_DIR/Dockerfile.dogeparty" \
   "$SCRIPT_DIR"
