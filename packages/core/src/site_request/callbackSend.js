@@ -10,6 +10,8 @@ import { callbackBodyFits } from './claim.js';
 import { isLocalhostOrigin } from '../shared/utils/originAutoApprove.js';
 
 export const CALLBACK_TIMEOUT_MS = 10000;
+// PartyWallet fork seam: Encode approved FreeWallet sign-in callbacks without changing JSON delivery.
+export const CALLBACK_FORM_MAX_BYTES = 16384;
 
 export function callbackTarget(url, { developerMode = false } = {}) {
     if (typeof url !== 'string' || url.length > 2048 || url.includes('#')) return null;
@@ -65,6 +67,8 @@ export async function sendCallback(args = {}) {
     const {
         url,
         body,
+        format = 'json',
+        fields,
         developerMode = false,
         tor = false,
         resolve,
@@ -73,12 +77,30 @@ export async function sendCallback(args = {}) {
     const target = callbackTarget(url, { developerMode });
     if (!target) return { sent: false, reason: 'BAD_TARGET' };
 
-    try {
-        if (!callbackBodyFits(body)) {
+    let wireBody;
+    if (format === 'form') {
+        if (!fields || typeof fields !== 'object' || Array.isArray(fields)
+            || Object.keys(fields).length !== 3
+            || !['address', 'message', 'signature'].every((key) => (
+                typeof fields[key] === 'string' && fields[key].length > 0
+            ))) return { sent: false, reason: 'RESULT_TOO_LARGE' };
+        wireBody = new URLSearchParams([
+            ['address', fields.address],
+            ['message', fields.message],
+            ['signature', fields.signature],
+        ]).toString();
+        if (new TextEncoder().encode(wireBody).byteLength > CALLBACK_FORM_MAX_BYTES) {
             return { sent: false, reason: 'RESULT_TOO_LARGE' };
         }
-    } catch {
-        return { sent: false, reason: 'RESULT_TOO_LARGE' };
+    } else {
+        try {
+            if (!callbackBodyFits(body)) {
+                return { sent: false, reason: 'RESULT_TOO_LARGE' };
+            }
+            wireBody = JSON.stringify(body);
+        } catch {
+            return { sent: false, reason: 'RESULT_TOO_LARGE' };
+        }
     }
 
     let address;
@@ -112,14 +134,16 @@ export async function sendCallback(args = {}) {
     }
 
     try {
-        const response = await post({
+        const request = {
             href: target.href,
             address,
-            body: JSON.stringify(body),
+            body: wireBody,
             timeoutMs: CALLBACK_TIMEOUT_MS,
             redirect: 'manual',
             credentials: 'omit',
-        });
+        };
+        if (format === 'form') request.contentType = 'application/x-www-form-urlencoded';
+        const response = await post(request);
         const { status } = response;
         if (status >= 200 && status < 300) return { sent: true, status };
         return { sent: false, reason: 'HTTP_STATUS', status };

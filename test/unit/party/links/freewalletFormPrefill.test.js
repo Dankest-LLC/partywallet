@@ -165,7 +165,7 @@ describe('FreeWallet route safety and replacement', () => {
         });
     });
 
-    it('does not carry icon or callback data into sign form props', () => {
+    it('carries only the validated callback href, while icon stops at the route boundary', () => {
         const routed = route(
             'counterparty:?action=sign&message=login&icon=https%3A%2F%2Fexample.com%2Fi.png&callback=https%3A%2F%2Fexample.com%2Fdone',
         );
@@ -175,7 +175,12 @@ describe('FreeWallet route safety and replacement', () => {
             required: true,
         });
         expect(nextFreewalletFormPrefill(routed, null).props).toEqual({
-            prefill: { message: 'login', address: undefined, chainFamily: 'bitcoin' },
+            prefill: {
+                message: 'login',
+                address: undefined,
+                chainFamily: 'bitcoin',
+                callback: 'https://example.com/done',
+            },
         });
     });
 });

@@ -5,7 +5,8 @@
 /**
  * Convert a shared FreeWallet route into the exact props its destination form
  * accepts. The sequence remounts an already-open form when a newer link arrives.
- * Callback and icon metadata deliberately stop at the route boundary.
+ * Icon metadata deliberately stops at the route boundary. A validated
+ * callback href crosses as inert prefill data for the post-sign seam.
  *
  * @param {Record<string, any> | null} route
  * @param {{ sequence: number } | null} previous
@@ -19,6 +20,9 @@ export function nextFreewalletFormPrefill(route, previous) {
                 message: route.signMessagePrefill.message,
                 address: route.signMessagePrefill.address,
                 chainFamily: route.signMessagePrefill.chainFamily,
+                ...(route.callbackConfirmation?.url
+                    ? { callback: route.callbackConfirmation.url }
+                    : {}),
             },
         };
     } else if (route?.view === 'broadcast' && route.broadcastPrefill) {

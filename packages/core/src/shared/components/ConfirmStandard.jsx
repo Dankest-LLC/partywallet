@@ -271,28 +271,36 @@ export function ConfirmWarningSlot({ warning }) {
  *   approveLoading?: boolean,
  *   approveLabel?: string,
  *   approveSettled?: boolean,
+ *   rejectLabel?: string,
+ *   rejectIcon?: import('react').ReactNode,
+ *   approveIcon?: import('react').ReactNode,
  * }} props
  */
 export function ConfirmButtons({
     onReject, onApprove, rejectDisabled = false, approveLoading = false, approveLabel, approveSettled,
+    rejectLabel, rejectIcon, approveIcon,
 }) {
+    // PartyWallet fork seam: customize callback decisions while preserving every existing default.
     const approve = approveLabel || t('extension.connect.approve');
+    const reject = rejectLabel || t('extension.approval.reject');
     return (
         <div className={styles.buttons} data-testid="confirm-buttons">
             <Button
                 variant="danger"
                 className={styles.button}
                 icon={<Icon.ThumbsDownIcon />}
+                {...(rejectIcon !== undefined ? { icon: rejectIcon } : {})}
                 onClick={onReject}
                 disabled={rejectDisabled}
                 data-testid="confirm-reject"
             >
-                {t('extension.approval.reject')}
+                {reject}
             </Button>
             <Button
                 variant="success"
                 className={styles.button}
                 icon={<Icon.ThumbsUpIcon />}
+                {...(approveIcon !== undefined ? { icon: approveIcon } : {})}
                 onClick={onApprove}
                 loading={approveLoading}
                 data-testid="confirm-approve"
@@ -314,6 +322,7 @@ export function ConfirmButtons({
  */
 export function ConfirmDecisionFooter({
     onReject, onApprove, rejectDisabled = false, approveLoading = false, approveLabel, approveSettled,
+    rejectLabel, rejectIcon, approveIcon,
 }) {
     return (
         <div className={styles.decision} data-testid="confirm-decision">
@@ -324,6 +333,9 @@ export function ConfirmDecisionFooter({
                 approveLoading={approveLoading}
                 approveLabel={approveLabel}
                 approveSettled={approveSettled}
+                rejectLabel={rejectLabel}
+                rejectIcon={rejectIcon}
+                approveIcon={approveIcon}
             />
         </div>
     );
@@ -348,6 +360,7 @@ export function ConfirmDecisionFooter({
  * @param {boolean} [props.preserveFactOrder]             facts already include the address and network in their required order
  * @param {string} [props.information]                  a form's informational note, wrapped in a neutral notice
  * @param {string} [props.messageText]                  the signed message, verbatim
+ * @param {string} [props.messageLabel]                 an alternate label for the verbatim message
  * @param {import('react').ReactNode} [props.children]  what the signer needs: the PSBT panel, the password, the device
  * @param {boolean} [props.checking]                    the network check is still running (when no status is passed)
  * @param {import('../utils/confirmStandardModel.js').ConfirmWarning | null} [props.warning]
@@ -359,7 +372,7 @@ export function ConfirmStandard({
     status = null, statusRef, top = null, mark = null, icon = 'check', name = '', sentence, address = null, chainName = '',
     actionCode = '',
     addressIsSource = false, addressLabel = '', afterAddress = null,
-    facts = [], preserveFactOrder = false, information = '', messageText, children = null,
+    facts = [], preserveFactOrder = false, information = '', messageText, messageLabel, children = null,
     checking = false, warning = null, acknowledged, onAcknowledge, label,
 }) {
     const noteText = String(information || '').trim();
@@ -401,8 +414,9 @@ export function ConfirmStandard({
                 </Notice>
             ) : null}
             {messageText !== undefined ? (
-                <section className={styles.messageBox} aria-label={t('components.confirmActionModal.messageToSign')}>
-                    <p className={styles.messageLabel}>{t('components.confirmActionModal.messageToSign')}</p>
+                // PartyWallet fork seam: name an already-signed callback message without changing signing confirms.
+                <section className={styles.messageBox} aria-label={messageLabel || t('components.confirmActionModal.messageToSign')}>
+                    <p className={styles.messageLabel}>{messageLabel || t('components.confirmActionModal.messageToSign')}</p>
                     <p className={styles.messageText} data-testid="confirm-message-text" dir="auto">{messageText}</p>
                 </section>
             ) : null}

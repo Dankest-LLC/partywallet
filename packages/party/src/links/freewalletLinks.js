@@ -3,6 +3,7 @@
 // PartyWallet fork layer (not part of upstream xchain-wallet).
 
 import { PARTY_ALWAYS_CLAIMED } from './partySchemes.js';
+import { parseFreewalletCallback } from './freewalletCallback.js';
 
 export const freewalletLinkSchemes = Object.freeze(PARTY_ALWAYS_CLAIMED.slice(1));
 
@@ -56,13 +57,7 @@ function parseQuery(query) {
 }
 
 function acceptedCallback(value) {
-    if (!value) return undefined;
-    try {
-        const parsed = new URL(value);
-        return parsed.protocol === 'https:' && parsed.hostname ? value : undefined;
-    } catch {
-        return undefined;
-    }
+    return parseFreewalletCallback(value)?.href;
 }
 
 function optionalField(target, key, value) {

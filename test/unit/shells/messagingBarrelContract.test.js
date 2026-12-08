@@ -81,6 +81,10 @@ const SHELLS = [
 // The transports themselves are re-exported by the barrels. They are the
 // mock, not a helper, so calling one proves nothing about the barrel.
 const TRANSPORT_RE_EXPORTS = new Set(['sendMessage', 'getSessionStatus']);
+// FreeWallet callbacks deliberately use three different transports: web
+// fetches from a lazy chunk, extension hands work to its service worker, and
+// desktop hands work to main for DNS pinning. Focused tests pin each one.
+const SHELL_SPECIFIC_HELPERS = new Set(['sendFreewalletCallback']);
 
 // The five web helpers that call an in-page host function directly instead
 // of naming a message: the web shell IS the host, so `wallet.unlock` and its
@@ -199,6 +203,7 @@ function helpersOf(shell) {
     return Object.keys(shell.mod)
         .filter((k) => typeof shell.mod[k] === 'function')
         .filter((k) => !TRANSPORT_RE_EXPORTS.has(k))
+        .filter((k) => !SHELL_SPECIFIC_HELPERS.has(k))
         .sort();
 }
 

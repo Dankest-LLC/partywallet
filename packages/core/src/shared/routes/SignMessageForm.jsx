@@ -24,7 +24,7 @@
 
 import { isDeviceAddressSource } from '../../schemas/constants.js';
 import { t } from '../../i18n/index.js';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CopyButton, Icon, Input, ListPage, PageHeader, Screen, StatusMessage, Textarea } from '@xchain-wallet/core/ui';
 import { registry as registryLib } from '@xchain-wallet/core';
 // The Wallet Form Standard frame.
@@ -50,6 +50,8 @@ import { readFailureMessage } from '../utils/readFailureMessage.js';
 import { isValidAddressForChain } from '../utils/addressValidation.js';
 import { assertNoDeceptiveCharacters, hasHiddenControls } from '../../flows/signRiskClassifier.js';
 import { SIGN_IN_CHALLENGE_PREFIX } from '../../flows/signFlows.js';
+// PartyWallet fork seam: hold a single-use callback token until its lazy confirmation screen settles.
+import { createPendingFreewalletCallback } from '../../../../party/src/links/freewalletCallback.js';
 import '../../i18n/locales/en/addressPreferences.js';
 import '../../i18n/locales/en/components.js';
 import '../../i18n/locales/en/composeMessage.js';
@@ -60,6 +62,10 @@ import '../../i18n/locales/en/screens/g06.js';
 import '../../i18n/locales/en/screens/pinned19.js';
 
 const chainRegistry = registryLib.defaultRegistry();
+// PartyWallet fork seam: keep the callback review out of shells' initial JavaScript chunk.
+const FreewalletCallbackConfirm = lazy(() => import(
+    '../../../../party/src/links/FreewalletCallbackConfirm.jsx'
+));
 
 /**
  * Why a message cannot be signed, worded for the person typing it, or null
@@ -108,9 +114,10 @@ function prefillChainId(prefill, settings) {
  * @param {object} props
  * @param {string} props.walletId
  * @param {() => void} props.onBack
- * @param {{ message?: string, address?: string, chainFamily?: string }} [props.prefill]
+ * @param {{ message?: string, address?: string, chainFamily?: string, callback?: string }} [props.prefill]
+ * @param {(pending: object | null) => void} [props.onSignInCallbackPending]
  */
-export function SignMessageForm({ walletId, onBack, prefill }) {
+export function SignMessageForm({ walletId, onBack, prefill, onSignInCallbackPending }) {
     const { messaging, shell } = useMessaging();
     const signerReady = useSignerReady(walletId);
     const { settings } = useSettings();
@@ -143,10 +150,30 @@ export function SignMessageForm({ walletId, onBack, prefill }) {
     const [signing, setSigning] = useState(false);
     const [addressPickerOpen, setAddressPickerOpen] = useState(false);
     const [linkAddressRefused, setLinkAddressRefused] = useState(false);
+    // PartyWallet fork seam: keep signed callback data inert until the future confirm screen calls confirm().
+    const [pendingSignInCallback, setPendingSignInCallback] = useState(null);
+    const pendingSignInCallbackRef = useRef(null);
     const pendingRequestRef = useRef(null);
     // Section open state, held above the picker page and the early
     // returns so it survives a trip to the address picker.
     const formSections = useFormSections({ from: false, message: true });
+
+    useEffect(() => {
+        pendingSignInCallbackRef.current = pendingSignInCallback;
+        onSignInCallbackPending?.(pendingSignInCallback);
+    }, [pendingSignInCallback, onSignInCallbackPending]);
+    useEffect(() => () => {
+        pendingSignInCallbackRef.current?.cancel();
+    }, []);
+    const dropPendingSignInCallback = useCallback(() => {
+        setPendingSignInCallback((pending) => {
+            pending?.cancel();
+            return null;
+        });
+    }, []);
+    const clearPendingSignInCallback = useCallback(() => {
+        setPendingSignInCallback(null);
+    }, []);
 
     // §37 / G125: form-draft persistence. Persists chain / address /
     // message; password stays in component state only.
@@ -297,16 +324,28 @@ export function SignMessageForm({ walletId, onBack, prefill }) {
         [addressOptions, addressId],
     );
 
-    function applySigned(result) {
-        setSignature(result?.signature || '');
+    function applySigned(result, signedValues) {
+        const signedSignature = result?.signature || '';
+        setSignature(signedSignature);
         pendingRequestRef.current = null;
         setPassword('');
         setPasswordError(null);
         draft.clear();
         setDraftPending(false);
+        const pending = signedSignature && prefill?.callback
+            ? createPendingFreewalletCallback({
+                callback: prefill.callback,
+                address: signedValues.address,
+                message: signedValues.message,
+                signature: signedSignature,
+                send: messaging.sendFreewalletCallback,
+            })
+            : null;
+        setPendingSignInCallback(pending);
     }
 
     function clearSignature() {
+        dropPendingSignInCallback();
         if (!signature) return;
         setSignature('');
         setDraftPending(true);
@@ -348,16 +387,26 @@ export function SignMessageForm({ walletId, onBack, prefill }) {
             password,
             message,
         });
+        const signedValues = Object.freeze({
+            address: selectedAddress.address,
+            message,
+        });
+        dropPendingSignInCallback();
         pendingRequestRef.current = request;
         setSigning(true);
         void Promise.resolve(messaging.signMessageRequest(request))
-            .then(applySigned)
+            .then((result) => applySigned(result, signedValues))
             .catch((err) => handleSignFailure(err, request))
             .finally(() => setSigning(false));
     }
 
+    const handleBack = useCallback(() => {
+        dropPendingSignInCallback();
+        onBack();
+    }, [dropPendingSignInCallback, onBack]);
+
     const header = (
-        <PageHeader onBack={onBack} backDisabled={signing} title={t("screen.SignMessageForm.signMessage", {}, "Sign Message")} />
+        <PageHeader onBack={handleBack} backDisabled={signing} title={t("screen.SignMessageForm.signMessage", {}, "Sign Message")} />
     );
 
     if (isWatcherMode) {
@@ -529,6 +578,22 @@ export function SignMessageForm({ walletId, onBack, prefill }) {
                 }}
                 onBack={() => setAddressPickerOpen(false)}
             />
+        );
+    }
+
+    if (pendingSignInCallback) {
+        return (
+            <Suspense fallback={null}>
+                {/* PW-089 SIGN-IN CALLBACK CONFIRM SEAM: replace the signed form only while a callback token is pending. */}
+                <FreewalletCallbackConfirm
+                    pending={pendingSignInCallback}
+                    walletId={walletId}
+                    variant={variant}
+                    addressLabel={selectedAddress?.label || ''}
+                    onCancel={dropPendingSignInCallback}
+                    onDone={clearPendingSignInCallback}
+                />
+            </Suspense>
         );
     }
 

@@ -574,6 +574,12 @@ export function signMessageRequest(opts) {
     return /** @type {any} */ (sendMessage('auth.signMessage', opts));
 }
 
+// PartyWallet fork seam: keep the cross-origin callback sender out of the initial web chunk.
+export async function sendFreewalletCallback(opts) {
+    const sender = await import('./freewalletCallbackSender.js');
+    return sender.sendFreewalletCallback(opts);
+}
+
 /**
  * §17.5 / G025: verify a signature against an address. Pure SDK call.
  *

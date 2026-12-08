@@ -668,6 +668,11 @@ export function signMessageRequest(opts) {
     return /** @type {any} */ (sendMessage('auth.signMessage', opts));
 }
 
+// PartyWallet fork seam: hand the callback to the service worker so popup closure cannot cancel it.
+export function sendFreewalletCallback(opts) {
+    return /** @type {any} */ (sendMessage('party.freewalletCallback', opts));
+}
+
 /**
  * §17.5 / G025 : verify a signature against an address.
  *

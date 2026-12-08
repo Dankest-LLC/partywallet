@@ -207,6 +207,25 @@ function siteRequestCommand(message) {
             body: message.request.body,
         };
     }
+    // PartyWallet fork seam: Map validated renderer fields onto main's dedicated form command.
+    if (message.type === 'siteRequest.signinCallback') {
+        assertRecord(message.type, message.request);
+        assertAllowedKeys(message.type, message.request, ['url', 'address', 'message', 'signature']);
+        for (const key of ['url', 'address', 'message', 'signature']) {
+            if (typeof message.request[key] !== 'string' || message.request[key].length === 0) {
+                throw new TypeError(`${message.type}: ${key} must be a non-empty string`);
+            }
+        }
+        return {
+            type: 'signin-callback',
+            url: message.request.url,
+            fields: {
+                address: message.request.address,
+                message: message.request.message,
+                signature: message.request.signature,
+            },
+        };
+    }
     return null;
 }
 

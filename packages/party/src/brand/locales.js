@@ -11,6 +11,27 @@ import {
     PARTY_ORDER_MESSAGES,
 } from './english.js';
 
+const PARTY_SIGN_IN_CALLBACK_MESSAGES = Object.freeze({
+    'party.signInCallback.confirm': 'Confirm',
+    'party.signInCallback.sentence': 'Send sign-in to {host}',
+    'party.signInCallback.sendTo': 'Send to',
+    'party.signInCallback.connection': 'Connection',
+    'party.signInCallback.httpsEncrypted': 'HTTPS, encrypted',
+    'party.signInCallback.address': 'Address',
+    'party.signInCallback.signingWith': 'Signing with',
+    'party.signInCallback.signature': 'Signature',
+    'party.signInCallback.attached': 'Attached',
+    'party.signInCallback.signedMessage': 'Signed message',
+    'party.signInCallback.cancelSendsNothing': 'Cancel sends nothing.',
+    'party.signInCallback.signatureStays': 'The signature stays on this device.',
+    'party.signInCallback.cancel': 'Cancel',
+    'party.signInCallback.send': 'Send',
+    'party.signInCallback.done': 'Done',
+    'party.signInCallback.sent': 'Sent to {host}.',
+    'party.signInCallback.sentUnconfirmed': 'Sent to {host}. The site did not confirm it arrived.',
+    'party.signInCallback.notSent': 'Not sent. {host} could not be reached.',
+});
+
 // PartyWallet fork-only shared surfaces keep their copy outside upstream catalogs.
 export const PARTY_FORK_MESSAGES = Object.freeze({
     ...PARTY_ACTION_MESSAGES,
@@ -18,6 +39,7 @@ export const PARTY_FORK_MESSAGES = Object.freeze({
     ...PARTY_BRANDING_MESSAGES,
     ...PARTY_CONFIRM_MESSAGES,
     ...PARTY_ORDER_MESSAGES,
+    ...PARTY_SIGN_IN_CALLBACK_MESSAGES,
     'party.actions.fairMint': 'Fair mint',
     'party.actions.fairMintDescription': 'Mint from an open Counterparty fair minter.',
     'party.actions.fairMintUnavailable': 'Fair mint is not available on {protocol}.',
@@ -87,6 +109,18 @@ const BRAND_LOCALE_LOADERS = Object.freeze({
 });
 const BRAND_LOCALE_CACHE = new Map();
 
+// English fallback keeps a new security prompt complete while translators catch up.
+function withSignInCallbackFallback(localeMessages) {
+    if (!localeMessages) return localeMessages;
+    return {
+        ...localeMessages,
+        forkMessages: Object.freeze({
+            ...PARTY_SIGN_IN_CALLBACK_MESSAGES,
+            ...(localeMessages.forkMessages || {}),
+        }),
+    };
+}
+
 /** Cache a fork pack that arrived with its upstream locale module. */
 export function registerBrandLocaleMessages(locale, localeMessages) {
     BRAND_LOCALE_CACHE.set(locale, localeMessages);
@@ -105,10 +139,10 @@ export async function loadBrandLocaleMessages(locale) {
         };
     }
     const cached = BRAND_LOCALE_CACHE.get(locale);
-    if (cached) return cached;
+    if (cached) return withSignInCallbackFallback(cached);
     const loader = BRAND_LOCALE_LOADERS[locale];
     if (!loader) return null;
-    return registerBrandLocaleMessages(locale, (await loader()).default);
+    return withSignInCallbackFallback(registerBrandLocaleMessages(locale, (await loader()).default));
 }
 
 export const LOCALIZED_OVERRIDE_KEYS = Object.freeze([

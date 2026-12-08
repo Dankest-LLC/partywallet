@@ -162,7 +162,16 @@ describe('parseFreewalletLink', () => {
 
     it.each([
         'http://example.com/login',
+        'ftp://example.com/login',
         'javascript:alert(1)',
+        'data:text/plain,login',
+        'https://user:pass@example.com/login',
+        'https://example.com/login#done',
+        'https://example.com/a b',
+        'https://example.com/a\tb',
+        'https://example.com/a\\b',
+        'https:///login',
+        `https://example.com/${'a'.repeat(2049)}`,
         '//example.com/login',
         'not a URL',
     ])('drops the non-HTTPS callback %s', (callback) => {

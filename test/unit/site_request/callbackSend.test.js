@@ -89,6 +89,37 @@ describe('buildCallbackBody', () => {
 });
 
 describe('sendCallback', () => {
+    it('serializes the FreeWallet form in fixed order with its own cap', async () => {
+        const { resolve, post } = transport();
+        const fields = { address: 'address value', message: 'a & b', signature: 'sig/value' };
+        await expect(sendCallback({
+            url: 'https://example.com/cb',
+            format: 'form',
+            fields,
+            resolve,
+            post,
+        })).resolves.toEqual({ sent: true, status: 200 });
+        expect(post).toHaveBeenCalledWith({
+            href: 'https://example.com/cb',
+            address: '8.8.8.8',
+            body: 'address=address+value&message=a+%26+b&signature=sig%2Fvalue',
+            contentType: 'application/x-www-form-urlencoded',
+            timeoutMs: CALLBACK_TIMEOUT_MS,
+            redirect: 'manual',
+            credentials: 'omit',
+        });
+
+        const tooLarge = transport();
+        await expect(sendCallback({
+            url: 'https://example.com/cb',
+            format: 'form',
+            fields: { ...fields, message: 'x'.repeat(16384) },
+            ...tooLarge,
+        })).resolves.toEqual({ sent: false, reason: 'RESULT_TOO_LARGE' });
+        expect(tooLarge.resolve).not.toHaveBeenCalled();
+        expect(tooLarge.post).not.toHaveBeenCalled();
+    });
+
     it.each([
         ['credentials', 'https://user:password@example.com/cb'],
         ['a fragment', 'https://example.com/cb#answer'],

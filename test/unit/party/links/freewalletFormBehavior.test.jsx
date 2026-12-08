@@ -36,6 +36,7 @@ function messagingFor() {
         getSettings: vi.fn().mockResolvedValue({ walletMode: 'full', activeNetwork: 'mainnet' }),
         signerReady: vi.fn().mockResolvedValue({ ready: true }),
         signMessageRequest: vi.fn().mockResolvedValue({ signature: 'signed' }),
+        sendFreewalletCallback: vi.fn().mockResolvedValue(undefined),
     };
     return new Proxy(methods, {
         get(target, property) {
@@ -49,13 +50,22 @@ function signProps(link) {
     return nextFreewalletFormPrefill(deepLinkRoute(link, registry), null).props;
 }
 
-function renderSign(link, { messaging = messagingFor(), onBack = vi.fn() } = {}) {
-    render(
+function renderSign(link, {
+    messaging = messagingFor(),
+    onBack = vi.fn(),
+    onSignInCallbackPending = vi.fn(),
+} = {}) {
+    const rendered = render(
         <MessagingProvider shell="web" messaging={messaging}>
-            <SignMessageForm walletId={WALLET_ID} onBack={onBack} {...signProps(link)} />
+            <SignMessageForm
+                walletId={WALLET_ID}
+                onBack={onBack}
+                onSignInCallbackPending={onSignInCallbackPending}
+                {...signProps(link)}
+            />
         </MessagingProvider>,
     );
-    return { messaging, onBack };
+    return { messaging, onBack, onSignInCallbackPending, ...rendered };
 }
 
 afterEach(() => {
@@ -114,11 +124,11 @@ describe('FreeWallet sign link form behavior', () => {
         expect(screen.getByLabelText('Message')).toHaveValue('doge-family');
     });
 
-    it('fills a callback sign link but sends no callback on sign or back', async () => {
+    it('creates an inert pending callback from signed values and drops it on confirm back', async () => {
         const fetchSpy = vi.fn();
         vi.stubGlobal('fetch', fetchSpy);
         const xhrOpen = vi.spyOn(XMLHttpRequest.prototype, 'open');
-        const { messaging, onBack } = renderSign(
+        const { messaging, onBack, onSignInCallbackPending } = renderSign(
             `counterparty:${OWN_ADDRESS}?action=sign&message=callback-message&callback=https%3A%2F%2Fexample.com%2Fdone`,
         );
 
@@ -126,10 +136,65 @@ describe('FreeWallet sign link form behavior', () => {
         await waitFor(() => expect(screen.getByLabelText('Signing address')).toHaveValue(OWN_ADDRESS));
         fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
         await waitFor(() => expect(messaging.signMessageRequest).toHaveBeenCalledTimes(1));
-        fireEvent.click(screen.getByRole('button', { name: 'Back to previous screen' }));
-        expect(onBack).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(onSignInCallbackPending).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                host: 'example.com',
+                address: OWN_ADDRESS,
+                message: 'callback-message',
+                signature: 'signed',
+            }),
+        ));
+        expect(messaging.sendFreewalletCallback).not.toHaveBeenCalled();
+        fireEvent.click(await screen.findByRole('button', { name: 'Back to previous screen' }));
+        expect(onBack).not.toHaveBeenCalled();
+        expect(onSignInCallbackPending).toHaveBeenLastCalledWith(null);
+        expect(screen.getByRole('textbox', { name: 'Signature' })).toHaveTextContent('signed');
+        expect(messaging.sendFreewalletCallback).not.toHaveBeenCalled();
         expect(fetchSpy).not.toHaveBeenCalled();
         expect(xhrOpen).not.toHaveBeenCalled();
+    });
+
+    it('confirm sends the exact address, message, signature, and parsed href once', async () => {
+        const { messaging, onSignInCallbackPending } = renderSign(
+            `counterparty:${OWN_ADDRESS}?action=sign&message=signed+message&callback=https%3A%2F%2FEXAMPLE.com%2Fa%2F..%2Fdone`,
+        );
+        await waitFor(() => expect(screen.getByLabelText('Signing address')).toHaveValue(OWN_ADDRESS));
+        fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
+        await waitFor(() => expect(onSignInCallbackPending).toHaveBeenLastCalledWith(expect.any(Object)));
+        const pending = onSignInCallbackPending.mock.calls.at(-1)[0];
+        await expect(pending.confirm()).resolves.toEqual({ sent: true });
+        expect(messaging.sendFreewalletCallback).toHaveBeenCalledWith({
+            url: 'https://example.com/done',
+            address: OWN_ADDRESS,
+            message: 'signed message',
+            signature: 'signed',
+        });
+        await pending.confirm();
+        expect(messaging.sendFreewalletCallback).toHaveBeenCalledTimes(1);
+    });
+
+    it('invalidates pending callbacks on edit, re-sign, and unmount', async () => {
+        const rendered = renderSign(
+            `counterparty:${OWN_ADDRESS}?action=sign&message=first&callback=https%3A%2F%2Fexample.com%2Fdone`,
+        );
+        await waitFor(() => expect(screen.getByLabelText('Signing address')).toHaveValue(OWN_ADDRESS));
+        fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
+        await waitFor(() => expect(rendered.onSignInCallbackPending)
+            .toHaveBeenLastCalledWith(expect.any(Object)));
+        const first = rendered.onSignInCallbackPending.mock.calls.at(-1)[0];
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+        fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'second' } });
+        expect(rendered.onSignInCallbackPending).toHaveBeenLastCalledWith(null);
+        await expect(first.confirm()).resolves.toEqual({ sent: false, reason: 'NOT_CONFIRMED' });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
+        await waitFor(() => expect(rendered.onSignInCallbackPending.mock.calls.at(-1)[0])
+            .toEqual(expect.objectContaining({ message: 'second' })));
+        const second = rendered.onSignInCallbackPending.mock.calls.at(-1)[0];
+        rendered.unmount();
+        await expect(second.confirm()).resolves.toEqual({ sent: false, reason: 'NOT_CONFIRMED' });
+        expect(rendered.messaging.sendFreewalletCallback).not.toHaveBeenCalled();
     });
 });
 

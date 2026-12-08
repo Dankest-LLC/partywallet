@@ -2110,6 +2110,15 @@ export function signMessageRequest(opts) {
     return /** @type {any} */ (sendMessage('auth.signMessage', opts));
 }
 
+// PartyWallet fork seam: route sign-in callbacks through main's DNS-pinned sender.
+// Call the bridge directly (the site-request reply has no MessageHost envelope, which sendMessage would throw on).
+export async function sendFreewalletCallback(opts) {
+    const bridge = /** @type {any} */ (globalThis).xchainWalletBridge;
+    if (!bridge || typeof bridge.sendMessage !== 'function') return { sent: false, reason: 'NO_TRANSPORT' };
+    const { siteCallbackOutcome } = await import('../../party/src/links/freewalletCallback.js');
+    return siteCallbackOutcome(await bridge.sendMessage({ type: 'siteRequest.signinCallback', request: opts }));
+}
+
 /**
  * §17.5 / G025: verify a signature against an address. Pure SDK call.
  *

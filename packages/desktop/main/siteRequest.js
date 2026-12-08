@@ -12,6 +12,8 @@ import { pathToFileURL } from 'node:url';
 import { Agent as UndiciAgent } from 'undici';
 
 import { allowlistedExternalUrl } from './security.js';
+// PartyWallet fork seam: apply the stricter FreeWallet sign-in target rules in main.
+import { parseFreewalletCallback } from '../../party/src/links/freewalletCallback.js';
 
 export const SITE_REQUEST_CHANNEL = 'xchain:site-request';
 
@@ -120,6 +122,8 @@ export async function postSiteCallback(request, options = {}) {
         timeoutMs,
         redirect,
         credentials,
+        // PartyWallet fork seam: Select form encoding only for the sign-in callback command.
+        contentType = 'application/json',
     } = request ?? {};
     const {
         fetchImpl = globalThis.fetch,
@@ -135,6 +139,9 @@ export async function postSiteCallback(request, options = {}) {
     if (redirect !== 'manual' || credentials !== 'omit') {
         throw new TypeError('callback request must disable redirects and credentials');
     }
+    if (!['application/json', 'application/x-www-form-urlencoded'].includes(contentType)) {
+        throw new TypeError('callback content type is unsupported');
+    }
     if (address !== null && typeof address !== 'string') {
         throw new TypeError('callback address must be a string or null');
     }
@@ -143,7 +150,7 @@ export async function postSiteCallback(request, options = {}) {
     try {
         const init = {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers: { 'content-type': contentType },
             body,
             redirect,
             credentials,
@@ -181,6 +188,8 @@ export async function sendSiteCallback(args = {}) {
     const {
         url,
         body,
+        format = 'json',
+        fields,
         developerMode = false,
         tor = false,
         resolve = resolveCallbackHost,
@@ -190,6 +199,8 @@ export async function sendSiteCallback(args = {}) {
     return coreSendCallback({
         url,
         body,
+        format,
+        fields,
         developerMode,
         tor,
         resolve,
@@ -223,7 +234,7 @@ function isCallbackBody(value) {
  * @returns {Promise<object>}
  */
 export async function handleSiteRequestCommand(command, dependencies = {}) {
-    if (!hasOnlyKeys(command, ['type', 'url', 'body'])) {
+    if (!hasOnlyKeys(command, ['type', 'url', 'body', 'fields'])) {
         return { sent: false, reason: 'BAD_REQUEST' };
     }
     if (command.type === 'return' && Object.keys(command).length === 2) {
@@ -240,6 +251,26 @@ export async function handleSiteRequestCommand(command, dependencies = {}) {
             url: command.url,
             body: command.body,
             developerMode: dependencies.developerMode,
+            tor: dependencies.tor,
+            resolve: dependencies.resolve,
+            fetchImpl: dependencies.fetchImpl,
+            dispatcherFactory: dependencies.dispatcherFactory,
+        });
+    }
+    if (command.type === 'signin-callback'
+        && Object.keys(command).length === 3
+        && hasOnlyKeys(command.fields, ['address', 'message', 'signature'])
+        && Object.keys(command.fields).length === 3
+        && ['address', 'message', 'signature'].every((key) => (
+            typeof command.fields[key] === 'string' && command.fields[key].length > 0
+        ))) {
+        const target = parseFreewalletCallback(command.url);
+        if (!target) return { sent: false, reason: 'BAD_REQUEST' };
+        return sendSiteCallback({
+            url: target.href,
+            format: 'form',
+            fields: command.fields,
+            developerMode: false,
             tor: dependencies.tor,
             resolve: dependencies.resolve,
             fetchImpl: dependencies.fetchImpl,

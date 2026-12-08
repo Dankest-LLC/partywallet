@@ -98,15 +98,15 @@ const UPSTREAM_BRANDING_COPY_KEYS = Object.freeze([
 ]);
 
 const DEVELOP_CATALOG_HASHES = Object.freeze({
-    en: 'e3d0fdf8194fb6ef7c18c9a32f927cc785d70276b8f61b487e69967d2b877ea4',
-    ar: '002c7650d8f2343ff06f4722d259b2513829b023825807b4c7e5e94ef964aa2e',
-    es: 'a2ac4440a1694e364a962f5df996ca283019d779d991ea77468b0de580cf7c2b',
-    ja: '0faedad58944107a7d2327f852703cf75a002eb1459388eba55b8ddcab1aa76d',
-    ko: '9ec9d13775968d42673dd8fa887dceb29eaa038188c49640a6f56dfd3eb0d828',
-    'pt-BR': 'e290917ab315b5d46b565da16888399f53409a213ff425e2e30e3b8f806a07a4',
-    'pseudo-rtl': 'a745f88f798028de0ef4e53ad0e022f7a29eaf56bd1e1deaeb555cdc5c0f8dce',
-    ru: '980f8b5e29c225fba137f85c316c155b8dd4bada30493ed65db69756b6230640',
-    'zh-CN': '5d7c0ccd5b946fd326e57895782d14b9c5d78f5ea563e6bc1780f865f518d2bc',
+    en: '025842fd33a4a337ececf5caa8709820ada418c5f9b0be5a104c2f85de990aba',
+    ar: '3191c51a7076d21fcbb68258fecdd0bec84f12f7935278d2c002153722d0abd8',
+    es: '4fba46d51d6d87f4a8fb0c407043609262c24f7a92f5e0fa0cbabcce8d87a14c',
+    ja: 'ed0a0f7fe33f0c85b168e0520b69ccffa7d2c42790ab3c93c2f3d935863ad4d8',
+    ko: '0bcb6f355ec2ec943d6c42c9bada5a8c1bd3d5d427737c449de57749861a03ad',
+    'pt-BR': '6fb823a243c9acd858abffe2f5307832c71a2dfebc062c14a18b574db49a1b2a',
+    'pseudo-rtl': '20913477aa669c52aa204209575eadf2a96763c61ed9ea91b72499e2cd0790f5',
+    ru: 'dafaf29b56b8d2cffe5ca93d65f09ee1080f49a54ede6851b3c6164727b0bc4c',
+    'zh-CN': 'aa46f7fd53237066d24d19c34ff1d8ccf10295582e4b425e2d55b80c8fb608a0',
 });
 
 async function registerBranded(locale, catalog) {

@@ -71,6 +71,15 @@ const SHELL_ONLY = new Map([
     ['reportAutoLock', ['popup', 'desktop']],
 ]);
 
+// Helpers whose shell transport is intentionally different. The exact map
+// keeps any future transport change reviewable instead of disabling parity.
+const SHELL_TYPE_DIVERGENCE = new Map([
+    ['sendFreewalletCallback', new Map([
+        ['popup', 'party.freewalletCallback'],
+        ['desktop', 'siteRequest.signinCallback'],
+    ])],
+]);
+
 /**
  * Every helper a messaging module exports, mapped to its parameter list and
  * to the message type its body sends. Read from source rather than imported:
@@ -178,6 +187,9 @@ for (const name of names) {
         if (type) seen.set(shell, type);
     }
     if (new Set(seen.values()).size > 1) {
+        const allowed = SHELL_TYPE_DIVERGENCE.get(name);
+        if (allowed
+            && JSON.stringify([...allowed]) === JSON.stringify([...seen])) continue;
         divergent.push(`${name}: ${[...seen].map(([s, t]) => `${s} sends '${t}'`).join(', ')}`);
     }
 }

@@ -121,6 +121,20 @@ import { createReleaseFeedHandler } from './releaseFeedFetch.js';
 import { addWatchAddress } from '../../../party/src/watch/addWatchAddress.js';
 // PartyWallet fork seam: recover protocol retry metadata from its wallet-signed queue record.
 import { partyQueuedBroadcastContext } from '../../../party/src/queue/partyQueuedBroadcast.js';
+// PartyWallet fork seam: validate sign-in callbacks again in the privileged background worker.
+import { postFreewalletCallbackForm } from '../../../party/src/links/freewalletCallback.js';
+
+export async function handleFreewalletCallback(
+    request,
+    { fetchImpl = (...args) => globalThis.fetch(...args) } = {},
+) {
+    if (!request || typeof request !== 'object' || Array.isArray(request)
+        || Object.keys(request).length !== 4
+        || !['url', 'address', 'message', 'signature'].every((key) => Object.hasOwn(request, key))) {
+        return { sent: false, reason: 'BAD_REQUEST' };
+    }
+    return postFreewalletCallbackForm(request, fetchImpl);
+}
 
 const {
     importedAddressIdsFor,
@@ -4289,6 +4303,9 @@ export function createBackgroundHost(deps) {
         await reservationLedger.release(req?.id);
         return { ok: true };
     });
+
+    // PartyWallet fork seam: keep this privileged route unreachable from site-origin senders.
+    host.register('party.freewalletCallback', (req) => handleFreewalletCallback(req));
 
     // §17.5 / G025: verify signature. Pure SDK call, no signer / no
     // password. Caller supplies chainId + address + message + signature.

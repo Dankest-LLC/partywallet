@@ -262,7 +262,9 @@ function parseSentTypes(src) {
         .filter((m) => {
             const lineStart = src.lastIndexOf('\n', m.index) + 1;
             const before = src.slice(lineStart, m.index);
-            return !/\bfunction\s*$/.test(before) && !/^\s*\/\//.test(before);
+            return !/\bfunction\s*$/.test(before)
+                && !/^\s*\/\//.test(before)
+                && !/\bbridge\.$/.test(before);
         })
         .map((m) => m[0]);
     return { literal, computed };
@@ -284,10 +286,12 @@ function makeFullHost() {
 }
 
 describe('client message types against the host route table', () => {
+    const DESKTOP_MAIN_MESSAGE_TYPES = new Set(['siteRequest.signinCallback']);
     it('detects a real computed send while ignoring declarations and // comments', () => {
         const { computed } = parseSentTypes([
             'export async function sendMessage(type, request) {}',
             '// `sendMessage(type, request)` documents the transport',
+            'bridge.sendMessage({ type: "main-only" });',
             'sendMessage(type, req);',
         ].join('\n'));
 
@@ -318,6 +322,9 @@ describe('client message types against the host route table', () => {
             for (const type of new Set(literal)) {
                 // MessageHost.handle answers the encoder-input release itself, ahead of the route table.
                 if (type === RELEASE_ENCODER_INPUTS_TYPE) continue;
+                // Desktop preload diverts these to the fixed site-request IPC channel before MessageHost.
+                if (file === 'packages/desktop/renderer/messaging.js'
+                    && DESKTOP_MAIN_MESSAGE_TYPES.has(type)) continue;
                 if (registered.has(type) || (preHost && PRE_HOST_MESSAGE_TYPES.has(type))) continue;
                 unrouted.push(`${file} -> '${type}'`);
             }

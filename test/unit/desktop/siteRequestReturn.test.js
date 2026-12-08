@@ -161,6 +161,15 @@ describe('desktop site request preload channel', () => {
             type: 'siteRequest.callback',
             request: { url: 'https://callback.example/result', body },
         });
+        await bridge.sendMessage({
+            type: 'siteRequest.signinCallback',
+            request: {
+                url: 'https://callback.example/signin',
+                address: 'address',
+                message: 'message',
+                signature: 'signature',
+            },
+        });
 
         expect(ipcRenderer.invoke.mock.calls).toEqual([
             [SITE_REQUEST_CHANNEL, { type: 'return', url: 'https://app.example/#xchain=A' }],
@@ -168,6 +177,11 @@ describe('desktop site request preload channel', () => {
                 type: 'callback',
                 url: 'https://callback.example/result',
                 body,
+            }],
+            [SITE_REQUEST_CHANNEL, {
+                type: 'signin-callback',
+                url: 'https://callback.example/signin',
+                fields: { address: 'address', message: 'message', signature: 'signature' },
             }],
         ]);
     });
@@ -223,6 +237,15 @@ describe('desktop site request preload channel', () => {
         expect(() => bridge.sendMessage({
             type: 'siteRequest.callback',
             request: { url: 'https://callback.example', body: {}, extra: true },
+        })).toThrow(TypeError);
+        expect(() => bridge.sendMessage({
+            type: 'siteRequest.signinCallback',
+            request: {
+                url: 'https://callback.example',
+                address: 'address',
+                message: 'message',
+                signature: '',
+            },
         })).toThrow(TypeError);
         expect(ipcRenderer.invoke).not.toHaveBeenCalled();
 
