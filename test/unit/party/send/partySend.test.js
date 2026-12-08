@@ -258,6 +258,40 @@ describe('PartyWallet Send protocol compose requests', () => {
             .toBe('Destination is not valid for this action Nothing was signed.');
     });
 
+    it('replaces the Dogeparty empty sweep index error with the established refusal', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => json({
+            jsonrpc: '2.0',
+            id: 'fixture',
+            error: { code: -32000, message: 'list index out of range' },
+        })));
+        const sdk = createPartySdkFactory(LocalXChainSDK)({
+            network: 'dogecoin-testnet',
+            explorerUrl: 'https://dogeparty.example/rpc',
+        });
+
+        const error = await sdk.party.composeAction('sweep', {
+            actionData: {
+                action: 'SWEEP',
+                params: {
+                    DESTINATION: DOGE_DESTINATION,
+                    BALANCES: '1',
+                    OWNERSHIPS: '1',
+                },
+            },
+            sourceAddress: DOGE_SOURCE,
+            publicKey: PUBLIC_KEY,
+            change: DOGE_SOURCE,
+            feePerKb: 1000,
+        }).catch((caught) => caught);
+
+        expect(error).toMatchObject({
+            name: 'ApproveRefusalError',
+            message: 'address has no balances or asset ownerships to sweep',
+        });
+        expect(submitFailureMessage(error, { verb: 'sweep' }))
+            .toBe('address has no balances or asset ownerships to sweep Nothing was signed.');
+    });
+
     it('routes the confirm composer directly to the PartyWallet protocol service', async () => {
         const requests = [];
         const sdk = counterpartySdk(requests);

@@ -418,7 +418,7 @@ function approveRefusal(message, cause) {
     return refusal;
 }
 
-function composeRefusal(error) {
+function composeRefusal(error, method) {
     const status = Number(error?.status);
     const counterpartyRefusal = error?.name === 'CounterpartyComposeError'
         && Number.isInteger(status) && status >= 400 && status < 500;
@@ -427,6 +427,13 @@ function composeRefusal(error) {
     if (!counterpartyRefusal && !dogepartyRefusal) return error;
     const message = String(error.message || '').trim();
     if (!message) return error;
+    if (dogepartyRefusal && method === 'sweep'
+        && normalizeComposeErrorMessage(message) === 'list index out of range') {
+        return approveRefusal(
+            'address has no balances or asset ownerships to sweep',
+            error,
+        );
+    }
     if (/\bno (?:spendable )?(?:utxos?|unspent (?:transaction )?outputs?)\b|\binsufficient doge\b/i.test(message)) {
         const ticker = counterpartyRefusal ? 'BTC' : 'DOGE';
         return approveRefusal(t(
@@ -634,7 +641,7 @@ export function createPartySendService({ config, query, customServer, broadcastS
             try {
                 composed = await client[method](request);
             } catch (error) {
-                throw composeRefusal(error);
+                throw composeRefusal(error, method);
             }
         }
         const psbt = await hydratedPsbt(composed, {
