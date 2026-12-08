@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { selectFastTests } from './ci_fast_select.js';
+import { partyForkSmokeReason, runPlan, selectFastTests } from './ci_fast_select.js';
 
 function select(changed, tests = []) {
     return selectFastTests(changed, {
@@ -25,6 +25,32 @@ test('selects only a changed test file', () => {
     const plan = select([changed], [changed, other]);
     assert.equal(plan.consensus, false);
     assert.deepEqual(plan.tests, [{ group: 'unit', file: changed }]);
+});
+
+test('matches the full runner fork smoke catalog', () => {
+    assert.match(
+        partyForkSmokeReason('test/smoke/core/action-decoder.smoke.js'),
+        /PartyWallet omits Litecoin/,
+    );
+    assert.match(
+        partyForkSmokeReason('test/smoke/actions/sleep-form.smoke.js'),
+        /omits pause-token controls/,
+    );
+    assert.equal(partyForkSmokeReason('test/smoke/ui/sign-message.smoke.js'), '');
+});
+
+test('skips a cataloged fork smoke in the changed-test runner', () => {
+    const lines = [];
+    const originalLog = console.log;
+    try {
+        console.log = (...args) => lines.push(args.join(' '));
+        assert.equal(runPlan({
+            tests: [{ group: 'smoke', file: 'test/smoke/core/action-decoder.smoke.js' }],
+        }), 0);
+    } finally {
+        console.log = originalLog;
+    }
+    assert.match(lines.join('\n'), /^SKIP test\/smoke\/core\/action-decoder\.smoke\.js:/);
 });
 
 test('widens every wallet consensus prefix', () => {

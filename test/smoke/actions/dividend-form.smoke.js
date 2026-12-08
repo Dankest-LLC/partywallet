@@ -47,6 +47,8 @@ import { withEnglishCopy } from '../_localized-source.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const wsRoot = join(here, '..', '..', '..');
+// PartyWallet fork seam: follow web action wiring into its lazy wrapper.
+const webActionsMenuSrc = readFileSync(join(wsRoot, 'packages', 'web', 'src', 'WebActionsMenu.jsx'), 'utf8');
 const core = join(wsRoot, 'packages', 'core');
 const ext = join(wsRoot, 'packages', 'extension');
 const web = join(wsRoot, 'packages', 'web');
@@ -325,18 +327,22 @@ for (const [shell, appPath] of [
     ['desktop', join(desktop, 'renderer', 'App.jsx')],
 ]) {
     const app = readFileSync(appPath, 'utf8');
+    const actionMenu = shell === 'web' ? webActionsMenuSrc : app;
     assert.ok(app.includes('DividendForm'), `${shell} App.jsx imports DividendForm`);
     assert.ok(
         app.includes("'dividend'"),
         `${shell} App.jsx tracks the dividend sub-route`,
     );
     assert.ok(
-        surfacesEntry(app, 'dividend', 'Pay dividend'),
-        `${shell} App.jsx registers the Pay dividend entry`,
+        surfacesEntry(actionMenu, 'dividend', 'Pay dividend'),
+        `${shell} action menu registers the Pay dividend entry`,
     );
     assert.ok(
-        /onPayDividend:\s*\(\)\s*=>\s*setUnlockedView\('dividend'\)/.test(app),
-        `${shell} App.jsx wires onPayDividend to the dividend sub-route`,
+        shell === 'web'
+            ? /onPayDividend:\s*'dividend'/.test(actionMenu)
+                && /onNavigate=\{setUnlockedView\}/.test(app)
+            : /onPayDividend:\s*\(\)\s*=>\s*setUnlockedView\('dividend'\)/.test(app),
+        `${shell} action menu wires onPayDividend to the dividend sub-route`,
     );
 }
 

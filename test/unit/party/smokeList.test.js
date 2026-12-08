@@ -14,7 +14,7 @@ describe('PartyWallet smoke difference catalog', () => {
     it('keeps every fork smoke named, reasoned, unique, and present', () => {
         const files = PARTY_FORK_SMOKES.map(({ file }) => file);
 
-        expect(PARTY_FORK_SMOKES).toHaveLength(51);
+        expect(PARTY_FORK_SMOKES).toHaveLength(52);
         expect(new Set(files).size).toBe(files.length);
         for (const { file, reason } of PARTY_FORK_SMOKES) {
             expect(file).toMatch(/^[^/]+(?:\/[^/]+)*\.smoke\.js$/);

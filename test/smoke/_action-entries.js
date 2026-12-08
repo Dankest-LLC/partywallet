@@ -34,6 +34,8 @@ export const ACTION_ENTRIES_PATH = fileURLToPath(
 export const actionEntriesSrc = readFileSync(ACTION_ENTRIES_PATH, 'utf8');
 
 const ENGLISH_NAMESPACE_PATHS = [
+    // PartyWallet fork seam: read fork-only action labels from the registered English catalog.
+    '../../packages/party/src/brand/locales.js',
     '../../packages/core/src/i18n/locales/en/actionsMenu.js',
     '../../packages/core/src/i18n/locales/en/home.js',
     '../../packages/core/src/i18n/locales/en/issue.js',

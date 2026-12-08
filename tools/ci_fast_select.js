@@ -15,6 +15,16 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { smokeEnv, smokeNodeArgs } from '../test/smoke/_smoke-launch.js';
+// PartyWallet fork seam: match changed-test smoke skips to the full smoke runner.
+import { PARTY_FORK_SMOKES } from '../test/smoke/party-fork-smokes.js';
+
+const PARTY_FORK_SMOKE_REASONS = new Map(
+    PARTY_FORK_SMOKES.map(({ file, reason }) => [`test/smoke/${file}`, reason]),
+);
+
+export function partyForkSmokeReason(file) {
+    return PARTY_FORK_SMOKE_REASONS.get(file) || '';
+}
 
 const CONSENSUS = [
     'src/consensus/',
@@ -180,7 +190,7 @@ function printPlan(plan) {
     for (const selectedTest of plan.tests) console.log(`test ${selectedTest.group} ${selectedTest.file}`);
 }
 
-function runPlan(plan) {
+export function runPlan(plan) {
     if (!plan.tests.length) {
         console.log('ci:fast: no test maps to this push');
         return 0;
@@ -198,6 +208,11 @@ function runPlan(plan) {
             if (result.status !== 0) failed = true;
         } else {
             for (const file of files) {
+                const partyForkReason = partyForkSmokeReason(file);
+                if (partyForkReason) {
+                    console.log(`SKIP ${file}: ${partyForkReason}`);
+                    continue;
+                }
                 // Same launch as the full smoke runner, English-copy loader included;
                 // a bare `node <smoke>` reads t('key') calls where the smoke expects text.
                 const full = path.resolve(file);

@@ -38,6 +38,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const wsRoot = join(here, '..', '..', '..');
 const core = join(wsRoot, 'packages', 'core');
 const ext = join(wsRoot, 'packages', 'extension');
+// PartyWallet fork seam: follow web action wiring into its lazy wrapper.
+const webActionsMenuSrc = readFileSync(join(wsRoot, 'packages', 'web', 'src', 'WebActionsMenu.jsx'), 'utf8');
 const web = join(wsRoot, 'packages', 'web');
 const sharedRoutes = join(core, 'src', 'shared', 'routes');
 
@@ -198,18 +200,22 @@ for (const [shell, appPath] of [
     ['web', join(web, 'src', 'App.jsx')],
 ]) {
     const app = readFileSync(appPath, 'utf8');
+    const actionMenu = shell === 'web' ? webActionsMenuSrc : app;
     assert.ok(app.includes('DestroyForm'), `${shell} App.jsx imports DestroyForm`);
     assert.ok(
         app.includes("'destroy'"),
         `${shell} App.jsx tracks the destroy sub-route`,
     );
     assert.ok(
-        surfacesEntry(app, 'destroy', 'Destroy'),
-        `${shell} App.jsx registers the destroy entry in buildActionEntries`,
+        surfacesEntry(actionMenu, 'destroy', 'Destroy'),
+        `${shell} action menu registers the destroy entry in buildActionEntries`,
     );
     assert.ok(
-        /onDestroy:\s*\(\)\s*=>\s*setUnlockedView\('destroy'\)/.test(app),
-        `${shell} App.jsx wires onDestroy to the destroy sub-route`,
+        shell === 'web'
+            ? /onDestroy:\s*'destroy'/.test(actionMenu)
+                && /onNavigate=\{setUnlockedView\}/.test(app)
+            : /onDestroy:\s*\(\)\s*=>\s*setUnlockedView\('destroy'\)/.test(app),
+        `${shell} action menu wires onDestroy to the destroy sub-route`,
     );
 }
 

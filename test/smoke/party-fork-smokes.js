@@ -15,6 +15,7 @@ const WIZARD = 'PartyWallet offers only Counterparty and Dogeparty issuance cont
 
 export const PARTY_FORK_SMOKES = Object.freeze([
     { file: 'actions/issue-form.smoke.js', reason: `${WIZARD} It uses protocol-aware ticker validation.` },
+    { file: 'actions/sleep-form.smoke.js', reason: 'PartyWallet omits pause-token controls because its protocol clients do not implement that upstream action.' },
     { file: 'actions/token-wizard-advanced.smoke.js', reason: `${WIZARD} It hides unsupported lock controls.` },
     { file: 'addresses/receive-view.smoke.js', reason: `${LITECOIN} This smoke requests a Litecoin address.` },
     { file: 'audits/android-applinks-verify.smoke.js', reason: `${BRAND} The Android package is io.partywallet.app.` },

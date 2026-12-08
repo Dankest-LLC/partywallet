@@ -39,6 +39,11 @@ const webAppSrc = readFileSync(
     join(wsRoot, 'packages', 'web', 'src', 'App.jsx'),
     'utf8',
 );
+// PartyWallet fork seam: follow web action wiring into its lazy wrapper.
+const webActionsMenuSrc = readFileSync(
+    join(wsRoot, 'packages', 'web', 'src', 'WebActionsMenu.jsx'),
+    'utf8',
+);
 const popupAppSrc = readFileSync(
     join(wsRoot, 'packages', 'extension', 'src', 'popup', 'App.jsx'),
     'utf8',
@@ -140,6 +145,7 @@ for (const [src, name] of [
     [popupAppSrc, 'popup'],
     [desktopAppSrc, 'desktop'],
 ]) {
+    const actionMenuSrc = name === 'web' ? webActionsMenuSrc : src;
     assert.match(
         src,
         /import \{ SignMessageForm \}|const SignMessageForm = lazyRoute\(\(\) => import\('@xchain-wallet\/core\/shared\/routes\/SignMessageForm\.jsx'\)/,
@@ -151,13 +157,18 @@ for (const [src, name] of [
         `${name} App has sign-message branch`,
     );
     assert.match(
-        src,
-        /onSignMessage: \(\) => setUnlockedView\('sign-message'\)/,
-        `${name} App passes onSignMessage to ActionsMenu`,
+        actionMenuSrc,
+        name === 'web'
+            ? /onSignMessage:\s*'sign-message'/
+            : /onSignMessage: \(\) => setUnlockedView\('sign-message'\)/,
+        `${name} action menu maps onSignMessage to the sign-message route`,
     );
+    if (name === 'web') {
+        assert.match(src, /onNavigate=\{setUnlockedView\}/, 'web App delegates action navigation');
+    }
     assert.ok(
-        surfacesEntry(src, 'sign-message', 'Sign message'),
-        `${name} App buildActionEntries lists Sign message entry`,
+        surfacesEntry(actionMenuSrc, 'sign-message', 'Sign message'),
+        `${name} action menu buildActionEntries lists Sign message entry`,
     );
 }
 
