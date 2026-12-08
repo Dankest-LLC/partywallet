@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { colorMixFallback } from './cssFallbacks.js';
 import { deterministicCssModuleOrderPlugin } from './cssDeterminism.js';
+import { partyCjsDevPlugin } from './partyCjsDev.js';
 import react from '@vitejs/plugin-react';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import {
@@ -557,6 +558,7 @@ export default defineConfig({
     },
     plugins: [
         deterministicCssModuleOrderPlugin(),
+        partyCjsDevPlugin(),
         polyfillShimResolver,
         i18nNamespacePlugin,
         initialBundleSizePlugin,
