@@ -11,9 +11,10 @@
 import { test as base, expect } from '@playwright/test';
 import * as chain from './chain.js';
 import * as ui from './ui.js';
+import { TOLERATED } from './tolerated.js';
 import { PORTS, SERVER_ROWS, WALLET_DEFAULT_ORIGINS } from './venue.js';
 
-export { expect, chain, ui };
+export { expect, chain, ui, TOLERATED };
 
 // Visible text no PartyWallet screen may show.
 export const BANNED_TEXT = /x\s?chain|litecoin/i;
@@ -154,8 +155,9 @@ export const DEFAULT_FUNDING = Object.freeze({ btcEach: 1, btcCount: 3, xcp: 3, 
  * Fund this file's key on one protocol's chain and import it into the wallet, once per file.
  * Dogeparty funding runs under the venue lease (PW_REGTEST_XDP_LOCK) so parallel runs stay serial.
  */
-function ensureChain(session, protocol) {
+async function ensureChain(session, protocol) {
     if (!session.protocols[protocol]) throw new Error(`unknown protocol "${protocol}"; use one of ${Object.keys(session.protocols).join(', ')}`);
+    if (protocol === 'dogeparty') await chain.waitDogepartyHealthy();
     if (!session.chainsReady.has(protocol)) {
         const { key, page } = session;
         const f = { ...DEFAULT_FUNDING, ...session.fundingOptions };
@@ -180,22 +182,6 @@ function ensureChain(session, protocol) {
     }
     return session.chainsReady.get(protocol);
 }
-
-/**
- * Named PartyWallet behaviours the suite tolerates instead of failing on, each matched to
- * exact URLs. Every tolerated hit is counted on the test as a "tolerated" annotation.
- */
-export const TOLERATED = Object.freeze([{
-    id: 'PW-PENDING-404',
-    description: 'after a Counterparty broadcast the wallet polls /v2/transactions/<txid>, which 404s until the block is mined, and each 404 logs a console error',
-    match(c, log) {
-        if (!/^Failed to load resource: the server responded with a status of 404\b/.test(c.text)) return false;
-        let u;
-        try { u = new URL(c.url); } catch { return false; }
-        const m = /^\/v2\/transactions\/([0-9a-f]{64})$/.exec(u.pathname);
-        return u.origin === new URL(SERVER_ROWS.counterparty).origin && !!m && log.broadcasts.some((b) => b.txid === m[1]);
-    },
-}]);
 
 function failures(session, since, extra = [], tolerated = {}) {
     const { log } = session;

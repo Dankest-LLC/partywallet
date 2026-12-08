@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createReadOnlyRetryFetch } from '../../../../packages/party/src/sdk/readOnlyRetryFetch.js';
+import { DogepartyQueryClient } from '../../../../packages/protocol-dogeparty/src/query.ts';
 
 function response(status, headers) {
     return new Response(status === 200 ? '{}' : '', { status, headers });
@@ -129,11 +130,142 @@ describe('createReadOnlyRetryFetch', () => {
         expect(sleep).toHaveBeenNthCalledWith(2, 1500, undefined);
     });
 
-    it('never retries a POST', async () => {
+    it('retries a JSON-RPC read POST through an HTTP failure and connection reset', async () => {
+        const reset = new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } });
+        const fetchImpl = vi.fn()
+            .mockResolvedValueOnce(response(502))
+            .mockRejectedValueOnce(reset)
+            .mockResolvedValueOnce(new Response('{"result":["ready"]}', { status: 200 }));
+        const { fetch, sleep } = harness(fetchImpl);
+        const init = {
+            method: 'POST',
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'get_balances', params: {} }),
+        };
+
+        const result = await fetch('https://public.tokenscan.io:4006', init);
+
+        await expect(result.json()).resolves.toEqual({ result: ['ready'] });
+        expect(fetchImpl).toHaveBeenCalledTimes(3);
+        expect(sleep.mock.calls.map(([delay]) => delay)).toEqual([500, 1500]);
+    });
+
+    it('retries getrawtransaction_batch', async () => {
+        const fetchImpl = vi.fn()
+            .mockResolvedValueOnce(response(503))
+            .mockResolvedValueOnce(response(200));
+        const { fetch } = harness(fetchImpl);
+
+        await expect(fetch('https://public.tokenscan.io:4006', {
+            method: 'POST',
+            body: JSON.stringify({
+                jsonrpc: '2.0', id: 1, method: 'getrawtransaction_batch', params: { txhash_list: [] },
+            }),
+        })).resolves.toMatchObject({ status: 200 });
+
+        expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not cache getrawtransaction reads', async () => {
+        const fetchImpl = vi.fn(async () => response(200));
+        const { fetch } = harness(fetchImpl);
+        const init = {
+            method: 'POST',
+            body: JSON.stringify({
+                jsonrpc: '2.0', id: 1, method: 'getrawtransaction', params: { tx_hash: 'ab'.repeat(32) },
+            }),
+        };
+
+        await fetch('https://public.tokenscan.io:4006', init);
+        await fetch('https://public.tokenscan.io:4006', init);
+
+        expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+
+    it('retries getrawtransaction without caching it', async () => {
+        const fetchImpl = vi.fn()
+            .mockResolvedValueOnce(response(503))
+            .mockResolvedValueOnce(response(200));
+        const { fetch, sleep } = harness(fetchImpl);
+
+        await expect(fetch('https://public.tokenscan.io:4006', {
+            method: 'POST',
+            body: JSON.stringify({
+                jsonrpc: '2.0', id: 1, method: 'getrawtransaction', params: { tx_hash: 'ab'.repeat(32) },
+            }),
+        })).resolves.toMatchObject({ status: 200 });
+
+        expect(fetchImpl).toHaveBeenCalledTimes(2);
+        expect(sleep).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails over without retrying a non-final Dogeparty server', async () => {
+        const fetchImpl = vi.fn(async (input) => {
+            if (new URL(String(input)).hostname === 'node-a.example') return response(503);
+            return new Response(JSON.stringify({
+                jsonrpc: '2.0', id: 'reply', result: [{ asset: 'XDP' }],
+            }), { status: 200 });
+        });
+        const { fetch, sleep } = harness(fetchImpl);
+        const client = new DogepartyQueryClient({
+            nodeUrls: ['https://node-a.example', 'https://node-b.example'],
+            explorerUrls: [],
+            nativeBalanceSources: [],
+            fetch,
+        });
+
+        await expect(client.getAssetsInfo({ assets: ['XDP'] }))
+            .resolves.toEqual([{ asset: 'XDP' }]);
+
+        expect(fetchImpl.mock.calls.map(([input]) => new URL(String(input)).hostname))
+            .toEqual(['node-a.example', 'node-b.example']);
+        expect(fetchImpl.mock.calls.every(([, init]) => !Object.prototype.hasOwnProperty.call(
+            init, 'partyWalletNoRetry',
+        ))).toBe(true);
+        expect(sleep).not.toHaveBeenCalled();
+    });
+
+    it('retries the final Dogeparty server', async () => {
+        const fetchImpl = vi.fn()
+            .mockResolvedValueOnce(response(502))
+            .mockResolvedValueOnce(new Response(JSON.stringify({
+                jsonrpc: '2.0', id: 'reply', result: [{ asset: 'XDP' }],
+            }), { status: 200 }));
+        const { fetch, sleep } = harness(fetchImpl);
+        const client = new DogepartyQueryClient({
+            nodeUrls: ['https://node-a.example'],
+            explorerUrls: [],
+            nativeBalanceSources: [],
+            fetch,
+        });
+
+        await expect(client.getAssetsInfo({ assets: ['XDP'] }))
+            .resolves.toEqual([{ asset: 'XDP' }]);
+
+        expect(fetchImpl).toHaveBeenCalledTimes(2);
+        expect(sleep).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['sendrawtransaction', 'create_send'])(
+        'never retries the non-read JSON-RPC method %s',
+        async (method) => {
+            const fetchImpl = vi.fn(async () => response(502));
+            const { fetch, sleep } = harness(fetchImpl);
+
+            await expect(fetch('https://public.tokenscan.io:4006', {
+                method: 'POST',
+                body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: {} }),
+            })).resolves.toMatchObject({ status: 502 });
+
+            expect(fetchImpl).toHaveBeenCalledTimes(1);
+            expect(sleep).not.toHaveBeenCalled();
+        },
+    );
+
+    it('never retries a non-JSON POST', async () => {
         const fetchImpl = vi.fn(async () => response(503));
         const { fetch, sleep } = harness(fetchImpl);
 
-        await expect(fetch('https://public.tokenscan.io:4006', { method: 'POST' }))
+        await expect(fetch('https://public.tokenscan.io:4006', { method: 'POST', body: 'not json' }))
             .resolves.toMatchObject({ status: 503 });
 
         expect(fetchImpl).toHaveBeenCalledTimes(1);
@@ -157,6 +289,19 @@ describe('createReadOnlyRetryFetch', () => {
 
         await expect(fetch('https://dogeparty.tokenscan.io/api/history/DParty'))
             .resolves.toMatchObject({ status: 503 });
+
+        expect(fetchImpl).toHaveBeenCalledTimes(4);
+        expect(sleep.mock.calls.map(([delay]) => delay)).toEqual([500, 1500, 4000]);
+    });
+
+    it('stops a JSON-RPC read POST after three retries', async () => {
+        const fetchImpl = vi.fn(async () => response(503));
+        const { fetch, sleep } = harness(fetchImpl);
+
+        await expect(fetch('https://public.tokenscan.io:4006', {
+            method: 'POST',
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'get_balances', params: {} }),
+        })).resolves.toMatchObject({ status: 503 });
 
         expect(fetchImpl).toHaveBeenCalledTimes(4);
         expect(sleep.mock.calls.map(([delay]) => delay)).toEqual([500, 1500, 4000]);

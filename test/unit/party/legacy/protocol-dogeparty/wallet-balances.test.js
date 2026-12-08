@@ -179,13 +179,24 @@ describe('wallet balances over the Dogeparty query client', () => {
     });
 
     it('surfaces an error entry only when both reads fail', async () => {
-        const ctx = setup({ explorerStatus: 503 });
-        vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: 'down' }, 503)));
-        const failing = createPartySdkFactory(LocalXChainSDK)({ network: CHAIN_ID });
-        ctx.sdkRegistry = { get: () => failing };
-        const entry = await walletEntry(ctx);
-        expect(entry.balances).toBeNull();
-        expect(entry.error).toMatch(/request failed/);
-        await expect(addressShape(ctx)).rejects.toThrow(/request failed/);
+        vi.useFakeTimers();
+        try {
+            const ctx = setup({ explorerStatus: 503 });
+            vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: 'down' }, 503)));
+            const failing = createPartySdkFactory(LocalXChainSDK)({ network: CHAIN_ID });
+            ctx.sdkRegistry = { get: () => failing };
+
+            const entryPromise = walletEntry(ctx);
+            await vi.runAllTimersAsync();
+            const entry = await entryPromise;
+            expect(entry.balances).toBeNull();
+            expect(entry.error).toMatch(/request failed/);
+
+            const rejection = expect(addressShape(ctx)).rejects.toThrow(/request failed/);
+            await vi.runAllTimersAsync();
+            await rejection;
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

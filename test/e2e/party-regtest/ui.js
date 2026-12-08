@@ -6,6 +6,7 @@
 // network and asset pickers, and the confirm screen.
 import { expect } from '@playwright/test';
 import { DEFAULT_PASSWORD, createWallet, unlockedAnyScreen } from '../fixtures/wallet.js';
+import * as chain from './chain.js';
 
 export const COIN_NAME = Object.freeze({ bitcoin: 'Bitcoin', dogecoin: 'Dogecoin' });
 
@@ -207,14 +208,42 @@ export async function openFormAs(page, section, { coin, address, onEmptyState = 
 /** Pick an asset in a form's asset picker (label regex names the picker button). */
 export async function chooseAsset(page, { coin, asset, label = /^Asset: / }) {
     const main = page.getByRole('main');
-    const hero = main.getByRole('button', { name: label }).first();
+    const findHero = () => main.getByRole('button', { name: label }).first();
+    let hero = findHero();
     await expect(hero).toBeVisible({ timeout: 60_000 });
     const want = new RegExp(`^${label.source.replace(/^\^/, '')}${asset} on `);
     if (want.test((await hero.getAttribute('aria-label')) || '')) return;
     await hero.click();
     const shown = asset === 'BTC' ? 'Bitcoin' : asset === 'DOGE' ? 'Dogecoin' : asset;
-    await page.getByRole('button', { name: new RegExp(`^Select ${shown} on ${COIN_NAME[coin]},`) }).first().click();
-    await expect(hero).toHaveAttribute('aria-label', want, { timeout: 15_000 });
+    const findWanted = () => page.getByRole('button', { name: new RegExp(`^Select ${shown} on ${COIN_NAME[coin]},`) }).first();
+    if (coin !== 'dogecoin') {
+        await findWanted().click();
+        await expect(hero).toHaveAttribute('aria-label', want, { timeout: 15_000 });
+        return;
+    }
+    let wanted = findWanted();
+    if (await wanted.waitFor({ state: 'visible', timeout: 20_000 }).then(() => true, () => false)) {
+        await wanted.click();
+        await expect(hero).toHaveAttribute('aria-label', want, { timeout: 15_000 });
+        return;
+    }
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+        console.log(`[party-regtest] PW-072: Dogecoin rows missing from the picker, waiting for Dogeparty and reloading (attempt ${attempt} of 3)`);
+        await page.keyboard.press('Escape');
+        await chain.waitDogepartyHealthy();
+        await page.reload();
+        await unlockIfLocked(page, { waitMs: 60_000 });
+        hero = findHero();
+        await expect(hero).toBeVisible({ timeout: 60_000 });
+        await hero.click();
+        wanted = findWanted();
+        if (await wanted.waitFor({ state: 'visible', timeout: 20_000 }).then(() => true, () => false)) {
+            await wanted.click();
+            await expect(hero).toHaveAttribute('aria-label', want, { timeout: 15_000 });
+            return;
+        }
+    }
+    throw new Error(`PW-072: ${asset} was missing from the Dogecoin asset picker after three recovery attempts`);
 }
 
 /**

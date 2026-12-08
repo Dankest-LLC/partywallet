@@ -14,6 +14,8 @@ import {
 type Fetch = typeof globalThis.fetch;
 type JsonObject = Record<string, unknown>;
 type Network = keyof typeof dogepartyDescriptor.defaultServers;
+// PartyWallet fork seam: Type the local retry-control field without adding an HTTP header.
+type PartyWalletRequestInit = RequestInit & { readonly partyWalletNoRetry?: boolean };
 
 export const EXPLORER_STALE_BLOCKS = 60;
 export const EXPLORER_MAX_PAGES = 20;
@@ -385,7 +387,7 @@ export class DogepartyQueryClient implements QueryClient {
 
   async #json(
     url: string,
-    init?: RequestInit,
+    init?: PartyWalletRequestInit,
     health?: ServerHealth<string>,
     server = url,
   ): Promise<unknown> {
@@ -451,12 +453,15 @@ export class DogepartyQueryClient implements QueryClient {
       method,
       params,
     });
-    for (const url of this.#rpcHealth.order(this.nodeUrls)) {
+    const orderedUrls = this.#rpcHealth.order(this.nodeUrls);
+    for (const [index, url] of orderedUrls.entries()) {
       try {
         const payload = await this.#json(
           url,
           {
             method: "POST",
+            // PartyWallet fork seam: Skip retries when another ordered RPC server can fail over.
+            partyWalletNoRetry: index < orderedUrls.length - 1,
             // PartyWallet fork seam: Keep address-bound RPC reads out of shared browser caches.
             cache: "no-store",
             headers: {

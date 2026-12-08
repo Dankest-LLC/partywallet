@@ -6,6 +6,17 @@ const RETRY_DELAYS_MS = Object.freeze([500, 1500, 4000]);
 const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
 const READ_CACHE_TTL_MS = 5_000;
 
+function isRetryableRpcMethod(method) {
+    return /^get_[a-z0-9_]+$/i.test(method)
+        || method === 'getrawtransaction'
+        || method === 'getrawtransaction_batch';
+}
+
+function isCacheableRpcMethod(method) {
+    return /^get_[a-z0-9_]+$/i.test(method)
+        || method === 'getrawtransaction_batch';
+}
+
 function requestMethod(input, init) {
     if (typeof init?.method === 'string') return init.method.toUpperCase();
     if (typeof Request !== 'undefined' && input instanceof Request) return input.method.toUpperCase();
@@ -21,12 +32,12 @@ function requestUrl(input) {
 function readRequest(input, init) {
     const method = requestMethod(input, init);
     const url = requestUrl(input);
-    if (method === 'GET') return { key: `${method} ${url}`, searchText: url };
+    if (method === 'GET') return { key: `${method} ${url}`, searchText: url, cacheable: true };
     if (method !== 'POST' || typeof init?.body !== 'string') return null;
     try {
         const body = JSON.parse(init.body);
         if (!body || typeof body !== 'object' || Array.isArray(body)
-            || typeof body.method !== 'string' || !/^get_[a-z0-9_]+$/i.test(body.method)) {
+            || typeof body.method !== 'string' || !isRetryableRpcMethod(body.method)) {
             return null;
         }
         const semanticBody = { ...body };
@@ -34,6 +45,7 @@ function readRequest(input, init) {
         return {
             key: `${method} ${url}\n${JSON.stringify(semanticBody)}`,
             searchText: `${url}\n${init.body}`,
+            cacheable: isCacheableRpcMethod(body.method),
         };
     } catch {
         return null;
@@ -90,21 +102,21 @@ export function createReadOnlyRetryFetch(fetchImpl, {
     const cache = new Map();
     const inFlight = new Map();
 
-    const fetchWithRetry = async (input, init) => {
-        if (requestMethod(input, init) !== 'GET') return fetchImpl(input, init);
+    const fetchWithRetry = async (input, init, noRetry = false) => {
         const signal = requestSignal(input, init);
         let lastError;
-        for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+        const maxRetries = noRetry ? 0 : RETRY_DELAYS_MS.length;
+        for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
             if (signal?.aborted) throw abortReason(signal);
             try {
                 const response = await fetchImpl(input, init);
-                if (!RETRYABLE_STATUSES.has(response.status) || attempt === RETRY_DELAYS_MS.length) {
+                if (!RETRYABLE_STATUSES.has(response.status) || attempt === maxRetries) {
                     return response;
                 }
                 const backoff = RETRY_DELAYS_MS[attempt] + Math.floor(random() * 250);
                 await sleep(Math.max(backoff, retryAfterMs(response, now)), signal);
             } catch (error) {
-                if (!(error instanceof TypeError) || attempt === RETRY_DELAYS_MS.length) throw error;
+                if (!(error instanceof TypeError) || attempt === maxRetries) throw error;
                 lastError = error;
                 const backoff = RETRY_DELAYS_MS[attempt] + Math.floor(random() * 250);
                 await sleep(backoff, signal);
@@ -114,10 +126,18 @@ export function createReadOnlyRetryFetch(fetchImpl, {
     };
 
     const readOnlyRetryFetch = (input, init) => {
+        const noRetry = init?.partyWalletNoRetry === true;
+        let forwardedInit = init;
+        if (init && Object.prototype.hasOwnProperty.call(init, 'partyWalletNoRetry')) {
+            const cleanInit = { ...init };
+            delete cleanInit.partyWalletNoRetry;
+            forwardedInit = cleanInit;
+        }
         const read = readRequest(input, init);
-        if (!read) return fetchImpl(input, init);
+        if (!read) return fetchImpl(input, forwardedInit);
         const signal = requestSignal(input, init);
         if (signal?.aborted) return Promise.reject(abortReason(signal));
+        if (!read.cacheable) return fetchWithRetry(input, forwardedInit, noRetry);
 
         const currentTime = now();
         for (const [key, entry] of cache) {
@@ -130,7 +150,7 @@ export function createReadOnlyRetryFetch(fetchImpl, {
         if (pending) return pending.promise.then(copyResponse);
 
         const entry = { promise: null, searchText: read.searchText, invalidated: false };
-        entry.promise = fetchWithRetry(input, init).then((response) => {
+        entry.promise = fetchWithRetry(input, forwardedInit, noRetry).then((response) => {
             if (!entry.invalidated && response?.ok === true && typeof response?.clone === 'function') {
                 cache.set(read.key, {
                     response: response.clone(),

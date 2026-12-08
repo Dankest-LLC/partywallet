@@ -16,6 +16,7 @@ import { ripemd160 } from '@noble/hashes/ripemd160';
 import {
     PORTS, RPC_USER, RPC_PASSWORD, BTC_WALLET, FUNDED_BTC, FUNDED_DOGE, DOGE_BURN,
 } from './venue.js';
+import { createXdpRetry } from './xdpRetry.js';
 
 const b58 = createBase58check(sha256);
 const AUTH = `Basic ${Buffer.from(`${RPC_USER}:${RPC_PASSWORD}`).toString('base64')}`;
@@ -33,9 +34,34 @@ async function post(url, body) {
     });
     const text = await res.text();
     let json;
-    try { json = JSON.parse(text); } catch { throw new Error(`${body.method}: HTTP ${res.status} ${text.slice(0, 300)}`); }
+    try { json = JSON.parse(text); } catch {
+        const error = new Error(`${body.method}: HTTP ${res.status} ${text.slice(0, 300)}`);
+        error.status = res.status;
+        throw error;
+    }
+    if (!res.ok) {
+        const detail = json.error ? ` ${JSON.stringify(json.error).slice(0, 500)}` : '';
+        const error = new Error(`${body.method}: HTTP ${res.status}${detail}`);
+        error.status = res.status;
+        throw error;
+    }
     if (json.error) throw new Error(`${body.method}: ${JSON.stringify(json.error).slice(0, 500)}`);
     return json.result;
+}
+
+const xdpRetry = createXdpRetry({
+    post: (method, params) => post(`http://127.0.0.1:${PORTS.xdpRpc}/rpc/`, {
+        jsonrpc: '2.0', id: 0, method, params,
+    }),
+    sleep,
+    now: Date.now,
+    log: console.log,
+});
+
+function queueXdp(task) {
+    const run = xdpQueue.then(task);
+    xdpQueue = run.catch(() => {});
+    return run;
 }
 
 /** Bitcoin Core RPC on the venue's funded wallet. */
@@ -52,20 +78,11 @@ export async function ensureBtcWallet() {
 export const doge = (method, params = []) => post(`http://127.0.0.1:${PORTS.dogeRpc}/`, { jsonrpc: '1.0', id: 'pw', method, params });
 /** Dogeparty JSON-RPC, one call at a time. */
 export function xdp(method, params = {}) {
-    // Retry the venue's transient "database is locked" (the indexer holds its DB while parsing a block).
-    const once = () => post(`http://127.0.0.1:${PORTS.xdpRpc}/rpc/`, { jsonrpc: '2.0', id: 0, method, params });
-    const attempt = async () => {
-        for (let i = 1; ; i += 1) {
-            try { return await once(); } catch (err) {
-                if (i >= 6 || !/database is locked/.test(err.message)) throw err;
-                console.log(`[party-regtest] Dogeparty ${method}: database is locked, retry ${i} of 5`);
-                await new Promise((r) => setTimeout(r, 2000 * i));
-            }
-        }
-    };
-    const run = xdpQueue.then(attempt);
-    xdpQueue = run.catch(() => {});
-    return run;
+    return queueXdp(() => xdpRetry.call(method, params));
+}
+/** Wait for Dogeparty to answer one health read, one call at a time. */
+export function waitDogepartyHealthy(timeoutMs = 180_000) {
+    return queueXdp(() => xdpRetry.waitHealthy('get_running_info', timeoutMs));
 }
 /** Counterparty v2 REST GET; returns `result`. */
 export async function cp(pathname) {
@@ -151,7 +168,7 @@ export async function waitDogeparty(timeoutMs = 240_000) {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
         const height = await doge('getblockcount');
-        const info = await xdp('get_running_info');
+        const info = await waitDogepartyHealthy(Math.max(0, deadline - Date.now()));
         const indexed = info?.last_block?.block_index ?? -1;
         if (indexed >= height) return height;
         if (Date.now() > deadline) throw new Error(`Dogeparty at ${indexed}, dogecoind at ${height}`);
