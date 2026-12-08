@@ -13,6 +13,7 @@ function stubCaller(tables) {
   const calls = [];
   const call = async (method, params) => {
     calls.push({ method, params });
+    if (method === "get_blocks" && tables.blockError) throw tables.blockError;
     const offset = params.offset ?? 0;
     const limit = params.limit ?? Infinity;
     const table =
@@ -24,7 +25,9 @@ function stubCaller(tables) {
             ? tables.mempool
             : method === "get_asset_info"
               ? tables.assets
-              : undefined;
+              : method === "get_blocks"
+                ? tables.blocks
+                : undefined;
     return (table ?? []).slice(offset, offset + limit);
   };
   return { call, calls };
@@ -112,6 +115,52 @@ describe("nodeHistory", () => {
     const result = await nodeHistory(call, ADDRESS);
     expect(result.confirmed.data.map((row) => row.block_index)).toEqual([300, 200, 100, 50]);
     expect(result.confirmed.data.map((row) => row.direction)).toEqual(["in", "out", "in", "out"]);
+  });
+
+  it.each([3, 30])("uses one bulk block read for %i rows over distinct blocks", async (rowCount) => {
+    const credits = Array.from({ length: rowCount }, (_, index) =>
+      credit({ block_index: 100 + index, event: String(index).padStart(64, "0") }),
+    );
+    const blocks = credits.map((row) => ({
+      block_index: row.block_index,
+      block_time: 1_700_000_000 + row.block_index,
+    }));
+    const { call, calls } = stubCaller({ credits, blocks });
+
+    await nodeHistory(call, ADDRESS);
+
+    const blockReads = calls.filter((entry) => entry.method === "get_blocks");
+    expect(blockReads).toHaveLength(1);
+    expect(blockReads[0].params.block_indexes).toEqual(credits.map((row) => row.block_index));
+  });
+
+  it("adds block time to confirmed rows with deduplicated block indexes", async () => {
+    const { call, calls } = stubCaller({
+      credits: [credit()],
+      debits: [debit({ block_index: 100 })],
+      blocks: [{ block_index: 100, block_time: 1_700_000_100 }],
+    });
+
+    const result = await nodeHistory(call, ADDRESS);
+
+    expect(result.confirmed.data.map((row) => row.timestamp)).toEqual([
+      1_700_000_100,
+      1_700_000_100,
+    ]);
+    const blockRead = calls.find((entry) => entry.method === "get_blocks");
+    expect(blockRead.params).toEqual({ block_indexes: [100] });
+  });
+
+  it("keeps confirmed rows without time when the bulk block read fails", async () => {
+    const { call, calls } = stubCaller({
+      credits: [credit()],
+      blockError: new Error("block lookup unavailable"),
+    });
+
+    const result = await nodeHistory(call, ADDRESS);
+
+    expect(result.confirmed.data[0]).not.toHaveProperty("timestamp");
+    expect(calls.filter((entry) => entry.method === "get_blocks")).toHaveLength(1);
   });
 
   it("maps a mempool row category to tx_type", async () => {

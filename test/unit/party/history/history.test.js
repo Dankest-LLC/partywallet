@@ -9,7 +9,10 @@ import {
     mapCounterpartyHistory,
     mapDogepartyHistory,
 } from '../../../../packages/party/src/sdk/history.js';
-import { normalizeHistoryRow } from '../../../../packages/core/src/shared/utils/historyRow.js';
+import {
+    normalizeHistoryRow,
+    recentActivityEntries,
+} from '../../../../packages/core/src/shared/utils/historyRow.js';
 import {
     applyHistoryFilters,
     classifyEntryAction,
@@ -172,6 +175,37 @@ describe('PartyWallet protocol history', () => {
         const entry = entryOf(row, 'dogecoin-mainnet', address);
 
         expect(classifyEntryAction(entry, new Set([address.toLowerCase()]))).toBe(kind);
+    });
+
+    it('interleaves confirmed Dogeparty and Bitcoin rows by block time', () => {
+        const address = dogepartyReplay.address;
+        const dogeparty = mapDogepartyHistory({ data: [
+            {
+                tx_hash: 'doge-newer',
+                tx_type: 'send',
+                block_index: 5_000_000,
+                timestamp: 300,
+                direction: 'in',
+            },
+            {
+                tx_hash: 'doge-older',
+                tx_type: 'send',
+                block_index: 4_999_999,
+                timestamp: 100,
+                direction: 'in',
+            },
+        ] }, address).map((row) => entryOf(row, 'dogecoin-mainnet', address));
+        const bitcoin = [
+            { action_index: 2, action: 'SEND', block_index: 900_002, timestamp: 400, tx_hash: 'btc-newest' },
+            { action_index: 1, action: 'SEND', block_index: 900_001, timestamp: 200, tx_hash: 'btc-middle' },
+        ].map((row) => entryOf(row, 'bitcoin-mainnet', BTC_ADDRESS));
+
+        expect(recentActivityEntries([...dogeparty, ...bitcoin]).map((row) => row.txHash)).toEqual([
+            'btc-newest',
+            'doge-newer',
+            'btc-middle',
+            'doge-older',
+        ]);
     });
 
     it('maps native BTC payment events when Counterparty provides them', () => {
