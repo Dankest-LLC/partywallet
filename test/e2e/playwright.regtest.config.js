@@ -65,6 +65,8 @@ if (REUSE_BUILD) {
 export default defineConfig({
     testDir: './tests',
     testMatch: '**/*.regtest.spec.js',
+    // PartyWallet's Counterparty and Dogeparty form suite runs under playwright.party-regtest.config.js.
+    testIgnore: ['**/party-regtest/**'],
     outputDir: REUSE_BUILD ? `./test-results-regtest-${PREVIEW_PORT}` : './test-results-regtest',
     fullyParallel: false,
     forbidOnly: !!process.env.CI,
