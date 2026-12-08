@@ -31,7 +31,12 @@ const RESULTS: Record<string, unknown> = {
     },
   ],
   get_asset_info: [{ asset: "PWFIXTURE", asset_longname: null, divisible: false }],
-  get_mempool: [{ tx_hash: PENDING_HASH, category: "sends", timestamp: 1700000000 }],
+  get_mempool: [{
+    bindings: JSON.stringify({ source: ADDRESS }),
+    tx_hash: PENDING_HASH,
+    category: "sends",
+    timestamp: 1700000000,
+  }],
 };
 
 const EXPECTED_CONFIRMED = [

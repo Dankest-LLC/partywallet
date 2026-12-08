@@ -102,6 +102,31 @@ describe('createReadOnlyRetryFetch', () => {
         await Promise.all([first, second]);
     });
 
+    it('bypasses cached and in-flight reads on reload, then caches the fresh response', async () => {
+        let resolveFirst;
+        const fetchImpl = vi.fn()
+            .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
+            .mockResolvedValueOnce(new Response('{"result":"fresh"}', { status: 200 }));
+        const { fetch } = harness(fetchImpl);
+        const rpc = (id, cache) => ({
+            method: 'POST',
+            cache,
+            body: JSON.stringify({
+                jsonrpc: '2.0', id, method: 'get_balances', params: { address: 'party' },
+            }),
+        });
+
+        const stale = fetch('https://public.tokenscan.io:4006/', rpc(1, 'no-store'));
+        const fresh = await fetch('https://public.tokenscan.io:4006/', rpc(2, 'reload'));
+        resolveFirst(new Response('{"result":"stale"}', { status: 200 }));
+        await stale;
+        const cached = await fetch('https://public.tokenscan.io:4006/', rpc(3, 'no-store'));
+
+        await expect(fresh.json()).resolves.toEqual({ result: 'fresh' });
+        await expect(cached.json()).resolves.toEqual({ result: 'fresh' });
+        expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+
     it('invalidates cached reads containing an address', async () => {
         const fetchImpl = vi.fn(async () => response(200));
         const { fetch } = harness(fetchImpl);

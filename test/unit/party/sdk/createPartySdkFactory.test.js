@@ -178,14 +178,24 @@ describe('createPartySdkFactory balance source', () => {
     it('keeps sequential native balance reads bound to the requested address', async () => {
         const watched = 'DLtFm7fnuVFHRWcUTsikccLnTyduWntHdF';
         const selected = 'D94TjC9wrAsRApjpr6v9UjRYKTmmyscKLN';
+        const txid = '34'.repeat(32);
         let cachedResult = null;
         const fetch = vi.fn(async (_input, init) => {
             const body = JSON.parse(String(init?.body));
+            if (body.method === 'getrawtransaction_batch') {
+                return response({
+                    jsonrpc: '2.0',
+                    id: body.id,
+                    result: {
+                        [txid]: { vout: [{ n: 0, scriptPubKey: { addresses: [watched] } }] },
+                    },
+                });
+            }
             if (init?.cache !== 'no-store' && cachedResult !== null) {
                 return response({ jsonrpc: '2.0', id: body.id, result: cachedResult });
             }
             const result = body.params.address === watched
-                ? [{ value: 612_300_000_000, confirmations: 10 }]
+                ? [{ txid, vout: 0, value: 612_300_000_000, confirmations: 10 }]
                 : [];
             if (init?.cache !== 'no-store') cachedResult = result;
             return response({ jsonrpc: '2.0', id: body.id, result });
@@ -199,7 +209,7 @@ describe('createPartySdkFactory balance source', () => {
         await expect(sdk.getAddress(selected)).resolves.toMatchObject({
             balances: { confirmed: '0' },
         });
-        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(fetch).toHaveBeenCalledTimes(3);
     });
 
     it('serves Counterparty order transactions, block matches, and unheld asset lookup', async () => {

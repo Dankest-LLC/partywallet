@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { DogepartyQueryClient } from "../../../packages/protocol-dogeparty/src/query";
 
-const ADDRESS = "nUsedTestnetAddress0000000000000000";
+const ADDRESS = "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi";
 const NODE = "http://127.0.0.1:14000";
 const EXPLORER = "http://127.0.0.1:14100";
 
@@ -39,10 +39,18 @@ function stub(answers: Answers): Stub {
       if (url.includes("/api/mempool/")) return json(answers.mempool ?? { data: [] });
     }
     if (url === NODE && init?.method === "POST") {
-      const body = JSON.parse(String(init.body)) as { method: string; params: unknown };
+      const body = JSON.parse(String(init.body)) as { method: string; params: Record<string, unknown> };
       methods.push(body.method);
-      expect(body.params).toEqual({ address: ADDRESS, unconfirmed: true });
       if (answers.nodeStatus !== undefined) return json({}, answers.nodeStatus);
+      if (body.method === "getrawtransaction_batch") {
+        const txid = (body.params.txhash_list as string[])[0];
+        return json({
+          jsonrpc: "2.0",
+          id: "probe",
+          result: { [txid]: { vout: [{ n: 0, scriptPubKey: { addresses: [ADDRESS] } }] } },
+        });
+      }
+      expect(body.params).toEqual({ address: ADDRESS, unconfirmed: true });
       return json({ jsonrpc: "2.0", id: "probe", result: answers.utxos ?? [] });
     }
     throw new TypeError(`unexpected request ${url}`);
@@ -91,7 +99,7 @@ describe("Dogeparty used-address probe mempool", () => {
       used: true,
       source: "node",
     });
-    expect(methods).toEqual(["get_unspent_txouts"]);
+    expect(methods).toEqual(["get_unspent_txouts", "getrawtransaction_batch"]);
   });
 
 });
@@ -104,7 +112,7 @@ describe("Dogeparty used-address probe explorer failover", () => {
       used: true,
       source: "node",
     });
-    expect(methods).toEqual(["get_unspent_txouts"]);
+    expect(methods).toEqual(["get_unspent_txouts", "getrawtransaction_batch"]);
   });
 
   it("counts an address unused when every list is empty", async () => {

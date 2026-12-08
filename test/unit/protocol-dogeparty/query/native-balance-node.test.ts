@@ -41,9 +41,16 @@ function nodeFetch(result: readonly unknown[]) {
       method: string;
       params: Record<string, unknown>;
     };
-    expect(body.method).toBe("get_unspent_txouts");
-    expect(body.params).toEqual({ address: ADDRESS, unconfirmed: true });
-    return jsonResponse({ jsonrpc: "2.0", id: "1", result });
+    if (body.method === "get_unspent_txouts") {
+      expect(body.params).toEqual({ address: ADDRESS, unconfirmed: true });
+      return jsonResponse({ jsonrpc: "2.0", id: "1", result });
+    }
+    expect(body.method).toBe("getrawtransaction_batch");
+    const transactions = Object.fromEntries((body.params.txhash_list as string[]).map((txid) => {
+      const row = result.find((entry) => (entry as { txid?: string }).txid === txid) as { vout: number };
+      return [txid, { vout: [{ n: row.vout, scriptPubKey: { addresses: [ADDRESS] } }] }];
+    }));
+    return jsonResponse({ jsonrpc: "2.0", id: "1", result: transactions });
   });
 }
 
@@ -77,8 +84,8 @@ describe("Dogeparty native balance from the node", () => {
   it("splits confirmed and unconfirmed outputs", async () => {
     const balance = await testnetClient(
       nodeFetch([
-        { value: 700, confirmations: 3 },
-        { value: 50, confirmations: 0 },
+        { txid: "aa".repeat(32), vout: 0, value: 700, confirmations: 3 },
+        { txid: "bb".repeat(32), vout: 1, value: 50, confirmations: 0 },
       ]),
     ).getNativeBalance({ address: ADDRESS });
 
@@ -91,7 +98,7 @@ describe("Dogeparty native balance from the node", () => {
   });
 
   it("rejects a fractional output value", async () => {
-    const fetch = nodeFetch([{ value: 1.5, confirmations: 2 }]);
+    const fetch = nodeFetch([{ txid: "aa".repeat(32), vout: 0, value: 1.5, confirmations: 2 }]);
 
     await expect(testnetClient(fetch).getNativeBalance({ address: ADDRESS })).rejects.toBeInstanceOf(
       DogepartyQueryError,
@@ -103,8 +110,8 @@ describe("Dogeparty native balance from the node", () => {
 
   it("keeps the default sources on mainnet and calls the node first", async () => {
     const fetch = nodeFetch([
-      { value: 300, confirmations: 2 },
-      { value: 20, confirmations: 0 },
+      { txid: "aa".repeat(32), vout: 0, value: 300, confirmations: 2 },
+      { txid: "bb".repeat(32), vout: 1, value: 20, confirmations: 0 },
     ]);
     const client = new DogepartyQueryClient({ nodeUrls: [NODE], fetch });
 
@@ -117,7 +124,7 @@ describe("Dogeparty native balance from the node", () => {
       source: "dogeparty-node",
       unconfirmedKoinu: "20",
     });
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch.mock.calls.every(([input]) => requestUrl(input).startsWith(NODE))).toBe(true);
   });
 });

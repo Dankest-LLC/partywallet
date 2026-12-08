@@ -26,6 +26,13 @@ function stubNode(tables: Record<string, unknown[]>) {
     const body = JSON.parse(String(init?.body)) as NodeBody & { id: string };
     const table = tables[body.method];
     let result: unknown = body.method === "get_unspent_txouts" ? unspent.response.result : null;
+    if (body.method === "getrawtransaction_batch") {
+      const txids = (body.params as { txhash_list: string[] }).txhash_list;
+      result = Object.fromEntries(txids.map((txid) => {
+        const row = unspent.response.result.find((candidate) => candidate.txid === txid)!;
+        return [txid, { vout: [{ n: row.vout, scriptPubKey: { addresses: [ADDRESS] } }] }];
+      }));
+    }
     if (table) {
       const { limit = table.length, offset = 0 } = body.params;
       result = table.slice(offset, offset + limit);
@@ -112,7 +119,14 @@ describe("node row paging", () => {
               ...template,
               asset: `A${body.params.offset}x${index}`,
             }))
-          : unspent.response.result;
+          : body.method === "get_unspent_txouts"
+            ? unspent.response.result
+            : Object.fromEntries(
+                (body.params as { txhash_list: string[] }).txhash_list.map((txid) => {
+                  const row = unspent.response.result.find((candidate) => candidate.txid === txid)!;
+                  return [txid, { vout: [{ n: row.vout, scriptPubKey: { addresses: [ADDRESS] } }] }];
+                }),
+              );
       return jsonResponse({ jsonrpc: "2.0", id: body.id, result });
     });
     const result = await makeClient(fetch as ReturnType<typeof stubNode>).getBalances({

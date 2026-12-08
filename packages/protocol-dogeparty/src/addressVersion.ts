@@ -29,6 +29,12 @@ function decodeBase58Check(value: string): Uint8Array | null {
   return base58Check(payload) === value ? payload : null;
 }
 
+// PartyWallet fork seam: Expose version-neutral hash160 bytes for crossed-reply checks.
+export function addressHash160(value: string): Uint8Array | null {
+  const payload = decodeBase58Check(value);
+  return payload?.slice(1) ?? null;
+}
+
 function replaceVersion(value: string, from: number, to: number): string {
   const payload = decodeBase58Check(value);
   if (!payload || payload[0] !== from) return value;

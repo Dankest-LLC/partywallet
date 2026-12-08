@@ -24,8 +24,14 @@ const RESULTS: Record<string, unknown> = {
 function makeClient() {
   const fetch = vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body));
+    const result = body.method === "getrawtransaction_batch"
+      ? Object.fromEntries(body.params.txhash_list.map((txid: string) => {
+          const row = unspent.response.result.find((candidate) => candidate.txid === txid)!;
+          return [txid, { vout: [{ n: row.vout, scriptPubKey: { addresses: [ADDRESS] } }] }];
+        }))
+      : RESULTS[body.method] ?? null;
     return new Response(
-      JSON.stringify({ jsonrpc: "2.0", id: body.id, result: RESULTS[body.method] ?? null }),
+      JSON.stringify({ jsonrpc: "2.0", id: body.id, result }),
       { status: 200, headers: { "content-type": "application/json" } },
     );
   });
@@ -89,7 +95,7 @@ describe("Dogeparty query client without an explorer", () => {
       used: true,
       source: "node",
     });
-    expect(methods(fetch)).toEqual(["get_unspent_txouts"]);
+    expect(methods(fetch)).toEqual(["get_unspent_txouts", "getrawtransaction_batch"]);
   });
 
   it("reads network info from get_running_info alone", async () => {

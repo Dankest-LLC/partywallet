@@ -62,7 +62,12 @@ describe('PartyWallet custom protocol servers', () => {
             return json({
                 jsonrpc: '2.0',
                 id: body.id,
-                result: [{ asset: 'XDP', quantity: 250000000, divisible: true }],
+                result: [{
+                    address: 'DPartyFixture',
+                    asset: 'XDP',
+                    quantity: 250000000,
+                    divisible: true,
+                }],
             });
         }));
         const sdk = createPartySdkFactory(LocalXChainSDK)({

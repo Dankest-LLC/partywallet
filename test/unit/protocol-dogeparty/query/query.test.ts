@@ -18,6 +18,7 @@ type ReplayExchange = {
 type ReplayFixture = {
   address: string;
   asset: string;
+  issuer: string;
   exchanges: ReplayExchange[];
 };
 
@@ -153,7 +154,7 @@ describe("DogepartyQueryClient replay", () => {
       description: "PartyWallet Dogeparty fixture",
       divisible: true,
       icon: "PWFIXTURE",
-      issuer: fixture.address,
+      issuer: fixture.issuer,
       iconUrl: `${EXPLORERS[0]}/icon/${fixture.asset}.png`,
     });
     const icon = await harness.client.getAssetIcon({ asset: fixture.asset });
@@ -201,7 +202,7 @@ describe("DogepartyQueryClient replay", () => {
     const harness = client();
 
     await expect(harness.client.getUtxos({ address: fixture.address })).resolves.toEqual([
-      expect.objectContaining({ txid: "utxo-fixture", value: 1_275_000_000 }),
+      expect.objectContaining({ txid: "11".repeat(32), value: 1_275_000_000 }),
     ]);
     await expect(harness.client.getDispensers({ address: fixture.address })).resolves.toEqual([
       expect.objectContaining({ asset: fixture.asset, status: 0 }),

@@ -1,6 +1,6 @@
 import type { ProtocolParams, QueryClient } from "@partywallet/protocol-api";
 
-import { walletToDogepartyAddress } from "./addressVersion.ts";
+import { addressHash160, walletToDogepartyAddress } from "./addressVersion.ts";
 import { dogepartyDescriptor } from "./descriptor.ts";
 import { nodeHistory, type NodeHistory } from "./nodeHistory.ts";
 import { readAllNodeRows } from "./nodeRows.ts";
@@ -12,6 +12,7 @@ import {
 } from "./serverHealth.ts";
 
 type Fetch = typeof globalThis.fetch;
+type AddressInvalidatingFetch = Fetch & { invalidateAddress?: (address: string) => void };
 type JsonObject = Record<string, unknown>;
 type Network = keyof typeof dogepartyDescriptor.defaultServers;
 // PartyWallet fork seam: Type the local retry-control field without adding an HTTP header.
@@ -98,6 +99,52 @@ function trimTrailingSlash(url: string): string {
 
 function normalizeRpcUrl(url: string): string {
   return url.endsWith("/rpc") ? `${url}/` : url;
+}
+
+// PartyWallet fork seam: Select a bounded, representative set of address-index UTXOs.
+function sampledUtxos(result: readonly unknown[]): JsonObject[] | null {
+  if (result.length === 0) return [];
+  const selected: JsonObject[] = [];
+  const txids = new Set<string>();
+  for (const index of [0, Math.floor(result.length / 2), result.length - 1]) {
+    const row = result[index];
+    if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+    const object = row as JsonObject;
+    const txid = object.txid;
+    const vout = object.vout;
+    if (typeof txid !== "string" || !/^[0-9a-f]{64}$/i.test(txid)) return null;
+    if (typeof vout !== "number" || !Number.isSafeInteger(vout) || vout < 0) return null;
+    if (!txids.has(txid)) {
+      txids.add(txid);
+      selected.push(object);
+    }
+  }
+  return selected;
+}
+
+function outputPaysHash160(transaction: unknown, vout: number, expected: Uint8Array): boolean {
+  if (!transaction || typeof transaction !== "object" || Array.isArray(transaction)) return false;
+  const outputs = (transaction as JsonObject).vout;
+  if (!Array.isArray(outputs)) return false;
+  const candidate = outputs.find((output, index) => {
+    if (!output || typeof output !== "object" || Array.isArray(output)) return false;
+    const n = (output as JsonObject).n;
+    return n === vout || (n === undefined && index === vout);
+  });
+  if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return false;
+  const script = (candidate as JsonObject).scriptPubKey;
+  if (!script || typeof script !== "object" || Array.isArray(script)) return false;
+  const scriptObject = script as JsonObject;
+  const hashHex = Array.from(expected, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  if (typeof scriptObject.hex === "string" && scriptObject.hex.toLowerCase() === `76a914${hashHex}88ac`) {
+    return true;
+  }
+  if (!Array.isArray(scriptObject.addresses)) return false;
+  return scriptObject.addresses.some((address) => {
+    if (typeof address !== "string") return false;
+    const actual = addressHash160(address);
+    return actual !== null && actual.every((byte, index) => byte === expected[index]);
+  });
 }
 
 function requiredString(params: ProtocolParams, key: string): string {
@@ -444,6 +491,7 @@ export class DogepartyQueryClient implements QueryClient {
     method: string,
     params: ProtocolParams = {},
     signal?: AbortSignal,
+    fresh = false,
   ): Promise<unknown> {
     if (signal?.aborted) throw abortReason(signal);
     const attempts: string[] = [];
@@ -462,8 +510,8 @@ export class DogepartyQueryClient implements QueryClient {
             method: "POST",
             // PartyWallet fork seam: Skip retries when another ordered RPC server can fail over.
             partyWalletNoRetry: index < orderedUrls.length - 1,
-            // PartyWallet fork seam: Keep address-bound RPC reads out of shared browser caches.
-            cache: "no-store",
+            // PartyWallet fork seam: Bypass local read dedupe when verifying a crossed reply.
+            cache: fresh ? "reload" : "no-store",
             headers: {
               authorization: this.#rpcAuthorization,
               "content-type": "application/json",
@@ -496,8 +544,69 @@ export class DogepartyQueryClient implements QueryClient {
     throw new DogepartyQueryError(`Dogeparty RPC ${method} failed`, attempts);
   }
 
+  // PartyWallet fork seam: Refuse address-index rows that belong to another wallet.
+  async #addressRowsRpc(
+    method: string,
+    params: ProtocolParams,
+    address: string,
+  ): Promise<unknown> {
+    const matches = (result: unknown): boolean => {
+      if (!Array.isArray(result)) return true;
+      return result.every((entry) => {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+        const row = entry as JsonObject;
+        if (method === "get_mempool") {
+          return typeof row.bindings === "string" && row.bindings.includes(address);
+        }
+        return row.address === address;
+      });
+    };
+    let result = await this.#rpc(method, params);
+    if (matches(result)) return result;
+    result = await this.#rpc(method, params, undefined, true);
+    if (matches(result)) return result;
+    (this.#fetch as AddressInvalidatingFetch).invalidateAddress?.(address);
+    throw new DogepartyQueryError(
+      `${method} reply did not match the requested address`,
+    );
+  }
+
+  // PartyWallet fork seam: Verify sampled UTXOs against immutable Core transaction outputs.
+  async #utxosMatchAddress(result: unknown, address: string): Promise<boolean> {
+    if (!Array.isArray(result)) return true;
+    const sampled = sampledUtxos(result);
+    if (sampled === null) return false;
+    if (sampled.length === 0) return true;
+    const expected = addressHash160(address);
+    if (expected === null) return false;
+    const txhashList = sampled.map((row) => row.txid as string);
+    const transactions = await this.#rpc("getrawtransaction_batch", {
+      txhash_list: txhashList,
+      verbose: true,
+      skip_missing: true,
+    });
+    if (!transactions || typeof transactions !== "object" || Array.isArray(transactions)) return false;
+    const byTxid = transactions as JsonObject;
+    return sampled.every((row) => {
+      const txid = row.txid as string;
+      return outputPaysHash160(byTxid[txid] ?? byTxid[txid.toLowerCase()], row.vout as number, expected);
+    });
+  }
+
+  async #addressUtxos(address: string, unconfirmed: unknown): Promise<unknown> {
+    const params = { address, unconfirmed };
+    let result = await this.#rpc("get_unspent_txouts", params);
+    if (await this.#utxosMatchAddress(result, address)) return result;
+    result = await this.#rpc("get_unspent_txouts", params, undefined, true);
+    if (await this.#utxosMatchAddress(result, address)) return result;
+    (this.#fetch as AddressInvalidatingFetch).invalidateAddress?.(address);
+    throw new DogepartyQueryError(
+      "get_unspent_txouts reply did not match the requested address",
+    );
+  }
+
   async #nodeNativeBalance(address: string): Promise<DogepartyBalances["native"]> {
-    const outputs = await this.#rpc("get_unspent_txouts", { address, unconfirmed: true });
+    const outputs = await this.#addressUtxos(address, true);
     if (!Array.isArray(outputs)) {
       throw new DogepartyQueryError("unrecognized unspent output");
     }
@@ -625,12 +734,18 @@ export class DogepartyQueryClient implements QueryClient {
   ): Promise<PagedRows> {
     let result: Awaited<ReturnType<typeof readAllNodeRows>>;
     try {
-      result = await readAllNodeRows(this.#rpc.bind(this), "get_balances", {
-        filters: { field: "address", op: "==", value: address },
-      });
+      result = await readAllNodeRows(
+        (method, params) => this.#addressRowsRpc(method, params, address),
+        "get_balances",
+        { filters: { field: "address", op: "==", value: address } },
+      );
     } catch (error) {
       if (error instanceof TypeError) {
         throw new DogepartyQueryError("get_balances returned an invalid result");
+      }
+      // PartyWallet fork seam: Preserve crossed-reply refusals over explorer fallback context.
+      if (error instanceof DogepartyQueryError && error.message.includes("reply did not match")) {
+        throw error;
       }
       throw explorerError ?? error;
     }
@@ -676,10 +791,20 @@ export class DogepartyQueryClient implements QueryClient {
 
   async #nodeHistory(address: string, explorerError?: DogepartyQueryError): Promise<NodeHistory> {
     try {
-      return await nodeHistory(this.#rpc.bind(this), address);
+      // PartyWallet fork seam: Validate each address-index history page before transforming it.
+      return await nodeHistory((method, params) => {
+        if (method === "get_credits" || method === "get_debits" || method === "get_mempool") {
+          return this.#addressRowsRpc(method, params, address);
+        }
+        return this.#rpc(method, params);
+      }, address);
     } catch (error) {
       if (error instanceof TypeError) {
         throw new DogepartyQueryError("node history returned an invalid result");
+      }
+      // PartyWallet fork seam: Preserve crossed-reply refusals over explorer fallback context.
+      if (error instanceof DogepartyQueryError && error.message.includes("reply did not match")) {
+        throw error;
       }
       throw explorerError ?? error;
     }
@@ -714,7 +839,7 @@ export class DogepartyQueryClient implements QueryClient {
         return { used: true, source: "explorer" };
       }
     }
-    const outputs = await this.#rpc("get_unspent_txouts", { address, unconfirmed: true });
+    const outputs = await this.#addressUtxos(address, true);
     if (!Array.isArray(outputs)) {
       throw new DogepartyQueryError("unrecognized unspent output");
     }
@@ -723,10 +848,7 @@ export class DogepartyQueryClient implements QueryClient {
 
   getUtxos(params: ProtocolParams): Promise<unknown> {
     const address = requiredString(params, "address");
-    return this.#rpc("get_unspent_txouts", {
-      address,
-      unconfirmed: params.unconfirmed ?? true,
-    });
+    return this.#addressUtxos(address, params.unconfirmed ?? true);
   }
 
   async getRawTransaction(params: ProtocolParams): Promise<string> {

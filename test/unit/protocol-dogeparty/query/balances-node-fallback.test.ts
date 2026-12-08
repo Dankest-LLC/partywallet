@@ -28,6 +28,11 @@ function makeFetch(
         ? balanceResult
         : body.method === "get_unspent_txouts"
           ? unspent.response.result
+          : body.method === "getrawtransaction_batch"
+            ? Object.fromEntries(body.params.txhash_list.map((txid: string) => {
+                const row = unspent.response.result.find((candidate) => candidate.txid === txid)!;
+                return [txid, { vout: [{ n: row.vout, scriptPubKey: { addresses: [ADDRESS] } }] }];
+              }))
           : null;
     return jsonResponse({ jsonrpc: "2.0", id: body.id, result });
   });
@@ -77,7 +82,7 @@ describe("getBalances node fallback", () => {
 
   it("keeps a non-divisible quantity as a plain integer and a long name when present", async () => {
     const fetch = makeFetch(async () => jsonResponse({}, 503), [
-      { asset: "A123", asset_longname: "PARENT.child", quantity: 7, divisible: false },
+      { address: ADDRESS, asset: "A123", asset_longname: "PARENT.child", quantity: 7, divisible: false },
     ]);
     const result = await makeClient(fetch).getBalances({ address: ADDRESS });
 

@@ -143,11 +143,19 @@ export function createReadOnlyRetryFetch(fetchImpl, {
         for (const [key, entry] of cache) {
             if (entry.expiresAt <= currentTime) cache.delete(key);
         }
-        const cached = cache.get(read.key);
-        if (cached) return Promise.resolve(copyResponse(cached.response));
+        const fresh = init?.cache === 'reload';
+        if (fresh) {
+            cache.delete(read.key);
+            const stalePending = inFlight.get(read.key);
+            if (stalePending) stalePending.invalidated = true;
+            inFlight.delete(read.key);
+        } else {
+            const cached = cache.get(read.key);
+            if (cached) return Promise.resolve(copyResponse(cached.response));
 
-        const pending = inFlight.get(read.key);
-        if (pending) return pending.promise.then(copyResponse);
+            const pending = inFlight.get(read.key);
+            if (pending) return pending.promise.then(copyResponse);
+        }
 
         const entry = { promise: null, searchText: read.searchText, invalidated: false };
         entry.promise = fetchWithRetry(input, forwardedInit, noRetry).then((response) => {

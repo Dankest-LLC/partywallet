@@ -1,10 +1,11 @@
 {
-  "address": "DJ7zB7DxuQhQw32LtMyN5Lx5B3GFPZmZzA",
+  "address": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
   "asset": "PWFIXTURE",
+  "issuer": "DJ7zB7DxuQhQw32LtMyN5Lx5B3GFPZmZzA",
   "exchanges": [
     {
       "method": "GET",
-      "path": "/api/balances/DJ7zB7DxuQhQw32LtMyN5Lx5B3GFPZmZzA",
+      "path": "/api/balances/nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
       "response": {
         "data": [
           {
@@ -23,7 +24,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/history/DJ7zB7DxuQhQw32LtMyN5Lx5B3GFPZmZzA",
+      "path": "/api/history/nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
       "response": {
         "data": [
           {
@@ -38,7 +39,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/mempool/DJ7zB7DxuQhQw32LtMyN5Lx5B3GFPZmZzA",
+      "path": "/api/mempool/nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
       "response": {
         "data": [
           {
@@ -95,7 +96,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v3/balance/DOGE/DJ7zB7DxuQhQw32LtMyN5Lx5B3GFPZmZzA",
+      "path": "/api/v3/balance/DOGE/nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
       "response": {
         "status": "success",
         "data": {
@@ -128,12 +129,33 @@
         "id": "replayed",
         "result": [
           {
-            "txid": "utxo-fixture",
+            "txid": "1111111111111111111111111111111111111111111111111111111111111111",
             "vout": 1,
             "value": 1275000000,
             "confirmations": 4
           }
         ]
+      }
+    },
+    {
+      "method": "POST",
+      "rpcMethod": "getrawtransaction_batch",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": "replayed",
+        "result": {
+          "1111111111111111111111111111111111111111111111111111111111111111": {
+            "txid": "1111111111111111111111111111111111111111111111111111111111111111",
+            "vout": [
+              {
+                "n": 1,
+                "scriptPubKey": {
+                  "addresses": ["nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi"]
+                }
+              }
+            ]
+          }
+        }
       }
     },
     {
@@ -144,7 +166,7 @@
         "id": "replayed",
         "result": [
           {
-            "source": "DJ7zB7DxuQhQw32LtMyN5Lx5B3GFPZmZzA",
+            "source": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
             "asset": "PWFIXTURE",
             "status": 0,
             "give_remaining": 1000000000
@@ -160,7 +182,7 @@
         "id": "replayed",
         "result": [
           {
-            "source": "DJ7zB7DxuQhQw32LtMyN5Lx5B3GFPZmZzA",
+            "source": "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi",
             "give_asset": "XDP",
             "get_asset": "PWFIXTURE",
             "status": "open"

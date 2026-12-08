@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { DogepartyQueryClient } from "../../../../packages/protocol-dogeparty/src/query";
 
-const ADDRESS = "D8VpjEDHqYPMSvJZKcKrKC7ZocsuJgvC8B";
+const ADDRESS = "nYNyv6Nqr6iegdFkqiv92wXsrS2pwdcVDi";
 const EXPLORERS = ["https://explorer-a.example", "https://explorer-b.example"];
 const NODES = ["https://node-a.example", "https://node-b.example"];
 
@@ -59,14 +59,17 @@ describe("DogepartyQueryClient server health", () => {
       if (url.hostname.startsWith("explorer-")) {
         return jsonResponse({ network_info: { mainnet: { block_height: 100 } } });
       }
-      const body = JSON.parse(String(init?.body)) as { method: string };
+      const body = JSON.parse(String(init?.body)) as { method: string; params: Record<string, unknown> };
       if (url.hostname === "node-a.example" && !nodeAFailed) {
         nodeAFailed = true;
         return jsonResponse({ error: "unavailable" }, 503);
       }
+      const txid = "ab".repeat(32);
       const result = body.method === "get_running_info"
         ? { last_block: { block_index: 100 } }
-        : [{ txid: url.hostname }];
+        : body.method === "getrawtransaction_batch"
+          ? { [txid]: { vout: [{ n: 0, scriptPubKey: { addresses: [ADDRESS] } }] } }
+          : [{ txid, vout: 0 }];
       return jsonResponse({ jsonrpc: "2.0", id: "health", result });
     });
     const client = new DogepartyQueryClient({
@@ -94,7 +97,9 @@ describe("DogepartyQueryClient server health", () => {
       { host: "node-b.example", method: "get_running_info" },
       { host: "node-b.example", method: "fee_per_kb" },
       { host: "node-b.example", method: "get_unspent_txouts" },
+      { host: "node-b.example", method: "getrawtransaction_batch" },
       { host: "node-a.example", method: "get_unspent_txouts" },
+      { host: "node-a.example", method: "getrawtransaction_batch" },
     ]);
   });
 
