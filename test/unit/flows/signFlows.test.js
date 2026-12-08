@@ -80,7 +80,6 @@ describe('signMessageFlow', () => {
     it.each([
         ['a null', 'a\u0000b'],
         ['an escape', 'x\u001b[2Jy'],
-        ['a carriage return', 'line\rover'],
         ['an unpaired surrogate', 'a\ud800b'],
     ])('refuses a message with %s before the signer is called', async (_name, message) => {
         const signer = mockSigner();
@@ -89,6 +88,17 @@ describe('signMessageFlow', () => {
             vault, walletId: 'wallet-1', chainId, path: "m/84'/0'/0'/0/0", message, signer, ...registries,
         })).rejects.toThrow(/control characters/);
         expect(signer.signMessage).not.toHaveBeenCalled();
+    });
+
+    // PartyWallet fork seam: accept visible textarea line endings without altering signed bytes.
+    it('passes carriage returns to the signer unchanged', async () => {
+        const signer = mockSigner();
+        const message = 'line one\r\nline two';
+
+        await expect(signMessageFlow({
+            vault, walletId: 'wallet-1', chainId, path: "m/84'/0'/0'/0/0", message, signer, ...registries,
+        })).resolves.toEqual({ signature: 'signed-message' });
+        expect(signer.signMessage).toHaveBeenCalledWith(expect.objectContaining({ message }));
     });
 
     it.each([

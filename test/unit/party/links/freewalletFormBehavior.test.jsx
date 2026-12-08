@@ -76,6 +76,20 @@ afterEach(() => {
 });
 
 describe('FreeWallet sign link form behavior', () => {
+    it('shows a multiline value and signs the exact CRLF bytes from the link', async () => {
+        const { messaging } = renderSign(
+            `counterparty:${OWN_ADDRESS}?action=sign&message=first%0D%0Asecond`,
+        );
+
+        const field = await screen.findByLabelText('Message');
+        expect(field.value.replace(/\r\n/g, '\n')).toBe('first\nsecond');
+        await waitFor(() => expect(screen.getByLabelText('Signing address')).toHaveValue(OWN_ADDRESS));
+        fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
+        await waitFor(() => expect(messaging.signMessageRequest).toHaveBeenCalledWith(
+            expect.objectContaining({ message: 'first\r\nsecond' }),
+        ));
+    });
+
     it('lets a link prefill beat a saved draft and selects its owned address', async () => {
         localStorage.setItem(`xc:formdraft:sign-message:${WALLET_ID}`, JSON.stringify({
             savedAt: Date.now(),

@@ -78,6 +78,20 @@ it('keeps the web FreeWallet adapter out of the initial bundle', () => {
 });
 
 describe('FreeWallet route safety and replacement', () => {
+    it.each([
+        ['percent-encoded LF', 'first%0Asecond', 'first\nsecond'],
+        ['percent-encoded CRLF', 'first%0D%0Asecond', 'first\r\nsecond'],
+        ['literal LF', 'first\nsecond', 'first\nsecond'],
+        ['edge spaces and breaks trimmed like FreeWallet, internal CRLF and LF kept', '%20%0A%20first%0D%0Asecond%0Athird%20%0D%0A', 'first\r\nsecond\nthird'],
+    ])('keeps %s byte-exact through the sign prefill', (_case, encoded, expected) => {
+        const prefill = nextFreewalletFormPrefill(
+            route(`counterparty:?action=sign&message=${encoded}`),
+            null,
+        );
+
+        expect(prefill.props.prefill.message).toBe(expected);
+    });
+
     it('replaces an earlier form payload and advances the remount sequence', () => {
         const first = nextFreewalletFormPrefill(
             route('counterparty:?action=broadcast&message=first'),

@@ -4,6 +4,7 @@
 
 import { PARTY_ALWAYS_CLAIMED } from './partySchemes.js';
 import { parseFreewalletCallback } from './freewalletCallback.js';
+import { revealHiddenText } from '../../../core/src/shared/utils/textHardening.js';
 
 export const freewalletLinkSchemes = Object.freeze(PARTY_ALWAYS_CLAIMED.slice(1));
 
@@ -18,6 +19,10 @@ const SCHEMES = Object.freeze({
 
 export function freewalletChainFamilyForScheme(scheme) {
     return typeof scheme === 'string' ? SCHEMES[scheme.toLowerCase()] : undefined;
+}
+
+export function hardenFreewalletSignMessage(message) {
+    return revealHiddenText(message, { keepLayout: true });
 }
 
 const BASE58_BODY = '[1-9A-HJ-NP-Za-km-z]';

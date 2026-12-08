@@ -70,10 +70,9 @@ function containsDeceptiveCharacters(value, seen = new Set()) {
     return Object.values(value).some((part) => containsDeceptiveCharacters(part, seen));
 }
 
-// C0 controls other than tab and line feed, DEL, the C1 block and unpaired
-// surrogates. A review page draws none of them, and an unpaired surrogate is
-// signed as U+FFFD, so the signed bytes differ from the characters on screen.
-const HIDDEN_CONTROLS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+// Reject invisible controls and unpaired surrogates that change signed bytes.
+// PartyWallet fork seam: allow textarea line endings to reach message signing unchanged.
+const HIDDEN_CONTROLS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 /** Whether the text holds a control or unpaired surrogate that a review page cannot show. */
 export function hasHiddenControls(value) {

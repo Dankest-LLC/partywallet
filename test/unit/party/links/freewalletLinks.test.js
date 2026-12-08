@@ -139,6 +139,17 @@ describe('parseFreewalletLink', () => {
     });
 
     it.each([
+        ['percent-encoded LF', 'first%0Asecond', 'first\nsecond'],
+        ['percent-encoded CRLF', 'first%0D%0Asecond', 'first\r\nsecond'],
+        ['literal LF', 'first\nsecond', 'first\nsecond'],
+        ['edge spaces and breaks trimmed like FreeWallet, internal CRLF and LF kept', '%20%0A%20first%0D%0Asecond%0Athird%20%0D%0A', 'first\r\nsecond\nthird'],
+    ])('preserves %s in sign messages', (_case, encoded, expected) => {
+        expect(parseFreewalletLink(
+            `counterparty:?action=sign&message=${encoded}`,
+        )).toEqual({ kind: 'sign', message: expected });
+    });
+
+    it.each([
         [null],
         [42],
         [''],

@@ -20,7 +20,6 @@ describe('Sign message refusal wording', () => {
     it.each([
         ['a null', 'a\u0000b'],
         ['an escape', 'x\u001b[2Jy'],
-        ['a carriage return', 'line\rover'],
         ['a backspace', 'a\bb'],
         ['a delete', 'a\u007fb'],
         ['a C1 control', 'a\u009bb'],
@@ -30,8 +29,10 @@ describe('Sign message refusal wording', () => {
         expect(messageRefusalReason(text)).toMatch(/control characters/);
     });
 
-    it('keeps tabs, line feeds and paired surrogates', () => {
+    // PartyWallet fork seam: accept visible textarea line endings without altering signed bytes.
+    it('keeps tabs, line endings and paired surrogates', () => {
         expect(messageRefusalReason('a\tb\nc 🚀')).toBeNull();
+        expect(messageRefusalReason('line one\r\nline two')).toBeNull();
     });
 
     it('names the reserved sign-in prefix', () => {

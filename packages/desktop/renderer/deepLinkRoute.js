@@ -25,6 +25,7 @@ import { parseMultisigSessionLink } from '../../core/src/uri/multisigSessionLink
 import {
     freewalletChainFamilyForScheme,
     freewalletLinkSchemes,
+    hardenFreewalletSignMessage,
     parseFreewalletLink,
 } from '../../party/src/links/freewalletLinks.js';
 import {
@@ -82,9 +83,9 @@ function freewalletRoute(intent, chainRegistry, chainFamily) {
         };
     }
     if (intent.kind === 'sign') {
-        const hardened = hardenUriIntentText({ message: intent.message });
         const signMessagePrefill = {
-            message: hardened.message,
+            // PartyWallet fork seam: preserve reviewed sign-message whitespace exactly.
+            message: hardenFreewalletSignMessage(intent.message),
             address: intent.address,
             icon: intent.icon,
             chainFamily,
