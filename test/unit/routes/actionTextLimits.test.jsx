@@ -57,6 +57,14 @@ function messagingFor(overrides = {}) {
         getSettings: vi.fn().mockResolvedValue({ walletMode: 'full', activeNetwork: 'mainnet' }),
         signerReady: vi.fn().mockResolvedValue({ ready: true }),
         getSignerStatus: vi.fn().mockResolvedValue({ status: 'unlocked' }),
+        getAddressBalances: vi.fn().mockImplementation(async (requestedChainId) => ({
+            native: {
+                tick: requestedChainId === DOGE ? 'DOGE' : 'BTC',
+                quantity: '100000000',
+                divisibility: 8,
+            },
+            tokens: [],
+        })),
         getRecipientPubkey: vi.fn().mockResolvedValue('02' + 'ab'.repeat(32)),
         getTokenInfo: vi.fn().mockResolvedValue({
             tick: 'CALLABLE',

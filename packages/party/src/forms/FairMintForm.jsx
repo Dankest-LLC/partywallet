@@ -20,8 +20,10 @@ import {
 } from '../../../core/src/shared/hooks/useActionConfirmFlow.js';
 import { useMessaging, screenVariantFor } from '../../../core/src/shared/useMessaging.js';
 import { t } from '../../../core/src/i18n/index.js';
+import { tickerForDescriptor } from '../../../core/src/registry/coinTicker.js';
 import { getOpenFairMinters } from '../sdk/fairMinters.js';
 import { actionAvailableOnChain } from '../capabilities/actionCapabilities.js';
+import { useNativeCoinSourceRefusal } from './nativeCoinSourceRefusal.js';
 
 const POSITIVE_DECIMAL = /^\d+(?:\.\d{1,8})?$/;
 
@@ -212,6 +214,14 @@ export function FairMintForm({
     const selectedMinter = minters?.find((row) => fairMinterAsset(row) === selectedAsset) || null;
     const showQuantity = Boolean(selectedMinter && !fairMinterIsFree(selectedMinter));
     const chainAddresses = chainId && addressesByChain ? addressesByChain[chainId] || [] : [];
+    const nativeCoinSourceRefusal = useNativeCoinSourceRefusal({
+        messaging,
+        chainId,
+        fromAddress,
+        addressesByChain,
+        walletMode: isWatcherMode ? 'watcher' : null,
+        nativeTicker: tickerForDescriptor(descriptor),
+    });
 
     async function handleSubmit(event) {
         event.preventDefault();
@@ -227,6 +237,10 @@ export function FairMintForm({
         }
         if (!fromAddress) {
             setFormError('Choose a Counterparty source address.');
+            return;
+        }
+        if (nativeCoinSourceRefusal) {
+            setFormError(nativeCoinSourceRefusal);
             return;
         }
         let actionData;

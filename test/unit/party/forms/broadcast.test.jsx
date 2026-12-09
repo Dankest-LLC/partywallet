@@ -13,9 +13,29 @@ const PROTOCOLS = [
     ['Dogeparty', 'dogecoin-mainnet', 'DLtFm7fnuVFHRWcUTsikccLnTyduWntHdF'],
 ];
 
+const OTHER_ADDRESSES = {
+    'bitcoin-mainnet': '1Donatet2LrNpuWByAnH8gc9Wh9zSzZuLC',
+    'dogecoin-mainnet': 'DDonateSk9p1NNwH4dur1Kev3YvSv349hQ',
+};
+
+function nativeBalance(chainId, quantity) {
+    return {
+        native: {
+            tick: chainId === 'dogecoin-mainnet' ? 'DOGE' : 'BTC',
+            quantity: String(quantity),
+            divisibility: 8,
+        },
+        tokens: [],
+    };
+}
+
 function messagingFor(chainId, address, {
     publicKey = '0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798',
     source: sourceType = 'hd',
+    sourceQuantity = '100000',
+    otherQuantity = null,
+    otherSource = 'hd',
+    balanceReadRejects = false,
 } = {}) {
     const source = {
         id: `${chainId}-source`,
@@ -26,11 +46,22 @@ function messagingFor(chainId, address, {
         signerId: 'software-signer',
         role: 'receive',
     };
+    const other = otherQuantity == null ? null : {
+        ...source,
+        id: `${chainId}-other`,
+        address: OTHER_ADDRESSES[chainId],
+        derivationPath: "m/44'/0'/0'/0/1",
+        source: otherSource,
+    };
     const methods = {
-        getAddressesByChain: vi.fn(async () => ({ [chainId]: [source] })),
+        getAddressesByChain: vi.fn(async () => ({ [chainId]: other ? [source, other] : [source] })),
         getActiveAddresses: vi.fn(async () => ({ [chainId]: source.id })),
         getSettings: vi.fn(async () => ({ walletMode: 'full' })),
         signerReady: vi.fn(async () => ({ ready: true })),
+        getAddressBalances: vi.fn(async (_requestedChainId, requestedAddress) => {
+            if (balanceReadRejects && requestedAddress === address) throw new Error('balance unavailable');
+            return nativeBalance(chainId, requestedAddress === address ? sourceQuantity : otherQuantity);
+        }),
         composeForConfirm: vi.fn(async () => ({
             psbt: 'aa00',
             encoding: 'psbt',
@@ -111,6 +142,68 @@ describe.each(PROTOCOLS)('PartyWallet %s broadcast form', (_name, chainId, addre
                 TIMESTAMP: String(Math.floor(new Date(timestampInput).getTime() / 1000)),
             },
         });
+    });
+
+    it('refuses an empty signing source before compose', async () => {
+        const messaging = renderBroadcast(chainId, address, { sourceQuantity: '0' });
+        fireEvent.change(await screen.findByRole('textbox', { name: 'Message' }), {
+            target: { value: 'No fee coin' },
+        });
+        await waitFor(() => expect(messaging.getAddressBalances).toHaveBeenCalledWith(chainId, address));
+        fireEvent.click(screen.getByRole('button', { name: 'Announce' }));
+
+        expect(await screen.findByText(
+            'This wallet has no funds to send yet. Open Receive to add funds first.',
+        )).toBeInTheDocument();
+        expect(messaging.composeForConfirm).not.toHaveBeenCalled();
+    });
+
+    it('points to another funded address when the signing source is empty', async () => {
+        const messaging = renderBroadcast(chainId, address, {
+            sourceQuantity: '0',
+            otherQuantity: '100000',
+        });
+        fireEvent.change(await screen.findByRole('textbox', { name: 'Message' }), {
+            target: { value: 'Wrong source' },
+        });
+        await waitFor(() => expect(messaging.getAddressBalances).toHaveBeenCalledTimes(2));
+        fireEvent.click(screen.getByRole('button', { name: 'Announce' }));
+
+        const ticker = chainId === 'dogecoin-mainnet' ? 'DOGE' : 'BTC';
+        expect(await screen.findByText(
+            `This address holds no ${ticker}. A send spends from one address, not from the whole wallet, so pick the address that holds it in the From field above.`,
+        )).toBeInTheDocument();
+        expect(messaging.composeForConfirm).not.toHaveBeenCalled();
+    });
+
+    it('ignores a funded watch-only address when the signing source is empty', async () => {
+        const messaging = renderBroadcast(chainId, address, {
+            sourceQuantity: '0',
+            otherQuantity: '100000',
+            otherSource: 'watch-only',
+        });
+        fireEvent.change(await screen.findByRole('textbox', { name: 'Message' }), {
+            target: { value: 'Watched funds cannot pay the fee' },
+        });
+        await waitFor(() => expect(messaging.getAddressBalances).toHaveBeenCalledWith(chainId, address));
+        fireEvent.click(screen.getByRole('button', { name: 'Announce' }));
+
+        expect(await screen.findByText(
+            'This wallet has no funds to send yet. Open Receive to add funds first.',
+        )).toBeInTheDocument();
+        expect(messaging.getAddressBalances).not.toHaveBeenCalledWith(chainId, OTHER_ADDRESSES[chainId]);
+        expect(messaging.composeForConfirm).not.toHaveBeenCalled();
+    });
+
+    it('does not block compose when the source balance read fails', async () => {
+        const messaging = renderBroadcast(chainId, address, { balanceReadRejects: true });
+        fireEvent.change(await screen.findByRole('textbox', { name: 'Message' }), {
+            target: { value: 'Read failure is non-blocking' },
+        });
+        await waitFor(() => expect(messaging.getAddressBalances).toHaveBeenCalledWith(chainId, address));
+        fireEvent.click(screen.getByRole('button', { name: 'Announce' }));
+
+        await waitFor(() => expect(messaging.composeForConfirm).toHaveBeenCalledTimes(1));
     });
 });
 

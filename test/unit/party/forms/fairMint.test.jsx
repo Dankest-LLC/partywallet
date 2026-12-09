@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MessagingProvider } from '../../../../packages/core/src/shared/MessagingProvider.jsx';
 import {
     FairMintForm,
@@ -31,11 +31,35 @@ const DOGE_SOURCE = {
     signerId: 'software-signer',
 };
 
+const BTC_OTHER = {
+    ...BTC_SOURCE,
+    id: 'btc-other',
+    address: '1Donatet2LrNpuWByAnH8gc9Wh9zSzZuLC',
+    derivationPath: "m/84'/0'/0'/0/1",
+};
+
+const BTC_WATCH_ONLY = {
+    ...BTC_OTHER,
+    id: 'btc-watch-only',
+    source: 'watch-only',
+    signerId: null,
+};
+
 const MINTERS = [
     { asset: 'PAID', status: 'open', price: '1.25' },
     { asset: 'FREE', status: 'open', price: '0' },
     { asset: 'CLOSED', status: 'closed', price: '2' },
 ];
+
+function deferred() {
+    let resolve;
+    let reject;
+    const promise = new Promise((resolvePromise, rejectPromise) => {
+        resolve = resolvePromise;
+        reject = rejectPromise;
+    });
+    return { promise, resolve, reject };
+}
 
 function makeMessaging(overrides = {}) {
     return {
@@ -47,6 +71,10 @@ function makeMessaging(overrides = {}) {
         getSettings: vi.fn().mockResolvedValue({}),
         listWallets: vi.fn().mockResolvedValue([{ id: 'wallet-1', walletMode: 'full' }]),
         signerReady: vi.fn().mockResolvedValue({ ready: true }),
+        getAddressBalances: vi.fn().mockResolvedValue({
+            native: { tick: 'BTC', quantity: '100000', divisibility: 8 },
+            tokens: [],
+        }),
         getOpenFairMinters: vi.fn().mockResolvedValue({ result: MINTERS }),
         ...overrides,
     };
@@ -169,6 +197,130 @@ describe('PartyWallet fair mint form', () => {
             action: 'FAIRMINT',
             params: { VERSION: '0', TICK: 'FREE' },
         });
+    });
+
+    it('refuses an empty signing source before composing', async () => {
+        const onSubmitAction = vi.fn();
+        const balanceRead = deferred();
+        const { messaging } = mountFairMint(onSubmitAction, {
+            getAddressBalances: vi.fn(() => balanceRead.promise),
+        });
+
+        await screen.findByRole('button', { name: 'Fair Mint' });
+        await waitFor(() => expect(messaging.getAddressBalances).toHaveBeenCalledWith(
+            'bitcoin-mainnet',
+            BTC_SOURCE.address,
+        ));
+        await act(async () => {
+            balanceRead.resolve({
+                native: { tick: 'BTC', quantity: '0', divisibility: 8 },
+                tokens: [],
+            });
+            await balanceRead.promise;
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Fair Mint' }));
+
+        expect(await screen.findByText(
+            'This wallet has no funds to send yet. Open Receive to add funds first.',
+        )).toBeInTheDocument();
+        expect(onSubmitAction).not.toHaveBeenCalled();
+    });
+
+    it('points to another funded signing address when the source has no BTC', async () => {
+        const onSubmitAction = vi.fn();
+        const sourceRead = deferred();
+        const otherRead = deferred();
+        const { messaging } = mountFairMint(onSubmitAction, {
+            getAddressesByChain: vi.fn().mockResolvedValue({
+                'bitcoin-mainnet': [BTC_SOURCE, BTC_OTHER],
+            }),
+            getActiveAddresses: vi.fn().mockResolvedValue({
+                'bitcoin-mainnet': { id: BTC_SOURCE.id, address: BTC_SOURCE.address },
+            }),
+            getAddressBalances: vi.fn((_chainId, address) => (
+                address === BTC_OTHER.address ? otherRead.promise : sourceRead.promise
+            )),
+        });
+
+        await screen.findByRole('button', { name: 'Fair Mint' });
+        await waitFor(() => expect(messaging.getAddressBalances).toHaveBeenCalledWith(
+            'bitcoin-mainnet',
+            BTC_SOURCE.address,
+        ));
+        await act(async () => {
+            sourceRead.resolve({
+                native: { tick: 'BTC', quantity: '0', divisibility: 8 },
+                tokens: [],
+            });
+            await sourceRead.promise;
+        });
+        await waitFor(() => expect(messaging.getAddressBalances).toHaveBeenCalledTimes(2));
+        await act(async () => {
+            otherRead.resolve({
+                native: { tick: 'BTC', quantity: '100000', divisibility: 8 },
+                tokens: [],
+            });
+            await otherRead.promise;
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Fair Mint' }));
+
+        expect(await screen.findByText(
+            'This address holds no BTC. A send spends from one address, not from the whole wallet, so pick the address that holds it in the From field above.',
+        )).toBeInTheDocument();
+        expect(onSubmitAction).not.toHaveBeenCalled();
+    });
+
+    it('ignores funded watch-only addresses beside an empty signing source', async () => {
+        const onSubmitAction = vi.fn();
+        const balanceRead = deferred();
+        const { messaging } = mountFairMint(onSubmitAction, {
+            getAddressesByChain: vi.fn().mockResolvedValue({
+                'bitcoin-mainnet': [BTC_SOURCE, BTC_WATCH_ONLY],
+            }),
+            getAddressBalances: vi.fn(() => balanceRead.promise),
+        });
+
+        await screen.findByRole('button', { name: 'Fair Mint' });
+        await waitFor(() => expect(messaging.getAddressBalances).toHaveBeenCalledWith(
+            'bitcoin-mainnet',
+            BTC_SOURCE.address,
+        ));
+        await act(async () => {
+            balanceRead.resolve({
+                native: { tick: 'BTC', quantity: '0', divisibility: 8 },
+                tokens: [],
+            });
+            await balanceRead.promise;
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Fair Mint' }));
+
+        expect(await screen.findByText(
+            'This wallet has no funds to send yet. Open Receive to add funds first.',
+        )).toBeInTheDocument();
+        expect(messaging.getAddressBalances).not.toHaveBeenCalledWith(
+            'bitcoin-mainnet',
+            BTC_WATCH_ONLY.address,
+        );
+        expect(onSubmitAction).not.toHaveBeenCalled();
+    });
+
+    it('composes when the source balance read fails', async () => {
+        const onSubmitAction = vi.fn();
+        const { messaging } = mountFairMint(onSubmitAction, {
+            getAddressBalances: vi.fn().mockRejectedValue(new Error('balance unavailable')),
+        });
+
+        await screen.findByRole('button', { name: 'Fair Mint' });
+        await waitFor(() => expect(messaging.getAddressBalances).toHaveBeenCalledWith(
+            'bitcoin-mainnet',
+            BTC_SOURCE.address,
+        ));
+        fireEvent.click(screen.getByRole('button', { name: 'Fair Mint' }));
+
+        await waitFor(() => expect(onSubmitAction).toHaveBeenCalledTimes(1));
     });
 
     it('rejects missing or invalid paid quantities before emitting an action', async () => {

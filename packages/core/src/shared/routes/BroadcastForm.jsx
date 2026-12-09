@@ -64,6 +64,8 @@ import { actionTextSafetyError } from '../utils/actionTextSafety.js';
 import { tickerForDescriptor } from '../../registry/coinTicker.js';
 import { useSettings } from '../hooks/useSettings.js';
 import { explorerPageUrl } from '../utils/explorerLinks.js';
+// PartyWallet fork seam: Reuse the native fee coin source refusal across protocol forms.
+import { useNativeCoinSourceRefusal } from '../../../../party/src/forms/nativeCoinSourceRefusal.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 const NO_ACKNOWLEDGMENTS = new Set();
@@ -224,6 +226,18 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
     }, [chainId, fromAddressId, addressesByChain]);
     const chainsWithAddresses = addressesByChain ? Object.keys(addressesByChain) : [];
     const coinTicker = tickerForDescriptor(descriptor);
+    // PartyWallet fork seam: Resolve watcher mode before filtering native fee sources.
+    const { isWatcherMode } = useWalletMode();
+    // PartyWallet fork seam: Read native funding before a broadcast can compose.
+    const nativeCoinSourceRefusal = useNativeCoinSourceRefusal({
+        messaging,
+        chainId,
+        fromAddress,
+        addressesByChain,
+        walletMode: isWatcherMode ? 'watcher' : null,
+        nativeTicker: coinTicker,
+        disabled: demoGuard.blocked,
+    });
 
     // Keep the chain-required flag in every submit path without presenting a
     // protocol-fee choice for this feeless action.
@@ -318,6 +332,12 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
             setFormError(submitFailureMessage({ name: 'WatchOnlySourceError' }));
             return;
         }
+        // PartyWallet fork seam: Refuse an unfunded signing source before compose.
+        if (nativeCoinSourceRefusal) {
+            setErrorSection('from'); // i18n-ignore: internal section identifier
+            setFormError(nativeCoinSourceRefusal);
+            return;
+        }
         if (!message.trim()) {
             setErrorSection('message'); // i18n-ignore: internal section identifier
             setFormError(null);
@@ -357,9 +377,6 @@ export function BroadcastForm({ walletId, onBack, onDone, initialChainId, initia
     });
     const [hwStatus, setHwStatus] = useState('idle');
     const onHwStatusChange = useCallback(({ status }) => setHwStatus(status), []);
-
-    // §20 / Cluster W FOLLOWUP 5: watcher-mode encode-only branch.
-    const { isWatcherMode } = useWalletMode();
 
     // pilot: hardware signers now go through the confirm page too. They
     // were excluded, which meant the users most likely to care about

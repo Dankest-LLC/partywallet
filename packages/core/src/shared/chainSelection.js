@@ -20,6 +20,14 @@
 
 import { defaultRegistry } from '../registry/index.js';
 import { getActiveNetwork } from '../flows/effectiveNetwork.js';
+// PartyWallet fork seam: Reuse the live settings event for direct preference writes.
+import { SETTINGS_CHANGED_EVENT } from './hooks/useSettings.js';
+
+function isPlainSettingsRecord(value) {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+    const proto = Object.getPrototypeOf(value);
+    return proto === null || proto?.constructor?.name === 'Object';
+}
 
 /**
  * The chain the user last worked on, for the network the wallet is on.
@@ -134,7 +142,12 @@ export async function recordLastUsedChain(messaging, chainId) {
     const patch = lastUsedChainPatch(chainId);
     if (!patch) return;
     try {
-        await messaging.updateSettings(patch);
+        const next = await messaging.updateSettings(patch);
+        if (isPlainSettingsRecord(next) && typeof window !== 'undefined') {
+            try {
+                window.dispatchEvent(new window.CustomEvent(SETTINGS_CHANGED_EVENT, { detail: next }));
+            } catch { /* CustomEvent unsupported: non-fatal */ }
+        }
     } catch {
         // A lost preference write costs one wrong default later, nothing more.
     }

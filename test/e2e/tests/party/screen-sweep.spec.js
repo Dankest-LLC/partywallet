@@ -29,7 +29,7 @@ const BANNED_TEXT = /\bundefined\b|\bNaN\b|\[object Object\]/;
 const RAW_JSON = /^\s*[{[]\s*"[\w-]+"\s*:|"\w+"\s*:\s*[{["\d]/m;
 const CRASH_TEXT = /something went wrong|unexpected error|an error occurred|application error|failed to render/i;
 // A refusal a user can read: names the missing or wrong thing.
-const REFUSAL_TEXT = /nothing was signed|has no balances|nothing is in|nothing to send yet|fix \d|no utxos|type a |pick an |holds 0|this address holds|refused|no signer|insufficient|not enough|no funds|nothing to send|required|enter (a|an|the|your)|select (a|an|the)|must be|invalid|choose (a|an)|at least|positive|no .*(available|selected|resettable)|can.?t|cannot|not found|too (short|long|low|high)|doesn.?t|does not|unknown|watch-only|no key|only the owner|issuer/i;
+const REFUSAL_TEXT = /nothing was signed|to pay the network fee|has no balances|nothing is in|nothing to send yet|fix \d|no utxos|type a |pick an |holds 0|this address holds|refused|no signer|insufficient|not enough|no funds|nothing to send|required|enter (a|an|the|your)|select (a|an|the)|must be|invalid|choose (a|an)|at least|positive|no .*(available|selected|resettable)|can.?t|cannot|not found|too (short|long|low|high)|doesn.?t|does not|unknown|watch-only|no key|only the owner|issuer/i;
 // Known app bugs: reported with a ledger-style id, never allowed to hide any other failure.
 const KNOWN_BUGS = [
     {
@@ -171,6 +171,9 @@ async function judge(id, chain, from, extra = []) {
     for (const e of events.slice(from)) {
         if (e.kind === 'console' && e.type === 'error') {
             if (PRICE_HOST.test(e.text)) continue;
+            // A form's log of the plain refusal it also shows on screen is the refusal, not an error.
+            const plain = (e.text.match(/^[\w ]+ \((?:confirm|submit)\) failed: ApproveRefusalError: ([^\n]+)/) || [])[1];
+            if (plain && REFUSAL_TEXT.test(plain) && !/HTTP \d|JSON-RPC|\bFrom\.|inputs_set|No UTXOs/i.test(plain) && body.includes(plain.trim())) continue;
             const tsUrl = (e.text.match(/Access to fetch at '([^']*(?:tokenscan|dogeparty\.net)[^']*)'/) || [])[1];
             if (tsUrl) { reasons.push(tsReason(tsUrl)); continue; }
             // The browser prints a bare "Failed to load resource" for a request already listed on its own.
@@ -270,8 +273,9 @@ async function useChain(coin) {
 }
 
 /** Make the wallet's own address on a chain the active one, as a user does: Addresses, the address, Set active. */
-async function activateChain(coin) {
-    const prefix = coin === 'Bitcoin' ? 'bc1q' : 'D';
+async function activateChain(coin, address) {
+    // Name the own address when given: the watched address on a chain shares its prefix and is already active.
+    const prefix = address || (coin === 'Bitcoin' ? 'bc1q' : 'D');
     await menu('Addresses');
     await page.waitForTimeout(1200);
     await page.getByRole('button', { name: new RegExp('^View address ' + prefix) }).first().click();
@@ -297,8 +301,8 @@ async function refusalState(submitName) {
         const alerts = [...main.querySelectorAll('[role="alert"], [data-field-error], [class*="error"], [class*="Error"]')]
             .map((e) => e.innerText.trim()).filter(Boolean).slice(0, 6);
         const busy = main.querySelectorAll('[aria-busy="true"]:not(button):not([class*="stockTrack"]), [role="progressbar"]:not([class*="stockTrack"])').length;
-        const btn = [...main.querySelectorAll('button')].find((b) => new RegExp(name).test((b.getAttribute('aria-label') || b.innerText || '').trim()));
-        return { text, invalid, alerts, busy, submitFound: Boolean(btn), submitDisabled: btn ? btn.disabled || btn.getAttribute('aria-disabled') === 'true' : null };
+        const btn = [...main.querySelectorAll('button')].find((b) => new RegExp(name).test((b.getAttribute('aria-label') || b.innerText.trim() || b.textContent || '').trim()));
+        return { text, invalid, alerts, busy, submitFound: Boolean(btn), submitBusy: btn ? btn.getAttribute('aria-busy') === 'true' : false, submitDisabled: btn ? btn.disabled || btn.getAttribute('aria-disabled') === 'true' : null };
     }, submitName.source);
 }
 
@@ -333,9 +337,10 @@ async function expectRefusal(id, chain, submit, { fill = true, preSubmit, extra:
         const btn = page.getByRole('main').getByRole('button', { name: submit }).last();
         if (!before.submitDisabled) await btn.click({ timeout: 5000 });
         await page.waitForTimeout(3500);
-        for (let i = 0; i < 10; i += 1) {
+        // A Submit still composing shows a spinner; wait for it as for a busy region.
+        for (let i = 0; i < 30; i += 1) {
             const s = await refusalState(submit);
-            if (!s.busy) break;
+            if (!s.busy && !s.submitBusy) break;
             await page.waitForTimeout(1000);
         }
         const after = await refusalState(submit);
@@ -349,7 +354,8 @@ async function expectRefusal(id, chain, submit, { fill = true, preSubmit, extra:
         const reasonShown = (before.submitDisabled && REFUSAL_TEXT.test(after.text)) || early;
         const flagged = after.invalid.length > 0;
         if (!freshRefusal.length && !reasonShown && !flagged) extra.push('no new refusal message after Submit');
-        if (after.busy) extra.push('busy region still showing 10 s after Submit');
+        if (after.busy) extra.push('busy region still showing 30 s after Submit');
+        if (after.submitBusy) extra.push('Submit still composing 30 s after Submit');
         if (/\b(From|To)\.\w+\s*=|\binputs_set\b|JSON-RPC|ApproveRefusal/.test(after.text)) extra.push('refusal wording leaks internals: ' + (after.text.match(/.{0,30}(\b(From|To)\.\w+\s*=|inputs_set|JSON-RPC|ApproveRefusal).{0,60}/) || [''])[0].replace(/\s+/g, ' '));
         if (/fix \d/i.test(after.text) && !fresh.some((l) => /fix \d/i.test(l))) { /* list was already there before Submit */ }
         // Reaching a review or confirm step with no funds would be a missing refusal.
@@ -835,7 +841,8 @@ const FORMS = [
     { id: 'wizard', open: async (coin) => { await menu('Create a token'); await discardDraft(); await useChain(coin); }, submit: /^Issue Token$/ },
     { id: 'sub-token', open: async (coin) => { await menu('Create a token'); await discardDraft(); await useChain(coin); await page.getByRole('button', { name: /^Token type|Named/ }).first().click(); await page.getByRole('option', { name: /sub/i }).first().click(); }, submit: /^Issue Token$/ },
     { id: 'mint', open: async (coin) => { await openAction('Mint'); await useChain(coin); }, submit: /^Mint$/ },
-    { id: 'fair-mint', open: async (coin) => { await openAction('Fair mint'); }, submit: /^Fair Mint$/, fill: false },
+    // Fair mint lives only in All actions and only on Counterparty; on Dogeparty the entry is hidden by ruling.
+    { id: 'fair-mint', open: async (coin) => { await activateChain(coin); await openAction('Fair mint'); }, submit: /^Fair Mint$/, fill: false, hiddenOn: 'dp' },
     { id: 'lock', open: async (coin) => { await openAction('Lock'); await useChain(coin); }, submit: /^Lock Token$/ },
     { id: 'reset-supply', open: async (coin) => { await openAction('Reset supply'); await useChain(coin); }, submit: /^Reset Supply$/ },
     { id: 'description', open: async (coin) => { await openAction('Update description'); await useChain(coin); }, submit: /^Update Description$/ },
@@ -868,6 +875,19 @@ for (const [ck, c] of Object.entries(CHAINS)) {
         const reps = Number(process.env.PW_REPEAT || 1);
         const plan = FORMS.filter((x) => !only || x.id === only).flatMap((x) => Array.from({ length: reps }, (_, i) => ({ f: x, sfx: reps > 1 ? `-r${i + 1}` : '' })));
         for (const { f, sfx } of plan) {
+            if (f.hiddenOn === ck) {
+                // Assert the hidden entry stays out of All actions on this chain, on a catalogue that did load.
+                await activateChain(c.coin, seenOwn[ck]);
+                await menu('All actions');
+                await page.waitForTimeout(1500);
+                const main = page.getByRole('main');
+                const loaded = await main.getByRole('button', { name: /^Mint/ }).count();
+                const shown = await main.getByRole('button', { name: /^Fair mint/i }).count();
+                const ok = loaded > 0 && shown === 0;
+                const { file } = await shot(`${ck}-${f.id}-actions`);
+                results.push({ screen: `form-${f.id}${sfx}`, chain: ck, status: ok ? 'PASS' : 'FAIL', bug: '', reason: ok ? `hidden on ${c.key} by ruling: All actions offers no Fair mint (asserted)` : (loaded ? `Fair mint is offered in All actions on ${c.key}` : 'All actions did not load'), shot: ok ? '' : file });
+                continue;
+            }
             let openFailure = '';
             let emptySend = false;
             try {

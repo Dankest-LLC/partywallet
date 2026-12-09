@@ -70,6 +70,10 @@ function mountSweep({ getAddressesByChain, migrate = false, walletMode = 'full' 
         signerReady: () => Promise.resolve({ ready: true }),
         getSettings: () => Promise.resolve({ walletMode }),
         getSignerStatus: () => Promise.resolve({ status: 'unlocked' }),
+        getAddressBalances: () => Promise.resolve({
+            native: { tick: 'BTC', quantity: '100000000', divisibility: 8 },
+            tokens: [],
+        }),
         getWalletBalances: () => Promise.resolve({ [CHAIN]: [] }),
         sweepPreview: () => Promise.resolve(EMPTY_PREVIEW),
     };

@@ -77,6 +77,8 @@ import { memoLengthError } from '../utils/memoLimit.js';
 import { markMigrationSwept } from '../../flows/migrationSweeps.js';
 // PartyWallet fork seam: Gate inherited sweep fields by protocol support.
 import { partyFieldShown } from '../../../../party/src/fields/protocolFields.js';
+// PartyWallet fork seam: Reuse the native fee coin source refusal across protocol forms.
+import { useNativeCoinSourceRefusal } from '../../../../party/src/forms/nativeCoinSourceRefusal.js';
 
 const chainRegistry = registryLib.defaultRegistry();
 const NO_ACKNOWLEDGMENTS = new Set();
@@ -241,6 +243,16 @@ export function SweepForm({
     const typedConfirmOk = isExactTypedConfirmation(typedConfirm, 'SWEEP');
 
     const coinTicker = descriptor ? PROTOCOL_COIN_TICKER[descriptor.coin] : '';
+    // PartyWallet fork seam: Read native funding before a sweep can compose.
+    const nativeCoinSourceRefusal = useNativeCoinSourceRefusal({
+        messaging,
+        chainId,
+        fromAddress,
+        addressesByChain,
+        walletMode: isWatcherMode ? 'watcher' : null,
+        nativeTicker: coinTicker,
+        disabled: demoGuard.blocked,
+    });
     const visibleCategories = useMemo(() => CATEGORY_META.filter(
         (category) => !category.partyFieldId
             || partyFieldShown('sweep', category.partyFieldId, chainId),
@@ -656,7 +668,10 @@ export function SweepForm({
         const memoError = sweepMemoError(m, memoIsHex);
         const feeStop = customFeeReviewStop({ feePick, tiers: feeTiers, estimate: feeCustomEstimate });
         const problems = {
-            'sweep-source': !chainId || !fromAddress ? t('screen.CreateOrderForm.sourceAddressRequired', {}, 'Pick a source address first.') : null,
+            // PartyWallet fork seam: Refuse an unfunded signing source before compose.
+            'sweep-source': !chainId || !fromAddress
+                ? t('screen.CreateOrderForm.sourceAddressRequired', {}, 'Pick a source address first.')
+                : nativeCoinSourceRefusal,
             'sweep-destination': !destTrimmed
                 ? t('screen.SweepForm.destinationRequired', {}, 'Destination address is required.')
                 : destFormatError || (fromAddress && destTrimmed === fromAddress.address

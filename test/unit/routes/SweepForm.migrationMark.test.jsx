@@ -70,6 +70,10 @@ function mountMigrationSweep(migrateTo = { walletId: 'wallet-new', name: 'New wa
         signerReady: () => Promise.resolve({ ready: true }),
         getSettings: () => Promise.resolve({ walletMode: 'full' }),
         getSignerStatus: () => Promise.resolve({ status: 'unlocked' }),
+        getAddressBalances: () => Promise.resolve({
+            native: { tick: 'BTC', quantity: '100000000', divisibility: 8 },
+            tokens: [],
+        }),
         getWalletBalances: () => Promise.resolve({ [CHAIN]: [] }),
         sweepPreview: () => Promise.resolve(EMPTY_PREVIEW),
     };

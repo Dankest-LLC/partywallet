@@ -31,7 +31,8 @@ import { normalizeDisplayCurrency } from '../utils/displayCurrency.js';
 // remounts. update() broadcasts the new record on this window event and
 // every instance listens, so the whole UI reflects a settings change
 // immediately, no reload needed.
-const SETTINGS_CHANGED_EVENT = 'xc:settings-changed';
+// PartyWallet fork seam: Share the existing settings event with direct preference writers.
+export const SETTINGS_CHANGED_EVENT = 'xc:settings-changed';
 
 // Settings live in the encrypted vault, so they are unreadable while
 // the wallet is locked: the first read on a fresh page load (locked)

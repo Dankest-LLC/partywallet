@@ -88,6 +88,14 @@ async function mountSweep({
         signerReady: () => Promise.resolve({ ready: true }),
         getSettings: () => Promise.resolve({ walletMode }),
         getSignerStatus: () => Promise.resolve({ status: 'unlocked' }),
+        getAddressBalances: (requestedChainId) => Promise.resolve({
+            native: {
+                tick: requestedChainId.startsWith('litecoin') ? 'LTC' : 'BTC',
+                quantity: '100000000',
+                divisibility: 8,
+            },
+            tokens: [],
+        }),
         getWalletBalances: () => Promise.resolve({ [CHAIN]: [] }),
         sweepPreview: sweepPreview || (() => Promise.resolve(EMPTY_PREVIEW)),
     };
@@ -169,6 +177,10 @@ async function mountGatedSweep() {
         signerReady: () => Promise.resolve({ ready: true }),
         getSettings: () => Promise.resolve({ walletMode: 'full' }),
         getSignerStatus: () => Promise.resolve({ status: 'unlocked' }),
+        getAddressBalances: () => Promise.resolve({
+            native: { tick: 'BTC', quantity: '100000000', divisibility: 8 },
+            tokens: [],
+        }),
         getWalletBalances: () => Promise.resolve({ [CHAIN]: [] }),
         sweepPreview: () => Promise.resolve({
             rows: [],

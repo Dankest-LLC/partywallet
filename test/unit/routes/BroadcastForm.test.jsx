@@ -62,6 +62,14 @@ function mountForm(chainId = 'bitcoin-mainnet', addresses = ADDRESSES, props = {
         listWallets: vi.fn().mockResolvedValue([{ id: 'w', name: 'W', walletMode: props.walletMode || 'full' }]),
         signerReady: vi.fn().mockResolvedValue({ ready: false }),
         listContacts: vi.fn().mockResolvedValue([]),
+        getAddressBalances: vi.fn().mockImplementation(async (requestedChainId) => ({
+            native: {
+                tick: requestedChainId.startsWith('litecoin') ? 'LTC' : 'BTC',
+                quantity: '100000000',
+                divisibility: 8,
+            },
+            tokens: [],
+        })),
         composeForConfirm,
         preflight: vi.fn().mockResolvedValue({ verdict: 'pass', findings: [] }),
         broadcastAction,
